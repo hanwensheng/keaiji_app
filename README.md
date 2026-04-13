@@ -1,50 +1,38 @@
-# Welcome to your Expo app 👋
+# keaiji_app
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+一个基于 Expo Router 的移动端项目骨架，已经移除了初始化模板里的演示页面和教学组件，保留了后续开发最常用的基础能力：
 
-## Get started
+- 底部三个主 tab 路由
+- 明暗主题基础组件
+- `api` 目录统一管理的 Axios 请求层
+- 统一封装的 WebSocket 客户端
+- `.env.development` / `.env.production` 环境区分
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## 启动
 
 ```bash
-npm run reset-project
+npm install
+npm run start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## 环境变量
 
-## Learn more
+项目使用 Expo 的 `EXPO_PUBLIC_*` 变量：
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+EXPO_PUBLIC_APP_ENV=development
+EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:3000/api
+EXPO_PUBLIC_WS_BASE_URL=ws://127.0.0.1:3000/ws
+EXPO_PUBLIC_API_TIMEOUT=15000
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+真机调试时，不要使用 `127.0.0.1`，改成局域网 IP 或真实域名。
 
-## Join the community
+## 网络层
 
-Join our community of developers creating universal apps.
+- HTTP 入口：`api/client.ts`
+- 拦截器：`api/interceptors.ts`
+- WebSocket：`api/websocket.ts`
+- 统一导出：`api/index.ts`
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+业务接口建议统一新增在 `api/modules` 目录下。
