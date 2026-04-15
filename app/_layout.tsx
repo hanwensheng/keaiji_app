@@ -8,6 +8,10 @@ export const unstable_settings = {
   anchor: '(tabs)',
 };
 
+/**
+ * 应用根布局。
+ * 负责挂载主题、状态栏以及全局路由栈。
+ */
 export default function RootLayout() {
   const colorScheme = useColorScheme();
 
@@ -16,6 +20,10 @@ export default function RootLayout() {
       <Stack>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="select-device-model" options={{ headerShown: false }} />
+        <Stack.Screen name="select-material" options={{ headerShown: false }} />
+        <Stack.Screen name="missing-device-model" options={{ headerShown: false }} />
+        <Stack.Screen name="missing-device-model-success" options={{ headerShown: false }} />
         <Stack.Screen name="service-agreement" options={{ title: '服务协议' }} />
         <Stack.Screen name="privacy-policy" options={{ title: '隐私政策' }} />
         <Stack.Screen name="welcome-gift" options={{ title: '新人礼包' }} />

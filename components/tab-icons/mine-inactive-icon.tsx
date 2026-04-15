@@ -1,5 +1,8 @@
 import Svg, { G, Path, Defs, ClipPath, Rect } from 'react-native-svg';
 
+/**
+ * 我的 tab 未选中态图标。
+ */
 export function MineInactiveIcon({ size = 18, color = '#AAAAAA' }: { size?: number; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 18 18" fill="none">

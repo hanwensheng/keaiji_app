@@ -3,6 +3,9 @@ import type { AppEnv } from './types';
 const DEFAULT_API_TIMEOUT = 15000;
 const DEFAULT_APP_ENV: AppEnv = __DEV__ ? 'development' : 'production';
 
+/**
+ * 规范化应用环境变量值。
+ */
 function normalizeAppEnv(value?: string): AppEnv {
   if (value === 'development' || value === 'staging' || value === 'production') {
     return value;
@@ -11,6 +14,9 @@ function normalizeAppEnv(value?: string): AppEnv {
   return DEFAULT_APP_ENV;
 }
 
+/**
+ * 读取字符串环境变量，并处理空值与默认值。
+ */
 function readStringEnv(name: string, fallback = ''): string {
   const value = process.env[name];
 
@@ -22,11 +28,17 @@ function readStringEnv(name: string, fallback = ''): string {
   return trimmed.length > 0 ? trimmed : fallback;
 }
 
+/**
+ * 读取数值环境变量，并在非法时回退到默认值。
+ */
 function readNumberEnv(name: string, fallback: number): number {
   const value = Number(readStringEnv(name));
   return Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
+/**
+ * 根据 HTTP API 地址推导 WebSocket 基础地址。
+ */
 function deriveWsBaseUrl(apiBaseUrl: string): string {
   if (!apiBaseUrl) {
     return '';
@@ -43,6 +55,9 @@ function deriveWsBaseUrl(apiBaseUrl: string): string {
   return apiBaseUrl;
 }
 
+/**
+ * 项目运行时使用的 API 环境配置。
+ */
 export const apiEnv = {
   appEnv: normalizeAppEnv(readStringEnv('EXPO_PUBLIC_APP_ENV')),
   apiBaseUrl: readStringEnv('EXPO_PUBLIC_API_BASE_URL'),
@@ -54,12 +69,18 @@ if (!apiEnv.wsBaseUrl) {
   apiEnv.wsBaseUrl = deriveWsBaseUrl(apiEnv.apiBaseUrl);
 }
 
+/**
+ * 确保 API 地址已正确配置。
+ */
 export function ensureApiBaseUrl() {
   if (!apiEnv.apiBaseUrl) {
     throw new Error('Missing EXPO_PUBLIC_API_BASE_URL in your env file.');
   }
 }
 
+/**
+ * 确保 WebSocket 地址已正确配置。
+ */
 export function ensureWsBaseUrl() {
   if (!apiEnv.wsBaseUrl) {
     throw new Error('Missing EXPO_PUBLIC_WS_BASE_URL in your env file.');

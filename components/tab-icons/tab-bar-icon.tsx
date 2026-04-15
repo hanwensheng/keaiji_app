@@ -13,6 +13,9 @@ type TabBarIconProps = {
   size?: number;
 };
 
+/**
+ * 根据 tab 名称与选中状态切换对应图标。
+ */
 export function TabBarIcon({
   name,
   focused,

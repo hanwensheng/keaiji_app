@@ -6,14 +6,35 @@ const STORAGE_KEYS = {
   welcomeGiftHandled: 'launch_gate_welcome_gift_handled',
 };
 
+/**
+ * 将启动门禁标记写入本地存储，并同步更新内存态。
+ */
+async function persistLaunchGateFlag(
+  storageKey: string,
+  setState: (value: boolean) => void
+) {
+  await AsyncStorage.setItem(storageKey, 'true');
+  setState(true);
+}
+
+/**
+ * 启动阶段弹层门禁状态管理。
+ * 负责隐私协议、新人礼包等一次性展示逻辑的持久化。
+ */
 export function useLaunchGates() {
   const [isReady, setIsReady] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [welcomeGiftHandled, setWelcomeGiftHandled] = useState(false);
 
+  /**
+   * 首次挂载时读取本地持久化标记。
+   */
   useEffect(() => {
     let mounted = true;
 
+    /**
+     * 从 AsyncStorage 恢复启动门禁状态。
+     */
     async function loadFlags() {
       try {
         const values = await AsyncStorage.multiGet([
@@ -42,14 +63,18 @@ export function useLaunchGates() {
     };
   }, []);
 
+  /**
+   * 标记用户已同意隐私协议。
+   */
   const acceptPrivacy = async () => {
-    await AsyncStorage.setItem(STORAGE_KEYS.privacyAccepted, 'true');
-    setPrivacyAccepted(true);
+    await persistLaunchGateFlag(STORAGE_KEYS.privacyAccepted, setPrivacyAccepted);
   };
 
+  /**
+   * 标记新人礼包弹层已处理，避免重复弹出。
+   */
   const markWelcomeGiftHandled = async () => {
-    await AsyncStorage.setItem(STORAGE_KEYS.welcomeGiftHandled, 'true');
-    setWelcomeGiftHandled(true);
+    await persistLaunchGateFlag(STORAGE_KEYS.welcomeGiftHandled, setWelcomeGiftHandled);
   };
 
   return {

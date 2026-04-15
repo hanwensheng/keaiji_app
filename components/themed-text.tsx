@@ -8,6 +8,9 @@ export type ThemedTextProps = TextProps & {
   variant?: 'body' | 'title' | 'label';
 };
 
+/**
+ * 带主题色能力的文本组件。
+ */
 export function ThemedText({
   style,
   lightColor,

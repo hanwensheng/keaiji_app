@@ -3,6 +3,9 @@ import { StyleSheet } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 
+/**
+ * 我的页面占位。
+ */
 export default function MineScreen() {
   return (
     <ThemedView style={styles.container}>

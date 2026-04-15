@@ -1,5 +1,8 @@
 import axios from 'axios';
 
+/**
+ * 统一的接口错误类型。
+ */
 export class ApiError extends Error {
   status?: number;
   code?: string | number;
@@ -26,6 +29,9 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * 从响应头对象中按 key 安全读取字符串值。
+ */
 function getHeader(headers: unknown, key: string) {
   if (!headers || typeof headers !== 'object') {
     return undefined;
@@ -38,6 +44,9 @@ function getHeader(headers: unknown, key: string) {
   return typeof matched?.[1] === 'string' ? matched[1] : undefined;
 }
 
+/**
+ * 从后端响应体中提取可读错误信息。
+ */
 function getMessageFromData(data: unknown) {
   if (!data || typeof data !== 'object') {
     return undefined;
@@ -48,6 +57,9 @@ function getMessageFromData(data: unknown) {
   return typeof message === 'string' && message.trim().length > 0 ? message : undefined;
 }
 
+/**
+ * 从后端响应体中提取业务错误码。
+ */
 function getCodeFromData(data: unknown) {
   if (!data || typeof data !== 'object') {
     return undefined;
@@ -63,6 +75,9 @@ function getCodeFromData(data: unknown) {
   return undefined;
 }
 
+/**
+ * 根据 HTTP 状态码生成兜底错误码。
+ */
 function fallbackCode(status?: number) {
   if (status === 401) {
     return 'UNAUTHORIZED';
@@ -83,6 +98,9 @@ function fallbackCode(status?: number) {
   return 'UNKNOWN_ERROR';
 }
 
+/**
+ * 根据 HTTP 状态码生成兜底错误文案。
+ */
 function fallbackMessage(status?: number) {
   if (status === 401) {
     return 'Login has expired. Please sign in again.';
@@ -103,6 +121,9 @@ function fallbackMessage(status?: number) {
   return 'Request failed.';
 }
 
+/**
+ * 将任意请求异常标准化为统一的 ApiError。
+ */
 export function normalizeApiError(error: unknown) {
   if (!axios.isAxiosError(error)) {
     return new ApiError(error instanceof Error ? error.message : 'Unknown request error.', {

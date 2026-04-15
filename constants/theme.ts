@@ -1,3 +1,6 @@
+/**
+ * 全局主题色板。
+ */
 export const Colors = {
   light: {
     text: '#11181C',

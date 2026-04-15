@@ -1,0 +1,186 @@
+import { Stack, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
+
+import { useDesignScale } from '@/hooks/use-design-scale';
+
+const DESCRIPTION_TEXT =
+  '新款手机我们会在其上市后上架到壳爱记供您选择;对于已经上市的机型若您有需要可列出，我们收到您的反馈会尽快增加请您保持关注';
+
+type InputCardProps = {
+  label: string;
+  placeholder: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  scaleSize: (value: number) => number;
+};
+
+/**
+ * 缺少机型登记表单中的输入卡片。
+ */
+function InputCard({ label, placeholder, value, onChangeText, scaleSize }: InputCardProps) {
+  return (
+    <View
+      style={{
+        width: '100%',
+        minHeight: scaleSize(60),
+        backgroundColor: '#FFFFFF',
+        borderRadius: scaleSize(12),
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: scaleSize(20),
+      }}>
+      <Text
+        style={{
+          color: '#222222',
+          fontSize: scaleSize(14),
+          lineHeight: scaleSize(14),
+          fontWeight: '400',
+        }}>
+        {label}
+      </Text>
+
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor="#999999"
+        style={{
+          flex: 1,
+          textAlign: 'right',
+          marginLeft: scaleSize(12),
+          color: '#222222',
+          fontSize: scaleSize(12),
+          lineHeight: scaleSize(14),
+          paddingVertical: 0,
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * 缺少机型登记页面。
+ */
+export default function MissingDeviceModelScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { scaleSize } = useDesignScale();
+  const [brand, setBrand] = useState('');
+  const [model, setModel] = useState('');
+
+  return (
+    <>
+      <Stack.Screen options={{ headerShown: false }} />
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: '#F7F7F7',
+          paddingTop: insets.top,
+        }}>
+        <View
+          style={{
+            height: scaleSize(44),
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingLeft: scaleSize(12),
+            paddingRight: scaleSize(16),
+          }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.back()}
+            style={{
+              width: scaleSize(24),
+              height: scaleSize(24),
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginRight: scaleSize(2),
+            }}>
+            <Svg width={scaleSize(24)} height={scaleSize(24)} viewBox="0 0 24 24" fill="none">
+              <Path
+                d="M15 4L7 12L15 20"
+                stroke="#222222"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Svg>
+          </Pressable>
+
+          <Text
+            style={{
+              color: '#222222',
+              fontSize: scaleSize(16),
+              lineHeight: scaleSize(22),
+              fontWeight: '500',
+            }}>
+            缺少手机型号登记
+          </Text>
+        </View>
+
+        <View
+          style={{
+            flex: 1,
+            paddingHorizontal: scaleSize(20),
+            paddingTop: scaleSize(28),
+            paddingBottom: Math.max(insets.bottom, scaleSize(24)),
+          }}>
+          <InputCard
+            label="您的手机品牌："
+            placeholder="请输入"
+            value={brand}
+            onChangeText={setBrand}
+            scaleSize={scaleSize}
+          />
+
+          <View style={{ height: scaleSize(12) }} />
+
+          <InputCard
+            label="您的手机型号："
+            placeholder="请输入"
+            value={model}
+            onChangeText={setModel}
+            scaleSize={scaleSize}
+          />
+
+          <Text
+            style={{
+              marginTop: scaleSize(20),
+              color: '#999999',
+              fontSize: scaleSize(12),
+              lineHeight: scaleSize(18),
+              fontWeight: '400',
+            }}>
+            {DESCRIPTION_TEXT}
+          </Text>
+
+          <Pressable
+            onPress={() => router.push('/missing-device-model-success')}
+            style={{
+              width: '100%',
+              minHeight: scaleSize(50),
+              marginTop: scaleSize(42),
+              borderRadius: 999,
+              backgroundColor: '#222222',
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingHorizontal: scaleSize(16),
+              paddingVertical: scaleSize(12),
+            }}>
+            <Text
+              style={{
+                color: '#FFFFFF',
+                fontSize: scaleSize(16),
+                lineHeight: scaleSize(20),
+                fontWeight: '500',
+              }}>
+              立即提交
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </>
+  );
+}

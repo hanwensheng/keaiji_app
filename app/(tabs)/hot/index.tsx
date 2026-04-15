@@ -3,6 +3,9 @@ import { StyleSheet } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 
+/**
+ * 热门作品页占位。
+ */
 export default function HotWorksScreen() {
   return (
     <ThemedView style={styles.container}>

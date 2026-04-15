@@ -2,16 +2,25 @@ import { getAccessToken } from './auth-storage';
 import { ensureWsBaseUrl, apiEnv } from './env';
 import type { WebSocketClientOptions } from './types';
 
+/**
+ * 判断是否为绝对 WebSocket 地址。
+ */
 function isAbsoluteUrl(value: string) {
   return /^(ws|wss):\/\//.test(value);
 }
 
+/**
+ * 拼接基础地址与路径。
+ */
 function joinUrl(baseUrl: string, path: string) {
   const normalizedBase = baseUrl.replace(/\/+$/, '');
   const normalizedPath = path.replace(/^\/+/, '');
   return normalizedPath ? `${normalizedBase}/${normalizedPath}` : normalizedBase;
 }
 
+/**
+ * 将查询参数值转换为字符串。
+ */
 function serializeValue(value: any) {
   if (value === null || value === undefined) {
     return '';
@@ -20,6 +29,9 @@ function serializeValue(value: any) {
   return String(value);
 }
 
+/**
+ * 向 URL 追加查询参数。
+ */
 function appendQuery(url: string, query: Record<string, any>) {
   const entries = Object.entries(query).filter(([, value]) => value !== undefined);
 
@@ -34,6 +46,9 @@ function appendQuery(url: string, query: Record<string, any>) {
   return url.includes('?') ? `${url}&${queryString}` : `${url}?${queryString}`;
 }
 
+/**
+ * 尝试把收到的消息体解析为 JSON。
+ */
 function parseIncomingMessage(raw: unknown) {
   if (typeof raw !== 'string') {
     return raw;
@@ -46,6 +61,9 @@ function parseIncomingMessage(raw: unknown) {
   }
 }
 
+/**
+ * 将 close 事件转换为统一上下文对象。
+ */
 function toCloseContext(event: unknown) {
   const source = typeof event === 'object' && event ? (event as Record<string, unknown>) : {};
 
@@ -57,6 +75,10 @@ function toCloseContext(event: unknown) {
   };
 }
 
+/**
+ * 应用层 WebSocket 客户端封装。
+ * 支持自动连接、自动重连、心跳和事件订阅。
+ */
 export class AppWebSocket {
   private socket: WebSocket | null = null;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
@@ -77,6 +99,9 @@ export class AppWebSocket {
     }
   }
 
+  /**
+   * 建立连接并初始化事件监听。
+   */
   async connect() {
     this.manuallyClosed = false;
     this.clearReconnectTimer();
@@ -114,6 +139,9 @@ export class AppWebSocket {
     return this;
   }
 
+  /**
+   * 主动断开连接。
+   */
   disconnect(code?: number, reason?: string) {
     this.manuallyClosed = true;
     this.clearReconnectTimer();
@@ -125,10 +153,16 @@ export class AppWebSocket {
     }
   }
 
+  /**
+   * 获取当前连接状态。
+   */
   get readyState() {
     return this.socket?.readyState ?? WebSocket.CLOSED;
   }
 
+  /**
+   * 发送消息，非字符串会自动序列化。
+   */
   send(payload: any) {
     if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
       throw new Error('WebSocket is not connected.');
@@ -138,10 +172,16 @@ export class AppWebSocket {
     this.socket.send(message);
   }
 
+  /**
+   * 语义化 JSON 发送方法。
+   */
   sendJson(payload: any) {
     this.send(payload);
   }
 
+  /**
+   * 订阅指定事件。
+   */
   on(eventName: string, listener: (payload: any) => void) {
     if (!this.listeners[eventName]) {
       this.listeners[eventName] = new Set();
@@ -154,12 +194,18 @@ export class AppWebSocket {
     };
   }
 
+  /**
+   * 向订阅者广播事件。
+   */
   private emit(eventName: string, payload: any) {
     this.listeners[eventName]?.forEach((listener) => {
       listener(payload);
     });
   }
 
+  /**
+   * 解析最终连接地址。
+   */
   private async buildUrl() {
     const url = this.options.url ?? this.options.path ?? '';
 
@@ -174,6 +220,9 @@ export class AppWebSocket {
     return this.addQuery(resolvedUrl);
   }
 
+  /**
+   * 给连接地址附加通用查询参数。
+   */
   private async addQuery(url: string) {
     const query: Record<string, any> = {
       ...(this.options.query ?? {}),
@@ -186,6 +235,9 @@ export class AppWebSocket {
     return appendQuery(url, query);
   }
 
+  /**
+   * 开启心跳定时器。
+   */
   private startHeartbeat() {
     this.stopHeartbeat();
 
@@ -211,6 +263,9 @@ export class AppWebSocket {
     }, this.options.heartbeatIntervalMs);
   }
 
+  /**
+   * 停止心跳定时器。
+   */
   private stopHeartbeat() {
     if (this.heartbeatTimer) {
       clearInterval(this.heartbeatTimer);
@@ -218,6 +273,9 @@ export class AppWebSocket {
     }
   }
 
+  /**
+   * 按配置调度下一次重连。
+   */
   private scheduleReconnect() {
     const maxReconnectAttempts = this.options.maxReconnectAttempts ?? Infinity;
 
@@ -237,6 +295,9 @@ export class AppWebSocket {
     }, delayMs);
   }
 
+  /**
+   * 清理重连定时器。
+   */
   private clearReconnectTimer() {
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
@@ -245,6 +306,9 @@ export class AppWebSocket {
   }
 }
 
+/**
+ * 创建 WebSocket 客户端实例。
+ */
 export function createWebSocketClient(options: WebSocketClientOptions = {}) {
   return new AppWebSocket(options);
 }

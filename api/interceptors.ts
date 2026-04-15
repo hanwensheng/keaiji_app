@@ -15,10 +15,16 @@ type RetryableRequestConfig = InternalAxiosRequestConfig & {
 
 let refreshPromise: Promise<string | null> | null = null;
 
+/**
+ * 创建请求链路追踪用的 requestId。
+ */
 function createRequestId() {
   return `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/**
+ * 从刷新 token 的返回结果中提取 accessToken。
+ */
 function resolveAccessToken(result: AuthTokens | string | null) {
   if (!result) {
     return null;
@@ -31,6 +37,9 @@ function resolveAccessToken(result: AuthTokens | string | null) {
   return result.accessToken ?? null;
 }
 
+/**
+ * 刷新访问 token，并串行复用同一轮刷新请求。
+ */
 async function refreshAccessToken() {
   const handlers = getAuthInterceptorHandlers();
   const refreshToken = getRefreshToken();
@@ -72,6 +81,9 @@ async function refreshAccessToken() {
   return refreshPromise;
 }
 
+/**
+ * 为 axios 实例挂载统一的请求、响应拦截器。
+ */
 export function applyHttpInterceptors(instance: AxiosInstance) {
   instance.interceptors.request.use((config) => {
     const headers = AxiosHeaders.from(config.headers);

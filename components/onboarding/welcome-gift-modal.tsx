@@ -1,5 +1,8 @@
-import { useRouter } from 'expo-router';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Image, Modal, Pressable, Text, View } from 'react-native';
+
+import { useDesignScale } from '@/hooks/use-design-scale';
+
+const GIFT_HERO_IMAGE = require('@/assets/images/welcome-gift-hero.png');
 
 type WelcomeGiftModalProps = {
   visible: boolean;
@@ -7,99 +10,213 @@ type WelcomeGiftModalProps = {
   onUse: () => void;
 };
 
+/**
+ * 首次启动时展示的新人礼包弹窗。
+ * 样式参考 Figma 导出稿，突出礼包图与优惠券信息。
+ */
 export function WelcomeGiftModal({
   visible,
   onDismiss,
   onUse,
 }: WelcomeGiftModalProps) {
-  const router = useRouter();
+  const { scaleSize } = useDesignScale();
 
   return (
     <Modal animationType="fade" transparent visible={visible}>
       <View
         style={{
           flex: 1,
-          backgroundColor: 'rgba(0, 0, 0, 0.35)',
+          alignItems: 'center',
           justifyContent: 'center',
-          padding: 24,
+          backgroundColor: 'rgba(0, 0, 0, 0.60)',
+          paddingHorizontal: scaleSize(25),
         }}>
         <View
           style={{
-            backgroundColor: '#FFFFFF',
-            borderRadius: 22,
-            overflow: 'hidden',
+            width: scaleSize(320),
+            minHeight: scaleSize(301),
+            transform: [{ translateY: -scaleSize(18) }],
           }}>
+          <Image
+            source={GIFT_HERO_IMAGE}
+            style={{
+              position: 'absolute',
+              top: -scaleSize(120),
+              left: '50%',
+              width: scaleSize(262),
+              height: scaleSize(183),
+              marginLeft: -scaleSize(131),
+              zIndex: 2,
+            }}
+            resizeMode="contain"
+          />
+
           <View
             style={{
-              height: 168,
-              backgroundColor: '#F7F1EA',
+              minHeight: scaleSize(301),
+              borderRadius: scaleSize(6),
+              backgroundColor: '#FFFFFF',
+              paddingTop: scaleSize(94),
+              paddingBottom: scaleSize(24),
               alignItems: 'center',
-              justifyContent: 'center',
             }}>
-            <Text style={{ fontSize: 66 }}>🎉</Text>
-          </View>
-
-          <View style={{ paddingHorizontal: 18, paddingTop: 18, paddingBottom: 22, gap: 16 }}>
             <View
               style={{
-                borderRadius: 16,
-                backgroundColor: '#FFF6F6',
+                width: scaleSize(349),
+                minHeight: scaleSize(103),
+                marginLeft: -scaleSize(1),
+                borderRadius: scaleSize(6),
                 borderWidth: 1,
-                borderColor: '#F4D8D8',
+                borderColor: '#FDDFDF',
+                backgroundColor: '#FFF6F7',
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 14,
-                padding: 14,
+                paddingHorizontal: scaleSize(18),
+                paddingVertical: scaleSize(16),
               }}>
-              <View style={{ flex: 1, gap: 6 }}>
-                <Text style={{ color: '#FF2C2C', fontSize: 32, fontWeight: '700' }}>¥50</Text>
-                <Text style={{ color: '#FF3B30', fontSize: 13 }}>新人券</Text>
+              <View style={{ width: scaleSize(92), alignItems: 'flex-start' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+                  <Text
+                    style={{
+                      color: '#FF0000',
+                      fontSize: scaleSize(20),
+                      lineHeight: scaleSize(26),
+                      fontWeight: '700',
+                    }}>
+                    ¥
+                  </Text>
+                  <Text
+                    style={{
+                      color: '#FF0000',
+                      fontSize: scaleSize(40),
+                      lineHeight: scaleSize(42),
+                      fontWeight: '700',
+                    }}>
+                    50
+                  </Text>
+                </View>
+
+                <View
+                  style={{
+                    marginTop: scaleSize(6),
+                    borderRadius: scaleSize(999),
+                    borderWidth: 1,
+                    borderColor: '#FF5C68',
+                    paddingHorizontal: scaleSize(8),
+                    paddingVertical: scaleSize(2),
+                  }}>
+                  <Text
+                    style={{
+                      color: '#FF5C68',
+                      fontSize: scaleSize(11),
+                      lineHeight: scaleSize(14),
+                    }}>
+                    新人券
+                  </Text>
+                </View>
               </View>
 
-              <View style={{ flex: 2, gap: 6 }}>
-                <Text style={{ color: '#222222', fontSize: 18, fontWeight: '700' }}>恭喜获得新人礼包</Text>
-                <Text style={{ color: '#777777', fontSize: 13 }}>无使用门槛</Text>
-                <Text style={{ color: '#FF3B30', fontSize: 14, fontWeight: '600' }}>23:59:59 后过期</Text>
+              <View
+                style={{
+                  width: 1,
+                  alignSelf: 'stretch',
+                  marginHorizontal: scaleSize(16),
+                  backgroundColor: '#FFC3CA',
+                }}
+              />
+
+              <View style={{ flex: 1, alignItems: 'flex-start' }}>
+                <Text
+                  style={{
+                    color: '#222222',
+                    fontSize: scaleSize(18),
+                    lineHeight: scaleSize(24),
+                    fontWeight: '700',
+                  }}>
+                  恭喜获得新人礼包
+                </Text>
+                <Text
+                  style={{
+                    marginTop: scaleSize(6),
+                    color: '#666666',
+                    fontSize: scaleSize(13),
+                    lineHeight: scaleSize(18),
+                  }}>
+                  无使用门槛
+                </Text>
+                <Text
+                  style={{
+                    marginTop: scaleSize(10),
+                    color: '#FF0000',
+                    fontSize: scaleSize(14),
+                    lineHeight: scaleSize(18),
+                    fontWeight: '600',
+                  }}>
+                  23:59:59 后过期
+                </Text>
               </View>
 
               <Pressable
-                onPress={() => {
-                  onUse();
-                  router.push('/welcome-gift');
-                }}
+                onPress={onUse}
                 style={{
-                  backgroundColor: '#FF2C2C',
-                  borderRadius: 8,
-                  paddingHorizontal: 14,
-                  paddingVertical: 8,
+                  width: scaleSize(60),
+                  height: scaleSize(29),
+                  marginLeft: scaleSize(12),
+                  borderRadius: scaleSize(4),
+                  backgroundColor: '#FF0000',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}>
-                <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '600' }}>使用</Text>
+                <Text
+                  style={{
+                    color: '#FFFFFF',
+                    fontSize: scaleSize(13),
+                    fontWeight: '600',
+                  }}>
+                  使用
+                </Text>
               </Pressable>
             </View>
 
             <Pressable
-              onPress={() => {
-                onUse();
-                router.push('/welcome-gift');
-              }}
+              onPress={onUse}
               style={{
-                backgroundColor: '#111111',
-                borderRadius: 10,
+                width: scaleSize(148),
+                height: scaleSize(34),
+                marginTop: scaleSize(35),
+                borderRadius: scaleSize(4),
+                borderWidth: 1,
+                borderColor: '#E3E3E3',
+                backgroundColor: '#222222',
                 alignItems: 'center',
                 justifyContent: 'center',
-                paddingVertical: 14,
               }}>
-              <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '600' }}>立即使用</Text>
+              <Text
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: scaleSize(12),
+                  fontWeight: '600',
+                }}>
+                立即使用
+              </Text>
             </Pressable>
 
             <Pressable
               onPress={onDismiss}
               style={{
+                marginTop: scaleSize(8),
+                paddingVertical: scaleSize(6),
                 alignItems: 'center',
                 justifyContent: 'center',
-                paddingVertical: 4,
               }}>
-              <Text style={{ color: '#8A8A8A', fontSize: 15 }}>随便看看</Text>
+              <Text
+                style={{
+                  color: '#595959',
+                  fontSize: scaleSize(12),
+                  lineHeight: scaleSize(17),
+                }}>
+                随便看看
+              </Text>
             </Pressable>
           </View>
         </View>
