@@ -36,7 +36,7 @@ export default function WelcomeGiftScreen() {
    * 跳转回首页，方便用户直接开始创作。
    */
   const handleStartCreate = () => {
-    router.replace('/home');
+    router.replace('/select-craft');
   };
 
   return (

@@ -164,7 +164,7 @@ export default function MissingDeviceModelSuccessScreen() {
           </View>
 
           <Pressable
-            onPress={() => router.replace('/home')}
+            onPress={() => router.replace('/select-craft')}
             style={{
               width: '100%',
               minHeight: scaleSize(50),

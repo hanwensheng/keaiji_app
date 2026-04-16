@@ -1,24 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import type { ImageSourcePropType } from 'react-native';
 import { Image, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { useFocusEffect } from '@react-navigation/native';
 
+import { HomeEntryOverlay } from '@/components/home/home-entry-overlay';
 import { SelectionPageShell } from '@/components/select/selection-page-shell';
 import {
   EFFECT_OPTIONS,
-  IMAGE_OPTIONS,
   MATERIAL_OPTIONS,
   MATERIAL_VARIANTS,
   getOptionTitleByKey,
   getSecondaryTitleByKey,
 } from '@/components/select/select-options';
-import { StandardBottomSheet } from '@/components/ui/standard-bottom-sheet';
+import { AppToast } from '@/components/ui/app-toast';
+import {
+  clearActiveDiyDraftId,
+  deleteDiyDraft,
+  readDiyDraftIndex,
+  resolveDiyDraftSession,
+  setActiveDiyDraftId,
+} from '@/features/diy-editor/repository';
+import type { DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy-editor/types';
 import { useDesignScale } from '@/hooks/use-design-scale';
-
-/**
- * 工艺中间页底部弹层类型。
- */
-type SheetType = 'image' | null;
 
 /**
  * 工艺页步骤卡片属性。
@@ -36,6 +41,8 @@ type StepCardProps = {
   active?: boolean;
   /** 是否显示左侧预览图。 */
   showPreview?: boolean;
+  /** 自定义预览图。 */
+  previewSource?: ImageSourcePropType;
   /** 选中后展示在预览态下的补充说明。 */
   selectedDescription?: string;
   /** 点击卡片时触发。 */
@@ -83,9 +90,15 @@ function CheckBadge({
 }
 
 /**
- * 效果卡片内的小图预览。
+ * 工艺卡片中统一的手机壳预览图。
  */
-function EffectPreview({ scaleSize }: { scaleSize: (value: number) => number }) {
+function StepPreview({
+  scaleSize,
+  source,
+}: {
+  scaleSize: (value: number) => number;
+  source?: ImageSourcePropType;
+}) {
   return (
     <View
       style={{
@@ -95,13 +108,48 @@ function EffectPreview({ scaleSize }: { scaleSize: (value: number) => number }) 
         overflow: 'hidden',
         backgroundColor: '#D9D9D9',
       }}>
-      <Image
-        source={EFFECT_PLACEHOLDER_IMAGE}
-        style={{ width: '100%', height: '100%' }}
-        resizeMode="cover"
-      />
+      <Image source={source ?? EFFECT_PLACEHOLDER_IMAGE} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
     </View>
   );
+}
+
+/**
+ * 根据草稿列表生成顶部 tab 标题，重复机型会自动追加序号，避免标签重名。
+ */
+function buildDraftTabLabels(items: DiyDraftIndexItem[]) {
+  const baseCounter = new Map<string, number>();
+  const totalCounter = new Map<string, number>();
+
+  const buildBaseLabel = (modelName: string) => {
+    const compact = modelName
+      .trim()
+      .toLowerCase()
+      .replace(/^iphone\s*/i, '')
+      .replace(/^galaxy\s*/i, '')
+      .replace(/\s+/g, '')
+      .replace(/promax/g, 'pro')
+      .replace(/plus/g, '+');
+
+    return compact || modelName.trim().toLowerCase();
+  };
+
+  items.forEach((item) => {
+    const baseLabel = buildBaseLabel(item.modelName);
+    totalCounter.set(baseLabel, (totalCounter.get(baseLabel) ?? 0) + 1);
+  });
+
+  return items.map((item) => {
+    const baseLabel = buildBaseLabel(item.modelName);
+    const currentCount = (baseCounter.get(baseLabel) ?? 0) + 1;
+    const totalCount = totalCounter.get(baseLabel) ?? 1;
+    baseCounter.set(baseLabel, currentCount);
+
+    return {
+      ...item,
+      label: totalCount > 1 ? `${baseLabel}-${currentCount}` : baseLabel,
+      fullLabel: item.modelName,
+    };
+  });
 }
 
 /**
@@ -114,6 +162,7 @@ function StepCard({
   value,
   active = false,
   showPreview = false,
+  previewSource,
   selectedDescription,
   onPress,
   scaleSize,
@@ -167,7 +216,7 @@ function StepCard({
         }}>
         {withPreview ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(14), flex: 1 }}>
-            <EffectPreview scaleSize={scaleSize} />
+            <StepPreview scaleSize={scaleSize} source={previewSource} />
             <View style={{ gap: scaleSize(10), flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(6) }}>
                 <CheckBadge scaleSize={scaleSize} />
@@ -228,51 +277,79 @@ export function SelectCraftScreenContent() {
   const { scaleSize } = useDesignScale();
   const params = useLocalSearchParams<{
     model?: string | string[];
-    selectedEffect?: string | string[];
-    selectedMaterial?: string | string[];
-    selectedVariant?: string | string[];
-    selectedImage?: string | string[];
+    brand?: string | string[];
+    draftId?: string | string[];
   }>();
-  const [activeSheet, setActiveSheet] = useState<SheetType>(null);
   const [selectedEffectKey, setSelectedEffectKey] = useState<string | null>(null);
   const [selectedMaterialKey, setSelectedMaterialKey] = useState<string | null>(null);
   const [selectedVariantKey, setSelectedVariantKey] = useState<string | null>(null);
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
-
-  const currentModel = getSingleParam(params.model)?.trim() || 'iPhone 17 Pro Max';
+  const [currentDraftId, setCurrentDraftId] = useState<string | null>(
+    getSingleParam(params.draftId) ?? null
+  );
+  const [currentModel, setCurrentModel] = useState(
+    getSingleParam(params.model)?.trim() || '选择手机型号'
+  );
+  const [diySummary, setDiySummary] = useState<DiyDraftSummary | null>(null);
+  const [draftTabs, setDraftTabs] = useState<DiyDraftIndexItem[]>([]);
+  const [toastMessage, setToastMessage] = useState('');
+  const [toastVisible, setToastVisible] = useState(false);
+  const [isDraftResolved, setIsDraftResolved] = useState(false);
+  const headerTabs = useMemo(() => buildDraftTabLabels(draftTabs), [draftTabs]);
 
   /**
-   * 接收子页面返回的路由参数并恢复选择状态。
+   * 同步顶部多手机壳 tab 数据。
    */
-  useEffect(() => {
-    const nextEffectKey = getSingleParam(params.selectedEffect);
-    const nextMaterialKey = getSingleParam(params.selectedMaterial);
-    const nextVariantKey = getSingleParam(params.selectedVariant);
-    const nextImage = getSingleParam(params.selectedImage);
+  const hydrateDraftTabs = useCallback(async () => {
+    const indexItems = await readDiyDraftIndex();
+    setDraftTabs(indexItems);
+  }, []);
 
-    if (nextEffectKey && EFFECT_OPTIONS.some((item) => item.key === nextEffectKey)) {
-      setSelectedEffectKey(nextEffectKey);
-    } else {
+  /**
+   * 读取当前会话草稿，并在必要时根据 URL 兜底机型创建新草稿。
+   */
+  const hydrateDraft = useCallback(async () => {
+    setIsDraftResolved(false);
+    const routeDraftId = getSingleParam(params.draftId) ?? undefined;
+    const routeModel = getSingleParam(params.model)?.trim() || undefined;
+    const routeBrand = getSingleParam(params.brand)?.trim() || undefined;
+    const nextDraft = await resolveDiyDraftSession({
+      draftId: currentDraftId ?? routeDraftId,
+      modelName: routeModel,
+      brandName: routeBrand,
+      createIfMissing: Boolean(routeModel),
+    });
+
+    if (!nextDraft) {
+      setCurrentDraftId(null);
+      setCurrentModel(routeModel ?? '选择手机型号');
       setSelectedEffectKey(null);
+      setSelectedMaterialKey(null);
+      setSelectedVariantKey(null);
+      setDiySummary(null);
+      await hydrateDraftTabs();
+      setIsDraftResolved(true);
+      return;
     }
 
-    if (nextMaterialKey && MATERIAL_OPTIONS.some((item) => item.key === nextMaterialKey)) {
-      setSelectedMaterialKey(nextMaterialKey);
-    }
+    setCurrentDraftId(nextDraft.draftId);
+    setCurrentModel(nextDraft.product.modelName);
+    setSelectedEffectKey(nextDraft.product.effectKey ?? null);
+    setSelectedMaterialKey(nextDraft.product.materialKey ?? null);
+    setSelectedVariantKey(nextDraft.product.materialVariantKey ?? null);
+    setDiySummary(nextDraft.summary);
+    await hydrateDraftTabs();
+    setIsDraftResolved(true);
+  }, [currentDraftId, hydrateDraftTabs, params.brand, params.draftId, params.model]);
 
-    if (nextVariantKey && MATERIAL_VARIANTS.some((item) => item.key === nextVariantKey)) {
-      setSelectedVariantKey(nextVariantKey);
-    }
+  useEffect(() => {
+    void hydrateDraft();
+  }, [hydrateDraft]);
 
-    if (nextImage && IMAGE_OPTIONS.includes(nextImage)) {
-      setSelectedImage(nextImage);
-    }
-  }, [
-    params.selectedEffect,
-    params.selectedImage,
-    params.selectedMaterial,
-    params.selectedVariant,
-  ]);
+  useFocusEffect(
+    useCallback(() => {
+      void hydrateDraft();
+    }, [hydrateDraft])
+  );
 
   const selectedEffectTitle = getOptionTitleByKey(EFFECT_OPTIONS, selectedEffectKey);
   const selectedMaterialTitle = getOptionTitleByKey(MATERIAL_OPTIONS, selectedMaterialKey);
@@ -281,16 +358,74 @@ export function SelectCraftScreenContent() {
     selectedMaterialTitle && selectedVariantTitle
       ? `${selectedMaterialTitle} · ${selectedVariantTitle}`
       : selectedMaterialTitle || undefined;
+  const designPreviewSource =
+    diySummary?.coverPreviewUri ? { uri: diySummary.coverPreviewUri } : undefined;
+  const showHomeOverlay = isDraftResolved && !currentDraftId && draftTabs.length === 0;
+
+  useEffect(() => {
+    if (!toastVisible) {
+      return undefined;
+    }
+
+    const timer = setTimeout(() => {
+      setToastVisible(false);
+    }, 1800);
+
+    return () => clearTimeout(timer);
+  }, [toastVisible]);
 
   /**
-   * 清空当前工艺页里的已选设计，恢复为初始状态。
+   * 展示工艺页里的弱提醒提示。
    */
-  const resetDesignSelections = () => {
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+    setToastVisible(false);
+
+    requestAnimationFrame(() => {
+      setToastVisible(true);
+    });
+  }, []);
+
+  /**
+   * 点击顶部 tab 时切换当前激活草稿。
+   */
+  const handleSelectDraftTab = useCallback(
+    async (draftId: string) => {
+      if (!draftId || draftId === currentDraftId) {
+        return;
+      }
+
+      await setActiveDiyDraftId(draftId);
+      setCurrentDraftId(draftId);
+    },
+    [currentDraftId]
+  );
+
+  /**
+   * 删除当前工艺草稿，并自动切换到下一个可用草稿。
+   */
+  const resetDesignSelections = async () => {
+    if (!currentDraftId) {
+      return;
+    }
+
+    await deleteDiyDraft(currentDraftId);
+    const remainingDrafts = await readDiyDraftIndex();
+    setDraftTabs(remainingDrafts);
+
+    if (remainingDrafts[0]?.draftId) {
+      await setActiveDiyDraftId(remainingDrafts[0].draftId);
+      setCurrentDraftId(remainingDrafts[0].draftId);
+      return;
+    }
+
+    await clearActiveDiyDraftId();
+    setCurrentDraftId(null);
+    setCurrentModel('选择手机型号');
     setSelectedEffectKey(null);
     setSelectedMaterialKey(null);
     setSelectedVariantKey(null);
-    setSelectedImage(null);
-    setActiveSheet(null);
+    setDiySummary(null);
   };
 
   return (
@@ -298,127 +433,77 @@ export function SelectCraftScreenContent() {
       <SelectionPageShell
         model={currentModel}
         onChangeModel={() => router.push('/select-device-model')}
-        onDeleteDesign={resetDesignSelections}>
-        <View
-          style={{
-            paddingTop: scaleSize(52),
-            paddingHorizontal: scaleSize(20),
-            gap: scaleSize(12),
-          }}>
-          <StepCard
-            index="1."
-            title="选择效果"
-            subtitle="选择手机壳效果"
-            value={selectedEffectTitle}
-            active={Boolean(selectedEffectKey)}
-            showPreview={Boolean(selectedEffectKey)}
-            selectedDescription="已完成效果配置，可返回重新切换。"
-            onPress={() =>
-              router.push({
-                pathname: '/select-effect',
-                params: {
-                  model: currentModel,
-                  selectedEffect: selectedEffectKey,
-                  selectedMaterial: selectedMaterialKey ?? '',
-                  selectedVariant: selectedVariantKey ?? '',
-                  selectedImage: selectedImage ?? '',
-                },
-              })
-            }
-            scaleSize={scaleSize}
-          />
+        onDeleteDesign={resetDesignSelections}
+        tabs={headerTabs}
+        activeDraftId={currentDraftId}
+        onSelectTab={handleSelectDraftTab}>
+        <View style={{ flex: 1 }}>
+          {currentDraftId ? (
+            <View
+              style={{
+                paddingTop: scaleSize(40),
+                gap: scaleSize(12),
+              }}>
+              <View
+                style={{
+                  paddingHorizontal: scaleSize(20),
+                  gap: scaleSize(12),
+                }}>
+                <StepCard
+                  index="1."
+                  title="选择效果"
+                  subtitle="选择手机壳效果"
+                  value={selectedEffectTitle}
+                  active={Boolean(selectedEffectKey)}
+                  showPreview={Boolean(selectedEffectKey)}
+                  selectedDescription="已完成效果配置，可返回重新切换。"
+                  onPress={() => router.push('/select-effect')}
+                  scaleSize={scaleSize}
+                />
 
-          <StepCard
-            index="2."
-            title="选择材质"
-            subtitle="选择手机壳材质"
-            value={materialValue}
-            active={Boolean(selectedMaterialKey)}
-            showPreview={Boolean(selectedMaterialKey)}
-            selectedDescription="已完成材质配置，可返回重新切换。"
-            onPress={() =>
-              router.push({
-                pathname: '/select-material',
-                params: {
-                  model: currentModel,
-                  selectedEffect: selectedEffectKey,
-                  selectedMaterial: selectedMaterialKey ?? '',
-                  selectedVariant: selectedVariantKey ?? '',
-                  selectedImage: selectedImage ?? '',
-                },
-              })
-            }
-            scaleSize={scaleSize}
-          />
+                <StepCard
+                  index="2."
+                  title="选择材质"
+                  subtitle="选择手机壳材质"
+                  value={materialValue}
+                  active={Boolean(selectedMaterialKey)}
+                  showPreview={Boolean(selectedMaterialKey)}
+                  selectedDescription="已完成材质配置，可返回重新切换。"
+                  onPress={() => router.push('/select-material')}
+                  scaleSize={scaleSize}
+                />
 
-          <StepCard
-            index="3."
-            title="选择图片"
-            subtitle="上传或选择图片"
-            value={selectedImage ?? undefined}
-            active={Boolean(selectedImage)}
-            showPreview={Boolean(selectedImage)}
-            selectedDescription="已完成图片选择，可返回重新替换。"
-            onPress={() => setActiveSheet('image')}
-            scaleSize={scaleSize}
+                <StepCard
+                  index="3."
+                  title="选择图片"
+                  subtitle="上传或选择图片"
+                  value={diySummary?.hasEditorContent ? '已完成图案设计' : undefined}
+                  active={Boolean(diySummary?.hasEditorContent)}
+                  showPreview={Boolean(diySummary?.hasEditorContent)}
+                  previewSource={designPreviewSource}
+                  selectedDescription="已完成图案设计，可返回继续编辑。"
+                  onPress={() => {
+                    if (!selectedEffectKey || !selectedMaterialKey) {
+                      showToast('请先完成选择效果和选择材质');
+                      return;
+                    }
+
+                    router.push('/diy-editor');
+                  }}
+                  scaleSize={scaleSize}
+                />
+              </View>
+            </View>
+          ) : null}
+
+          <AppToast
+            visible={!showHomeOverlay && toastVisible}
+            message={toastMessage}
+            bottomOffset={scaleSize(110)}
           />
         </View>
       </SelectionPageShell>
-
-      <StandardBottomSheet
-        visible={activeSheet === 'image'}
-        onClose={() => setActiveSheet(null)}
-        title="选择图片"
-        description="这里先用弹出层模拟图片来源，后续可以替换成真实上传或相册选择。"
-        minHeight="46%">
-        <View style={{ gap: scaleSize(10) }}>
-          {IMAGE_OPTIONS.map((option) => {
-            const selected = option === selectedImage;
-
-            return (
-              <Pressable
-                key={option}
-                onPress={() => {
-                  setSelectedImage(option);
-                  setActiveSheet(null);
-                }}
-                style={{
-                  minHeight: scaleSize(72),
-                  borderRadius: scaleSize(14),
-                  backgroundColor: selected ? '#222222' : '#F7F7F7',
-                  paddingHorizontal: scaleSize(14),
-                  paddingVertical: scaleSize(12),
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(12), flex: 1 }}>
-                  <Image
-                    source={EFFECT_PLACEHOLDER_IMAGE}
-                    resizeMode="cover"
-                    style={{
-                      width: scaleSize(36),
-                      height: scaleSize(36),
-                      borderRadius: scaleSize(10),
-                      backgroundColor: '#D9D9D9',
-                    }}
-                  />
-                  <Text
-                    style={{
-                      color: selected ? '#FFFFFF' : '#222222',
-                      fontSize: scaleSize(14),
-                      lineHeight: scaleSize(18),
-                      fontWeight: selected ? '600' : '500',
-                    }}>
-                    {option}
-                  </Text>
-                </View>
-                {selected ? <CheckBadge dark scaleSize={scaleSize} /> : null}
-              </Pressable>
-            );
-          })}
-        </View>
-      </StandardBottomSheet>
+      <HomeEntryOverlay showStartPanel={showHomeOverlay} />
     </>
   );
 }

@@ -1,6 +1,13 @@
-import type { SelectionOption, SelectionSecondaryOption } from '@/components/select/selection-option-page';
+import type {
+  SelectionOption,
+  SelectionSecondaryOption,
+} from '@/components/select/selection-option-page';
 
-const DEFAULT_PREVIEW = require('@/assets/images/gongyi-default.png');
+/**
+ * 选择链路统一使用的手机壳效果预览占位图。
+ * 后续如果效果/材质改为真实接口图片，这里可以平滑替换。
+ */
+export const DEFAULT_SELECTION_PREVIEW = require('@/assets/images/gongyi-default.png');
 
 /**
  * 选择效果页的静态效果数据。
@@ -10,13 +17,13 @@ export const EFFECT_OPTIONS: SelectionOption[] = [
     key: 'double-cloud',
     title: '双层云悬浮',
     subtitle: '硬底软边二合一，手感舒适。全包边设计，抗震防摔，全包镜头保护。',
-    image: DEFAULT_PREVIEW,
+    image: DEFAULT_SELECTION_PREVIEW,
   },
   {
     key: 'single-layer',
     title: '单层图',
     subtitle: '画面更利落直观，适合极简排版、单图展示和轻视觉风格。',
-    image: DEFAULT_PREVIEW,
+    image: DEFAULT_SELECTION_PREVIEW,
   },
 ];
 
@@ -28,13 +35,13 @@ export const MATERIAL_OPTIONS: SelectionOption[] = [
     key: 'glow-soft-shell',
     title: '琉光素肌壳',
     subtitle: '全包边设计，抗震防摔手感舒适，镜头全包保护，握持更细腻。',
-    image: DEFAULT_PREVIEW,
+    image: DEFAULT_SELECTION_PREVIEW,
   },
   {
     key: 'matte-yarn-shell',
     title: '素纱哑光壳',
     subtitle: '轻磨砂触感更克制，整体更低调耐看，适合日常和商务通勤风格。',
-    image: DEFAULT_PREVIEW,
+    image: DEFAULT_SELECTION_PREVIEW,
   },
 ];
 
@@ -71,4 +78,23 @@ export function getSecondaryTitleByKey(
   key?: string | null
 ) {
   return options.find((item) => item.key === key)?.title;
+}
+
+/**
+ * 根据效果和材质选择结果，解析当前应该展示的手机壳预览图。
+ * 设计稿里的 DIY 手机壳展示，理论上应承接前两步的选中结果。
+ */
+export function getCraftPreviewSource(params: {
+  effectKey?: string | null;
+  materialKey?: string | null;
+}) {
+  const materialPreview = MATERIAL_OPTIONS.find((item) => item.key === params.materialKey)?.image;
+
+  if (materialPreview) {
+    return materialPreview;
+  }
+
+  const effectPreview = EFFECT_OPTIONS.find((item) => item.key === params.effectKey)?.image;
+
+  return effectPreview ?? DEFAULT_SELECTION_PREVIEW;
 }

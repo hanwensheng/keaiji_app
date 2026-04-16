@@ -1,0 +1,845 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import * as ImagePicker from 'expo-image-picker';
+
+import {
+  DIY_CANVAS_HEIGHT,
+  DIY_CANVAS_WIDTH,
+  DIY_MIN_ELEMENT_SIZE,
+  DIY_STICKER_PRESETS,
+} from './constants';
+import {
+  clearDraftDesign,
+  copyPickerAssetToDraft,
+  resolveDiyDraftSession,
+  saveDiyDraft,
+  updateDraftProductSelection,
+} from './repository';
+import type {
+  DiyDraft,
+  DiyEditorUiState,
+  DiyElement,
+  DiySceneKey,
+  DiyStickerPreset,
+  DiyToolKey,
+} from './types';
+import {
+  buildDraftSummary,
+  clamp,
+  cloneDraft,
+  createImageLikeElement,
+  createNowIsoString,
+  createStickerElement,
+  createTextElement,
+  getNextZIndex,
+  moveSceneElementLayer,
+  normalizeSceneElements,
+  removeSceneElement,
+  replaceSceneElement,
+} from './utils';
+
+/**
+ * Hook 入参。
+ */
+type UseDiyEditorParams = {
+  /** 草稿 ID。 */
+  draftId?: string;
+  /** 手机型号。 */
+  modelName?: string;
+  /** 手机品牌。 */
+  brandName?: string;
+};
+
+/**
+ * 变换更新参数。
+ */
+type TransformPatch = Partial<DiyElement['transform']>;
+
+/**
+ * 拖拽开始时的快照数据。
+ */
+type GestureSnapshot = {
+  /** 操作前的草稿快照。 */
+  draft: DiyDraft;
+};
+
+/**
+ * DIY 编辑器核心状态与行为 Hook。
+ * 负责草稿加载、自动保存、元素编辑、历史记录、图片导入和提交回填。
+ */
+export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorParams) {
+  const [draft, setDraft] = useState<DiyDraft | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [uiState, setUiState] = useState<DiyEditorUiState>({
+    activeTool: null,
+    previewVisible: false,
+    selectedElementId: undefined,
+  });
+  const [textDraft, setTextDraft] = useState('');
+  const [historyPast, setHistoryPast] = useState<DiyDraft[]>([]);
+  const [historyFuture, setHistoryFuture] = useState<DiyDraft[]>([]);
+  const draftRef = useRef<DiyDraft | null>(null);
+  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const gestureSnapshotRef = useRef<GestureSnapshot | null>(null);
+  const hasHydratedRef = useRef(false);
+
+  /**
+   * 保持 ref 与最新草稿同步，便于在 undo/redo 中读取最新值。
+   */
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
+
+  /**
+   * 首次加载或创建本地草稿。
+   */
+  useEffect(() => {
+    let isMounted = true;
+
+    async function bootstrapDraft() {
+      try {
+        setIsLoading(true);
+        const nextDraft = await resolveDiyDraftSession({
+          draftId,
+          modelName,
+          brandName,
+          createIfMissing: Boolean(modelName),
+        });
+
+        if (!isMounted) {
+          return;
+        }
+
+        if (!nextDraft) {
+          setErrorMessage('未找到可编辑草稿，请先完成手机型号选择。');
+          return;
+        }
+
+        setDraft(nextDraft);
+        setTextDraft('');
+        setHistoryPast([]);
+        setHistoryFuture([]);
+        hasHydratedRef.current = true;
+      } catch (error) {
+        if (!isMounted) {
+          return;
+        }
+
+        setErrorMessage('DIY 草稿初始化失败，请稍后重试。');
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void bootstrapDraft();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [brandName, draftId, modelName]);
+
+  /**
+   * 自动保存当前草稿。
+   */
+  useEffect(() => {
+    if (!draft || !hasHydratedRef.current) {
+      return;
+    }
+
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current);
+    }
+
+    autosaveTimerRef.current = setTimeout(() => {
+      void (async () => {
+        try {
+          setIsSaving(true);
+          await saveDiyDraft(draft);
+        } catch {
+          setErrorMessage('草稿自动保存失败，已保留在当前会话。');
+        } finally {
+          setIsSaving(false);
+        }
+      })();
+    }, 450);
+
+    return () => {
+      if (autosaveTimerRef.current) {
+        clearTimeout(autosaveTimerRef.current);
+      }
+    };
+  }, [draft]);
+
+  const activeScene = draft?.scenes[draft.activeScene];
+  const selectedElement = useMemo(() => {
+    if (!draft || !uiState.selectedElementId) {
+      return undefined;
+    }
+
+    return [...draft.scenes.background.elements, ...draft.scenes.foreground.elements].find(
+      (item) => item.id === uiState.selectedElementId
+    );
+  }, [draft, uiState.selectedElementId]);
+
+  /**
+   * 推送一份历史快照。
+   */
+  const pushHistorySnapshot = useCallback((snapshot: DiyDraft) => {
+    setHistoryPast((current) => [...current.slice(-29), cloneDraft(snapshot)]);
+    setHistoryFuture([]);
+  }, []);
+
+  /**
+   * 应用草稿修改。
+   */
+  const applyDraftMutation = useCallback(
+    (mutator: (draftValue: DiyDraft) => void, options?: { withHistory?: boolean }) => {
+      setDraft((current) => {
+        if (!current) {
+          return current;
+        }
+
+        const previous = cloneDraft(current);
+        const nextDraft = cloneDraft(current);
+        mutator(nextDraft);
+        nextDraft.updatedAt = createNowIsoString();
+        nextDraft.summary = buildDraftSummary(nextDraft);
+
+        if (options?.withHistory !== false) {
+          pushHistorySnapshot(previous);
+        }
+
+        return nextDraft;
+      });
+    },
+    [pushHistorySnapshot]
+  );
+
+  /**
+   * 当前选中元素所在场景。
+   */
+  const selectedElementSceneKey = selectedElement?.scene;
+
+  /**
+   * 更新指定场景数据。
+   */
+  const updateScene = useCallback(
+    (
+      sceneKey: DiySceneKey,
+      updater: (sceneElementsDraft: DiyDraft['scenes'][DiySceneKey]) => DiyDraft['scenes'][DiySceneKey],
+      options?: { withHistory?: boolean }
+    ) => {
+      applyDraftMutation(
+        (draftValue) => {
+          draftValue.scenes[sceneKey] = updater(draftValue.scenes[sceneKey]);
+        },
+        options
+      );
+    },
+    [applyDraftMutation]
+  );
+
+  /**
+   * 切换当前编辑场景。
+   */
+  const selectScene = useCallback((sceneKey: DiySceneKey) => {
+    setDraft((current) => {
+      if (!current) {
+        return current;
+      }
+
+      return {
+        ...current,
+        activeScene: sceneKey,
+        updatedAt: createNowIsoString(),
+        summary: buildDraftSummary({ ...current, activeScene: sceneKey }),
+      };
+    });
+    setUiState((current) => ({ ...current, selectedElementId: undefined }));
+  }, []);
+
+  /**
+   * 打开某个工具面板。
+   */
+  const openTool = useCallback((tool: DiyToolKey) => {
+    setUiState((current) => ({ ...current, activeTool: tool }));
+  }, []);
+
+  /**
+   * 关闭工具面板。
+   */
+  const closeTool = useCallback(() => {
+    setUiState((current) => ({ ...current, activeTool: null }));
+    setTextDraft('');
+  }, []);
+
+  /**
+   * 选择元素。
+   */
+  const selectElement = useCallback((elementId?: string) => {
+    setUiState((current) => ({
+      ...current,
+      selectedElementId: elementId,
+    }));
+  }, []);
+
+  /**
+   * 更新场景透明度。
+   */
+  const updateSceneOpacity = useCallback(
+    (sceneKey: DiySceneKey, opacity: number) => {
+      updateScene(
+        sceneKey,
+        (sceneValue) => ({
+          ...sceneValue,
+          backgroundOpacity: clamp(opacity, 0.1, 1),
+        }),
+        { withHistory: false }
+      );
+    },
+    [updateScene]
+  );
+
+  /**
+   * 从相册导入图片并插入当前场景。
+   */
+  const addImageFromPicker = useCallback(async () => {
+    if (!draftRef.current) {
+      return;
+    }
+
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        allowsMultipleSelection: false,
+        quality: 1,
+      });
+
+      if (result.canceled || !result.assets?.length) {
+        return;
+      }
+
+      const pickedAsset = result.assets[0];
+      const savedAsset = await copyPickerAssetToDraft(draftRef.current.draftId, pickedAsset);
+      let insertedElementId = '';
+
+      applyDraftMutation((draftValue) => {
+        const scene = draftValue.scenes[draftValue.activeScene];
+        draftValue.assets.unshift(savedAsset);
+        const nextElement = createImageLikeElement({
+          type: 'image',
+          scene: draftValue.activeScene,
+          name: pickedAsset.fileName || '图片',
+          assetId: savedAsset.id,
+          width: savedAsset.width,
+          height: savedAsset.height,
+          zIndex: getNextZIndex(scene),
+        });
+        insertedElementId = nextElement.id;
+        scene.elements.push(nextElement);
+      });
+
+      setUiState((current) => ({
+        ...current,
+        activeTool: null,
+        selectedElementId: insertedElementId,
+      }));
+    } catch {
+      setErrorMessage('读取相册失败，请检查权限或稍后再试。');
+    }
+  }, [applyDraftMutation]);
+
+  /**
+   * 基于当前选中的图片元素生成前景抠图占位。
+   * 当前先复用同一张图片，后续可无缝替换为真实抠图服务。
+   */
+  const createCutoutFromSelection = useCallback(() => {
+    const currentDraft = draftRef.current;
+
+    if (!currentDraft || !selectedElement || (selectedElement.type !== 'image' && selectedElement.type !== 'cutout')) {
+      setErrorMessage('请先选中一张图片，再执行抠图。');
+      return;
+    }
+
+    let insertedElementId = '';
+    applyDraftMutation((draftValue) => {
+      const foregroundScene = draftValue.scenes.foreground;
+      const clonedElement = createImageLikeElement({
+        type: 'cutout',
+        scene: 'foreground',
+        name: `${selectedElement.name}-抠图`,
+        assetId: selectedElement.assetId,
+        width: selectedElement.transform.width,
+        height: selectedElement.transform.height,
+        zIndex: getNextZIndex(foregroundScene),
+      });
+
+      clonedElement.transform.x = clamp(selectedElement.transform.x, 0, DIY_CANVAS_WIDTH - clonedElement.transform.width);
+      clonedElement.transform.y = clamp(selectedElement.transform.y, 0, DIY_CANVAS_HEIGHT - clonedElement.transform.height);
+      insertedElementId = clonedElement.id;
+      foregroundScene.elements.push(clonedElement);
+      draftValue.activeScene = 'foreground';
+    });
+
+    setUiState((current) => ({
+      ...current,
+      activeTool: null,
+      selectedElementId: insertedElementId,
+    }));
+  }, [applyDraftMutation, selectedElement]);
+
+  /**
+   * 新增文字元素。
+   */
+  const addTextElement = useCallback(
+    (text?: string) => {
+      let insertedElementId = '';
+      applyDraftMutation((draftValue) => {
+        const scene = draftValue.scenes[draftValue.activeScene];
+        const nextElement = createTextElement(draftValue.activeScene, getNextZIndex(scene), text || undefined);
+        insertedElementId = nextElement.id;
+        scene.elements.push(nextElement);
+      });
+      setTextDraft('');
+      setUiState((current) => ({
+        ...current,
+        activeTool: null,
+        selectedElementId: insertedElementId,
+      }));
+    },
+    [applyDraftMutation]
+  );
+
+  /**
+   * 更新当前选中文字内容。
+   */
+  const updateSelectedTextContent = useCallback(
+    (text: string) => {
+      if (!selectedElement || selectedElement.type !== 'text') {
+        return;
+      }
+
+      updateScene(
+        selectedElement.scene,
+        (sceneValue) =>
+          replaceSceneElement(sceneValue, selectedElement.id, (element) => {
+            if (element.type !== 'text') {
+              return element;
+            }
+
+            return {
+              ...element,
+              text,
+              updatedAt: createNowIsoString(),
+            };
+          })
+      );
+      setTextDraft(text);
+    },
+    [selectedElement, updateScene]
+  );
+
+  /**
+   * 新增贴纸元素。
+   */
+  const addStickerElement = useCallback(
+    (preset: DiyStickerPreset) => {
+      let insertedElementId = '';
+      applyDraftMutation((draftValue) => {
+        const scene = draftValue.scenes[draftValue.activeScene];
+        const nextElement = createStickerElement(draftValue.activeScene, getNextZIndex(scene), preset);
+        insertedElementId = nextElement.id;
+        scene.elements.push(nextElement);
+      });
+      setUiState((current) => ({
+        ...current,
+        activeTool: null,
+        selectedElementId: insertedElementId,
+      }));
+    },
+    [applyDraftMutation]
+  );
+
+  /**
+   * 开始元素拖拽/缩放手势。
+   */
+  const beginElementGesture = useCallback(() => {
+    if (draftRef.current && !gestureSnapshotRef.current) {
+      gestureSnapshotRef.current = {
+        draft: cloneDraft(draftRef.current),
+      };
+    }
+  }, []);
+
+  /**
+   * 更新选中元素的几何信息。
+   */
+  const updateSelectedTransform = useCallback(
+    (patch: TransformPatch) => {
+      if (!selectedElement) {
+        return;
+      }
+
+      updateScene(
+        selectedElement.scene,
+        (sceneValue) =>
+          replaceSceneElement(sceneValue, selectedElement.id, (element) => {
+            const nextWidth = clamp(
+              patch.width ?? element.transform.width,
+              DIY_MIN_ELEMENT_SIZE,
+              DIY_CANVAS_WIDTH
+            );
+            const nextHeight = clamp(
+              patch.height ?? element.transform.height,
+              DIY_MIN_ELEMENT_SIZE,
+              DIY_CANVAS_HEIGHT
+            );
+            const nextX = clamp(
+              patch.x ?? element.transform.x,
+              0,
+              Math.max(0, DIY_CANVAS_WIDTH - nextWidth)
+            );
+            const nextY = clamp(
+              patch.y ?? element.transform.y,
+              0,
+              Math.max(0, DIY_CANVAS_HEIGHT - nextHeight)
+            );
+
+            return {
+              ...element,
+              transform: {
+                x: nextX,
+                y: nextY,
+                width: nextWidth,
+                height: nextHeight,
+                rotation: patch.rotation ?? element.transform.rotation,
+              },
+              updatedAt: createNowIsoString(),
+            };
+          }),
+        { withHistory: false }
+      );
+    },
+    [selectedElement, updateScene]
+  );
+
+  /**
+   * 结束元素手势并补记一条历史记录。
+   */
+  const finishElementGesture = useCallback(() => {
+    const snapshot = gestureSnapshotRef.current;
+    const currentDraft = draftRef.current;
+
+    if (snapshot && currentDraft) {
+      const before = JSON.stringify(snapshot.draft.scenes);
+      const after = JSON.stringify(currentDraft.scenes);
+
+      if (before !== after) {
+        pushHistorySnapshot(snapshot.draft);
+      }
+    }
+
+    gestureSnapshotRef.current = null;
+  }, [pushHistorySnapshot]);
+
+  /**
+   * 删除选中元素。
+   */
+  const deleteSelectedElement = useCallback(() => {
+    if (!selectedElement) {
+      return;
+    }
+
+    updateScene(selectedElement.scene, (sceneValue) => {
+      const removedScene = removeSceneElement(sceneValue, selectedElement.id);
+      return normalizeSceneElements(removedScene);
+    });
+    selectElement(undefined);
+  }, [selectElement, selectedElement, updateScene]);
+
+  /**
+   * 复制当前选中元素。
+   */
+  const duplicateSelectedElement = useCallback(() => {
+    if (!selectedElement) {
+      return;
+    }
+
+    let duplicatedElementId = '';
+    applyDraftMutation((draftValue) => {
+      const scene = draftValue.scenes[selectedElement.scene];
+      const nextElement: DiyElement = {
+        ...selectedElement,
+        id: `${selectedElement.type}_${Date.now()}`,
+        zIndex: getNextZIndex(scene),
+        transform: {
+          ...selectedElement.transform,
+          x: clamp(selectedElement.transform.x + 12, 0, DIY_CANVAS_WIDTH - selectedElement.transform.width),
+          y: clamp(selectedElement.transform.y + 12, 0, DIY_CANVAS_HEIGHT - selectedElement.transform.height),
+        },
+        createdAt: createNowIsoString(),
+        updatedAt: createNowIsoString(),
+      };
+      duplicatedElementId = nextElement.id;
+      scene.elements.push(nextElement);
+    });
+    selectElement(duplicatedElementId);
+  }, [applyDraftMutation, selectElement, selectedElement]);
+
+  /**
+   * 调整选中元素图层。
+   */
+  const moveSelectedLayer = useCallback(
+    (direction: 'up' | 'down') => {
+      if (!selectedElement) {
+        return;
+      }
+
+      updateScene(selectedElement.scene, (sceneValue) =>
+        moveSceneElementLayer(sceneValue, selectedElement.id, direction)
+      );
+    },
+    [selectedElement, updateScene]
+  );
+
+  /**
+   * 切换元素可见性。
+   */
+  const toggleSelectedVisible = useCallback(() => {
+    if (!selectedElement) {
+      return;
+    }
+
+    updateScene(selectedElement.scene, (sceneValue) =>
+      replaceSceneElement(sceneValue, selectedElement.id, (element) => ({
+        ...element,
+        visible: !element.visible,
+        updatedAt: createNowIsoString(),
+      }))
+    );
+  }, [selectedElement, updateScene]);
+
+  /**
+   * 切换元素锁定状态。
+   */
+  const toggleSelectedLocked = useCallback(() => {
+    if (!selectedElement) {
+      return;
+    }
+
+    updateScene(selectedElement.scene, (sceneValue) =>
+      replaceSceneElement(sceneValue, selectedElement.id, (element) => ({
+        ...element,
+        locked: !element.locked,
+        updatedAt: createNowIsoString(),
+      }))
+    );
+  }, [selectedElement, updateScene]);
+
+  /**
+   * 撤销最近一次编辑。
+   */
+  const undo = useCallback(() => {
+    setHistoryPast((currentPast) => {
+      const previous = currentPast[currentPast.length - 1];
+
+      if (!previous) {
+        return currentPast;
+      }
+
+      const currentDraft = draftRef.current;
+      if (currentDraft) {
+        setHistoryFuture((currentFuture) => [cloneDraft(currentDraft), ...currentFuture].slice(0, 30));
+      }
+
+      setDraft(cloneDraft(previous));
+      return currentPast.slice(0, -1);
+    });
+  }, []);
+
+  /**
+   * 重做最近一次撤销。
+   */
+  const redo = useCallback(() => {
+    setHistoryFuture((currentFuture) => {
+      const next = currentFuture[0];
+
+      if (!next) {
+        return currentFuture;
+      }
+
+      const currentDraft = draftRef.current;
+      if (currentDraft) {
+        setHistoryPast((currentPast) => [...currentPast.slice(-29), cloneDraft(currentDraft)]);
+      }
+
+      setDraft(cloneDraft(next));
+      return currentFuture.slice(1);
+    });
+  }, []);
+
+  /**
+   * 主动立即保存草稿。
+   */
+  const saveNow = useCallback(async () => {
+    const currentDraft = draftRef.current;
+
+    if (!currentDraft) {
+      return null;
+    }
+
+    try {
+      setIsSaving(true);
+      const savedDraft = await saveDiyDraft(currentDraft);
+      setDraft(savedDraft);
+      return savedDraft;
+    } catch {
+      setErrorMessage('草稿保存失败，请稍后重试。');
+      return null;
+    } finally {
+      setIsSaving(false);
+    }
+  }, []);
+
+  /**
+   * 将草稿状态标记为已完成。
+   */
+  const submitDraft = useCallback(async () => {
+    if (!draftRef.current) {
+      return null;
+    }
+
+    const nextDraft = cloneDraft(draftRef.current);
+    nextDraft.status = 'ready';
+    nextDraft.updatedAt = createNowIsoString();
+
+    const savedDraft = await saveDiyDraft(nextDraft);
+    setDraft(savedDraft);
+    return savedDraft;
+  }, []);
+
+  /**
+   * 更新导出的合成图 URI。
+   */
+  const updateRenderedPreviewUri = useCallback(async (uri: string) => {
+    if (!draftRef.current) {
+      return null;
+    }
+
+    const nextDraft = cloneDraft(draftRef.current);
+    nextDraft.renderedPreviewUri = uri;
+    nextDraft.updatedAt = createNowIsoString();
+
+    const savedDraft = await saveDiyDraft(nextDraft);
+    setDraft(savedDraft);
+    return savedDraft;
+  }, []);
+
+  /**
+   * 将当前效果/材质信息补记到草稿里。
+   */
+  const syncProductSelection = useCallback(
+    async (patch: Parameters<typeof updateDraftProductSelection>[1]) => {
+      if (!draftRef.current) {
+        return null;
+      }
+
+      const savedDraft = await updateDraftProductSelection(draftRef.current.draftId, patch);
+
+      if (savedDraft) {
+        setDraft(savedDraft);
+      }
+
+      return savedDraft;
+    },
+    []
+  );
+
+  /**
+   * 清空整个 DIY 编辑内容。
+   */
+  const resetEditorContent = useCallback(async () => {
+    if (!draftRef.current) {
+      return null;
+    }
+
+    const savedDraft = await clearDraftDesign(draftRef.current.draftId);
+
+    if (savedDraft) {
+      setDraft(savedDraft);
+      setUiState({
+        activeTool: null,
+        previewVisible: false,
+        selectedElementId: undefined,
+      });
+      setHistoryPast([]);
+      setHistoryFuture([]);
+    }
+
+    return savedDraft;
+  }, []);
+
+  /**
+   * 当前场景元素，按图层顺序从低到高输出。
+   */
+  const orderedActiveElements = useMemo(() => {
+    return activeScene ? [...activeScene.elements].sort((left, right) => left.zIndex - right.zIndex) : [];
+  }, [activeScene]);
+
+  /**
+   * 图层面板需要倒序显示。
+   */
+  const orderedLayerElements = useMemo(() => {
+    return [...orderedActiveElements].reverse();
+  }, [orderedActiveElements]);
+
+  return {
+    draft,
+    draftId: draft?.draftId,
+    isLoading,
+    isSaving,
+    errorMessage,
+    setErrorMessage,
+    uiState,
+    setUiState,
+    textDraft,
+    setTextDraft,
+    selectedElement,
+    selectedElementSceneKey,
+    activeScene,
+    orderedActiveElements,
+    orderedLayerElements,
+    stickerPresets: DIY_STICKER_PRESETS,
+    canUndo: historyPast.length > 0,
+    canRedo: historyFuture.length > 0,
+    selectScene,
+    openTool,
+    closeTool,
+    selectElement,
+    updateSceneOpacity,
+    addImageFromPicker,
+    createCutoutFromSelection,
+    addTextElement,
+    updateSelectedTextContent,
+    addStickerElement,
+    beginElementGesture,
+    updateSelectedTransform,
+    finishElementGesture,
+    deleteSelectedElement,
+    duplicateSelectedElement,
+    moveSelectedLayer,
+    toggleSelectedVisible,
+    toggleSelectedLocked,
+    undo,
+    redo,
+    saveNow,
+    submitDraft,
+    updateRenderedPreviewUri,
+    syncProductSelection,
+    resetEditorContent,
+  };
+}

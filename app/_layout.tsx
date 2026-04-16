@@ -21,9 +21,9 @@ export default function RootLayout() {
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="select-device-model" options={{ headerShown: false }} />
-        <Stack.Screen name="select-craft" options={{ headerShown: false }} />
         <Stack.Screen name="select-effect" options={{ headerShown: false }} />
         <Stack.Screen name="select-material" options={{ headerShown: false }} />
+        <Stack.Screen name="diy-editor" options={{ headerShown: false }} />
         <Stack.Screen name="missing-device-model" options={{ headerShown: false }} />
         <Stack.Screen name="missing-device-model-success" options={{ headerShown: false }} />
         <Stack.Screen name="service-agreement" options={{ title: '服务协议' }} />

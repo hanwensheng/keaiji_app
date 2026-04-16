@@ -1,0 +1,259 @@
+/**
+ * DIY 编辑器场景标识。
+ */
+export type DiySceneKey = 'background' | 'foreground';
+
+/**
+ * DIY 编辑器工具栏类型。
+ */
+export type DiyToolKey = 'image' | 'cutout' | 'text' | 'sticker' | 'layers';
+
+/**
+ * DIY 元素类型。
+ */
+export type DiyElementType = 'image' | 'cutout' | 'text' | 'sticker';
+
+/**
+ * 基础变换信息，全部使用设计区逻辑坐标。
+ */
+export type DiyElementTransform = {
+  /** 元素左上角 X 坐标。 */
+  x: number;
+  /** 元素左上角 Y 坐标。 */
+  y: number;
+  /** 元素逻辑宽度。 */
+  width: number;
+  /** 元素逻辑高度。 */
+  height: number;
+  /** 元素旋转角度。 */
+  rotation: number;
+};
+
+/**
+ * 草稿内的素材资产。
+ */
+export type DiyDraftAsset = {
+  /** 资产唯一 ID。 */
+  id: string;
+  /** 资产文件名。 */
+  fileName: string;
+  /** 资产本地 URI。 */
+  uri: string;
+  /** 资产 MIME 类型。 */
+  mimeType?: string | null;
+  /** 资产宽度。 */
+  width: number;
+  /** 资产高度。 */
+  height: number;
+  /** 资产来源。 */
+  source: 'picker' | 'bundle' | 'generated';
+  /** 资产创建时间。 */
+  createdAt: string;
+};
+
+/**
+ * 画布元素基类。
+ */
+export type DiyBaseElement = {
+  /** 元素唯一 ID。 */
+  id: string;
+  /** 元素类型。 */
+  type: DiyElementType;
+  /** 所属场景。 */
+  scene: DiySceneKey;
+  /** 业务展示名称。 */
+  name: string;
+  /** 元素不透明度。 */
+  opacity: number;
+  /** 图层顺序。 */
+  zIndex: number;
+  /** 是否锁定。 */
+  locked: boolean;
+  /** 是否显示。 */
+  visible: boolean;
+  /** 元素变换信息。 */
+  transform: DiyElementTransform;
+  /** 创建时间。 */
+  createdAt: string;
+  /** 更新时间。 */
+  updatedAt: string;
+};
+
+/**
+ * 图片/抠图元素。
+ */
+export type DiyImageElement = DiyBaseElement & {
+  /** 图片或抠图元素。 */
+  type: 'image' | 'cutout';
+  /** 关联素材资产 ID。 */
+  assetId: string;
+  /** 图片填充模式。 */
+  contentMode: 'cover' | 'contain';
+};
+
+/**
+ * 文字元素。
+ */
+export type DiyTextElement = DiyBaseElement & {
+  /** 元素类型。 */
+  type: 'text';
+  /** 文字内容。 */
+  text: string;
+  /** 文字颜色。 */
+  color: string;
+  /** 字号。 */
+  fontSize: number;
+  /** 字重。 */
+  fontWeight: '400' | '500' | '700';
+  /** 对齐方式。 */
+  align: 'left' | 'center' | 'right';
+};
+
+/**
+ * 贴纸元素。
+ */
+export type DiyStickerElement = DiyBaseElement & {
+  /** 元素类型。 */
+  type: 'sticker';
+  /** 贴纸唯一 key。 */
+  stickerKey: string;
+  /** 贴纸文案，这里先用 emoji 方案承接。 */
+  label: string;
+  /** 贴纸颜色。 */
+  color: string;
+  /** 贴纸字号。 */
+  fontSize: number;
+};
+
+/**
+ * DIY 可编辑元素联合类型。
+ */
+export type DiyElement = DiyImageElement | DiyTextElement | DiyStickerElement;
+
+/**
+ * 单个场景的数据结构。
+ */
+export type DiyScene = {
+  /** 场景标识。 */
+  key: DiySceneKey;
+  /** 背景透明度。 */
+  backgroundOpacity: number;
+  /** 当前场景所有元素。 */
+  elements: DiyElement[];
+};
+
+/**
+ * 商品选择摘要。
+ */
+export type DiyDraftProduct = {
+  /** 手机品牌。 */
+  brandName?: string;
+  /** 手机型号。 */
+  modelName: string;
+  /** 效果 key。 */
+  effectKey?: string;
+  /** 效果文案。 */
+  effectLabel?: string;
+  /** 材质 key。 */
+  materialKey?: string;
+  /** 材质文案。 */
+  materialLabel?: string;
+  /** 材质规格 key。 */
+  materialVariantKey?: string;
+  /** 材质规格文案。 */
+  materialVariantLabel?: string;
+};
+
+/**
+ * 编辑器摘要，用于工艺页卡片回填。
+ */
+export type DiyDraftSummary = {
+  /** 是否已完成效果选择。 */
+  hasEffectSelection: boolean;
+  /** 是否已完成材质选择。 */
+  hasMaterialSelection: boolean;
+  /** 是否已有任意画布内容。 */
+  hasEditorContent: boolean;
+  /** 是否已有背景图内容。 */
+  hasBackgroundContent: boolean;
+  /** 是否已有前景图内容。 */
+  hasForegroundContent: boolean;
+  /** 最近编辑场景。 */
+  lastEditedScene: DiySceneKey;
+  /** 工艺页第三步预览图。 */
+  coverPreviewUri?: string;
+  /** 最终导出的合成图 URI。 */
+  renderedPreviewUri?: string;
+};
+
+/**
+ * 本地草稿索引项。
+ */
+export type DiyDraftIndexItem = {
+  /** 草稿 ID。 */
+  draftId: string;
+  /** 手机品牌。 */
+  brandName?: string;
+  /** 手机型号。 */
+  modelName: string;
+  /** 最近更新时间。 */
+  updatedAt: string;
+  /** 草稿状态。 */
+  status: 'editing' | 'ready';
+  /** 是否已有画布内容。 */
+  hasEditorContent: boolean;
+  /** 预览图 URI。 */
+  coverPreviewUri?: string;
+};
+
+/**
+ * DIY 编辑器草稿对象。
+ */
+export type DiyDraft = {
+  /** 数据结构版本。 */
+  schemaVersion: number;
+  /** 草稿唯一 ID。 */
+  draftId: string;
+  /** 草稿创建时间。 */
+  createdAt: string;
+  /** 草稿更新时间。 */
+  updatedAt: string;
+  /** 草稿状态。 */
+  status: 'editing' | 'ready';
+  /** 商品信息。 */
+  product: DiyDraftProduct;
+  /** 当前激活场景。 */
+  activeScene: DiySceneKey;
+  /** 画布场景集合。 */
+  scenes: Record<DiySceneKey, DiyScene>;
+  /** 资产列表。 */
+  assets: DiyDraftAsset[];
+  /** 最近一次导出的合成图。 */
+  renderedPreviewUri?: string;
+  /** 草稿摘要。 */
+  summary: DiyDraftSummary;
+};
+
+/**
+ * 面板内可直接插入的贴纸预设。
+ */
+export type DiyStickerPreset = {
+  /** 贴纸唯一 key。 */
+  key: string;
+  /** 展示文案。 */
+  label: string;
+  /** 贴纸颜色。 */
+  color: string;
+};
+
+/**
+ * 编辑器会话内的 UI 状态。
+ */
+export type DiyEditorUiState = {
+  /** 当前选中的元素 ID。 */
+  selectedElementId?: string;
+  /** 当前打开的工具面板。 */
+  activeTool: DiyToolKey | null;
+  /** 是否显示预览层。 */
+  previewVisible: boolean;
+};

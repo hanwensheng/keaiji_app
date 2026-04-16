@@ -1,19 +1,20 @@
 import { Image, Pressable, Text, View } from 'react-native';
 
+import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 const PHONE_IMAGE_RATIO = 256 / 480;
 const DESIGN_PHONE_WIDTH = 232;
-const DESIGN_TEXT_TOP = 500;
 const DESIGN_BUTTON_TOP = 428;
 const DESIGN_PHONE_TOP = 148;
 const DESIGN_BUTTON_SIZE = 60;
 const DESIGN_PLUS_WIDTH = 26;
 const DESIGN_PLUS_THICKNESS = 4;
-const DESIGN_LABEL_WIDTH = 100;
+const DESIGN_LABEL_MARGIN_TOP = 12;
 
 type HomeStartPanelProps = {
-  onStartPress?: () => void;
+  /** 点击开始创作时触发，并回传系统识别到的机型。 */
+  onStartPress?: (currentDeviceModel: string | null) => void;
 };
 
 /**
@@ -21,6 +22,7 @@ type HomeStartPanelProps = {
  */
 export function HomeStartPanel({ onStartPress }: HomeStartPanelProps) {
   const { height, scale, scaleSize } = useDesignScale();
+  const currentDeviceModel = useCurrentDeviceModel();
   const phoneWidth = DESIGN_PHONE_WIDTH * scale;
   const phoneHeight = phoneWidth / PHONE_IMAGE_RATIO;
   const panelMinHeight = Math.max(height - 96, 420);
@@ -28,8 +30,7 @@ export function HomeStartPanel({ onStartPress }: HomeStartPanelProps) {
   const plusWidth = scaleSize(DESIGN_PLUS_WIDTH);
   const plusThickness = Math.max(scaleSize(DESIGN_PLUS_THICKNESS), 3);
   const buttonTop = scaleSize(DESIGN_BUTTON_TOP - DESIGN_PHONE_TOP);
-  const textTop = scaleSize(DESIGN_TEXT_TOP - DESIGN_PHONE_TOP);
-  const labelWidth = scaleSize(DESIGN_LABEL_WIDTH);
+  const labelMarginTop = scaleSize(DESIGN_LABEL_MARGIN_TOP);
   const panelOffsetY = scaleSize(18);
 
   return (
@@ -65,7 +66,7 @@ export function HomeStartPanel({ onStartPress }: HomeStartPanelProps) {
           }}>
           <Pressable
             accessibilityRole="button"
-            onPress={onStartPress}
+            onPress={() => onStartPress?.(currentDeviceModel)}
             style={{
               width: buttonSize,
               height: buttonSize,
@@ -105,16 +106,12 @@ export function HomeStartPanel({ onStartPress }: HomeStartPanelProps) {
 
           <Text
             style={{
-              position: 'absolute',
-              top: textTop - buttonTop,
-              left: '50%',
-              width: labelWidth,
+              marginTop: labelMarginTop,
               color: '#222222',
               fontSize: scaleSize(16),
               lineHeight: scaleSize(16),
               fontWeight: '500',
               textAlign: 'center',
-              transform: [{ translateX: -labelWidth / 2 }],
             }}>
             马上开始
           </Text>

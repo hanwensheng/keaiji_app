@@ -1,0 +1,98 @@
+import { Pressable, Text, View } from 'react-native';
+
+import type { DiyToolKey } from '@/features/diy-editor/types';
+import { DIY_TOOL_LABELS } from '@/features/diy-editor/constants';
+import { useDesignScale } from '@/hooks/use-design-scale';
+
+import {
+  DiyCutoutIcon,
+  DiyImageIcon,
+  DiyLayersIcon,
+  DiyStickerIcon,
+  DiyTextIcon,
+} from './diy-editor-icons';
+
+type DiyEditorToolbarProps = {
+  /** 当前激活工具。 */
+  activeTool: DiyToolKey | null;
+  /** 点击工具时触发。 */
+  onPressTool: (tool: DiyToolKey) => void;
+};
+
+/**
+ * 编辑器底部工具栏。
+ */
+export function DiyEditorToolbar({ activeTool, onPressTool }: DiyEditorToolbarProps) {
+  const { scaleSize } = useDesignScale();
+  const tools: DiyToolKey[] = ['image', 'cutout', 'text', 'sticker', 'layers'];
+  const itemWidth = scaleSize(74);
+
+  const renderIcon = (tool: DiyToolKey, color: string) => {
+    switch (tool) {
+      case 'image':
+        return <DiyImageIcon size={scaleSize(22)} color={color} />;
+      case 'cutout':
+        return <DiyCutoutIcon size={scaleSize(22)} color={color} />;
+      case 'text':
+        return <DiyTextIcon size={scaleSize(22)} color={color} />;
+      case 'sticker':
+        return <DiyStickerIcon size={scaleSize(22)} color={color} />;
+      case 'layers':
+        return <DiyLayersIcon size={scaleSize(22)} color={color} />;
+    }
+  };
+
+  return (
+    <View
+      style={{
+        height: scaleSize(60),
+        backgroundColor: '#FFFFFF',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 0,
+      }}>
+      {tools.map((tool) => {
+        const active = activeTool === tool;
+        const color = '#222222';
+
+        return (
+          <Pressable
+            key={tool}
+            onPress={() => onPressTool(tool)}
+            style={{
+              width: itemWidth,
+              height: scaleSize(60),
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingTop: scaleSize(3),
+            }}>
+            <View
+              style={{
+                width: scaleSize(20),
+                height: scaleSize(20),
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              {renderIcon(tool, color)}
+            </View>
+            <Text
+              numberOfLines={1}
+              style={{
+                marginTop: scaleSize(4),
+                color,
+                fontSize: scaleSize(12),
+                lineHeight: scaleSize(12),
+                fontWeight: active ? '500' : '400',
+                textAlign: 'center',
+                width: '100%',
+                includeFontPadding: false,
+              }}>
+              {DIY_TOOL_LABELS[tool]}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}

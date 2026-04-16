@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { BrandSwitchTabs } from '@/components/device-model/brand-switch-tabs';
+import { createDiyDraft, setActiveDiyDraftId } from '@/features/diy-editor/repository';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 type DeviceModelItem = string | { name: string; icon?: string };
@@ -73,7 +74,7 @@ export default function SelectDeviceModelScreen() {
   const insets = useSafeAreaInsets();
   const { height, scaleSize } = useDesignScale();
   const [selectedBrand, setSelectedBrand] = useState('apple');
-  const [selectedModel, setSelectedModel] = useState('iPhone 16');
+  const [selectedModel, setSelectedModel] = useState<string | null>(null);
 
   /**
    * 根据当前品牌 key 获取对应机型列表。
@@ -82,6 +83,21 @@ export default function SelectDeviceModelScreen() {
     () => BRAND_OPTIONS.find((item) => item.key === selectedBrand) ?? BRAND_OPTIONS[0],
     [selectedBrand]
   );
+
+  /**
+   * 选中机型后新增一个草稿页签，并切换到手机工艺页。
+   */
+  const handleSelectModel = async (modelName: string) => {
+    setSelectedModel(modelName);
+
+    const nextDraft = await createDiyDraft({
+      modelName,
+      brandName: currentBrand.label,
+    });
+    await setActiveDiyDraftId(nextDraft.draftId);
+
+    router.replace('/select-craft');
+  };
 
   return (
     <>
@@ -162,11 +178,8 @@ export default function SelectDeviceModelScreen() {
             items={BRAND_OPTIONS.map(({ key, label }) => ({ key, label }))}
             selectedKey={selectedBrand}
             onChange={(key) => {
-              const nextBrand = BRAND_OPTIONS.find((item) => item.key === key);
               setSelectedBrand(key);
-              if (nextBrand?.models?.length) {
-                setSelectedModel(getModelName(nextBrand.models[0]));
-              }
+              setSelectedModel(null);
             }}
           />
 
@@ -180,20 +193,13 @@ export default function SelectDeviceModelScreen() {
               {currentBrand.models.map((model, index) => {
                 const modelName = getModelName(model);
                 const modelIconSource = getModelIconSource(model);
-                const isSelected = modelName === selectedModel;
+                const isSelected = selectedModel !== null && modelName === selectedModel;
 
                 return (
                   <Pressable
                     key={`${currentBrand.key}-${modelName}-${index}`}
                     onPress={() => {
-                      setSelectedModel(modelName);
-                      router.push({
-                        pathname: '/(tabs)/select-craft',
-                        params: {
-                          model: modelName,
-                          brand: currentBrand.label,
-                        },
-                      });
+                      void handleSelectModel(modelName);
                     }}
                     style={{
                       minHeight: scaleSize(63),
