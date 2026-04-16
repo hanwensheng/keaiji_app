@@ -84,6 +84,14 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="select-craft"
+        options={{
+          title: '选择工艺',
+          headerShown: false,
+          href: null,
+        }}
+      />
+      <Tabs.Screen
         name="mine/index"
         options={{
           title: '我的',
@@ -99,13 +107,6 @@ export default function TabLayout() {
               />
             </View>
           ),
-        }}
-      />
-      <Tabs.Screen
-        name="select-craft"
-        options={{
-          href: null,
-          headerShown: false,
         }}
       />
     </Tabs>

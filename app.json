@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "keaiji_app",
-    "slug": "keaiji_app",
+    "slug": "keaiji",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -14,8 +14,10 @@
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true,
           "NSAllowsLocalNetworking": true
-        }
-      }
+        },
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "bundleIdentifier": "com.caohuiboss.keaiji"
     },
     "android": {
       "adaptiveIcon": {
@@ -58,6 +60,13 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "5ccedad0-cbdb-4d9f-9f4c-d612432af758"
+      }
+    },
+    "owner": "caohuiboss"
   }
 }

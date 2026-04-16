@@ -1,53 +1,72 @@
+import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { SelectionPageShell } from '@/components/select/selection-page-shell';
+import {
+  EFFECT_OPTIONS,
+  IMAGE_OPTIONS,
+  MATERIAL_OPTIONS,
+  MATERIAL_VARIANTS,
+  getOptionTitleByKey,
+  getSecondaryTitleByKey,
+} from '@/components/select/select-options';
 import { StandardBottomSheet } from '@/components/ui/standard-bottom-sheet';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 /**
- * 工艺页底部弹层类型。
+ * 工艺中间页底部弹层类型。
  */
-type SheetType = 'effect' | 'material' | 'pattern' | null;
+type SheetType = 'image' | null;
 
 /**
- * 步骤卡片组件属性。
+ * 工艺页步骤卡片属性。
  */
 type StepCardProps = {
   /** 步骤序号。 */
   index: string;
   /** 步骤标题。 */
   title: string;
-  /** 步骤说明文案。 */
+  /** 默认提示文案。 */
   subtitle: string;
   /** 当前已选值。 */
   value?: string;
-  /** 是否高亮为激活状态。 */
+  /** 是否高亮展示。 */
   active?: boolean;
-  /** 点击卡片后的回调。 */
-  onPress?: () => void;
-  /** 设计稿缩放方法。 */
+  /** 是否显示左侧预览图。 */
+  showPreview?: boolean;
+  /** 选中后展示在预览态下的补充说明。 */
+  selectedDescription?: string;
+  /** 点击卡片时触发。 */
+  onPress: () => void;
+  /** 设计稿缩放函数。 */
   scaleSize: (value: number) => number;
 };
 
-/** 工艺选项模拟数据。 */
-const EFFECT_OPTIONS = ['浮雕亮光', '哑光浮雕', '镜面闪粉', '立体幻彩'];
-/** 材质选项模拟数据。 */
-const MATERIAL_OPTIONS = ['液态硅胶', '磨砂硬壳', '透明防摔', '亲肤素皮'];
-/** 图案选项模拟数据。 */
-const PATTERN_OPTIONS = ['樱花星轨', '奶油云朵', '像素霓虹', '极简字母'];
-/** Figma 选中态占位图。 */
-const EFFECT_PLACEHOLDER_IMAGE = require('../../assets/images/gongyi-default.png');
+const EFFECT_PLACEHOLDER_IMAGE = require('@/assets/images/gongyi-default.png');
 
 /**
- * 已选状态的小勾选徽标。
+ * 读取单个路由参数，兼容字符串数组。
+ */
+function getSingleParam(value?: string | string[]) {
+  if (Array.isArray(value)) {
+    return value[0];
+  }
+
+  return value;
+}
+
+/**
+ * 当前选中态的小勾选徽标。
  */
 function CheckBadge({
   scaleSize,
   dark = false,
-}: Pick<StepCardProps, 'scaleSize'> & { dark?: boolean }) {
+}: {
+  scaleSize: (value: number) => number;
+  dark?: boolean;
+}) {
   return (
     <Svg width={scaleSize(14)} height={scaleSize(14)} viewBox="0 0 14 14" fill="none">
       <Circle cx="7" cy="7" r="6.5" stroke={dark ? '#FFFFFF' : '#222222'} />
@@ -64,9 +83,9 @@ function CheckBadge({
 }
 
 /**
- * 卡片内的图片预览占位。
+ * 效果卡片内的小图预览。
  */
-function EffectPreview({ scaleSize }: Pick<StepCardProps, 'scaleSize'>) {
+function EffectPreview({ scaleSize }: { scaleSize: (value: number) => number }) {
   return (
     <View
       style={{
@@ -86,7 +105,7 @@ function EffectPreview({ scaleSize }: Pick<StepCardProps, 'scaleSize'>) {
 }
 
 /**
- * 选择步骤卡片。
+ * 手机工艺页的步骤卡片。
  */
 function StepCard({
   index,
@@ -94,20 +113,22 @@ function StepCard({
   subtitle,
   value,
   active = false,
+  showPreview = false,
+  selectedDescription,
   onPress,
   scaleSize,
 }: StepCardProps) {
   const primaryColor = active ? '#222222' : '#999999';
   const arrowColor = active ? '#222222' : '#CCCCCC';
-  const showPreview = active && Boolean(value);
-  const height = showPreview ? scaleSize(142) : scaleSize(94);
+  const withPreview = showPreview && Boolean(value);
+  const cardHeight = withPreview ? scaleSize(142) : scaleSize(94);
 
   return (
     <Pressable
       onPress={onPress}
       style={{
         width: '100%',
-        height,
+        height: cardHeight,
         borderRadius: scaleSize(16),
         backgroundColor: '#F7F7F7',
         paddingLeft: scaleSize(20),
@@ -142,10 +163,10 @@ function StepCard({
           marginTop: scaleSize(20),
           flexDirection: 'row',
           justifyContent: 'space-between',
-          alignItems: showPreview ? 'flex-start' : 'center',
+          alignItems: withPreview ? 'flex-start' : 'center',
         }}>
-        {showPreview ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(14) }}>
+        {withPreview ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(14), flex: 1 }}>
             <EffectPreview scaleSize={scaleSize} />
             <View style={{ gap: scaleSize(10), flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(6) }}>
@@ -167,16 +188,17 @@ function StepCard({
                   lineHeight: scaleSize(16),
                   fontWeight: '400',
                 }}>
-                {subtitle}
+                {selectedDescription ?? subtitle}
               </Text>
             </View>
           </View>
         ) : (
           <Text
             style={{
+              flex: 1,
               color: value ? '#222222' : '#999999',
               fontSize: scaleSize(12),
-              lineHeight: scaleSize(12),
+              lineHeight: scaleSize(16),
               fontWeight: value ? '500' : '400',
             }}>
             {value ?? subtitle}
@@ -198,87 +220,85 @@ function StepCard({
 }
 
 /**
- * 选择工艺页的主体内容。
- * 该组件被 tab 页面复用，从而保留底部 tabbar。
+ * 手机工艺页主体内容。
+ * 这是机型选择后的中间页，负责承接效果、材质、图片三个入口。
  */
 export function SelectCraftScreenContent() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const params = useLocalSearchParams<{
-    model?: string;
-    selectedEffect?: string;
-    selectedMaterial?: string;
-    selectedPattern?: string;
+    model?: string | string[];
+    selectedEffect?: string | string[];
+    selectedMaterial?: string | string[];
+    selectedVariant?: string | string[];
+    selectedImage?: string | string[];
   }>();
-  const [activeSheet, setActiveSheet] = useState<SheetType>('effect');
-  const [selectedEffect, setSelectedEffect] = useState(EFFECT_OPTIONS[0]);
-  const [selectedMaterial, setSelectedMaterial] = useState<string | null>(null);
-  const [selectedPattern, setSelectedPattern] = useState<string | null>(null);
-  const currentModel =
-    typeof params.model === 'string' && params.model.trim().length > 0 ? params.model : '17pro-1';
+  const [activeSheet, setActiveSheet] = useState<SheetType>(null);
+  const [selectedEffectKey, setSelectedEffectKey] = useState<string | null>(null);
+  const [selectedMaterialKey, setSelectedMaterialKey] = useState<string | null>(null);
+  const [selectedVariantKey, setSelectedVariantKey] = useState<string | null>(null);
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+
+  const currentModel = getSingleParam(params.model)?.trim() || 'iPhone 17 Pro Max';
 
   /**
-   * 接收来自材质页的返回参数，并恢复当前选择状态。
+   * 接收子页面返回的路由参数并恢复选择状态。
    */
   useEffect(() => {
-    if (typeof params.selectedEffect === 'string' && EFFECT_OPTIONS.includes(params.selectedEffect)) {
-      setSelectedEffect(params.selectedEffect);
+    const nextEffectKey = getSingleParam(params.selectedEffect);
+    const nextMaterialKey = getSingleParam(params.selectedMaterial);
+    const nextVariantKey = getSingleParam(params.selectedVariant);
+    const nextImage = getSingleParam(params.selectedImage);
+
+    if (nextEffectKey && EFFECT_OPTIONS.some((item) => item.key === nextEffectKey)) {
+      setSelectedEffectKey(nextEffectKey);
+    } else {
+      setSelectedEffectKey(null);
     }
 
-    if (
-      typeof params.selectedMaterial === 'string' &&
-      MATERIAL_OPTIONS.includes(params.selectedMaterial)
-    ) {
-      setSelectedMaterial(params.selectedMaterial);
+    if (nextMaterialKey && MATERIAL_OPTIONS.some((item) => item.key === nextMaterialKey)) {
+      setSelectedMaterialKey(nextMaterialKey);
     }
 
-    if (
-      typeof params.selectedPattern === 'string' &&
-      PATTERN_OPTIONS.includes(params.selectedPattern)
-    ) {
-      setSelectedPattern(params.selectedPattern);
+    if (nextVariantKey && MATERIAL_VARIANTS.some((item) => item.key === nextVariantKey)) {
+      setSelectedVariantKey(nextVariantKey);
     }
-  }, [params.selectedEffect, params.selectedMaterial, params.selectedPattern]);
+
+    if (nextImage && IMAGE_OPTIONS.includes(nextImage)) {
+      setSelectedImage(nextImage);
+    }
+  }, [
+    params.selectedEffect,
+    params.selectedImage,
+    params.selectedMaterial,
+    params.selectedVariant,
+  ]);
+
+  const selectedEffectTitle = getOptionTitleByKey(EFFECT_OPTIONS, selectedEffectKey);
+  const selectedMaterialTitle = getOptionTitleByKey(MATERIAL_OPTIONS, selectedMaterialKey);
+  const selectedVariantTitle = getSecondaryTitleByKey(MATERIAL_VARIANTS, selectedVariantKey);
+  const materialValue =
+    selectedMaterialTitle && selectedVariantTitle
+      ? `${selectedMaterialTitle} · ${selectedVariantTitle}`
+      : selectedMaterialTitle || undefined;
 
   /**
-   * 根据当前激活步骤动态生成底部弹层配置。
+   * 清空当前工艺页里的已选设计，恢复为初始状态。
    */
-  const sheetConfig = useMemo(() => {
-    if (activeSheet === 'effect') {
-      return {
-        title: '选择效果',
-        options: EFFECT_OPTIONS,
-        value: selectedEffect,
-        onSelect: setSelectedEffect,
-      };
-    }
-
-    if (activeSheet === 'material') {
-      return {
-        title: '选择材质',
-        options: MATERIAL_OPTIONS,
-        value: selectedMaterial,
-        onSelect: setSelectedMaterial,
-      };
-    }
-
-    if (activeSheet === 'pattern') {
-      return {
-        title: '选择图案',
-        options: PATTERN_OPTIONS,
-        value: selectedPattern,
-        onSelect: setSelectedPattern,
-      };
-    }
-
-    return null;
-  }, [activeSheet, selectedEffect, selectedMaterial, selectedPattern]);
+  const resetDesignSelections = () => {
+    setSelectedEffectKey(null);
+    setSelectedMaterialKey(null);
+    setSelectedVariantKey(null);
+    setSelectedImage(null);
+    setActiveSheet(null);
+  };
 
   return (
     <>
       <SelectionPageShell
         model={currentModel}
-        onChangeModel={() => router.push('/select-device-model')}>
+        onChangeModel={() => router.push('/select-device-model')}
+        onDeleteDesign={resetDesignSelections}>
         <View
           style={{
             paddingTop: scaleSize(52),
@@ -288,150 +308,116 @@ export function SelectCraftScreenContent() {
           <StepCard
             index="1."
             title="选择效果"
-            subtitle="选择设计工艺"
-            value={selectedEffect}
-            active
-            onPress={() => setActiveSheet('effect')}
+            subtitle="选择手机壳效果"
+            value={selectedEffectTitle}
+            active={Boolean(selectedEffectKey)}
+            showPreview={Boolean(selectedEffectKey)}
+            selectedDescription="已完成效果配置，可返回重新切换。"
+            onPress={() =>
+              router.push({
+                pathname: '/select-effect',
+                params: {
+                  model: currentModel,
+                  selectedEffect: selectedEffectKey,
+                  selectedMaterial: selectedMaterialKey ?? '',
+                  selectedVariant: selectedVariantKey ?? '',
+                  selectedImage: selectedImage ?? '',
+                },
+              })
+            }
             scaleSize={scaleSize}
           />
+
           <StepCard
             index="2."
             title="选择材质"
             subtitle="选择手机壳材质"
-            value={selectedMaterial ?? undefined}
-            active={Boolean(selectedMaterial)}
+            value={materialValue}
+            active={Boolean(selectedMaterialKey)}
+            showPreview={Boolean(selectedMaterialKey)}
+            selectedDescription="已完成材质配置，可返回重新切换。"
             onPress={() =>
               router.push({
                 pathname: '/select-material',
                 params: {
                   model: currentModel,
-                  selectedEffect,
-                  selectedMaterial: selectedMaterial ?? '',
-                  selectedPattern: selectedPattern ?? '',
+                  selectedEffect: selectedEffectKey,
+                  selectedMaterial: selectedMaterialKey ?? '',
+                  selectedVariant: selectedVariantKey ?? '',
+                  selectedImage: selectedImage ?? '',
                 },
               })
             }
-            scaleSize={scaleSize}
-          />
-          <StepCard
-            index="3."
-            title="选择图案"
-            subtitle="轻松DIY图案"
-            value={selectedPattern ?? undefined}
-            active={Boolean(selectedPattern)}
-            onPress={() => setActiveSheet('pattern')}
             scaleSize={scaleSize}
           />
 
-          <Pressable
-            onPress={() =>
-              router.push({
-                pathname: '/select-material',
-                params: {
-                  model: currentModel,
-                  selectedEffect,
-                  selectedMaterial: selectedMaterial ?? '',
-                  selectedPattern: selectedPattern ?? '',
-                },
-              })
-            }
-            style={{
-              marginTop: scaleSize(12),
-              height: scaleSize(52),
-              borderRadius: scaleSize(16),
-              backgroundColor: '#222222',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <Text
-              style={{
-                color: '#FFFFFF',
-                fontSize: scaleSize(14),
-                lineHeight: scaleSize(18),
-                fontWeight: '600',
-              }}>
-              去选择材质
-            </Text>
-          </Pressable>
+          <StepCard
+            index="3."
+            title="选择图片"
+            subtitle="上传或选择图片"
+            value={selectedImage ?? undefined}
+            active={Boolean(selectedImage)}
+            showPreview={Boolean(selectedImage)}
+            selectedDescription="已完成图片选择，可返回重新替换。"
+            onPress={() => setActiveSheet('image')}
+            scaleSize={scaleSize}
+          />
         </View>
       </SelectionPageShell>
 
       <StandardBottomSheet
-        visible={Boolean(sheetConfig)}
+        visible={activeSheet === 'image'}
         onClose={() => setActiveSheet(null)}
-        title={sheetConfig?.title ?? ''}
-        description="这里先用弹出层模拟一些可选数据，后续可以直接替换成真实接口内容。"
-        minHeight="50%">
-        {sheetConfig ? (
-          <View style={{ gap: scaleSize(10) }}>
-            {sheetConfig.options.map((option) => {
-              const selected = option === sheetConfig.value;
+        title="选择图片"
+        description="这里先用弹出层模拟图片来源，后续可以替换成真实上传或相册选择。"
+        minHeight="46%">
+        <View style={{ gap: scaleSize(10) }}>
+          {IMAGE_OPTIONS.map((option) => {
+            const selected = option === selectedImage;
 
-              return (
-                <Pressable
-                  key={option}
-                  onPress={() => {
-                    sheetConfig.onSelect(option);
-                    setActiveSheet(null);
-                  }}
-                  style={{
-                    minHeight: scaleSize(88),
-                    borderRadius: scaleSize(14),
-                    backgroundColor: selected ? '#222222' : '#F7F7F7',
-                    paddingHorizontal: scaleSize(14),
-                    paddingVertical: scaleSize(12),
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                  }}>
-                  <View
+            return (
+              <Pressable
+                key={option}
+                onPress={() => {
+                  setSelectedImage(option);
+                  setActiveSheet(null);
+                }}
+                style={{
+                  minHeight: scaleSize(72),
+                  borderRadius: scaleSize(14),
+                  backgroundColor: selected ? '#222222' : '#F7F7F7',
+                  paddingHorizontal: scaleSize(14),
+                  paddingVertical: scaleSize(12),
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(12), flex: 1 }}>
+                  <Image
+                    source={EFFECT_PLACEHOLDER_IMAGE}
+                    resizeMode="cover"
                     style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'flex-start',
-                      gap: scaleSize(12),
-                      flex: 1,
+                      width: scaleSize(36),
+                      height: scaleSize(36),
+                      borderRadius: scaleSize(10),
+                      backgroundColor: '#D9D9D9',
+                    }}
+                  />
+                  <Text
+                    style={{
+                      color: selected ? '#FFFFFF' : '#222222',
+                      fontSize: scaleSize(14),
+                      lineHeight: scaleSize(18),
+                      fontWeight: selected ? '600' : '500',
                     }}>
-                    <Image
-                      source={EFFECT_PLACEHOLDER_IMAGE}
-                      resizeMode="cover"
-                      style={{
-                        width: scaleSize(36),
-                        height: scaleSize(72),
-                        borderRadius: scaleSize(10),
-                        backgroundColor: '#D9D9D9',
-                      }}
-                    />
-
-                    <View style={{ flex: 1, alignItems: 'flex-start' }}>
-                      <Text
-                        style={{
-                          color: selected ? '#FFFFFF' : '#222222',
-                          fontSize: scaleSize(14),
-                          lineHeight: scaleSize(18),
-                          fontWeight: selected ? '600' : '500',
-                          textAlign: 'left',
-                        }}>
-                        {option}
-                      </Text>
-                      <Text
-                        style={{
-                          marginTop: scaleSize(6),
-                          color: selected ? 'rgba(255,255,255,0.72)' : '#999999',
-                          fontSize: scaleSize(12),
-                          lineHeight: scaleSize(16),
-                          textAlign: 'left',
-                        }}>
-                        {sheetConfig.title}示意图
-                      </Text>
-                    </View>
-                  </View>
-                  {selected ? <CheckBadge dark scaleSize={scaleSize} /> : null}
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : null}
+                    {option}
+                  </Text>
+                </View>
+                {selected ? <CheckBadge dark scaleSize={scaleSize} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
       </StandardBottomSheet>
     </>
   );

@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -9,6 +9,8 @@ type SelectionPageShellProps = {
   model: string;
   children: ReactNode;
   onChangeModel?: () => void;
+  /** 点击删除设计时触发。 */
+  onDeleteDesign?: () => void;
 };
 
 /**
@@ -69,6 +71,201 @@ function PlusSwitcherIcon({ size }: { size: number }) {
 }
 
 /**
+ * 右上角更多菜单按钮图标。
+ */
+function MoreIcon({ size }: { size: number }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.18 }}>
+      {[0, 1, 2].map((dot) => (
+        <View
+          key={dot}
+          style={{
+            width: size * 0.25,
+            height: size * 0.25,
+            borderRadius: 999,
+            backgroundColor: '#222222',
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
+/**
+ * 切换型号菜单项图标。
+ */
+function SwitchModelIcon({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
+      <Path
+        d="M3 5.5H11.5"
+        stroke="#222222"
+        strokeWidth={1.6}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M9.5 3.5L11.5 5.5L9.5 7.5"
+        stroke="#222222"
+        strokeWidth={1.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M13 10.5H4.5"
+        stroke="#222222"
+        strokeWidth={1.6}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M6.5 8.5L4.5 10.5L6.5 12.5"
+        stroke="#222222"
+        strokeWidth={1.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+/**
+ * 删除设计菜单项图标。
+ */
+function DeleteDesignIcon({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
+      <Path
+        d="M5.5 4.5H10.5"
+        stroke="#222222"
+        strokeWidth={1.5}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M4.5 5.5L5.1 12.2C5.14 12.64 5.5 13 5.94 13H10.06C10.5 13 10.86 12.64 10.9 12.2L11.5 5.5"
+        stroke="#222222"
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M6.2 3.5L6.45 2.95C6.58 2.66 6.87 2.48 7.19 2.48H8.81C9.13 2.48 9.42 2.66 9.55 2.95L9.8 3.5"
+        stroke="#222222"
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M3.5 4.5H12.5"
+        stroke="#222222"
+        strokeWidth={1.5}
+        strokeLinecap="round"
+      />
+      <Path d="M6.75 7.2V10.7" stroke="#222222" strokeWidth={1.3} strokeLinecap="round" />
+      <Path d="M9.25 7.2V10.7" stroke="#222222" strokeWidth={1.3} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+/**
+ * 顶部三点菜单浮层。
+ */
+function MoreMenu({
+  scaleSize,
+  top,
+  onClose,
+  onChangeModel,
+  onDeleteDesign,
+}: {
+  scaleSize: (value: number) => number;
+  top: number;
+  onClose: () => void;
+  onChangeModel?: () => void;
+  onDeleteDesign?: () => void;
+}) {
+  return (
+    <>
+      <Pressable
+        onPress={onClose}
+        style={{
+          position: 'absolute',
+          top: 0,
+          right: 0,
+          bottom: 0,
+          left: 0,
+        }}
+      />
+
+      <View
+        style={{
+          position: 'absolute',
+          right: scaleSize(8),
+          top,
+          width: scaleSize(128),
+          height: scaleSize(112),
+          borderRadius: scaleSize(12),
+          backgroundColor: '#FFFFFF',
+          shadowColor: '#000000',
+          shadowOpacity: 0.08,
+          shadowRadius: scaleSize(20),
+          shadowOffset: { width: 0, height: 0 },
+          elevation: 6,
+          zIndex: 30,
+          overflow: 'hidden',
+        }}>
+        <Pressable
+          onPress={() => {
+            onClose();
+            onChangeModel?.();
+          }}
+          style={{
+            height: scaleSize(48),
+            paddingLeft: scaleSize(24),
+            paddingRight: scaleSize(16),
+            flexDirection: 'row',
+            alignItems: 'center',
+          }}>
+          <SwitchModelIcon size={scaleSize(16)} />
+          <Text
+            style={{
+              marginLeft: scaleSize(8),
+              color: '#222222',
+              fontSize: scaleSize(14),
+              lineHeight: scaleSize(16),
+              fontWeight: '400',
+            }}>
+            切换型号
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            onClose();
+            onDeleteDesign?.();
+          }}
+          style={{
+            height: scaleSize(48),
+            paddingLeft: scaleSize(24),
+            paddingRight: scaleSize(16),
+            flexDirection: 'row',
+            alignItems: 'center',
+          }}>
+          <DeleteDesignIcon size={scaleSize(16)} />
+          <Text
+            style={{
+              marginLeft: scaleSize(8),
+              color: '#222222',
+              fontSize: scaleSize(14),
+              lineHeight: scaleSize(16),
+              fontWeight: '400',
+            }}>
+            删除设计
+          </Text>
+        </Pressable>
+      </View>
+    </>
+  );
+}
+
+/**
  * 选择类页面的统一外层骨架。
  * 负责渲染顶部机型信息、右上角切换入口和页面主体容器。
  */
@@ -76,12 +273,15 @@ export function SelectionPageShell({
   model,
   children,
   onChangeModel,
+  onDeleteDesign,
 }: SelectionPageShellProps) {
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
   const topPanelHeight = insets.top + scaleSize(64);
   const modelCapsuleTop = insets.top + scaleSize(16);
   const modelCurveTop = insets.top + scaleSize(40);
+  const [menuVisible, setMenuVisible] = useState(false);
+  const menuTop = topPanelHeight + scaleSize(8);
 
   return (
     <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
@@ -172,25 +372,35 @@ export function SelectionPageShell({
             position: 'absolute',
             right: scaleSize(20),
             top: scaleSize(24),
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: scaleSize(3),
+            zIndex: 20,
+            elevation: 8,
           }}>
-          {[0, 1, 2].map((dot) => (
-            <View
-              key={dot}
-              style={{
-                width: scaleSize(4),
-                height: scaleSize(4),
-                borderRadius: 999,
-                backgroundColor: '#222222',
-              }}
-            />
-          ))}
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={12}
+            onPress={() => setMenuVisible((current) => !current)}
+            style={{
+              width: scaleSize(24),
+              height: scaleSize(24),
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <MoreIcon size={scaleSize(16)} />
+          </Pressable>
         </View>
 
         {children}
       </View>
+
+      {menuVisible ? (
+        <MoreMenu
+          scaleSize={scaleSize}
+          top={menuTop}
+          onClose={() => setMenuVisible(false)}
+          onChangeModel={onChangeModel}
+          onDeleteDesign={onDeleteDesign}
+        />
+      ) : null}
     </View>
   );
 }

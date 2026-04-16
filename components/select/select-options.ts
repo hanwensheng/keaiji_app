@@ -1,0 +1,74 @@
+import type { SelectionOption, SelectionSecondaryOption } from '@/components/select/selection-option-page';
+
+const DEFAULT_PREVIEW = require('@/assets/images/gongyi-default.png');
+
+/**
+ * 选择效果页的静态效果数据。
+ */
+export const EFFECT_OPTIONS: SelectionOption[] = [
+  {
+    key: 'double-cloud',
+    title: '双层云悬浮',
+    subtitle: '硬底软边二合一，手感舒适。全包边设计，抗震防摔，全包镜头保护。',
+    image: DEFAULT_PREVIEW,
+  },
+  {
+    key: 'single-layer',
+    title: '单层图',
+    subtitle: '画面更利落直观，适合极简排版、单图展示和轻视觉风格。',
+    image: DEFAULT_PREVIEW,
+  },
+];
+
+/**
+ * 选择材质页的静态材质数据。
+ */
+export const MATERIAL_OPTIONS: SelectionOption[] = [
+  {
+    key: 'glow-soft-shell',
+    title: '琉光素肌壳',
+    subtitle: '全包边设计，抗震防摔手感舒适，镜头全包保护，握持更细腻。',
+    image: DEFAULT_PREVIEW,
+  },
+  {
+    key: 'matte-yarn-shell',
+    title: '素纱哑光壳',
+    subtitle: '轻磨砂触感更克制，整体更低调耐看，适合日常和商务通勤风格。',
+    image: DEFAULT_PREVIEW,
+  },
+];
+
+/**
+ * 材质页二级规格选项。
+ */
+export const MATERIAL_VARIANTS: SelectionSecondaryOption[] = [
+  { key: 'mag-safe', title: '磁环' },
+  { key: 'bare-shell', title: '裸壳' },
+];
+
+/**
+ * 工艺入口页中的图片占位选项。
+ */
+export const IMAGE_OPTIONS = [
+  '樱花星轨',
+  '奶油云朵',
+  '像素霓虹',
+  '极简字母',
+];
+
+/**
+ * 根据 key 获取选项标题。
+ */
+export function getOptionTitleByKey(options: SelectionOption[], key?: string | null) {
+  return options.find((item) => item.key === key)?.title;
+}
+
+/**
+ * 根据 key 获取二级规格标题。
+ */
+export function getSecondaryTitleByKey(
+  options: SelectionSecondaryOption[],
+  key?: string | null
+) {
+  return options.find((item) => item.key === key)?.title;
+}
