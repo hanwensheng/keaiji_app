@@ -2,10 +2,12 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
-  View,
+  useWindowDimensions,
   type ViewStyle,
 } from 'react-native';
 
@@ -18,12 +20,8 @@ type BottomSheetModalProps = {
   overlayOpacity?: number;
   animationDuration?: number;
   sheetStyle?: ViewStyle;
+  keyboardAvoiding?: boolean;
 };
-
-/**
- * 弹层隐藏时的默认位移距离。
- */
-const HIDDEN_TRANSLATE_Y = 420;
 
 /**
  * 自定义底部弹窗基础组件。
@@ -38,10 +36,19 @@ export function BottomSheetModal({
   overlayOpacity = 0.2,
   animationDuration = 240,
   sheetStyle,
+  keyboardAvoiding = false,
 }: BottomSheetModalProps) {
+  const { height } = useWindowDimensions();
   const [mounted, setMounted] = useState(visible);
-  const translateY = useRef(new Animated.Value(HIDDEN_TRANSLATE_Y)).current;
+  const hiddenTranslateY = Math.max(height, 420);
+  const translateY = useRef(new Animated.Value(hiddenTranslateY)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!visible) {
+      translateY.setValue(hiddenTranslateY);
+    }
+  }, [hiddenTranslateY, translateY, visible]);
 
   /**
    * 根据显隐状态驱动遮罩与面板动画。
@@ -76,7 +83,7 @@ export function BottomSheetModal({
         useNativeDriver: true,
       }),
       Animated.timing(translateY, {
-        toValue: HIDDEN_TRANSLATE_Y,
+        toValue: hiddenTranslateY,
         duration: animationDuration,
         easing: Easing.in(Easing.cubic),
         useNativeDriver: true,
@@ -86,7 +93,7 @@ export function BottomSheetModal({
         setMounted(false);
       }
     });
-  }, [animationDuration, backdropOpacity, overlayOpacity, translateY, visible]);
+  }, [animationDuration, backdropOpacity, hiddenTranslateY, overlayOpacity, translateY, visible]);
 
   if (!mounted) {
     return null;
@@ -99,7 +106,13 @@ export function BottomSheetModal({
       statusBarTranslucent
       transparent
       visible={mounted}>
-      <View style={styles.root}>
+      <KeyboardAvoidingView
+        behavior={
+          keyboardAvoiding
+            ? Platform.select({ ios: 'padding', android: 'height' })
+            : undefined
+        }
+        style={styles.root}>
         <Animated.View
           style={[
             StyleSheet.absoluteFillObject,
@@ -120,7 +133,7 @@ export function BottomSheetModal({
           ]}>
           {children}
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

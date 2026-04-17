@@ -18,6 +18,8 @@ export type SelectionOption = {
   subtitle: string;
   /** 预览图资源。 */
   image: ImageSourcePropType;
+  /** 当前选项下可横向切换的预览图列表。 */
+  previewImages?: ImageSourcePropType[];
 };
 
 /**
@@ -182,101 +184,65 @@ function CurvedTabs({
     0,
     tabs.findIndex((item) => item.key === selectedKey)
   );
-  const activeOnLeft = activeIndex !== 1;
-  const leftWidth = '57.6%';
-  const rightWidth = '42.4%';
-
-  /**
-   * 选中的白色曲线 tab 路径直接来自 Figma 导出稿，使用本地坐标后统一缩放。
-   */
-  const selectedTabPath =
-    'M0 24C0 10.7452 10.7452 0 24 0H167.092C178.183 0 187.781 7.618 191.358 18.117C196.704 33.806 205.604 54 216 54C211 54 0 54 0 54V24Z';
-
-  /**
-   * 顶部灰色底板相对选中项下沉 4px，也是导出稿里的真实结构。
-   */
-  const backgroundPath =
-    'M0 28C0 14.7452 10.7452 4 24 4H351C364.255 4 375 14.7452 375 28V54H0V28Z';
 
   return (
-    <View style={{ height: scaleSize(54) }}>
-      <Svg
-        pointerEvents="none"
-        width="100%"
-        height={scaleSize(54)}
-        viewBox="0 0 375 54"
-        fill="none"
-        style={{ position: 'absolute', left: 0, top: 0 }}>
-        <Path d={backgroundPath} fill="#EDEDED" />
-        <Path
-          d={selectedTabPath}
-          fill="#FFFFFF"
-          transform={activeOnLeft ? undefined : 'translate(375 0) scale(-1 1)'}
-        />
-      </Svg>
-
+    <View
+      style={{
+        height: scaleSize(54),
+        backgroundColor: '#EDEDED',
+        overflow: 'hidden',
+      }}>
       <View
         style={{
-          position: 'absolute',
-          top: 0,
-          right: 0,
-          bottom: 0,
-          left: 0,
           flexDirection: 'row',
+          alignItems: 'flex-end',
+          height: '100%',
         }}>
-        <Pressable
-          onPress={() => tabs[0] && onSelect(tabs[0].key)}
-          style={{
-            width: activeOnLeft ? leftWidth : rightWidth,
-            marginTop: activeOnLeft ? 0 : scaleSize(4),
-            height: activeOnLeft ? scaleSize(54) : scaleSize(50),
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text
-              style={{
-                fontSize: scaleSize(16),
-                lineHeight: scaleSize(22),
-                fontWeight: activeOnLeft ? '700' : '500',
-                color: activeOnLeft ? '#222222' : '#999999',
-              }}>
-              {tabs[0]?.title}
-            </Text>
-            {activeOnLeft ? (
-              <View style={{ marginLeft: scaleSize(6) }}>
-                <CheckBadge size={scaleSize(16)} />
-              </View>
-            ) : null}
-          </View>
-        </Pressable>
+        {tabs.map((tab, index) => {
+          const isActive = index === activeIndex;
+          const isLeft = index === 0;
 
-        <Pressable
-          onPress={() => tabs[1] && onSelect(tabs[1].key)}
-          style={{
-            width: activeOnLeft ? rightWidth : leftWidth,
-            marginTop: activeOnLeft ? scaleSize(4) : 0,
-            height: activeOnLeft ? scaleSize(50) : scaleSize(54),
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text
+          return (
+            <Pressable
+              key={tab.key}
+              onPress={() => onSelect(tab.key)}
               style={{
-                fontSize: scaleSize(16),
-                lineHeight: scaleSize(22),
-                fontWeight: activeOnLeft ? '500' : '700',
-                color: activeOnLeft ? '#999999' : '#222222',
+                flex: 1,
+                height: isActive ? scaleSize(54) : scaleSize(50),
+                marginTop: isActive ? 0 : scaleSize(4),
+                backgroundColor: isActive ? '#FFFFFF' : '#EDEDED',
+                borderTopLeftRadius: isLeft ? scaleSize(28) : scaleSize(20),
+                borderTopRightRadius: isLeft ? scaleSize(20) : scaleSize(28),
+                borderBottomRightRadius: isActive && isLeft ? scaleSize(24) : 0,
+                borderBottomLeftRadius: isActive && !isLeft ? scaleSize(24) : 0,
+                alignItems: 'center',
+                justifyContent: 'center',
+                zIndex: isActive ? 2 : 1,
               }}>
-              {tabs[1]?.title}
-            </Text>
-            {!activeOnLeft ? (
-              <View style={{ marginLeft: scaleSize(6) }}>
-                <CheckBadge size={scaleSize(16)} />
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Text
+                  style={{
+                    fontSize: scaleSize(16),
+                    lineHeight: scaleSize(22),
+                    fontWeight: isActive ? '700' : '500',
+                    color: isActive ? '#222222' : '#999999',
+                  }}>
+                  {tab.title}
+                </Text>
+                {isActive ? (
+                  <View style={{ marginLeft: scaleSize(6) }}>
+                    <CheckBadge size={scaleSize(16)} />
+                  </View>
+                ) : null}
               </View>
-            ) : null}
-          </View>
-        </Pressable>
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
@@ -330,21 +296,14 @@ function getSelectedOption(options: SelectionOption[], selectedKey: string) {
 }
 
 /**
- * 获取轮播相邻选项。
+ * 获取当前选项对应的预览图列表。
  */
-function getAdjacentOption(
-  options: SelectionOption[],
-  selectedKey: string,
-  direction: 'left' | 'right'
-) {
-  const currentIndex = Math.max(
-    0,
-    options.findIndex((item) => item.key === selectedKey)
-  );
-  const offset = direction === 'left' ? -1 : 1;
-  const nextIndex = (currentIndex + offset + options.length) % options.length;
+function getOptionPreviewImages(option?: SelectionOption) {
+  if (!option) {
+    return [] as ImageSourcePropType[];
+  }
 
-  return options[nextIndex];
+  return option.previewImages?.length ? option.previewImages : [option.image];
 }
 
 /**
@@ -367,15 +326,19 @@ export function SelectionOptionPage({
   const { scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
   const selectedOption = getSelectedOption(options, selectedKey);
-  const bottomInset = hasTabBar ? 0 : insets.bottom;
+  const previewImages = getOptionPreviewImages(selectedOption);
+  const bottomInset = hasTabBar ? 0 : Math.min(insets.bottom, scaleSize(4));
   const bottomBarHeight = scaleSize(168) + bottomInset;
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+  const [previewIndex, setPreviewIndex] = useState(0);
+  const currentPreviewImage = previewImages[previewIndex] ?? selectedOption.image;
 
   /**
    * 当选项变化时重置文案展开状态，避免切换后保持旧状态。
    */
   useEffect(() => {
     setDescriptionExpanded(false);
+    setPreviewIndex(0);
   }, [selectedKey]);
 
   return (
@@ -468,7 +431,7 @@ export function SelectionOptionPage({
               justifyContent: 'center',
             }}>
             <Image
-              source={selectedOption.image}
+              source={currentPreviewImage}
               resizeMode="contain"
               style={{
                 width: scaleSize(220),
@@ -487,7 +450,13 @@ export function SelectionOptionPage({
             <CarouselArrow
               direction="left"
               size={scaleSize(40)}
-              onPress={() => onSelect(getAdjacentOption(options, selectedKey, 'left').key)}
+              onPress={() => {
+                if (previewImages.length <= 1) {
+                  return;
+                }
+
+                setPreviewIndex((current) => (current - 1 + previewImages.length) % previewImages.length);
+              }}
             />
           </View>
 
@@ -501,7 +470,13 @@ export function SelectionOptionPage({
             <CarouselArrow
               direction="right"
               size={scaleSize(40)}
-              onPress={() => onSelect(getAdjacentOption(options, selectedKey, 'right').key)}
+              onPress={() => {
+                if (previewImages.length <= 1) {
+                  return;
+                }
+
+                setPreviewIndex((current) => (current + 1) % previewImages.length);
+              }}
             />
           </View>
         </View>
@@ -509,11 +484,10 @@ export function SelectionOptionPage({
 
       <View
         style={{
-          backgroundColor: '#EDEDED',
+          backgroundColor: '#FFFFFF',
           borderTopLeftRadius: scaleSize(28),
           borderTopRightRadius: scaleSize(28),
           overflow: 'hidden',
-          paddingBottom: bottomInset,
         }}>
         <CurvedTabs
           options={options}
@@ -527,7 +501,7 @@ export function SelectionOptionPage({
             backgroundColor: '#FFFFFF',
             paddingHorizontal: scaleSize(20),
             paddingTop: scaleSize(10),
-            paddingBottom: scaleSize(14),
+            paddingBottom: scaleSize(14) + bottomInset,
             minHeight: bottomBarHeight - scaleSize(54),
           }}>
           <Pressable

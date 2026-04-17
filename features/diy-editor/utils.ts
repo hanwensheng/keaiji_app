@@ -5,7 +5,10 @@ import {
   DIY_DEFAULT_IMAGE_MAX_WIDTH,
   DIY_DEFAULT_STICKER_FONT_SIZE,
   DIY_DEFAULT_TEXT,
+  DIY_DEFAULT_TEXT_COLOR,
   DIY_DEFAULT_TEXT_FONT_SIZE,
+  DIY_DEFAULT_TEXT_FONT_PRESET_KEY,
+  DIY_TEXT_FONT_PRESETS,
 } from './constants';
 import type {
   DiyDraft,
@@ -15,6 +18,7 @@ import type {
   DiyScene,
   DiySceneKey,
   DiyStickerPreset,
+  DiyTextElement,
 } from './types';
 
 /**
@@ -169,6 +173,45 @@ export function getCenteredTransform(width: number, height: number) {
     width,
     height,
     rotation: 0,
+    flipX: false,
+    flipY: false,
+  };
+}
+
+/**
+ * 将元素直接移动到图层最顶或最底。
+ */
+export function moveSceneElementToEdge(
+  scene: DiyScene,
+  elementId: string,
+  edge: 'front' | 'back'
+): DiyScene {
+  const sorted = getSortedElements(scene);
+  const currentIndex = sorted.findIndex((item) => item.id === elementId);
+
+  if (currentIndex < 0) {
+    return scene;
+  }
+
+  if ((edge === 'front' && currentIndex === sorted.length - 1) || (edge === 'back' && currentIndex === 0)) {
+    return scene;
+  }
+
+  const next = [...sorted];
+  const [currentItem] = next.splice(currentIndex, 1);
+
+  if (edge === 'front') {
+    next.push(currentItem);
+  } else {
+    next.unshift(currentItem);
+  }
+
+  return {
+    ...scene,
+    elements: next.map((item, index) => ({
+      ...item,
+      zIndex: index + 1,
+    })),
   };
 }
 
@@ -207,8 +250,16 @@ export function createImageLikeElement(params: {
 /**
  * 创建文字元素。
  */
-export function createTextElement(scene: DiySceneKey, zIndex: number, text = DIY_DEFAULT_TEXT): DiyElement {
+export function createTextElement(
+  scene: DiySceneKey,
+  zIndex: number,
+  text = DIY_DEFAULT_TEXT,
+  style?: Partial<Pick<DiyTextElement, 'color' | 'fontPresetKey' | 'fontFamily' | 'fontWeight' | 'fontSize'>>
+): DiyElement {
   const now = createNowIsoString();
+  const defaultFontPreset =
+    DIY_TEXT_FONT_PRESETS.find((item) => item.key === DIY_DEFAULT_TEXT_FONT_PRESET_KEY) ??
+    DIY_TEXT_FONT_PRESETS[0];
 
   return {
     id: createDiyId('text'),
@@ -216,9 +267,11 @@ export function createTextElement(scene: DiySceneKey, zIndex: number, text = DIY
     scene,
     name: '文字',
     text,
-    color: '#222222',
-    fontSize: DIY_DEFAULT_TEXT_FONT_SIZE,
-    fontWeight: '700',
+    color: style?.color ?? DIY_DEFAULT_TEXT_COLOR,
+    fontSize: style?.fontSize ?? DIY_DEFAULT_TEXT_FONT_SIZE,
+    fontPresetKey: style?.fontPresetKey ?? defaultFontPreset.key,
+    fontFamily: style?.fontFamily ?? defaultFontPreset.fontFamily,
+    fontWeight: style?.fontWeight ?? defaultFontPreset.fontWeight,
     align: 'center',
     opacity: 1,
     zIndex,

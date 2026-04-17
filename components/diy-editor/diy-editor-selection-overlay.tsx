@@ -1,13 +1,34 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { PanResponder, View, type GestureResponderEvent } from 'react-native';
 
 import type { DiyElement } from '@/features/diy-editor/types';
 
+function resolveTwoTouchesMetrics(event: GestureResponderEvent) {
+  const touches = event.nativeEvent.touches;
+
+  if (!touches || touches.length < 2) {
+    return null;
+  }
+
+  const [firstTouch, secondTouch] = touches;
+  const deltaX = secondTouch.pageX - firstTouch.pageX;
+  const deltaY = secondTouch.pageY - firstTouch.pageY;
+
+  return {
+    distance: Math.sqrt(deltaX * deltaX + deltaY * deltaY),
+    angle: (Math.atan2(deltaY, deltaX) * 180) / Math.PI,
+    centerX: (firstTouch.pageX + secondTouch.pageX) / 2,
+    centerY: (firstTouch.pageY + secondTouch.pageY) / 2,
+  };
+}
+
 type DiyEditorSelectionOverlayProps = {
   /** 当前选中的元素。 */
   element: DiyElement;
-  /** 画布缩放系数。 */
-  scale: number;
+  /** 元素绘制缩放系数。 */
+  renderScale: number;
+  /** 手势位移换算缩放系数。 */
+  gestureScale: number;
   /** 是否禁用拖拽。 */
   disabled?: boolean;
   /** 手势开始时触发。 */
@@ -16,6 +37,8 @@ type DiyEditorSelectionOverlayProps = {
   onUpdateTransform: (patch: Partial<DiyElement['transform']>) => void;
   /** 手势结束时触发。 */
   onFinishGesture: () => void;
+  /** 双击当前选中对象时触发。 */
+  onDoubleTap?: () => void;
 };
 
 /**
@@ -24,50 +47,61 @@ type DiyEditorSelectionOverlayProps = {
  */
 export function DiyEditorSelectionOverlay({
   element,
-  scale,
+  renderScale,
+  gestureScale,
   disabled = false,
   onBeginGesture,
   onUpdateTransform,
   onFinishGesture,
+  onDoubleTap,
 }: DiyEditorSelectionOverlayProps) {
+  const currentTransformRef = useRef(element.transform);
   const startTransformRef = useRef(element.transform);
+  const callbacksRef = useRef({
+    disabled,
+    gestureScale,
+    onBeginGesture,
+    onUpdateTransform,
+    onFinishGesture,
+  });
+  const dragActiveRef = useRef(false);
+  const resizeActiveRef = useRef(false);
+  const rotateActiveRef = useRef(false);
+  const lastTapRef = useRef<{ timestamp: number } | null>(null);
   const pinchSnapshotRef = useRef<{
-    centerX: number;
-    centerY: number;
+    elementCenterX: number;
+    elementCenterY: number;
     width: number;
     height: number;
     rotation: number;
     distance: number;
     angle: number;
+    touchCenterX: number;
+    touchCenterY: number;
   } | null>(null);
 
-  /**
-   * 提取双指触点信息。
-   */
-  const resolveTwoTouchesMetrics = (event: GestureResponderEvent) => {
-    const touches = event.nativeEvent.touches;
+  useEffect(() => {
+    currentTransformRef.current = element.transform;
+  }, [element.transform]);
 
-    if (!touches || touches.length < 2) {
-      return null;
-    }
-
-    const [firstTouch, secondTouch] = touches;
-    const deltaX = secondTouch.pageX - firstTouch.pageX;
-    const deltaY = secondTouch.pageY - firstTouch.pageY;
-
-    return {
-      distance: Math.sqrt(deltaX * deltaX + deltaY * deltaY),
-      angle: (Math.atan2(deltaY, deltaX) * 180) / Math.PI,
+  useEffect(() => {
+    callbacksRef.current = {
+      disabled,
+      gestureScale,
+      onBeginGesture,
+      onUpdateTransform,
+      onFinishGesture,
     };
-  };
+  }, [disabled, gestureScale, onBeginGesture, onFinishGesture, onUpdateTransform]);
 
   const multiTouchResponder = useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponderCapture: (event) =>
-          !disabled && (event.nativeEvent.touches?.length ?? 0) >= 2,
+          !callbacksRef.current.disabled && (event.nativeEvent.touches?.length ?? 0) >= 2,
         onMoveShouldSetPanResponderCapture: (event) =>
-          !disabled && (event.nativeEvent.touches?.length ?? 0) >= 2,
+          !callbacksRef.current.disabled && (event.nativeEvent.touches?.length ?? 0) >= 2,
+        onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: (event) => {
           const metrics = resolveTwoTouchesMetrics(event);
 
@@ -75,17 +109,19 @@ export function DiyEditorSelectionOverlay({
             return;
           }
 
-          startTransformRef.current = element.transform;
+          const currentTransform = currentTransformRef.current;
           pinchSnapshotRef.current = {
-            centerX: element.transform.x + element.transform.width / 2,
-            centerY: element.transform.y + element.transform.height / 2,
-            width: element.transform.width,
-            height: element.transform.height,
-            rotation: element.transform.rotation,
+            elementCenterX: currentTransform.x + currentTransform.width / 2,
+            elementCenterY: currentTransform.y + currentTransform.height / 2,
+            width: currentTransform.width,
+            height: currentTransform.height,
+            rotation: currentTransform.rotation,
             distance: metrics.distance,
             angle: metrics.angle,
+            touchCenterX: metrics.centerX,
+            touchCenterY: metrics.centerY,
           };
-          onBeginGesture();
+          callbacksRef.current.onBeginGesture();
         },
         onPanResponderMove: (event) => {
           const metrics = resolveTwoTouchesMetrics(event);
@@ -99,87 +135,152 @@ export function DiyEditorSelectionOverlay({
           const nextWidth = snapshot.width * scaleRatio;
           const nextHeight = snapshot.height * scaleRatio;
           const nextRotation = snapshot.rotation + (metrics.angle - snapshot.angle);
+          const scaleValue = Math.max(callbacksRef.current.gestureScale, 0.0001);
+          const nextCenterX =
+            snapshot.elementCenterX + (metrics.centerX - snapshot.touchCenterX) / scaleValue;
+          const nextCenterY =
+            snapshot.elementCenterY + (metrics.centerY - snapshot.touchCenterY) / scaleValue;
 
-          onUpdateTransform({
+          callbacksRef.current.onUpdateTransform({
             width: nextWidth,
             height: nextHeight,
-            x: snapshot.centerX - nextWidth / 2,
-            y: snapshot.centerY - nextHeight / 2,
+            x: nextCenterX - nextWidth / 2,
+            y: nextCenterY - nextHeight / 2,
             rotation: nextRotation,
           });
         },
         onPanResponderRelease: () => {
+          if (pinchSnapshotRef.current) {
+            callbacksRef.current.onFinishGesture();
+          }
           pinchSnapshotRef.current = null;
-          onFinishGesture();
         },
         onPanResponderTerminate: () => {
+          if (pinchSnapshotRef.current) {
+            callbacksRef.current.onFinishGesture();
+          }
           pinchSnapshotRef.current = null;
-          onFinishGesture();
         },
       }),
-    [disabled, element.transform, onBeginGesture, onFinishGesture, onUpdateTransform]
+    []
   );
 
   const dragResponder = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => !disabled,
-        onMoveShouldSetPanResponder: () => !disabled,
+        onStartShouldSetPanResponder: () => !callbacksRef.current.disabled,
+        onMoveShouldSetPanResponder: () => !callbacksRef.current.disabled,
+        onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: () => {
-          startTransformRef.current = element.transform;
-          onBeginGesture();
+          startTransformRef.current = currentTransformRef.current;
+          dragActiveRef.current = true;
+          callbacksRef.current.onBeginGesture();
         },
         onPanResponderMove: (_, gestureState) => {
-          onUpdateTransform({
-            x: startTransformRef.current.x + gestureState.dx / scale,
-            y: startTransformRef.current.y + gestureState.dy / scale,
+          const scaleValue = Math.max(callbacksRef.current.gestureScale, 0.0001);
+          callbacksRef.current.onUpdateTransform({
+            x: startTransformRef.current.x + gestureState.dx / scaleValue,
+            y: startTransformRef.current.y + gestureState.dy / scaleValue,
           });
         },
-        onPanResponderRelease: onFinishGesture,
-        onPanResponderTerminate: onFinishGesture,
+        onPanResponderRelease: (_, gestureState) => {
+          const isTap =
+            Math.abs(gestureState.dx) < 4 &&
+            Math.abs(gestureState.dy) < 4;
+
+          if (dragActiveRef.current) {
+            callbacksRef.current.onFinishGesture();
+          }
+          if (isTap && onDoubleTap) {
+            const now = Date.now();
+            const lastTap = lastTapRef.current;
+
+            if (lastTap && now - lastTap.timestamp <= 280) {
+              lastTapRef.current = null;
+              onDoubleTap();
+            } else {
+              lastTapRef.current = { timestamp: now };
+            }
+          } else if (!isTap) {
+            lastTapRef.current = null;
+          }
+          dragActiveRef.current = false;
+        },
+        onPanResponderTerminate: () => {
+          if (dragActiveRef.current) {
+            callbacksRef.current.onFinishGesture();
+          }
+          lastTapRef.current = null;
+          dragActiveRef.current = false;
+        },
       }),
-    [disabled, element.transform, onBeginGesture, onFinishGesture, onUpdateTransform, scale]
+    [onDoubleTap]
   );
 
   const resizeResponder = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => !disabled,
-        onMoveShouldSetPanResponder: () => !disabled,
+        onStartShouldSetPanResponder: () => !callbacksRef.current.disabled,
+        onMoveShouldSetPanResponder: () => !callbacksRef.current.disabled,
+        onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: () => {
-          startTransformRef.current = element.transform;
-          onBeginGesture();
+          startTransformRef.current = currentTransformRef.current;
+          resizeActiveRef.current = true;
+          callbacksRef.current.onBeginGesture();
         },
         onPanResponderMove: (_, gestureState) => {
-          onUpdateTransform({
-            width: startTransformRef.current.width + gestureState.dx / scale,
-            height: startTransformRef.current.height + gestureState.dy / scale,
+          const scaleValue = Math.max(callbacksRef.current.gestureScale, 0.0001);
+          callbacksRef.current.onUpdateTransform({
+            width: startTransformRef.current.width + gestureState.dx / scaleValue,
+            height: startTransformRef.current.height + gestureState.dy / scaleValue,
           });
         },
-        onPanResponderRelease: onFinishGesture,
-        onPanResponderTerminate: onFinishGesture,
+        onPanResponderRelease: () => {
+          if (resizeActiveRef.current) {
+            callbacksRef.current.onFinishGesture();
+          }
+          resizeActiveRef.current = false;
+        },
+        onPanResponderTerminate: () => {
+          if (resizeActiveRef.current) {
+            callbacksRef.current.onFinishGesture();
+          }
+          resizeActiveRef.current = false;
+        },
       }),
-    [disabled, element.transform, onBeginGesture, onFinishGesture, onUpdateTransform, scale]
+    []
   );
 
   const rotateResponder = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => !disabled,
-        onMoveShouldSetPanResponder: () => !disabled,
+        onStartShouldSetPanResponder: () => !callbacksRef.current.disabled,
+        onMoveShouldSetPanResponder: () => !callbacksRef.current.disabled,
+        onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: () => {
-          startTransformRef.current = element.transform;
-          onBeginGesture();
+          startTransformRef.current = currentTransformRef.current;
+          rotateActiveRef.current = true;
+          callbacksRef.current.onBeginGesture();
         },
         onPanResponderMove: (_, gestureState) => {
-          onUpdateTransform({
+          callbacksRef.current.onUpdateTransform({
             rotation: startTransformRef.current.rotation + gestureState.dx * 0.8,
           });
         },
-        onPanResponderRelease: onFinishGesture,
-        onPanResponderTerminate: onFinishGesture,
+        onPanResponderRelease: () => {
+          if (rotateActiveRef.current) {
+            callbacksRef.current.onFinishGesture();
+          }
+          rotateActiveRef.current = false;
+        },
+        onPanResponderTerminate: () => {
+          if (rotateActiveRef.current) {
+            callbacksRef.current.onFinishGesture();
+          }
+          rotateActiveRef.current = false;
+        },
       }),
-    [disabled, element.transform, onBeginGesture, onFinishGesture, onUpdateTransform]
+    []
   );
 
   const handleSize = 22;
@@ -196,13 +297,12 @@ export function DiyEditorSelectionOverlay({
   return (
     <View
       {...multiTouchResponder.panHandlers}
-      pointerEvents="box-none"
       style={{
         position: 'absolute',
-        left: element.transform.x * scale,
-        top: element.transform.y * scale,
-        width: element.transform.width * scale,
-        height: element.transform.height * scale,
+        left: element.transform.x * renderScale,
+        top: element.transform.y * renderScale,
+        width: element.transform.width * renderScale,
+        height: element.transform.height * renderScale,
         transform: [{ rotate: `${element.transform.rotation}deg` }],
       }}>
       <View

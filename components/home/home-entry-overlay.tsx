@@ -17,7 +17,7 @@ type HomeEntryOverlayProps = {
 /**
  * 首页入口覆盖层。
  * 承接首页空态开始面板、启动协议弹窗、新人礼包弹窗与设备识别弹层，
- * 现在作为 `select-craft` 页面的覆盖层使用，而不再单独充当一个页面。
+ * 现在作为 `home` 页面的覆盖层使用，而不再单独充当一个页面。
  */
 export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   const router = useRouter();

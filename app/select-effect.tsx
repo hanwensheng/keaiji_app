@@ -1,15 +1,8 @@
-import { Stack } from 'expo-router';
-
-import { SelectEffectScreenContent } from '@/components/select/select-effect-screen';
+import { SelectEffectScreen as SelectEffectPage } from '@/components/screens';
 
 /**
  * 无底部 tabbar 的选择效果页面。
  */
-export default function SelectEffectScreen() {
-  return (
-    <>
-      <Stack.Screen options={{ headerShown: false }} />
-      <SelectEffectScreenContent />
-    </>
-  );
+export default function SelectEffectRoute() {
+  return <SelectEffectPage />;
 }

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,29 +16,36 @@ type DiyEditorFooterProps = {
 /**
  * 编辑器底部操作区。
  */
-export function DiyEditorFooter({
+export const DiyEditorFooter = memo(function DiyEditorFooter({
   onPreview,
   onSubmit,
   submitting = false,
 }: DiyEditorFooterProps) {
   const { scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
+  const bottomInset = Math.min(insets.bottom, scaleSize(4));
 
   return (
     <View
       style={{
         backgroundColor: '#FFFFFF',
-        minHeight: scaleSize(92) + insets.bottom,
-        paddingTop: scaleSize(8),
-        paddingHorizontal: scaleSize(20),
-        paddingBottom: insets.bottom + scaleSize(8),
+        minHeight: scaleSize(78) + bottomInset,
+        paddingTop: scaleSize(10),
+        paddingBottom: bottomInset + scaleSize(10),
         shadowColor: '#000000',
         shadowOpacity: 0.1,
         shadowRadius: scaleSize(2),
         shadowOffset: { width: 0, height: scaleSize(-1) },
         elevation: 8,
       }}>
-      <View style={{ flexDirection: 'row', gap: scaleSize(15), alignItems: 'center' }}>
+      <View
+        style={{
+          width: scaleSize(335),
+          alignSelf: 'center',
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+        }}>
         <Pressable
           onPress={onPreview}
           style={{
@@ -82,17 +90,6 @@ export function DiyEditorFooter({
           </Text>
         </Pressable>
       </View>
-
-      <View
-        style={{
-          marginTop: scaleSize(12),
-          alignSelf: 'center',
-          width: scaleSize(134),
-          height: scaleSize(5),
-          borderRadius: 999,
-          backgroundColor: '#15171E',
-        }}
-      />
     </View>
   );
-}
+});

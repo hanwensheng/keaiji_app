@@ -66,6 +66,25 @@ export function DiyHeaderSceneIcon({ size = 16, color = '#666666', ...rest }: Ic
 }
 
 /**
+ * 顶部帮助图标。
+ */
+export function DiyHelpCircleIcon({ size = 18, color = '#666666', ...rest }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 18 18" fill="none" {...rest}>
+      <Circle cx="9" cy="9" r="6.75" stroke={color} strokeWidth={1.5} />
+      <Path
+        d="M7.35 6.95C7.35 5.95 8.1 5.2 9.15 5.2C10.2 5.2 10.95 5.9 10.95 6.9C10.95 7.55 10.65 7.95 10.1 8.35C9.55 8.75 9.2 9.05 9.2 9.8"
+        stroke={color}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Circle cx="9.05" cy="12.4" r="0.8" fill={color} />
+    </Svg>
+  );
+}
+
+/**
  * 图片工具图标。
  */
 export function DiyImageIcon({ size = 24, color = '#222222', ...rest }: IconProps) {
@@ -111,6 +130,95 @@ export function DiyTextIcon({ size = 24, color = '#222222', ...rest }: IconProps
       <Path d="M6 7H18" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
       <Path d="M12 7V18" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
       <Path d="M8 18H16" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+/**
+ * 文字颜色图标。
+ */
+export function DiyTextColorIcon({ size = 24, color = '#222222', ...rest }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...rest}>
+      <Path
+        d="M8 5.5L15.5 13C16.9 14.4 16.9 16.6 15.5 18C14.1 19.4 11.9 19.4 10.5 18L3 10.5L8 5.5Z"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinejoin="round"
+      />
+      <Path d="M10.5 8L15.8 2.7" stroke={color} strokeWidth={1.7} strokeLinecap="round" />
+      <Path d="M14.8 1.9L18.1 5.2" stroke={color} strokeWidth={1.7} strokeLinecap="round" />
+      <Path d="M4 19.5H20" stroke={color} strokeWidth={1.7} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+/**
+ * 复制图标。
+ */
+export function DiyDuplicateIcon({ size = 24, color = '#222222', ...rest }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...rest}>
+      <Rect x="8" y="7" width="10" height="10" rx="2" stroke={color} strokeWidth={1.7} />
+      <Path
+        d="M6 14H5C3.9 14 3 13.1 3 12V6C3 4.9 3.9 4 5 4H11C12.1 4 13 4.9 13 6V7"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+/**
+ * 水平翻转图标。
+ */
+export function DiyFlipHorizontalIcon({ size = 24, color = '#222222', ...rest }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...rest}>
+      <Path d="M12 4V20" stroke={color} strokeWidth={1.7} strokeLinecap="round" />
+      <Path d="M9 7L4 12L9 17V7Z" fill={color} fillOpacity={0.2} stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
+      <Path d="M15 7L20 12L15 17V7Z" fill={color} stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+/**
+ * 垂直翻转图标。
+ */
+export function DiyFlipVerticalIcon({ size = 24, color = '#222222', ...rest }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...rest}>
+      <Path d="M4 12H20" stroke={color} strokeWidth={1.7} strokeLinecap="round" />
+      <Path d="M7 9L12 4L17 9H7Z" fill={color} fillOpacity={0.2} stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
+      <Path d="M7 15L12 20L17 15H7Z" fill={color} stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+/**
+ * 置顶图标。
+ */
+export function DiyBringToFrontIcon({ size = 24, color = '#222222', ...rest }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...rest}>
+      <Path d="M6 6H18" stroke={color} strokeWidth={1.7} strokeLinecap="round" />
+      <Path d="M12 18V8" stroke={color} strokeWidth={1.7} strokeLinecap="round" />
+      <Path d="M8.5 11.5L12 8L15.5 11.5" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+/**
+ * 置底图标。
+ */
+export function DiySendToBackIcon({ size = 24, color = '#222222', ...rest }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...rest}>
+      <Path d="M6 18H18" stroke={color} strokeWidth={1.7} strokeLinecap="round" />
+      <Path d="M12 6V16" stroke={color} strokeWidth={1.7} strokeLinecap="round" />
+      <Path d="M8.5 12.5L12 16L15.5 12.5" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
@@ -226,6 +334,18 @@ export function DiyChevronDownIcon({ size = 18, color = '#222222', ...rest }: Ic
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+    </Svg>
+  );
+}
+
+/**
+ * 圆形减号删除图标。
+ */
+export function DiyRemoveCircleIcon({ size = 18, color = '#222222', ...rest }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 18 18" fill="none" {...rest}>
+      <Circle cx="9" cy="9" r="6.75" stroke={color} strokeWidth={1.4} />
+      <Path d="M6.2 9H11.8" stroke={color} strokeWidth={1.5} strokeLinecap="round" />
     </Svg>
   );
 }

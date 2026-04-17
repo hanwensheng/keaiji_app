@@ -6,7 +6,7 @@ import { ThemedView } from '@/components/themed-view';
 /**
  * 热门作品页占位。
  */
-export default function HotWorksScreen() {
+export function HotWorksScreen() {
   return (
     <ThemedView style={styles.container}>
       <ThemedText variant="title">热门作品</ThemedText>

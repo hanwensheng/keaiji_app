@@ -1,12 +1,12 @@
-# keaiji_app
+# keaiji_app_hui
 
-一个基于 Expo Router 的移动端项目骨架，已经移除了初始化模板里的演示页面和教学组件，保留了后续开发最常用的基础能力：
+壳爱记 App 原型工程，基于 **Expo Router + React Native**，当前重点是跑通手机壳 DIY 主链路：
 
-- 底部三个主 tab 路由
-- 明暗主题基础组件
-- `api` 目录统一管理的 Axios 请求层
-- 统一封装的 WebSocket 客户端
-- `.env.development` / `.env.production` 环境区分
+- `/home` 首页与手机工艺页
+- `/select-device-model` 机型选择
+- `/select-effect` 效果选择
+- `/select-material` 材质选择
+- `/diy-editor` DIY 编辑器
 
 ## 启动
 
@@ -14,6 +14,39 @@
 npm install
 npm run start
 ```
+
+常用校验：
+
+```bash
+npm run lint
+npx tsc --noEmit
+```
+
+## 当前目录分层
+
+```text
+app/                     Expo Router 路由层
+components/screens/      页面层
+components/              业务组件层
+features/                领域层
+docs/                    项目文档
+design/                  Figma / PR 参考资产
+```
+
+分层原则：
+
+- `app/` 只保留路由包装与布局
+- `components/screens/` 负责页面编排
+- `components/` 放可复用 UI 模块
+- `features/` 放领域状态、仓储与工具方法
+
+## 关键文档
+
+- [项目说明文档](docs/%E9%A1%B9%E7%9B%AE%E8%AF%B4%E6%98%8E%E6%96%87%E6%A1%A3.md)
+- [页面与组件分层说明](docs/%E9%A1%B5%E9%9D%A2%E4%B8%8E%E7%BB%84%E4%BB%B6%E5%88%86%E5%B1%82%E8%AF%B4%E6%98%8E.md)
+- [DIY 编辑器设计留痕](docs/plans/2026-04-16-diy-editor-design.md)
+- [DIY 编辑器实施留痕](docs/plans/2026-04-16-diy-editor-implementation.md)
+- [选择流程与编辑器界面修正留痕](docs/plans/2026-04-17-selection-and-editor-ui-polish.md)
 
 ## 环境变量
 
@@ -26,13 +59,4 @@ EXPO_PUBLIC_WS_BASE_URL=ws://127.0.0.1:3000/ws
 EXPO_PUBLIC_API_TIMEOUT=15000
 ```
 
-真机调试时，不要使用 `127.0.0.1`，改成局域网 IP 或真实域名。
-
-## 网络层
-
-- HTTP 入口：`api/client.ts`
-- 拦截器：`api/interceptors.ts`
-- WebSocket：`api/websocket.ts`
-- 统一导出：`api/index.ts`
-
-业务接口建议统一新增在 `api/modules` 目录下。
+真机调试时不要使用 `127.0.0.1`，应改为局域网 IP 或真实域名。

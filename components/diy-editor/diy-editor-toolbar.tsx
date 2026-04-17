@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import type { DiyToolKey } from '@/features/diy-editor/types';
@@ -22,7 +23,10 @@ type DiyEditorToolbarProps = {
 /**
  * 编辑器底部工具栏。
  */
-export function DiyEditorToolbar({ activeTool, onPressTool }: DiyEditorToolbarProps) {
+export const DiyEditorToolbar = memo(function DiyEditorToolbar({
+  activeTool,
+  onPressTool,
+}: DiyEditorToolbarProps) {
   const { scaleSize } = useDesignScale();
   const tools: DiyToolKey[] = ['image', 'cutout', 'text', 'sticker', 'layers'];
   const itemWidth = scaleSize(74);
@@ -95,4 +99,4 @@ export function DiyEditorToolbar({ activeTool, onPressTool }: DiyEditorToolbarPr
       })}
     </View>
   );
-}
+});

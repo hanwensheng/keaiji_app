@@ -1,5 +1,4 @@
 import { Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { StandardBottomSheet } from '@/components/ui/standard-bottom-sheet';
@@ -18,7 +17,6 @@ export function DeviceNotDetectedSheet({
   onClose,
   onSelectModel,
 }: DeviceNotDetectedSheetProps) {
-  const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
 
   return (
@@ -26,8 +24,7 @@ export function DeviceNotDetectedSheet({
       visible={visible}
       onClose={onClose}
       title="抱歉！未识别出您的手机型号"
-      contentAlign="center"
-      minHeight={scaleSize(232) + insets.bottom}>
+      contentAlign="center">
       <View
         style={{
           alignItems: 'center',

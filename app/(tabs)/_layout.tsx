@@ -47,7 +47,7 @@ export default function TabLayout() {
         },
       }}>
       <Tabs.Screen
-        name="select-craft"
+        name="home"
         options={{
           title: '首页',
           headerShown: false,
@@ -66,7 +66,7 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="hot/index"
+        name="hot"
         options={{
           title: '热门作品',
           tabBarLabel: '热门作品',
@@ -84,14 +84,7 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="home/index"
-        options={{
-          headerShown: false,
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="mine/index"
+        name="mine"
         options={{
           title: '我的',
           tabBarLabel: '我的',

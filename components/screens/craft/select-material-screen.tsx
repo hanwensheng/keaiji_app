@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
 
 import { SelectionOptionPage } from '@/components/select/selection-option-page';
-import { EFFECT_OPTIONS } from '@/components/select/select-options';
+import { MATERIAL_OPTIONS, MATERIAL_VARIANTS } from '@/components/select/select-options';
 import {
   resolveDiyDraftSession,
   updateDraftProductSelection,
@@ -22,9 +22,9 @@ function getSingleParam(value?: string | string[]) {
 }
 
 /**
- * 选择效果页面主体。
+ * 选择材质页面。
  */
-export function SelectEffectScreenContent() {
+export function SelectMaterialScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const params = useLocalSearchParams<{
@@ -32,12 +32,13 @@ export function SelectEffectScreenContent() {
     model?: string | string[];
     brand?: string | string[];
   }>();
-  const [selectedKey, setSelectedKey] = useState(EFFECT_OPTIONS[0].key);
+  const [selectedKey, setSelectedKey] = useState(MATERIAL_OPTIONS[0].key);
+  const [selectedVariantKey, setSelectedVariantKey] = useState(MATERIAL_VARIANTS[0].key);
   const [draftId, setDraftId] = useState<string | null>(getSingleParam(params.draftId) ?? null);
   const [isHydrating, setIsHydrating] = useState(true);
 
   const selectedOption = useMemo(
-    () => EFFECT_OPTIONS.find((item) => item.key === selectedKey) ?? EFFECT_OPTIONS[0],
+    () => MATERIAL_OPTIONS.find((item) => item.key === selectedKey) ?? MATERIAL_OPTIONS[0],
     [selectedKey]
   );
 
@@ -65,7 +66,8 @@ export function SelectEffectScreenContent() {
       }
 
       setDraftId(nextDraft.draftId);
-      setSelectedKey(nextDraft.product.effectKey ?? EFFECT_OPTIONS[0].key);
+      setSelectedKey(nextDraft.product.materialKey ?? MATERIAL_OPTIONS[0].key);
+      setSelectedVariantKey(nextDraft.product.materialVariantKey ?? MATERIAL_VARIANTS[0].key);
       setIsHydrating(false);
     }
 
@@ -80,17 +82,21 @@ export function SelectEffectScreenContent() {
    * 回到手机工艺页。
    */
   const goBackToCraft = () => {
-    router.replace('/select-craft');
+    router.replace('/home');
   };
 
   /**
-   * 确认效果选择并写回同一份本地草稿。
+   * 确认材质选择并持久化到本地草稿。
    */
   const handleConfirm = async () => {
     if (draftId) {
+      const selectedVariant = MATERIAL_VARIANTS.find((item) => item.key === selectedVariantKey);
+
       await updateDraftProductSelection(draftId, {
-        effectKey: selectedOption.key,
-        effectLabel: selectedOption.title,
+        materialKey: selectedOption.key,
+        materialLabel: selectedOption.title,
+        materialVariantKey: selectedVariantKey,
+        materialVariantLabel: selectedVariant?.title,
       });
     }
 
@@ -100,21 +106,24 @@ export function SelectEffectScreenContent() {
   if (isHydrating) {
     return (
       <View style={{ flex: 1, backgroundColor: '#F7F7F7', alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: '#222222', fontSize: scaleSize(14) }}>正在加载效果配置...</Text>
+        <Text style={{ color: '#222222', fontSize: scaleSize(14) }}>正在加载材质配置...</Text>
       </View>
     );
   }
 
   return (
     <SelectionOptionPage
-      title="选择效果"
-      options={EFFECT_OPTIONS}
-      selectedKey={selectedOption.key}
-      onSelect={setSelectedKey}
-      onBack={goBackToCraft}
-      onConfirm={() => {
-        void handleConfirm();
-      }}
-    />
+        title="选择手机壳材质"
+        options={MATERIAL_OPTIONS}
+        selectedKey={selectedOption.key}
+        onSelect={setSelectedKey}
+        secondaryOptions={MATERIAL_VARIANTS}
+        selectedSecondaryKey={selectedVariantKey}
+        onSelectSecondary={setSelectedVariantKey}
+        onBack={goBackToCraft}
+        onConfirm={() => {
+          void handleConfirm();
+        }}
+      />
   );
 }

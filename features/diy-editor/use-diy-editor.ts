@@ -4,7 +4,11 @@ import * as ImagePicker from 'expo-image-picker';
 import {
   DIY_CANVAS_HEIGHT,
   DIY_CANVAS_WIDTH,
+  DIY_MAX_ELEMENT_SCALE,
+  DIY_MAX_TEXT_FONT_SIZE,
   DIY_MIN_ELEMENT_SIZE,
+  DIY_MIN_VISIBLE_EDGE,
+  DIY_MIN_TEXT_FONT_SIZE,
   DIY_STICKER_PRESETS,
 } from './constants';
 import {
@@ -20,6 +24,7 @@ import type {
   DiyElement,
   DiySceneKey,
   DiyStickerPreset,
+  DiyTextElement,
   DiyToolKey,
 } from './types';
 import {
@@ -32,6 +37,7 @@ import {
   createTextElement,
   getNextZIndex,
   moveSceneElementLayer,
+  moveSceneElementToEdge,
   normalizeSceneElements,
   removeSceneElement,
   replaceSceneElement,
@@ -53,6 +59,10 @@ type UseDiyEditorParams = {
  * 变换更新参数。
  */
 type TransformPatch = Partial<DiyElement['transform']>;
+
+type TextStylePatch = Partial<
+  Pick<DiyTextElement, 'color' | 'fontPresetKey' | 'fontFamily' | 'fontWeight' | 'fontSize'>
+>;
 
 /**
  * 拖拽开始时的快照数据。
@@ -83,6 +93,14 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gestureSnapshotRef = useRef<GestureSnapshot | null>(null);
   const hasHydratedRef = useRef(false);
+
+  /**
+   * 同步更新 state 与 ref，避免异步保存时读取到旧草稿快照。
+   */
+  const commitDraftState = useCallback((nextDraft: DiyDraft | null) => {
+    draftRef.current = nextDraft;
+    setDraft(nextDraft);
+  }, []);
 
   /**
    * 保持 ref 与最新草稿同步，便于在 undo/redo 中读取最新值。
@@ -116,7 +134,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
           return;
         }
 
-        setDraft(nextDraft);
+        commitDraftState(nextDraft);
         setTextDraft('');
         setHistoryPast([]);
         setHistoryFuture([]);
@@ -139,7 +157,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     return () => {
       isMounted = false;
     };
-  }, [brandName, draftId, modelName]);
+  }, [brandName, commitDraftState, draftId, modelName]);
 
   /**
    * 自动保存当前草稿。
@@ -314,7 +332,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
-        allowsEditing: false,
+        allowsEditing: true,
         allowsMultipleSelection: false,
         quality: 1,
       });
@@ -396,11 +414,16 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    * 新增文字元素。
    */
   const addTextElement = useCallback(
-    (text?: string) => {
+    (text?: string, style?: TextStylePatch) => {
       let insertedElementId = '';
       applyDraftMutation((draftValue) => {
         const scene = draftValue.scenes[draftValue.activeScene];
-        const nextElement = createTextElement(draftValue.activeScene, getNextZIndex(scene), text || undefined);
+        const nextElement = createTextElement(
+          draftValue.activeScene,
+          getNextZIndex(scene),
+          text || undefined,
+          style
+        );
         insertedElementId = nextElement.id;
         scene.elements.push(nextElement);
       });
@@ -439,6 +462,42 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
           })
       );
       setTextDraft(text);
+    },
+    [selectedElement, updateScene]
+  );
+
+  /**
+   * 更新当前选中文字样式。
+   */
+  const updateSelectedTextStyle = useCallback(
+    (patch: TextStylePatch) => {
+      if (!selectedElement || selectedElement.type !== 'text') {
+        return;
+      }
+
+      updateScene(
+        selectedElement.scene,
+        (sceneValue) =>
+          replaceSceneElement(sceneValue, selectedElement.id, (element) => {
+            if (element.type !== 'text') {
+              return element;
+            }
+
+            return {
+              ...element,
+              color: patch.color ?? element.color,
+              fontPresetKey: patch.fontPresetKey ?? element.fontPresetKey,
+              fontFamily: patch.fontFamily ?? element.fontFamily,
+              fontWeight: patch.fontWeight ?? element.fontWeight,
+              fontSize: clamp(
+                patch.fontSize ?? element.fontSize,
+                DIY_MIN_TEXT_FONT_SIZE,
+                DIY_MAX_TEXT_FONT_SIZE
+              ),
+              updatedAt: createNowIsoString(),
+            };
+          })
+      );
     },
     [selectedElement, updateScene]
   );
@@ -488,25 +547,29 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         selectedElement.scene,
         (sceneValue) =>
           replaceSceneElement(sceneValue, selectedElement.id, (element) => {
+            const maxWidth = DIY_CANVAS_WIDTH * DIY_MAX_ELEMENT_SCALE;
+            const maxHeight = DIY_CANVAS_HEIGHT * DIY_MAX_ELEMENT_SCALE;
             const nextWidth = clamp(
               patch.width ?? element.transform.width,
               DIY_MIN_ELEMENT_SIZE,
-              DIY_CANVAS_WIDTH
+              maxWidth
             );
             const nextHeight = clamp(
               patch.height ?? element.transform.height,
               DIY_MIN_ELEMENT_SIZE,
-              DIY_CANVAS_HEIGHT
+              maxHeight
             );
+            const visibleEdgeX = Math.min(DIY_MIN_VISIBLE_EDGE, nextWidth);
+            const visibleEdgeY = Math.min(DIY_MIN_VISIBLE_EDGE, nextHeight);
             const nextX = clamp(
               patch.x ?? element.transform.x,
-              0,
-              Math.max(0, DIY_CANVAS_WIDTH - nextWidth)
+              -nextWidth + visibleEdgeX,
+              DIY_CANVAS_WIDTH - visibleEdgeX
             );
             const nextY = clamp(
               patch.y ?? element.transform.y,
-              0,
-              Math.max(0, DIY_CANVAS_HEIGHT - nextHeight)
+              -nextHeight + visibleEdgeY,
+              DIY_CANVAS_HEIGHT - visibleEdgeY
             );
 
             return {
@@ -517,6 +580,8 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
                 width: nextWidth,
                 height: nextHeight,
                 rotation: patch.rotation ?? element.transform.rotation,
+                flipX: patch.flipX ?? element.transform.flipX ?? false,
+                flipY: patch.flipY ?? element.transform.flipY ?? false,
               },
               updatedAt: createNowIsoString(),
             };
@@ -562,6 +627,28 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   }, [selectElement, selectedElement, updateScene]);
 
   /**
+   * 删除指定元素。
+   */
+  const deleteElementById = useCallback(
+    (elementId: string) => {
+      if (!activeScene) {
+        return;
+      }
+
+      updateScene(activeScene.key, (sceneValue) => {
+        const removedScene = removeSceneElement(sceneValue, elementId);
+        return normalizeSceneElements(removedScene);
+      });
+
+      setUiState((current) => ({
+        ...current,
+        selectedElementId: current.selectedElementId === elementId ? undefined : current.selectedElementId,
+      }));
+    },
+    [activeScene, updateScene]
+  );
+
+  /**
    * 复制当前选中元素。
    */
   const duplicateSelectedElement = useCallback(() => {
@@ -591,6 +678,32 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   }, [applyDraftMutation, selectElement, selectedElement]);
 
   /**
+   * 翻转当前选中元素。
+   */
+  const flipSelectedElement = useCallback(
+    (axis: 'horizontal' | 'vertical') => {
+      if (!selectedElement) {
+        return;
+      }
+
+      updateScene(selectedElement.scene, (sceneValue) =>
+        replaceSceneElement(sceneValue, selectedElement.id, (element) => ({
+          ...element,
+          transform: {
+            ...element.transform,
+            flipX:
+              axis === 'horizontal' ? !(element.transform.flipX ?? false) : (element.transform.flipX ?? false),
+            flipY:
+              axis === 'vertical' ? !(element.transform.flipY ?? false) : (element.transform.flipY ?? false),
+          },
+          updatedAt: createNowIsoString(),
+        }))
+      );
+    },
+    [selectedElement, updateScene]
+  );
+
+  /**
    * 调整选中元素图层。
    */
   const moveSelectedLayer = useCallback(
@@ -604,6 +717,40 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       );
     },
     [selectedElement, updateScene]
+  );
+
+  /**
+   * 将当前选中元素移到最顶层或最底层。
+   */
+  const moveSelectedLayerToEdge = useCallback(
+    (edge: 'front' | 'back') => {
+      if (!selectedElement) {
+        return;
+      }
+
+      updateScene(selectedElement.scene, (sceneValue) =>
+        moveSceneElementToEdge(sceneValue, selectedElement.id, edge)
+      );
+    },
+    [selectedElement, updateScene]
+  );
+
+  /**
+   * 将指定元素移到最顶层或最底层。
+   */
+  const moveLayerToEdgeById = useCallback(
+    (elementId: string, edge: 'front' | 'back') => {
+      if (!activeScene) {
+        return;
+      }
+
+      updateScene(activeScene.key, (sceneValue) => moveSceneElementToEdge(sceneValue, elementId, edge));
+      setUiState((current) => ({
+        ...current,
+        selectedElementId: elementId,
+      }));
+    },
+    [activeScene, updateScene]
   );
 
   /**
@@ -656,7 +803,9 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         setHistoryFuture((currentFuture) => [cloneDraft(currentDraft), ...currentFuture].slice(0, 30));
       }
 
-      setDraft(cloneDraft(previous));
+      const nextDraft = cloneDraft(previous);
+      draftRef.current = nextDraft;
+      setDraft(nextDraft);
       return currentPast.slice(0, -1);
     });
   }, []);
@@ -677,7 +826,9 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         setHistoryPast((currentPast) => [...currentPast.slice(-29), cloneDraft(currentDraft)]);
       }
 
-      setDraft(cloneDraft(next));
+      const nextDraft = cloneDraft(next);
+      draftRef.current = nextDraft;
+      setDraft(nextDraft);
       return currentFuture.slice(1);
     });
   }, []);
@@ -685,7 +836,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   /**
    * 主动立即保存草稿。
    */
-  const saveNow = useCallback(async () => {
+  const saveNow = useCallback(async (options?: { renderedPreviewUri?: string }) => {
     const currentDraft = draftRef.current;
 
     if (!currentDraft) {
@@ -694,8 +845,15 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
 
     try {
       setIsSaving(true);
-      const savedDraft = await saveDiyDraft(currentDraft);
-      setDraft(savedDraft);
+      const nextDraft = cloneDraft(currentDraft);
+
+      if (options?.renderedPreviewUri !== undefined) {
+        nextDraft.renderedPreviewUri = options.renderedPreviewUri;
+      }
+      nextDraft.updatedAt = createNowIsoString();
+
+      const savedDraft = await saveDiyDraft(nextDraft);
+      commitDraftState(savedDraft);
       return savedDraft;
     } catch {
       setErrorMessage('草稿保存失败，请稍后重试。');
@@ -703,24 +861,27 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     } finally {
       setIsSaving(false);
     }
-  }, []);
+  }, [commitDraftState]);
 
   /**
    * 将草稿状态标记为已完成。
    */
-  const submitDraft = useCallback(async () => {
+  const submitDraft = useCallback(async (options?: { renderedPreviewUri?: string }) => {
     if (!draftRef.current) {
       return null;
     }
 
     const nextDraft = cloneDraft(draftRef.current);
+    if (options?.renderedPreviewUri !== undefined) {
+      nextDraft.renderedPreviewUri = options.renderedPreviewUri;
+    }
     nextDraft.status = 'ready';
     nextDraft.updatedAt = createNowIsoString();
 
     const savedDraft = await saveDiyDraft(nextDraft);
-    setDraft(savedDraft);
+    commitDraftState(savedDraft);
     return savedDraft;
-  }, []);
+  }, [commitDraftState]);
 
   /**
    * 更新导出的合成图 URI。
@@ -735,9 +896,9 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     nextDraft.updatedAt = createNowIsoString();
 
     const savedDraft = await saveDiyDraft(nextDraft);
-    setDraft(savedDraft);
+    commitDraftState(savedDraft);
     return savedDraft;
-  }, []);
+  }, [commitDraftState]);
 
   /**
    * 将当前效果/材质信息补记到草稿里。
@@ -751,12 +912,12 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       const savedDraft = await updateDraftProductSelection(draftRef.current.draftId, patch);
 
       if (savedDraft) {
-        setDraft(savedDraft);
+        commitDraftState(savedDraft);
       }
 
       return savedDraft;
     },
-    []
+    [commitDraftState]
   );
 
   /**
@@ -770,7 +931,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     const savedDraft = await clearDraftDesign(draftRef.current.draftId);
 
     if (savedDraft) {
-      setDraft(savedDraft);
+      commitDraftState(savedDraft);
       setUiState({
         activeTool: null,
         previewVisible: false,
@@ -781,7 +942,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     }
 
     return savedDraft;
-  }, []);
+  }, [commitDraftState]);
 
   /**
    * 当前场景元素，按图层顺序从低到高输出。
@@ -825,15 +986,20 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     createCutoutFromSelection,
     addTextElement,
     updateSelectedTextContent,
+    updateSelectedTextStyle,
     addStickerElement,
     beginElementGesture,
     updateSelectedTransform,
     finishElementGesture,
     deleteSelectedElement,
     duplicateSelectedElement,
+    flipSelectedElement,
     moveSelectedLayer,
+    moveSelectedLayerToEdge,
+    moveLayerToEdgeById,
     toggleSelectedVisible,
     toggleSelectedLocked,
+    deleteElementById,
     undo,
     redo,
     saveNow,

@@ -32,7 +32,7 @@
 
 ### 2.3 UI 层
 
-- `components/diy-editor/diy-editor-screen.tsx`
+- `components/screens/craft/diy-editor-screen.tsx`
 - `components/diy-editor/diy-editor-header.tsx`
 - `components/diy-editor/diy-editor-canvas.tsx`
 - `components/diy-editor/diy-editor-selection-overlay.tsx`
@@ -51,7 +51,7 @@
 
 文件：
 
-- `components/select/select-craft-screen.tsx`
+- `components/screens/craft/select-craft-screen.tsx`
 
 调整内容：
 
@@ -69,8 +69,8 @@
 
 文件：
 
-- `components/select/select-effect-screen.tsx`
-- `app/select-material.tsx`
+- `components/screens/craft/select-effect-screen.tsx`
+- `components/screens/craft/select-material-screen.tsx`
 
 调整内容：
 
@@ -275,11 +275,11 @@
 
 ### 11.1 首页职责调整
 
-本轮已将首页职责从旧的 `/home` 正式迁移到 `/(tabs)/select-craft`：
+本轮已将首页职责统一到 `/(tabs)/home`：
 
-- `app/index.tsx` 默认重定向到 `/select-craft`
-- `app/(tabs)/select-craft.tsx` 成为真正首页入口
-- `app/(tabs)/home/index.tsx` 改为兼容旧路径的重定向页
+- `app/index.tsx` 默认重定向到 `/home`
+- `app/(tabs)/home.tsx` 成为真正首页入口
+- 旧的 `app/(tabs)/home/index.tsx` 在后续整理中已彻底删除，首页只保留 `home` 一条入口
 
 ### 11.2 HomeStartPanel 不再作为独立页面
 
@@ -290,7 +290,7 @@
 调整后：
 
 - `HomeStartPanel` 不再单独承载页面逻辑
-- 它只作为 `select-craft` 页面的空态全屏覆盖层出现
+- 它只作为 `home` 页面的空态全屏覆盖层出现
 - 协议弹窗、新人礼包弹窗、设备识别弹层都一起迁入该覆盖层
 
 ### 11.3 已有设计优先恢复

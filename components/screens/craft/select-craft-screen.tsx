@@ -52,6 +52,7 @@ type StepCardProps = {
 };
 
 const EFFECT_PLACEHOLDER_IMAGE = require('@/assets/images/gongyi-default.png');
+const SELECT_CRAFT_CONTENT_TOP_PADDING = 16;
 
 /**
  * 读取单个路由参数，兼容字符串数组。
@@ -272,7 +273,7 @@ function StepCard({
  * 手机工艺页主体内容。
  * 这是机型选择后的中间页，负责承接效果、材质、图片三个入口。
  */
-export function SelectCraftScreenContent() {
+export function SelectCraftScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const params = useLocalSearchParams<{
@@ -441,7 +442,7 @@ export function SelectCraftScreenContent() {
           {currentDraftId ? (
             <View
               style={{
-                paddingTop: scaleSize(40),
+                paddingTop: scaleSize(SELECT_CRAFT_CONTENT_TOP_PADDING),
                 gap: scaleSize(12),
               }}>
               <View

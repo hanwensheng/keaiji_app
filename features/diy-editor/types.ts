@@ -27,7 +27,27 @@ export type DiyElementTransform = {
   height: number;
   /** 元素旋转角度。 */
   rotation: number;
+  /** 是否水平翻转。 */
+  flipX?: boolean;
+  /** 是否垂直翻转。 */
+  flipY?: boolean;
 };
+
+/**
+ * 文字字体预设 key。
+ */
+export type DiyTextFontPresetKey =
+  | 'top-fun'
+  | 'win-top'
+  | 'serif-regular'
+  | 'serif-medium'
+  | 'sans-medium'
+  | 'mono-bold';
+
+/**
+ * 字重类型。
+ */
+export type DiyFontWeight = '400' | '500' | '600' | '700';
 
 /**
  * 草稿内的素材资产。
@@ -104,7 +124,11 @@ export type DiyTextElement = DiyBaseElement & {
   /** 字号。 */
   fontSize: number;
   /** 字重。 */
-  fontWeight: '400' | '500' | '700';
+  fontWeight: DiyFontWeight;
+  /** 字体预设 key。 */
+  fontPresetKey: DiyTextFontPresetKey;
+  /** 字体族。 */
+  fontFamily?: string;
   /** 对齐方式。 */
   align: 'left' | 'center' | 'right';
 };
@@ -244,6 +268,22 @@ export type DiyStickerPreset = {
   label: string;
   /** 贴纸颜色。 */
   color: string;
+};
+
+/**
+ * 文字字体预设。
+ */
+export type DiyTextFontPreset = {
+  /** 预设唯一 key。 */
+  key: DiyTextFontPresetKey;
+  /** 展示文案。 */
+  label: string;
+  /** 预览文案。 */
+  previewText: string;
+  /** 字体族。 */
+  fontFamily?: string;
+  /** 字重。 */
+  fontWeight: DiyFontWeight;
 };
 
 /**

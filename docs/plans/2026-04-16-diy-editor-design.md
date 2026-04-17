@@ -260,55 +260,35 @@ flowchart TD
 
 ## 7. 推荐目录结构
 
-建议新建一个独立功能域：
+后续代码最终落地时，建议按“路由层 / 页面层 / 业务组件层 / 领域层”拆开：
 
 ```text
 app/
   diy-editor.tsx
 
 components/
+  screens/
+    craft/
+      diy-editor-screen.tsx
   diy-editor/
-    diy-editor-screen.tsx
     diy-editor-header.tsx
     diy-editor-canvas.tsx
     diy-editor-toolbar.tsx
     diy-editor-footer.tsx
     diy-editor-opacity-slider.tsx
     diy-editor-selection-overlay.tsx
-    diy-editor-context-actions.tsx
+    diy-editor-selection-actions.tsx
+    diy-editor-preview-modal.tsx
     panels/
-      image-panel.tsx
-      cutout-panel.tsx
-      text-panel.tsx
-      sticker-panel.tsx
-      layers-panel.tsx
+      diy-editor-panels.tsx
 
 features/
   diy-editor/
-    store/
-      editor-store.ts
-      editor-selectors.ts
-      history.ts
-    types/
-      draft.ts
-      template.ts
-      element.ts
-      ui.ts
-    repo/
-      draft-repository.ts
-      draft-storage.ts
-      draft-migrations.ts
-    services/
-      asset-service.ts
-      export-service.ts
-      cutout-service.ts
-      preview-service.ts
-    utils/
-      geometry.ts
-      hit-test.ts
-      z-index.ts
-      transform.ts
-      text-layout.ts
+    types.ts
+    constants.ts
+    repository.ts
+    use-diy-editor.ts
+    utils.ts
 ```
 
 ---

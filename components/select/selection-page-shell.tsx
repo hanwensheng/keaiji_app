@@ -3,14 +3,15 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
+import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 type SelectionPageShellProps = {
   model: string;
   children: ReactNode;
-  onChangeModel?: () => void;
+  onChangeModel?: () => void | Promise<void>;
   /** 点击删除设计时触发。 */
-  onDeleteDesign?: () => void;
+  onDeleteDesign?: () => void | Promise<void>;
   /** 顶部多草稿 tab。 */
   tabs?: {
     draftId: string;
@@ -23,6 +24,15 @@ type SelectionPageShellProps = {
   /** 点击顶部 tab 时触发。 */
   onSelectTab?: (draftId: string) => void;
 };
+
+const SELECT_SHELL_TOP_GAP = 8;
+const SELECT_SHELL_TAB_HEIGHT = 48;
+const SELECT_SHELL_TAB_CURVE_OFFSET = 30;
+const SELECT_SHELL_MORE_ROW_TOP_PADDING = 8;
+const SELECT_SHELL_MORE_ROW_HORIZONTAL_PADDING = 20;
+const SELECT_SHELL_MORE_MENU_TOP = 28;
+
+type PendingConfirmAction = 'change-model' | 'delete-design';
 
 /**
  * 顶部机型胶囊中使用的苹果 Logo。
@@ -378,98 +388,78 @@ function DeleteDesignIcon({ size }: { size: number }) {
  */
 function MoreMenu({
   scaleSize,
-  top,
-  onClose,
   onChangeModel,
   onDeleteDesign,
 }: {
   scaleSize: (value: number) => number;
-  top: number;
-  onClose: () => void;
   onChangeModel?: () => void;
   onDeleteDesign?: () => void;
 }) {
   return (
-    <>
+    <View
+      style={{
+        position: 'absolute',
+        right: scaleSize(-4),
+        top: scaleSize(SELECT_SHELL_MORE_MENU_TOP),
+        width: scaleSize(156),
+        paddingVertical: scaleSize(12),
+        borderRadius: scaleSize(28),
+        backgroundColor: '#FFFFFF',
+        shadowColor: '#000000',
+        shadowOpacity: 0.14,
+        shadowRadius: scaleSize(22),
+        shadowOffset: { width: 0, height: scaleSize(10) },
+        elevation: 18,
+        zIndex: 30,
+      }}>
       <Pressable
-        onPress={onClose}
+        onPress={onChangeModel}
         style={{
-          position: 'absolute',
-          top: 0,
-          right: 0,
-          bottom: 0,
-          left: 0,
-        }}
-      />
-
-      <View
-        style={{
-          position: 'absolute',
-          right: scaleSize(8),
-          top,
-          width: scaleSize(128),
-          height: scaleSize(112),
-          borderRadius: scaleSize(12),
-          backgroundColor: '#FFFFFF',
-          shadowColor: '#000000',
-          shadowOpacity: 0.08,
-          shadowRadius: scaleSize(20),
-          shadowOffset: { width: 0, height: 0 },
-          elevation: 6,
-          zIndex: 30,
-          overflow: 'hidden',
+          minHeight: scaleSize(64),
+          paddingLeft: scaleSize(22),
+          paddingRight: scaleSize(20),
+          flexDirection: 'row',
+          alignItems: 'center',
+          borderRadius: scaleSize(20),
+          marginHorizontal: scaleSize(8),
         }}>
-        <Pressable
-          onPress={() => {
-            onClose();
-            onChangeModel?.();
-          }}
+        <SwitchModelIcon size={scaleSize(22)} />
+        <Text
           style={{
-            height: scaleSize(48),
-            paddingLeft: scaleSize(24),
-            paddingRight: scaleSize(16),
-            flexDirection: 'row',
-            alignItems: 'center',
+            marginLeft: scaleSize(14),
+            color: '#222222',
+            fontSize: scaleSize(18),
+            lineHeight: scaleSize(22),
+            fontWeight: '500',
           }}>
-          <SwitchModelIcon size={scaleSize(16)} />
-          <Text
-            style={{
-              marginLeft: scaleSize(8),
-              color: '#222222',
-              fontSize: scaleSize(14),
-              lineHeight: scaleSize(16),
-              fontWeight: '400',
-            }}>
-            切换型号
-          </Text>
-        </Pressable>
+          切换型号
+        </Text>
+      </Pressable>
 
-        <Pressable
-          onPress={() => {
-            onClose();
-            onDeleteDesign?.();
-          }}
+      <Pressable
+        onPress={onDeleteDesign}
+        style={{
+          minHeight: scaleSize(64),
+          paddingLeft: scaleSize(22),
+          paddingRight: scaleSize(20),
+          flexDirection: 'row',
+          alignItems: 'center',
+          borderRadius: scaleSize(20),
+          marginHorizontal: scaleSize(8),
+        }}>
+        <DeleteDesignIcon size={scaleSize(22)} />
+        <Text
           style={{
-            height: scaleSize(48),
-            paddingLeft: scaleSize(24),
-            paddingRight: scaleSize(16),
-            flexDirection: 'row',
-            alignItems: 'center',
+            marginLeft: scaleSize(14),
+            color: '#222222',
+            fontSize: scaleSize(18),
+            lineHeight: scaleSize(22),
+            fontWeight: '500',
           }}>
-          <DeleteDesignIcon size={scaleSize(16)} />
-          <Text
-            style={{
-              marginLeft: scaleSize(8),
-              color: '#222222',
-              fontSize: scaleSize(14),
-              lineHeight: scaleSize(16),
-              fontWeight: '400',
-            }}>
-            删除设计
-          </Text>
-        </Pressable>
-      </View>
-    </>
+          删除设计
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -489,19 +479,39 @@ export function SelectionPageShell({
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
   const hasMultipleTabs = Boolean(tabs && tabs.length > 1);
-  const designTopOffset = insets.top > 0 ? insets.top - scaleSize(34) : 0;
-  const topPanelHeight = designTopOffset + scaleSize(108);
-  const modelCapsuleTop = designTopOffset + scaleSize(60);
-  const modelCurveTop = designTopOffset + scaleSize(84);
-  const multiTabsTop = designTopOffset + scaleSize(60);
-  const switcherTop = designTopOffset + scaleSize(60);
-  const bottomCurveTop = designTopOffset + scaleSize(108);
-  const moreButtonTop = designTopOffset + scaleSize(118);
+  const shellTopBase = insets.top + scaleSize(SELECT_SHELL_TOP_GAP);
+  const topPanelHeight = shellTopBase + scaleSize(SELECT_SHELL_TAB_HEIGHT);
+  const modelCapsuleTop = shellTopBase;
+  const modelCurveTop = shellTopBase + scaleSize(SELECT_SHELL_TAB_CURVE_OFFSET);
+  const multiTabsTop = shellTopBase;
+  const switcherTop = shellTopBase;
+  const bottomCurveTop = topPanelHeight;
   const [menuVisible, setMenuVisible] = useState(false);
-  const menuTop = moreButtonTop + scaleSize(24) + scaleSize(8);
+  const [pendingConfirmAction, setPendingConfirmAction] = useState<PendingConfirmAction | null>(
+    null
+  );
   const activeTab = useMemo(() => {
     return tabs?.find((item) => item.draftId === activeDraftId);
   }, [activeDraftId, tabs]);
+  const confirmDialogConfig = useMemo(() => {
+    if (pendingConfirmAction === 'change-model') {
+      return {
+        title: '切换手机型号',
+        message: '注意！切换后，您之前的设计将会丢失！',
+        confirmLabel: '确定切换',
+      };
+    }
+
+    if (pendingConfirmAction === 'delete-design') {
+      return {
+        title: '确认删除该工作区?',
+        message: '注意！删除后，您将无法恢复！',
+        confirmLabel: '狠心删除',
+      };
+    }
+
+    return null;
+  }, [pendingConfirmAction]);
 
   return (
     <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
@@ -576,7 +586,7 @@ export function SelectionPageShell({
       {onChangeModel ? (
         <Pressable
           accessibilityRole="button"
-          onPress={onChangeModel}
+          onPress={() => setPendingConfirmAction('change-model')}
           style={{
             position: 'absolute',
             right: 0,
@@ -615,39 +625,83 @@ export function SelectionPageShell({
         <Path d="M347 108H351C364.255 108 375 118.745 375 132V136H347V108Z" fill="#FFFFFF" />
       </Svg>
 
-      <View
-        style={{
-          position: 'absolute',
-          right: scaleSize(20),
-          top: moreButtonTop,
-          zIndex: 20,
-          elevation: 8,
-        }}>
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={12}
-          onPress={() => setMenuVisible((current) => !current)}
-          style={{
-            width: scaleSize(24),
-            height: scaleSize(24),
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-          <MoreIcon size={scaleSize(16)} active={menuVisible} />
-        </Pressable>
-      </View>
-
       <View style={{ flex: 1, marginTop: topPanelHeight, backgroundColor: '#FFFFFF' }}>
-        {children}
+        {menuVisible ? (
+          <Pressable
+            onPress={() => setMenuVisible(false)}
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              zIndex: 25,
+            }}
+          />
+        ) : null}
+
+        <View
+          style={{
+            paddingTop: scaleSize(SELECT_SHELL_MORE_ROW_TOP_PADDING),
+            paddingHorizontal: scaleSize(SELECT_SHELL_MORE_ROW_HORIZONTAL_PADDING),
+            alignItems: 'flex-end',
+            zIndex: 26,
+            elevation: 8,
+          }}>
+          <View style={{ position: 'relative', alignItems: 'flex-end' }}>
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={12}
+              onPress={() => setMenuVisible((current) => !current)}
+              style={{
+                width: scaleSize(24),
+                height: scaleSize(24),
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <MoreIcon size={scaleSize(16)} active={menuVisible} />
+            </Pressable>
+
+            {menuVisible ? (
+              <MoreMenu
+                scaleSize={scaleSize}
+                onChangeModel={() => {
+                  setMenuVisible(false);
+                  setPendingConfirmAction('change-model');
+                }}
+                onDeleteDesign={() => {
+                  setMenuVisible(false);
+                  setPendingConfirmAction('delete-design');
+                }}
+              />
+            ) : null}
+          </View>
+        </View>
+
+        <View style={{ flex: 1 }}>{children}</View>
       </View>
 
-      {menuVisible ? (
-        <MoreMenu
-          scaleSize={scaleSize}
-          top={menuTop}
-          onClose={() => setMenuVisible(false)}
-          onChangeModel={onChangeModel}
-          onDeleteDesign={onDeleteDesign}
+      {confirmDialogConfig ? (
+        <ConfirmDialogModal
+          visible
+          title={confirmDialogConfig.title}
+          message={confirmDialogConfig.message}
+          cancelLabel="我再想想"
+          confirmLabel={confirmDialogConfig.confirmLabel}
+          onCancel={() => setPendingConfirmAction(null)}
+          onConfirm={() => {
+            const nextAction = pendingConfirmAction;
+            setPendingConfirmAction(null);
+
+            if (nextAction === 'change-model') {
+              void onChangeModel?.();
+              return;
+            }
+
+            if (nextAction === 'delete-design') {
+              void onDeleteDesign?.();
+            }
+          }}
         />
       ) : null}
     </View>

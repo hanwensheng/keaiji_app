@@ -1,5 +1,4 @@
 import { Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { StandardBottomSheet } from '@/components/ui/standard-bottom-sheet';
@@ -22,7 +21,6 @@ export function UnsupportedDeviceSheet({
   onRegisterModel,
   onDesignOtherModel,
 }: UnsupportedDeviceSheetProps) {
-  const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
 
   return (
@@ -31,8 +29,7 @@ export function UnsupportedDeviceSheet({
       onClose={onClose}
       title={`当前手机型号：${currentModel}`}
       description="抱歉，暂时不支持该机型"
-      contentAlign="center"
-      minHeight={scaleSize(264) + insets.bottom}>
+      contentAlign="center">
       <View
         style={{
           alignItems: 'center',

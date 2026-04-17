@@ -15,6 +15,7 @@ type StandardBottomSheetProps = {
   minHeight?: DimensionValue;
   closeOnOverlayPress?: boolean;
   contentAlign?: 'left' | 'center';
+  keyboardAvoiding?: boolean;
 };
 
 /**
@@ -27,9 +28,10 @@ export function StandardBottomSheet({
   title,
   description,
   children,
-  minHeight = '50%',
+  minHeight,
   closeOnOverlayPress = true,
   contentAlign = 'left',
+  keyboardAvoiding = false,
 }: StandardBottomSheetProps) {
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
@@ -40,9 +42,8 @@ export function StandardBottomSheet({
       visible={visible}
       onClose={onClose}
       closeOnOverlayPress={closeOnOverlayPress}
-      sheetStyle={{
-        minHeight,
-      }}>
+      keyboardAvoiding={keyboardAvoiding}
+      sheetStyle={minHeight !== undefined ? { minHeight } : undefined}>
       <View
         style={{
           paddingTop: scaleSize(12),

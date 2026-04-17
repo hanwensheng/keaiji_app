@@ -1,4 +1,4 @@
-import type { DiyStickerPreset, DiyToolKey } from './types';
+import type { DiyStickerPreset, DiyTextFontPreset, DiyToolKey } from './types';
 
 /**
  * DIY 草稿 JSON 的结构版本号。
@@ -38,6 +38,18 @@ export const DIY_CANVAS_HEIGHT = 460;
 export const DIY_MIN_ELEMENT_SIZE = 36;
 
 /**
+ * 画布元素允许放大的最大倍数。
+ * 图片类元素需要允许超过手机壳可视区，才能实现常见的裁切式拖拽编辑。
+ */
+export const DIY_MAX_ELEMENT_SCALE = 3;
+
+/**
+ * 元素拖出画布时至少保留的可视边缘。
+ * 避免素材完全跑出画布后无法再选中。
+ */
+export const DIY_MIN_VISIBLE_EDGE = 24;
+
+/**
  * 新图片默认允许占据的最大宽度。
  */
 export const DIY_DEFAULT_IMAGE_MAX_WIDTH = 168;
@@ -58,9 +70,44 @@ export const DIY_DEFAULT_TEXT = '点击编辑文字';
 export const DIY_DEFAULT_TEXT_FONT_SIZE = 24;
 
 /**
+ * 文字元素允许的最小字号。
+ */
+export const DIY_MIN_TEXT_FONT_SIZE = 12;
+
+/**
+ * 文字元素允许的最大字号。
+ */
+export const DIY_MAX_TEXT_FONT_SIZE = 72;
+
+/**
+ * 文字字号每次调整的步进。
+ */
+export const DIY_TEXT_FONT_SIZE_STEP = 2;
+
+/**
+ * 新增文字元素的默认颜色。
+ */
+export const DIY_DEFAULT_TEXT_COLOR = '#222222';
+
+/**
+ * 新增文字元素的默认字体预设。
+ */
+export const DIY_DEFAULT_TEXT_FONT_PRESET_KEY = 'sans-medium';
+
+/**
  * 新增贴纸元素的默认字号。
  */
 export const DIY_DEFAULT_STICKER_FONT_SIZE = 40;
+
+/**
+ * 画布视口允许的最小缩放倍数。
+ */
+export const DIY_VIEWPORT_MIN_SCALE = 1;
+
+/**
+ * 画布视口允许的最大缩放倍数。
+ */
+export const DIY_VIEWPORT_MAX_SCALE = 2.5;
 
 /**
  * 编辑器底部工具栏标签。
@@ -72,6 +119,75 @@ export const DIY_TOOL_LABELS: Record<DiyToolKey, string> = {
   sticker: '贴纸',
   layers: '图层',
 };
+
+/**
+ * 文字工具的字体预设。
+ * 当前优先使用 iOS/React Native 常见字体族，避免因为缺少资源导致直接崩溃。
+ */
+export const DIY_TEXT_FONT_PRESETS: DiyTextFontPreset[] = [
+  {
+    key: 'top-fun',
+    label: 'Top Fun',
+    previewText: 'Top Fun',
+    fontFamily: 'Georgia',
+    fontWeight: '700',
+  },
+  {
+    key: 'win-top',
+    label: 'Win Top',
+    previewText: 'Win Top',
+    fontFamily: 'Times New Roman',
+    fontWeight: '700',
+  },
+  {
+    key: 'serif-regular',
+    label: '思源宋体 常规',
+    previewText: '思源宋体 常规',
+    fontFamily: 'Times New Roman',
+    fontWeight: '400',
+  },
+  {
+    key: 'serif-medium',
+    label: '思源宋体 中粗',
+    previewText: '思源宋体 中粗',
+    fontFamily: 'Times New Roman',
+    fontWeight: '600',
+  },
+  {
+    key: 'sans-medium',
+    label: '思源黑体 中黑',
+    previewText: '思源黑体 中黑',
+    fontFamily: 'Avenir Next',
+    fontWeight: '600',
+  },
+  {
+    key: 'mono-bold',
+    label: 'Mono Bold',
+    previewText: 'Mono Bold',
+    fontFamily: 'Courier New',
+    fontWeight: '700',
+  },
+];
+
+/**
+ * 文字工具颜色面板预设。
+ */
+export const DIY_TEXT_COLOR_PRESETS = [
+  '#FFFFFF',
+  '#D8D8D8',
+  '#9C9C9C',
+  '#4A4A4A',
+  '#000000',
+  '#F2D4D2',
+  '#E79B8F',
+  '#DD7F72',
+  '#D85C57',
+  '#D93E4A',
+  '#9A52A0',
+  '#A866B6',
+  '#B681C2',
+  '#C9AFE0',
+];
 
 /**
  * 贴纸预设列表。

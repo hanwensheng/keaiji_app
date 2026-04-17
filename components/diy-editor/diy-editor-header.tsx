@@ -1,16 +1,19 @@
+import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { DiySceneKey } from '@/features/diy-editor/types';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
-import { DiyBackIcon, DiyHeaderSceneIcon } from './diy-editor-icons';
+import { DiyBackIcon, DiyHelpCircleIcon } from './diy-editor-icons';
 
 type DiyEditorHeaderProps = {
   /** 当前选中的场景。 */
   activeScene: DiySceneKey;
   /** 点击返回时触发。 */
   onBack: () => void;
+  /** 点击帮助时触发。 */
+  onHelp: () => void;
   /** 切换场景时触发。 */
   onSelectScene: (scene: DiySceneKey) => void;
 };
@@ -19,9 +22,10 @@ type DiyEditorHeaderProps = {
  * DIY 编辑器顶部标题区。
  * 顶部结构严格按设计稿处理，不展示手机型号，只保留返回与场景切换。
  */
-export function DiyEditorHeader({
+export const DiyEditorHeader = memo(function DiyEditorHeader({
   activeScene,
   onBack,
+  onHelp,
   onSelectScene,
 }: DiyEditorHeaderProps) {
   const insets = useSafeAreaInsets();
@@ -57,76 +61,101 @@ export function DiyEditorHeader({
           <DiyBackIcon size={scaleSize(24)} />
         </Pressable>
 
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => onSelectScene('background')}
-          style={{
-            position: 'absolute',
-            left: scaleSize(72),
-            top: scaleSize(isBackgroundActive ? 14 : 15),
-            height: scaleSize(28),
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-          <Text
-            style={{
-              color: isBackgroundActive ? '#15171E' : '#999999',
-              fontSize: scaleSize(isBackgroundActive ? 16 : 14),
-              lineHeight: scaleSize(isBackgroundActive ? 16 : 16),
-              fontWeight: isBackgroundActive ? '500' : '400',
-            }}>
-            1. 设计背景图
-          </Text>
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => onSelectScene('foreground')}
-          style={{
-            position: 'absolute',
-            left: scaleSize(204),
-            top: scaleSize(!isBackgroundActive ? 14 : 15),
-            height: scaleSize(28),
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-          <Text
-            style={{
-              color: !isBackgroundActive ? '#15171E' : '#999999',
-              fontSize: scaleSize(!isBackgroundActive ? 16 : 14),
-              lineHeight: scaleSize(16),
-              fontWeight: !isBackgroundActive ? '500' : '400',
-            }}>
-            2. 设计前景图
-          </Text>
-        </Pressable>
-
         <View
           style={{
             position: 'absolute',
-            left: scaleSize(isBackgroundActive ? 72 : 209),
-            bottom: scaleSize(2),
-            width: scaleSize(isBackgroundActive ? 91 : 91),
-            height: scaleSize(2),
-            borderRadius: 999,
-            backgroundColor: '#222222',
-          }}
-        />
-
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            right: scaleSize(12),
-            top: scaleSize(14),
-            width: scaleSize(16),
-            height: scaleSize(16),
+            left: scaleSize(70),
+            right: scaleSize(70),
+            top: 0,
+            bottom: 0,
+            flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
+            gap: scaleSize(30),
           }}>
-          <DiyHeaderSceneIcon size={scaleSize(16)} color="#666666" />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onSelectScene('background')}
+            style={{
+              height: scaleSize(44),
+              minWidth: scaleSize(106),
+              alignItems: 'center',
+              justifyContent: 'center',
+              position: 'relative',
+            }}>
+            <Text
+              style={{
+                color: isBackgroundActive ? '#15171E' : '#999999',
+                fontSize: scaleSize(isBackgroundActive ? 16 : 14),
+                lineHeight: scaleSize(20),
+                fontWeight: isBackgroundActive ? '500' : '400',
+              }}>
+              1. 设计背景图
+            </Text>
+            {isBackgroundActive ? (
+              <View
+                style={{
+                  position: 'absolute',
+                  bottom: 0,
+                  width: scaleSize(91),
+                  height: scaleSize(2),
+                  borderRadius: 999,
+                  backgroundColor: '#222222',
+                }}
+              />
+            ) : null}
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onSelectScene('foreground')}
+            style={{
+              height: scaleSize(44),
+              minWidth: scaleSize(106),
+              alignItems: 'center',
+              justifyContent: 'center',
+              position: 'relative',
+            }}>
+            <Text
+              style={{
+                color: !isBackgroundActive ? '#15171E' : '#999999',
+                fontSize: scaleSize(!isBackgroundActive ? 16 : 14),
+                lineHeight: scaleSize(20),
+                fontWeight: !isBackgroundActive ? '500' : '400',
+              }}>
+              2. 设计前景图
+            </Text>
+            {!isBackgroundActive ? (
+              <View
+                style={{
+                  position: 'absolute',
+                  bottom: 0,
+                  width: scaleSize(91),
+                  height: scaleSize(2),
+                  borderRadius: 999,
+                  backgroundColor: '#222222',
+                }}
+              />
+            ) : null}
+          </Pressable>
         </View>
+
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={12}
+          onPress={onHelp}
+          style={{
+            position: 'absolute',
+            right: scaleSize(11),
+            top: scaleSize(13),
+            width: scaleSize(18),
+            height: scaleSize(18),
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          <DiyHelpCircleIcon size={scaleSize(18)} color="#666666" />
+        </Pressable>
       </View>
     </View>
   );
-}
+});

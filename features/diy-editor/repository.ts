@@ -289,6 +289,37 @@ export async function resolveDiyDraftSession(params: {
   }
 
   const draftIndex = await readDiyDraftIndex();
+
+  if (normalizedModelName) {
+    const matchedDraftId = draftIndex.find((item) => {
+      const modelMatches = item.modelName === normalizedModelName;
+      const brandMatches =
+        !normalizedBrandName || item.brandName === normalizedBrandName;
+
+      return modelMatches && brandMatches;
+    })?.draftId;
+
+    if (matchedDraftId) {
+      const matchedDraft = await loadDiyDraft(matchedDraftId);
+
+      if (matchedDraft) {
+        await setActiveDiyDraftId(matchedDraft.draftId);
+        return matchedDraft;
+      }
+    }
+
+    if (params.createIfMissing !== false) {
+      const createdDraft = await createDiyDraft({
+        modelName: normalizedModelName,
+        brandName: normalizedBrandName,
+      });
+      await setActiveDiyDraftId(createdDraft.draftId);
+      return createdDraft;
+    }
+
+    return null;
+  }
+
   const firstIndexedDraftId = draftIndex[0]?.draftId;
 
   if (firstIndexedDraftId) {
@@ -297,24 +328,6 @@ export async function resolveDiyDraftSession(params: {
     if (firstIndexedDraft) {
       await setActiveDiyDraftId(firstIndexedDraft.draftId);
       return firstIndexedDraft;
-    }
-  }
-
-  if (normalizedModelName && params.createIfMissing !== false) {
-    const createdDraft = await createDiyDraft({
-      modelName: normalizedModelName,
-      brandName: normalizedBrandName,
-    });
-    await setActiveDiyDraftId(createdDraft.draftId);
-    return createdDraft;
-  }
-
-  if (activeDraftId) {
-    const activeDraft = await loadDiyDraft(activeDraftId);
-
-    if (activeDraft) {
-      await setActiveDiyDraftId(activeDraft.draftId);
-      return activeDraft;
     }
   }
 
@@ -334,10 +347,22 @@ export async function updateDraftProductSelection(
     return null;
   }
 
-  draft.product = {
+  const nextProduct = {
     ...draft.product,
     ...patch,
   };
+  const shouldInvalidateRenderedPreview =
+    (patch.effectKey !== undefined && patch.effectKey !== draft.product.effectKey) ||
+    (patch.materialKey !== undefined && patch.materialKey !== draft.product.materialKey) ||
+    (patch.materialVariantKey !== undefined &&
+      patch.materialVariantKey !== draft.product.materialVariantKey);
+
+  draft.product = nextProduct;
+
+  if (shouldInvalidateRenderedPreview) {
+    draft.renderedPreviewUri = undefined;
+    draft.status = 'editing';
+  }
 
   return saveDiyDraft(draft);
 }
@@ -406,7 +431,6 @@ export async function copyPickerAssetToDraft(draftId: string, asset: ImagePicker
   }
 
   new File(asset.uri).copy(targetFile);
-
   const savedAsset: DiyDraftAsset = {
     id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     fileName,

@@ -1,0 +1,828 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Alert,
+  PanResponder,
+  Pressable,
+  Text,
+  View,
+  type GestureResponderEvent,
+} from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { captureRef } from 'react-native-view-shot';
+
+import { getCraftPreviewSource } from '@/components/select/select-options';
+import {
+  DIY_CANVAS_HEIGHT,
+  DIY_CANVAS_WIDTH,
+  DIY_DEFAULT_TEXT_COLOR,
+  DIY_DEFAULT_TEXT_FONT_SIZE,
+  DIY_DEFAULT_TEXT_FONT_PRESET_KEY,
+  DIY_MAX_TEXT_FONT_SIZE,
+  DIY_MIN_TEXT_FONT_SIZE,
+  DIY_TEXT_FONT_PRESETS,
+  DIY_TEXT_FONT_SIZE_STEP,
+  DIY_VIEWPORT_MAX_SCALE,
+  DIY_VIEWPORT_MIN_SCALE,
+} from '@/features/diy-editor/constants';
+import { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
+import type { DiyElement, DiyTextElement, DiyToolKey } from '@/features/diy-editor/types';
+import { useDesignScale } from '@/hooks/use-design-scale';
+import { DiyEditorCanvas } from '@/components/diy-editor/diy-editor-canvas';
+import { DiyEditorFooter } from '@/components/diy-editor/diy-editor-footer';
+import { DiyEditorHeader } from '@/components/diy-editor/diy-editor-header';
+import {
+  DiyRedoIcon,
+  DiySaveIcon,
+  DiyUndoIcon,
+} from '@/components/diy-editor/diy-editor-icons';
+import { DiyEditorOpacitySlider } from '@/components/diy-editor/diy-editor-opacity-slider';
+import { DiyEditorPreviewModal } from '@/components/diy-editor/diy-editor-preview-modal';
+import { DiyEditorSelectionActions } from '@/components/diy-editor/diy-editor-selection-actions';
+import { DiyEditorSubmitConfirmModal } from '@/components/diy-editor/diy-editor-submit-confirm-modal';
+import { DiyEditorToolbar } from '@/components/diy-editor/diy-editor-toolbar';
+import {
+  DiyCutoutPanel,
+  DiyImagePanel,
+  DiyLayersPanel,
+  DiyStickerPanel,
+  DiyTextPanel,
+} from '@/components/diy-editor/panels/diy-editor-panels';
+
+type CanvasViewport = {
+  scale: number;
+  translateX: number;
+  translateY: number;
+};
+
+type TextStyleDraft = Pick<
+  DiyTextElement,
+  'color' | 'fontPresetKey' | 'fontFamily' | 'fontWeight' | 'fontSize'
+>;
+
+const DEFAULT_TEXT_FONT_PRESET =
+  DIY_TEXT_FONT_PRESETS.find((item) => item.key === DIY_DEFAULT_TEXT_FONT_PRESET_KEY) ??
+  DIY_TEXT_FONT_PRESETS[0];
+
+const DEFAULT_TEXT_STYLE_DRAFT: TextStyleDraft = {
+  color: DIY_DEFAULT_TEXT_COLOR,
+  fontPresetKey: DEFAULT_TEXT_FONT_PRESET.key,
+  fontFamily: DEFAULT_TEXT_FONT_PRESET.fontFamily,
+  fontWeight: DEFAULT_TEXT_FONT_PRESET.fontWeight,
+  fontSize: DIY_DEFAULT_TEXT_FONT_SIZE,
+};
+
+function clampValue(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
+}
+
+function resolveTwoTouchesMetrics(event: GestureResponderEvent) {
+  const touches = event.nativeEvent.touches;
+
+  if (!touches || touches.length < 2) {
+    return null;
+  }
+
+  const [firstTouch, secondTouch] = touches;
+  const deltaX = secondTouch.pageX - firstTouch.pageX;
+  const deltaY = secondTouch.pageY - firstTouch.pageY;
+
+  return {
+    distance: Math.sqrt(deltaX * deltaX + deltaY * deltaY),
+    centerX: (firstTouch.pageX + secondTouch.pageX) / 2,
+    centerY: (firstTouch.pageY + secondTouch.pageY) / 2,
+  };
+}
+
+const DIY_CANVAS_DISPLAY_SCALE = 1.04;
+const DIY_CANVAS_FRAME_LEFT = 72.5;
+const DIY_CANVAS_FRAME_TOP = 39.5;
+const DIY_EDITOR_CONTENT_HEIGHT = 594;
+const DIY_OPACITY_SLIDER_LEFT = 6;
+const DIY_OPACITY_SLIDER_GROUP_HEIGHT = 272;
+const DIY_HISTORY_ACTIONS_RIGHT = 102;
+const DIY_CONTENT_ACTIONS_BOTTOM = 18;
+const DIY_SAVE_ACTION_RIGHT = 20;
+
+/**
+ * 将路由参数收敛成单值字符串。
+ */
+function getSingleParam(value?: string | string[]) {
+  if (Array.isArray(value)) {
+    return value[0];
+  }
+
+  return value;
+}
+
+/**
+ * DIY 编辑器页面主体。
+ * 负责承接手机工艺页第三步“选择图案”的正式编辑流程。
+ */
+export function DiyEditorScreen() {
+  const router = useRouter();
+  const { scaleSize } = useDesignScale();
+  const params = useLocalSearchParams<{
+    draftId?: string | string[];
+    model?: string | string[];
+    brand?: string | string[];
+  }>();
+  const canvasRef = useRef<View>(null);
+  const canvasViewportRef = useRef<CanvasViewport>({
+    scale: 1,
+    translateX: 0,
+    translateY: 0,
+  });
+  const selectedElementRef = useRef<DiyElement | undefined>(undefined);
+  const canvasViewportGestureRef = useRef<{
+    scale: number;
+    translateX: number;
+    translateY: number;
+    distance: number;
+    centerX: number;
+    centerY: number;
+  } | null>(null);
+  const [previewUri, setPreviewUri] = useState<string>();
+  const [submitting, setSubmitting] = useState(false);
+  const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
+  const [textStyleDraft, setTextStyleDraft] = useState<TextStyleDraft>(DEFAULT_TEXT_STYLE_DRAFT);
+  const [canvasViewport, setCanvasViewport] = useState<CanvasViewport>({
+    scale: 1,
+    translateX: 0,
+    translateY: 0,
+  });
+  const modelName = getSingleParam(params.model)?.trim() || undefined;
+  const brandName = getSingleParam(params.brand)?.trim() || undefined;
+  const routeDraftId = getSingleParam(params.draftId) || undefined;
+  const contentHeight = scaleSize(DIY_EDITOR_CONTENT_HEIGHT);
+  const opacitySliderHeight = scaleSize(DIY_OPACITY_SLIDER_GROUP_HEIGHT);
+  const canvasRenderWidth = scaleSize(DIY_CANVAS_WIDTH) * DIY_CANVAS_DISPLAY_SCALE;
+  const canvasRenderHeight = scaleSize(DIY_CANVAS_HEIGHT) * DIY_CANVAS_DISPLAY_SCALE;
+  const opacitySliderTop =
+    scaleSize(DIY_CANVAS_FRAME_TOP) + (canvasRenderHeight - opacitySliderHeight) / 2;
+
+  const {
+    draft,
+    isLoading,
+    isSaving,
+    errorMessage,
+    setErrorMessage,
+    uiState,
+    setUiState,
+    textDraft,
+    setTextDraft,
+    selectedElement,
+    activeScene,
+    orderedLayerElements,
+    stickerPresets,
+    canUndo,
+    canRedo,
+    selectScene,
+    openTool,
+    closeTool,
+    selectElement,
+    updateSceneOpacity,
+    addImageFromPicker,
+    createCutoutFromSelection,
+    addTextElement,
+    updateSelectedTextContent,
+    updateSelectedTextStyle,
+    addStickerElement,
+    beginElementGesture,
+    updateSelectedTransform,
+    finishElementGesture,
+    duplicateSelectedElement,
+    flipSelectedElement,
+    moveSelectedLayerToEdge,
+    moveLayerToEdgeById,
+    deleteElementById,
+    undo,
+    redo,
+    saveNow,
+    submitDraft,
+    updateRenderedPreviewUri,
+  } = useDiyEditor({
+    draftId: routeDraftId,
+    modelName,
+    brandName,
+  });
+
+  const assetUriMap = useMemo(() => {
+    return Object.fromEntries((draft?.assets ?? []).map((item) => [item.id, item.uri]));
+  }, [draft?.assets]);
+  const casePreviewSource = useMemo(() => {
+    if (!draft) {
+      return undefined;
+    }
+
+    return getCraftPreviewSource({
+      effectKey: draft.product.effectKey,
+      materialKey: draft.product.materialKey,
+    });
+  }, [draft]);
+  const selectedTextElement = selectedElement?.type === 'text' ? selectedElement : undefined;
+
+  useEffect(() => {
+    canvasViewportRef.current = canvasViewport;
+  }, [canvasViewport]);
+
+  useEffect(() => {
+    selectedElementRef.current = selectedElement;
+  }, [selectedElement]);
+
+  const clampCanvasViewport = useCallback(
+    (nextScale: number, nextTranslateX: number, nextTranslateY: number) => {
+      const scale = clampValue(nextScale, DIY_VIEWPORT_MIN_SCALE, DIY_VIEWPORT_MAX_SCALE);
+
+      if (scale <= 1.001) {
+        return {
+          scale: 1,
+          translateX: 0,
+          translateY: 0,
+        };
+      }
+
+      const maxOffsetX = Math.max(0, (canvasRenderWidth * scale - canvasRenderWidth) / 2);
+      const maxOffsetY = Math.max(0, (canvasRenderHeight * scale - canvasRenderHeight) / 2);
+
+      return {
+        scale,
+        translateX: clampValue(nextTranslateX, -maxOffsetX, maxOffsetX),
+        translateY: clampValue(nextTranslateY, -maxOffsetY, maxOffsetY),
+      };
+    },
+    [canvasRenderHeight, canvasRenderWidth]
+  );
+
+  const canvasViewportResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponderCapture: (event) =>
+          !selectedElementRef.current && (event.nativeEvent.touches?.length ?? 0) >= 2,
+        onMoveShouldSetPanResponderCapture: (event) =>
+          !selectedElementRef.current && (event.nativeEvent.touches?.length ?? 0) >= 2,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: (event) => {
+          const metrics = resolveTwoTouchesMetrics(event);
+
+          if (!metrics) {
+            return;
+          }
+
+          const currentViewport = canvasViewportRef.current;
+          canvasViewportGestureRef.current = {
+            scale: currentViewport.scale,
+            translateX: currentViewport.translateX,
+            translateY: currentViewport.translateY,
+            distance: metrics.distance,
+            centerX: metrics.centerX,
+            centerY: metrics.centerY,
+          };
+        },
+        onPanResponderMove: (event) => {
+          const metrics = resolveTwoTouchesMetrics(event);
+          const snapshot = canvasViewportGestureRef.current;
+
+          if (!metrics || !snapshot) {
+            return;
+          }
+
+          const scaleRatio = metrics.distance / Math.max(snapshot.distance, 1);
+          const nextScale = snapshot.scale * scaleRatio;
+          const nextTranslateX = snapshot.translateX + (metrics.centerX - snapshot.centerX);
+          const nextTranslateY = snapshot.translateY + (metrics.centerY - snapshot.centerY);
+
+          setCanvasViewport(clampCanvasViewport(nextScale, nextTranslateX, nextTranslateY));
+        },
+        onPanResponderRelease: () => {
+          canvasViewportGestureRef.current = null;
+        },
+        onPanResponderTerminate: () => {
+          canvasViewportGestureRef.current = null;
+        },
+      }),
+    [clampCanvasViewport]
+  );
+
+  /**
+   * 错误统一用原生弹窗提示，避免静默失败。
+   */
+  useEffect(() => {
+    if (!errorMessage) {
+      return;
+    }
+
+    Alert.alert('提示', errorMessage, [
+      {
+        text: '知道了',
+        onPress: () => setErrorMessage(null),
+      },
+    ]);
+  }, [errorMessage, setErrorMessage]);
+
+  /**
+   * 当选中文字并打开文字面板时，自动回填文案。
+   */
+  useEffect(() => {
+    if (uiState.activeTool === 'text' && selectedElement?.type === 'text') {
+      setTextDraft(selectedElement.text);
+    }
+  }, [selectedElement, setTextDraft, uiState.activeTool]);
+
+  useEffect(() => {
+    if (uiState.activeTool === 'text' && selectedTextElement) {
+      setTextStyleDraft({
+        color: selectedTextElement.color,
+        fontPresetKey: selectedTextElement.fontPresetKey ?? DEFAULT_TEXT_STYLE_DRAFT.fontPresetKey,
+        fontFamily: selectedTextElement.fontFamily ?? DEFAULT_TEXT_STYLE_DRAFT.fontFamily,
+        fontWeight: selectedTextElement.fontWeight,
+        fontSize: selectedTextElement.fontSize,
+      });
+    }
+  }, [selectedTextElement, uiState.activeTool]);
+
+  /**
+   * 捕获当前画布生成预览图。
+   */
+  const captureCurrentPreview = useCallback(async (options?: { persist?: boolean }) => {
+    if (!canvasRef.current) {
+      return undefined;
+    }
+
+    const previousSelectedElementId = uiState.selectedElementId;
+    setUiState((current) => ({ ...current, selectedElementId: undefined }));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    const uri = await captureRef(canvasRef, {
+      format: 'png',
+      quality: 1,
+      result: 'tmpfile',
+    });
+    setUiState((current) => ({ ...current, selectedElementId: previousSelectedElementId }));
+    setPreviewUri(uri);
+
+    if (options?.persist !== false) {
+      await updateRenderedPreviewUri(uri);
+    }
+
+    return uri;
+  }, [setUiState, uiState.selectedElementId, updateRenderedPreviewUri]);
+
+  /**
+   * 打开预览。
+   */
+  const handleOpenPreview = useCallback(async () => {
+    const uri = await captureCurrentPreview({ persist: false });
+
+    if (uri) {
+      setUiState((current) => ({ ...current, previewVisible: true }));
+    }
+  }, [captureCurrentPreview, setUiState]);
+
+  /**
+   * 立即保存。
+   */
+  const handleSave = useCallback(async () => {
+    try {
+      const uri = await captureCurrentPreview({ persist: false });
+      const savedDraft = await saveNow({
+        renderedPreviewUri: uri,
+      });
+
+      if (savedDraft) {
+        Alert.alert('已保存', '当前 DIY 草稿已保存到本地，可随时回来继续编辑。');
+      }
+    } catch {
+      Alert.alert('保存失败', '当前 DIY 草稿保存失败，请稍后重试。');
+    }
+  }, [captureCurrentPreview, saveNow]);
+
+  /**
+   * 打开使用说明。
+   */
+  const handleOpenHelp = useCallback(() => {
+    Alert.alert(
+      '如何使用',
+      '1. 先在背景图里铺底图或排版。\n2. 再切到前景图，叠加抠图、文字或贴纸。\n3. 选中元素后可拖拽、缩放、旋转，也能复制、翻转和调整层级。\n4. 点预览查看成图效果，满意后再提交设计。'
+    );
+  }, []);
+
+  /**
+   * 提交设计并回到手机工艺页。
+   */
+  const handleSubmit = useCallback(async () => {
+    try {
+      setSubmitting(true);
+      const uri = await captureCurrentPreview({ persist: false });
+      const savedDraft = await submitDraft({
+        renderedPreviewUri: uri,
+      });
+
+      if (!savedDraft) {
+        throw new Error('submit draft failed');
+      }
+      setSubmitConfirmVisible(false);
+      router.replace('/home');
+    } catch {
+      setSubmitConfirmVisible(false);
+      Alert.alert('生成失败', '当前成图生成失败，请稍后重试。');
+    } finally {
+      setSubmitting(false);
+    }
+  }, [captureCurrentPreview, router, submitDraft]);
+
+  /**
+   * 点击画布元素时自动切换到对应场景。
+   */
+  const handlePressElement = useCallback(
+    (element: DiyElement) => {
+      if (draft?.activeScene !== element.scene) {
+        selectScene(element.scene);
+      }
+
+      selectElement(element.id);
+    },
+    [draft?.activeScene, selectElement, selectScene]
+  );
+
+  /**
+   * 双击已选中的文字后，直接打开文字编辑输入。
+   */
+  const handleOpenSelectedTextEditor = useCallback(() => {
+    if (!selectedTextElement) {
+      return;
+    }
+
+    setTextDraft(selectedTextElement.text);
+    openTool('text');
+  }, [openTool, selectedTextElement, setTextDraft]);
+
+  /**
+   * 切换工具面板，点击同一个工具时收起。
+   */
+  const handlePressTool = useCallback(
+    (tool: DiyToolKey) => {
+      if (uiState.activeTool === tool) {
+        closeTool();
+        return;
+      }
+
+      openTool(tool);
+    },
+    [closeTool, openTool, uiState.activeTool]
+  );
+
+  /**
+   * 选择文字字体预设。
+   */
+  const handleSelectTextFontPreset = useCallback(
+    (fontPresetKey: TextStyleDraft['fontPresetKey']) => {
+      const preset = DIY_TEXT_FONT_PRESETS.find((item) => item.key === fontPresetKey);
+
+      if (!preset) {
+        return;
+      }
+
+      const nextStyle = {
+        fontPresetKey: preset.key,
+        fontFamily: preset.fontFamily,
+        fontWeight: preset.fontWeight,
+      };
+
+      setTextStyleDraft((current) => ({
+        ...current,
+        ...nextStyle,
+      }));
+
+      if (selectedTextElement) {
+        updateSelectedTextStyle(nextStyle);
+      }
+    },
+    [selectedTextElement, updateSelectedTextStyle]
+  );
+
+  /**
+   * 调整当前选中文字字号。
+   */
+  const handleAdjustTextFontSize = useCallback(
+    (delta: number) => {
+      const currentFontSize = selectedTextElement?.fontSize ?? textStyleDraft.fontSize;
+      const nextFontSize = clampValue(
+        currentFontSize + delta,
+        DIY_MIN_TEXT_FONT_SIZE,
+        DIY_MAX_TEXT_FONT_SIZE
+      );
+
+      setTextStyleDraft((current) => ({
+        ...current,
+        fontSize: nextFontSize,
+      }));
+
+      if (selectedTextElement) {
+        updateSelectedTextStyle({ fontSize: nextFontSize });
+      }
+    },
+    [selectedTextElement, textStyleDraft.fontSize, updateSelectedTextStyle]
+  );
+
+  /**
+   * 选择文字颜色。
+   */
+  const handleSelectTextColor = useCallback(
+    (color: string) => {
+      setTextStyleDraft((current) => ({
+        ...current,
+        color,
+      }));
+
+      if (selectedTextElement) {
+        updateSelectedTextStyle({ color });
+      }
+    },
+    [selectedTextElement, updateSelectedTextStyle]
+  );
+
+  /**
+   * 文字面板提交。
+   */
+  const handleSubmitText = useCallback(() => {
+    const nextText = textDraft.trim();
+
+    if (!nextText) {
+      Alert.alert('请输入文字', '文字内容不能为空。');
+      return;
+    }
+
+    if (selectedTextElement) {
+      updateSelectedTextContent(nextText);
+      closeTool();
+      return;
+    }
+
+    addTextElement(nextText, textStyleDraft);
+  }, [addTextElement, closeTool, selectedTextElement, textDraft, textStyleDraft, updateSelectedTextContent]);
+
+  if (isLoading || !draft || !activeScene) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#F7F7F7', alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: '#222222', fontSize: scaleSize(14) }}>正在加载 DIY 编辑器...</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#F7F7F7' }}>
+      <DiyEditorHeader
+        activeScene={draft.activeScene}
+        onBack={() => router.back()}
+        onHelp={handleOpenHelp}
+        onSelectScene={(scene) => {
+          selectScene(scene);
+          closeTool();
+        }}
+      />
+
+      <View
+        style={{
+          flex: 1,
+          width: scaleSize(375),
+          alignSelf: 'center',
+          position: 'relative',
+          justifyContent: 'center',
+        }}>
+        <View
+          style={{
+            height: contentHeight,
+            width: '100%',
+            position: 'relative',
+          }}>
+          <View
+            style={{
+              position: 'absolute',
+              left: scaleSize(DIY_OPACITY_SLIDER_LEFT),
+              top: opacitySliderTop,
+            }}>
+            <DiyEditorOpacitySlider
+              label={draft.activeScene === 'background' ? '背景图透明度' : '前景图透明度'}
+              value={activeScene.backgroundOpacity}
+              onChange={(value) => updateSceneOpacity(draft.activeScene, value)}
+            />
+          </View>
+
+          <View
+            style={{
+              position: 'absolute',
+              left: scaleSize(DIY_CANVAS_FRAME_LEFT),
+              top: scaleSize(DIY_CANVAS_FRAME_TOP),
+            }}>
+            <View
+              {...canvasViewportResponder.panHandlers}
+              style={{
+                width: canvasRenderWidth,
+                height: canvasRenderHeight,
+                overflow: 'hidden',
+              }}>
+              <View
+                style={{
+                  width: canvasRenderWidth,
+                  height: canvasRenderHeight,
+                  transform: [
+                    { scale: canvasViewport.scale },
+                    { translateX: canvasViewport.translateX },
+                    { translateY: canvasViewport.translateY },
+                  ],
+                }}>
+                <DiyEditorCanvas
+                  ref={canvasRef}
+                  casePreviewSource={casePreviewSource}
+                  backgroundScene={draft.scenes.background}
+                  foregroundScene={draft.scenes.foreground}
+                  selectedElement={selectedElement}
+                  assetUriMap={assetUriMap}
+                  onPressElement={handlePressElement}
+                  onPressEmpty={() => selectElement(undefined)}
+                  onBeginGesture={beginElementGesture}
+                  onUpdateTransform={updateSelectedTransform}
+                  onFinishGesture={finishElementGesture}
+                  onDoubleTapSelectedText={handleOpenSelectedTextEditor}
+                  viewportScale={canvasViewport.scale}
+                  displayScale={DIY_CANVAS_DISPLAY_SCALE}
+                />
+              </View>
+            </View>
+          </View>
+
+          <View
+            style={{
+              position: 'absolute',
+              right: scaleSize(DIY_HISTORY_ACTIONS_RIGHT),
+              bottom: scaleSize(DIY_CONTENT_ACTIONS_BOTTOM),
+              flexDirection: 'row',
+              gap: scaleSize(12),
+            }}>
+            <Pressable
+              disabled={!canUndo}
+              onPress={undo}
+              style={{
+                width: scaleSize(32),
+                height: scaleSize(32),
+                borderRadius: scaleSize(16),
+                backgroundColor: '#FFFFFF',
+                alignItems: 'center',
+                justifyContent: 'center',
+                shadowColor: '#15171E',
+                shadowOpacity: 0.08,
+                shadowRadius: scaleSize(12),
+                shadowOffset: { width: 0, height: scaleSize(6) },
+                elevation: 3,
+              }}>
+              <DiyUndoIcon size={scaleSize(18)} color={canUndo ? '#222222' : '#BFBFBF'} />
+            </Pressable>
+
+            <Pressable
+              disabled={!canRedo}
+              onPress={redo}
+              style={{
+                width: scaleSize(32),
+                height: scaleSize(32),
+                borderRadius: scaleSize(16),
+                backgroundColor: '#FFFFFF',
+                alignItems: 'center',
+                justifyContent: 'center',
+                shadowColor: '#15171E',
+                shadowOpacity: 0.08,
+                shadowRadius: scaleSize(12),
+                shadowOffset: { width: 0, height: scaleSize(6) },
+                elevation: 3,
+              }}>
+              <DiyRedoIcon size={scaleSize(18)} color={canRedo ? '#222222' : '#BFBFBF'} />
+            </Pressable>
+          </View>
+
+          <Pressable
+            onPress={handleSave}
+            style={{
+              position: 'absolute',
+              right: scaleSize(DIY_SAVE_ACTION_RIGHT),
+              bottom: scaleSize(DIY_CONTENT_ACTIONS_BOTTOM),
+              width: scaleSize(70),
+              height: scaleSize(32),
+              borderRadius: scaleSize(16),
+              backgroundColor: '#FFFFFF',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: scaleSize(4),
+              shadowColor: '#15171E',
+              shadowOpacity: 0.08,
+              shadowRadius: scaleSize(12),
+              shadowOffset: { width: 0, height: scaleSize(6) },
+              elevation: 3,
+            }}>
+            <DiySaveIcon size={scaleSize(16)} />
+            <Text
+              style={{
+                color: '#222222',
+                fontSize: scaleSize(14),
+                lineHeight: scaleSize(14),
+                fontWeight: '400',
+              }}>
+              {isSaving ? '保存中' : '保存'}
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {selectedElement ? (
+        <DiyEditorSelectionActions
+          selectedElement={selectedElement}
+          selectedTextFontPresetKey={selectedTextElement?.fontPresetKey ?? textStyleDraft.fontPresetKey}
+          selectedTextColor={selectedTextElement?.color ?? textStyleDraft.color}
+          selectedTextFontSize={selectedTextElement?.fontSize ?? textStyleDraft.fontSize}
+          onBack={() => selectElement(undefined)}
+          onDuplicate={duplicateSelectedElement}
+          onFlipHorizontal={() => flipSelectedElement('horizontal')}
+          onFlipVertical={() => flipSelectedElement('vertical')}
+          onBringToFront={() => moveSelectedLayerToEdge('front')}
+          onSendToBack={() => moveSelectedLayerToEdge('back')}
+          onSelectTextFontPreset={handleSelectTextFontPreset}
+          onSelectTextColor={handleSelectTextColor}
+          onDecreaseTextFontSize={() => handleAdjustTextFontSize(-DIY_TEXT_FONT_SIZE_STEP)}
+          onIncreaseTextFontSize={() => handleAdjustTextFontSize(DIY_TEXT_FONT_SIZE_STEP)}
+        />
+      ) : (
+        <DiyEditorToolbar activeTool={uiState.activeTool} onPressTool={handlePressTool} />
+      )}
+      <DiyEditorFooter
+        onPreview={handleOpenPreview}
+        onSubmit={() => setSubmitConfirmVisible(true)}
+        submitting={submitting}
+      />
+
+      {uiState.activeTool === 'image' ? (
+        <DiyImagePanel
+          visible
+          onClose={closeTool}
+          onSelectFromAlbum={addImageFromPicker}
+        />
+      ) : null}
+
+      {uiState.activeTool === 'cutout' ? (
+        <DiyCutoutPanel
+          visible
+          onClose={closeTool}
+          canCreateCutout={selectedElement?.type === 'image' || selectedElement?.type === 'cutout'}
+          onCreateCutout={createCutoutFromSelection}
+        />
+      ) : null}
+
+      {uiState.activeTool === 'text' ? (
+        <DiyTextPanel
+          visible
+          onClose={closeTool}
+          value={textDraft}
+          onChangeText={setTextDraft}
+          onSubmit={handleSubmitText}
+          editingExisting={selectedElement?.type === 'text'}
+        />
+      ) : null}
+
+      {uiState.activeTool === 'sticker' ? (
+        <DiyStickerPanel
+          visible
+          onClose={closeTool}
+          presets={stickerPresets}
+          onSelectSticker={addStickerElement}
+        />
+      ) : null}
+
+      {uiState.activeTool === 'layers' ? (
+        <DiyLayersPanel
+          visible
+          onClose={closeTool}
+          layers={orderedLayerElements}
+          selectedElementId={selectedElement?.id}
+          assetUriMap={assetUriMap}
+          onSelectLayer={(elementId) => selectElement(elementId)}
+          onBringLayerToFront={(elementId) => moveLayerToEdgeById(elementId, 'front')}
+          onSendLayerToBack={(elementId) => moveLayerToEdgeById(elementId, 'back')}
+          onDeleteLayer={deleteElementById}
+        />
+      ) : null}
+
+      <DiyEditorPreviewModal
+        visible={uiState.previewVisible}
+        imageUri={previewUri ?? draft.summary.renderedPreviewUri}
+        onClose={() => setUiState((current) => ({ ...current, previewVisible: false }))}
+      />
+
+      <DiyEditorSubmitConfirmModal
+        visible={submitConfirmVisible}
+        submitting={submitting}
+        onCancel={() => setSubmitConfirmVisible(false)}
+        onConfirm={() => {
+          void handleSubmit();
+        }}
+      />
+    </View>
+  );
+}

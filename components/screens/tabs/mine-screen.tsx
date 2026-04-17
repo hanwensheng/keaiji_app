@@ -6,7 +6,7 @@ import { ThemedView } from '@/components/themed-view';
 /**
  * 我的页面占位。
  */
-export default function MineScreen() {
+export function MineScreen() {
   return (
     <ThemedView style={styles.container}>
       <ThemedText variant="title">我的</ThemedText>

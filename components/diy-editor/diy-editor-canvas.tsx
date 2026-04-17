@@ -1,4 +1,4 @@
-import { forwardRef } from 'react';
+import { forwardRef, memo } from 'react';
 import { Image, Pressable, Text, type ImageSourcePropType, View } from 'react-native';
 
 import type { DiyElement, DiyScene } from '@/features/diy-editor/types';
@@ -30,13 +30,19 @@ type DiyEditorCanvasProps = {
   onUpdateTransform: (patch: Partial<DiyElement['transform']>) => void;
   /** 元素操作结束。 */
   onFinishGesture: () => void;
+  /** 双击当前选中的文字元素时触发。 */
+  onDoubleTapSelectedText?: () => void;
+  /** 画布视口缩放系数，用于把手势位移换算回逻辑坐标。 */
+  viewportScale?: number;
+  /** 视觉显示缩放，仅影响画布在页面里的展示大小。 */
+  displayScale?: number;
 };
 
 /**
  * DIY 编辑器主画布。
  * 这里同时渲染背景图层和前景图层，场景切换只影响“当前编辑对象”，不会隐藏另一层。
  */
-export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function DiyEditorCanvas(
+const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyEditorCanvas(
   {
     casePreviewSource,
     backgroundScene,
@@ -48,17 +54,24 @@ export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function D
     onBeginGesture,
     onUpdateTransform,
     onFinishGesture,
+    onDoubleTapSelectedText,
+    viewportScale = 1,
+    displayScale = 1,
   },
   ref
 ) {
   const { scaleSize } = useDesignScale();
-  const canvasWidth = scaleSize(DIY_CANVAS_WIDTH);
-  const canvasHeight = scaleSize(DIY_CANVAS_HEIGHT);
-  const scale = canvasWidth / DIY_CANVAS_WIDTH;
-  const outerRadius = scaleSize(40);
-  const innerRadius = scaleSize(38);
-  const cameraBlockWidth = scaleSize(198);
-  const cameraBlockHeight = scaleSize(112);
+  const canvasWidth = scaleSize(DIY_CANVAS_WIDTH) * displayScale;
+  const canvasHeight = scaleSize(DIY_CANVAS_HEIGHT) * displayScale;
+  const renderScale = canvasWidth / DIY_CANVAS_WIDTH;
+  const interactionScale = renderScale * viewportScale;
+  const scaleCanvasValue = (value: number) => scaleSize(value) * displayScale;
+  const outerRadius = scaleCanvasValue(40);
+  const innerRadius = scaleCanvasValue(38);
+  const cameraBlockWidth = scaleCanvasValue(198);
+  const cameraBlockHeight = scaleCanvasValue(112);
+  const backgroundTemplateOpacity = backgroundScene.backgroundOpacity;
+  const foregroundTemplateOpacity = foregroundScene.backgroundOpacity * 0.12;
 
   /**
    * 渲染单个画布元素。
@@ -66,12 +79,16 @@ export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function D
   const renderElement = (element: DiyElement) => {
     const baseStyle = {
       position: 'absolute' as const,
-      left: element.transform.x * scale,
-      top: element.transform.y * scale,
-      width: element.transform.width * scale,
-      height: element.transform.height * scale,
+      left: element.transform.x * renderScale,
+      top: element.transform.y * renderScale,
+      width: element.transform.width * renderScale,
+      height: element.transform.height * renderScale,
       opacity: element.visible ? element.opacity : 0,
-      transform: [{ rotate: `${element.transform.rotation}deg` }],
+      transform: [
+        { scaleX: element.transform.flipX ? -1 : 1 },
+        { scaleY: element.transform.flipY ? -1 : 1 },
+        { rotate: `${element.transform.rotation}deg` },
+      ],
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
     };
@@ -90,7 +107,7 @@ export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function D
               style={{
                 width: '100%',
                 height: '100%',
-                borderRadius: scaleSize(10),
+                borderRadius: scaleCanvasValue(10),
               }}
               resizeMode={element.contentMode}
             />
@@ -99,7 +116,7 @@ export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function D
               style={{
                 width: '100%',
                 height: '100%',
-                borderRadius: scaleSize(10),
+                borderRadius: scaleCanvasValue(10),
                 backgroundColor: '#E5E5E5',
               }}
             />
@@ -118,10 +135,11 @@ export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function D
           <Text
             style={{
               width: '100%',
-              fontSize: element.fontSize * scale,
-              lineHeight: element.fontSize * scale * 1.25,
+              fontSize: element.fontSize * renderScale,
+              lineHeight: element.fontSize * renderScale * 1.25,
               color: element.color,
               textAlign: element.align,
+              fontFamily: element.fontFamily,
               fontWeight: element.fontWeight,
             }}>
             {element.text}
@@ -139,8 +157,8 @@ export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function D
           style={baseStyle}>
           <Text
             style={{
-              fontSize: element.fontSize * scale,
-              lineHeight: element.fontSize * scale,
+              fontSize: element.fontSize * renderScale,
+              lineHeight: element.fontSize * renderScale,
               color: element.color,
             }}>
             {element.label}
@@ -182,7 +200,7 @@ export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function D
       <View
         style={{
           position: 'absolute',
-          inset: scaleSize(1),
+          inset: scaleCanvasValue(1),
           borderRadius: innerRadius,
           backgroundColor: 'rgba(255,255,255,0.6)',
         }}
@@ -203,10 +221,11 @@ export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function D
           resizeMode="contain"
           style={{
             position: 'absolute',
-            left: scaleSize(-1),
-            top: scaleSize(-1),
-            width: canvasWidth + scaleSize(2),
-            height: canvasHeight + scaleSize(2),
+            left: scaleCanvasValue(-1),
+            top: scaleCanvasValue(-1),
+            width: canvasWidth + scaleCanvasValue(2),
+            height: canvasHeight + scaleCanvasValue(2),
+            opacity: backgroundTemplateOpacity,
           }}
         />
       ) : null}
@@ -223,11 +242,11 @@ export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function D
       <View
         style={{
           position: 'absolute',
-          left: scaleSize(10),
-          top: scaleSize(10),
+          left: scaleCanvasValue(10),
+          top: scaleCanvasValue(10),
           width: cameraBlockWidth,
           height: cameraBlockHeight,
-          borderRadius: scaleSize(28),
+          borderRadius: scaleCanvasValue(28),
           backgroundColor: '#DDDDDD',
           borderWidth: 1,
           borderColor: '#CCCCCC',
@@ -237,11 +256,11 @@ export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function D
       <View
         style={{
           position: 'absolute',
-          left: scaleSize(18),
-          top: scaleSize(18),
-          width: scaleSize(44),
-          height: scaleSize(44),
-          borderRadius: scaleSize(22),
+          left: scaleCanvasValue(18),
+          top: scaleCanvasValue(18),
+          width: scaleCanvasValue(44),
+          height: scaleCanvasValue(44),
+          borderRadius: scaleCanvasValue(22),
           backgroundColor: '#FFFFFF',
           borderWidth: 1,
           borderColor: '#D0D0D0',
@@ -250,11 +269,11 @@ export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function D
       <View
         style={{
           position: 'absolute',
-          left: scaleSize(18),
-          top: scaleSize(66),
-          width: scaleSize(44),
-          height: scaleSize(44),
-          borderRadius: scaleSize(22),
+          left: scaleCanvasValue(18),
+          top: scaleCanvasValue(66),
+          width: scaleCanvasValue(44),
+          height: scaleCanvasValue(44),
+          borderRadius: scaleCanvasValue(22),
           backgroundColor: '#FFFFFF',
           borderWidth: 1,
           borderColor: '#D0D0D0',
@@ -263,11 +282,11 @@ export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function D
       <View
         style={{
           position: 'absolute',
-          left: scaleSize(74),
-          top: scaleSize(38),
-          width: scaleSize(44),
-          height: scaleSize(44),
-          borderRadius: scaleSize(22),
+          left: scaleCanvasValue(74),
+          top: scaleCanvasValue(38),
+          width: scaleCanvasValue(44),
+          height: scaleCanvasValue(44),
+          borderRadius: scaleCanvasValue(22),
           backgroundColor: '#FFFFFF',
           borderWidth: 1,
           borderColor: '#D0D0D0',
@@ -276,11 +295,11 @@ export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function D
       <View
         style={{
           position: 'absolute',
-          right: scaleSize(20),
-          top: scaleSize(20),
-          width: scaleSize(18),
-          height: scaleSize(18),
-          borderRadius: scaleSize(9),
+          right: scaleCanvasValue(20),
+          top: scaleCanvasValue(20),
+          width: scaleCanvasValue(18),
+          height: scaleCanvasValue(18),
+          borderRadius: scaleCanvasValue(9),
           backgroundColor: '#FFFFFF',
           borderWidth: 1,
           borderColor: '#D0D0D0',
@@ -289,11 +308,11 @@ export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function D
       <View
         style={{
           position: 'absolute',
-          right: scaleSize(20),
-          top: scaleSize(80),
-          width: scaleSize(18),
-          height: scaleSize(18),
-          borderRadius: scaleSize(9),
+          right: scaleCanvasValue(20),
+          top: scaleCanvasValue(80),
+          width: scaleCanvasValue(18),
+          height: scaleCanvasValue(18),
+          borderRadius: scaleCanvasValue(9),
           backgroundColor: '#FFFFFF',
           borderWidth: 1,
           borderColor: '#D0D0D0',
@@ -304,7 +323,6 @@ export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function D
         style={{
           position: 'absolute',
           inset: 0,
-          opacity: backgroundScene.backgroundOpacity,
         }}>
         {backgroundElements.map(renderElement)}
       </View>
@@ -313,7 +331,6 @@ export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function D
         style={{
           position: 'absolute',
           inset: 0,
-          opacity: foregroundScene.backgroundOpacity,
         }}>
         {foregroundElements.map(renderElement)}
       </View>
@@ -321,11 +338,15 @@ export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function D
       {selectedElement && selectedElement.visible ? (
         <DiyEditorSelectionOverlay
           element={selectedElement}
-          scale={scale}
+          renderScale={renderScale}
+          gestureScale={interactionScale}
           disabled={selectedElement.locked}
           onBeginGesture={onBeginGesture}
           onUpdateTransform={onUpdateTransform}
           onFinishGesture={onFinishGesture}
+          onDoubleTap={
+            selectedElement.type === 'text' ? onDoubleTapSelectedText : undefined
+          }
         />
       ) : null}
 
@@ -338,10 +359,14 @@ export const DiyEditorCanvas = forwardRef<View, DiyEditorCanvasProps>(function D
             inset: 0,
             width: canvasWidth,
             height: canvasHeight,
-            opacity: 0.12,
+            opacity: foregroundTemplateOpacity,
           }}
         />
       </View>
     </View>
   );
 });
+
+DiyEditorCanvasBase.displayName = 'DiyEditorCanvas';
+
+export const DiyEditorCanvas = memo(DiyEditorCanvasBase);
