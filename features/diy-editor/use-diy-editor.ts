@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
+import { useRouter } from 'expo-router';
 
 import {
   DIY_CANVAS_HEIGHT,
@@ -13,7 +14,7 @@ import {
 } from './constants';
 import {
   clearDraftDesign,
-  copyPickerAssetToDraft,
+  loadDiyDraft,
   resolveDiyDraftSession,
   saveDiyDraft,
   updateDraftProductSelection,
@@ -77,6 +78,7 @@ type GestureSnapshot = {
  * 负责草稿加载、自动保存、元素编辑、历史记录、图片导入和提交回填。
  */
 export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorParams) {
+  const router = useRouter();
   const [draft, setDraft] = useState<DiyDraft | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -161,6 +163,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
 
   /**
    * 自动保存当前草稿。
+   * 这里采用静默保存，不驱动页面上的“保存”按钮 loading，避免编辑过程中按钮频繁闪动。
    */
   useEffect(() => {
     if (!draft || !hasHydratedRef.current) {
@@ -174,12 +177,9 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     autosaveTimerRef.current = setTimeout(() => {
       void (async () => {
         try {
-          setIsSaving(true);
           await saveDiyDraft(draft);
         } catch {
           setErrorMessage('草稿自动保存失败，已保留在当前会话。');
-        } finally {
-          setIsSaving(false);
         }
       })();
     }, 450);
@@ -322,17 +322,27 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   );
 
   /**
-   * 从相册导入图片并插入当前场景。
+   * 发起“相册选择 -> 裁剪页”的导图链路。
+   * 这里不再直接入稿，而是先进入项目自定义裁剪页，满足自由裁剪与固定比例裁剪需求。
    */
   const addImageFromPicker = useCallback(async () => {
-    if (!draftRef.current) {
+    const currentDraft = draftRef.current;
+
+    if (!currentDraft) {
       return;
     }
 
     try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permission.granted) {
+        setErrorMessage('请先允许访问系统相册，再选择需要编辑的图片。');
+        return;
+      }
+
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
-        allowsEditing: true,
+        allowsEditing: false,
         allowsMultipleSelection: false,
         quality: 1,
       });
@@ -342,34 +352,30 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       }
 
       const pickedAsset = result.assets[0];
-      const savedAsset = await copyPickerAssetToDraft(draftRef.current.draftId, pickedAsset);
-      let insertedElementId = '';
-
-      applyDraftMutation((draftValue) => {
-        const scene = draftValue.scenes[draftValue.activeScene];
-        draftValue.assets.unshift(savedAsset);
-        const nextElement = createImageLikeElement({
-          type: 'image',
-          scene: draftValue.activeScene,
-          name: pickedAsset.fileName || '图片',
-          assetId: savedAsset.id,
-          width: savedAsset.width,
-          height: savedAsset.height,
-          zIndex: getNextZIndex(scene),
-        });
-        insertedElementId = nextElement.id;
-        scene.elements.push(nextElement);
-      });
-
       setUiState((current) => ({
         ...current,
         activeTool: null,
-        selectedElementId: insertedElementId,
+        selectedElementId: undefined,
       }));
+
+      router.push({
+        pathname: '/diy-image-crop',
+        params: {
+          draftId: currentDraft.draftId,
+          model: currentDraft.product.modelName,
+          brand: currentDraft.product.brandName,
+          scene: currentDraft.activeScene,
+          imageUri: pickedAsset.uri,
+          imageWidth: String(pickedAsset.width ?? 0),
+          imageHeight: String(pickedAsset.height ?? 0),
+          fileName: pickedAsset.fileName ?? '图片',
+          mimeType: pickedAsset.mimeType ?? undefined,
+        },
+      });
     } catch {
       setErrorMessage('读取相册失败，请检查权限或稍后再试。');
     }
-  }, [applyDraftMutation]);
+  }, [router]);
 
   /**
    * 基于当前选中的图片元素生成前景抠图占位。
@@ -835,6 +841,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
 
   /**
    * 主动立即保存草稿。
+   * 只有用户手动点击保存时，才驱动 isSaving，用于保持保存按钮状态稳定。
    */
   const saveNow = useCallback(async (options?: { renderedPreviewUri?: string }) => {
     const currentDraft = draftRef.current;
@@ -958,6 +965,47 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     return [...orderedActiveElements].reverse();
   }, [orderedActiveElements]);
 
+  /**
+   * 在页面重新获得焦点时刷新草稿。
+   * 该能力用于承接“裁剪页写入草稿 -> 返回编辑器”的最新数据回填。
+   */
+  const reloadDraft = useCallback(async () => {
+    const targetDraftId = draftRef.current?.draftId ?? draftId;
+
+    if (!targetDraftId) {
+      return null;
+    }
+
+    const latestDraft = await loadDiyDraft(targetDraftId);
+
+    if (!latestDraft) {
+      return null;
+    }
+
+    commitDraftState(latestDraft);
+    setUiState((current) => {
+      if (!current.selectedElementId) {
+        return current;
+      }
+
+      const hasSelectedElement = [
+        ...latestDraft.scenes.background.elements,
+        ...latestDraft.scenes.foreground.elements,
+      ].some((item) => item.id === current.selectedElementId);
+
+      return hasSelectedElement
+        ? current
+        : {
+            ...current,
+            selectedElementId: undefined,
+          };
+    });
+    setHistoryPast([]);
+    setHistoryFuture([]);
+
+    return latestDraft;
+  }, [commitDraftState, draftId]);
+
   return {
     draft,
     draftId: draft?.draftId,
@@ -1005,6 +1053,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     saveNow,
     submitDraft,
     updateRenderedPreviewUri,
+    reloadDraft,
     syncProductSelection,
     resetEditorContent,
   };

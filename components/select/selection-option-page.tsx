@@ -184,48 +184,70 @@ function CurvedTabs({
     0,
     tabs.findIndex((item) => item.key === selectedKey)
   );
+  const activeWidthPercent = 57.6;
+  const inactiveWidthPercent = 42.4;
+  const leftTabWidth = activeIndex === 0 ? `${activeWidthPercent}%` : `${inactiveWidthPercent}%`;
+  const rightTabWidth = activeIndex === 0 ? `${inactiveWidthPercent}%` : `${activeWidthPercent}%`;
+  const containerHeight = scaleSize(54);
+  const svgHeight = scaleSize(54);
+  const baseShapePath =
+    'M0 24C0 10.7452 10.7452 0 24 0H351C364.255 0 375 10.7452 375 24V54H0V24Z';
+  const selectedLeftShapePath =
+    'M0 24C0 10.7452 10.7452 0 24 0H167.092C178.183 0 187.781 7.618 191.358 18.117C196.704 33.806 205.604 54 216 54C211 54 0 54 0 54V24Z';
+  const selectedRightShapePath =
+    'M375 24C375 10.7452 364.255 0 351 0H207.908C196.817 0 187.219 7.618 183.642 18.117C178.296 33.806 169.396 54 159 54C164 54 375 54 375 54V24Z';
 
   return (
     <View
       style={{
-        height: scaleSize(54),
-        backgroundColor: '#EDEDED',
+        height: containerHeight,
         overflow: 'hidden',
+        position: 'relative',
       }}>
+      <Svg
+        width="100%"
+        height={svgHeight}
+        viewBox="0 0 375 54"
+        preserveAspectRatio="none"
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+        }}>
+        <Path d={baseShapePath} fill="#EDEDED" />
+        <Path d={activeIndex === 0 ? selectedLeftShapePath : selectedRightShapePath} fill="#FFFFFF" />
+      </Svg>
+
       <View
         style={{
           flexDirection: 'row',
-          alignItems: 'flex-end',
+          alignItems: 'stretch',
           height: '100%',
         }}>
         {tabs.map((tab, index) => {
           const isActive = index === activeIndex;
-          const isLeft = index === 0;
+          const tabWidth = index === 0 ? leftTabWidth : rightTabWidth;
 
           return (
             <Pressable
               key={tab.key}
               onPress={() => onSelect(tab.key)}
               style={{
-                flex: 1,
-                height: isActive ? scaleSize(54) : scaleSize(50),
-                marginTop: isActive ? 0 : scaleSize(4),
-                backgroundColor: isActive ? '#FFFFFF' : '#EDEDED',
-                borderTopLeftRadius: isLeft ? scaleSize(28) : scaleSize(20),
-                borderTopRightRadius: isLeft ? scaleSize(20) : scaleSize(28),
-                borderBottomRightRadius: isActive && isLeft ? scaleSize(24) : 0,
-                borderBottomLeftRadius: isActive && !isLeft ? scaleSize(24) : 0,
+                width: tabWidth,
+                height: '100%',
                 alignItems: 'center',
                 justifyContent: 'center',
-                zIndex: isActive ? 2 : 1,
+                paddingHorizontal: scaleSize(16),
               }}>
               <View
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
+                  maxWidth: '100%',
                 }}>
                 <Text
+                  numberOfLines={1}
                   style={{
                     fontSize: scaleSize(16),
                     lineHeight: scaleSize(22),
@@ -323,12 +345,21 @@ export function SelectionOptionPage({
   onSelectSecondary,
   confirmLabel = '确认选择',
 }: SelectionOptionPageProps) {
-  const { scaleSize } = useDesignScale();
+  const { height, scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
   const selectedOption = getSelectedOption(options, selectedKey);
   const previewImages = getOptionPreviewImages(selectedOption);
   const bottomInset = hasTabBar ? 0 : Math.min(insets.bottom, scaleSize(4));
   const bottomBarHeight = scaleSize(168) + bottomInset;
+  const previewSectionTopPadding = deviceLabel ? scaleSize(18) : scaleSize(12);
+  const topHeaderHeight =
+    insets.top + (deviceLabel ? scaleSize(58) : scaleSize(44)) + (deviceLabel ? scaleSize(6) : 0);
+  const previewStageHeight = Math.min(
+    scaleSize(470),
+    Math.max(scaleSize(260), height - topHeaderHeight - bottomBarHeight - previewSectionTopPadding)
+  );
+  const previewImageWidth = Math.min(scaleSize(220), previewStageHeight * 0.6);
+  const previewImageHeight = Math.min(scaleSize(450), previewStageHeight - scaleSize(20));
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [previewIndex, setPreviewIndex] = useState(0);
   const currentPreviewImage = previewImages[previewIndex] ?? selectedOption.image;
@@ -415,6 +446,7 @@ export function SelectionOptionPage({
         style={{
           flex: 1,
           paddingHorizontal: scaleSize(20),
+          paddingTop: previewSectionTopPadding,
           paddingBottom: scaleSize(12),
         }}>
         <View
@@ -425,8 +457,8 @@ export function SelectionOptionPage({
           }}>
           <View
             style={{
-              width: scaleSize(260),
-              height: scaleSize(470),
+              width: '100%',
+              height: previewStageHeight,
               alignItems: 'center',
               justifyContent: 'center',
             }}>
@@ -434,8 +466,8 @@ export function SelectionOptionPage({
               source={currentPreviewImage}
               resizeMode="contain"
               style={{
-                width: scaleSize(220),
-                height: scaleSize(450),
+                width: previewImageWidth,
+                height: previewImageHeight,
               }}
             />
           </View>
@@ -478,6 +510,26 @@ export function SelectionOptionPage({
                 setPreviewIndex((current) => (current + 1) % previewImages.length);
               }}
             />
+          </View>
+
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              bottom: scaleSize(6),
+              left: 0,
+              right: 0,
+              alignItems: 'center',
+            }}>
+            <Text
+              style={{
+                fontSize: scaleSize(12),
+                lineHeight: scaleSize(16),
+                fontWeight: '400',
+                color: '#999999',
+              }}>
+              {`${previewIndex + 1}/${Math.max(previewImages.length, 1)}`}
+            </Text>
           </View>
         </View>
       </View>

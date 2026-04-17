@@ -77,6 +77,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
    * 渲染单个画布元素。
    */
   const renderElement = (element: DiyElement) => {
+    const isSelected = selectedElement?.id === element.id;
     const baseStyle = {
       position: 'absolute' as const,
       left: element.transform.x * renderScale,
@@ -95,6 +96,34 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
 
     if (element.type === 'image' || element.type === 'cutout') {
       const assetUri = assetUriMap[element.assetId];
+
+      if (isSelected) {
+        return (
+          <View key={element.id} style={baseStyle}>
+            {assetUri ? (
+              <Image
+                source={{ uri: assetUri }}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  borderRadius: scaleCanvasValue(10),
+                }}
+                resizeMode={element.contentMode}
+              />
+            ) : (
+              <View
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  borderRadius: scaleCanvasValue(10),
+                  backgroundColor: '#E5E5E5',
+                }}
+              />
+            )}
+          </View>
+        );
+      }
+
       return (
         <Pressable
           key={element.id}
@@ -126,6 +155,25 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     }
 
     if (element.type === 'text') {
+      if (isSelected) {
+        return (
+          <View key={element.id} style={baseStyle}>
+            <Text
+              style={{
+                width: '100%',
+                fontSize: element.fontSize * renderScale,
+                lineHeight: element.fontSize * renderScale * 1.25,
+                color: element.color,
+                textAlign: element.align,
+                fontFamily: element.fontFamily,
+                fontWeight: element.fontWeight,
+              }}>
+              {element.text}
+            </Text>
+          </View>
+        );
+      }
+
       return (
         <Pressable
           key={element.id}
@@ -149,6 +197,21 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     }
 
     if (element.type === 'sticker') {
+      if (isSelected) {
+        return (
+          <View key={element.id} style={baseStyle}>
+            <Text
+              style={{
+                fontSize: element.fontSize * renderScale,
+                lineHeight: element.fontSize * renderScale,
+                color: element.color,
+              }}>
+              {element.label}
+            </Text>
+          </View>
+        );
+      }
+
       return (
         <Pressable
           key={element.id}
@@ -164,6 +227,14 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
             {element.label}
           </Text>
         </Pressable>
+      );
+    }
+
+    if (isSelected) {
+      return (
+        <View key={element.id} style={baseStyle}>
+          <View />
+        </View>
       );
     }
 

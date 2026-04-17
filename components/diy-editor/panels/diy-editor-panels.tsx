@@ -79,7 +79,7 @@ export function DiyImagePanel({ visible, onClose, onSelectFromAlbum }: ImagePane
       visible={visible}
       onClose={onClose}
       title="图片"
-      description="使用系统相册选择图片后，会自动复制到本地草稿目录。">
+      description="从系统相册选择图片后，会先进入裁剪步骤，确认后再写入本地草稿目录。">
       <Pressable
         onPress={onSelectFromAlbum}
         style={{

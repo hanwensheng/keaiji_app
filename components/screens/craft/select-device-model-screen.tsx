@@ -1,11 +1,15 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { BrandSwitchTabs } from '@/components/device-model/brand-switch-tabs';
-import { createDiyDraft, setActiveDiyDraftId } from '@/features/diy-editor/repository';
+import {
+  createDiyDraft,
+  replaceDraftDevice,
+  setActiveDiyDraftId,
+} from '@/features/diy-editor/repository';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 type DeviceModelItem = string | { name: string; icon?: string };
@@ -71,10 +75,16 @@ const BRAND_OPTIONS: BrandOption[] = [
  */
 export function SelectDeviceModelScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{
+    mode?: string | string[];
+    draftId?: string | string[];
+  }>();
   const insets = useSafeAreaInsets();
-  const { height, scaleSize } = useDesignScale();
+  const { scaleSize } = useDesignScale();
   const [selectedBrand, setSelectedBrand] = useState('apple');
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
+  const routeMode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
+  const routeDraftId = Array.isArray(params.draftId) ? params.draftId[0] : params.draftId;
 
   /**
    * 根据当前品牌 key 获取对应机型列表。
@@ -85,18 +95,36 @@ export function SelectDeviceModelScreen() {
   );
 
   /**
-   * 选中机型后新增一个草稿页签，并切换到手机工艺页。
+   * 选中机型后，按入口模式新增工作区或替换当前工作区。
    */
   const handleSelectModel = async (modelName: string) => {
     setSelectedModel(modelName);
 
-    const nextDraft = await createDiyDraft({
-      modelName,
-      brandName: currentBrand.label,
-    });
-    await setActiveDiyDraftId(nextDraft.draftId);
+    const nextDraft =
+      routeMode === 'replace' && routeDraftId
+        ? await replaceDraftDevice(routeDraftId, {
+            modelName,
+            brandName: currentBrand.label,
+          })
+        : await createDiyDraft({
+            modelName,
+            brandName: currentBrand.label,
+          });
 
-    router.replace('/home');
+    if (!nextDraft) {
+      return;
+    }
+
+    await setActiveDiyDraftId(nextDraft.draftId);
+    router.dismissAll();
+    router.replace({
+      pathname: '/home',
+      params: {
+        draftId: nextDraft.draftId,
+        model: nextDraft.product.modelName,
+        brand: nextDraft.product.brandName,
+      },
+    });
   };
 
   return (
@@ -170,7 +198,7 @@ export function SelectDeviceModelScreen() {
           style={{
             flex: 1,
             flexDirection: 'row',
-            minHeight: Math.max(height - insets.top - scaleSize(44), scaleSize(724)),
+            minHeight: 0,
           }}>
           <BrandSwitchTabs
             items={BRAND_OPTIONS.map(({ key, label }) => ({ key, label }))}

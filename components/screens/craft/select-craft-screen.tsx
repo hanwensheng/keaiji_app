@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { ImageSourcePropType } from 'react-native';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useFocusEffect } from '@react-navigation/native';
 
+import { DiyEditorPreviewModal } from '@/components/diy-editor/diy-editor-preview-modal';
 import { HomeEntryOverlay } from '@/components/home/home-entry-overlay';
 import { SelectionPageShell } from '@/components/select/selection-page-shell';
 import {
@@ -15,11 +16,14 @@ import {
   getSecondaryTitleByKey,
 } from '@/components/select/select-options';
 import { AppToast } from '@/components/ui/app-toast';
+import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
 import {
   clearActiveDiyDraftId,
   deleteDiyDraft,
+  loadDiyDraft,
   readDiyDraftIndex,
   resolveDiyDraftSession,
+  saveDiyDraft,
   setActiveDiyDraftId,
 } from '@/features/diy-editor/repository';
 import type { DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy-editor/types';
@@ -53,6 +57,19 @@ type StepCardProps = {
 
 const EFFECT_PLACEHOLDER_IMAGE = require('@/assets/images/gongyi-default.png');
 const SELECT_CRAFT_CONTENT_TOP_PADDING = 16;
+
+type CraftBottomActionsProps = {
+  /** 是否展示底部操作区。 */
+  visible: boolean;
+  /** 点击预览。 */
+  onPreview: () => void;
+  /** 点击提交订单。 */
+  onSubmit: () => void;
+  /** 是否提交中。 */
+  submitting?: boolean;
+  /** 设计稿缩放函数。 */
+  scaleSize: (value: number) => number;
+};
 
 /**
  * 读取单个路由参数，兼容字符串数组。
@@ -270,6 +287,92 @@ function StepCard({
 }
 
 /**
+ * 工艺页三步完成后的底部操作区。
+ */
+function CraftBottomActions({
+  visible,
+  onPreview,
+  onSubmit,
+  submitting = false,
+  scaleSize,
+}: CraftBottomActionsProps) {
+  if (!visible) {
+    return null;
+  }
+
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: '#FFFFFF',
+        paddingTop: scaleSize(10),
+        paddingBottom: scaleSize(12),
+        shadowColor: '#000000',
+        shadowOpacity: 0.08,
+        shadowRadius: scaleSize(10),
+        shadowOffset: { width: 0, height: scaleSize(-2) },
+        elevation: 8,
+      }}>
+      <View
+        style={{
+          width: scaleSize(335),
+          alignSelf: 'center',
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+        }}>
+        <Pressable
+          onPress={onPreview}
+          style={{
+            width: scaleSize(100),
+            height: scaleSize(50),
+            borderRadius: 999,
+            borderWidth: 1,
+            borderColor: '#15171E',
+            backgroundColor: '#FFFFFF',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          <Text
+            style={{
+              color: '#15171E',
+              fontSize: scaleSize(16),
+              lineHeight: scaleSize(20),
+              fontWeight: '500',
+            }}>
+            预览
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={onSubmit}
+          style={{
+            width: scaleSize(220),
+            height: scaleSize(50),
+            borderRadius: 999,
+            backgroundColor: '#15171E',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          <Text
+            style={{
+              color: '#FFFFFF',
+              fontSize: scaleSize(16),
+              lineHeight: scaleSize(20),
+              fontWeight: '500',
+            }}>
+            {submitting ? '提交中...' : '提交订单'}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+/**
  * 手机工艺页主体内容。
  * 这是机型选择后的中间页，负责承接效果、材质、图片三个入口。
  */
@@ -294,7 +397,10 @@ export function SelectCraftScreen() {
   const [draftTabs, setDraftTabs] = useState<DiyDraftIndexItem[]>([]);
   const [toastMessage, setToastMessage] = useState('');
   const [toastVisible, setToastVisible] = useState(false);
-  const [isDraftResolved, setIsDraftResolved] = useState(false);
+  const [hasResolvedDraftOnce, setHasResolvedDraftOnce] = useState(false);
+  const [previewVisible, setPreviewVisible] = useState(false);
+  const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const headerTabs = useMemo(() => buildDraftTabLabels(draftTabs), [draftTabs]);
 
   /**
@@ -306,10 +412,11 @@ export function SelectCraftScreen() {
   }, []);
 
   /**
-   * 读取当前会话草稿，并在必要时根据 URL 兜底机型创建新草稿。
+   * 读取当前会话草稿。
+   * 首页只负责恢复已有草稿，不再根据旧路由参数自动创建新草稿，
+   * 避免删除最后一个设计后被残留参数重新拉起。
    */
   const hydrateDraft = useCallback(async () => {
-    setIsDraftResolved(false);
     const routeDraftId = getSingleParam(params.draftId) ?? undefined;
     const routeModel = getSingleParam(params.model)?.trim() || undefined;
     const routeBrand = getSingleParam(params.brand)?.trim() || undefined;
@@ -317,18 +424,22 @@ export function SelectCraftScreen() {
       draftId: currentDraftId ?? routeDraftId,
       modelName: routeModel,
       brandName: routeBrand,
-      createIfMissing: Boolean(routeModel),
+      createIfMissing: false,
     });
 
     if (!nextDraft) {
+      if (routeDraftId || routeModel || routeBrand) {
+        router.replace('/home');
+      }
+
       setCurrentDraftId(null);
-      setCurrentModel(routeModel ?? '选择手机型号');
+      setCurrentModel('选择手机型号');
       setSelectedEffectKey(null);
       setSelectedMaterialKey(null);
       setSelectedVariantKey(null);
       setDiySummary(null);
       await hydrateDraftTabs();
-      setIsDraftResolved(true);
+      setHasResolvedDraftOnce(true);
       return;
     }
 
@@ -339,8 +450,8 @@ export function SelectCraftScreen() {
     setSelectedVariantKey(nextDraft.product.materialVariantKey ?? null);
     setDiySummary(nextDraft.summary);
     await hydrateDraftTabs();
-    setIsDraftResolved(true);
-  }, [currentDraftId, hydrateDraftTabs, params.brand, params.draftId, params.model]);
+    setHasResolvedDraftOnce(true);
+  }, [currentDraftId, hydrateDraftTabs, params.brand, params.draftId, params.model, router]);
 
   useEffect(() => {
     void hydrateDraft();
@@ -359,9 +470,12 @@ export function SelectCraftScreen() {
     selectedMaterialTitle && selectedVariantTitle
       ? `${selectedMaterialTitle} · ${selectedVariantTitle}`
       : selectedMaterialTitle || undefined;
-  const designPreviewSource =
-    diySummary?.coverPreviewUri ? { uri: diySummary.coverPreviewUri } : undefined;
-  const showHomeOverlay = isDraftResolved && !currentDraftId && draftTabs.length === 0;
+  const latestDesignPreviewUri = diySummary?.renderedPreviewUri ?? diySummary?.coverPreviewUri;
+  const designPreviewSource = latestDesignPreviewUri ? { uri: latestDesignPreviewUri } : undefined;
+  const hasCompletedCraftSteps = Boolean(
+    selectedEffectKey && selectedMaterialKey && diySummary?.hasEditorContent
+  );
+  const showHomeOverlay = hasResolvedDraftOnce && !currentDraftId && draftTabs.length === 0;
 
   useEffect(() => {
     if (!toastVisible) {
@@ -403,6 +517,52 @@ export function SelectCraftScreen() {
   );
 
   /**
+   * 预览当前最新成图。
+   */
+  const handlePreviewDesign = useCallback(() => {
+    if (!latestDesignPreviewUri) {
+      showToast('暂无可预览内容，请先完成图案设计');
+      return;
+    }
+
+    setPreviewVisible(true);
+  }, [latestDesignPreviewUri, showToast]);
+
+  /**
+   * 将当前草稿标记为已完成，供后续下单链路使用。
+   */
+  const handleSubmitOrder = useCallback(async () => {
+    if (!currentDraftId) {
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      const currentDraft = await loadDiyDraft(currentDraftId);
+
+      if (!currentDraft) {
+        throw new Error('draft not found');
+      }
+
+      currentDraft.status = 'ready';
+      if (latestDesignPreviewUri) {
+        currentDraft.renderedPreviewUri = latestDesignPreviewUri;
+      }
+      currentDraft.updatedAt = new Date().toISOString();
+
+      const savedDraft = await saveDiyDraft(currentDraft);
+      setDiySummary(savedDraft.summary);
+      await hydrateDraftTabs();
+      setSubmitConfirmVisible(false);
+      showToast('当前设计已确认，可继续下单');
+    } catch {
+      showToast('提交失败，请稍后重试');
+    } finally {
+      setSubmitting(false);
+    }
+  }, [currentDraftId, hydrateDraftTabs, latestDesignPreviewUri, showToast]);
+
+  /**
    * 删除当前工艺草稿，并自动切换到下一个可用草稿。
    */
   const resetDesignSelections = async () => {
@@ -421,6 +581,7 @@ export function SelectCraftScreen() {
     }
 
     await clearActiveDiyDraftId();
+    router.replace('/home');
     setCurrentDraftId(null);
     setCurrentModel('选择手机型号');
     setSelectedEffectKey(null);
@@ -433,22 +594,40 @@ export function SelectCraftScreen() {
     <>
       <SelectionPageShell
         model={currentModel}
-        onChangeModel={() => router.push('/select-device-model')}
+        onAddModel={() => router.push('/select-device-model')}
+        onChangeModel={() =>
+          router.push({
+            pathname: '/select-device-model',
+            params: currentDraftId
+              ? {
+                  mode: 'replace',
+                  draftId: currentDraftId,
+                }
+              : {
+                  mode: 'replace',
+                },
+          })
+        }
         onDeleteDesign={resetDesignSelections}
         tabs={headerTabs}
         activeDraftId={currentDraftId}
         onSelectTab={handleSelectDraftTab}>
         <View style={{ flex: 1 }}>
           {currentDraftId ? (
-            <View
+            <ScrollView
+              bounces={false}
+              showsVerticalScrollIndicator={false}
               style={{
+                flex: 1,
+              }}
+              contentContainerStyle={{
                 paddingTop: scaleSize(SELECT_CRAFT_CONTENT_TOP_PADDING),
-                gap: scaleSize(12),
               }}>
               <View
                 style={{
                   paddingHorizontal: scaleSize(20),
                   gap: scaleSize(12),
+                  paddingBottom: hasCompletedCraftSteps ? scaleSize(88) : scaleSize(16),
                 }}>
                 <StepCard
                   index="1."
@@ -476,7 +655,7 @@ export function SelectCraftScreen() {
 
                 <StepCard
                   index="3."
-                  title="选择图片"
+                  title="选择图案"
                   subtitle="上传或选择图片"
                   value={diySummary?.hasEditorContent ? '已完成图案设计' : undefined}
                   active={Boolean(diySummary?.hasEditorContent)}
@@ -494,8 +673,16 @@ export function SelectCraftScreen() {
                   scaleSize={scaleSize}
                 />
               </View>
-            </View>
+            </ScrollView>
           ) : null}
+
+          <CraftBottomActions
+            visible={hasCompletedCraftSteps}
+            onPreview={handlePreviewDesign}
+            onSubmit={() => setSubmitConfirmVisible(true)}
+            submitting={submitting}
+            scaleSize={scaleSize}
+          />
 
           <AppToast
             visible={!showHomeOverlay && toastVisible}
@@ -505,6 +692,24 @@ export function SelectCraftScreen() {
         </View>
       </SelectionPageShell>
       <HomeEntryOverlay showStartPanel={showHomeOverlay} />
+      <DiyEditorPreviewModal
+        visible={previewVisible}
+        imageUri={latestDesignPreviewUri}
+        onClose={() => setPreviewVisible(false)}
+      />
+      <ConfirmActionSheet
+        visible={submitConfirmVisible}
+        title="提交确认"
+        description="您确定完成了手机壳设计吗?"
+        cancelLabel="继续编辑"
+        confirmLabel="提交订单"
+        loading={submitting}
+        loadingLabel="提交中..."
+        onCancel={() => setSubmitConfirmVisible(false)}
+        onConfirm={() => {
+          void handleSubmitOrder();
+        }}
+      />
     </>
   );
 }

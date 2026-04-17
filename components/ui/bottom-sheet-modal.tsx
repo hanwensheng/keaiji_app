@@ -1,15 +1,6 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
-import {
-  Animated,
-  Easing,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  type ViewStyle,
-} from 'react-native';
+import { type ReactNode, useEffect, useRef } from 'react';
+import { type ViewStyle } from 'react-native';
+import ActionSheet, { type ActionSheetRef } from 'react-native-actions-sheet';
 
 type BottomSheetModalProps = {
   visible: boolean;
@@ -24,8 +15,8 @@ type BottomSheetModalProps = {
 };
 
 /**
- * 自定义底部弹窗基础组件。
- * 负责处理遮罩、入场退场动画以及底部面板容器。
+ * 通用底部弹层基础组件。
+ * 基于 react-native-actions-sheet 做一层兼容封装，保持现有业务组件仍然使用 visible/onClose 风格的 API。
  */
 export function BottomSheetModal({
   visible,
@@ -38,118 +29,71 @@ export function BottomSheetModal({
   sheetStyle,
   keyboardAvoiding = false,
 }: BottomSheetModalProps) {
-  const { height } = useWindowDimensions();
-  const [mounted, setMounted] = useState(visible);
-  const hiddenTranslateY = Math.max(height, 420);
-  const translateY = useRef(new Animated.Value(hiddenTranslateY)).current;
-  const backdropOpacity = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (!visible) {
-      translateY.setValue(hiddenTranslateY);
-    }
-  }, [hiddenTranslateY, translateY, visible]);
+  const actionSheetRef = useRef<ActionSheetRef>(null);
+  const visibleRef = useRef(visible);
 
   /**
-   * 根据显隐状态驱动遮罩与面板动画。
+   * 记录最新可见状态，避免程序化关闭时重复触发 onClose。
    */
   useEffect(() => {
+    visibleRef.current = visible;
+  }, [visible]);
+
+  /**
+   * 用外部 visible 驱动 ActionSheet 的 show / hide。
+   */
+  useEffect(() => {
+    let frameId: number | undefined;
+
     if (visible) {
-      setMounted(true);
-
-      Animated.parallel([
-        Animated.timing(backdropOpacity, {
-          toValue: overlayOpacity,
-          duration: animationDuration,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
-        Animated.timing(translateY, {
-          toValue: 0,
-          duration: animationDuration,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
-      ]).start();
-
-      return;
+      frameId = requestAnimationFrame(() => {
+        if (!actionSheetRef.current?.isOpen()) {
+          actionSheetRef.current?.show();
+        }
+      });
+    } else if (actionSheetRef.current?.isOpen()) {
+      actionSheetRef.current.hide();
     }
 
-    Animated.parallel([
-      Animated.timing(backdropOpacity, {
-        toValue: 0,
-        duration: animationDuration,
-        easing: Easing.in(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(translateY, {
-        toValue: hiddenTranslateY,
-        duration: animationDuration,
-        easing: Easing.in(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start(({ finished }) => {
-      if (finished) {
-        setMounted(false);
+    return () => {
+      if (frameId !== undefined) {
+        cancelAnimationFrame(frameId);
       }
-    });
-  }, [animationDuration, backdropOpacity, hiddenTranslateY, overlayOpacity, translateY, visible]);
-
-  if (!mounted) {
-    return null;
-  }
+    };
+  }, [visible]);
 
   return (
-    <Modal
-      animationType="none"
-      onRequestClose={onClose}
-      statusBarTranslucent
-      transparent
-      visible={mounted}>
-      <KeyboardAvoidingView
-        behavior={
-          keyboardAvoiding
-            ? Platform.select({ ios: 'padding', android: 'height' })
-            : undefined
+    <ActionSheet
+      ref={actionSheetRef}
+      animated
+      closable={closeOnOverlayPress}
+      closeOnPressBack={closeOnOverlayPress}
+      closeOnTouchBackdrop={closeOnOverlayPress}
+      containerStyle={[
+        {
+          backgroundColor: '#FFFFFF',
+          width: '100%',
+          borderTopLeftRadius: 20,
+          borderTopRightRadius: 20,
+          overflow: 'hidden',
+        },
+        sheetStyle,
+      ]}
+      defaultOverlayOpacity={overlayOpacity}
+      drawUnderStatusBar={false}
+      gestureEnabled={false}
+      initialTranslateFactor={1}
+      keyboardHandlerEnabled={keyboardAvoiding}
+      onClose={() => {
+        if (visibleRef.current) {
+          onClose?.();
         }
-        style={styles.root}>
-        <Animated.View
-          style={[
-            StyleSheet.absoluteFillObject,
-            {
-              backgroundColor: overlayColor,
-              opacity: backdropOpacity,
-            },
-          ]}
-        />
-        {closeOnOverlayPress ? <Pressable style={StyleSheet.absoluteFillObject} onPress={onClose} /> : null}
-        <Animated.View
-          style={[
-            styles.sheet,
-            sheetStyle,
-            {
-              transform: [{ translateY }],
-            },
-          ]}>
-          {children}
-        </Animated.View>
-      </KeyboardAvoidingView>
-    </Modal>
+      }}
+      overlayColor={overlayColor}
+      springOffset={Math.max(24, Math.round(animationDuration / 5))}
+      statusBarTranslucent
+      useBottomSafeAreaPadding={false}>
+      {children}
+    </ActionSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  /** 整个弹层根容器。 */
-  root: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  /** 底部面板默认样式。 */
-  sheet: {
-    backgroundColor: '#FFFFFF',
-    width: '100%',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    overflow: 'hidden',
-  },
-});

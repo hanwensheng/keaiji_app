@@ -8,8 +8,22 @@ import {
   DIY_DRAFT_ROOT_DIR,
   DIY_DRAFT_SCHEMA_VERSION,
 } from './constants';
-import type { DiyDraft, DiyDraftAsset, DiyDraftIndexItem, DiyDraftProduct } from './types';
-import { buildDraftSummary, cloneDraft, createEmptyDraft, createNowIsoString } from './utils';
+import type {
+  DiyDraft,
+  DiyDraftAsset,
+  DiyDraftIndexItem,
+  DiyDraftProduct,
+  DiySceneKey,
+} from './types';
+import {
+  buildDraftSummary,
+  cloneDraft,
+  createDiyId,
+  createEmptyDraft,
+  createImageLikeElement,
+  createNowIsoString,
+  getNextZIndex,
+} from './utils';
 
 /**
  * 获取 DIY 草稿根目录。
@@ -38,6 +52,24 @@ function getDraftFile(draftId: string) {
 function getDraftAssetsDirectory(draftId: string) {
   return new Directory(getDraftDirectory(draftId), 'assets');
 }
+
+/**
+ * 写入本地草稿时需要的图片元数据。
+ */
+type LocalDraftAssetInput = {
+  /** 原始文件 URI。 */
+  uri: string;
+  /** 裁剪或挑选后的图片宽度。 */
+  width: number;
+  /** 裁剪或挑选后的图片高度。 */
+  height: number;
+  /** 原始文件名。 */
+  fileName?: string;
+  /** MIME 类型。 */
+  mimeType?: string | null;
+  /** 资产来源。 */
+  source?: DiyDraftAsset['source'];
+};
 
 /**
  * 确保 DIY 草稿根目录存在。
@@ -391,6 +423,55 @@ export async function clearDraftDesign(draftId: string) {
   draft.product.materialVariantLabel = undefined;
   draft.activeScene = 'background';
   draft.status = 'editing';
+  const assetsDirectory = getDraftAssetsDirectory(draftId);
+
+  if (assetsDirectory.exists) {
+    assetsDirectory.delete();
+    assetsDirectory.create({ intermediates: true, idempotent: true });
+  }
+
+  return saveDiyDraft(draft);
+}
+
+/**
+ * 切换当前工作区的手机型号，并清空已有选择与编辑数据。
+ * 该操作会保留原草稿 ID，使顶部 tab 仍然是同一个工作区。
+ */
+export async function replaceDraftDevice(
+  draftId: string,
+  params: {
+    modelName: string;
+    brandName?: string;
+  }
+) {
+  const draft = await loadDiyDraft(draftId);
+
+  if (!draft) {
+    return null;
+  }
+
+  draft.product.brandName = params.brandName;
+  draft.product.modelName = params.modelName;
+  draft.product.effectKey = undefined;
+  draft.product.effectLabel = undefined;
+  draft.product.materialKey = undefined;
+  draft.product.materialLabel = undefined;
+  draft.product.materialVariantKey = undefined;
+  draft.product.materialVariantLabel = undefined;
+  draft.scenes.background.elements = [];
+  draft.scenes.background.backgroundOpacity = 1;
+  draft.scenes.foreground.elements = [];
+  draft.scenes.foreground.backgroundOpacity = 1;
+  draft.assets = [];
+  draft.renderedPreviewUri = undefined;
+  draft.activeScene = 'background';
+  draft.status = 'editing';
+  const assetsDirectory = getDraftAssetsDirectory(draftId);
+
+  if (assetsDirectory.exists) {
+    assetsDirectory.delete();
+    assetsDirectory.create({ intermediates: true, idempotent: true });
+  }
 
   return saveDiyDraft(draft);
 }
@@ -398,19 +479,31 @@ export async function clearDraftDesign(draftId: string) {
 /**
  * 推断图片文件扩展名。
  */
-function resolveAssetExtension(asset: ImagePickerAsset) {
-  const fileName = asset.fileName ?? '';
+function resolveAssetExtension(params: {
+  fileName?: string;
+  mimeType?: string | null;
+  uri?: string;
+}) {
+  const fileName = params.fileName ?? '';
   const matchedExtension = fileName.match(/\.[a-zA-Z0-9]+$/)?.[0];
 
   if (matchedExtension) {
     return matchedExtension;
   }
 
-  if (asset.mimeType?.includes('png')) {
+  if (params.uri) {
+    const uriExtension = params.uri.match(/\.[a-zA-Z0-9]+(?=([?#]|$))/)?.[0];
+
+    if (uriExtension) {
+      return uriExtension;
+    }
+  }
+
+  if (params.mimeType?.includes('png')) {
     return '.png';
   }
 
-  if (asset.mimeType?.includes('webp')) {
+  if (params.mimeType?.includes('webp')) {
     return '.webp';
   }
 
@@ -421,6 +514,21 @@ function resolveAssetExtension(asset: ImagePickerAsset) {
  * 将系统相册选择的图片复制到草稿沙盒目录。
  */
 export async function copyPickerAssetToDraft(draftId: string, asset: ImagePickerAsset) {
+  return copyLocalImageToDraft(draftId, {
+    uri: asset.uri,
+    fileName: asset.fileName ?? undefined,
+    mimeType: asset.mimeType,
+    width: asset.width ?? 0,
+    height: asset.height ?? 0,
+    source: 'picker',
+  });
+}
+
+/**
+ * 将任意本地图片复制到草稿沙盒目录。
+ * 该方法用于承接系统相册原图和裁剪后的新图片。
+ */
+export async function copyLocalImageToDraft(draftId: string, asset: LocalDraftAssetInput) {
   const { assetsDirectory } = ensureDraftDirectories(draftId);
   const extension = resolveAssetExtension(asset);
   const fileName = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}${extension}`;
@@ -432,15 +540,65 @@ export async function copyPickerAssetToDraft(draftId: string, asset: ImagePicker
 
   new File(asset.uri).copy(targetFile);
   const savedAsset: DiyDraftAsset = {
-    id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    id: createDiyId('asset'),
     fileName,
     uri: targetFile.uri,
     mimeType: asset.mimeType,
-    width: asset.width ?? 0,
-    height: asset.height ?? 0,
-    source: 'picker',
+    width: asset.width,
+    height: asset.height,
+    source: asset.source ?? 'generated',
     createdAt: createNowIsoString(),
   };
 
   return savedAsset;
+}
+
+/**
+ * 将图片资产直接插入指定草稿和场景。
+ * 该方法用于裁剪页确认后，把结果落到 DIY 编辑器草稿中。
+ */
+export async function addImageAssetToDraft(params: {
+  /** 草稿 ID。 */
+  draftId: string;
+  /** 新图片信息。 */
+  asset: LocalDraftAssetInput;
+  /** 插入到哪个场景。 */
+  scene: DiySceneKey;
+  /** 业务展示名。 */
+  name?: string;
+  /** 元素类型。 */
+  type?: 'image' | 'cutout';
+}) {
+  const draft = await loadDiyDraft(params.draftId);
+
+  if (!draft) {
+    return null;
+  }
+
+  const savedAsset = await copyLocalImageToDraft(params.draftId, params.asset);
+  const scene = draft.scenes[params.scene];
+  const nextElement = createImageLikeElement({
+    type: params.type ?? 'image',
+    scene: params.scene,
+    name: params.name || params.asset.fileName || '图片',
+    assetId: savedAsset.id,
+    width: savedAsset.width,
+    height: savedAsset.height,
+    zIndex: getNextZIndex(scene),
+  });
+
+  draft.assets.unshift(savedAsset);
+  draft.scenes[params.scene].elements.push(nextElement);
+  draft.activeScene = params.scene;
+  draft.renderedPreviewUri = undefined;
+  draft.status = 'editing';
+  draft.updatedAt = createNowIsoString();
+
+  const savedDraft = await saveDiyDraft(draft);
+
+  return {
+    draft: savedDraft,
+    asset: savedAsset,
+    elementId: nextElement.id,
+  };
 }

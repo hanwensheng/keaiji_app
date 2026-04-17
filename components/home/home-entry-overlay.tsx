@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Platform, View } from 'react-native';
+import { Animated, BackHandler, Easing, Platform, View } from 'react-native';
 
 import { DeviceNotDetectedSheet } from '@/components/home/device-not-detected-sheet';
 import { HomeStartPanel } from '@/components/home/home-start-panel';
@@ -30,12 +30,15 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   } = useLaunchGates();
   const [activeGate, setActiveGate] = useState<'privacy' | 'gift' | null>(null);
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const [shouldRenderStartPanel, setShouldRenderStartPanel] = useState(showStartPanel);
   const [activeDeviceSheet, setActiveDeviceSheet] = useState<
     'unsupported' | 'not-detected' | null
   >(null);
   const [currentDeviceModel, setCurrentDeviceModel] = useState<string | null>(null);
   const gateRevealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gateTransitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startPanelOpacity = useRef(new Animated.Value(showStartPanel ? 1 : 0)).current;
+  const startPanelTranslateY = useRef(new Animated.Value(showStartPanel ? 0 : 10)).current;
 
   /**
    * 根据启动阶段持久化状态推导当前应该出现的门禁弹层。
@@ -89,6 +92,63 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       }
     };
   }, []);
+
+  /**
+   * 首页空态层显隐过渡。
+   * 删除最后一个设计时使用轻量淡入，避免从工艺页切回空态时出现突兀闪动。
+   */
+  useEffect(() => {
+    if (showStartPanel) {
+      setShouldRenderStartPanel(true);
+      startPanelOpacity.stopAnimation();
+      startPanelTranslateY.stopAnimation();
+      startPanelOpacity.setValue(0);
+      startPanelTranslateY.setValue(10);
+
+      Animated.parallel([
+        Animated.timing(startPanelOpacity, {
+          toValue: 1,
+          duration: 180,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(startPanelTranslateY, {
+          toValue: 0,
+          duration: 180,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]).start();
+
+      return;
+    }
+
+    if (!shouldRenderStartPanel) {
+      return;
+    }
+
+    startPanelOpacity.stopAnimation();
+    startPanelTranslateY.stopAnimation();
+
+    Animated.parallel([
+      Animated.timing(startPanelOpacity, {
+        toValue: 0,
+        duration: 120,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(startPanelTranslateY, {
+        toValue: 6,
+        duration: 120,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start(({ finished }) => {
+      if (finished) {
+        setShouldRenderStartPanel(false);
+      }
+    });
+  }, [showStartPanel, shouldRenderStartPanel, startPanelOpacity, startPanelTranslateY]);
 
   /**
    * 关闭当前启动门禁，并在过渡动画期间阻止下一层立即出现。
@@ -200,8 +260,8 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
 
   return (
     <>
-      {showStartPanel ? (
-        <View
+      {shouldRenderStartPanel ? (
+        <Animated.View
           pointerEvents="box-none"
           style={{
             position: 'absolute',
@@ -211,6 +271,8 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
             left: 0,
             zIndex: 40,
             elevation: 12,
+            opacity: startPanelOpacity,
+            transform: [{ translateY: startPanelTranslateY }],
           }}>
           <View
             style={{
@@ -220,7 +282,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
             }}>
             <HomeStartPanel onStartPress={handleOpenUnsupportedDeviceSheet} />
           </View>
-        </View>
+        </Animated.View>
       ) : null}
 
       <UnsupportedDeviceSheet

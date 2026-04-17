@@ -3,12 +3,14 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
-import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
+import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 type SelectionPageShellProps = {
   model: string;
   children: ReactNode;
+  /** 点击顶部加号时触发，用于新增一个工作区。 */
+  onAddModel?: () => void | Promise<void>;
   onChangeModel?: () => void | Promise<void>;
   /** 点击删除设计时触发。 */
   onDeleteDesign?: () => void | Promise<void>;
@@ -28,7 +30,7 @@ type SelectionPageShellProps = {
 const SELECT_SHELL_TOP_GAP = 8;
 const SELECT_SHELL_TAB_HEIGHT = 48;
 const SELECT_SHELL_TAB_CURVE_OFFSET = 30;
-const SELECT_SHELL_MORE_ROW_TOP_PADDING = 8;
+const SELECT_SHELL_MORE_ROW_TOP_PADDING = 10;
 const SELECT_SHELL_MORE_ROW_HORIZONTAL_PADDING = 20;
 const SELECT_SHELL_MORE_MENU_TOP = 28;
 
@@ -399,38 +401,37 @@ function MoreMenu({
     <View
       style={{
         position: 'absolute',
-        right: scaleSize(-4),
+        right: 0,
         top: scaleSize(SELECT_SHELL_MORE_MENU_TOP),
-        width: scaleSize(156),
-        paddingVertical: scaleSize(12),
-        borderRadius: scaleSize(28),
+        width: scaleSize(128),
+        height: scaleSize(112),
+        paddingVertical: scaleSize(8),
+        borderRadius: scaleSize(12),
         backgroundColor: '#FFFFFF',
         shadowColor: '#000000',
-        shadowOpacity: 0.14,
-        shadowRadius: scaleSize(22),
-        shadowOffset: { width: 0, height: scaleSize(10) },
-        elevation: 18,
+        shadowOpacity: 0.08,
+        shadowRadius: scaleSize(20),
+        shadowOffset: { width: 0, height: 0 },
+        elevation: 10,
         zIndex: 30,
+        overflow: 'hidden',
       }}>
       <Pressable
         onPress={onChangeModel}
         style={{
-          minHeight: scaleSize(64),
-          paddingLeft: scaleSize(22),
-          paddingRight: scaleSize(20),
+          height: scaleSize(48),
+          paddingHorizontal: scaleSize(24),
           flexDirection: 'row',
           alignItems: 'center',
-          borderRadius: scaleSize(20),
-          marginHorizontal: scaleSize(8),
         }}>
-        <SwitchModelIcon size={scaleSize(22)} />
+        <SwitchModelIcon size={scaleSize(16)} />
         <Text
           style={{
-            marginLeft: scaleSize(14),
+            marginLeft: scaleSize(8),
             color: '#222222',
-            fontSize: scaleSize(18),
-            lineHeight: scaleSize(22),
-            fontWeight: '500',
+            fontSize: scaleSize(14),
+            lineHeight: scaleSize(16),
+            fontWeight: '400',
           }}>
           切换型号
         </Text>
@@ -439,22 +440,19 @@ function MoreMenu({
       <Pressable
         onPress={onDeleteDesign}
         style={{
-          minHeight: scaleSize(64),
-          paddingLeft: scaleSize(22),
-          paddingRight: scaleSize(20),
+          height: scaleSize(48),
+          paddingHorizontal: scaleSize(24),
           flexDirection: 'row',
           alignItems: 'center',
-          borderRadius: scaleSize(20),
-          marginHorizontal: scaleSize(8),
         }}>
-        <DeleteDesignIcon size={scaleSize(22)} />
+        <DeleteDesignIcon size={scaleSize(16)} />
         <Text
           style={{
-            marginLeft: scaleSize(14),
+            marginLeft: scaleSize(8),
             color: '#222222',
-            fontSize: scaleSize(18),
-            lineHeight: scaleSize(22),
-            fontWeight: '500',
+            fontSize: scaleSize(14),
+            lineHeight: scaleSize(16),
+            fontWeight: '400',
           }}>
           删除设计
         </Text>
@@ -470,6 +468,7 @@ function MoreMenu({
 export function SelectionPageShell({
   model,
   children,
+  onAddModel,
   onChangeModel,
   onDeleteDesign,
   tabs,
@@ -583,10 +582,12 @@ export function SelectionPageShell({
         </>
       )}
 
-      {onChangeModel ? (
+      {onAddModel ? (
         <Pressable
           accessibilityRole="button"
-          onPress={() => setPendingConfirmAction('change-model')}
+          onPress={() => {
+            void onAddModel();
+          }}
           style={{
             position: 'absolute',
             right: 0,
@@ -682,10 +683,10 @@ export function SelectionPageShell({
       </View>
 
       {confirmDialogConfig ? (
-        <ConfirmDialogModal
+        <ConfirmActionSheet
           visible
           title={confirmDialogConfig.title}
-          message={confirmDialogConfig.message}
+          description={confirmDialogConfig.message}
           cancelLabel="我再想想"
           confirmLabel={confirmDialogConfig.confirmLabel}
           onCancel={() => setPendingConfirmAction(null)}

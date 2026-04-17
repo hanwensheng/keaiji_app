@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { PanResponder, View, type GestureResponderEvent } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { PanResponder, Pressable, View, type GestureResponderEvent } from 'react-native';
 
 import type { DiyElement } from '@/features/diy-editor/types';
 
@@ -94,6 +94,23 @@ export function DiyEditorSelectionOverlay({
     };
   }, [disabled, gestureScale, onBeginGesture, onFinishGesture, onUpdateTransform]);
 
+  const handleTap = useCallback(() => {
+    if (!onDoubleTap) {
+      return;
+    }
+
+    const now = Date.now();
+    const lastTap = lastTapRef.current;
+
+    if (lastTap && now - lastTap.timestamp <= 280) {
+      lastTapRef.current = null;
+      onDoubleTap();
+      return;
+    }
+
+    lastTapRef.current = { timestamp: now };
+  }, [onDoubleTap]);
+
   const multiTouchResponder = useMemo(
     () =>
       PanResponder.create({
@@ -168,12 +185,16 @@ export function DiyEditorSelectionOverlay({
   const dragResponder = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => !callbacksRef.current.disabled,
-        onMoveShouldSetPanResponder: () => !callbacksRef.current.disabled,
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponderCapture: (_, gestureState) =>
+          !callbacksRef.current.disabled &&
+          (Math.abs(gestureState.dx) > 2 || Math.abs(gestureState.dy) > 2),
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: () => {
           startTransformRef.current = currentTransformRef.current;
           dragActiveRef.current = true;
+          lastTapRef.current = null;
           callbacksRef.current.onBeginGesture();
         },
         onPanResponderMove: (_, gestureState) => {
@@ -184,25 +205,8 @@ export function DiyEditorSelectionOverlay({
           });
         },
         onPanResponderRelease: (_, gestureState) => {
-          const isTap =
-            Math.abs(gestureState.dx) < 4 &&
-            Math.abs(gestureState.dy) < 4;
-
           if (dragActiveRef.current) {
             callbacksRef.current.onFinishGesture();
-          }
-          if (isTap && onDoubleTap) {
-            const now = Date.now();
-            const lastTap = lastTapRef.current;
-
-            if (lastTap && now - lastTap.timestamp <= 280) {
-              lastTapRef.current = null;
-              onDoubleTap();
-            } else {
-              lastTapRef.current = { timestamp: now };
-            }
-          } else if (!isTap) {
-            lastTapRef.current = null;
           }
           dragActiveRef.current = false;
         },
@@ -214,7 +218,7 @@ export function DiyEditorSelectionOverlay({
           dragActiveRef.current = false;
         },
       }),
-    [onDoubleTap]
+    []
   );
 
   const resizeResponder = useMemo(
@@ -309,12 +313,22 @@ export function DiyEditorSelectionOverlay({
         {...dragResponder.panHandlers}
         style={{
           flex: 1,
+          backgroundColor: 'transparent',
           borderWidth: 1.5,
           borderColor: '#1B77F2',
           borderStyle: 'dashed',
           borderRadius: 10,
-        }}
-      />
+        }}>
+        <Pressable
+          disabled={!onDoubleTap}
+          onPress={handleTap}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundColor: 'transparent',
+          }}
+        />
+      </View>
 
       <View
         pointerEvents="none"

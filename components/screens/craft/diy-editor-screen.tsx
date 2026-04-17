@@ -7,7 +7,7 @@ import {
   View,
   type GestureResponderEvent,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { captureRef } from 'react-native-view-shot';
 
 import { getCraftPreviewSource } from '@/components/select/select-options';
@@ -145,6 +145,7 @@ export function DiyEditorScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
   const [textStyleDraft, setTextStyleDraft] = useState<TextStyleDraft>(DEFAULT_TEXT_STYLE_DRAFT);
+  const [editorViewportHeight, setEditorViewportHeight] = useState(0);
   const [canvasViewport, setCanvasViewport] = useState<CanvasViewport>({
     scale: 1,
     translateX: 0,
@@ -153,12 +154,21 @@ export function DiyEditorScreen() {
   const modelName = getSingleParam(params.model)?.trim() || undefined;
   const brandName = getSingleParam(params.brand)?.trim() || undefined;
   const routeDraftId = getSingleParam(params.draftId) || undefined;
-  const contentHeight = scaleSize(DIY_EDITOR_CONTENT_HEIGHT);
-  const opacitySliderHeight = scaleSize(DIY_OPACITY_SLIDER_GROUP_HEIGHT);
-  const canvasRenderWidth = scaleSize(DIY_CANVAS_WIDTH) * DIY_CANVAS_DISPLAY_SCALE;
-  const canvasRenderHeight = scaleSize(DIY_CANVAS_HEIGHT) * DIY_CANVAS_DISPLAY_SCALE;
+  const baseContentHeight = scaleSize(DIY_EDITOR_CONTENT_HEIGHT);
+  const editorContentScale =
+    editorViewportHeight > 0 ? Math.min(1, editorViewportHeight / baseContentHeight) : 1;
+  const scaleEditorSize = useCallback(
+    (value: number) => scaleSize(value) * editorContentScale,
+    [editorContentScale, scaleSize]
+  );
+  const contentWidth = scaleEditorSize(375);
+  const contentHeight = baseContentHeight * editorContentScale;
+  const canvasDisplayScale = DIY_CANVAS_DISPLAY_SCALE * editorContentScale;
+  const opacitySliderHeight = scaleEditorSize(DIY_OPACITY_SLIDER_GROUP_HEIGHT);
+  const canvasRenderWidth = scaleSize(DIY_CANVAS_WIDTH) * canvasDisplayScale;
+  const canvasRenderHeight = scaleSize(DIY_CANVAS_HEIGHT) * canvasDisplayScale;
   const opacitySliderTop =
-    scaleSize(DIY_CANVAS_FRAME_TOP) + (canvasRenderHeight - opacitySliderHeight) / 2;
+    scaleEditorSize(DIY_CANVAS_FRAME_TOP) + (canvasRenderHeight - opacitySliderHeight) / 2;
 
   const {
     draft,
@@ -200,6 +210,7 @@ export function DiyEditorScreen() {
     saveNow,
     submitDraft,
     updateRenderedPreviewUri,
+    reloadDraft,
   } = useDiyEditor({
     draftId: routeDraftId,
     modelName,
@@ -228,6 +239,21 @@ export function DiyEditorScreen() {
   useEffect(() => {
     selectedElementRef.current = selectedElement;
   }, [selectedElement]);
+
+  /**
+   * 返回编辑器页时刷新草稿。
+   * 主要用于承接裁剪页完成后的新增图片回填。
+   */
+  useFocusEffect(
+    useCallback(() => {
+      if (!draft?.draftId) {
+        return undefined;
+      }
+
+      void reloadDraft();
+      return undefined;
+    }, [draft?.draftId, reloadDraft])
+  );
 
   const clampCanvasViewport = useCallback(
     (nextScale: number, nextTranslateX: number, nextTranslateY: number) => {
@@ -582,9 +608,12 @@ export function DiyEditorScreen() {
       />
 
       <View
+        onLayout={(event) => {
+          setEditorViewportHeight(event.nativeEvent.layout.height);
+        }}
         style={{
           flex: 1,
-          width: scaleSize(375),
+          width: contentWidth,
           alignSelf: 'center',
           position: 'relative',
           justifyContent: 'center',
@@ -598,7 +627,7 @@ export function DiyEditorScreen() {
           <View
             style={{
               position: 'absolute',
-              left: scaleSize(DIY_OPACITY_SLIDER_LEFT),
+              left: scaleEditorSize(DIY_OPACITY_SLIDER_LEFT),
               top: opacitySliderTop,
             }}>
             <DiyEditorOpacitySlider
@@ -611,8 +640,8 @@ export function DiyEditorScreen() {
           <View
             style={{
               position: 'absolute',
-              left: scaleSize(DIY_CANVAS_FRAME_LEFT),
-              top: scaleSize(DIY_CANVAS_FRAME_TOP),
+              left: scaleEditorSize(DIY_CANVAS_FRAME_LEFT),
+              top: scaleEditorSize(DIY_CANVAS_FRAME_TOP),
             }}>
             <View
               {...canvasViewportResponder.panHandlers}
@@ -645,7 +674,7 @@ export function DiyEditorScreen() {
                   onFinishGesture={finishElementGesture}
                   onDoubleTapSelectedText={handleOpenSelectedTextEditor}
                   viewportScale={canvasViewport.scale}
-                  displayScale={DIY_CANVAS_DISPLAY_SCALE}
+                  displayScale={canvasDisplayScale}
                 />
               </View>
             </View>
@@ -654,47 +683,47 @@ export function DiyEditorScreen() {
           <View
             style={{
               position: 'absolute',
-              right: scaleSize(DIY_HISTORY_ACTIONS_RIGHT),
-              bottom: scaleSize(DIY_CONTENT_ACTIONS_BOTTOM),
+              right: scaleEditorSize(DIY_HISTORY_ACTIONS_RIGHT),
+              bottom: scaleEditorSize(DIY_CONTENT_ACTIONS_BOTTOM),
               flexDirection: 'row',
-              gap: scaleSize(12),
+              gap: scaleEditorSize(12),
             }}>
             <Pressable
               disabled={!canUndo}
               onPress={undo}
               style={{
-                width: scaleSize(32),
-                height: scaleSize(32),
-                borderRadius: scaleSize(16),
+                width: scaleEditorSize(32),
+                height: scaleEditorSize(32),
+                borderRadius: scaleEditorSize(16),
                 backgroundColor: '#FFFFFF',
                 alignItems: 'center',
                 justifyContent: 'center',
                 shadowColor: '#15171E',
                 shadowOpacity: 0.08,
-                shadowRadius: scaleSize(12),
-                shadowOffset: { width: 0, height: scaleSize(6) },
+                shadowRadius: scaleEditorSize(12),
+                shadowOffset: { width: 0, height: scaleEditorSize(6) },
                 elevation: 3,
               }}>
-              <DiyUndoIcon size={scaleSize(18)} color={canUndo ? '#222222' : '#BFBFBF'} />
+              <DiyUndoIcon size={scaleEditorSize(18)} color={canUndo ? '#222222' : '#BFBFBF'} />
             </Pressable>
 
             <Pressable
               disabled={!canRedo}
               onPress={redo}
               style={{
-                width: scaleSize(32),
-                height: scaleSize(32),
-                borderRadius: scaleSize(16),
+                width: scaleEditorSize(32),
+                height: scaleEditorSize(32),
+                borderRadius: scaleEditorSize(16),
                 backgroundColor: '#FFFFFF',
                 alignItems: 'center',
                 justifyContent: 'center',
                 shadowColor: '#15171E',
                 shadowOpacity: 0.08,
-                shadowRadius: scaleSize(12),
-                shadowOffset: { width: 0, height: scaleSize(6) },
+                shadowRadius: scaleEditorSize(12),
+                shadowOffset: { width: 0, height: scaleEditorSize(6) },
                 elevation: 3,
               }}>
-              <DiyRedoIcon size={scaleSize(18)} color={canRedo ? '#222222' : '#BFBFBF'} />
+              <DiyRedoIcon size={scaleEditorSize(18)} color={canRedo ? '#222222' : '#BFBFBF'} />
             </Pressable>
           </View>
 
@@ -702,28 +731,28 @@ export function DiyEditorScreen() {
             onPress={handleSave}
             style={{
               position: 'absolute',
-              right: scaleSize(DIY_SAVE_ACTION_RIGHT),
-              bottom: scaleSize(DIY_CONTENT_ACTIONS_BOTTOM),
-              width: scaleSize(70),
-              height: scaleSize(32),
-              borderRadius: scaleSize(16),
+              right: scaleEditorSize(DIY_SAVE_ACTION_RIGHT),
+              bottom: scaleEditorSize(DIY_CONTENT_ACTIONS_BOTTOM),
+              width: scaleEditorSize(70),
+              height: scaleEditorSize(32),
+              borderRadius: scaleEditorSize(16),
               backgroundColor: '#FFFFFF',
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: scaleSize(4),
+              gap: scaleEditorSize(4),
               shadowColor: '#15171E',
               shadowOpacity: 0.08,
-              shadowRadius: scaleSize(12),
-              shadowOffset: { width: 0, height: scaleSize(6) },
+              shadowRadius: scaleEditorSize(12),
+              shadowOffset: { width: 0, height: scaleEditorSize(6) },
               elevation: 3,
             }}>
-            <DiySaveIcon size={scaleSize(16)} />
+            <DiySaveIcon size={scaleEditorSize(16)} />
             <Text
               style={{
                 color: '#222222',
-                fontSize: scaleSize(14),
-                lineHeight: scaleSize(14),
+                fontSize: scaleEditorSize(14),
+                lineHeight: scaleEditorSize(14),
                 fontWeight: '400',
               }}>
               {isSaving ? '保存中' : '保存'}

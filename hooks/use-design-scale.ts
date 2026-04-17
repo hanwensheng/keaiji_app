@@ -1,7 +1,7 @@
 import { useWindowDimensions } from 'react-native';
 
 const DEFAULT_DESIGN_WIDTH = 375;
-const DEFAULT_MIN_SCALE = 0.92;
+const DEFAULT_MIN_SCALE = 0.85;
 const DEFAULT_MAX_SCALE = 1.12;
 
 /**
@@ -13,7 +13,7 @@ function clamp(value: number, min: number, max: number) {
 
 /**
  * 基于设计稿宽度生成缩放因子。
- * 用于让页面在不同屏宽下保持相近的视觉比例。
+ * 默认最小缩放按 320 宽手机兜底，避免小屏机型出现横向溢出。
  */
 export function useDesignScale(options?: {
   designWidth?: number;

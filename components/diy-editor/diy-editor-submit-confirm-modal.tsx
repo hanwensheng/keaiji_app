@@ -1,4 +1,4 @@
-import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
+import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
 
 type DiyEditorSubmitConfirmModalProps = {
   visible: boolean;
@@ -8,7 +8,7 @@ type DiyEditorSubmitConfirmModalProps = {
 };
 
 /**
- * 提交设计前的确认弹窗。
+ * 提交设计前的确认半屏弹层。
  */
 export function DiyEditorSubmitConfirmModal({
   visible,
@@ -17,10 +17,10 @@ export function DiyEditorSubmitConfirmModal({
   onConfirm,
 }: DiyEditorSubmitConfirmModalProps) {
   return (
-    <ConfirmDialogModal
+    <ConfirmActionSheet
       visible={visible}
       title="提交确认"
-      message="您确定完成了手机壳设计吗?"
+      description="您确定完成了手机壳设计吗?"
       cancelLabel="继续编辑"
       confirmLabel="完成"
       loading={submitting}

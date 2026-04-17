@@ -19,11 +19,12 @@ export default function RootLayout() {
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack>
         <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="select-device-model" options={{ headerShown: false }} />
         <Stack.Screen name="select-effect" options={{ headerShown: false }} />
         <Stack.Screen name="select-material" options={{ headerShown: false }} />
         <Stack.Screen name="diy-editor" options={{ headerShown: false }} />
+        <Stack.Screen name="diy-image-crop" options={{ headerShown: false }} />
         <Stack.Screen name="missing-device-model" options={{ headerShown: false }} />
         <Stack.Screen name="missing-device-model-success" options={{ headerShown: false }} />
         <Stack.Screen name="service-agreement" options={{ title: '服务协议' }} />

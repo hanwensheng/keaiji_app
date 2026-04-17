@@ -195,20 +195,31 @@
 - 弹出 `提交确认`
 - 用户确认后才真正提交
 
-对应弹窗已抽成可复用的 `components/ui/confirm-dialog-modal.tsx`，并由
+对应确认弹层已抽成可复用的 `components/ui/confirm-action-sheet.tsx`，并由
 `components/diy-editor/diy-editor-submit-confirm-modal.tsx` 负责编辑器场景包装。
 
-### 4.6 图片导入恢复系统裁剪步骤
+### 4.6 图片导入升级为项目自定义裁剪步骤
 
 此前图片导入被直接接到了相册选择，丢掉了原本应该存在的裁剪过程。
+后续又确认：系统 `allowsEditing` 不能满足 App 侧“自由裁剪 + 固定比例预设”的要求，
+因此本轮正式改为项目自定义裁剪页。
 
-现已恢复为：
+现已调整为：
 
 - 打开系统图片选择器
-- 进入系统裁剪
-- 裁剪完成后再复制素材进入本地草稿目录
+- 跳转到 `/diy-image-crop`
+- 支持自由裁剪
+- 支持固定比例 `4:3 / 9:16 / 1:1`
+- 裁剪确认后再复制素材进入本地草稿目录
+- 返回 DIY 编辑器时自动刷新草稿，直接看到最新回填结果
 
-这样可以继续维持原型期对图片入口的预期。
+对应代码落点：
+
+- `app/diy-image-crop.tsx`
+- `components/screens/craft/diy-image-crop-screen.tsx`
+- `features/diy-editor/crop-utils.ts`
+- `features/diy-editor/repository.ts`
+- `features/diy-editor/use-diy-editor.ts`
 
 ---
 
@@ -309,11 +320,14 @@
 - `components/select/selection-page-shell.tsx`
 - `components/select/selection-option-page.tsx`
 - `components/select/select-options.ts`
-- `components/ui/confirm-dialog-modal.tsx`
+- `components/ui/confirm-action-sheet.tsx`
+- `hooks/use-design-scale.ts`
 
 ### 6.2 DIY 编辑器相关
 
+- `app/diy-image-crop.tsx`
 - `components/screens/craft/diy-editor-screen.tsx`
+- `components/screens/craft/diy-image-crop-screen.tsx`
 - `components/diy-editor/diy-editor-header.tsx`
 - `components/diy-editor/diy-editor-canvas.tsx`
 - `components/diy-editor/diy-editor-selection-overlay.tsx`
@@ -326,6 +340,7 @@
 - `components/ui/bottom-sheet-modal.tsx`
 - `components/ui/standard-bottom-sheet.tsx`
 - `features/diy-editor/constants.ts`
+- `features/diy-editor/crop-utils.ts`
 - `features/diy-editor/repository.ts`
 - `features/diy-editor/types.ts`
 - `features/diy-editor/use-diy-editor.ts`
@@ -340,6 +355,7 @@
 - `home` 已成为唯一真实首页
 - 首页顶部机型区、三点菜单、卡片区关系更清晰
 - 切换型号、删除设计、提交设计都已经补上确认弹窗
+- 全局半屏弹层底座已从自研 `Modal + Animated` 迁移为 `react-native-actions-sheet`
 - 顶部三点菜单已经改成更接近原型的大卡片浮层
 - 效果页 / 材质页的“预览切换”与“选项切换”职责已分开
 - DIY 编辑器已具备可用的画布基础编辑能力
@@ -347,19 +363,37 @@
 - 图层管理已改成列表行内操作
 - 壳体透明度已经和用户图层透明度解耦
 - 编辑器主要布局问题已从“明显错位”收敛到“可继续细调”
+- 删除最后一个设计时，首页已改为先清空残留路由参数，再稳定回到 `HomeEntryOverlay`
+- `HomeEntryOverlay` 的空态层补上轻量淡入淡出，最后一个设计删除后的回首页体验更平滑
+- 已完成针对 `320` 宽小屏、`375x667` 短屏的首轮适配修复，关键链路不再因固定高度顶出底部操作区
 
 ---
 
-## 8. 验证方式
+## 8. 追加修复（分辨率专项）
+
+在原有 UI 修复之外，后续又补了一轮分辨率专项修复，重点处理“固定高度 + 短屏溢出”：
+
+- `use-design-scale.ts` 最小缩放从 `0.92` 下调到 `0.85`，兼容 320 宽设备
+- 机型选择页移除强制 `minHeight`，不再硬撑内容高度
+- 效果页/材质页的预览区改成按剩余视口高度自适应
+- 手机工艺页三步骤内容区改为 `ScrollView` 承载
+- DIY 编辑器中部内容按可用高度等比压缩
+- 图片裁剪页舞台最低高度放宽，短屏下不再挤压底部区域
+
+---
+
+## 9. 验证方式
 
 本轮改动完成后，持续使用以下命令做静态校验：
 
 - `npm run lint`
 - `npx tsc --noEmit`
 
+本轮半屏弹层迁移后，同样通过以上两条命令完成了静态校验。
+
 ---
 
-## 9. 后续仍可继续微调的点
+## 10. 后续仍可继续微调的点
 
 虽然今天这轮已经把大问题收掉，但后续仍可继续打磨：
 
