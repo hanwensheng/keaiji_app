@@ -375,6 +375,7 @@ export function createEmptyDraft(params: {
     },
     assets: [],
     renderedPreviewUri: undefined,
+    pendingCutoutAssetId: undefined,
     summary: {
       hasEffectSelection: false,
       hasMaterialSelection: false,

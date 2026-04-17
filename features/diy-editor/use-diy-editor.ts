@@ -14,9 +14,13 @@ import {
 } from './constants';
 import {
   clearDraftDesign,
+  clearPendingCutoutAsset,
   loadDiyDraft,
+  removeDraftAsset,
   resolveDiyDraftSession,
+  addCutoutAssetToDraft,
   saveDiyDraft,
+  storePendingCutoutAsset,
   updateDraftProductSelection,
 } from './repository';
 import type {
@@ -192,6 +196,16 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   }, [draft]);
 
   const activeScene = draft?.scenes[draft.activeScene];
+  const cutoutLibraryAssets = useMemo(() => {
+    return draft?.assets.filter((item) => item.kind === 'cutout-result') ?? [];
+  }, [draft?.assets]);
+  const pendingCutoutAsset = useMemo(() => {
+    if (!draft?.pendingCutoutAssetId) {
+      return undefined;
+    }
+
+    return draft.assets.find((item) => item.id === draft.pendingCutoutAssetId);
+  }, [draft?.assets, draft?.pendingCutoutAssetId]);
   const selectedElement = useMemo(() => {
     if (!draft || !uiState.selectedElementId) {
       return undefined;
@@ -378,43 +392,158 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   }, [router]);
 
   /**
-   * 基于当前选中的图片元素生成前景抠图占位。
-   * 当前先复用同一张图片，后续可无缝替换为真实抠图服务。
+   * 发起“相册选择 -> 裁剪页”的抠图链路。
+   * 当前会在裁剪完成后模拟 AI 抠图服务回写结果，并先挂起到待确认区。
    */
-  const createCutoutFromSelection = useCallback(() => {
+  const addCutoutFromPicker = useCallback(async () => {
     const currentDraft = draftRef.current;
 
-    if (!currentDraft || !selectedElement || (selectedElement.type !== 'image' && selectedElement.type !== 'cutout')) {
-      setErrorMessage('请先选中一张图片，再执行抠图。');
+    if (!currentDraft) {
       return;
     }
 
-    let insertedElementId = '';
-    applyDraftMutation((draftValue) => {
-      const foregroundScene = draftValue.scenes.foreground;
-      const clonedElement = createImageLikeElement({
-        type: 'cutout',
-        scene: 'foreground',
-        name: `${selectedElement.name}-抠图`,
-        assetId: selectedElement.assetId,
-        width: selectedElement.transform.width,
-        height: selectedElement.transform.height,
-        zIndex: getNextZIndex(foregroundScene),
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permission.granted) {
+        setErrorMessage('请先允许访问系统相册，再选择需要抠图的照片。');
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        allowsMultipleSelection: false,
+        quality: 1,
       });
 
-      clonedElement.transform.x = clamp(selectedElement.transform.x, 0, DIY_CANVAS_WIDTH - clonedElement.transform.width);
-      clonedElement.transform.y = clamp(selectedElement.transform.y, 0, DIY_CANVAS_HEIGHT - clonedElement.transform.height);
-      insertedElementId = clonedElement.id;
-      foregroundScene.elements.push(clonedElement);
-      draftValue.activeScene = 'foreground';
-    });
+      if (result.canceled || !result.assets?.length) {
+        return;
+      }
 
-    setUiState((current) => ({
-      ...current,
-      activeTool: null,
-      selectedElementId: insertedElementId,
-    }));
-  }, [applyDraftMutation, selectedElement]);
+      const pickedAsset = result.assets[0];
+      setUiState((current) => ({
+        ...current,
+        activeTool: null,
+        selectedElementId: undefined,
+      }));
+
+      router.push({
+        pathname: '/diy-image-crop',
+        params: {
+          draftId: currentDraft.draftId,
+          model: currentDraft.product.modelName,
+          brand: currentDraft.product.brandName,
+          scene: 'foreground',
+          mode: 'cutout',
+          imageUri: pickedAsset.uri,
+          imageWidth: String(pickedAsset.width ?? 0),
+          imageHeight: String(pickedAsset.height ?? 0),
+          fileName: pickedAsset.fileName ?? '抠图照片',
+          mimeType: pickedAsset.mimeType ?? undefined,
+        },
+      });
+    } catch {
+      setErrorMessage('读取相册失败，请检查权限或稍后再试。');
+    }
+  }, [router]);
+
+  /**
+   * 将图库中的抠图结果真正添加到前景图层。
+   */
+  const addCutoutToCanvas = useCallback(
+    async (assetId: string) => {
+      const currentDraft = draftRef.current;
+
+      if (!currentDraft) {
+        return null;
+      }
+
+      const savedResult = await addCutoutAssetToDraft({
+        draftId: currentDraft.draftId,
+        assetId,
+      });
+
+      if (!savedResult) {
+        setErrorMessage('添加抠图失败，请稍后重试。');
+        return null;
+      }
+
+      commitDraftState(savedResult.draft);
+      setUiState((current) => ({
+        ...current,
+        activeTool: null,
+        selectedElementId: savedResult.elementId,
+      }));
+
+      return savedResult;
+    },
+    [commitDraftState]
+  );
+
+  /**
+   * 关闭抠图完成确认态，但保留结果在图库中，方便后续继续复用。
+   */
+  const dismissPendingCutout = useCallback(async () => {
+    const currentDraft = draftRef.current;
+
+    if (!currentDraft) {
+      return null;
+    }
+
+    const savedDraft = await clearPendingCutoutAsset(currentDraft.draftId);
+
+    if (savedDraft) {
+      commitDraftState(savedDraft);
+    }
+
+    return savedDraft;
+  }, [commitDraftState]);
+
+  /**
+   * 删除抠图库中的单个结果素材，并同步移除画布上的关联元素。
+   */
+  const removeCutoutAsset = useCallback(
+    async (assetId: string) => {
+      const currentDraft = draftRef.current;
+
+      if (!currentDraft) {
+        return null;
+      }
+
+      const savedDraft = await removeDraftAsset({
+        draftId: currentDraft.draftId,
+        assetId,
+      });
+
+      if (!savedDraft) {
+        setErrorMessage('删除抠图失败，请稍后重试。');
+        return null;
+      }
+
+      commitDraftState(savedDraft);
+      setUiState((current) => {
+        if (!current.selectedElementId) {
+          return current;
+        }
+
+        const stillExists = [
+          ...savedDraft.scenes.background.elements,
+          ...savedDraft.scenes.foreground.elements,
+        ].some((item) => item.id === current.selectedElementId);
+
+        return stillExists
+          ? current
+          : {
+              ...current,
+              selectedElementId: undefined,
+            };
+      });
+
+      return savedDraft;
+    },
+    [commitDraftState]
+  );
 
   /**
    * 新增文字元素。
@@ -1020,6 +1149,8 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     selectedElement,
     selectedElementSceneKey,
     activeScene,
+    cutoutLibraryAssets,
+    pendingCutoutAsset,
     orderedActiveElements,
     orderedLayerElements,
     stickerPresets: DIY_STICKER_PRESETS,
@@ -1031,7 +1162,10 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     selectElement,
     updateSceneOpacity,
     addImageFromPicker,
-    createCutoutFromSelection,
+    addCutoutFromPicker,
+    addCutoutToCanvas,
+    dismissPendingCutout,
+    removeCutoutAsset,
     addTextElement,
     updateSelectedTextContent,
     updateSelectedTextStyle,

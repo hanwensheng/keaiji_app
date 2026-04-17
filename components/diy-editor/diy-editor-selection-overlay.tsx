@@ -1,26 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { PanResponder, Pressable, View, type GestureResponderEvent } from 'react-native';
+import { useEffect, useMemo, useRef } from 'react';
+import { View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import type { DiyElement } from '@/features/diy-editor/types';
-
-function resolveTwoTouchesMetrics(event: GestureResponderEvent) {
-  const touches = event.nativeEvent.touches;
-
-  if (!touches || touches.length < 2) {
-    return null;
-  }
-
-  const [firstTouch, secondTouch] = touches;
-  const deltaX = secondTouch.pageX - firstTouch.pageX;
-  const deltaY = secondTouch.pageY - firstTouch.pageY;
-
-  return {
-    distance: Math.sqrt(deltaX * deltaX + deltaY * deltaY),
-    angle: (Math.atan2(deltaY, deltaX) * 180) / Math.PI,
-    centerX: (firstTouch.pageX + secondTouch.pageX) / 2,
-    centerY: (firstTouch.pageY + secondTouch.pageY) / 2,
-  };
-}
 
 type DiyEditorSelectionOverlayProps = {
   /** 当前选中的元素。 */
@@ -41,9 +23,26 @@ type DiyEditorSelectionOverlayProps = {
   onDoubleTap?: () => void;
 };
 
+type MultiTouchSnapshot = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+};
+
+type MultiTouchSession = {
+  activeCount: number;
+  snapshot: MultiTouchSnapshot | null;
+  scaleRatio: number;
+  translateX: number;
+  translateY: number;
+  rotationDelta: number;
+};
+
 /**
  * 选中元素时的控制边框与操作手柄。
- * 当前提供拖拽、右下角缩放、顶部旋转三种操作。
+ * 使用 Gesture Handler 统一承接拖拽、双击、双指缩放/平移/旋转，以及控制手柄操作。
  */
 export function DiyEditorSelectionOverlay({
   element,
@@ -56,29 +55,25 @@ export function DiyEditorSelectionOverlay({
   onDoubleTap,
 }: DiyEditorSelectionOverlayProps) {
   const currentTransformRef = useRef(element.transform);
-  const startTransformRef = useRef(element.transform);
   const callbacksRef = useRef({
     disabled,
     gestureScale,
     onBeginGesture,
     onUpdateTransform,
     onFinishGesture,
+    onDoubleTap,
   });
-  const dragActiveRef = useRef(false);
-  const resizeActiveRef = useRef(false);
-  const rotateActiveRef = useRef(false);
-  const lastTapRef = useRef<{ timestamp: number } | null>(null);
-  const pinchSnapshotRef = useRef<{
-    elementCenterX: number;
-    elementCenterY: number;
-    width: number;
-    height: number;
-    rotation: number;
-    distance: number;
-    angle: number;
-    touchCenterX: number;
-    touchCenterY: number;
-  } | null>(null);
+  const dragSnapshotRef = useRef(element.transform);
+  const resizeSnapshotRef = useRef(element.transform);
+  const rotateSnapshotRef = useRef(element.transform);
+  const multiTouchSessionRef = useRef<MultiTouchSession>({
+    activeCount: 0,
+    snapshot: null,
+    scaleRatio: 1,
+    translateX: 0,
+    translateY: 0,
+    rotationDelta: 0,
+  });
 
   useEffect(() => {
     currentTransformRef.current = element.transform;
@@ -91,200 +86,224 @@ export function DiyEditorSelectionOverlay({
       onBeginGesture,
       onUpdateTransform,
       onFinishGesture,
+      onDoubleTap,
     };
-  }, [disabled, gestureScale, onBeginGesture, onFinishGesture, onUpdateTransform]);
+  }, [disabled, gestureScale, onBeginGesture, onFinishGesture, onUpdateTransform, onDoubleTap]);
 
-  const handleTap = useCallback(() => {
-    if (!onDoubleTap) {
+  /**
+   * 以当前元素变换作为多指手势快照起点。
+   */
+  const beginMultiTouchSession = () => {
+    const session = multiTouchSessionRef.current;
+
+    if (session.activeCount === 0) {
+      session.snapshot = { ...currentTransformRef.current };
+      session.scaleRatio = 1;
+      session.translateX = 0;
+      session.translateY = 0;
+      session.rotationDelta = 0;
+      callbacksRef.current.onBeginGesture();
+    }
+
+    session.activeCount += 1;
+  };
+
+  /**
+   * 根据多指手势累计状态统一计算元素变换，避免平移/缩放/旋转相互覆盖。
+   */
+  const applyMultiTouchTransform = () => {
+    const session = multiTouchSessionRef.current;
+    const snapshot = session.snapshot;
+
+    if (!snapshot) {
       return;
     }
 
-    const now = Date.now();
-    const lastTap = lastTapRef.current;
+    const scaleValue = Math.max(callbacksRef.current.gestureScale, 0.0001);
+    const nextWidth = snapshot.width * session.scaleRatio;
+    const nextHeight = snapshot.height * session.scaleRatio;
+    const nextCenterX =
+      snapshot.x + snapshot.width / 2 + session.translateX / scaleValue;
+    const nextCenterY =
+      snapshot.y + snapshot.height / 2 + session.translateY / scaleValue;
 
-    if (lastTap && now - lastTap.timestamp <= 280) {
-      lastTapRef.current = null;
-      onDoubleTap();
-      return;
+    callbacksRef.current.onUpdateTransform({
+      width: nextWidth,
+      height: nextHeight,
+      x: nextCenterX - nextWidth / 2,
+      y: nextCenterY - nextHeight / 2,
+      rotation: snapshot.rotation + session.rotationDelta,
+    });
+  };
+
+  /**
+   * 结束多指手势会话，最后一个子手势结束时再落一次 onFinishGesture。
+   */
+  const finishMultiTouchSession = () => {
+    const session = multiTouchSessionRef.current;
+
+    if (session.activeCount > 0) {
+      session.activeCount -= 1;
     }
 
-    lastTapRef.current = { timestamp: now };
-  }, [onDoubleTap]);
+    if (session.activeCount === 0 && session.snapshot) {
+      session.snapshot = null;
+      session.scaleRatio = 1;
+      session.translateX = 0;
+      session.translateY = 0;
+      session.rotationDelta = 0;
+      callbacksRef.current.onFinishGesture();
+    }
+  };
 
-  const multiTouchResponder = useMemo(
+  const multiTouchPanGesture = useMemo(
     () =>
-      PanResponder.create({
-        onStartShouldSetPanResponderCapture: (event) =>
-          !callbacksRef.current.disabled && (event.nativeEvent.touches?.length ?? 0) >= 2,
-        onMoveShouldSetPanResponderCapture: (event) =>
-          !callbacksRef.current.disabled && (event.nativeEvent.touches?.length ?? 0) >= 2,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: (event) => {
-          const metrics = resolveTwoTouchesMetrics(event);
-
-          if (!metrics) {
-            return;
-          }
-
-          const currentTransform = currentTransformRef.current;
-          pinchSnapshotRef.current = {
-            elementCenterX: currentTransform.x + currentTransform.width / 2,
-            elementCenterY: currentTransform.y + currentTransform.height / 2,
-            width: currentTransform.width,
-            height: currentTransform.height,
-            rotation: currentTransform.rotation,
-            distance: metrics.distance,
-            angle: metrics.angle,
-            touchCenterX: metrics.centerX,
-            touchCenterY: metrics.centerY,
-          };
-          callbacksRef.current.onBeginGesture();
-        },
-        onPanResponderMove: (event) => {
-          const metrics = resolveTwoTouchesMetrics(event);
-          const snapshot = pinchSnapshotRef.current;
-
-          if (!metrics || !snapshot) {
-            return;
-          }
-
-          const scaleRatio = metrics.distance / Math.max(snapshot.distance, 1);
-          const nextWidth = snapshot.width * scaleRatio;
-          const nextHeight = snapshot.height * scaleRatio;
-          const nextRotation = snapshot.rotation + (metrics.angle - snapshot.angle);
-          const scaleValue = Math.max(callbacksRef.current.gestureScale, 0.0001);
-          const nextCenterX =
-            snapshot.elementCenterX + (metrics.centerX - snapshot.touchCenterX) / scaleValue;
-          const nextCenterY =
-            snapshot.elementCenterY + (metrics.centerY - snapshot.touchCenterY) / scaleValue;
-
-          callbacksRef.current.onUpdateTransform({
-            width: nextWidth,
-            height: nextHeight,
-            x: nextCenterX - nextWidth / 2,
-            y: nextCenterY - nextHeight / 2,
-            rotation: nextRotation,
-          });
-        },
-        onPanResponderRelease: () => {
-          if (pinchSnapshotRef.current) {
-            callbacksRef.current.onFinishGesture();
-          }
-          pinchSnapshotRef.current = null;
-        },
-        onPanResponderTerminate: () => {
-          if (pinchSnapshotRef.current) {
-            callbacksRef.current.onFinishGesture();
-          }
-          pinchSnapshotRef.current = null;
-        },
-      }),
-    []
+      Gesture.Pan()
+        .enabled(!disabled)
+        .minPointers(2)
+        .maxPointers(2)
+        .runOnJS(true)
+        .onStart(() => {
+          beginMultiTouchSession();
+        })
+        .onUpdate((event) => {
+          const session = multiTouchSessionRef.current;
+          session.translateX = event.translationX;
+          session.translateY = event.translationY;
+          applyMultiTouchTransform();
+        })
+        .onFinalize(() => {
+          finishMultiTouchSession();
+        }),
+    [disabled]
   );
 
-  const dragResponder = useMemo(
+  const pinchGesture = useMemo(
     () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
-        onMoveShouldSetPanResponder: () => false,
-        onMoveShouldSetPanResponderCapture: (_, gestureState) =>
-          !callbacksRef.current.disabled &&
-          (Math.abs(gestureState.dx) > 2 || Math.abs(gestureState.dy) > 2),
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: () => {
-          startTransformRef.current = currentTransformRef.current;
-          dragActiveRef.current = true;
-          lastTapRef.current = null;
-          callbacksRef.current.onBeginGesture();
-        },
-        onPanResponderMove: (_, gestureState) => {
-          const scaleValue = Math.max(callbacksRef.current.gestureScale, 0.0001);
-          callbacksRef.current.onUpdateTransform({
-            x: startTransformRef.current.x + gestureState.dx / scaleValue,
-            y: startTransformRef.current.y + gestureState.dy / scaleValue,
-          });
-        },
-        onPanResponderRelease: (_, gestureState) => {
-          if (dragActiveRef.current) {
-            callbacksRef.current.onFinishGesture();
-          }
-          dragActiveRef.current = false;
-        },
-        onPanResponderTerminate: () => {
-          if (dragActiveRef.current) {
-            callbacksRef.current.onFinishGesture();
-          }
-          lastTapRef.current = null;
-          dragActiveRef.current = false;
-        },
-      }),
-    []
+      Gesture.Pinch()
+        .enabled(!disabled)
+        .runOnJS(true)
+        .onStart(() => {
+          beginMultiTouchSession();
+        })
+        .onUpdate((event) => {
+          multiTouchSessionRef.current.scaleRatio = event.scale;
+          applyMultiTouchTransform();
+        })
+        .onFinalize(() => {
+          finishMultiTouchSession();
+        }),
+    [disabled]
   );
 
-  const resizeResponder = useMemo(
+  const rotationGesture = useMemo(
     () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => !callbacksRef.current.disabled,
-        onMoveShouldSetPanResponder: () => !callbacksRef.current.disabled,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: () => {
-          startTransformRef.current = currentTransformRef.current;
-          resizeActiveRef.current = true;
-          callbacksRef.current.onBeginGesture();
-        },
-        onPanResponderMove: (_, gestureState) => {
-          const scaleValue = Math.max(callbacksRef.current.gestureScale, 0.0001);
-          callbacksRef.current.onUpdateTransform({
-            width: startTransformRef.current.width + gestureState.dx / scaleValue,
-            height: startTransformRef.current.height + gestureState.dy / scaleValue,
-          });
-        },
-        onPanResponderRelease: () => {
-          if (resizeActiveRef.current) {
-            callbacksRef.current.onFinishGesture();
-          }
-          resizeActiveRef.current = false;
-        },
-        onPanResponderTerminate: () => {
-          if (resizeActiveRef.current) {
-            callbacksRef.current.onFinishGesture();
-          }
-          resizeActiveRef.current = false;
-        },
-      }),
-    []
+      Gesture.Rotation()
+        .enabled(!disabled)
+        .runOnJS(true)
+        .onStart(() => {
+          beginMultiTouchSession();
+        })
+        .onUpdate((event) => {
+          multiTouchSessionRef.current.rotationDelta = (event.rotation * 180) / Math.PI;
+          applyMultiTouchTransform();
+        })
+        .onFinalize(() => {
+          finishMultiTouchSession();
+        }),
+    [disabled]
   );
 
-  const rotateResponder = useMemo(
+  const dragGesture = useMemo(
     () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => !callbacksRef.current.disabled,
-        onMoveShouldSetPanResponder: () => !callbacksRef.current.disabled,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: () => {
-          startTransformRef.current = currentTransformRef.current;
-          rotateActiveRef.current = true;
+      Gesture.Pan()
+        .enabled(!disabled)
+        .maxPointers(1)
+        .minDistance(2)
+        .runOnJS(true)
+        .onStart(() => {
+          dragSnapshotRef.current = currentTransformRef.current;
           callbacksRef.current.onBeginGesture();
-        },
-        onPanResponderMove: (_, gestureState) => {
+        })
+        .onUpdate((event) => {
+          const scaleValue = Math.max(callbacksRef.current.gestureScale, 0.0001);
           callbacksRef.current.onUpdateTransform({
-            rotation: startTransformRef.current.rotation + gestureState.dx * 0.8,
+            x: dragSnapshotRef.current.x + event.translationX / scaleValue,
+            y: dragSnapshotRef.current.y + event.translationY / scaleValue,
           });
-        },
-        onPanResponderRelease: () => {
-          if (rotateActiveRef.current) {
-            callbacksRef.current.onFinishGesture();
+        })
+        .onFinalize(() => {
+          callbacksRef.current.onFinishGesture();
+        }),
+    [disabled]
+  );
+
+  const doubleTapGesture = useMemo(
+    () =>
+      Gesture.Tap()
+        .enabled(Boolean(onDoubleTap) && !disabled)
+        .numberOfTaps(2)
+        .maxDistance(8)
+        .runOnJS(true)
+        .onEnd((_event, success) => {
+          if (success) {
+            callbacksRef.current.onDoubleTap?.();
           }
-          rotateActiveRef.current = false;
-        },
-        onPanResponderTerminate: () => {
-          if (rotateActiveRef.current) {
-            callbacksRef.current.onFinishGesture();
-          }
-          rotateActiveRef.current = false;
-        },
-      }),
-    []
+        }),
+    [disabled, onDoubleTap]
+  );
+
+  const rootGesture = useMemo(
+    () =>
+      Gesture.Simultaneous(
+        Gesture.Exclusive(doubleTapGesture, dragGesture),
+        Gesture.Simultaneous(multiTouchPanGesture, pinchGesture, rotationGesture)
+      ),
+    [doubleTapGesture, dragGesture, multiTouchPanGesture, pinchGesture, rotationGesture]
+  );
+
+  const resizeGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(!disabled)
+        .minDistance(0)
+        .runOnJS(true)
+        .onStart(() => {
+          resizeSnapshotRef.current = currentTransformRef.current;
+          callbacksRef.current.onBeginGesture();
+        })
+        .onUpdate((event) => {
+          const scaleValue = Math.max(callbacksRef.current.gestureScale, 0.0001);
+          callbacksRef.current.onUpdateTransform({
+            width: resizeSnapshotRef.current.width + event.translationX / scaleValue,
+            height: resizeSnapshotRef.current.height + event.translationY / scaleValue,
+          });
+        })
+        .onFinalize(() => {
+          callbacksRef.current.onFinishGesture();
+        }),
+    [disabled]
+  );
+
+  const rotateHandleGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(!disabled)
+        .minDistance(0)
+        .runOnJS(true)
+        .onStart(() => {
+          rotateSnapshotRef.current = currentTransformRef.current;
+          callbacksRef.current.onBeginGesture();
+        })
+        .onUpdate((event) => {
+          callbacksRef.current.onUpdateTransform({
+            rotation: rotateSnapshotRef.current.rotation + event.translationX * 0.8,
+          });
+        })
+        .onFinalize(() => {
+          callbacksRef.current.onFinishGesture();
+        }),
+    [disabled]
   );
 
   const handleSize = 22;
@@ -299,117 +318,110 @@ export function DiyEditorSelectionOverlay({
   };
 
   return (
-    <View
-      {...multiTouchResponder.panHandlers}
-      style={{
-        position: 'absolute',
-        left: element.transform.x * renderScale,
-        top: element.transform.y * renderScale,
-        width: element.transform.width * renderScale,
-        height: element.transform.height * renderScale,
-        transform: [{ rotate: `${element.transform.rotation}deg` }],
-      }}>
+    <GestureDetector gesture={rootGesture}>
       <View
-        {...dragResponder.panHandlers}
-        style={{
-          flex: 1,
-          backgroundColor: 'transparent',
-          borderWidth: 1.5,
-          borderColor: '#1B77F2',
-          borderStyle: 'dashed',
-          borderRadius: 10,
-        }}>
-        <Pressable
-          disabled={!onDoubleTap}
-          onPress={handleTap}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            backgroundColor: 'transparent',
-          }}
-        />
-      </View>
-
-      <View
-        pointerEvents="none"
         style={{
           position: 'absolute',
-          left: '50%',
-          marginLeft: -0.75,
-          top: -10,
-          width: 1.5,
-          height: 10,
-          backgroundColor: '#1B77F2',
-        }}
-      />
-
-      <View
-        pointerEvents="none"
-        style={[
-          knobStyle,
-          {
-            left: -handleSize / 2,
-            top: -handleSize / 2,
-            width: 12,
-            height: 12,
-            borderRadius: 6,
+          left: element.transform.x * renderScale,
+          top: element.transform.y * renderScale,
+          width: element.transform.width * renderScale,
+          height: element.transform.height * renderScale,
+          transform: [{ rotate: `${element.transform.rotation}deg` }],
+        }}>
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'transparent',
+            borderWidth: 1.5,
             borderColor: '#1B77F2',
-          },
-        ]}
-      />
+            borderStyle: 'dashed',
+            borderRadius: 10,
+          }}
+        />
 
-      <View
-        pointerEvents="none"
-        style={[
-          knobStyle,
-          {
-            right: -handleSize / 2,
-            top: -handleSize / 2,
-            width: 12,
-            height: 12,
-            borderRadius: 6,
-            borderColor: '#1B77F2',
-          },
-        ]}
-      />
-
-      <View
-        {...rotateResponder.panHandlers}
-        style={[
-          knobStyle,
-          {
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
             left: '50%',
-            marginLeft: -handleSize / 2,
-            top: -handleSize - 10,
-          },
-        ]}
-      />
+            marginLeft: -0.75,
+            top: -10,
+            width: 1.5,
+            height: 10,
+            backgroundColor: '#1B77F2',
+          }}
+        />
 
-      <View
-        pointerEvents="none"
-        style={[
-          knobStyle,
-          {
-            left: -handleSize / 2,
-            bottom: -handleSize / 2,
-            width: 12,
-            height: 12,
-            borderRadius: 6,
-            borderColor: '#1B77F2',
-          },
-        ]}
-      />
+        <View
+          pointerEvents="none"
+          style={[
+            knobStyle,
+            {
+              left: -handleSize / 2,
+              top: -handleSize / 2,
+              width: 12,
+              height: 12,
+              borderRadius: 6,
+              borderColor: '#1B77F2',
+            },
+          ]}
+        />
 
-      <View
-        {...resizeResponder.panHandlers}
-        style={[
-          knobStyle,
-          {
-            right: -handleSize / 2,
-            bottom: -handleSize / 2,
-          },
-        ]}
-      />
-    </View>
+        <View
+          pointerEvents="none"
+          style={[
+            knobStyle,
+            {
+              right: -handleSize / 2,
+              top: -handleSize / 2,
+              width: 12,
+              height: 12,
+              borderRadius: 6,
+              borderColor: '#1B77F2',
+            },
+          ]}
+        />
+
+        <GestureDetector gesture={rotateHandleGesture}>
+          <View
+            style={[
+              knobStyle,
+              {
+                left: '50%',
+                marginLeft: -handleSize / 2,
+                top: -handleSize - 10,
+              },
+            ]}
+          />
+        </GestureDetector>
+
+        <View
+          pointerEvents="none"
+          style={[
+            knobStyle,
+            {
+              left: -handleSize / 2,
+              bottom: -handleSize / 2,
+              width: 12,
+              height: 12,
+              borderRadius: 6,
+              borderColor: '#1B77F2',
+            },
+          ]}
+        />
+
+        <GestureDetector gesture={resizeGesture}>
+          <View
+            style={[
+              knobStyle,
+              {
+                right: -handleSize / 2,
+                bottom: -handleSize / 2,
+              },
+            ]}
+          />
+        </GestureDetector>
+      </View>
+    </GestureDetector>
   );
 }

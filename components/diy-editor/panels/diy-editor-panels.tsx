@@ -1,7 +1,9 @@
 import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import type { ImageSourcePropType } from 'react-native';
+import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { DiyElement, DiyStickerPreset } from '@/features/diy-editor/types';
+import type { DiyDraftAsset, DiyElement, DiyStickerPreset } from '@/features/diy-editor/types';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
@@ -13,6 +15,8 @@ import {
   DiyRemoveCircleIcon,
   DiySendToBackIcon,
 } from '../diy-editor-icons';
+
+const CUTOUT_GUIDE_PRESET_IMAGE = require('@/assets/images/cutout-guide-preset.png');
 
 type CommonPanelProps = {
   /** 是否显示弹层。 */
@@ -27,10 +31,22 @@ type ImagePanelProps = CommonPanelProps & {
 };
 
 type CutoutPanelProps = CommonPanelProps & {
-  /** 是否允许抠图。 */
-  canCreateCutout: boolean;
-  /** 执行抠图时触发。 */
-  onCreateCutout: () => void;
+  /** 当前面板模式。 */
+  mode?: 'library' | 'guide';
+  /** 抠图库结果列表。 */
+  libraryAssets: DiyDraftAsset[];
+  /** 资产 ID 到本地 URI 的映射。 */
+  assetUriMap: Record<string, string>;
+  /** 点击上传按钮时触发。 */
+  onPressAdd: () => void;
+  /** 在说明态点击“我知道了”时触发。 */
+  onAcknowledgeGuide?: () => void;
+  /** 点击图库项时触发。 */
+  onSelectCutout: (assetId: string) => void;
+  /** 删除图库项时触发。 */
+  onDeleteCutout?: (assetId: string) => void;
+  /** 底部弹层完全关闭后触发。 */
+  onAfterClose?: () => void;
 };
 
 type TextPanelProps = CommonPanelProps & {
@@ -69,6 +85,81 @@ type LayersPanelProps = CommonPanelProps & {
 };
 
 /**
+ * 抠图预览棋盘背景。
+ */
+function CutoutCheckerboard({ size }: { size: number }) {
+  const cell = size / 6;
+
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+      }}>
+      {Array.from({ length: 36 }).map((_, index) => {
+        const row = Math.floor(index / 6);
+        const column = index % 6;
+        const isDark = (row + column) % 2 === 0;
+
+        return (
+          <View
+            key={index}
+            style={{
+              width: cell,
+              height: cell,
+              backgroundColor: isDark ? '#F1F1F1' : '#FFFFFF',
+            }}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * 抠图结果统一预览盒子。
+ */
+function CutoutPreviewCard({
+  imageUri,
+  imageSource,
+  size,
+  borderRadius,
+}: {
+  imageUri?: string;
+  imageSource?: ImageSourcePropType;
+  size: number;
+  borderRadius: number;
+}) {
+  const source = imageSource ?? (imageUri ? { uri: imageUri } : undefined);
+
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius,
+        overflow: 'hidden',
+        backgroundColor: '#FFFFFF',
+      }}>
+      <CutoutCheckerboard size={size} />
+      {source ? (
+        <Image
+          source={source}
+          resizeMode="contain"
+          style={{
+            width: '100%',
+            height: '100%',
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/**
  * 图片工具面板。
  */
 export function DiyImagePanel({ visible, onClose, onSelectFromAlbum }: ImagePanelProps) {
@@ -104,38 +195,421 @@ export function DiyImagePanel({ visible, onClose, onSelectFromAlbum }: ImagePane
 export function DiyCutoutPanel({
   visible,
   onClose,
-  canCreateCutout,
-  onCreateCutout,
+  mode = 'library',
+  libraryAssets,
+  assetUriMap,
+  onPressAdd,
+  onAcknowledgeGuide,
+  onSelectCutout,
+  onDeleteCutout,
+  onAfterClose,
 }: CutoutPanelProps) {
   const { scaleSize } = useDesignScale();
+  const previewItems = libraryAssets.slice(0, 8);
+  const isGuideMode = mode === 'guide';
+  const [deleteMode, setDeleteMode] = useState(false);
+
+  useEffect(() => {
+    if (!visible || isGuideMode || libraryAssets.length === 0) {
+      setDeleteMode(false);
+    }
+  }, [isGuideMode, libraryAssets.length, visible]);
 
   return (
     <StandardBottomSheet
       visible={visible}
       onClose={onClose}
-      title="抠图"
-      description="当前版本先提供前景层占位能力，会基于选中图片生成一个可单独拖拽的前景图层。">
-      <Pressable
-        disabled={!canCreateCutout}
-        onPress={onCreateCutout}
+      onAfterClose={onAfterClose}
+      title={isGuideMode ? '抠图说明' : '抠图图库'}
+      description={
+        isGuideMode ? 'AI 智能识别头像、人体，一键自动为您抠图。' : '上传一张照片，我们将模拟 AI 自动为您抠图。'
+      }
+      minHeight={isGuideMode ? scaleSize(318) : undefined}
+      contentAlign={isGuideMode ? 'center' : 'left'}>
+      {isGuideMode ? (
+        <View style={{ width: '100%', alignItems: 'center' }}>
+          <CutoutPreviewCard
+            imageSource={CUTOUT_GUIDE_PRESET_IMAGE}
+            size={scaleSize(120)}
+            borderRadius={scaleSize(18)}
+          />
+          <Text
+            style={{
+              marginTop: scaleSize(14),
+              color: '#222222',
+              fontSize: scaleSize(16),
+              lineHeight: scaleSize(22),
+              fontWeight: '600',
+              textAlign: 'center',
+            }}>
+            AI 智能识别头像、人体
+          </Text>
+          <Text
+            style={{
+              marginTop: scaleSize(4),
+              color: '#222222',
+              fontSize: scaleSize(16),
+              lineHeight: scaleSize(22),
+              textAlign: 'center',
+            }}>
+            一键自动为您抠图
+          </Text>
+          <Pressable
+            onPress={onAcknowledgeGuide}
+            style={{
+              marginTop: scaleSize(18),
+              width: scaleSize(146),
+              height: scaleSize(40),
+              borderRadius: scaleSize(20),
+              backgroundColor: '#222222',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Text
+              style={{
+                color: '#FFFFFF',
+                fontSize: scaleSize(14),
+                lineHeight: scaleSize(16),
+                fontWeight: '600',
+              }}>
+              我知道了
+            </Text>
+          </Pressable>
+        </View>
+      ) : (
+        <View style={{ width: '100%' }}>
+          {libraryAssets.length > 0 ? (
+            <Pressable
+              onPress={() => setDeleteMode((current) => !current)}
+              style={{
+                alignSelf: 'flex-start',
+                marginBottom: scaleSize(12),
+                paddingHorizontal: scaleSize(10),
+                height: scaleSize(28),
+                borderRadius: scaleSize(14),
+                backgroundColor: deleteMode ? '#222222' : '#F4F4F4',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text
+                style={{
+                  color: deleteMode ? '#FFFFFF' : '#222222',
+                  fontSize: scaleSize(12),
+                  lineHeight: scaleSize(12),
+                  fontWeight: '500',
+                }}>
+                {deleteMode ? '完成' : '删除'}
+              </Text>
+            </Pressable>
+          ) : null}
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: scaleSize(12),
+            }}>
+            <Pressable
+              onPress={onPressAdd}
+              style={{
+                width: scaleSize(60),
+                height: scaleSize(60),
+                borderRadius: scaleSize(14),
+                backgroundColor: '#F7F7F7',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text
+                style={{
+                  color: '#222222',
+                  fontSize: scaleSize(28),
+                  lineHeight: scaleSize(28),
+                  fontWeight: '300',
+                }}>
+                +
+              </Text>
+            </Pressable>
+
+            {previewItems.map((asset) => (
+              <Pressable
+                key={asset.id}
+                onPress={() => {
+                  if (deleteMode) {
+                    return;
+                  }
+
+                  onSelectCutout(asset.id);
+                }}
+                onLongPress={() => {
+                  setDeleteMode(true);
+                }}
+                style={{
+                  width: scaleSize(60),
+                  height: scaleSize(60),
+                  borderRadius: scaleSize(14),
+                  overflow: 'hidden',
+                  backgroundColor: '#FFFFFF',
+                }}>
+                <CutoutPreviewCard
+                  imageUri={assetUriMap[asset.id]}
+                  size={scaleSize(60)}
+                  borderRadius={scaleSize(14)}
+                />
+                {deleteMode ? (
+                  <Pressable
+                    hitSlop={8}
+                    onPress={() => {
+                      onDeleteCutout?.(asset.id);
+                    }}
+                    style={{
+                      position: 'absolute',
+                      right: scaleSize(4),
+                      top: scaleSize(4),
+                      width: scaleSize(18),
+                      height: scaleSize(18),
+                      borderRadius: scaleSize(9),
+                      backgroundColor: 'rgba(34,34,34,0.92)',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <Text
+                      style={{
+                        color: '#FFFFFF',
+                        fontSize: scaleSize(12),
+                        lineHeight: scaleSize(12),
+                        fontWeight: '700',
+                      }}>
+                      ×
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </Pressable>
+            ))}
+          </View>
+
+          <Text
+            style={{
+              marginTop: scaleSize(16),
+              color: '#B4B4B4',
+              fontSize: scaleSize(11),
+              lineHeight: scaleSize(16),
+              textAlign: 'center',
+            }}>
+            上传一张照片，我们将模拟 AI 自动为您抠图
+          </Text>
+        </View>
+      )}
+    </StandardBottomSheet>
+  );
+}
+
+/**
+ * 抠图功能说明弹层。
+ */
+export function DiyCutoutGuideSheet({
+  visible,
+  onClose,
+  onAfterClose,
+  onAcknowledge,
+}: CommonPanelProps & {
+  /** 半屏层完全关闭后触发。 */
+  onAfterClose?: () => void;
+  /** 阅读说明后继续抠图。 */
+  onAcknowledge: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <BottomSheetModal
+      visible={visible}
+      onClose={onClose}
+      onAfterClose={onAfterClose}
+      closeOnOverlayPress
+      sheetStyle={{
+        minHeight: scaleSize(318) + Math.max(insets.bottom, scaleSize(8)),
+      }}>
+      <View
         style={{
-          height: scaleSize(52),
-          borderRadius: scaleSize(16),
-          backgroundColor: canCreateCutout ? '#222222' : '#D8D8D8',
-          alignItems: 'center',
-          justifyContent: 'center',
           width: '100%',
+          paddingTop: scaleSize(14),
+          paddingHorizontal: scaleSize(20),
+          paddingBottom: Math.max(insets.bottom, scaleSize(12)),
+          alignItems: 'center',
         }}>
+        <View
+          style={{
+            width: scaleSize(48),
+            height: scaleSize(4),
+            borderRadius: 999,
+            backgroundColor: '#D8D8D8',
+          }}
+        />
+        <View style={{ marginTop: scaleSize(16) }}>
+          <CutoutPreviewCard
+            imageSource={CUTOUT_GUIDE_PRESET_IMAGE}
+            size={scaleSize(120)}
+            borderRadius={scaleSize(18)}
+          />
+        </View>
         <Text
           style={{
-            color: '#FFFFFF',
-            fontSize: scaleSize(15),
+            marginTop: scaleSize(14),
+            color: '#222222',
+            fontSize: scaleSize(16),
+            lineHeight: scaleSize(22),
             fontWeight: '600',
+            textAlign: 'center',
           }}>
-          {canCreateCutout ? '基于当前图片生成前景图' : '请先选中一张图片'}
+          AI 智能识别头像、人体
         </Text>
-      </Pressable>
-    </StandardBottomSheet>
+        <Text
+          style={{
+            marginTop: scaleSize(4),
+            color: '#222222',
+            fontSize: scaleSize(16),
+            lineHeight: scaleSize(22),
+            textAlign: 'center',
+          }}>
+          一键自动为您抠图
+        </Text>
+        <Pressable
+          onPress={onAcknowledge}
+          style={{
+            marginTop: scaleSize(18),
+            width: scaleSize(146),
+            height: scaleSize(40),
+            borderRadius: scaleSize(20),
+            backgroundColor: '#222222',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          <Text
+            style={{
+              color: '#FFFFFF',
+              fontSize: scaleSize(14),
+              lineHeight: scaleSize(16),
+              fontWeight: '600',
+            }}>
+            我知道了
+          </Text>
+        </Pressable>
+      </View>
+    </BottomSheetModal>
+  );
+}
+
+/**
+ * 抠图完成确认弹层。
+ */
+export function DiyCutoutResultSheet({
+  visible,
+  onClose,
+  previewUri,
+  onCancel,
+  onConfirm,
+}: CommonPanelProps & {
+  /** 抠图完成后的预览图。 */
+  previewUri?: string;
+  /** 暂不添加时触发。 */
+  onCancel: () => void;
+  /** 确认添加到手机壳时触发。 */
+  onConfirm: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <BottomSheetModal
+      visible={visible}
+      onClose={onClose}
+      closeOnOverlayPress
+      sheetStyle={{
+        minHeight: scaleSize(316) + Math.max(insets.bottom, scaleSize(6)),
+      }}>
+      <View
+        style={{
+          width: '100%',
+          paddingTop: scaleSize(14),
+          paddingHorizontal: scaleSize(20),
+          paddingBottom: Math.max(insets.bottom, scaleSize(8)),
+          alignItems: 'center',
+        }}>
+        <View
+          style={{
+            width: scaleSize(48),
+            height: scaleSize(4),
+            borderRadius: 999,
+            backgroundColor: '#D8D8D8',
+          }}
+        />
+        <View style={{ marginTop: scaleSize(16) }}>
+          <CutoutPreviewCard
+            imageUri={previewUri}
+            size={scaleSize(120)}
+            borderRadius={scaleSize(18)}
+          />
+        </View>
+        <Text
+          style={{
+            marginTop: scaleSize(14),
+            color: '#222222',
+            fontSize: scaleSize(16),
+            lineHeight: scaleSize(22),
+            fontWeight: '600',
+            textAlign: 'center',
+          }}>
+          抠图完成
+        </Text>
+        <Text
+          style={{
+            marginTop: scaleSize(4),
+            color: '#222222',
+            fontSize: scaleSize(16),
+            lineHeight: scaleSize(22),
+            textAlign: 'center',
+          }}>
+          是否添加到手机壳抠图
+        </Text>
+        <View
+          style={{
+            marginTop: scaleSize(18),
+            width: '100%',
+            flexDirection: 'row',
+            gap: scaleSize(12),
+          }}>
+          <Pressable
+            onPress={onCancel}
+            style={{
+              flex: 1,
+              height: scaleSize(44),
+              borderRadius: scaleSize(22),
+              borderWidth: 1,
+              borderColor: '#222222',
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: '#FFFFFF',
+            }}>
+            <Text style={{ color: '#222222', fontSize: scaleSize(14), fontWeight: '500' }}>
+              取消
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={onConfirm}
+            style={{
+              flex: 1,
+              height: scaleSize(44),
+              borderRadius: scaleSize(22),
+              backgroundColor: '#222222',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '600' }}>
+              添加
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </BottomSheetModal>
   );
 }
 

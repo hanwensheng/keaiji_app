@@ -11,6 +11,7 @@ import {
 import type {
   DiyDraft,
   DiyDraftAsset,
+  DiyDraftAssetKind,
   DiyDraftIndexItem,
   DiyDraftProduct,
   DiySceneKey,
@@ -69,6 +70,10 @@ type LocalDraftAssetInput = {
   mimeType?: string | null;
   /** 资产来源。 */
   source?: DiyDraftAsset['source'];
+  /** 资产类型。 */
+  kind?: DiyDraftAssetKind;
+  /** 若为衍生图，记录来源资产。 */
+  derivedFromAssetId?: string;
 };
 
 /**
@@ -97,9 +102,10 @@ function ensureDraftDirectories(draftId: string) {
 }
 
 /**
- * 安全读取草稿索引。
+ * 从持久化存储中读取原始草稿索引。
+ * 这里只做反序列化，不做任何有效性修复。
  */
-export async function readDiyDraftIndex() {
+async function readStoredDiyDraftIndex() {
   const raw = await AsyncStorage.getItem(DIY_DRAFT_INDEX_STORAGE_KEY);
 
   if (!raw) {
@@ -115,14 +121,119 @@ export async function readDiyDraftIndex() {
 }
 
 /**
- * 删除指定草稿，并同步清理索引和当前激活态。
+ * 删除某个草稿目录。
+ * 仅负责文件层面的清理，不处理索引和激活态。
  */
-export async function deleteDiyDraft(draftId: string) {
+function deleteDraftDirectory(draftId: string) {
   const draftDirectory = getDraftDirectory(draftId);
 
   if (draftDirectory.exists) {
     draftDirectory.delete();
   }
+}
+
+/**
+ * 将已有文件复制到目标草稿目录。
+ * 复制失败时会回退为原 URI，避免因为单个文件缺失导致整次复制中断。
+ */
+function copyDraftFileToDirectory(params: {
+  /** 原文件地址。 */
+  sourceUri?: string;
+  /** 目标目录。 */
+  directory: Directory;
+  /** 目标文件名。 */
+  fileName: string;
+}) {
+  if (!params.sourceUri) {
+    return undefined;
+  }
+
+  try {
+    const sourceFile = new File(params.sourceUri);
+
+    if (!sourceFile.exists) {
+      return undefined;
+    }
+
+    const targetFile = new File(params.directory, params.fileName);
+
+    if (targetFile.exists) {
+      targetFile.delete();
+    }
+
+    sourceFile.copy(targetFile);
+    return targetFile.uri;
+  } catch {
+    return params.sourceUri;
+  }
+}
+
+/**
+ * 判断草稿 JSON 是否符合当前项目要求的最小结构。
+ */
+function isValidDiyDraftShape(parsed?: DiyDraft | null): parsed is DiyDraft {
+  return Boolean(
+    parsed?.draftId &&
+      parsed.scenes?.background &&
+      parsed.scenes?.foreground &&
+      Array.isArray(parsed.assets) &&
+      !parsed.assets.some((item) => !item?.id || !item.kind)
+  );
+}
+
+/**
+ * 读取可用草稿索引，并顺手清掉不符合当前 schema 的旧数据。
+ * 新项目不再保留旧结构兼容，因此发现无效草稿时会直接移除。
+ */
+export async function readDiyDraftIndex() {
+  const storedItems = await readStoredDiyDraftIndex();
+
+  if (storedItems.length === 0) {
+    return [] as DiyDraftIndexItem[];
+  }
+
+  const nextItems: DiyDraftIndexItem[] = [];
+  const seenDraftIds = new Set<string>();
+
+  for (const item of storedItems) {
+    if (!item?.draftId || seenDraftIds.has(item.draftId)) {
+      continue;
+    }
+
+    seenDraftIds.add(item.draftId);
+
+    const draft = await loadDiyDraft(item.draftId);
+
+    if (!draft) {
+      deleteDraftDirectory(item.draftId);
+      continue;
+    }
+
+    nextItems.push(buildDraftIndexItem(draft));
+  }
+
+  if (JSON.stringify(storedItems) !== JSON.stringify(nextItems)) {
+    await writeDiyDraftIndex(nextItems);
+  }
+
+  const activeDraftId = await getActiveDiyDraftId();
+
+  if (activeDraftId && !nextItems.some((item) => item.draftId === activeDraftId)) {
+    if (nextItems[0]?.draftId) {
+      await setActiveDiyDraftId(nextItems[0].draftId);
+    } else {
+      await clearActiveDiyDraftId();
+    }
+  }
+
+  return nextItems;
+}
+
+/**
+ * 删除指定草稿，并同步清理索引和当前激活态。
+ */
+export async function deleteDiyDraft(draftId: string) {
+  deleteDraftDirectory(draftId);
 
   const items = await readDiyDraftIndex();
   const nextItems = items.filter((item) => item.draftId !== draftId);
@@ -137,6 +248,110 @@ export async function deleteDiyDraft(draftId: string) {
       await clearActiveDiyDraftId();
     }
   }
+}
+
+/**
+ * 复制指定草稿，生成一份新的独立设计副本。
+ * 新副本会重新分配草稿 ID、元素 ID、素材 ID，并复制所有本地资源文件。
+ */
+export async function duplicateDiyDraft(draftId: string) {
+  const sourceDraft = await loadDiyDraft(draftId);
+
+  if (!sourceDraft) {
+    return null;
+  }
+
+  const now = createNowIsoString();
+  const nextDraftId = createDiyId('draft');
+  const nextDraft = cloneDraft(sourceDraft);
+  const { draftDirectory, assetsDirectory } = ensureDraftDirectories(nextDraftId);
+  const assetIdMap = new Map<string, string>();
+
+  nextDraft.draftId = nextDraftId;
+  nextDraft.createdAt = now;
+  nextDraft.updatedAt = now;
+  nextDraft.status = 'editing';
+
+  const duplicatedAssets = nextDraft.assets.map((asset, index) => {
+    const nextAssetId = createDiyId('asset');
+    const nextFileName = asset.fileName || `asset_${index}${resolveAssetExtension({ uri: asset.uri, mimeType: asset.mimeType })}`;
+
+    assetIdMap.set(asset.id, nextAssetId);
+
+    return {
+      ...asset,
+      id: nextAssetId,
+      fileName: nextFileName,
+      uri:
+        copyDraftFileToDirectory({
+          sourceUri: asset.uri,
+          directory: assetsDirectory,
+          fileName: nextFileName,
+        }) ?? asset.uri,
+      createdAt: now,
+    };
+  });
+
+  nextDraft.assets = duplicatedAssets.map((asset) => ({
+    ...asset,
+    derivedFromAssetId: asset.derivedFromAssetId
+      ? assetIdMap.get(asset.derivedFromAssetId) ?? asset.derivedFromAssetId
+      : asset.derivedFromAssetId,
+  }));
+
+  nextDraft.scenes.background.elements = nextDraft.scenes.background.elements.map((element) => {
+    if (element.type === 'image' || element.type === 'cutout') {
+      return {
+        ...element,
+        id: createDiyId(element.type),
+        assetId: assetIdMap.get(element.assetId) ?? element.assetId,
+        createdAt: now,
+        updatedAt: now,
+      };
+    }
+
+    return {
+      ...element,
+      id: createDiyId(element.type),
+      createdAt: now,
+      updatedAt: now,
+    };
+  });
+
+  nextDraft.scenes.foreground.elements = nextDraft.scenes.foreground.elements.map((element) => {
+    if (element.type === 'image' || element.type === 'cutout') {
+      return {
+        ...element,
+        id: createDiyId(element.type),
+        assetId: assetIdMap.get(element.assetId) ?? element.assetId,
+        createdAt: now,
+        updatedAt: now,
+      };
+    }
+
+    return {
+      ...element,
+      id: createDiyId(element.type),
+      createdAt: now,
+      updatedAt: now,
+    };
+  });
+
+  nextDraft.pendingCutoutAssetId = nextDraft.pendingCutoutAssetId
+    ? assetIdMap.get(nextDraft.pendingCutoutAssetId) ?? nextDraft.pendingCutoutAssetId
+    : undefined;
+
+  if (nextDraft.renderedPreviewUri) {
+    const previewExtension = resolveAssetExtension({ uri: nextDraft.renderedPreviewUri });
+    nextDraft.renderedPreviewUri =
+      copyDraftFileToDirectory({
+        sourceUri: nextDraft.renderedPreviewUri,
+        directory: draftDirectory,
+        fileName: `rendered_preview${previewExtension}`,
+      }) ?? nextDraft.renderedPreviewUri;
+  }
+
+  return saveDiyDraft(nextDraft);
 }
 
 /**
@@ -232,15 +447,19 @@ export async function loadDiyDraft(draftId: string) {
     const raw = await file.text();
     const parsed = JSON.parse(raw) as DiyDraft;
 
-    if (!parsed?.draftId) {
+    if (!isValidDiyDraftShape(parsed)) {
       return null;
     }
 
     const normalizedDraft: DiyDraft = {
       ...parsed,
       schemaVersion: DIY_DRAFT_SCHEMA_VERSION,
-      summary: buildDraftSummary(parsed),
+      assets: parsed.assets,
+      pendingCutoutAssetId: parsed.pendingCutoutAssetId,
+      summary: parsed.summary,
     };
+
+    normalizedDraft.summary = buildDraftSummary(normalizedDraft);
 
     return normalizedDraft;
   } catch {
@@ -317,6 +536,8 @@ export async function resolveDiyDraftSession(params: {
         await setActiveDiyDraftId(activeDraft.draftId);
         return activeDraft;
       }
+    } else {
+      await clearActiveDiyDraftId();
     }
   }
 
@@ -415,6 +636,7 @@ export async function clearDraftDesign(draftId: string) {
   draft.scenes.foreground.backgroundOpacity = 1;
   draft.assets = [];
   draft.renderedPreviewUri = undefined;
+  draft.pendingCutoutAssetId = undefined;
   draft.product.effectKey = undefined;
   draft.product.effectLabel = undefined;
   draft.product.materialKey = undefined;
@@ -464,6 +686,7 @@ export async function replaceDraftDevice(
   draft.scenes.foreground.backgroundOpacity = 1;
   draft.assets = [];
   draft.renderedPreviewUri = undefined;
+  draft.pendingCutoutAssetId = undefined;
   draft.activeScene = 'background';
   draft.status = 'editing';
   const assetsDirectory = getDraftAssetsDirectory(draftId);
@@ -521,6 +744,7 @@ export async function copyPickerAssetToDraft(draftId: string, asset: ImagePicker
     width: asset.width ?? 0,
     height: asset.height ?? 0,
     source: 'picker',
+    kind: 'editor-image',
   });
 }
 
@@ -547,6 +771,8 @@ export async function copyLocalImageToDraft(draftId: string, asset: LocalDraftAs
     width: asset.width,
     height: asset.height,
     source: asset.source ?? 'generated',
+    kind: asset.kind ?? 'editor-image',
+    derivedFromAssetId: asset.derivedFromAssetId,
     createdAt: createNowIsoString(),
   };
 
@@ -568,6 +794,10 @@ export async function addImageAssetToDraft(params: {
   name?: string;
   /** 元素类型。 */
   type?: 'image' | 'cutout';
+  /** 素材类型。 */
+  kind?: DiyDraftAssetKind;
+  /** 来源素材。 */
+  derivedFromAssetId?: string;
 }) {
   const draft = await loadDiyDraft(params.draftId);
 
@@ -575,7 +805,11 @@ export async function addImageAssetToDraft(params: {
     return null;
   }
 
-  const savedAsset = await copyLocalImageToDraft(params.draftId, params.asset);
+  const savedAsset = await copyLocalImageToDraft(params.draftId, {
+    ...params.asset,
+    kind: params.kind ?? params.asset.kind,
+    derivedFromAssetId: params.derivedFromAssetId ?? params.asset.derivedFromAssetId,
+  });
   const scene = draft.scenes[params.scene];
   const nextElement = createImageLikeElement({
     type: params.type ?? 'image',
@@ -591,6 +825,7 @@ export async function addImageAssetToDraft(params: {
   draft.scenes[params.scene].elements.push(nextElement);
   draft.activeScene = params.scene;
   draft.renderedPreviewUri = undefined;
+  draft.pendingCutoutAssetId = undefined;
   draft.status = 'editing';
   draft.updatedAt = createNowIsoString();
 
@@ -601,4 +836,163 @@ export async function addImageAssetToDraft(params: {
     asset: savedAsset,
     elementId: nextElement.id,
   };
+}
+
+/**
+ * 仅保存 AI 抠图结果到草稿图库，并挂起为“待确认添加”的状态。
+ * 该资产会先回到编辑器里展示确认弹层，用户确认后才真正插入前景图。
+ */
+export async function storePendingCutoutAsset(params: {
+  /** 草稿 ID。 */
+  draftId: string;
+  /** 抠图后的图片信息。 */
+  asset: LocalDraftAssetInput;
+  /** 来源素材资产 ID。 */
+  derivedFromAssetId?: string;
+  /** 展示名称。 */
+  name?: string;
+}) {
+  const draft = await loadDiyDraft(params.draftId);
+
+  if (!draft) {
+    return null;
+  }
+
+  const savedAsset = await copyLocalImageToDraft(params.draftId, {
+    ...params.asset,
+    kind: 'cutout-result',
+    source: 'generated',
+    derivedFromAssetId: params.derivedFromAssetId,
+  });
+
+  savedAsset.fileName = params.name || savedAsset.fileName;
+  draft.assets = [savedAsset, ...draft.assets.filter((item) => item.id !== savedAsset.id)];
+  draft.pendingCutoutAssetId = savedAsset.id;
+  draft.activeScene = 'foreground';
+  draft.renderedPreviewUri = undefined;
+  draft.status = 'editing';
+  draft.updatedAt = createNowIsoString();
+
+  const savedDraft = await saveDiyDraft(draft);
+
+  return {
+    draft: savedDraft,
+    asset: savedAsset,
+  };
+}
+
+/**
+ * 清除待确认的抠图结果挂起状态，但保留资产在图库中，方便再次使用。
+ */
+export async function clearPendingCutoutAsset(draftId: string) {
+  const draft = await loadDiyDraft(draftId);
+
+  if (!draft) {
+    return null;
+  }
+
+  if (!draft.pendingCutoutAssetId) {
+    return draft;
+  }
+
+  draft.pendingCutoutAssetId = undefined;
+  draft.updatedAt = createNowIsoString();
+
+  return saveDiyDraft(draft);
+}
+
+/**
+ * 将图库中的抠图结果插入到前景图场景。
+ */
+export async function addCutoutAssetToDraft(params: {
+  /** 草稿 ID。 */
+  draftId: string;
+  /** 要插入的抠图资产 ID。 */
+  assetId: string;
+  /** 可选展示名称。 */
+  name?: string;
+}) {
+  const draft = await loadDiyDraft(params.draftId);
+
+  if (!draft) {
+    return null;
+  }
+
+  const targetAsset = draft.assets.find((item) => item.id === params.assetId);
+
+  if (!targetAsset) {
+    return null;
+  }
+
+  const scene = draft.scenes.foreground;
+  const nextElement = createImageLikeElement({
+    type: 'cutout',
+    scene: 'foreground',
+    name: params.name || targetAsset.fileName || '抠图',
+    assetId: targetAsset.id,
+    width: targetAsset.width,
+    height: targetAsset.height,
+    zIndex: getNextZIndex(scene),
+  });
+
+  draft.scenes.foreground.elements.push(nextElement);
+  draft.activeScene = 'foreground';
+  draft.pendingCutoutAssetId = undefined;
+  draft.renderedPreviewUri = undefined;
+  draft.status = 'editing';
+  draft.updatedAt = createNowIsoString();
+
+  const savedDraft = await saveDiyDraft(draft);
+
+  return {
+    draft: savedDraft,
+    asset: targetAsset,
+    elementId: nextElement.id,
+  };
+}
+
+/**
+ * 删除草稿中的指定素材，并同步清理引用该素材的画布元素。
+ * 抠图库里的删除动作会走这条链路，避免留下悬空 assetId。
+ */
+export async function removeDraftAsset(params: {
+  /** 草稿 ID。 */
+  draftId: string;
+  /** 要删除的素材 ID。 */
+  assetId: string;
+}) {
+  const draft = await loadDiyDraft(params.draftId);
+
+  if (!draft) {
+    return null;
+  }
+
+  const targetAsset = draft.assets.find((item) => item.id === params.assetId);
+
+  if (!targetAsset) {
+    return draft;
+  }
+
+  draft.assets = draft.assets.filter((item) => item.id !== params.assetId);
+  draft.scenes.background.elements = draft.scenes.background.elements.filter((item) => {
+    return item.type === 'text' || item.type === 'sticker' || item.assetId !== params.assetId;
+  });
+  draft.scenes.foreground.elements = draft.scenes.foreground.elements.filter((item) => {
+    return item.type === 'text' || item.type === 'sticker' || item.assetId !== params.assetId;
+  });
+
+  if (draft.pendingCutoutAssetId === params.assetId) {
+    draft.pendingCutoutAssetId = undefined;
+  }
+
+  draft.renderedPreviewUri = undefined;
+  draft.status = 'editing';
+  draft.updatedAt = createNowIsoString();
+
+  const targetFile = new File(targetAsset.uri);
+  if (targetFile.exists) {
+    targetFile.delete();
+  }
+
+  return saveDiyDraft(draft);
 }

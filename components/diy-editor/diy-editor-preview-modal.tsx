@@ -5,6 +5,8 @@ import { useDesignScale } from '@/hooks/use-design-scale';
 
 import { DiyBackIcon } from './diy-editor-icons';
 
+const DIY_PREVIEW_PLACEHOLDER_IMAGE = require('@/assets/images/default-phone.png');
+
 type DiyEditorPreviewModalProps = {
   /** 是否显示预览。 */
   visible: boolean;
@@ -64,7 +66,22 @@ export function DiyEditorPreviewModal({
               style={{ width: '100%', height: '88%' }}
             />
           ) : (
-            <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14) }}>暂无可预览内容</Text>
+            <View
+              style={{
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: scaleSize(14),
+              }}>
+              <Image
+                source={DIY_PREVIEW_PLACEHOLDER_IMAGE}
+                resizeMode="contain"
+                style={{
+                  width: scaleSize(220),
+                  height: scaleSize(440),
+                }}
+              />
+              <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14) }}>暂无可预览内容</Text>
+            </View>
           )}
         </View>
       </View>

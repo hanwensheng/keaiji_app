@@ -6,6 +6,7 @@ type BottomSheetModalProps = {
   visible: boolean;
   children: ReactNode;
   onClose?: () => void;
+  onAfterClose?: () => void;
   closeOnOverlayPress?: boolean;
   overlayColor?: string;
   overlayOpacity?: number;
@@ -22,6 +23,7 @@ export function BottomSheetModal({
   visible,
   children,
   onClose,
+  onAfterClose,
   closeOnOverlayPress = true,
   overlayColor = '#000000',
   overlayOpacity = 0.2,
@@ -85,6 +87,7 @@ export function BottomSheetModal({
       initialTranslateFactor={1}
       keyboardHandlerEnabled={keyboardAvoiding}
       onClose={() => {
+        onAfterClose?.();
         if (visibleRef.current) {
           onClose?.();
         }

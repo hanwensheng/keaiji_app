@@ -1,5 +1,5 @@
 import { forwardRef, memo } from 'react';
-import { Image, Pressable, Text, type ImageSourcePropType, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 
 import type { DiyElement, DiyScene } from '@/features/diy-editor/types';
 import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy-editor/constants';
@@ -10,8 +10,6 @@ import { DiyEditorSelectionOverlay } from './diy-editor-selection-overlay';
 const PHONE_CASE_IMAGE = require('@/assets/images/default-phone.png');
 
 type DiyEditorCanvasProps = {
-  /** 上一步效果/材质链路传入的手机壳预览图。 */
-  casePreviewSource?: ImageSourcePropType;
   /** 背景场景。 */
   backgroundScene: DiyScene;
   /** 前景场景。 */
@@ -44,7 +42,6 @@ type DiyEditorCanvasProps = {
  */
 const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyEditorCanvas(
   {
-    casePreviewSource,
     backgroundScene,
     foregroundScene,
     selectedElement,
@@ -96,43 +93,17 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
 
     if (element.type === 'image' || element.type === 'cutout') {
       const assetUri = assetUriMap[element.assetId];
-
-      if (isSelected) {
-        return (
-          <View key={element.id} style={baseStyle}>
-            {assetUri ? (
-              <Image
-                source={{ uri: assetUri }}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  borderRadius: scaleCanvasValue(10),
-                }}
-                resizeMode={element.contentMode}
-              />
-            ) : (
-              <View
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  borderRadius: scaleCanvasValue(10),
-                  backgroundColor: '#E5E5E5',
-                }}
-              />
-            )}
-          </View>
-        );
-      }
+      const imageSource = assetUri ? { uri: assetUri } : undefined;
 
       return (
         <Pressable
           key={element.id}
-          disabled={!element.visible}
-          onPress={() => onPressElement(element)}
+          disabled={!element.visible || isSelected}
+          onPress={isSelected ? undefined : () => onPressElement(element)}
           style={baseStyle}>
-          {assetUri ? (
+          {imageSource ? (
             <Image
-              source={{ uri: assetUri }}
+              source={imageSource}
               style={{
                 width: '100%',
                 height: '100%',
@@ -285,21 +256,6 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           backgroundColor: '#FFFFFF',
         }}
       />
-
-      {casePreviewSource ? (
-        <Image
-          source={casePreviewSource}
-          resizeMode="contain"
-          style={{
-            position: 'absolute',
-            left: scaleCanvasValue(-1),
-            top: scaleCanvasValue(-1),
-            width: canvasWidth + scaleCanvasValue(2),
-            height: canvasHeight + scaleCanvasValue(2),
-            opacity: backgroundTemplateOpacity,
-          }}
-        />
-      ) : null}
 
       <Pressable
         onPress={onPressEmpty}

@@ -50,6 +50,12 @@ export type DiyTextFontPresetKey =
 export type DiyFontWeight = '400' | '500' | '600' | '700';
 
 /**
+ * 草稿素材资产类型。
+ * 用于区分普通编辑图片与 AI 抠图结果，便于图库面板与结果确认链路复用。
+ */
+export type DiyDraftAssetKind = 'editor-image' | 'cutout-result';
+
+/**
  * 草稿内的素材资产。
  */
 export type DiyDraftAsset = {
@@ -67,6 +73,10 @@ export type DiyDraftAsset = {
   height: number;
   /** 资产来源。 */
   source: 'picker' | 'bundle' | 'generated';
+  /** 资产类型。 */
+  kind: DiyDraftAssetKind;
+  /** 若是衍生图，记录其来源资产 ID。 */
+  derivedFromAssetId?: string;
   /** 资产创建时间。 */
   createdAt: string;
 };
@@ -254,6 +264,8 @@ export type DiyDraft = {
   assets: DiyDraftAsset[];
   /** 最近一次导出的合成图。 */
   renderedPreviewUri?: string;
+  /** 等待用户确认是否添加到画布的抠图结果资产 ID。 */
+  pendingCutoutAssetId?: string;
   /** 草稿摘要。 */
   summary: DiyDraftSummary;
 };

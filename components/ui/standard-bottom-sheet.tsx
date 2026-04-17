@@ -9,6 +9,7 @@ import { BottomSheetModal } from './bottom-sheet-modal';
 type StandardBottomSheetProps = {
   visible: boolean;
   onClose: () => void;
+  onAfterClose?: () => void;
   title: string;
   description?: string;
   children: ReactNode;
@@ -25,6 +26,7 @@ type StandardBottomSheetProps = {
 export function StandardBottomSheet({
   visible,
   onClose,
+  onAfterClose,
   title,
   description,
   children,
@@ -41,6 +43,7 @@ export function StandardBottomSheet({
     <BottomSheetModal
       visible={visible}
       onClose={onClose}
+      onAfterClose={onAfterClose}
       closeOnOverlayPress={closeOnOverlayPress}
       keyboardAvoiding={keyboardAvoiding}
       sheetStyle={minHeight !== undefined ? { minHeight } : undefined}>

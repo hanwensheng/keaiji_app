@@ -1,10 +1,18 @@
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
 import { useDesignScale } from '@/hooks/use-design-scale';
+
+type SelectionShellTabItem = {
+  draftId: string;
+  label: string;
+  fullLabel?: string;
+  brandName?: string;
+  type?: 'draft' | 'my-designs';
+};
 
 type SelectionPageShellProps = {
   model: string;
@@ -15,16 +23,13 @@ type SelectionPageShellProps = {
   /** 点击删除设计时触发。 */
   onDeleteDesign?: () => void | Promise<void>;
   /** 顶部多草稿 tab。 */
-  tabs?: {
-    draftId: string;
-    label: string;
-    fullLabel?: string;
-    brandName?: string;
-  }[];
+  tabs?: SelectionShellTabItem[];
   /** 当前激活草稿 ID。 */
   activeDraftId?: string | null;
   /** 点击顶部 tab 时触发。 */
   onSelectTab?: (draftId: string) => void;
+  /** 是否显示右上角三点更多操作。 */
+  showMoreActions?: boolean;
 };
 
 const SELECT_SHELL_TOP_GAP = 8;
@@ -48,6 +53,23 @@ export function AppleLogo({ size, color = '#222222' }: { size: number; color?: s
       />
       <Path
         d="M29.856 79.088C29.4827 79.44 29.1413 79.6693 28.832 79.776C28.7253 79.808 28.5893 79.8373 28.424 79.864C28.2587 79.8907 28.0693 79.9147 27.856 79.936C27.8667 78.9973 28.112 78.1867 28.592 77.504C29.072 76.8213 29.8613 76.352 30.96 76.096C30.9813 76.2027 30.9973 76.2773 31.008 76.32V76.496C31.008 76.88 30.9173 77.312 30.736 77.792C30.544 78.2613 30.2507 78.6933 29.856 79.088Z"
+        fill={color}
+      />
+    </Svg>
+  );
+}
+
+/**
+ * “我的设计”固定 tab 使用的五角星图标。
+ * 使用 Figma 导出的路径做近似还原，选中时深色，未选中时浅灰。
+ */
+function FavoriteStarIcon({ size, color = '#222222' }: { size: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="20 76 16 16" fill="none">
+      <Path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M27.2826 77.4288C27.6788 76.5889 28.3233 76.592 28.7172 77.4288L30.1078 80.382C30.3067 80.8022 30.83 81.1984 31.2699 81.2658L34.3822 81.7384C35.2679 81.8731 35.4626 82.5146 34.8256 83.1661L32.5736 85.465C32.2531 85.7923 32.0544 86.435 32.1293 86.8947L32.6615 90.1398C32.8127 91.0636 32.2899 91.4565 31.5013 91.0226L28.7172 89.4904C28.321 89.2719 27.6755 89.2734 27.2816 89.4904L24.4984 91.0226C23.7069 91.4588 23.1871 91.0606 23.3383 90.1398L23.8705 86.8947C23.9461 86.432 23.7452 85.791 23.4262 85.466L21.1752 83.1661C20.5342 82.5123 20.7364 81.8722 21.6176 81.7374L24.7299 81.2648C25.1728 81.1967 25.6936 80.799 25.891 80.381L27.2826 77.4288ZM27.1996 81.2003C26.9122 81.2004 26.5982 81.3038 26.309 81.4484C26.0122 81.5967 25.7068 81.8046 25.432 82.0519C24.8986 82.532 24.3998 83.2328 24.3998 84.0001C24.3999 84.2209 24.5793 84.3995 24.8002 84.3995C25.0209 84.3995 25.1995 84.2209 25.1996 84.0001C25.1996 83.5675 25.5016 83.0675 25.9681 82.6476C26.1932 82.4451 26.4383 82.2783 26.6664 82.1642C26.9016 82.0466 27.0872 82.0002 27.1996 82.0001C27.4205 82.0001 27.6 81.8207 27.6 81.5997C27.5999 81.3789 27.4205 81.2003 27.1996 81.2003Z"
         fill={color}
       />
     </Svg>
@@ -97,16 +119,22 @@ function HuaweiLogo({ size, color = '#9F9F9F' }: { size: number; color?: string 
  * 根据品牌渲染顶部 tab 内的小图标。
  */
 function BrandTabIcon({
+  type = 'draft',
   brandName,
   active,
   scaleSize,
 }: {
+  type?: 'draft' | 'my-designs';
   brandName?: string;
   active: boolean;
   scaleSize: (value: number) => number;
 }) {
   const normalizedBrand = brandName?.trim().toLowerCase();
   const iconColor = active ? '#222222' : '#A8A8A8';
+
+  if (type === 'my-designs') {
+    return <FavoriteStarIcon size={scaleSize(14)} color={iconColor} />;
+  }
 
   if (normalizedBrand?.includes('华为') || normalizedBrand?.includes('huawei')) {
     return <HuaweiLogo size={scaleSize(12)} color={iconColor} />;
@@ -125,7 +153,7 @@ function MultiDraftTabs({
   scaleSize,
   top,
 }: {
-  items: { draftId: string; label: string; fullLabel?: string; brandName?: string }[];
+  items: SelectionShellTabItem[];
   activeDraftId?: string | null;
   onSelectTab?: (draftId: string) => void;
   scaleSize: (value: number) => number;
@@ -135,7 +163,7 @@ function MultiDraftTabs({
     <View
       style={{
         position: 'absolute',
-        left: scaleSize(0),
+        left: 0,
         right: scaleSize(50),
         top,
         height: scaleSize(48),
@@ -153,6 +181,8 @@ function MultiDraftTabs({
         {items.map((item, index) => {
           const active = item.draftId === activeDraftId;
           const activeLabel = item.fullLabel ?? item.label;
+          const inactiveWidth = item.type === 'my-designs' ? scaleSize(96) : scaleSize(70);
+          const inactiveTextWidth = item.type === 'my-designs' ? scaleSize(58) : scaleSize(42);
 
           return (
             <Pressable
@@ -161,8 +191,8 @@ function MultiDraftTabs({
               style={{
                 position: 'relative',
                 height: active ? scaleSize(48) : scaleSize(42),
-                minWidth: active ? scaleSize(118) : scaleSize(70),
-                maxWidth: active ? scaleSize(210) : scaleSize(70),
+                minWidth: active ? scaleSize(118) : inactiveWidth,
+                maxWidth: active ? scaleSize(210) : inactiveWidth,
                 marginTop: active ? 0 : scaleSize(6),
                 marginRight: scaleSize(2),
                 paddingLeft: active ? scaleSize(14) : scaleSize(10),
@@ -226,15 +256,20 @@ function MultiDraftTabs({
                 </Svg>
               ) : null}
 
-              <BrandTabIcon brandName={item.brandName} active={active} scaleSize={scaleSize} />
+              <BrandTabIcon
+                type={item.type}
+                brandName={item.brandName}
+                active={active}
+                scaleSize={scaleSize}
+              />
 
               <Text
                 numberOfLines={1}
                 ellipsizeMode="tail"
                 style={{
                   flexShrink: active ? 1 : 0,
-                  width: active ? undefined : scaleSize(42),
-                  maxWidth: active ? scaleSize(150) : scaleSize(42),
+                  width: active ? undefined : inactiveTextWidth,
+                  maxWidth: active ? scaleSize(150) : inactiveTextWidth,
                   marginLeft: scaleSize(5),
                   color: active ? '#222222' : '#A5A5A5',
                   fontSize: scaleSize(12),
@@ -474,10 +509,11 @@ export function SelectionPageShell({
   tabs,
   activeDraftId,
   onSelectTab,
+  showMoreActions = true,
 }: SelectionPageShellProps) {
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
-  const hasMultipleTabs = Boolean(tabs && tabs.length > 1);
+  const hasDraftTabs = Boolean(tabs && tabs.length > 0);
   const shellTopBase = insets.top + scaleSize(SELECT_SHELL_TOP_GAP);
   const topPanelHeight = shellTopBase + scaleSize(SELECT_SHELL_TAB_HEIGHT);
   const modelCapsuleTop = shellTopBase;
@@ -512,6 +548,15 @@ export function SelectionPageShell({
     return null;
   }, [pendingConfirmAction]);
 
+  /**
+   * 当前页面不展示三点操作区时，顺手关闭菜单浮层，避免切页后残留命中层。
+   */
+  useEffect(() => {
+    if (!showMoreActions && menuVisible) {
+      setMenuVisible(false);
+    }
+  }, [menuVisible, showMoreActions]);
+
   return (
     <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
       <View
@@ -521,11 +566,11 @@ export function SelectionPageShell({
           right: 0,
           top: 0,
           height: topPanelHeight,
-          backgroundColor: '#EDEDED',
-        }}
+        backgroundColor: '#EDEDED',
+      }}
       />
 
-      {hasMultipleTabs && tabs ? (
+      {hasDraftTabs && tabs ? (
         <MultiDraftTabs
           items={tabs}
           activeDraftId={activeDraftId}
@@ -627,7 +672,7 @@ export function SelectionPageShell({
       </Svg>
 
       <View style={{ flex: 1, marginTop: topPanelHeight, backgroundColor: '#FFFFFF' }}>
-        {menuVisible ? (
+        {showMoreActions && menuVisible ? (
           <Pressable
             onPress={() => setMenuVisible(false)}
             style={{
@@ -641,43 +686,45 @@ export function SelectionPageShell({
           />
         ) : null}
 
-        <View
-          style={{
-            paddingTop: scaleSize(SELECT_SHELL_MORE_ROW_TOP_PADDING),
-            paddingHorizontal: scaleSize(SELECT_SHELL_MORE_ROW_HORIZONTAL_PADDING),
-            alignItems: 'flex-end',
-            zIndex: 26,
-            elevation: 8,
-          }}>
-          <View style={{ position: 'relative', alignItems: 'flex-end' }}>
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={12}
-              onPress={() => setMenuVisible((current) => !current)}
-              style={{
-                width: scaleSize(24),
-                height: scaleSize(24),
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <MoreIcon size={scaleSize(16)} active={menuVisible} />
-            </Pressable>
+        {showMoreActions ? (
+          <View
+            style={{
+              paddingTop: scaleSize(SELECT_SHELL_MORE_ROW_TOP_PADDING),
+              paddingHorizontal: scaleSize(SELECT_SHELL_MORE_ROW_HORIZONTAL_PADDING),
+              alignItems: 'flex-end',
+              zIndex: 26,
+              elevation: 8,
+            }}>
+            <View style={{ position: 'relative', alignItems: 'flex-end' }}>
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={12}
+                onPress={() => setMenuVisible((current) => !current)}
+                style={{
+                  width: scaleSize(24),
+                  height: scaleSize(24),
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <MoreIcon size={scaleSize(16)} active={menuVisible} />
+              </Pressable>
 
-            {menuVisible ? (
-              <MoreMenu
-                scaleSize={scaleSize}
-                onChangeModel={() => {
-                  setMenuVisible(false);
-                  setPendingConfirmAction('change-model');
-                }}
-                onDeleteDesign={() => {
-                  setMenuVisible(false);
-                  setPendingConfirmAction('delete-design');
-                }}
-              />
-            ) : null}
+              {menuVisible ? (
+                <MoreMenu
+                  scaleSize={scaleSize}
+                  onChangeModel={() => {
+                    setMenuVisible(false);
+                    setPendingConfirmAction('change-model');
+                  }}
+                  onDeleteDesign={() => {
+                    setMenuVisible(false);
+                    setPendingConfirmAction('delete-design');
+                  }}
+                />
+              ) : null}
+            </View>
           </View>
-        </View>
+        ) : null}
 
         <View style={{ flex: 1 }}>{children}</View>
       </View>

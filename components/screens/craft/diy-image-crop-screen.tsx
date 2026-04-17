@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  PanResponder,
   Pressable,
   Text,
   View,
@@ -11,6 +10,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SaveFormat, manipulateAsync } from 'expo-image-manipulator';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DiyBackIcon } from '@/components/diy-editor/diy-editor-icons';
@@ -75,6 +75,15 @@ function createCroppedFileName(fileName: string) {
 }
 
 /**
+ * 模拟抠图结果文件名。
+ */
+function createCutoutFileName(fileName: string) {
+  const normalizedName = fileName.trim() || '抠图';
+  const strippedName = normalizedName.replace(/\.[a-zA-Z0-9]+$/, '');
+  return `${strippedName}-cutout.png`;
+}
+
+/**
  * DIY 图片裁剪页。
  * 用于承接相册选图后的项目自定义裁剪步骤，确认后再把结果写回草稿。
  */
@@ -87,6 +96,7 @@ export function DiyImageCropScreen() {
     model?: string | string[];
     brand?: string | string[];
     scene?: string | string[];
+    mode?: string | string[];
     imageUri?: string | string[];
     imageWidth?: string | string[];
     imageHeight?: string | string[];
@@ -97,9 +107,11 @@ export function DiyImageCropScreen() {
   const modelName = getSingleParam(params.model);
   const brandName = getSingleParam(params.brand);
   const sceneKey = (getSingleParam(params.scene) as DiySceneKey | undefined) ?? 'background';
+  const mode = getSingleParam(params.mode) === 'cutout' ? 'cutout' : 'image';
   const imageUri = getSingleParam(params.imageUri);
   const fileName = getSingleParam(params.fileName) ?? '图片';
   const croppedFileName = useMemo(() => createCroppedFileName(fileName), [fileName]);
+  const cutoutFileName = useMemo(() => createCutoutFileName(fileName), [fileName]);
   const initialImageWidth = getNumberParam(params.imageWidth);
   const initialImageHeight = getNumberParam(params.imageHeight);
   const [sourceSize, setSourceSize] = useState({
@@ -201,15 +213,16 @@ export function DiyImageCropScreen() {
   /**
    * 根据拖拽类型构建对应手势处理器。
    */
-  const createResponder = useCallback(
+  const createPanGesture = useCallback(
     (handle: DiyCropHandle) =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => Boolean(displayFrame && cropRectRef.current),
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: () => {
+      Gesture.Pan()
+        .enabled(Boolean(displayFrame && cropRect))
+        .minDistance(0)
+        .runOnJS(true)
+        .onStart(() => {
           gestureStartRectRef.current = cropRectRef.current;
-        },
-        onPanResponderMove: (_, gestureState) => {
+        })
+        .onUpdate((event) => {
           const snapshot = gestureStartRectRef.current;
 
           if (!snapshot || !displayFrame) {
@@ -218,33 +231,29 @@ export function DiyImageCropScreen() {
 
           const nextRect =
             handle === 'move'
-              ? moveCropRect(snapshot, displayFrame, gestureState.dx, gestureState.dy)
+              ? moveCropRect(snapshot, displayFrame, event.translationX, event.translationY)
               : resizeCropRect({
                   rect: snapshot,
                   frame: displayFrame,
                   handle,
-                  dx: gestureState.dx,
-                  dy: gestureState.dy,
+                  dx: event.translationX,
+                  dy: event.translationY,
                   aspectRatio: activePreset.aspectRatio,
                 });
 
           setCropRect(nextRect);
-        },
-        onPanResponderRelease: () => {
+        })
+        .onFinalize(() => {
           gestureStartRectRef.current = null;
-        },
-        onPanResponderTerminate: () => {
-          gestureStartRectRef.current = null;
-        },
-      }),
-    [activePreset.aspectRatio, displayFrame]
+        }),
+    [activePreset.aspectRatio, cropRect, displayFrame]
   );
 
-  const moveResponder = useMemo(() => createResponder('move'), [createResponder]);
-  const northWestResponder = useMemo(() => createResponder('nw'), [createResponder]);
-  const northEastResponder = useMemo(() => createResponder('ne'), [createResponder]);
-  const southWestResponder = useMemo(() => createResponder('sw'), [createResponder]);
-  const southEastResponder = useMemo(() => createResponder('se'), [createResponder]);
+  const moveGesture = useMemo(() => createPanGesture('move'), [createPanGesture]);
+  const northWestGesture = useMemo(() => createPanGesture('nw'), [createPanGesture]);
+  const northEastGesture = useMemo(() => createPanGesture('ne'), [createPanGesture]);
+  const southWestGesture = useMemo(() => createPanGesture('sw'), [createPanGesture]);
+  const southEastGesture = useMemo(() => createPanGesture('se'), [createPanGesture]);
 
   /**
    * 切换裁剪比例预设。
@@ -266,6 +275,7 @@ export function DiyImageCropScreen() {
 
   /**
    * 确认裁剪并回写到草稿。
+ * 普通图片模式会直接入稿；抠图模式会把结果同步写入抠图库并直接上前景画布。
    */
   const handleConfirm = useCallback(async () => {
     if (!draftId || !imageUri || !displayFrame || !cropRect || !sourceSize.width || !sourceSize.height) {
@@ -293,17 +303,23 @@ export function DiyImageCropScreen() {
           format: SaveFormat.PNG,
         }
       );
+
+      await new Promise((resolve) => setTimeout(resolve, mode === 'cutout' ? 900 : 120));
+
       const savedResult = await addImageAssetToDraft({
         draftId,
-        scene: sceneKey,
+        scene: mode === 'cutout' ? 'foreground' : sceneKey,
         name: fileName,
+        type: mode === 'cutout' ? 'cutout' : 'image',
+        kind: mode === 'cutout' ? 'cutout-result' : 'editor-image',
         asset: {
           uri: result.uri,
           width: result.width,
           height: result.height,
-          fileName: croppedFileName,
+          fileName: mode === 'cutout' ? cutoutFileName : croppedFileName,
           mimeType: 'image/png',
           source: 'generated',
+          kind: mode === 'cutout' ? 'cutout-result' : 'editor-image',
         },
       });
 
@@ -324,6 +340,8 @@ export function DiyImageCropScreen() {
     fileName,
     imageUri,
     croppedFileName,
+    cutoutFileName,
+    mode,
     router,
     sceneKey,
     sourceSize.height,
@@ -371,18 +389,22 @@ export function DiyImageCropScreen() {
                 fontWeight: '600',
                 textAlign: 'center',
               }}>
-              裁剪图片
+              {mode === 'cutout' ? '设计图案' : '裁剪图片'}
             </Text>
             <Text
               numberOfLines={1}
-              style={{
-                marginTop: scaleSize(2),
-                color: 'rgba(255,255,255,0.64)',
+            style={{
+              marginTop: scaleSize(2),
+              color: 'rgba(255,255,255,0.64)',
                 fontSize: scaleSize(11),
                 lineHeight: scaleSize(14),
                 textAlign: 'center',
-              }}>
-              {brandName ? `${brandName} ${modelName ?? ''}`.trim() : modelName ?? '选择图案'}
+            }}>
+              {mode === 'cutout'
+                ? '拖动裁剪框，截取需要抠图的主体'
+                : brandName
+                  ? `${brandName} ${modelName ?? ''}`.trim()
+                  : modelName ?? '选择图案'}
             </Text>
           </View>
 
@@ -499,116 +521,117 @@ export function DiyImageCropScreen() {
                 }}
               />
 
-              <View
-                {...moveResponder.panHandlers}
-                style={{
-                  position: 'absolute',
-                  left: cropRect.x,
-                  top: cropRect.y,
-                  width: cropRect.width,
-                  height: cropRect.height,
-                  borderRadius: scaleSize(14),
-                  borderWidth: scaleSize(2),
-                  borderColor: '#FFFFFF',
-                  backgroundColor: 'transparent',
-                }}>
+              <GestureDetector gesture={moveGesture}>
                 <View
-                  pointerEvents="none"
                   style={{
                     position: 'absolute',
-                    left: cropRect.width / 3,
-                    top: 0,
-                    bottom: 0,
-                    width: 1,
-                    backgroundColor: 'rgba(255,255,255,0.36)',
-                  }}
-                />
-                <View
-                  pointerEvents="none"
-                  style={{
-                    position: 'absolute',
-                    left: (cropRect.width / 3) * 2,
-                    top: 0,
-                    bottom: 0,
-                    width: 1,
-                    backgroundColor: 'rgba(255,255,255,0.36)',
-                  }}
-                />
-                <View
-                  pointerEvents="none"
-                  style={{
-                    position: 'absolute',
-                    top: cropRect.height / 3,
-                    left: 0,
-                    right: 0,
-                    height: 1,
-                    backgroundColor: 'rgba(255,255,255,0.36)',
-                  }}
-                />
-                <View
-                  pointerEvents="none"
-                  style={{
-                    position: 'absolute',
-                    top: (cropRect.height / 3) * 2,
-                    left: 0,
-                    right: 0,
-                    height: 1,
-                    backgroundColor: 'rgba(255,255,255,0.36)',
-                  }}
-                />
-              </View>
+                    left: cropRect.x,
+                    top: cropRect.y,
+                    width: cropRect.width,
+                    height: cropRect.height,
+                    borderRadius: scaleSize(14),
+                    borderWidth: scaleSize(2),
+                    borderColor: '#FFFFFF',
+                    backgroundColor: 'transparent',
+                  }}>
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      left: cropRect.width / 3,
+                      top: 0,
+                      bottom: 0,
+                      width: 1,
+                      backgroundColor: 'rgba(255,255,255,0.36)',
+                    }}
+                  />
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      left: (cropRect.width / 3) * 2,
+                      top: 0,
+                      bottom: 0,
+                      width: 1,
+                      backgroundColor: 'rgba(255,255,255,0.36)',
+                    }}
+                  />
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      top: cropRect.height / 3,
+                      left: 0,
+                      right: 0,
+                      height: 1,
+                      backgroundColor: 'rgba(255,255,255,0.36)',
+                    }}
+                  />
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      top: (cropRect.height / 3) * 2,
+                      left: 0,
+                      right: 0,
+                      height: 1,
+                      backgroundColor: 'rgba(255,255,255,0.36)',
+                    }}
+                  />
+                </View>
+              </GestureDetector>
 
               {(
                 [
-                  { key: 'nw', left: cropRect.x, top: cropRect.y, responder: northWestResponder },
+                  { key: 'nw', left: cropRect.x, top: cropRect.y, gesture: northWestGesture },
                   {
                     key: 'ne',
                     left: cropRect.x + cropRect.width,
                     top: cropRect.y,
-                    responder: northEastResponder,
+                    gesture: northEastGesture,
                   },
                   {
                     key: 'sw',
                     left: cropRect.x,
                     top: cropRect.y + cropRect.height,
-                    responder: southWestResponder,
+                    gesture: southWestGesture,
                   },
                   {
                     key: 'se',
                     left: cropRect.x + cropRect.width,
                     top: cropRect.y + cropRect.height,
-                    responder: southEastResponder,
+                    gesture: southEastGesture,
                   },
                 ] as const
               ).map((handle) => (
-                <View
-                  key={handle.key}
-                  {...handle.responder.panHandlers}
-                  style={{
-                    position: 'absolute',
-                    left: handle.left - scaleSize(12),
-                    top: handle.top - scaleSize(12),
-                    width: scaleSize(24),
-                    height: scaleSize(24),
-                    borderRadius: scaleSize(12),
-                    backgroundColor: '#FFFFFF',
-                    borderWidth: 1,
-                    borderColor: '#222222',
-                  }}
-                />
+                <GestureDetector key={handle.key} gesture={handle.gesture}>
+                  <View
+                    style={{
+                      position: 'absolute',
+                      left: handle.left - scaleSize(12),
+                      top: handle.top - scaleSize(12),
+                      width: scaleSize(24),
+                      height: scaleSize(24),
+                      borderRadius: scaleSize(12),
+                      backgroundColor: '#FFFFFF',
+                      borderWidth: 1,
+                      borderColor: '#222222',
+                    }}
+                  />
+                </GestureDetector>
               ))}
             </View>
           ) : (
             <View style={{ alignItems: 'center', justifyContent: 'center' }}>
               <ActivityIndicator size="small" color="#FFFFFF" />
               <Text
-                style={{
-                  marginTop: scaleSize(10),
-                  color: 'rgba(255,255,255,0.72)',
+              style={{
+                marginTop: scaleSize(10),
+                color: 'rgba(255,255,255,0.72)',
                   fontSize: scaleSize(13),
                   lineHeight: scaleSize(18),
-                }}>
-                正在准备裁剪画布...
+              }}>
+                {mode === 'cutout' ? '正在准备抠图裁剪区域...' : '正在准备裁剪画布...'}
               </Text>
             </View>
           )}
@@ -626,7 +649,9 @@ export function DiyImageCropScreen() {
               lineHeight: scaleSize(18),
               textAlign: 'center',
             }}>
-            拖动裁剪框或四角手柄调整范围，确认后再进入 DIY 编辑器。
+            {mode === 'cutout'
+              ? '拖动裁剪框或四角手柄调整范围，确认后将模拟 AI 抠图处理。'
+              : '拖动裁剪框或四角手柄调整范围，确认后再进入 DIY 编辑器。'}
           </Text>
 
           <View

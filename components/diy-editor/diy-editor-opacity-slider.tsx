@@ -1,5 +1,6 @@
 import { memo, useCallback, useMemo, useRef } from 'react';
-import { PanResponder, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { useDesignScale } from '@/hooks/use-design-scale';
 
@@ -43,19 +44,17 @@ export const DiyEditorOpacitySlider = memo(function DiyEditorOpacitySlider({
     [onChange]
   );
 
-  const panResponder = useMemo(
+  const sliderGesture = useMemo(
     () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: (event) => {
-          updateValueFromPageY(event.nativeEvent.pageY);
-        },
-        onPanResponderMove: (event) => {
-          updateValueFromPageY(event.nativeEvent.pageY);
-        },
-      }),
+      Gesture.Pan()
+        .minDistance(0)
+        .runOnJS(true)
+        .onBegin((event) => {
+          updateValueFromPageY(event.absoluteY);
+        })
+        .onUpdate((event) => {
+          updateValueFromPageY(event.absoluteY);
+        }),
     [updateValueFromPageY]
   );
 
@@ -88,58 +87,59 @@ export const DiyEditorOpacitySlider = memo(function DiyEditorOpacitySlider({
           justifyContent: 'center',
           paddingVertical: scaleSize(12),
         }}>
-        <View
-          {...panResponder.panHandlers}
-          style={{
-            width: touchAreaWidth,
-            height: trackHeight,
-            position: 'relative',
-            justifyContent: 'center',
-            alignItems: 'center',
-          }}>
+        <GestureDetector gesture={sliderGesture}>
           <View
-            ref={trackRef}
             style={{
               width: touchAreaWidth,
               height: trackHeight,
+              position: 'relative',
               justifyContent: 'center',
               alignItems: 'center',
             }}>
             <View
+              ref={trackRef}
               style={{
-                width: trackWidth,
+                width: touchAreaWidth,
                 height: trackHeight,
-                borderRadius: 999,
-                backgroundColor: '#E5E5E5',
+                justifyContent: 'center',
+                alignItems: 'center',
               }}>
               <View
                 style={{
-                  position: 'absolute',
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  height: `${value * 100}%`,
+                  width: trackWidth,
+                  height: trackHeight,
                   borderRadius: 999,
-                  backgroundColor: '#222222',
-                }}
-              />
+                  backgroundColor: '#E5E5E5',
+                }}>
+                <View
+                  style={{
+                    position: 'absolute',
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    height: `${value * 100}%`,
+                    borderRadius: 999,
+                    backgroundColor: '#222222',
+                  }}
+                />
+              </View>
             </View>
-          </View>
 
-          <View
-            style={{
-              position: 'absolute',
-              top: knobTop,
-              left: (touchAreaWidth - knobSize) / 2,
-              width: knobSize,
-              height: knobSize,
-              borderRadius: knobSize / 2,
-              borderWidth: 1,
-              borderColor: '#222222',
-              backgroundColor: '#FFFFFF',
-            }}
-          />
-        </View>
+            <View
+              style={{
+                position: 'absolute',
+                top: knobTop,
+                left: (touchAreaWidth - knobSize) / 2,
+                width: knobSize,
+                height: knobSize,
+                borderRadius: knobSize / 2,
+                borderWidth: 1,
+                borderColor: '#222222',
+                backgroundColor: '#FFFFFF',
+              }}
+            />
+          </View>
+        </GestureDetector>
       </View>
 
       <Text

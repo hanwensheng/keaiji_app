@@ -7,6 +7,7 @@ import { useFocusEffect } from '@react-navigation/native';
 
 import { DiyEditorPreviewModal } from '@/components/diy-editor/diy-editor-preview-modal';
 import { HomeEntryOverlay } from '@/components/home/home-entry-overlay';
+import { MyDesignsPanel, type MyDesignCardItem } from '@/components/home/my-designs-panel';
 import { SelectionPageShell } from '@/components/select/selection-page-shell';
 import {
   EFFECT_OPTIONS,
@@ -20,6 +21,7 @@ import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
 import {
   clearActiveDiyDraftId,
   deleteDiyDraft,
+  duplicateDiyDraft,
   loadDiyDraft,
   readDiyDraftIndex,
   resolveDiyDraftSession,
@@ -57,6 +59,7 @@ type StepCardProps = {
 
 const EFFECT_PLACEHOLDER_IMAGE = require('@/assets/images/gongyi-default.png');
 const SELECT_CRAFT_CONTENT_TOP_PADDING = 16;
+const MY_DESIGNS_TAB_ID = '__my_designs__';
 
 type CraftBottomActionsProps = {
   /** 是否展示底部操作区。 */
@@ -70,6 +73,15 @@ type CraftBottomActionsProps = {
   /** 设计稿缩放函数。 */
   scaleSize: (value: number) => number;
 };
+
+/**
+ * 首页一级页签。
+ * `my-designs` 对应固定“我的设计”tab，`craft` 对应具体某个设计壳工作区。
+ */
+type HomePrimaryTabKey = 'my-designs' | 'craft';
+type MyDesignPendingAction =
+  | { type: 'delete'; draftId: string }
+  | { type: 'duplicate'; draftId: string };
 
 /**
  * 读取单个路由参数，兼容字符串数组。
@@ -390,18 +402,40 @@ export function SelectCraftScreen() {
   const [currentDraftId, setCurrentDraftId] = useState<string | null>(
     getSingleParam(params.draftId) ?? null
   );
+  const [activeHomePrimaryTab, setActiveHomePrimaryTab] = useState<HomePrimaryTabKey>(
+    getSingleParam(params.draftId) ? 'craft' : 'my-designs'
+  );
   const [currentModel, setCurrentModel] = useState(
     getSingleParam(params.model)?.trim() || '选择手机型号'
   );
   const [diySummary, setDiySummary] = useState<DiyDraftSummary | null>(null);
   const [draftTabs, setDraftTabs] = useState<DiyDraftIndexItem[]>([]);
+  const [myDesignItems, setMyDesignItems] = useState<MyDesignCardItem[]>([]);
   const [toastMessage, setToastMessage] = useState('');
   const [toastVisible, setToastVisible] = useState(false);
   const [hasResolvedDraftOnce, setHasResolvedDraftOnce] = useState(false);
   const [previewVisible, setPreviewVisible] = useState(false);
   const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const headerTabs = useMemo(() => buildDraftTabLabels(draftTabs), [draftTabs]);
+  const [myDesignPendingAction, setMyDesignPendingAction] = useState<MyDesignPendingAction | null>(
+    null
+  );
+  const draftHeaderTabs = useMemo(() => buildDraftTabLabels(draftTabs), [draftTabs]);
+  const headerTabs = useMemo(
+    () => [
+      {
+        draftId: MY_DESIGNS_TAB_ID,
+        label: '我的设计',
+        fullLabel: '我的设计',
+        type: 'my-designs' as const,
+      },
+      ...draftHeaderTabs.map((item) => ({
+        ...item,
+        type: 'draft' as const,
+      })),
+    ],
+    [draftHeaderTabs]
+  );
 
   /**
    * 同步顶部多手机壳 tab 数据。
@@ -409,6 +443,40 @@ export function SelectCraftScreen() {
   const hydrateDraftTabs = useCallback(async () => {
     const indexItems = await readDiyDraftIndex();
     setDraftTabs(indexItems);
+
+    const compactLabelMap = new Map(
+      buildDraftTabLabels(indexItems).map((item) => [item.draftId, item.label])
+    );
+
+    const nextMyDesignItems = await Promise.all(
+      indexItems.map(async (item) => {
+        const draft = await loadDiyDraft(item.draftId);
+
+        return {
+          draftId: item.draftId,
+          brandName: item.brandName,
+          modelName: item.modelName,
+          compactLabel: compactLabelMap.get(item.draftId) ?? item.modelName,
+          effectLabel:
+            draft?.product.effectLabel ??
+            getOptionTitleByKey(EFFECT_OPTIONS, draft?.product.effectKey),
+          materialLabel:
+            draft?.product.materialLabel ??
+            getOptionTitleByKey(MATERIAL_OPTIONS, draft?.product.materialKey),
+          materialVariantLabel:
+            draft?.product.materialVariantLabel ??
+            getSecondaryTitleByKey(MATERIAL_VARIANTS, draft?.product.materialVariantKey),
+          updatedAt: draft?.updatedAt ?? item.updatedAt,
+          previewUri:
+            draft?.renderedPreviewUri ??
+            draft?.summary.renderedPreviewUri ??
+            draft?.summary.coverPreviewUri ??
+            item.coverPreviewUri,
+        } satisfies MyDesignCardItem;
+      })
+    );
+
+    setMyDesignItems(nextMyDesignItems);
   }, []);
 
   /**
@@ -438,6 +506,7 @@ export function SelectCraftScreen() {
       setSelectedMaterialKey(null);
       setSelectedVariantKey(null);
       setDiySummary(null);
+      setActiveHomePrimaryTab('my-designs');
       await hydrateDraftTabs();
       setHasResolvedDraftOnce(true);
       return;
@@ -449,9 +518,20 @@ export function SelectCraftScreen() {
     setSelectedMaterialKey(nextDraft.product.materialKey ?? null);
     setSelectedVariantKey(nextDraft.product.materialVariantKey ?? null);
     setDiySummary(nextDraft.summary);
+    if (!hasResolvedDraftOnce) {
+      setActiveHomePrimaryTab('craft');
+    }
     await hydrateDraftTabs();
     setHasResolvedDraftOnce(true);
-  }, [currentDraftId, hydrateDraftTabs, params.brand, params.draftId, params.model, router]);
+  }, [
+    currentDraftId,
+    hasResolvedDraftOnce,
+    hydrateDraftTabs,
+    params.brand,
+    params.draftId,
+    params.model,
+    router,
+  ]);
 
   useEffect(() => {
     void hydrateDraft();
@@ -475,7 +555,27 @@ export function SelectCraftScreen() {
   const hasCompletedCraftSteps = Boolean(
     selectedEffectKey && selectedMaterialKey && diySummary?.hasEditorContent
   );
+  const craftTabActive = activeHomePrimaryTab === 'craft' && Boolean(currentDraftId);
   const showHomeOverlay = hasResolvedDraftOnce && !currentDraftId && draftTabs.length === 0;
+  const myDesignActionSheetConfig = useMemo(() => {
+    if (myDesignPendingAction?.type === 'delete') {
+      return {
+        title: '删除设计',
+        description: '删除后该设计将无法恢复，是否继续？',
+        confirmLabel: '确认删除',
+      };
+    }
+
+    if (myDesignPendingAction?.type === 'duplicate') {
+      return {
+        title: '复制设计',
+        description: '将基于当前设计创建一个新的设计副本，是否继续？',
+        confirmLabel: '确认复制',
+      };
+    }
+
+    return null;
+  }, [myDesignPendingAction]);
 
   useEffect(() => {
     if (!toastVisible) {
@@ -506,12 +606,23 @@ export function SelectCraftScreen() {
    */
   const handleSelectDraftTab = useCallback(
     async (draftId: string) => {
-      if (!draftId || draftId === currentDraftId) {
+      if (!draftId) {
+        return;
+      }
+
+      if (draftId === MY_DESIGNS_TAB_ID) {
+        setActiveHomePrimaryTab('my-designs');
+        return;
+      }
+
+      if (draftId === currentDraftId) {
+        setActiveHomePrimaryTab('craft');
         return;
       }
 
       await setActiveDiyDraftId(draftId);
       setCurrentDraftId(draftId);
+      setActiveHomePrimaryTab('craft');
     },
     [currentDraftId]
   );
@@ -590,11 +701,40 @@ export function SelectCraftScreen() {
     setDiySummary(null);
   };
 
+  /**
+   * 处理“我的设计”页签内的删除/复制操作。
+   */
+  const handleConfirmMyDesignAction = useCallback(async () => {
+    if (!myDesignPendingAction) {
+      return;
+    }
+
+    try {
+      if (myDesignPendingAction.type === 'delete') {
+        await deleteDiyDraft(myDesignPendingAction.draftId);
+        await hydrateDraft();
+        showToast('已删除设计');
+        return;
+      }
+
+      await duplicateDiyDraft(myDesignPendingAction.draftId);
+      await hydrateDraft();
+      showToast('已复制设计');
+    } catch {
+      showToast(myDesignPendingAction.type === 'delete' ? '删除失败，请稍后重试' : '复制失败，请稍后重试');
+    } finally {
+      setMyDesignPendingAction(null);
+    }
+  }, [hydrateDraft, myDesignPendingAction, showToast]);
+
   return (
     <>
       <SelectionPageShell
         model={currentModel}
-        onAddModel={() => router.push('/select-device-model')}
+        onAddModel={() => {
+          setActiveHomePrimaryTab('craft');
+          router.push('/select-device-model');
+        }}
         onChangeModel={() =>
           router.push({
             pathname: '/select-device-model',
@@ -610,10 +750,35 @@ export function SelectCraftScreen() {
         }
         onDeleteDesign={resetDesignSelections}
         tabs={headerTabs}
-        activeDraftId={currentDraftId}
-        onSelectTab={handleSelectDraftTab}>
+        activeDraftId={activeHomePrimaryTab === 'my-designs' ? MY_DESIGNS_TAB_ID : currentDraftId}
+        onSelectTab={handleSelectDraftTab}
+        showMoreActions={craftTabActive}>
         <View style={{ flex: 1 }}>
-          {currentDraftId ? (
+          {activeHomePrimaryTab === 'my-designs' ? (
+            <MyDesignsPanel
+              items={myDesignItems}
+              onPressItem={(draftId) => {
+                router.push({
+                  pathname: '/my-design-detail',
+                  params: {
+                    draftId,
+                  },
+                });
+              }}
+              onLongPressItem={(draftId) => {
+                setMyDesignPendingAction({
+                  type: 'delete',
+                  draftId,
+                });
+              }}
+              onDuplicateItem={(draftId) => {
+                setMyDesignPendingAction({
+                  type: 'duplicate',
+                  draftId,
+                });
+              }}
+            />
+          ) : currentDraftId ? (
             <ScrollView
               bounces={false}
               showsVerticalScrollIndicator={false}
@@ -677,7 +842,7 @@ export function SelectCraftScreen() {
           ) : null}
 
           <CraftBottomActions
-            visible={hasCompletedCraftSteps}
+            visible={craftTabActive && hasCompletedCraftSteps}
             onPreview={handlePreviewDesign}
             onSubmit={() => setSubmitConfirmVisible(true)}
             submitting={submitting}
@@ -710,6 +875,19 @@ export function SelectCraftScreen() {
           void handleSubmitOrder();
         }}
       />
+      {myDesignActionSheetConfig ? (
+        <ConfirmActionSheet
+          visible
+          title={myDesignActionSheetConfig.title}
+          description={myDesignActionSheetConfig.description}
+          cancelLabel="取消"
+          confirmLabel={myDesignActionSheetConfig.confirmLabel}
+          onCancel={() => setMyDesignPendingAction(null)}
+          onConfirm={() => {
+            void handleConfirmMyDesignAction();
+          }}
+        />
+      ) : null}
     </>
   );
 }

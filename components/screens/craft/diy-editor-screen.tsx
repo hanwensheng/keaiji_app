@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
-  PanResponder,
+  InteractionManager,
   Pressable,
   Text,
   View,
-  type GestureResponderEvent,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { captureRef } from 'react-native-view-shot';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
-import { getCraftPreviewSource } from '@/components/select/select-options';
 import {
   DIY_CANVAS_HEIGHT,
   DIY_CANVAS_WIDTH,
@@ -75,24 +74,6 @@ function clampValue(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
-function resolveTwoTouchesMetrics(event: GestureResponderEvent) {
-  const touches = event.nativeEvent.touches;
-
-  if (!touches || touches.length < 2) {
-    return null;
-  }
-
-  const [firstTouch, secondTouch] = touches;
-  const deltaX = secondTouch.pageX - firstTouch.pageX;
-  const deltaY = secondTouch.pageY - firstTouch.pageY;
-
-  return {
-    distance: Math.sqrt(deltaX * deltaX + deltaY * deltaY),
-    centerX: (firstTouch.pageX + secondTouch.pageX) / 2,
-    centerY: (firstTouch.pageY + secondTouch.pageY) / 2,
-  };
-}
-
 const DIY_CANVAS_DISPLAY_SCALE = 1.04;
 const DIY_CANVAS_FRAME_LEFT = 72.5;
 const DIY_CANVAS_FRAME_TOP = 39.5;
@@ -134,16 +115,19 @@ export function DiyEditorScreen() {
   });
   const selectedElementRef = useRef<DiyElement | undefined>(undefined);
   const canvasViewportGestureRef = useRef<{
-    scale: number;
-    translateX: number;
-    translateY: number;
-    distance: number;
-    centerX: number;
-    centerY: number;
+    activeCount: number;
+    baseScale: number;
+    baseTranslateX: number;
+    baseTranslateY: number;
+    pinchScale: number;
+    panX: number;
+    panY: number;
   } | null>(null);
   const [previewUri, setPreviewUri] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
   const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
+  const [cutoutPanelVisible, setCutoutPanelVisible] = useState(false);
+  const [cutoutPanelMode, setCutoutPanelMode] = useState<'library' | 'guide'>('library');
   const [textStyleDraft, setTextStyleDraft] = useState<TextStyleDraft>(DEFAULT_TEXT_STYLE_DRAFT);
   const [editorViewportHeight, setEditorViewportHeight] = useState(0);
   const [canvasViewport, setCanvasViewport] = useState<CanvasViewport>({
@@ -182,6 +166,7 @@ export function DiyEditorScreen() {
     setTextDraft,
     selectedElement,
     activeScene,
+    cutoutLibraryAssets,
     orderedLayerElements,
     stickerPresets,
     canUndo,
@@ -192,7 +177,9 @@ export function DiyEditorScreen() {
     selectElement,
     updateSceneOpacity,
     addImageFromPicker,
-    createCutoutFromSelection,
+    addCutoutFromPicker,
+    addCutoutToCanvas,
+    removeCutoutAsset,
     addTextElement,
     updateSelectedTextContent,
     updateSelectedTextStyle,
@@ -216,20 +203,13 @@ export function DiyEditorScreen() {
     modelName,
     brandName,
   });
+  const cutoutPickerLaunchLockedRef = useRef(false);
+  const pendingCutoutPickerLaunchRef = useRef(false);
+  const cutoutPickerLaunchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const assetUriMap = useMemo(() => {
     return Object.fromEntries((draft?.assets ?? []).map((item) => [item.id, item.uri]));
   }, [draft?.assets]);
-  const casePreviewSource = useMemo(() => {
-    if (!draft) {
-      return undefined;
-    }
-
-    return getCraftPreviewSource({
-      effectKey: draft.product.effectKey,
-      materialKey: draft.product.materialKey,
-    });
-  }, [draft]);
   const selectedTextElement = selectedElement?.type === 'text' ? selectedElement : undefined;
 
   useEffect(() => {
@@ -239,6 +219,28 @@ export function DiyEditorScreen() {
   useEffect(() => {
     selectedElementRef.current = selectedElement;
   }, [selectedElement]);
+
+  useEffect(() => {
+    return () => {
+      if (cutoutPickerLaunchTimeoutRef.current) {
+        clearTimeout(cutoutPickerLaunchTimeoutRef.current);
+        cutoutPickerLaunchTimeoutRef.current = null;
+      }
+    };
+  }, []);
+
+  /**
+   * 抠图工具面板使用单一 sheet，在“图库 / 说明”之间切换内容，
+   * 避免两个 ActionSheet 连续切换导致 Android 卡死。
+   */
+  useEffect(() => {
+    if (uiState.activeTool === 'cutout') {
+      setCutoutPanelVisible(true);
+      return;
+    }
+
+    setCutoutPanelVisible(false);
+  }, [uiState.activeTool]);
 
   /**
    * 返回编辑器页时刷新草稿。
@@ -279,54 +281,106 @@ export function DiyEditorScreen() {
     [canvasRenderHeight, canvasRenderWidth]
   );
 
-  const canvasViewportResponder = useMemo(
+  const beginCanvasViewportGesture = useCallback(() => {
+    if (selectedElementRef.current) {
+      return;
+    }
+
+    const currentViewport = canvasViewportRef.current;
+    const session = canvasViewportGestureRef.current;
+
+    if (!session) {
+      canvasViewportGestureRef.current = {
+        activeCount: 1,
+        baseScale: currentViewport.scale,
+        baseTranslateX: currentViewport.translateX,
+        baseTranslateY: currentViewport.translateY,
+        pinchScale: 1,
+        panX: 0,
+        panY: 0,
+      };
+      return;
+    }
+
+    session.activeCount += 1;
+  }, []);
+
+  const applyCanvasViewportGesture = useCallback(() => {
+    const session = canvasViewportGestureRef.current;
+
+    if (!session) {
+      return;
+    }
+
+    setCanvasViewport(
+      clampCanvasViewport(
+        session.baseScale * session.pinchScale,
+        session.baseTranslateX + session.panX,
+        session.baseTranslateY + session.panY
+      )
+    );
+  }, [clampCanvasViewport]);
+
+  const finishCanvasViewportGesture = useCallback(() => {
+    const session = canvasViewportGestureRef.current;
+
+    if (!session) {
+      return;
+    }
+
+    session.activeCount -= 1;
+
+    if (session.activeCount <= 0) {
+      canvasViewportGestureRef.current = null;
+    }
+  }, []);
+
+  const canvasViewportGesture = useMemo(
     () =>
-      PanResponder.create({
-        onStartShouldSetPanResponderCapture: (event) =>
-          !selectedElementRef.current && (event.nativeEvent.touches?.length ?? 0) >= 2,
-        onMoveShouldSetPanResponderCapture: (event) =>
-          !selectedElementRef.current && (event.nativeEvent.touches?.length ?? 0) >= 2,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: (event) => {
-          const metrics = resolveTwoTouchesMetrics(event);
+      Gesture.Simultaneous(
+        Gesture.Pan()
+          .enabled(!selectedElement)
+          .minPointers(2)
+          .maxPointers(2)
+          .runOnJS(true)
+          .onStart(() => {
+            beginCanvasViewportGesture();
+          })
+          .onUpdate((event) => {
+            const session = canvasViewportGestureRef.current;
 
-          if (!metrics) {
-            return;
-          }
+            if (!session) {
+              return;
+            }
 
-          const currentViewport = canvasViewportRef.current;
-          canvasViewportGestureRef.current = {
-            scale: currentViewport.scale,
-            translateX: currentViewport.translateX,
-            translateY: currentViewport.translateY,
-            distance: metrics.distance,
-            centerX: metrics.centerX,
-            centerY: metrics.centerY,
-          };
-        },
-        onPanResponderMove: (event) => {
-          const metrics = resolveTwoTouchesMetrics(event);
-          const snapshot = canvasViewportGestureRef.current;
+            session.panX = event.translationX;
+            session.panY = event.translationY;
+            applyCanvasViewportGesture();
+          })
+          .onFinalize(() => {
+            finishCanvasViewportGesture();
+          }),
+        Gesture.Pinch()
+          .enabled(!selectedElement)
+          .runOnJS(true)
+          .onStart(() => {
+            beginCanvasViewportGesture();
+          })
+          .onUpdate((event) => {
+            const session = canvasViewportGestureRef.current;
 
-          if (!metrics || !snapshot) {
-            return;
-          }
+            if (!session) {
+              return;
+            }
 
-          const scaleRatio = metrics.distance / Math.max(snapshot.distance, 1);
-          const nextScale = snapshot.scale * scaleRatio;
-          const nextTranslateX = snapshot.translateX + (metrics.centerX - snapshot.centerX);
-          const nextTranslateY = snapshot.translateY + (metrics.centerY - snapshot.centerY);
-
-          setCanvasViewport(clampCanvasViewport(nextScale, nextTranslateX, nextTranslateY));
-        },
-        onPanResponderRelease: () => {
-          canvasViewportGestureRef.current = null;
-        },
-        onPanResponderTerminate: () => {
-          canvasViewportGestureRef.current = null;
-        },
-      }),
-    [clampCanvasViewport]
+            session.pinchScale = event.scale;
+            applyCanvasViewportGesture();
+          })
+          .onFinalize(() => {
+            finishCanvasViewportGesture();
+          })
+      ),
+    [applyCanvasViewportGesture, beginCanvasViewportGesture, finishCanvasViewportGesture, selectedElement]
   );
 
   /**
@@ -587,6 +641,70 @@ export function DiyEditorScreen() {
     addTextElement(nextText, textStyleDraft);
   }, [addTextElement, closeTool, selectedTextElement, textDraft, textStyleDraft, updateSelectedTextContent]);
 
+  /**
+   * 抠图工具点击上传时，先切到说明视图。
+   */
+  const handleOpenCutoutGuide = useCallback(() => {
+    setCutoutPanelMode('guide');
+  }, []);
+
+  /**
+   * 关闭抠图面板。
+   */
+  const handleCloseCutoutPanel = useCallback(() => {
+    setCutoutPanelMode('library');
+    closeTool();
+  }, [closeTool]);
+
+  /**
+   * 阅读抠图说明后，正式进入选图与裁剪流程。
+   */
+  const handleAcknowledgeCutoutGuide = useCallback(() => {
+    if (cutoutPickerLaunchLockedRef.current) {
+      return;
+    }
+
+    cutoutPickerLaunchLockedRef.current = true;
+    pendingCutoutPickerLaunchRef.current = true;
+    setCutoutPanelMode('library');
+    closeTool();
+  }, [closeTool]);
+
+  /**
+   * 只有在抠图面板真正关闭之后，才去拉起系统相册。
+   * 这样可以避免 Android 下弹层遮罩和系统面板抢占焦点导致的卡死。
+   */
+  const handleAfterCloseCutoutPanel = useCallback(() => {
+    if (!pendingCutoutPickerLaunchRef.current) {
+      return;
+    }
+
+    pendingCutoutPickerLaunchRef.current = false;
+
+    if (cutoutPickerLaunchTimeoutRef.current) {
+      clearTimeout(cutoutPickerLaunchTimeoutRef.current);
+    }
+
+    cutoutPickerLaunchTimeoutRef.current = setTimeout(() => {
+      cutoutPickerLaunchTimeoutRef.current = null;
+      InteractionManager.runAfterInteractions(() => {
+        void addCutoutFromPicker().finally(() => {
+          cutoutPickerLaunchLockedRef.current = false;
+        });
+      });
+    }, 120);
+  }, [addCutoutFromPicker]);
+
+  /**
+   * 删除图库中的单个抠图结果。
+   */
+  const handleDeleteCutoutAsset = useCallback(
+    (assetId: string) => {
+      void removeCutoutAsset(assetId);
+    },
+    [removeCutoutAsset]
+  );
+
   if (isLoading || !draft || !activeScene) {
     return (
       <View style={{ flex: 1, backgroundColor: '#F7F7F7', alignItems: 'center', justifyContent: 'center' }}>
@@ -643,41 +761,41 @@ export function DiyEditorScreen() {
               left: scaleEditorSize(DIY_CANVAS_FRAME_LEFT),
               top: scaleEditorSize(DIY_CANVAS_FRAME_TOP),
             }}>
-            <View
-              {...canvasViewportResponder.panHandlers}
-              style={{
-                width: canvasRenderWidth,
-                height: canvasRenderHeight,
-                overflow: 'hidden',
-              }}>
+            <GestureDetector gesture={canvasViewportGesture}>
               <View
                 style={{
                   width: canvasRenderWidth,
                   height: canvasRenderHeight,
-                  transform: [
-                    { scale: canvasViewport.scale },
-                    { translateX: canvasViewport.translateX },
-                    { translateY: canvasViewport.translateY },
-                  ],
+                  overflow: 'hidden',
                 }}>
-                <DiyEditorCanvas
-                  ref={canvasRef}
-                  casePreviewSource={casePreviewSource}
-                  backgroundScene={draft.scenes.background}
-                  foregroundScene={draft.scenes.foreground}
-                  selectedElement={selectedElement}
-                  assetUriMap={assetUriMap}
-                  onPressElement={handlePressElement}
-                  onPressEmpty={() => selectElement(undefined)}
-                  onBeginGesture={beginElementGesture}
-                  onUpdateTransform={updateSelectedTransform}
-                  onFinishGesture={finishElementGesture}
-                  onDoubleTapSelectedText={handleOpenSelectedTextEditor}
-                  viewportScale={canvasViewport.scale}
-                  displayScale={canvasDisplayScale}
-                />
+                <View
+                  style={{
+                    width: canvasRenderWidth,
+                    height: canvasRenderHeight,
+                    transform: [
+                      { scale: canvasViewport.scale },
+                      { translateX: canvasViewport.translateX },
+                      { translateY: canvasViewport.translateY },
+                    ],
+                  }}>
+                  <DiyEditorCanvas
+                    ref={canvasRef}
+                    backgroundScene={draft.scenes.background}
+                    foregroundScene={draft.scenes.foreground}
+                    selectedElement={selectedElement}
+                    assetUriMap={assetUriMap}
+                    onPressElement={handlePressElement}
+                    onPressEmpty={() => selectElement(undefined)}
+                    onBeginGesture={beginElementGesture}
+                    onUpdateTransform={updateSelectedTransform}
+                    onFinishGesture={finishElementGesture}
+                    onDoubleTapSelectedText={handleOpenSelectedTextEditor}
+                    viewportScale={canvasViewport.scale}
+                    displayScale={canvasDisplayScale}
+                  />
+                </View>
               </View>
-            </View>
+            </GestureDetector>
           </View>
 
           <View
@@ -795,14 +913,20 @@ export function DiyEditorScreen() {
         />
       ) : null}
 
-      {uiState.activeTool === 'cutout' ? (
-        <DiyCutoutPanel
-          visible
-          onClose={closeTool}
-          canCreateCutout={selectedElement?.type === 'image' || selectedElement?.type === 'cutout'}
-          onCreateCutout={createCutoutFromSelection}
-        />
-      ) : null}
+      <DiyCutoutPanel
+        visible={cutoutPanelVisible}
+        mode={cutoutPanelMode}
+        onClose={handleCloseCutoutPanel}
+        onAfterClose={handleAfterCloseCutoutPanel}
+        libraryAssets={cutoutLibraryAssets}
+        assetUriMap={assetUriMap}
+        onPressAdd={handleOpenCutoutGuide}
+        onAcknowledgeGuide={handleAcknowledgeCutoutGuide}
+        onDeleteCutout={handleDeleteCutoutAsset}
+        onSelectCutout={(assetId) => {
+          void addCutoutToCanvas(assetId);
+        }}
+      />
 
       {uiState.activeTool === 'text' ? (
         <DiyTextPanel
