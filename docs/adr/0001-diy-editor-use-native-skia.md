@@ -53,6 +53,5 @@ DIY 图片编辑区需要实现：
 
 ## References
 
-- [DIY 图片编辑区完整技术方案](D:/suda/keaiji_app_hui/docs/plans/2026-04-16-diy-editor-design.md)
+- [DIY 图片编辑区完整技术方案](../plans/2026-04-16-diy-editor-design.md)
 - [react-native-skia](https://github.com/Shopify/react-native-skia)
-

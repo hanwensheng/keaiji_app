@@ -1,12 +1,22 @@
 # keaiji_app_hui
 
-壳爱记 App 原型工程，基于 **Expo Router + React Native**，当前重点是跑通手机壳 DIY 主链路：
+壳爱记 App 原型工程，基于 **Expo Router + React Native**。
+
+当前品牌基线：
+
+- App 名称：`壳爱记`
+- 打包图标、启动图与 favicon 统一来自 `assets/images/keaiji-logo-source.png`
+
+当前重点链路：
 
 - `/home` 首页与手机工艺页
 - `/select-device-model` 机型选择
 - `/select-effect` 效果选择
 - `/select-material` 材质选择
 - `/diy-editor` DIY 编辑器
+- `/mine` 我的账号中心
+- `/mine-settings` 设置页与账号安全链路
+- `/mine-login` 手机号登录链路
 
 ## 启动
 
@@ -29,6 +39,7 @@ app/                     Expo Router 路由层
 components/screens/      页面层
 components/              业务组件层
 features/                领域层
+hooks/                   公共行为层
 docs/                    项目文档
 design/                  Figma / PR 参考资产
 ```
@@ -39,6 +50,7 @@ design/                  Figma / PR 参考资产
 - `components/screens/` 负责页面编排
 - `components/` 放可复用 UI 模块
 - `features/` 放领域状态、仓储与工具方法
+- `hooks/` 放跨页面复用行为
 
 ## 关键文档
 
@@ -47,6 +59,7 @@ design/                  Figma / PR 参考资产
 - [DIY 编辑器设计留痕](docs/plans/2026-04-16-diy-editor-design.md)
 - [DIY 编辑器实施留痕](docs/plans/2026-04-16-diy-editor-implementation.md)
 - [选择流程与编辑器界面修正留痕](docs/plans/2026-04-17-selection-and-editor-ui-polish.md)
+- [Mine 与品牌配置实施留痕](docs/plans/2026-04-18-mine-and-brand-implementation.md)
 
 ## 环境变量
 

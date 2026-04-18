@@ -30,6 +30,22 @@ export default function RootLayout() {
           <Stack.Screen name="diy-image-crop" options={{ headerShown: false }} />
           <Stack.Screen name="missing-device-model" options={{ headerShown: false }} />
           <Stack.Screen name="missing-device-model-success" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-login" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-phone-login" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-login-code" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-settings" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-account-security" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-system-permissions" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-about" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-faq" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-help-feedback" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-coupons" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-addresses" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-address-create" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-address-edit" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-set-phone-verify" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-set-phone" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-account-deletion" options={{ headerShown: false }} />
           <Stack.Screen name="service-agreement" options={{ title: '服务协议' }} />
           <Stack.Screen name="privacy-policy" options={{ title: '隐私政策' }} />
           <Stack.Screen name="welcome-gift" options={{ title: '新人礼包' }} />

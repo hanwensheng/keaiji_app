@@ -1,0 +1,71 @@
+import { useRouter } from 'expo-router';
+
+import { MineCard, MineListRow, MinePageShell, MineSecondaryButton, MineSwitch } from '@/components/mine';
+import { useAccountProfile } from '@/features/account';
+import { useDesignScale } from '@/hooks/use-design-scale';
+
+/**
+ * 设置页。
+ */
+export function SettingsScreen() {
+  const router = useRouter();
+  const { scaleSize } = useDesignScale();
+  const { profile, logout, setNotificationsEnabled, setPersonalizedRecommendationEnabled } = useAccountProfile();
+  const versionLabel = 'v.1.2.0';
+
+  return (
+    <MinePageShell
+      title="设置"
+      onBack={() => router.back()}
+      footer={
+        <MineSecondaryButton
+          label="退出登录"
+          onPress={async () => {
+            await logout();
+            router.replace('/mine-login');
+          }}
+          style={{
+            width: scaleSize(154),
+            alignSelf: 'center',
+          }}
+        />
+      }>
+      <MineCard>
+        <MineListRow title="账号安全" onPress={() => router.push('/mine-account-security')} isLast />
+      </MineCard>
+
+      <MineCard
+        style={{
+          marginTop: scaleSize(16),
+        }}>
+        <MineListRow
+          title="新消息通知与推送管理"
+          rightSlot={
+            <MineSwitch value={Boolean(profile?.notificationsEnabled)} onValueChange={setNotificationsEnabled} />
+          }
+          showChevron={false}
+        />
+        <MineListRow
+          title="个性化推荐"
+          rightSlot={
+            <MineSwitch
+              value={Boolean(profile?.personalizedRecommendationEnabled)}
+              onValueChange={setPersonalizedRecommendationEnabled}
+            />
+          }
+          showChevron={false}
+        />
+        <MineListRow title="系统授权管理" onPress={() => router.push('/mine-system-permissions')} isLast />
+      </MineCard>
+
+      <MineCard
+        style={{
+          marginTop: scaleSize(16),
+        }}>
+        <MineListRow title="关于我们" rightText={versionLabel} onPress={() => router.push('/mine-about')} />
+        <MineListRow title="常见问题" onPress={() => router.push('/mine-faq')} />
+        <MineListRow title="帮助与反馈" onPress={() => router.push('/mine-help-feedback')} isLast />
+      </MineCard>
+    </MinePageShell>
+  );
+}

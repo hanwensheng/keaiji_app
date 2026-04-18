@@ -6,13 +6,13 @@
 
 本次方案以 App 为主，不优先走 WebView 编辑器嵌入路线。设计稿来源如下：
 
-- [图片diy区.jsx](D:/suda/keaiji_app_hui/design/figma-exports/图片diy区.jsx)
-- [图片diy区.svg](D:/suda/keaiji_app_hui/design/figma-exports/图片diy区.svg)
-- [图片功能.svg](D:/suda/keaiji_app_hui/design/pr/图片功能.svg)
-- [抠图功能.svg](D:/suda/keaiji_app_hui/design/pr/抠图功能.svg)
-- [文字功能.svg](D:/suda/keaiji_app_hui/design/pr/文字功能.svg)
-- [贴纸功能.svg](D:/suda/keaiji_app_hui/design/pr/贴纸功能.svg)
-- [图层功能.svg](D:/suda/keaiji_app_hui/design/pr/图层功能.svg)
+- [图片diy区.jsx](../../design/figma-exports/图片diy区.jsx)
+- [图片diy区.svg](../../design/figma-exports/图片diy区.svg)
+- [图片功能.svg](../../design/pr/图片功能.svg)
+- [抠图功能.svg](../../design/pr/抠图功能.svg)
+- [文字功能.svg](../../design/pr/文字功能.svg)
+- [贴纸功能.svg](../../design/pr/贴纸功能.svg)
+- [图层功能.svg](../../design/pr/图层功能.svg)
 
 DIY 区不是普通裁剪页，而是完整的多元素编辑器，至少包含：
 

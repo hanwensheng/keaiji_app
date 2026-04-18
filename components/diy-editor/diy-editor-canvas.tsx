@@ -67,7 +67,6 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const innerRadius = scaleCanvasValue(38);
   const cameraBlockWidth = scaleCanvasValue(198);
   const cameraBlockHeight = scaleCanvasValue(112);
-  const backgroundTemplateOpacity = backgroundScene.backgroundOpacity;
   const foregroundTemplateOpacity = foregroundScene.backgroundOpacity * 0.12;
 
   /**

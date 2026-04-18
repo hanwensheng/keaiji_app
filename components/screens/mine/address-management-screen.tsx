@@ -1,0 +1,131 @@
+import { useRouter } from 'expo-router';
+import { Pressable, Text, View } from 'react-native';
+
+import { MineCard, MineEditIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
+import { AppToast } from '@/components/ui/app-toast';
+import { maskPhoneNumber, useAccountProfile } from '@/features/account';
+import { useDesignScale } from '@/hooks/use-design-scale';
+import { useTransientToast } from '@/hooks/use-transient-toast';
+
+/**
+ * 地址管理页。
+ */
+export function AddressManagementScreen() {
+  const router = useRouter();
+  const { scaleSize } = useDesignScale();
+  const { profile, setDefaultAddress } = useAccountProfile();
+  const { toastVisible, toastMessage, showToast } = useTransientToast();
+
+  const handleSetDefault = async (addressId: string) => {
+    await setDefaultAddress(addressId);
+    showToast('已切换默认收货地址');
+  };
+
+  return (
+    <>
+      <MinePageShell
+        title="收货地址"
+        onBack={() => router.back()}
+        footer={<MinePrimaryButton label="新增收货地址" onPress={() => router.push('/mine-address-create')} />}>
+        {profile?.addresses.map((address) => (
+          <MineCard
+            key={address.id}
+            style={{
+              marginBottom: scaleSize(14),
+              paddingTop: scaleSize(18),
+              paddingBottom: scaleSize(18),
+            }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void handleSetDefault(address.id)}
+                style={{ flex: 1, paddingRight: scaleSize(12) }}>
+                <Text
+                  style={{
+                    color: '#555555',
+                    fontSize: scaleSize(16),
+                    lineHeight: scaleSize(22),
+                    fontWeight: '600',
+                  }}>
+                  {address.addressLine}
+                </Text>
+
+                <View
+                  style={{
+                    marginTop: scaleSize(12),
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                  }}>
+                  <Text
+                    style={{
+                      color: '#4E4E4E',
+                      fontSize: scaleSize(14),
+                      lineHeight: scaleSize(20),
+                    }}>
+                    {address.recipientName} {maskPhoneNumber(address.phone)}
+                  </Text>
+
+                  {address.isDefault ? (
+                    <View
+                      style={{
+                        marginLeft: scaleSize(8),
+                        paddingHorizontal: scaleSize(8),
+                        height: scaleSize(20),
+                        borderRadius: 999,
+                        backgroundColor: '#222222',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}>
+                      <Text
+                        style={{
+                          color: '#FFFFFF',
+                          fontSize: scaleSize(10),
+                          lineHeight: scaleSize(12),
+                          fontWeight: '500',
+                        }}>
+                        默认
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push(`/mine-address-edit?addressId=${address.id}`)}
+                style={{
+                  width: scaleSize(28),
+                  height: scaleSize(28),
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <MineEditIcon size={scaleSize(18)} />
+              </Pressable>
+            </View>
+          </MineCard>
+        ))}
+
+        {!profile?.addresses.length ? (
+          <MineCard
+            style={{
+              paddingTop: scaleSize(24),
+              paddingBottom: scaleSize(24),
+              alignItems: 'center',
+            }}>
+            <Text
+              style={{
+                color: '#A0A0A0',
+                fontSize: scaleSize(14),
+                lineHeight: scaleSize(20),
+              }}>
+              还没有收货地址，先新增一个吧
+            </Text>
+          </MineCard>
+        ) : null}
+      </MinePageShell>
+
+      <AppToast visible={toastVisible} message={toastMessage} />
+    </>
+  );
+}

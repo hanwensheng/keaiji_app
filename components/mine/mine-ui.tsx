@@ -1,0 +1,441 @@
+import type { PropsWithChildren, ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useDesignScale } from '@/hooks/use-design-scale';
+
+import { MineBackIcon, MineChevronIcon } from './mine-icons';
+
+export const MINE_LOGO_SOURCE = require('@/assets/images/keaiji-logo-source.png');
+export const MINE_AVATAR_SOURCE = require('@/assets/images/mine-avatar.png');
+
+type MinePageShellProps = PropsWithChildren<{
+  title: string;
+  right?: ReactNode;
+  rightSlotWidth?: number;
+  footer?: ReactNode;
+  showBack?: boolean;
+  onBack?: () => void;
+  scrollable?: boolean;
+  backgroundColor?: string;
+  headerVariant?: 'default' | 'minimal' | 'none';
+  bodyPaddingHorizontal?: number;
+  bodyPaddingTop?: number;
+  contentContainerStyle?: ViewStyle;
+}>;
+
+/**
+ * “我的”板块通用页面壳层。
+ */
+export function MinePageShell({
+  title,
+  right,
+  rightSlotWidth = 36,
+  footer,
+  showBack = true,
+  onBack,
+  scrollable = true,
+  backgroundColor = '#F6F6F6',
+  headerVariant = 'default',
+  bodyPaddingHorizontal = 20,
+  bodyPaddingTop = 16,
+  contentContainerStyle,
+  children,
+}: MinePageShellProps) {
+  const insets = useSafeAreaInsets();
+  const { scaleSize } = useDesignScale();
+  const sideSlotWidth = scaleSize(rightSlotWidth);
+
+  const body = scrollable ? (
+    <ScrollView
+      bounces={false}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={[
+        {
+          paddingHorizontal: scaleSize(bodyPaddingHorizontal),
+          paddingTop: scaleSize(bodyPaddingTop),
+          paddingBottom: scaleSize(20),
+        },
+        contentContainerStyle,
+      ]}>
+      {children}
+    </ScrollView>
+  ) : (
+    <View
+      style={[
+        {
+          flex: 1,
+          paddingHorizontal: scaleSize(bodyPaddingHorizontal),
+          paddingTop: scaleSize(bodyPaddingTop),
+        },
+        contentContainerStyle,
+      ]}>
+      {children}
+    </View>
+  );
+
+  return (
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {headerVariant === 'none' ? (
+        <View
+          style={{
+            height: insets.top,
+            backgroundColor,
+          }}
+        />
+      ) : (
+        <View
+          style={{
+            paddingTop: insets.top,
+            backgroundColor: '#FFFFFF',
+          }}>
+          <View
+            style={{
+              height: headerVariant === 'minimal' ? scaleSize(38) : scaleSize(44),
+              paddingHorizontal: scaleSize(12),
+              flexDirection: 'row',
+              alignItems: 'center',
+            }}>
+            <View style={{ width: sideSlotWidth, alignItems: 'flex-start' }}>
+              {showBack ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={onBack}
+                  style={{
+                    width: scaleSize(28),
+                    height: scaleSize(28),
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <MineBackIcon size={scaleSize(22)} />
+                </Pressable>
+              ) : null}
+            </View>
+
+            {headerVariant === 'default' ? (
+              <Text
+                style={{
+                  flex: 1,
+                  color: '#222222',
+                  fontSize: scaleSize(16),
+                  lineHeight: scaleSize(22),
+                  fontWeight: '600',
+                }}>
+                {title}
+              </Text>
+            ) : (
+              <View style={{ flex: 1 }} />
+            )}
+
+            <View style={{ width: sideSlotWidth, alignItems: 'flex-end' }}>{right}</View>
+          </View>
+        </View>
+      )}
+
+      <View style={{ flex: 1 }}>{body}</View>
+
+      {footer ? (
+        <View
+          style={{
+            paddingHorizontal: scaleSize(bodyPaddingHorizontal),
+            paddingTop: scaleSize(12),
+            paddingBottom: Math.max(insets.bottom, scaleSize(16)),
+            backgroundColor,
+          }}>
+          {footer}
+        </View>
+      ) : null}
+    </KeyboardAvoidingView>
+  );
+}
+
+/**
+ * 通用白色卡片容器。
+ */
+export function MineCard({
+  children,
+  style,
+}: PropsWithChildren<{
+  style?: ViewStyle;
+}>) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <View
+      style={[
+        {
+          borderRadius: scaleSize(16),
+          backgroundColor: '#FFFFFF',
+          paddingHorizontal: scaleSize(16),
+        },
+        style,
+      ]}>
+      {children}
+    </View>
+  );
+}
+
+/**
+ * 分组标题。
+ */
+export function MineSectionTitle({ children }: PropsWithChildren) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <Text
+      style={{
+        marginBottom: scaleSize(12),
+        color: '#222222',
+        fontSize: scaleSize(16),
+        lineHeight: scaleSize(22),
+        fontWeight: '600',
+      }}>
+      {children}
+    </Text>
+  );
+}
+
+type MineListRowProps = {
+  title: string;
+  subtitle?: string;
+  icon?: ReactNode;
+  rightText?: string;
+  rightSlot?: ReactNode;
+  onPress?: () => void;
+  showChevron?: boolean;
+  isLast?: boolean;
+  titleColor?: string;
+};
+
+/**
+ * 通用列表行。
+ */
+export function MineListRow({
+  title,
+  subtitle,
+  icon,
+  rightText,
+  rightSlot,
+  onPress,
+  showChevron = true,
+  isLast = false,
+  titleColor = '#222222',
+}: MineListRowProps) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      disabled={!onPress}
+      onPress={onPress}
+      style={{
+        minHeight: scaleSize(62),
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderBottomWidth: isLast ? 0 : 1,
+        borderBottomColor: '#F1F1F1',
+        gap: scaleSize(12),
+      }}>
+      {icon ? <View style={{ width: scaleSize(22), alignItems: 'center' }}>{icon}</View> : null}
+
+      <View style={{ flex: 1, paddingVertical: scaleSize(14) }}>
+        <Text
+          style={{
+            color: titleColor,
+            fontSize: scaleSize(15),
+            lineHeight: scaleSize(20),
+            fontWeight: '500',
+          }}>
+          {title}
+        </Text>
+
+        {subtitle ? (
+          <Text
+            style={{
+              marginTop: scaleSize(4),
+              color: '#9B9B9B',
+              fontSize: scaleSize(12),
+              lineHeight: scaleSize(17),
+              fontWeight: '400',
+            }}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+
+      {rightText ? (
+        <Text
+          style={{
+            color: '#8A8A8A',
+            fontSize: scaleSize(14),
+            lineHeight: scaleSize(18),
+            fontWeight: '400',
+          }}>
+          {rightText}
+        </Text>
+      ) : null}
+
+      {rightSlot}
+
+      {showChevron ? <MineChevronIcon size={scaleSize(18)} /> : null}
+    </Pressable>
+  );
+}
+
+type MineActionButtonProps = {
+  label: string;
+  onPress?: () => void;
+  disabled?: boolean;
+  style?: ViewStyle;
+};
+
+/**
+ * 黑色主按钮。
+ */
+export function MinePrimaryButton({ label, onPress, disabled = false, style }: MineActionButtonProps) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={{
+        width: '100%',
+        height: scaleSize(52),
+        borderRadius: 999,
+        backgroundColor: disabled ? '#BDBDBD' : '#222222',
+        alignItems: 'center',
+        justifyContent: 'center',
+        ...(style ?? {}),
+      }}>
+      <Text
+        style={{
+          color: '#FFFFFF',
+          fontSize: scaleSize(18),
+          lineHeight: scaleSize(22),
+          fontWeight: '600',
+        }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * 白底描边按钮。
+ */
+export function MineSecondaryButton({ label, onPress, disabled = false, style }: MineActionButtonProps) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={{
+        width: '100%',
+        height: scaleSize(52),
+        borderRadius: 999,
+        borderWidth: 1,
+        borderColor: '#D8D8D8',
+        backgroundColor: '#FFFFFF',
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: disabled ? 0.7 : 1,
+        ...(style ?? {}),
+      }}>
+      <Text
+        style={{
+          color: '#999999',
+          fontSize: scaleSize(18),
+          lineHeight: scaleSize(22),
+          fontWeight: '500',
+        }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * 设置页开关。
+ */
+export function MineSwitch({
+  value,
+  onValueChange,
+}: {
+  value: boolean;
+  onValueChange?: (nextValue: boolean) => void;
+}) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      onPress={() => onValueChange?.(!value)}
+      style={{
+        width: scaleSize(50),
+        height: scaleSize(30),
+        borderRadius: 999,
+        padding: scaleSize(2),
+        backgroundColor: value ? '#222222' : '#D9D9D9',
+        justifyContent: 'center',
+      }}>
+      <View
+        style={{
+          width: scaleSize(26),
+          height: scaleSize(26),
+          borderRadius: 999,
+          backgroundColor: '#FFFFFF',
+          alignSelf: value ? 'flex-end' : 'flex-start',
+        }}
+      />
+    </Pressable>
+  );
+}
+
+/**
+ * 圆形勾选框。
+ */
+export function MineCheckbox({
+  checked,
+  onPress,
+}: {
+  checked: boolean;
+  onPress?: () => void;
+}) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      onPress={onPress}
+      style={{
+        width: scaleSize(20),
+        height: scaleSize(20),
+        borderRadius: 999,
+        borderWidth: 1,
+        borderColor: checked ? '#222222' : '#D8D8D8',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: checked ? '#222222' : '#FFFFFF',
+      }}>
+      {checked ? (
+        <View
+          style={{
+            width: scaleSize(8),
+            height: scaleSize(8),
+            borderRadius: 999,
+            backgroundColor: '#FFFFFF',
+          }}
+        />
+      ) : null}
+    </Pressable>
+  );
+}

@@ -87,6 +87,7 @@ export default function TabLayout() {
         name="mine"
         options={{
           title: '我的',
+          headerShown: false,
           tabBarLabel: '我的',
           tabBarIcon: ({ focused }) => (
             <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }}>
