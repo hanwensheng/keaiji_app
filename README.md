@@ -5,7 +5,8 @@
 当前品牌基线：
 
 - App 名称：`壳爱记`
-- 打包图标、启动图与 favicon 统一来自 `assets/images/keaiji-logo-source.png`
+- 打包图标、启动图与 favicon 统一由 `assets/images/keaiji-logo-source.svg` 生成
+- 桌面端通用图标产物位于 `assets/desktop-icons/`
 
 当前重点链路：
 
@@ -42,6 +43,12 @@ npm run start
 ```bash
 npm run lint
 npx tsc --noEmit
+```
+
+品牌资源更新：
+
+```bash
+npm run brand:generate
 ```
 
 ## 当前目录分层

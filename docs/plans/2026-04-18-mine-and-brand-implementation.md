@@ -18,19 +18,23 @@
 
 ### 2.2 图标资源
 
-以用户提供的 `Group 340.png` 为源图，已生成并接入以下资源：
+以用户提供的 `Group 340` logo 为母版，当前已落地 SVG 源文件并生成以下资源：
 
+- `assets/images/keaiji-logo-source.svg`
+- `assets/images/keaiji-logo-adaptive.svg`
 - `assets/images/keaiji-logo-source.png`
 - `assets/images/icon.png`
 - `assets/images/android-icon-foreground.png`
 - `assets/images/android-icon-monochrome.png`
 - `assets/images/splash-icon.png`
 - `assets/images/favicon.png`
+- `assets/desktop-icons/keaiji-logo.icns`
+- `assets/desktop-icons/keaiji-logo.ico`
 
 补充说明：
 
 - Android 自适应图标背景色统一为 `#232323`
-- 当前源图分辨率较小，可满足原型与测试包，正式发版建议替换为更高分辨率母版
+- `npm run brand:generate` 可重新生成整套品牌资源
 
 ---
 
