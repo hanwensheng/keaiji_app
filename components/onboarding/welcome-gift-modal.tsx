@@ -22,7 +22,14 @@ export function WelcomeGiftModal({
   const { scaleSize } = useDesignScale();
 
   return (
-    <Modal animationType="fade" transparent visible={visible}>
+    <Modal
+      animationType="fade"
+      hardwareAccelerated
+      onRequestClose={onDismiss}
+      presentationStyle="overFullScreen"
+      statusBarTranslucent
+      transparent
+      visible={visible}>
       <View
         style={{
           flex: 1,

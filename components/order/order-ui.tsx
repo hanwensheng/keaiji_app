@@ -1,0 +1,930 @@
+import { useEffect, useMemo, useState, type Dispatch, type PropsWithChildren, type ReactNode, type SetStateAction } from 'react';
+import { Image, Pressable, Text, View, type ImageSourcePropType, type ViewStyle } from 'react-native';
+
+import { MineCard, MineCheckCircleIcon, MineCircleIcon, MineChevronDownIcon, MineChevronIcon, MineChevronUpIcon } from '@/components/mine';
+import type { OrderAddressSnapshot, OrderCouponSnapshot, OrderRecord, OrderStatus, OrderTabKey } from '@/features/order';
+import { useDesignScale } from '@/hooks/use-design-scale';
+
+import {
+  OrderCustomizingIcon,
+  OrderDeliveredIcon,
+  OrderInfoCircleIcon,
+  OrderStarIcon,
+  OrderWechatIcon,
+} from './order-icons';
+
+const DEFAULT_PHONE_SOURCE = require('@/assets/images/default-phone.png');
+const COUNTDOWN_SUBSCRIBERS = new Set<Dispatch<SetStateAction<number>>>();
+let countdownTicker: ReturnType<typeof setInterval> | null = null;
+
+function ensureCountdownTicker() {
+  if (!countdownTicker) {
+    countdownTicker = setInterval(() => {
+      const now = Date.now();
+      COUNTDOWN_SUBSCRIBERS.forEach((listener) => listener(now));
+    }, 1000);
+  }
+}
+
+function releaseCountdownTicker() {
+  if (COUNTDOWN_SUBSCRIBERS.size === 0 && countdownTicker) {
+    clearInterval(countdownTicker);
+    countdownTicker = null;
+  }
+}
+
+export const ORDER_TAB_ITEMS: { key: OrderTabKey; label: string }[] = [
+  { key: 'all', label: '全部' },
+  { key: 'pending-payment', label: '待付款' },
+  { key: 'pending-shipment', label: '待发货' },
+  { key: 'pending-receive', label: '待收货' },
+  { key: 'completed', label: '已完成' },
+];
+
+export function getOrderStatusLabel(status: OrderStatus) {
+  switch (status) {
+    case 'pending-payment':
+      return '待付款';
+    case 'pending-shipment':
+      return '待发货';
+    case 'pending-receive':
+      return '待收货';
+    case 'completed':
+      return '交易完成';
+    case 'cancelled':
+      return '已取消';
+    case 'closed':
+      return '交易关闭';
+    default:
+      return '';
+  }
+}
+
+function formatCurrencyAmount(amount: number) {
+  return Number(amount).toFixed(2).replace(/\.00$/, '');
+}
+
+export function useCountdownLabel(targetAt?: string) {
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    if (!targetAt) {
+      return;
+    }
+
+    COUNTDOWN_SUBSCRIBERS.add(setNow);
+    setNow(Date.now());
+    ensureCountdownTicker();
+
+    return () => {
+      COUNTDOWN_SUBSCRIBERS.delete(setNow);
+      releaseCountdownTicker();
+    };
+  }, [targetAt]);
+
+  return useMemo(() => {
+    if (!targetAt) {
+      return null;
+    }
+
+    const distance = Math.max(0, new Date(targetAt).getTime() - now);
+    const hours = Math.floor(distance / 3600000);
+    const minutes = Math.floor((distance % 3600000) / 60000);
+    const seconds = Math.floor((distance % 60000) / 1000);
+
+    return [hours, minutes, seconds].map((value) => String(value).padStart(2, '0')).join(':');
+  }, [now, targetAt]);
+}
+
+export function OrderSectionCard({
+  children,
+  style,
+}: PropsWithChildren<{
+  style?: ViewStyle;
+}>) {
+  return <MineCard style={style}>{children}</MineCard>;
+}
+
+export function OrderStatusTabs({
+  activeTab,
+  counts,
+  onChange,
+}: {
+  activeTab: OrderTabKey;
+  counts: Record<OrderTabKey, number>;
+  onChange: (tab: OrderTabKey) => void;
+}) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: scaleSize(4),
+      }}>
+      {ORDER_TAB_ITEMS.map((item) => {
+        const isActive = item.key === activeTab;
+        const badgeCount = item.key === 'all' || item.key === 'completed' ? 0 : counts[item.key];
+
+        return (
+          <Pressable
+            key={item.key}
+            onPress={() => onChange(item.key)}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              paddingVertical: scaleSize(12),
+              alignItems: 'center',
+            }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+              <Text
+                style={{
+                  color: isActive ? '#222222' : '#8E8E8E',
+                  fontSize: scaleSize(15),
+                  lineHeight: scaleSize(20),
+                  fontWeight: isActive ? '600' : '400',
+                }}>
+                {item.label}
+              </Text>
+
+              {badgeCount > 0 ? (
+                <View
+                  style={{
+                    minWidth: scaleSize(14),
+                    height: scaleSize(14),
+                    marginLeft: scaleSize(2),
+                    borderRadius: 999,
+                    backgroundColor: '#FF4343',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    paddingHorizontal: scaleSize(3),
+                  }}>
+                  <Text
+                    style={{
+                      color: '#FFFFFF',
+                      fontSize: scaleSize(9),
+                      lineHeight: scaleSize(10),
+                      fontWeight: '600',
+                    }}>
+                    {badgeCount}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+
+            <View
+              style={{
+                marginTop: scaleSize(8),
+                width: scaleSize(24),
+                height: scaleSize(2),
+                borderRadius: 999,
+                backgroundColor: isActive ? '#222222' : 'transparent',
+              }}
+            />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function OrderProductPreview({
+  previewUri,
+}: {
+  previewUri?: string;
+}) {
+  const { scaleSize } = useDesignScale();
+  const source: ImageSourcePropType = previewUri ? { uri: previewUri } : DEFAULT_PHONE_SOURCE;
+
+  return (
+    <Image
+      source={source}
+      resizeMode="cover"
+      style={{
+        width: scaleSize(40),
+        height: scaleSize(70),
+        borderRadius: scaleSize(8),
+        backgroundColor: '#F0F0F0',
+      }}
+    />
+  );
+}
+
+export function OrderProductHeader({
+  order,
+  rightTopLabel,
+  rightAccessory,
+  bannerText,
+  bannerIcon = 'customizing',
+  bottomActions,
+  onPress,
+  showRatingHint = false,
+}: {
+  order: OrderRecord;
+  rightTopLabel?: string;
+  rightAccessory?: ReactNode;
+  bannerText?: string;
+  bannerIcon?: 'customizing' | 'delivered';
+  bottomActions?: ReactNode;
+  onPress?: () => void;
+  showRatingHint?: boolean;
+}) {
+  const { scaleSize } = useDesignScale();
+  const content = (
+    <>
+      {rightTopLabel ? (
+        <Text
+          style={{
+            alignSelf: 'flex-end',
+            color: rightTopLabel === '待付款' ? '#4F8BF8' : '#7A7A7A',
+            fontSize: scaleSize(15),
+            lineHeight: scaleSize(20),
+            fontWeight: '500',
+          }}>
+          {rightTopLabel}
+        </Text>
+      ) : null}
+
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+        <OrderProductPreview previewUri={order.product.previewUri} />
+
+        <View
+          style={{
+            flex: 1,
+            marginLeft: scaleSize(14),
+            paddingTop: scaleSize(2),
+          }}>
+          <Text
+            style={{
+              color: '#333333',
+              fontSize: scaleSize(17),
+              lineHeight: scaleSize(23),
+              fontWeight: '500',
+            }}>
+            {order.product.modelName}
+          </Text>
+
+          <Text
+            style={{
+              marginTop: scaleSize(8),
+              color: '#4F4F4F',
+              fontSize: scaleSize(14),
+              lineHeight: scaleSize(20),
+            }}>
+            注塑工艺：
+            {order.product.effectLabel ?? '-'}
+          </Text>
+
+          <Text
+            style={{
+              marginTop: scaleSize(2),
+              color: '#4F4F4F',
+              fontSize: scaleSize(14),
+              lineHeight: scaleSize(20),
+            }}>
+            手机壳材质：
+            {order.product.materialLabel ?? '-'}
+          </Text>
+        </View>
+
+        <View style={{ alignItems: 'flex-end', marginLeft: scaleSize(8) }}>
+          <Text
+            style={{
+              color: '#222222',
+              fontSize: scaleSize(17),
+              lineHeight: scaleSize(23),
+              fontWeight: '700',
+            }}>
+            ¥{formatCurrencyAmount(order.product.unitSalePrice)}
+          </Text>
+
+          <Text
+            style={{
+              marginTop: scaleSize(4),
+              color: '#B8B8B8',
+              fontSize: scaleSize(14),
+              lineHeight: scaleSize(18),
+            }}>
+            ×{order.quantity}
+          </Text>
+        </View>
+      </View>
+
+      {bannerText ? (
+        <View
+          style={{
+            marginTop: scaleSize(14),
+            height: scaleSize(26),
+            borderRadius: scaleSize(4),
+            backgroundColor: '#F6F6F6',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          {bannerIcon === 'delivered' ? (
+            <OrderDeliveredIcon size={scaleSize(14)} />
+          ) : (
+            <OrderCustomizingIcon size={scaleSize(14)} />
+          )}
+          <Text
+            style={{
+              marginLeft: scaleSize(6),
+              color: '#8A8A8A',
+              fontSize: scaleSize(13),
+              lineHeight: scaleSize(18),
+            }}>
+            {bannerText}
+          </Text>
+        </View>
+      ) : null}
+
+      {showRatingHint ? (
+        <View
+          style={{
+            marginTop: scaleSize(12),
+            height: scaleSize(24),
+            borderRadius: scaleSize(4),
+            backgroundColor: '#F6F6F6',
+            paddingHorizontal: scaleSize(12),
+            flexDirection: 'row',
+            alignItems: 'center',
+          }}>
+          <Text
+            style={{
+              color: '#8A8A8A',
+              fontSize: scaleSize(13),
+              lineHeight: scaleSize(18),
+            }}>
+            商品好不好，评价一下
+          </Text>
+          <View style={{ flexDirection: 'row', marginLeft: scaleSize(8) }}>
+            {Array.from({ length: 5 }).map((_, index) => (
+              <OrderStarIcon
+                key={index}
+                size={scaleSize(14)}
+                filled={Boolean(order.review && index < order.review.rating)}
+                color={order.review ? '#FF5C68' : '#D7D7D7'}
+                secondaryColor="#FFFFFF"
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {bottomActions ? (
+        <View
+          style={{
+            marginTop: scaleSize(14),
+            flexDirection: 'row',
+            justifyContent: 'flex-end',
+            gap: scaleSize(12),
+          }}>
+          {bottomActions}
+        </View>
+      ) : null}
+
+      {rightAccessory}
+    </>
+  );
+
+  if (!onPress) {
+    return content;
+  }
+
+  return <Pressable onPress={onPress}>{content}</Pressable>;
+}
+
+export function OrderActionButton({
+  label,
+  variant = 'outline',
+  onPress,
+  textColor,
+}: {
+  label: string;
+  variant?: 'outline' | 'filled' | 'ghost-red';
+  onPress?: () => void;
+  textColor?: string;
+}) {
+  const { scaleSize } = useDesignScale();
+  const isFilled = variant === 'filled';
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        minWidth: scaleSize(94),
+        height: scaleSize(38),
+        borderRadius: 999,
+        backgroundColor: isFilled ? '#222222' : '#FFFFFF',
+        borderWidth: isFilled ? 0 : 1,
+        borderColor: variant === 'ghost-red' ? '#FF6E78' : '#D6D6D6',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: scaleSize(16),
+      }}>
+      <Text
+        style={{
+          color: textColor ?? (isFilled ? '#FFFFFF' : variant === 'ghost-red' ? '#FF6E78' : '#4A4A4A'),
+          fontSize: scaleSize(14),
+          lineHeight: scaleSize(18),
+          fontWeight: '500',
+        }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+export function OrderInfoRow({
+  label,
+  value,
+  valueColor = '#555555',
+  rightSlot,
+}: {
+  label: string;
+  value?: string;
+  valueColor?: string;
+  rightSlot?: ReactNode;
+}) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <View
+      style={{
+        minHeight: scaleSize(34),
+        flexDirection: 'row',
+        alignItems: 'center',
+      }}>
+      <Text
+        style={{
+          color: '#B6B6B6',
+          fontSize: scaleSize(14),
+          lineHeight: scaleSize(20),
+        }}>
+        {label}
+      </Text>
+
+      <View style={{ flex: 1 }} />
+
+      {value ? (
+        <Text
+          style={{
+            color: valueColor,
+            fontSize: scaleSize(15),
+            lineHeight: scaleSize(20),
+            fontWeight: valueColor === '#222222' ? '600' : '400',
+          }}>
+          {value}
+        </Text>
+      ) : null}
+
+      {rightSlot}
+    </View>
+  );
+}
+
+export function OrderMoreInfoToggle({
+  expanded,
+  onPress,
+}: {
+  expanded: boolean;
+  onPress: () => void;
+}) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+      }}>
+      <Text
+        style={{
+          color: '#7C7C7C',
+          fontSize: scaleSize(14),
+          lineHeight: scaleSize(20),
+        }}>
+        {expanded ? '收起' : '展开'}
+      </Text>
+      {expanded ? <MineChevronUpIcon size={scaleSize(16)} /> : <MineChevronDownIcon size={scaleSize(16)} />}
+    </Pressable>
+  );
+}
+
+export function OrderPaymentRow({
+  selected,
+  onPress,
+}: {
+  selected: boolean;
+  onPress?: () => void;
+}) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        minHeight: scaleSize(58),
+        flexDirection: 'row',
+        alignItems: 'center',
+      }}>
+      <OrderWechatIcon size={scaleSize(18)} />
+      <Text
+        style={{
+          marginLeft: scaleSize(8),
+          color: '#4E4E4E',
+          fontSize: scaleSize(17),
+          lineHeight: scaleSize(22),
+          fontWeight: '500',
+        }}>
+        微信支付
+      </Text>
+      <View style={{ flex: 1 }} />
+      {selected ? <MineCheckCircleIcon size={scaleSize(22)} /> : <MineCircleIcon size={scaleSize(22)} />}
+    </Pressable>
+  );
+}
+
+export function OrderCouponOption({
+  coupon,
+  disabled = false,
+  selected = false,
+  description,
+  onPress,
+}: {
+  coupon: OrderCouponSnapshot;
+  disabled?: boolean;
+  selected?: boolean;
+  description?: string;
+  onPress?: () => void;
+}) {
+  const { scaleSize } = useDesignScale();
+  const primaryColor = disabled ? '#BEBEBE' : '#222222';
+
+  return (
+    <Pressable
+      disabled={disabled}
+      onPress={onPress}
+      style={{
+        minHeight: scaleSize(92),
+        borderRadius: scaleSize(16),
+        backgroundColor: '#FFFFFF',
+        paddingHorizontal: scaleSize(18),
+        paddingVertical: scaleSize(16),
+        opacity: disabled ? 0.58 : 1,
+      }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View
+          style={{
+            width: scaleSize(72),
+            alignItems: 'center',
+          }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+            <Text
+              style={{
+                color: primaryColor,
+                fontSize: scaleSize(15),
+                lineHeight: scaleSize(20),
+                fontWeight: '600',
+                marginRight: scaleSize(2),
+              }}>
+              ¥
+            </Text>
+            <Text
+              style={{
+                color: primaryColor,
+                fontSize: scaleSize(32),
+                lineHeight: scaleSize(34),
+                fontWeight: '700',
+              }}>
+              {coupon.discountAmount}
+            </Text>
+          </View>
+          <Text
+            style={{
+              marginTop: scaleSize(2),
+              color: disabled ? '#C0C0C0' : '#666666',
+              fontSize: scaleSize(12),
+              lineHeight: scaleSize(16),
+            }}>
+            {coupon.amountLabel}
+          </Text>
+        </View>
+
+        <View
+          style={{
+            width: 1,
+            alignSelf: 'stretch',
+            marginHorizontal: scaleSize(18),
+            borderStyle: 'dashed',
+            borderWidth: 1,
+            borderColor: '#D6D6D6',
+          }}
+        />
+
+        <View style={{ flex: 1 }}>
+          <Text
+            style={{
+              color: primaryColor,
+              fontSize: scaleSize(16),
+              lineHeight: scaleSize(22),
+              fontWeight: '600',
+            }}>
+            {coupon.title}
+          </Text>
+          <Text
+            style={{
+              marginTop: scaleSize(4),
+              color: disabled ? '#BEBEBE' : '#808080',
+              fontSize: scaleSize(13),
+              lineHeight: scaleSize(18),
+            }}>
+            {coupon.subtitle}
+          </Text>
+          <Text
+            style={{
+              marginTop: scaleSize(6),
+              color: disabled ? '#C8C8C8' : '#A5A5A5',
+              fontSize: scaleSize(13),
+              lineHeight: scaleSize(18),
+            }}>
+            {coupon.expiryText}
+          </Text>
+          {description ? (
+            <Text
+              style={{
+                marginTop: scaleSize(8),
+                color: '#B5B5B5',
+                fontSize: scaleSize(12),
+                lineHeight: scaleSize(16),
+              }}>
+              {description}
+            </Text>
+          ) : null}
+        </View>
+
+        {disabled ? <MineCircleIcon size={scaleSize(20)} color="#D9D9D9" /> : selected ? <MineCheckCircleIcon size={scaleSize(20)} /> : <MineCircleIcon size={scaleSize(20)} color="#D9D9D9" />}
+      </View>
+    </Pressable>
+  );
+}
+
+export function OrderAddressSummary({
+  address,
+  onPress,
+  emptyLabel = '添加地址',
+}: {
+  address?: OrderRecord['address'];
+  onPress?: () => void;
+  emptyLabel?: string;
+}) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        minHeight: scaleSize(82),
+        justifyContent: 'center',
+      }}>
+      {address ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flex: 1 }}>
+            <Text
+              style={{
+                color: '#555555',
+                fontSize: scaleSize(15),
+                lineHeight: scaleSize(20),
+              }}>
+              {address.region}
+              {address.addressLine}
+            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: scaleSize(8) }}>
+              <Text
+                style={{
+                  color: '#4B4B4B',
+                  fontSize: scaleSize(14),
+                  lineHeight: scaleSize(18),
+                }}>
+                {address.recipientName} {address.phone.slice(0, 3)}****{address.phone.slice(-4)}
+              </Text>
+              {address.isDefault ? (
+                <View
+                  style={{
+                    marginLeft: scaleSize(8),
+                    paddingHorizontal: scaleSize(8),
+                    height: scaleSize(18),
+                    borderRadius: 999,
+                    backgroundColor: '#222222',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Text
+                    style={{
+                      color: '#FFFFFF',
+                      fontSize: scaleSize(10),
+                      lineHeight: scaleSize(12),
+                      fontWeight: '500',
+                    }}>
+                    默认
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          </View>
+          <MineChevronIcon size={scaleSize(18)} color="#A7A7A7" />
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+          <Text
+            style={{
+              color: '#555555',
+              fontSize: scaleSize(16),
+              lineHeight: scaleSize(20),
+            }}>
+            {emptyLabel}
+          </Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+export function OrderDetailTimeline({
+  title,
+  detail,
+  address,
+  showMore = false,
+  onPressMore,
+  delivered = false,
+}: {
+  title: string;
+  detail?: string;
+  address?: OrderAddressSnapshot;
+  showMore?: boolean;
+  onPressMore?: () => void;
+  delivered?: boolean;
+}) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <View>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+        <View style={{ width: scaleSize(18), alignItems: 'center', paddingTop: scaleSize(2) }}>
+          <CircleDot active />
+          <View
+            style={{
+              width: 1,
+              height: scaleSize(30),
+              backgroundColor: '#E0E0E0',
+            }}
+          />
+          <CircleDot active={false} />
+        </View>
+
+        <View style={{ flex: 1, marginLeft: scaleSize(6) }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            {delivered ? <OrderDeliveredIcon size={scaleSize(14)} /> : null}
+            <Text
+              style={{
+                marginLeft: delivered ? scaleSize(6) : 0,
+                color: '#454545',
+                fontSize: scaleSize(15),
+                lineHeight: scaleSize(20),
+                fontWeight: '600',
+              }}>
+              {title}
+            </Text>
+            <View style={{ flex: 1 }} />
+            {showMore ? (
+              <Pressable onPress={onPressMore} style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text
+                  style={{
+                    color: '#888888',
+                    fontSize: scaleSize(13),
+                    lineHeight: scaleSize(18),
+                  }}>
+                  详情
+                </Text>
+                <MineChevronIcon size={scaleSize(16)} color="#A7A7A7" />
+              </Pressable>
+            ) : null}
+          </View>
+
+          {detail ? (
+            <Text
+              style={{
+                marginTop: scaleSize(4),
+                color: '#6A6A6A',
+                fontSize: scaleSize(13),
+                lineHeight: scaleSize(18),
+              }}>
+              {detail}
+            </Text>
+          ) : null}
+
+          {address ? (
+            <Text
+              style={{
+                marginTop: scaleSize(8),
+                color: '#707070',
+                fontSize: scaleSize(14),
+                lineHeight: scaleSize(20),
+              }}>
+              {address.region}
+              {address.addressLine}
+              {'\n'}
+              {address.recipientName} {address.phone.slice(0, 3)}****{address.phone.slice(-4)}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function CircleDot({ active }: { active: boolean }) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <View
+      style={{
+        width: scaleSize(10),
+        height: scaleSize(10),
+        borderRadius: 999,
+        borderWidth: 1,
+        borderColor: active ? '#222222' : '#D9D9D9',
+        backgroundColor: active ? '#222222' : '#FFFFFF',
+      }}
+    />
+  );
+}
+
+export function OrderRatingStars({
+  value,
+  onChange,
+}: {
+  value: number;
+  onChange?: (value: number) => void;
+}) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) }}>
+      {Array.from({ length: 5 }).map((_, index) => {
+        const starValue = index + 1;
+
+        return (
+          <Pressable key={starValue} onPress={() => onChange?.(starValue)}>
+            <OrderStarIcon size={scaleSize(22)} filled={starValue <= value} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function OrderSelectionRow({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        minHeight: scaleSize(62),
+        borderRadius: scaleSize(16),
+        backgroundColor: '#FFFFFF',
+        paddingHorizontal: scaleSize(20),
+        flexDirection: 'row',
+        alignItems: 'center',
+      }}>
+      <Text
+        style={{
+          flex: 1,
+          color: '#444444',
+          fontSize: scaleSize(16),
+          lineHeight: scaleSize(22),
+        }}>
+        {label}
+      </Text>
+      {selected ? <MineCheckCircleIcon size={scaleSize(20)} /> : <MineCircleIcon size={scaleSize(20)} color="#D7D7D7" />}
+    </Pressable>
+  );
+}
+
+export function OrderInfoHint() {
+  const { scaleSize } = useDesignScale();
+
+  return <OrderInfoCircleIcon size={scaleSize(16)} />;
+}

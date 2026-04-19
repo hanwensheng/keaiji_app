@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useEffect, useState } from 'react';
 
 const STORAGE_KEYS = {
   privacyAccepted: 'launch_gate_privacy_accepted',
@@ -26,42 +27,35 @@ export function useLaunchGates() {
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [welcomeGiftHandled, setWelcomeGiftHandled] = useState(false);
 
+  const loadFlags = useCallback(async () => {
+    setIsReady(false);
+
+    try {
+      const values = await AsyncStorage.multiGet([
+        STORAGE_KEYS.privacyAccepted,
+        STORAGE_KEYS.welcomeGiftHandled,
+      ]);
+      const map = Object.fromEntries(values);
+
+      setPrivacyAccepted(map[STORAGE_KEYS.privacyAccepted] === 'true');
+      setWelcomeGiftHandled(map[STORAGE_KEYS.welcomeGiftHandled] === 'true');
+    } finally {
+      setIsReady(true);
+    }
+  }, []);
+
   /**
    * 首次挂载时读取本地持久化标记。
    */
   useEffect(() => {
-    let mounted = true;
-
-    /**
-     * 从 AsyncStorage 恢复启动门禁状态。
-     */
-    async function loadFlags() {
-      try {
-        const values = await AsyncStorage.multiGet([
-          STORAGE_KEYS.privacyAccepted,
-          STORAGE_KEYS.welcomeGiftHandled,
-        ]);
-
-        if (!mounted) {
-          return;
-        }
-
-        const map = Object.fromEntries(values);
-        setPrivacyAccepted(map[STORAGE_KEYS.privacyAccepted] === 'true');
-        setWelcomeGiftHandled(map[STORAGE_KEYS.welcomeGiftHandled] === 'true');
-      } finally {
-        if (mounted) {
-          setIsReady(true);
-        }
-      }
-    }
-
     void loadFlags();
+  }, [loadFlags]);
 
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      void loadFlags();
+    }, [loadFlags])
+  );
 
   /**
    * 标记用户已同意隐私协议。

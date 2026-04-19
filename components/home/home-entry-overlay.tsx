@@ -223,6 +223,10 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
    * 根据系统机型识别结果打开对应的设备提示弹层。
    */
   const handleOpenUnsupportedDeviceSheet = (deviceModel: string | null) => {
+    if (!isReady || nextGate || activeGate || isTransitioning) {
+      return;
+    }
+
     setCurrentDeviceModel(deviceModel);
     setActiveDeviceSheet(deviceModel ? 'unsupported' : 'not-detected');
   };
@@ -280,7 +284,10 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
               backgroundColor: '#FFFFFF',
               justifyContent: 'center',
             }}>
-            <HomeStartPanel onStartPress={handleOpenUnsupportedDeviceSheet} />
+            <HomeStartPanel
+              disabled={!isReady || Boolean(nextGate) || Boolean(activeGate) || isTransitioning}
+              onStartPress={handleOpenUnsupportedDeviceSheet}
+            />
           </View>
         </Animated.View>
       ) : null}

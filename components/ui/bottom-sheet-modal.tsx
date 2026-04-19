@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect, useRef } from 'react';
-import { type ViewStyle } from 'react-native';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type StyleProp, type ViewStyle } from 'react-native';
 import ActionSheet, { type ActionSheetRef } from 'react-native-actions-sheet';
 
 type BottomSheetModalProps = {
@@ -11,7 +11,7 @@ type BottomSheetModalProps = {
   overlayColor?: string;
   overlayOpacity?: number;
   animationDuration?: number;
-  sheetStyle?: ViewStyle;
+  sheetStyle?: StyleProp<ViewStyle>;
   keyboardAvoiding?: boolean;
 };
 
@@ -33,12 +33,20 @@ export function BottomSheetModal({
 }: BottomSheetModalProps) {
   const actionSheetRef = useRef<ActionSheetRef>(null);
   const visibleRef = useRef(visible);
+  const closingByPropRef = useRef(false);
+  const [shouldRenderChildren, setShouldRenderChildren] = useState(visible);
 
   /**
    * 记录最新可见状态，避免程序化关闭时重复触发 onClose。
    */
   useEffect(() => {
     visibleRef.current = visible;
+  }, [visible]);
+
+  useEffect(() => {
+    if (visible) {
+      setShouldRenderChildren(true);
+    }
   }, [visible]);
 
   /**
@@ -48,12 +56,14 @@ export function BottomSheetModal({
     let frameId: number | undefined;
 
     if (visible) {
+      closingByPropRef.current = false;
       frameId = requestAnimationFrame(() => {
         if (!actionSheetRef.current?.isOpen()) {
           actionSheetRef.current?.show();
         }
       });
     } else if (actionSheetRef.current?.isOpen()) {
+      closingByPropRef.current = true;
       actionSheetRef.current.hide();
     }
 
@@ -87,7 +97,12 @@ export function BottomSheetModal({
       initialTranslateFactor={1}
       keyboardHandlerEnabled={keyboardAvoiding}
       onClose={() => {
+        setShouldRenderChildren(false);
         onAfterClose?.();
+        if (closingByPropRef.current) {
+          closingByPropRef.current = false;
+          return;
+        }
         if (visibleRef.current) {
           onClose?.();
         }
@@ -96,7 +111,7 @@ export function BottomSheetModal({
       springOffset={Math.max(24, Math.round(animationDuration / 5))}
       statusBarTranslucent
       useBottomSafeAreaPadding={false}>
-      {children}
+      {shouldRenderChildren ? children : null}
     </ActionSheet>
   );
 }

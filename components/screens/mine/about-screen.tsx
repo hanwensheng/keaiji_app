@@ -1,8 +1,11 @@
 import { useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 
 import { MinePageShell, MinePrimaryButton, MineSecondaryButton, MINE_LOGO_SOURCE } from '@/components/mine';
 import { AppToast } from '@/components/ui/app-toast';
+import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
+import { clearAllAppCaches, triggerAppReset } from '@/features/app-cache';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -14,6 +17,51 @@ export function AboutScreen() {
   const { scaleSize } = useDesignScale();
   const { toastVisible, toastMessage, showToast } = useTransientToast();
   const version = '1.2.3';
+  const [hiddenTapCount, setHiddenTapCount] = useState(0);
+  const [cacheDialogVisible, setCacheDialogVisible] = useState(false);
+  const [clearingCache, setClearingCache] = useState(false);
+  const hiddenTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (hiddenTapTimerRef.current) {
+        clearTimeout(hiddenTapTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleHiddenClearEntry = () => {
+    if (hiddenTapTimerRef.current) {
+      clearTimeout(hiddenTapTimerRef.current);
+    }
+
+    const nextTapCount = hiddenTapCount + 1;
+
+    if (nextTapCount >= 7) {
+      setHiddenTapCount(0);
+      setCacheDialogVisible(true);
+      hiddenTapTimerRef.current = null;
+      return;
+    }
+
+    setHiddenTapCount(nextTapCount);
+    hiddenTapTimerRef.current = setTimeout(() => {
+      setHiddenTapCount(0);
+      hiddenTapTimerRef.current = null;
+    }, 1200);
+  };
+
+  const handleClearAllCaches = async () => {
+    try {
+      setClearingCache(true);
+      await clearAllAppCaches();
+      setCacheDialogVisible(false);
+      triggerAppReset();
+      router.replace('/');
+    } finally {
+      setClearingCache(false);
+    }
+  };
 
   return (
     <>
@@ -45,15 +93,23 @@ export function AboutScreen() {
             壳爱记
           </Text>
 
-          <Text
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleHiddenClearEntry}
             style={{
               marginTop: scaleSize(8),
-              color: '#666666',
-              fontSize: scaleSize(18),
-              lineHeight: scaleSize(24),
+              paddingHorizontal: scaleSize(8),
+              paddingVertical: scaleSize(4),
             }}>
-            v.{version}
-          </Text>
+            <Text
+              style={{
+                color: '#666666',
+                fontSize: scaleSize(18),
+                lineHeight: scaleSize(24),
+              }}>
+              v.{version}
+            </Text>
+          </Pressable>
 
           <View
             style={{
@@ -127,6 +183,17 @@ export function AboutScreen() {
         </View>
       </MinePageShell>
 
+      <ConfirmDialogModal
+        visible={cacheDialogVisible}
+        title="恢复首次进入状态？"
+        message="这会清空本地缓存、草稿、订单、账号原型数据，并回到首次进入时的页面状态。"
+        cancelLabel="取消"
+        confirmLabel="立即恢复"
+        onCancel={() => setCacheDialogVisible(false)}
+        onConfirm={() => void handleClearAllCaches()}
+        loading={clearingCache}
+        loadingLabel="恢复中..."
+      />
       <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );

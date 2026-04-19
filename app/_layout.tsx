@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { useAppResetSignal } from '@/features/app-cache';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export const unstable_settings = {
@@ -15,11 +16,12 @@ export const unstable_settings = {
  */
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  const appResetVersion = useAppResetSignal();
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <Stack>
+        <Stack key={appResetVersion}>
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="select-device-model" options={{ headerShown: false }} />
@@ -43,12 +45,17 @@ export default function RootLayout() {
           <Stack.Screen name="mine-addresses" options={{ headerShown: false }} />
           <Stack.Screen name="mine-address-create" options={{ headerShown: false }} />
           <Stack.Screen name="mine-address-edit" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-orders" options={{ headerShown: false }} />
+          <Stack.Screen name="order-confirm" options={{ headerShown: false }} />
+          <Stack.Screen name="order-detail" options={{ headerShown: false }} />
+          <Stack.Screen name="order-review" options={{ headerShown: false }} />
+          <Stack.Screen name="order-success" options={{ headerShown: false }} />
           <Stack.Screen name="mine-set-phone-verify" options={{ headerShown: false }} />
           <Stack.Screen name="mine-set-phone" options={{ headerShown: false }} />
           <Stack.Screen name="mine-account-deletion" options={{ headerShown: false }} />
           <Stack.Screen name="service-agreement" options={{ title: '服务协议' }} />
           <Stack.Screen name="privacy-policy" options={{ title: '隐私政策' }} />
-          <Stack.Screen name="welcome-gift" options={{ title: '新人礼包' }} />
+          <Stack.Screen name="welcome-gift" options={{ headerShown: false }} />
         </Stack>
         <StatusBar style="auto" />
       </ThemeProvider>

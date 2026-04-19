@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 
+import { MinePageShell } from '@/components/mine';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 const GIFT_HERO_IMAGE = require('@/assets/images/welcome-gift-hero.png');
@@ -40,12 +41,12 @@ export function WelcomeGiftScreen() {
   };
 
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      style={{ flex: 1, backgroundColor: '#FFF7F8' }}
+    <MinePageShell
+      title="新人礼包"
+      onBack={() => router.back()}
+      backgroundColor="#FFF7F8"
+      bodyPaddingTop={12}
       contentContainerStyle={{
-        paddingHorizontal: scaleSize(20),
-        paddingTop: scaleSize(24),
         paddingBottom: scaleSize(36),
       }}>
       <View
@@ -266,6 +267,6 @@ export function WelcomeGiftScreen() {
           </Text>
         </Pressable>
       </View>
-    </ScrollView>
+    </MinePageShell>
   );
 }

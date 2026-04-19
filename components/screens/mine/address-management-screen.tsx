@@ -1,9 +1,10 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { MineCard, MineEditIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
 import { AppToast } from '@/components/ui/app-toast';
 import { maskPhoneNumber, useAccountProfile } from '@/features/account';
+import { updateOrderAddress } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -12,12 +13,33 @@ import { useTransientToast } from '@/hooks/use-transient-toast';
  */
 export function AddressManagementScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ mode?: string | string[]; orderId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
   const { profile, setDefaultAddress } = useAccountProfile();
   const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const selectionMode = (Array.isArray(params.mode) ? params.mode[0] : params.mode) === 'select';
+  const targetOrderId = Array.isArray(params.orderId) ? params.orderId[0] : params.orderId;
 
   const handleSetDefault = async (addressId: string) => {
+    const targetAddress = profile?.addresses.find((address) => address.id === addressId);
     await setDefaultAddress(addressId);
+
+    if (selectionMode && targetOrderId && targetAddress) {
+      await updateOrderAddress(targetOrderId, {
+        id: targetAddress.id,
+        recipientName: targetAddress.recipientName,
+        phone: targetAddress.phone,
+        region: targetAddress.region,
+        addressLine: targetAddress.addressLine,
+        isDefault: true,
+      });
+    }
+
+    if (selectionMode) {
+      router.back();
+      return;
+    }
+
     showToast('已切换默认收货地址');
   };
 
@@ -84,9 +106,21 @@ export function AddressManagementScreen() {
                           lineHeight: scaleSize(12),
                           fontWeight: '500',
                         }}>
-                        默认
-                      </Text>
-                    </View>
+                          默认
+                        </Text>
+                      </View>
+                    ) : null}
+
+                  {selectionMode && !address.isDefault ? (
+                    <Text
+                      style={{
+                        marginLeft: scaleSize(8),
+                        color: '#A0A0A0',
+                        fontSize: scaleSize(12),
+                        lineHeight: scaleSize(16),
+                      }}>
+                      点击选择
+                    </Text>
                   ) : null}
                 </View>
               </Pressable>

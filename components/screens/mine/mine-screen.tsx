@@ -20,10 +20,41 @@ import { useTransientToast } from '@/hooks/use-transient-toast';
 
 const ORDER_STATUS_ITEMS = [
   { key: 'pending-payment', label: '待付款', icon: MinePendingPaymentIcon },
-  { key: 'pending-delivery', label: '待发货', icon: MinePendingShipmentIcon },
+  { key: 'pending-shipment', label: '待发货', icon: MinePendingShipmentIcon },
   { key: 'pending-receive', label: '待收货', icon: MinePendingReceiveIcon },
   { key: 'completed', label: '已完成', icon: MineCompletedOrderIcon },
-];
+ ] as const;
+
+function MineAvatar({
+  size,
+}: {
+  size: number;
+}) {
+  const imageSize = size * 1.08;
+
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        overflow: 'hidden',
+        backgroundColor: '#FFFFFF',
+      }}>
+      <Image
+        source={MINE_AVATAR_SOURCE}
+        style={{
+          width: imageSize,
+          height: imageSize,
+          marginLeft: (size - imageSize) / 2,
+          marginTop: (size - imageSize) / 2,
+          borderRadius: imageSize / 2,
+        }}
+        resizeMode="cover"
+      />
+    </View>
+  );
+}
 
 /**
  * “我的”首页。
@@ -32,15 +63,30 @@ export function MineScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const { profile, loading } = useAccountProfile();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { toastVisible, toastMessage } = useTransientToast();
   const loggedOutProfile = profile && !profile.isLoggedIn ? profile : null;
   const loggedInProfile = profile?.isLoggedIn ? profile : null;
   const showInitialPlaceholder = !profile && loading;
   const showLoggedOutState = Boolean(loggedOutProfile);
   const showLoggedInState = Boolean(loggedInProfile);
 
-  const handlePendingFeaturePress = () => {
-    showToast('订单模块原型暂未接入');
+  const handleOpenOrders = (tab?: (typeof ORDER_STATUS_ITEMS)[number]['key'] | 'all') => {
+    if (!loggedInProfile) {
+      router.push('/mine-login');
+      return;
+    }
+
+    if (!tab || tab === 'all') {
+      router.push('/mine-orders');
+      return;
+    }
+
+    router.push({
+      pathname: '/mine-orders',
+      params: {
+        tab,
+      },
+    });
   };
 
   return (
@@ -90,22 +136,7 @@ export function MineScreen() {
               paddingBottom: scaleSize(28),
               alignItems: 'center',
             }}>
-            <View
-              style={{
-                width: scaleSize(76),
-                height: scaleSize(76),
-                borderRadius: scaleSize(38),
-                overflow: 'hidden',
-              }}>
-              <Image
-                source={MINE_AVATAR_SOURCE}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                }}
-                resizeMode="cover"
-              />
-            </View>
+            <MineAvatar size={scaleSize(76)} />
 
             <Text
               style={{
@@ -149,22 +180,7 @@ export function MineScreen() {
                 paddingHorizontal: 0,
               }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <View
-                  style={{
-                    width: scaleSize(60),
-                    height: scaleSize(60),
-                    borderRadius: scaleSize(30),
-                    overflow: 'hidden',
-                  }}>
-                  <Image
-                    source={MINE_AVATAR_SOURCE}
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                    }}
-                    resizeMode="cover"
-                  />
-                </View>
+                <MineAvatar size={scaleSize(60)} />
 
                 <View
                   style={{
@@ -230,7 +246,7 @@ export function MineScreen() {
                 </Text>
 
                 <Pressable
-                  onPress={handlePendingFeaturePress}
+                  onPress={() => handleOpenOrders('all')}
                   style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Text
                     style={{
@@ -262,7 +278,7 @@ export function MineScreen() {
                   <Pressable
                     key={item.key}
                     accessibilityRole="button"
-                    onPress={handlePendingFeaturePress}
+                    onPress={() => handleOpenOrders(item.key)}
                     style={{
                       flex: 1,
                       alignItems: 'center',

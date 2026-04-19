@@ -24,7 +24,14 @@ export function PrivacyConsentModal({
   const { scaleSize } = useDesignScale();
 
   return (
-    <Modal animationType="fade" transparent visible={visible}>
+    <Modal
+      animationType="fade"
+      hardwareAccelerated
+      onRequestClose={onReject}
+      presentationStyle="overFullScreen"
+      statusBarTranslucent
+      transparent
+      visible={visible}>
       <View
         style={{
           flex: 1,

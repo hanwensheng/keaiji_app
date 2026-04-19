@@ -14,9 +14,21 @@
 - `/select-effect` 效果选择
 - `/select-material` 材质选择
 - `/diy-editor` DIY 编辑器
+- `/order-confirm` 订单确认
+- `/mine-orders` 我的订单
+- `/order-detail` 订单详情
+- `/order-review` 订单评价
 - `/mine` 我的账号中心
 - `/mine-settings` 设置页与账号安全链路
 - `/mine-login` 手机号登录链路
+
+最近两天补齐的关键能力：
+
+- 首页首启协议、新人礼包与设备识别弹层时序收敛
+- 关于页隐藏入口支持“恢复首次进入状态”
+- DIY 草稿目录与本地缓存可一键清空并回到首次进入基线
+- 订单确认、我的订单、订单详情、订单评价链路补齐
+- 订单半屏 sheet 的关闭时序、提交中禁用态与遮罩残留问题修复
 
 ## 启动
 
@@ -60,6 +72,8 @@ design/                  Figma / PR 参考资产
 - [DIY 编辑器实施留痕](docs/plans/2026-04-16-diy-editor-implementation.md)
 - [选择流程与编辑器界面修正留痕](docs/plans/2026-04-17-selection-and-editor-ui-polish.md)
 - [Mine 与品牌配置实施留痕](docs/plans/2026-04-18-mine-and-brand-implementation.md)
+- [订单链路实施留痕](docs/plans/2026-04-18-order-flow-implementation.md)
+- [首页首启、缓存重置与订单交互修正留痕](docs/plans/2026-04-19-launch-cache-and-order-polish.md)
 
 ## 环境变量
 

@@ -1,0 +1,87 @@
+export type OrderTabKey = 'all' | 'pending-payment' | 'pending-shipment' | 'pending-receive' | 'completed';
+
+export type OrderStatus =
+  | 'pending-payment'
+  | 'pending-shipment'
+  | 'pending-receive'
+  | 'completed'
+  | 'cancelled'
+  | 'closed';
+
+export type OrderAddressSnapshot = {
+  id?: string;
+  recipientName: string;
+  phone: string;
+  region: string;
+  addressLine: string;
+  isDefault?: boolean;
+};
+
+export type OrderCouponSnapshot = {
+  id: string;
+  title: string;
+  amountLabel: string;
+  subtitle: string;
+  expiryText: string;
+  discountAmount: number;
+};
+
+export type OrderProductSnapshot = {
+  draftId?: string;
+  previewUri?: string;
+  modelName: string;
+  effectLabel?: string;
+  materialLabel?: string;
+  unitSalePrice: number;
+  unitOriginalPrice: number;
+};
+
+export type OrderReview = {
+  rating: number;
+  tags: string[];
+  content: string;
+  anonymous: boolean;
+  createdAt: string;
+};
+
+export type OrderRecord = {
+  orderId: string;
+  orderNo: string;
+  status: OrderStatus;
+  quantity: number;
+  product: OrderProductSnapshot;
+  address?: OrderAddressSnapshot;
+  coupon?: OrderCouponSnapshot;
+  goodsAmount: number;
+  shippingFee: number;
+  couponDiscount: number;
+  payableAmount: number;
+  paymentMethod: 'wechat';
+  paymentDeadlineAt?: string;
+  refundDeadlineAt?: string;
+  estimatedDeliveryText?: string;
+  logisticsSummary?: string;
+  logisticsDetail?: string;
+  logisticsSigned?: boolean;
+  createdAt: string;
+  paidAt?: string;
+  shippedAt?: string;
+  completedAt?: string;
+  updatedAt: string;
+  review?: OrderReview;
+};
+
+export type CreateOrderInput = {
+  sourceDraftId?: string;
+  quantity: number;
+  product: OrderProductSnapshot;
+  address: OrderAddressSnapshot;
+  coupon?: OrderCouponSnapshot;
+};
+
+export type SubmitOrderReviewInput = {
+  rating: number;
+  tags: string[];
+  content: string;
+  anonymous: boolean;
+};

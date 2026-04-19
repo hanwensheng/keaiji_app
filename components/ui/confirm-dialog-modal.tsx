@@ -36,7 +36,10 @@ export function ConfirmDialogModal({
   return (
     <Modal
       animationType="fade"
+      hardwareAccelerated
       onRequestClose={dismissible && !loading ? onCancel : undefined}
+      presentationStyle="overFullScreen"
+      statusBarTranslucent
       transparent
       visible={visible}>
       <View

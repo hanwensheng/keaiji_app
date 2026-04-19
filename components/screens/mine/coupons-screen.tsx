@@ -34,22 +34,33 @@ export function CouponsScreen() {
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
-                <Text
+                <View
                   style={{
-                    color: '#222222',
-                    fontSize: scaleSize(15),
-                    lineHeight: scaleSize(18),
-                    fontWeight: '700',
+                    flexDirection: 'row',
+                    alignItems: 'flex-end',
+                    minHeight: scaleSize(42),
                   }}>
-                  {coupon.amountPrefix}
                   <Text
                     style={{
+                      color: '#222222',
+                      fontSize: scaleSize(15),
+                      lineHeight: scaleSize(20),
+                      fontWeight: '700',
+                      marginRight: scaleSize(2),
+                    }}>
+                    {coupon.amountPrefix}
+                  </Text>
+
+                  <Text
+                    style={{
+                      color: '#222222',
                       fontSize: scaleSize(34),
-                      lineHeight: scaleSize(38),
+                      lineHeight: scaleSize(40),
+                      fontWeight: '700',
                     }}>
                     {coupon.amount}
                   </Text>
-                </Text>
+                </View>
 
                 <Text
                   style={{

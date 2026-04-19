@@ -665,13 +665,18 @@ export function SelectCraftScreen() {
       setDiySummary(savedDraft.summary);
       await hydrateDraftTabs();
       setSubmitConfirmVisible(false);
-      showToast('当前设计已确认，可继续下单');
+      router.push({
+        pathname: '/order-confirm',
+        params: {
+          draftId: savedDraft.draftId,
+        },
+      });
     } catch {
       showToast('提交失败，请稍后重试');
     } finally {
       setSubmitting(false);
     }
-  }, [currentDraftId, hydrateDraftTabs, latestDesignPreviewUri, showToast]);
+  }, [currentDraftId, hydrateDraftTabs, latestDesignPreviewUri, router, showToast]);
 
   /**
    * 删除当前工艺草稿，并自动切换到下一个可用草稿。

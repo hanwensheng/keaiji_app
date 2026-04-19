@@ -1,4 +1,4 @@
-import { Image, Pressable, Text, View } from 'react-native';
+import { Image, Platform, Pressable, Text, View } from 'react-native';
 
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -15,12 +15,14 @@ const DESIGN_LABEL_MARGIN_TOP = 12;
 type HomeStartPanelProps = {
   /** 点击开始创作时触发，并回传系统识别到的机型。 */
   onStartPress?: (currentDeviceModel: string | null) => void;
+  /** 首页启动门禁未完成时禁用开始按钮。 */
+  disabled?: boolean;
 };
 
 /**
  * 首页中部的开始创作主面板。
  */
-export function HomeStartPanel({ onStartPress }: HomeStartPanelProps) {
+export function HomeStartPanel({ onStartPress, disabled = false }: HomeStartPanelProps) {
   const { height, scale, scaleSize } = useDesignScale();
   const currentDeviceModel = useCurrentDeviceModel();
   const phoneWidth = DESIGN_PHONE_WIDTH * scale;
@@ -66,6 +68,7 @@ export function HomeStartPanel({ onStartPress }: HomeStartPanelProps) {
           }}>
           <Pressable
             accessibilityRole="button"
+            disabled={disabled}
             onPress={() => onStartPress?.(currentDeviceModel)}
             style={{
               width: buttonSize,
@@ -74,7 +77,15 @@ export function HomeStartPanel({ onStartPress }: HomeStartPanelProps) {
               backgroundColor: '#222222',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.10)',
+              opacity: disabled ? 0.72 : 1,
+              shadowColor: '#000000',
+              shadowOpacity: Platform.OS === 'ios' ? 0.12 : 0.18,
+              shadowRadius: scaleSize(6),
+              shadowOffset: {
+                width: 0,
+                height: scaleSize(2),
+              },
+              elevation: 4,
             }}>
             <View
               style={{
