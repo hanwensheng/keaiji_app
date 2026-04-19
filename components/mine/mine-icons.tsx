@@ -80,13 +80,12 @@ export function MineCircleIcon({ size = 22, color = '#D9D9D9', ...rest }: IconPr
 export function MineSettingsIcon({ size = 22, color = '#222222', ...rest }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 22 22" fill="none" {...rest}>
-      <Circle cx="11" cy="11" r="2.8" stroke={color} strokeWidth={1.6} />
-      <Path
-        d="M11 3.2V5.2M11 16.8V18.8M18.8 11H16.8M5.2 11H3.2M16.8 5.2L15.4 6.6M6.6 15.4L5.2 16.8M16.8 16.8L15.4 15.4M6.6 6.6L5.2 5.2"
-        stroke={color}
-        strokeWidth={1.6}
-        strokeLinecap="round"
-      />
+      <Path d="M6.2 17.1H15.8" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+      <Path d="M4.8 11H17.2" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+      <Path d="M7.4 4.9H14.6" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+      <Circle cx="8.6" cy="17.1" r="1.7" fill="#FFFFFF" stroke={color} strokeWidth={1.6} />
+      <Circle cx="13.7" cy="11" r="1.7" fill="#FFFFFF" stroke={color} strokeWidth={1.6} />
+      <Circle cx="10.3" cy="4.9" r="1.7" fill="#FFFFFF" stroke={color} strokeWidth={1.6} />
     </Svg>
   );
 }

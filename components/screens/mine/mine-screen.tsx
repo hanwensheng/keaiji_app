@@ -15,6 +15,7 @@ import {
 } from '@/components/mine';
 import { AppToast } from '@/components/ui/app-toast';
 import { useAccountProfile } from '@/features/account';
+import { useOrders, type OrderTabKey } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -23,7 +24,7 @@ const ORDER_STATUS_ITEMS = [
   { key: 'pending-shipment', label: '待发货', icon: MinePendingShipmentIcon },
   { key: 'pending-receive', label: '待收货', icon: MinePendingReceiveIcon },
   { key: 'completed', label: '已完成', icon: MineCompletedOrderIcon },
- ] as const;
+] as const;
 
 function MineAvatar({
   size,
@@ -63,12 +64,20 @@ export function MineScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const { profile, loading } = useAccountProfile();
+  const { orders } = useOrders();
   const { toastVisible, toastMessage } = useTransientToast();
   const loggedOutProfile = profile && !profile.isLoggedIn ? profile : null;
   const loggedInProfile = profile?.isLoggedIn ? profile : null;
   const showInitialPlaceholder = !profile && loading;
   const showLoggedOutState = Boolean(loggedOutProfile);
   const showLoggedInState = Boolean(loggedInProfile);
+  const orderCounts: Record<OrderTabKey, number> = {
+    all: orders.length,
+    'pending-payment': orders.filter((order) => order.status === 'pending-payment').length,
+    'pending-shipment': orders.filter((order) => order.status === 'pending-shipment').length,
+    'pending-receive': orders.filter((order) => order.status === 'pending-receive').length,
+    completed: orders.filter((order) => order.status === 'completed').length,
+  };
 
   const handleOpenOrders = (tab?: (typeof ORDER_STATUS_ITEMS)[number]['key'] | 'all') => {
     if (!loggedInProfile) {
@@ -96,21 +105,7 @@ export function MineScreen() {
         headerVariant="none"
         bodyPaddingTop={18}
         showBack={false}
-        right={
-          profile?.isLoggedIn ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push('/mine-settings')}
-              style={{
-                width: scaleSize(28),
-                height: scaleSize(28),
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <MineSettingsIcon size={scaleSize(20)} />
-            </Pressable>
-          ) : null
-        }>
+      >
         {showInitialPlaceholder ? (
           <MineCard
             style={{
@@ -217,7 +212,7 @@ export function MineScreen() {
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}>
-                  <MineSettingsIcon size={scaleSize(20)} />
+                  <MineSettingsIcon size={scaleSize(18)} />
                 </Pressable>
               </View>
             </MineCard>
@@ -250,17 +245,17 @@ export function MineScreen() {
                   style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Text
                     style={{
-                      color: '#999999',
+                      color: '#8D8D8D',
                       fontSize: scaleSize(12),
-                      lineHeight: scaleSize(16),
+                      lineHeight: scaleSize(17),
                     }}>
-                    全部
+                    全部 {orderCounts.all}
                   </Text>
                   <Text
                     style={{
-                      marginLeft: scaleSize(4),
+                      marginLeft: scaleSize(2),
                       color: '#B2B2B2',
-                      fontSize: scaleSize(14),
+                      fontSize: scaleSize(13),
                       lineHeight: scaleSize(16),
                     }}>
                     ›
@@ -284,7 +279,34 @@ export function MineScreen() {
                       alignItems: 'center',
                       paddingVertical: scaleSize(8),
                     }}>
-                    <item.icon size={scaleSize(22)} />
+                    <View>
+                      <item.icon size={scaleSize(26)} />
+                      {orderCounts[item.key] > 0 ? (
+                        <View
+                          style={{
+                            position: 'absolute',
+                            top: scaleSize(-5),
+                            right: scaleSize(-12),
+                            minWidth: scaleSize(15),
+                            height: scaleSize(15),
+                            paddingHorizontal: scaleSize(4),
+                            borderRadius: 999,
+                            backgroundColor: '#FF4343',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}>
+                          <Text
+                            style={{
+                              color: '#FFFFFF',
+                              fontSize: scaleSize(9),
+                              lineHeight: scaleSize(10),
+                              fontWeight: '600',
+                            }}>
+                            {orderCounts[item.key]}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
 
                     <Text
                       style={{
