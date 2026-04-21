@@ -1,6 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { AccountAddress, AccountAddressInput, AccountProfile } from './types';
+import type {
+  AccountAddress,
+  AccountAddressInput,
+  AccountInviteProgram,
+  AccountInviteRecord,
+  AccountProfile,
+} from './types';
 
 const ACCOUNT_PROFILE_STORAGE_KEY = 'account.profile.v1';
 
@@ -88,7 +94,57 @@ const DEFAULT_PROFILE: AccountProfile = {
       expiryText: '23:59:59 后过期',
     },
   ],
+  inviteProgram: {
+    inviteCode: '1002928',
+    submittedInviteCode: '',
+    invitedCount: 5,
+    orderedCount: 3,
+    earnedAllowance: 90,
+    withdrawableAllowance: 90,
+    records: [
+      {
+        id: 'invite_record_1',
+        nickname: '小张',
+        description: '已完成下单',
+        rewardAmount: 30,
+        status: 'claimable',
+      },
+      {
+        id: 'invite_record_2',
+        nickname: '小张',
+        description: '已完成下单',
+        rewardAmount: 30,
+        status: 'claimable',
+      },
+      {
+        id: 'invite_record_3',
+        nickname: '小张',
+        description: '未下单',
+        status: 'pending-order',
+      },
+      {
+        id: 'invite_record_4',
+        nickname: '小张',
+        description: '未下单',
+        status: 'pending-order',
+      },
+      {
+        id: 'invite_record_5',
+        nickname: '小张',
+        description: '已完成下单',
+        rewardAmount: 30,
+        status: 'claimed',
+      },
+    ],
+  },
 };
+
+/**
+ * 邀请码归一化。
+ */
+export function normalizeInviteCode(code: string) {
+  return code.replace(/\s+/g, '').replace(/[^0-9A-Za-z]/g, '').slice(0, 12);
+}
 
 /**
  * 合并单条地址，兼容历史数据。
@@ -123,6 +179,50 @@ function normalizeAddresses(addresses: AccountAddress[]) {
 }
 
 /**
+ * 合并单条邀请记录。
+ */
+function mergeInviteRecord(input?: Partial<AccountInviteRecord> | null, index = 0): AccountInviteRecord {
+  const normalizedRewardAmount =
+    typeof input?.rewardAmount === 'number' && Number.isFinite(input.rewardAmount) ? input.rewardAmount : undefined;
+  const status =
+    input?.status === 'claimable' || input?.status === 'pending-order' || input?.status === 'claimed'
+      ? input.status
+      : 'pending-order';
+
+  return {
+    id: input?.id ?? createAccountId(`invite_${index}`),
+    nickname: typeof input?.nickname === 'string' && input.nickname.trim() ? input.nickname : `好友${index + 1}`,
+    description: typeof input?.description === 'string' && input.description.trim() ? input.description : '未下单',
+    rewardAmount: normalizedRewardAmount,
+    status,
+  };
+}
+
+/**
+ * 规范化邀请好友数据。
+ */
+function mergeInviteProgram(input?: Partial<AccountInviteProgram> | null): AccountInviteProgram {
+  const defaultProgram = DEFAULT_PROFILE.inviteProgram;
+  const records = Array.isArray(input?.records)
+    ? input.records.map((record, index) => mergeInviteRecord(record, index))
+    : defaultProgram.records;
+
+  return {
+    inviteCode: normalizeInviteCode(input?.inviteCode ?? defaultProgram.inviteCode) || defaultProgram.inviteCode,
+    submittedInviteCode: normalizeInviteCode(input?.submittedInviteCode ?? defaultProgram.submittedInviteCode),
+    invitedCount: typeof input?.invitedCount === 'number' ? input.invitedCount : defaultProgram.invitedCount,
+    orderedCount: typeof input?.orderedCount === 'number' ? input.orderedCount : defaultProgram.orderedCount,
+    earnedAllowance:
+      typeof input?.earnedAllowance === 'number' ? input.earnedAllowance : defaultProgram.earnedAllowance,
+    withdrawableAllowance:
+      typeof input?.withdrawableAllowance === 'number'
+        ? input.withdrawableAllowance
+        : defaultProgram.withdrawableAllowance,
+    records,
+  };
+}
+
+/**
  * 合并本地存储数据，保证字段完整。
  */
 function mergeAccountProfile(input?: Partial<AccountProfile> | null): AccountProfile {
@@ -132,6 +232,7 @@ function mergeAccountProfile(input?: Partial<AccountProfile> | null): AccountPro
     phone: normalizePhoneNumber(input?.phone ?? DEFAULT_PROFILE.phone),
     addresses: normalizeAddresses(Array.isArray(input?.addresses) ? input.addresses : DEFAULT_PROFILE.addresses),
     coupons: Array.isArray(input?.coupons) ? input.coupons : DEFAULT_PROFILE.coupons,
+    inviteProgram: mergeInviteProgram(input?.inviteProgram),
   };
 }
 
@@ -218,6 +319,41 @@ export async function changeAccountPhoneNumber(phone: string) {
   return updateAccountProfile((current) => ({
     ...current,
     phone: normalized || current.phone,
+  }));
+}
+
+/**
+ * 提交朋友邀请码。
+ */
+export async function submitFriendInviteCode(code: string) {
+  const normalized = normalizeInviteCode(code);
+
+  return updateAccountProfile((current) => ({
+    ...current,
+    inviteProgram: {
+      ...current.inviteProgram,
+      submittedInviteCode: normalized,
+    },
+  }));
+}
+
+/**
+ * 将邀请记录标记为已领取。
+ */
+export async function claimInviteAllowance(recordId: string) {
+  return updateAccountProfile((current) => ({
+    ...current,
+    inviteProgram: {
+      ...current.inviteProgram,
+      records: current.inviteProgram.records.map((record) =>
+        record.id === recordId && record.status === 'claimable'
+          ? {
+              ...record,
+              status: 'claimed',
+            }
+          : record
+      ),
+    },
   }));
 }
 

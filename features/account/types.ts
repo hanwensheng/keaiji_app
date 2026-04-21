@@ -57,6 +57,47 @@ export type AccountCoupon = {
 };
 
 /**
+ * 邀请好友记录状态。
+ */
+export type AccountInviteRecordStatus = 'claimable' | 'pending-order' | 'claimed';
+
+/**
+ * 邀请好友记录。
+ */
+export type AccountInviteRecord = {
+  /** 记录 ID。 */
+  id: string;
+  /** 好友昵称。 */
+  nickname: string;
+  /** 描述文案。 */
+  description: string;
+  /** 奖励金额。 */
+  rewardAmount?: number;
+  /** 当前状态。 */
+  status: AccountInviteRecordStatus;
+};
+
+/**
+ * 邀请好友原型数据。
+ */
+export type AccountInviteProgram = {
+  /** 我的邀请码。 */
+  inviteCode: string;
+  /** 当前填写的朋友邀请码。 */
+  submittedInviteCode: string;
+  /** 已邀请人数。 */
+  invitedCount: number;
+  /** 已下单人数。 */
+  orderedCount: number;
+  /** 已获得服务津贴。 */
+  earnedAllowance: number;
+  /** 津贴页展示金额。 */
+  withdrawableAllowance: number;
+  /** 邀请记录。 */
+  records: AccountInviteRecord[];
+};
+
+/**
  * “我的”板块原型数据。
  */
 export type AccountProfile = {
@@ -78,4 +119,6 @@ export type AccountProfile = {
   addresses: AccountAddress[];
   /** 优惠券列表。 */
   coupons: AccountCoupon[];
+  /** 邀请好友原型数据。 */
+  inviteProgram: AccountInviteProgram;
 };

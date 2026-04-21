@@ -42,6 +42,8 @@ export default function RootLayout() {
           <Stack.Screen name="mine-about" options={{ headerShown: false }} />
           <Stack.Screen name="mine-faq" options={{ headerShown: false }} />
           <Stack.Screen name="mine-help-feedback" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-invite-friends" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-service-allowance" options={{ headerShown: false }} />
           <Stack.Screen name="mine-coupons" options={{ headerShown: false }} />
           <Stack.Screen name="mine-addresses" options={{ headerShown: false }} />
           <Stack.Screen name="mine-address-create" options={{ headerShown: false }} />

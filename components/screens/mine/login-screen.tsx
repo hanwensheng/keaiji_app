@@ -1,12 +1,140 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Image, Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MineCheckbox, MinePageShell, MinePrimaryButton, MINE_LOGO_SOURCE, MineWechatIcon } from '@/components/mine';
 import { AppToast } from '@/components/ui/app-toast';
+import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { maskPhoneNumber, useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
+
+type LoginAction = 'one-tap' | 'phone-login' | 'wechat-login';
+
+function LoginAgreementSheet({
+  visible,
+  onClose,
+  onAfterClose,
+  onAccept,
+  onOpenAgreement,
+  onOpenPrivacy,
+  onOpenCertification,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onAfterClose: () => void;
+  onAccept: () => void;
+  onOpenAgreement: () => void;
+  onOpenPrivacy: () => void;
+  onOpenCertification: () => void;
+}) {
+  const { scaleSize } = useDesignScale();
+  const insets = useSafeAreaInsets();
+
+  return (
+    <BottomSheetModal
+      visible={visible}
+      onClose={onClose}
+      onAfterClose={onAfterClose}
+      sheetStyle={{ minHeight: scaleSize(264) }}>
+      <View
+        style={{
+          minHeight: scaleSize(264),
+          paddingTop: scaleSize(30),
+          paddingHorizontal: scaleSize(20),
+          paddingBottom: insets.bottom + scaleSize(24),
+        }}>
+        <Text
+          style={{
+            textAlign: 'center',
+            color: '#222222',
+            fontSize: scaleSize(18),
+            lineHeight: scaleSize(25),
+            fontWeight: '700',
+          }}>
+          服务协议及隐私保护
+        </Text>
+
+        <Text
+          style={{
+            marginTop: scaleSize(16),
+            textAlign: 'center',
+            color: '#8E8E93',
+            fontSize: scaleSize(14),
+            lineHeight: scaleSize(24),
+          }}>
+          已阅读并同意
+          <Text style={{ color: '#4A4A4A' }} onPress={onOpenAgreement}>
+            《服务协议》
+          </Text>
+          、
+          <Text style={{ color: '#4A4A4A' }} onPress={onOpenPrivacy}>
+            《隐私政策》
+          </Text>
+          以及{'\n'}
+          <Text style={{ color: '#4A4A4A' }} onPress={onOpenCertification}>
+            《中国移动认证服务条款》
+          </Text>
+        </Text>
+
+        <View
+          style={{
+            marginTop: scaleSize(28),
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            gap: scaleSize(14),
+          }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onClose}
+            style={{
+              flex: 1,
+              height: scaleSize(48),
+              borderRadius: scaleSize(999),
+              borderWidth: 1,
+              borderColor: '#CFCFCF',
+              backgroundColor: '#FFFFFF',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Text
+              style={{
+                color: '#444444',
+                fontSize: scaleSize(16),
+                lineHeight: scaleSize(22),
+                fontWeight: '500',
+              }}>
+              不同意
+            </Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={onAccept}
+            style={{
+              flex: 1,
+              height: scaleSize(48),
+              borderRadius: scaleSize(999),
+              backgroundColor: '#222222',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Text
+              style={{
+                color: '#FFFFFF',
+                fontSize: scaleSize(16),
+                lineHeight: scaleSize(22),
+                fontWeight: '600',
+              }}>
+              同意
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </BottomSheetModal>
+  );
+}
 
 /**
  * 登录入口页。
@@ -17,16 +145,65 @@ export function LoginScreen() {
   const { profile, login } = useAccountProfile();
   const { toastVisible, toastMessage, showToast } = useTransientToast();
   const [agreed, setAgreed] = useState(false);
+  const [agreementSheetVisible, setAgreementSheetVisible] = useState(false);
+  const pendingActionRef = useRef<LoginAction | null>(null);
+  const shouldContinueAfterCloseRef = useRef(false);
   const displayPhone = maskPhoneNumber(profile?.phone ?? '13700000202');
 
-  const handleLogin = async () => {
-    if (!agreed) {
-      showToast('请先勾选协议');
+  const executeLoginAction = useCallback(
+    async (action: LoginAction) => {
+      if (action === 'one-tap') {
+        await login(profile?.phone ?? '13700000202');
+        router.replace('/mine');
+        return;
+      }
+
+      if (action === 'phone-login') {
+        router.push('/mine-phone-login');
+        return;
+      }
+
+      showToast('微信登录原型暂未接入');
+    },
+    [login, profile?.phone, router, showToast]
+  );
+
+  const requestLoginAction = useCallback(
+    (action: LoginAction) => {
+      if (agreed) {
+        void executeLoginAction(action);
+        return;
+      }
+
+      pendingActionRef.current = action;
+      shouldContinueAfterCloseRef.current = false;
+      setAgreementSheetVisible(true);
+    },
+    [agreed, executeLoginAction]
+  );
+
+  const handleCloseAgreementSheet = () => {
+    pendingActionRef.current = null;
+    shouldContinueAfterCloseRef.current = false;
+    setAgreementSheetVisible(false);
+  };
+
+  const handleAcceptAgreement = () => {
+    setAgreed(true);
+    shouldContinueAfterCloseRef.current = true;
+    setAgreementSheetVisible(false);
+  };
+
+  const handleAgreementAfterClose = () => {
+    const nextAction = shouldContinueAfterCloseRef.current ? pendingActionRef.current : null;
+    pendingActionRef.current = null;
+    shouldContinueAfterCloseRef.current = false;
+
+    if (!nextAction) {
       return;
     }
 
-    await login(profile?.phone ?? '13700000202');
-    router.replace('/mine');
+    void executeLoginAction(nextAction);
   };
 
   return (
@@ -79,12 +256,12 @@ export function LoginScreen() {
               width: '100%',
               marginTop: scaleSize(38),
             }}>
-            <MinePrimaryButton label="本机号码一键登录" onPress={handleLogin} />
+            <MinePrimaryButton label="本机号码一键登录" onPress={() => requestLoginAction('one-tap')} />
           </View>
 
           <Pressable
             accessibilityRole="button"
-            onPress={() => router.push('/mine-phone-login')}
+            onPress={() => requestLoginAction('phone-login')}
             style={{ marginTop: scaleSize(20) }}>
             <Text
               style={{
@@ -99,7 +276,7 @@ export function LoginScreen() {
 
           <Pressable
             accessibilityRole="button"
-            onPress={() => showToast('微信登录原型暂未接入')}
+            onPress={() => requestLoginAction('wechat-login')}
             style={{
               marginTop: scaleSize(78),
               width: scaleSize(52),
@@ -148,6 +325,15 @@ export function LoginScreen() {
         </View>
       </MinePageShell>
 
+      <LoginAgreementSheet
+        visible={agreementSheetVisible}
+        onClose={handleCloseAgreementSheet}
+        onAfterClose={handleAgreementAfterClose}
+        onAccept={handleAcceptAgreement}
+        onOpenAgreement={() => router.push('/service-agreement')}
+        onOpenPrivacy={() => router.push('/privacy-policy')}
+        onOpenCertification={() => router.push('/service-agreement')}
+      />
       <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );

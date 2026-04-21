@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
+import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
@@ -17,8 +18,10 @@ type SelectionShellTabItem = {
 type SelectionPageShellProps = {
   model: string;
   children: ReactNode;
-  /** 点击顶部加号时触发，用于新增一个工作区。 */
-  onAddModel?: () => void | Promise<void>;
+  /** 点击“选择其他手机型号”时触发。 */
+  onAddOtherModel?: () => void | Promise<void>;
+  /** 点击“选择当前手机型号”时触发。 */
+  onAddCurrentModel?: () => void | Promise<void>;
   onChangeModel?: () => void | Promise<void>;
   /** 点击删除设计时触发。 */
   onDeleteDesign?: () => void | Promise<void>;
@@ -503,7 +506,8 @@ function MoreMenu({
 export function SelectionPageShell({
   model,
   children,
-  onAddModel,
+  onAddOtherModel,
+  onAddCurrentModel,
   onChangeModel,
   onDeleteDesign,
   tabs,
@@ -521,7 +525,9 @@ export function SelectionPageShell({
   const multiTabsTop = shellTopBase;
   const switcherTop = shellTopBase;
   const bottomCurveTop = topPanelHeight;
+  const showAddDesignEntry = Boolean(onAddOtherModel || onAddCurrentModel);
   const [menuVisible, setMenuVisible] = useState(false);
+  const [addDesignSheetVisible, setAddDesignSheetVisible] = useState(false);
   const [pendingConfirmAction, setPendingConfirmAction] = useState<PendingConfirmAction | null>(
     null
   );
@@ -557,6 +563,24 @@ export function SelectionPageShell({
     }
   }, [menuVisible, showMoreActions]);
 
+  useEffect(() => {
+    if (!showAddDesignEntry && addDesignSheetVisible) {
+      setAddDesignSheetVisible(false);
+    }
+  }, [addDesignSheetVisible, showAddDesignEntry]);
+
+  const handleSelectAddDesignOption = (action?: () => void | Promise<void>) => {
+    setAddDesignSheetVisible(false);
+
+    if (!action) {
+      return;
+    }
+
+    requestAnimationFrame(() => {
+      void action();
+    });
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
       <View
@@ -566,8 +590,8 @@ export function SelectionPageShell({
           right: 0,
           top: 0,
           height: topPanelHeight,
-        backgroundColor: '#EDEDED',
-      }}
+          backgroundColor: '#EDEDED',
+        }}
       />
 
       {hasDraftTabs && tabs ? (
@@ -627,11 +651,12 @@ export function SelectionPageShell({
         </>
       )}
 
-      {onAddModel ? (
+      {showAddDesignEntry ? (
         <Pressable
           accessibilityRole="button"
           onPress={() => {
-            void onAddModel();
+            setMenuVisible(false);
+            setAddDesignSheetVisible(true);
           }}
           style={{
             position: 'absolute',
@@ -752,6 +777,117 @@ export function SelectionPageShell({
           }}
         />
       ) : null}
+
+      <BottomSheetModal
+        visible={addDesignSheetVisible}
+        onClose={() => setAddDesignSheetVisible(false)}
+        sheetStyle={{ minHeight: scaleSize(264) }}>
+        <View
+          style={{
+            minHeight: scaleSize(264),
+            paddingTop: scaleSize(18),
+            paddingBottom: insets.bottom + scaleSize(24),
+            paddingHorizontal: scaleSize(20),
+          }}>
+          <View
+            style={{
+              position: 'relative',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Text
+              style={{
+                color: '#222222',
+                fontSize: scaleSize(18),
+                lineHeight: scaleSize(25),
+                fontWeight: '600',
+              }}>
+              添加新设计
+            </Text>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setAddDesignSheetVisible(false)}
+              style={{
+                position: 'absolute',
+                right: 0,
+                top: -scaleSize(2),
+                width: scaleSize(28),
+                height: scaleSize(28),
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text
+                style={{
+                  color: '#222222',
+                  fontSize: scaleSize(22),
+                  lineHeight: scaleSize(24),
+                  fontWeight: '300',
+                }}>
+                ×
+              </Text>
+            </Pressable>
+          </View>
+
+          <View
+            style={{
+              marginTop: scaleSize(112),
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              gap: scaleSize(15),
+            }}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={!onAddOtherModel}
+              onPress={() => handleSelectAddDesignOption(onAddOtherModel)}
+              style={{
+                flex: 1,
+                height: scaleSize(50),
+                borderRadius: scaleSize(25),
+                borderWidth: 1,
+                borderColor: '#222222',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: '#FFFFFF',
+                opacity: onAddOtherModel ? 1 : 0.35,
+              }}>
+              <Text
+                style={{
+                  color: '#222222',
+                  fontSize: scaleSize(14),
+                  lineHeight: scaleSize(20),
+                  fontWeight: '500',
+                }}>
+                选择其他手机型号
+              </Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              disabled={!onAddCurrentModel}
+              onPress={() => handleSelectAddDesignOption(onAddCurrentModel)}
+              style={{
+                flex: 1,
+                height: scaleSize(50),
+                borderRadius: scaleSize(25),
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: '#222222',
+                opacity: onAddCurrentModel ? 1 : 0.35,
+              }}>
+              <Text
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: scaleSize(14),
+                  lineHeight: scaleSize(20),
+                  fontWeight: '500',
+                }}>
+                选择当前手机型号
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </BottomSheetModal>
     </View>
   );
 }

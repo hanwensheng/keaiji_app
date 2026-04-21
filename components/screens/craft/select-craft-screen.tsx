@@ -20,6 +20,7 @@ import { AppToast } from '@/components/ui/app-toast';
 import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
 import {
   clearActiveDiyDraftId,
+  createDiyDraft,
   deleteDiyDraft,
   duplicateDiyDraft,
   loadDiyDraft,
@@ -628,6 +629,40 @@ export function SelectCraftScreen() {
   );
 
   /**
+   * 基于当前机型快速新增一个空白设计草稿，并切换到新工作区。
+   */
+  const handleAddCurrentModelDesign = useCallback(async () => {
+    try {
+      const currentDraft = currentDraftId ? await loadDiyDraft(currentDraftId) : null;
+      const nextModelName = currentDraft?.product.modelName ?? currentModel;
+      const nextBrandName = currentDraft?.product.brandName;
+
+      if (!nextModelName || nextModelName === '选择手机型号') {
+        setActiveHomePrimaryTab('craft');
+        router.push('/select-device-model');
+        return;
+      }
+
+      const nextDraft = await createDiyDraft({
+        modelName: nextModelName,
+        brandName: nextBrandName,
+      });
+
+      await setActiveDiyDraftId(nextDraft.draftId);
+      setCurrentDraftId(nextDraft.draftId);
+      setCurrentModel(nextDraft.product.modelName);
+      setSelectedEffectKey(nextDraft.product.effectKey ?? null);
+      setSelectedMaterialKey(nextDraft.product.materialKey ?? null);
+      setSelectedVariantKey(nextDraft.product.materialVariantKey ?? null);
+      setDiySummary(nextDraft.summary);
+      setActiveHomePrimaryTab('craft');
+      await hydrateDraftTabs();
+    } catch {
+      showToast('添加失败，请稍后重试');
+    }
+  }, [currentDraftId, currentModel, hydrateDraftTabs, router, showToast]);
+
+  /**
    * 预览当前最新成图。
    */
   const handlePreviewDesign = useCallback(() => {
@@ -736,9 +771,12 @@ export function SelectCraftScreen() {
     <>
       <SelectionPageShell
         model={currentModel}
-        onAddModel={() => {
+        onAddOtherModel={() => {
           setActiveHomePrimaryTab('craft');
           router.push('/select-device-model');
+        }}
+        onAddCurrentModel={() => {
+          void handleAddCurrentModelDesign();
         }}
         onChangeModel={() =>
           router.push({
