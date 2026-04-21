@@ -28,6 +28,7 @@ export default function RootLayout() {
           <Stack.Screen name="select-effect" options={{ headerShown: false }} />
           <Stack.Screen name="select-material" options={{ headerShown: false }} />
           <Stack.Screen name="my-design-detail" options={{ headerShown: false }} />
+          <Stack.Screen name="hot-work-detail" options={{ headerShown: false }} />
           <Stack.Screen name="diy-editor" options={{ headerShown: false }} />
           <Stack.Screen name="diy-image-crop" options={{ headerShown: false }} />
           <Stack.Screen name="missing-device-model" options={{ headerShown: false }} />

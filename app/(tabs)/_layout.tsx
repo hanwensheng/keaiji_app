@@ -69,6 +69,7 @@ export default function TabLayout() {
         name="hot"
         options={{
           title: '热门作品',
+          headerShown: false,
           tabBarLabel: '热门作品',
           tabBarIcon: ({ focused }) => (
             <View style={{ width: 20, height: 20, alignItems: 'center', justifyContent: 'center' }}>
