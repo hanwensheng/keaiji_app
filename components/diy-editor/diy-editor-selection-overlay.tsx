@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import type { DiyElement } from '@/features/diy-editor/types';
+
+import { DiyDeleteIcon } from './diy-editor-icons';
 
 type DiyEditorSelectionOverlayProps = {
   /** 当前选中的元素。 */
@@ -21,6 +23,8 @@ type DiyEditorSelectionOverlayProps = {
   onFinishGesture: () => void;
   /** 双击当前选中对象时触发。 */
   onDoubleTap?: () => void;
+  /** 删除当前元素。 */
+  onDelete?: () => void;
 };
 
 type MultiTouchSnapshot = {
@@ -53,6 +57,7 @@ export function DiyEditorSelectionOverlay({
   onUpdateTransform,
   onFinishGesture,
   onDoubleTap,
+  onDelete,
 }: DiyEditorSelectionOverlayProps) {
   const currentTransformRef = useRef(element.transform);
   const callbacksRef = useRef({
@@ -307,6 +312,7 @@ export function DiyEditorSelectionOverlay({
   );
 
   const handleSize = 22;
+  const deleteHandleSize = 28;
   const knobStyle = {
     width: handleSize,
     height: handleSize,
@@ -381,6 +387,26 @@ export function DiyEditorSelectionOverlay({
             },
           ]}
         />
+
+        {onDelete ? (
+          <Pressable
+            onPress={onDelete}
+            style={{
+              position: 'absolute',
+              right: -deleteHandleSize / 2,
+              top: -deleteHandleSize / 2,
+              width: deleteHandleSize,
+              height: deleteHandleSize,
+              borderRadius: deleteHandleSize / 2,
+              backgroundColor: '#FF5A5F',
+              borderWidth: 2,
+              borderColor: '#FFFFFF',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <DiyDeleteIcon size={16} color="#FFFFFF" />
+          </Pressable>
+        ) : null}
 
         <GestureDetector gesture={rotateHandleGesture}>
           <View

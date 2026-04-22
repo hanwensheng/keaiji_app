@@ -28,12 +28,16 @@ type DiyEditorCanvasProps = {
   onUpdateTransform: (patch: Partial<DiyElement['transform']>) => void;
   /** 元素操作结束。 */
   onFinishGesture: () => void;
+  /** 删除当前选中元素。 */
+  onDeleteSelected?: () => void;
   /** 双击当前选中的文字元素时触发。 */
   onDoubleTapSelectedText?: () => void;
   /** 画布视口缩放系数，用于把手势位移换算回逻辑坐标。 */
   viewportScale?: number;
   /** 视觉显示缩放，仅影响画布在页面里的展示大小。 */
   displayScale?: number;
+  /** 当前允许操作的场景。 */
+  interactiveSceneKey?: DiyElement['scene'];
   /** 背景场景显示透明度。 */
   backgroundLayerOpacity?: number;
   /** 是否显示背景场景。 */
@@ -59,9 +63,11 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     onBeginGesture,
     onUpdateTransform,
     onFinishGesture,
+    onDeleteSelected,
     onDoubleTapSelectedText,
     viewportScale = 1,
     displayScale = 1,
+    interactiveSceneKey,
     backgroundLayerOpacity = 1,
     showBackgroundLayer = true,
     showForegroundLayer = true,
@@ -84,6 +90,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
    */
   const renderElement = (element: DiyElement, layerOpacity = 1) => {
     const isSelected = selectedElement?.id === element.id;
+    const isInteractive = !interactiveSceneKey || element.scene === interactiveSceneKey;
     const baseStyle = {
       position: 'absolute' as const,
       left: element.transform.x * renderScale,
@@ -107,7 +114,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       return (
         <Pressable
           key={element.id}
-          disabled={!element.visible || isSelected}
+          disabled={!element.visible || isSelected || !isInteractive}
           onPress={isSelected ? undefined : () => onPressElement(element)}
           style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
           {imageSource ? (
@@ -157,7 +164,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       return (
         <Pressable
           key={element.id}
-          disabled={!element.visible}
+          disabled={!element.visible || !isInteractive}
           onPress={() => onPressElement(element)}
           style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
           <Text
@@ -195,7 +202,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       return (
         <Pressable
           key={element.id}
-          disabled={!element.visible}
+          disabled={!element.visible || !isInteractive}
           onPress={() => onPressElement(element)}
           style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
           <Text
@@ -378,10 +385,14 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           element={selectedElement}
           renderScale={renderScale}
           gestureScale={interactionScale}
-          disabled={selectedElement.locked}
+          disabled={
+            selectedElement.locked ||
+            (interactiveSceneKey ? selectedElement.scene !== interactiveSceneKey : false)
+          }
           onBeginGesture={onBeginGesture}
           onUpdateTransform={onUpdateTransform}
           onFinishGesture={onFinishGesture}
+          onDelete={onDeleteSelected}
           onDoubleTap={
             selectedElement.type === 'text' ? onDoubleTapSelectedText : undefined
           }

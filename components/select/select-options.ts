@@ -2,6 +2,7 @@ import type {
   SelectionOption,
   SelectionSecondaryOption,
 } from '@/components/select/selection-option-page';
+import type { DiyCraftMode } from '@/features/diy-editor/types';
 
 /**
  * 选择链路统一使用的手机壳效果预览占位图。
@@ -102,6 +103,14 @@ export function getSecondaryTitleByKey(
   key?: string | null
 ) {
   return options.find((item) => item.key === key)?.title;
+}
+
+/**
+ * 根据效果选项推断当前 DIY 工艺模式。
+ * 双层云悬浮走双层编辑器，其余效果默认走单层编辑器。
+ */
+export function resolveCraftModeByEffectKey(effectKey?: string | null): DiyCraftMode {
+  return effectKey === 'double-cloud' ? 'dual' : 'single';
 }
 
 /**

@@ -3,9 +3,13 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
 
 import { SelectionOptionPage } from '@/components/select/selection-option-page';
-import { EFFECT_OPTIONS } from '@/components/select/select-options';
+import {
+  EFFECT_OPTIONS,
+  resolveCraftModeByEffectKey,
+} from '@/components/select/select-options';
 import {
   resolveDiyDraftSession,
+  updateDraftCraftMode,
   updateDraftProductSelection,
 } from '@/features/diy-editor/repository';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -88,7 +92,11 @@ export function SelectEffectScreen() {
    */
   const handleConfirm = async () => {
     if (draftId) {
+      const nextCraftMode = resolveCraftModeByEffectKey(selectedOption.key);
+
+      await updateDraftCraftMode(draftId, nextCraftMode);
       await updateDraftProductSelection(draftId, {
+        craftMode: nextCraftMode,
         effectKey: selectedOption.key,
         effectLabel: selectedOption.title,
       });

@@ -322,6 +322,47 @@ export function DiyRedoIcon({ size = 18, color = '#222222', ...rest }: IconProps
 }
 
 /**
+ * 删除图标。
+ */
+export function DiyDeleteIcon({ size = 18, color = '#FFFFFF', ...rest }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 18 18" fill="none" {...rest}>
+      <Path
+        d="M5.5 6H12.5"
+        stroke={color}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M7 4.5H11"
+        stroke={color}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M6.5 6V12.5C6.5 13.05 6.95 13.5 7.5 13.5H10.5C11.05 13.5 11.5 13.05 11.5 12.5V6"
+        stroke={color}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M8 8V11.5"
+        stroke={color}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M10 8V11.5"
+        stroke={color}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+/**
  * 展开箭头图标。
  */
 export function DiyChevronDownIcon({ size = 18, color = '#222222', ...rest }: IconProps) {

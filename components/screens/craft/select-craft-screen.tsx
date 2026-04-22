@@ -28,9 +28,8 @@ import {
   resolveDiyDraftSession,
   saveDiyDraft,
   setActiveDiyDraftId,
-  updateDraftCraftMode,
 } from '@/features/diy-editor/repository';
-import type { DiyCraftMode, DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy-editor/types';
+import type { DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy-editor/types';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 /**
@@ -62,10 +61,6 @@ type StepCardProps = {
 const EFFECT_PLACEHOLDER_IMAGE = require('@/assets/images/gongyi-default.png');
 const SELECT_CRAFT_CONTENT_TOP_PADDING = 16;
 const MY_DESIGNS_TAB_ID = '__my_designs__';
-const CRAFT_MODE_LABELS: Record<DiyCraftMode, string> = {
-  single: '单层工艺',
-  dual: '双层工艺',
-};
 
 type CraftBottomActionsProps = {
   /** 是否展示底部操作区。 */
@@ -402,7 +397,6 @@ export function SelectCraftScreen() {
     brand?: string | string[];
     draftId?: string | string[];
   }>();
-  const [selectedCraftMode, setSelectedCraftMode] = useState<DiyCraftMode>('single');
   const [selectedEffectKey, setSelectedEffectKey] = useState<string | null>(null);
   const [selectedMaterialKey, setSelectedMaterialKey] = useState<string | null>(null);
   const [selectedVariantKey, setSelectedVariantKey] = useState<string | null>(null);
@@ -509,7 +503,6 @@ export function SelectCraftScreen() {
 
       setCurrentDraftId(null);
       setCurrentModel('选择手机型号');
-      setSelectedCraftMode('single');
       setSelectedEffectKey(null);
       setSelectedMaterialKey(null);
       setSelectedVariantKey(null);
@@ -522,7 +515,6 @@ export function SelectCraftScreen() {
 
     setCurrentDraftId(nextDraft.draftId);
     setCurrentModel(nextDraft.product.modelName);
-    setSelectedCraftMode(nextDraft.product.craftMode);
     setSelectedEffectKey(nextDraft.product.effectKey ?? null);
     setSelectedMaterialKey(nextDraft.product.materialKey ?? null);
     setSelectedVariantKey(nextDraft.product.materialVariantKey ?? null);
@@ -552,7 +544,6 @@ export function SelectCraftScreen() {
     }, [hydrateDraft])
   );
 
-  const selectedCraftTitle = CRAFT_MODE_LABELS[selectedCraftMode];
   const selectedEffectTitle = getOptionTitleByKey(EFFECT_OPTIONS, selectedEffectKey);
   const selectedMaterialTitle = getOptionTitleByKey(MATERIAL_OPTIONS, selectedMaterialKey);
   const selectedVariantTitle = getSecondaryTitleByKey(MATERIAL_VARIANTS, selectedVariantKey);
@@ -563,7 +554,7 @@ export function SelectCraftScreen() {
   const latestDesignPreviewUri = diySummary?.renderedPreviewUri ?? diySummary?.coverPreviewUri;
   const designPreviewSource = latestDesignPreviewUri ? { uri: latestDesignPreviewUri } : undefined;
   const hasCompletedCraftSteps = Boolean(
-    selectedCraftMode && selectedEffectKey && selectedMaterialKey && diySummary?.hasEditorContent
+    selectedEffectKey && selectedMaterialKey && diySummary?.hasEditorContent
   );
   const craftTabActive = activeHomePrimaryTab === 'craft' && Boolean(currentDraftId);
   const showHomeOverlay = hasResolvedDraftOnce && !currentDraftId && draftTabs.length === 0;
@@ -661,7 +652,6 @@ export function SelectCraftScreen() {
       await setActiveDiyDraftId(nextDraft.draftId);
       setCurrentDraftId(nextDraft.draftId);
       setCurrentModel(nextDraft.product.modelName);
-      setSelectedCraftMode(nextDraft.product.craftMode);
       setSelectedEffectKey(nextDraft.product.effectKey ?? null);
       setSelectedMaterialKey(nextDraft.product.materialKey ?? null);
       setSelectedVariantKey(nextDraft.product.materialVariantKey ?? null);
@@ -672,33 +662,6 @@ export function SelectCraftScreen() {
       showToast('添加失败，请稍后重试');
     }
   }, [currentDraftId, currentModel, hydrateDraftTabs, router, showToast]);
-
-  /**
-   * 切换单层/双层工艺，并清空当前设计内容。
-   */
-  const handleChangeCraftMode = useCallback(
-    async (craftMode: DiyCraftMode) => {
-      if (!currentDraftId) {
-        return;
-      }
-
-      try {
-        const nextDraft = await updateDraftCraftMode(currentDraftId, craftMode);
-
-        if (!nextDraft) {
-          throw new Error('draft not found');
-        }
-
-        setSelectedCraftMode(nextDraft.product.craftMode);
-        setDiySummary(nextDraft.summary);
-        await hydrateDraftTabs();
-        showToast(craftMode === 'dual' ? '已切换为双层工艺' : '已切换为单层工艺');
-      } catch {
-        showToast('切换工艺失败，请稍后重试');
-      }
-    },
-    [currentDraftId, hydrateDraftTabs, showToast]
-  );
 
   /**
    * 预览当前最新成图。
@@ -773,7 +736,6 @@ export function SelectCraftScreen() {
     router.replace('/home');
     setCurrentDraftId(null);
     setCurrentModel('选择手机型号');
-    setSelectedCraftMode('single');
     setSelectedEffectKey(null);
     setSelectedMaterialKey(null);
     setSelectedVariantKey(null);
@@ -878,25 +840,6 @@ export function SelectCraftScreen() {
                 }}>
                 <StepCard
                   index="1."
-                  title="选择工艺"
-                  subtitle="选择单层或双层工艺"
-                  value={selectedCraftTitle}
-                  active={Boolean(selectedCraftMode)}
-                  showPreview={false}
-                  selectedDescription="切换工艺会重置当前设计内容。"
-                  onPress={() => {
-                    if (selectedCraftMode === 'single') {
-                      void handleChangeCraftMode('dual');
-                      return;
-                    }
-
-                    void handleChangeCraftMode('single');
-                  }}
-                  scaleSize={scaleSize}
-                />
-
-                <StepCard
-                  index="2."
                   title="选择效果"
                   subtitle="选择手机壳效果"
                   value={selectedEffectTitle}
@@ -908,7 +851,7 @@ export function SelectCraftScreen() {
                 />
 
                 <StepCard
-                  index="3."
+                  index="2."
                   title="选择材质"
                   subtitle="选择手机壳材质"
                   value={materialValue}
@@ -920,7 +863,7 @@ export function SelectCraftScreen() {
                 />
 
                 <StepCard
-                  index="4."
+                  index="3."
                   title="选择图案"
                   subtitle="上传或选择图片"
                   value={diySummary?.hasEditorContent ? '已完成图案设计' : undefined}

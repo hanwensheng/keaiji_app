@@ -542,13 +542,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         return;
       }
 
-      if (draft?.activeScene !== element.scene) {
-        selectScene(element.scene);
+      if (isDualMode && draft?.activeScene !== element.scene) {
+        return;
       }
 
       selectElement(element.id);
     },
-    [draft?.activeScene, isDualMode, selectElement, selectScene]
+    [draft?.activeScene, isDualMode, selectElement]
   );
 
   /**
@@ -858,9 +858,15 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                     onBeginGesture={beginElementGesture}
                     onUpdateTransform={updateSelectedTransform}
                     onFinishGesture={finishElementGesture}
+                    onDeleteSelected={() => {
+                      if (selectedElement) {
+                        deleteElementById(selectedElement.id);
+                      }
+                    }}
                     onDoubleTapSelectedText={handleOpenSelectedTextEditor}
                     viewportScale={canvasViewport.scale}
                     displayScale={canvasDisplayScale}
+                    interactiveSceneKey={draft.activeScene}
                     showBackgroundLayer={isDualMode}
                     showForegroundLayer={!isDualMode || draft.activeScene === 'foreground'}
                     backgroundLayerOpacity={
