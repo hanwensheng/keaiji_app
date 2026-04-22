@@ -683,6 +683,40 @@ export function DiyStickerPanel({
   onSelectSticker,
 }: StickerPanelProps) {
   const { scaleSize } = useDesignScale();
+  const styleGroups = presets.reduce(
+    (groups, preset) => {
+      const key = preset.styleKey ?? 'default';
+      const label = preset.styleLabel ?? '全部';
+
+      if (!groups.some((item) => item.key === key)) {
+        groups.push({ key, label });
+      }
+
+      return groups;
+    },
+    [] as { key: string; label: string }[]
+  );
+  const [activeStyleKey, setActiveStyleKey] = useState(styleGroups[0]?.key ?? 'default');
+
+  useEffect(() => {
+    if (!visible) {
+      return;
+    }
+
+    if (styleGroups.length === 0) {
+      setActiveStyleKey('default');
+      return;
+    }
+
+    if (!styleGroups.some((group) => group.key === activeStyleKey)) {
+      setActiveStyleKey(styleGroups[0].key);
+    }
+  }, [activeStyleKey, styleGroups, visible]);
+
+  const filteredPresets = presets.filter((preset) => {
+    const presetStyleKey = preset.styleKey ?? 'default';
+    return presetStyleKey === activeStyleKey;
+  });
 
   return (
     <StandardBottomSheet
@@ -690,28 +724,69 @@ export function DiyStickerPanel({
       onClose={onClose}
       title="贴纸"
       description="当前先提供轻量 Emoji 贴纸，后续可无缝升级为正式贴纸资源。">
-      <View
-        style={{
-          width: '100%',
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          gap: scaleSize(12),
-        }}>
-        {presets.map((preset) => (
-          <Pressable
-            key={preset.key}
-            onPress={() => onSelectSticker(preset)}
-            style={{
-              width: scaleSize(64),
-              height: scaleSize(64),
-              borderRadius: scaleSize(18),
-              backgroundColor: '#F7F7F7',
-              alignItems: 'center',
-              justifyContent: 'center',
+      <View style={{ width: '100%' }}>
+        {styleGroups.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{
+              paddingBottom: scaleSize(12),
+              gap: scaleSize(8),
             }}>
-            <Text style={{ fontSize: scaleSize(30) }}>{preset.label}</Text>
-          </Pressable>
-        ))}
+            {styleGroups.map((group) => {
+              const active = group.key === activeStyleKey;
+
+              return (
+                <Pressable
+                  key={group.key}
+                  onPress={() => setActiveStyleKey(group.key)}
+                  style={{
+                    minWidth: scaleSize(64),
+                    height: scaleSize(32),
+                    borderRadius: scaleSize(16),
+                    paddingHorizontal: scaleSize(14),
+                    backgroundColor: active ? '#222222' : '#F1F1F1',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Text
+                    style={{
+                      color: active ? '#FFFFFF' : '#666666',
+                      fontSize: scaleSize(13),
+                      lineHeight: scaleSize(16),
+                      fontWeight: active ? '600' : '500',
+                    }}>
+                    {group.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+
+        <View
+          style={{
+            width: '100%',
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: scaleSize(12),
+          }}>
+          {filteredPresets.map((preset) => (
+            <Pressable
+              key={preset.key}
+              onPress={() => onSelectSticker(preset)}
+              style={{
+                width: scaleSize(64),
+                height: scaleSize(64),
+                borderRadius: scaleSize(18),
+                backgroundColor: '#F7F7F7',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text style={{ fontSize: scaleSize(30) }}>{preset.label}</Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
     </StandardBottomSheet>
   );

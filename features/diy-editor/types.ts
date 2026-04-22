@@ -283,6 +283,10 @@ export type DiyDraft = {
 export type DiyStickerPreset = {
   /** 贴纸唯一 key。 */
   key: string;
+  /** 风格分组 key。 */
+  styleKey?: string;
+  /** 风格分组文案。 */
+  styleLabel?: string;
   /** 展示文案。 */
   label: string;
   /** 贴纸颜色。 */

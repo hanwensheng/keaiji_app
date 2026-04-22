@@ -194,10 +194,12 @@ export const DIY_TEXT_COLOR_PRESETS = [
  * 先用 Emoji 方案承接设计稿里的贴纸能力，后续可以切换成 SVG/位图贴纸资源。
  */
 export const DIY_STICKER_PRESETS: DiyStickerPreset[] = [
-  { key: 'heart-red', label: '❤️', color: '#FF4D4F' },
-  { key: 'sparkles-gold', label: '✨', color: '#F5A623' },
-  { key: 'star-yellow', label: '⭐', color: '#FFCC00' },
-  { key: 'flower-pink', label: '🌸', color: '#FF8FB2' },
-  { key: 'cool-blue', label: '🌀', color: '#4A90E2' },
-  { key: 'smile-yellow', label: '😊', color: '#FFB400' },
+  { key: 'tab-label', styleKey: 'tab', styleLabel: 'Tab', label: '🏷️', color: '#222222' },
+  { key: 'tab-ticket', styleKey: 'tab', styleLabel: 'Tab', label: '🎟️', color: '#222222' },
+  { key: 'heart-red', styleKey: 'cute', styleLabel: '可爱', label: '❤️', color: '#FF4D4F' },
+  { key: 'sparkles-gold', styleKey: 'cute', styleLabel: '可爱', label: '✨', color: '#F5A623' },
+  { key: 'star-yellow', styleKey: 'cute', styleLabel: '可爱', label: '⭐', color: '#FFCC00' },
+  { key: 'flower-pink', styleKey: 'cute', styleLabel: '可爱', label: '🌸', color: '#FF8FB2' },
+  { key: 'smile-yellow', styleKey: 'cute', styleLabel: '可爱', label: '😊', color: '#FFB400' },
+  { key: 'cool-blue', styleKey: 'trendy', styleLabel: '潮流', label: '🌀', color: '#4A90E2' },
 ];
