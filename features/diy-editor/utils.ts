@@ -11,6 +11,7 @@ import {
   DIY_TEXT_FONT_PRESETS,
 } from './constants';
 import type {
+  DiyCraftMode,
   DiyDraft,
   DiyDraftSummary,
   DiyElement,
@@ -356,8 +357,11 @@ export function createEmptyDraft(params: {
   draftId?: string;
   modelName: string;
   brandName?: string;
+  craftMode?: DiyCraftMode;
 }): DiyDraft {
   const now = createNowIsoString();
+  const craftMode = params.craftMode ?? 'single';
+  const activeScene = craftMode === 'dual' ? 'background' : 'foreground';
   const draft: DiyDraft = {
     schemaVersion: 1,
     draftId: params.draftId ?? createDiyId('draft'),
@@ -367,11 +371,15 @@ export function createEmptyDraft(params: {
     product: {
       brandName: params.brandName,
       modelName: params.modelName,
+      craftMode,
     },
-    activeScene: 'background',
+    activeScene,
     scenes: {
       background: createEmptyScene('background'),
-      foreground: createEmptyScene('foreground'),
+      foreground: {
+        ...createEmptyScene('foreground'),
+        backgroundOpacity: craftMode === 'dual' ? 0.7 : 1,
+      },
     },
     assets: [],
     renderedPreviewUri: undefined,
@@ -382,7 +390,7 @@ export function createEmptyDraft(params: {
       hasEditorContent: false,
       hasBackgroundContent: false,
       hasForegroundContent: false,
-      lastEditedScene: 'background',
+      lastEditedScene: activeScene,
       renderedPreviewUri: undefined,
     },
   };

@@ -9,6 +9,7 @@ import {
   DIY_DRAFT_SCHEMA_VERSION,
 } from './constants';
 import type {
+  DiyCraftMode,
   DiyDraft,
   DiyDraftAsset,
   DiyDraftAssetKind,
@@ -174,6 +175,7 @@ function copyDraftFileToDirectory(params: {
 function isValidDiyDraftShape(parsed?: DiyDraft | null): parsed is DiyDraft {
   return Boolean(
     parsed?.draftId &&
+      parsed.product?.craftMode &&
       parsed.scenes?.background &&
       parsed.scenes?.foreground &&
       Array.isArray(parsed.assets) &&
@@ -474,6 +476,7 @@ export async function createDiyDraft(params: {
   draftId?: string;
   modelName: string;
   brandName?: string;
+  craftMode?: DiyCraftMode;
 }) {
   const draft = createEmptyDraft(params);
   return saveDiyDraft(draft);
@@ -486,6 +489,7 @@ export async function loadOrCreateDiyDraft(params: {
   draftId?: string;
   modelName: string;
   brandName?: string;
+  craftMode?: DiyCraftMode;
 }) {
   if (params.draftId) {
     const existingDraft = await loadDiyDraft(params.draftId);
@@ -508,6 +512,7 @@ export async function resolveDiyDraftSession(params: {
   modelName?: string;
   brandName?: string;
   createIfMissing?: boolean;
+  craftMode?: DiyCraftMode;
 }) {
   const normalizedModelName = params.modelName?.trim();
   const normalizedBrandName = params.brandName?.trim() || undefined;
@@ -565,6 +570,7 @@ export async function resolveDiyDraftSession(params: {
       const createdDraft = await createDiyDraft({
         modelName: normalizedModelName,
         brandName: normalizedBrandName,
+        craftMode: params.craftMode,
       });
       await setActiveDiyDraftId(createdDraft.draftId);
       return createdDraft;
@@ -607,6 +613,7 @@ export async function updateDraftProductSelection(
   const shouldInvalidateRenderedPreview =
     (patch.effectKey !== undefined && patch.effectKey !== draft.product.effectKey) ||
     (patch.materialKey !== undefined && patch.materialKey !== draft.product.materialKey) ||
+    (patch.craftMode !== undefined && patch.craftMode !== draft.product.craftMode) ||
     (patch.materialVariantKey !== undefined &&
       patch.materialVariantKey !== draft.product.materialVariantKey);
 
@@ -633,7 +640,7 @@ export async function clearDraftDesign(draftId: string) {
   draft.scenes.background.elements = [];
   draft.scenes.background.backgroundOpacity = 1;
   draft.scenes.foreground.elements = [];
-  draft.scenes.foreground.backgroundOpacity = 1;
+  draft.scenes.foreground.backgroundOpacity = draft.product.craftMode === 'dual' ? 0.7 : 1;
   draft.assets = [];
   draft.renderedPreviewUri = undefined;
   draft.pendingCutoutAssetId = undefined;
@@ -643,7 +650,41 @@ export async function clearDraftDesign(draftId: string) {
   draft.product.materialLabel = undefined;
   draft.product.materialVariantKey = undefined;
   draft.product.materialVariantLabel = undefined;
-  draft.activeScene = 'background';
+  draft.activeScene = draft.product.craftMode === 'dual' ? 'background' : 'foreground';
+  draft.status = 'editing';
+  const assetsDirectory = getDraftAssetsDirectory(draftId);
+
+  if (assetsDirectory.exists) {
+    assetsDirectory.delete();
+    assetsDirectory.create({ intermediates: true, idempotent: true });
+  }
+
+  return saveDiyDraft(draft);
+}
+
+/**
+ * 切换草稿工艺模式，并重置当前设计内容。
+ */
+export async function updateDraftCraftMode(draftId: string, craftMode: DiyCraftMode) {
+  const draft = await loadDiyDraft(draftId);
+
+  if (!draft) {
+    return null;
+  }
+
+  if (draft.product.craftMode === craftMode) {
+    return draft;
+  }
+
+  draft.product.craftMode = craftMode;
+  draft.scenes.background.elements = [];
+  draft.scenes.background.backgroundOpacity = 1;
+  draft.scenes.foreground.elements = [];
+  draft.scenes.foreground.backgroundOpacity = craftMode === 'dual' ? 0.7 : 1;
+  draft.assets = [];
+  draft.renderedPreviewUri = undefined;
+  draft.pendingCutoutAssetId = undefined;
+  draft.activeScene = craftMode === 'dual' ? 'background' : 'foreground';
   draft.status = 'editing';
   const assetsDirectory = getDraftAssetsDirectory(draftId);
 
@@ -683,11 +724,11 @@ export async function replaceDraftDevice(
   draft.scenes.background.elements = [];
   draft.scenes.background.backgroundOpacity = 1;
   draft.scenes.foreground.elements = [];
-  draft.scenes.foreground.backgroundOpacity = 1;
+  draft.scenes.foreground.backgroundOpacity = draft.product.craftMode === 'dual' ? 0.7 : 1;
   draft.assets = [];
   draft.renderedPreviewUri = undefined;
   draft.pendingCutoutAssetId = undefined;
-  draft.activeScene = 'background';
+  draft.activeScene = draft.product.craftMode === 'dual' ? 'background' : 'foreground';
   draft.status = 'editing';
   const assetsDirectory = getDraftAssetsDirectory(draftId);
 

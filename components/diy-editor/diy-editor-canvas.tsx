@@ -34,6 +34,14 @@ type DiyEditorCanvasProps = {
   viewportScale?: number;
   /** 视觉显示缩放，仅影响画布在页面里的展示大小。 */
   displayScale?: number;
+  /** 背景场景显示透明度。 */
+  backgroundLayerOpacity?: number;
+  /** 是否显示背景场景。 */
+  showBackgroundLayer?: boolean;
+  /** 是否显示前景场景。 */
+  showForegroundLayer?: boolean;
+  /** 是否显示手机壳模板覆盖层。 */
+  showCaseOverlay?: boolean;
 };
 
 /**
@@ -54,6 +62,10 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     onDoubleTapSelectedText,
     viewportScale = 1,
     displayScale = 1,
+    backgroundLayerOpacity = 1,
+    showBackgroundLayer = true,
+    showForegroundLayer = true,
+    showCaseOverlay = true,
   },
   ref
 ) {
@@ -67,12 +79,10 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const innerRadius = scaleCanvasValue(38);
   const cameraBlockWidth = scaleCanvasValue(198);
   const cameraBlockHeight = scaleCanvasValue(112);
-  const foregroundTemplateOpacity = foregroundScene.backgroundOpacity * 0.12;
-
   /**
    * 渲染单个画布元素。
    */
-  const renderElement = (element: DiyElement) => {
+  const renderElement = (element: DiyElement, layerOpacity = 1) => {
     const isSelected = selectedElement?.id === element.id;
     const baseStyle = {
       position: 'absolute' as const,
@@ -99,7 +109,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           key={element.id}
           disabled={!element.visible || isSelected}
           onPress={isSelected ? undefined : () => onPressElement(element)}
-          style={baseStyle}>
+          style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
           {imageSource ? (
             <Image
               source={imageSource}
@@ -149,7 +159,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           key={element.id}
           disabled={!element.visible}
           onPress={() => onPressElement(element)}
-          style={baseStyle}>
+          style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
           <Text
             style={{
               width: '100%',
@@ -187,7 +197,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           key={element.id}
           disabled={!element.visible}
           onPress={() => onPressElement(element)}
-          style={baseStyle}>
+          style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
           <Text
             style={{
               fontSize: element.fontSize * renderScale,
@@ -350,7 +360,9 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           position: 'absolute',
           inset: 0,
         }}>
-        {backgroundElements.map(renderElement)}
+        {showBackgroundLayer
+          ? backgroundElements.map((element) => renderElement(element, backgroundLayerOpacity))
+          : null}
       </View>
 
       <View
@@ -358,7 +370,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           position: 'absolute',
           inset: 0,
         }}>
-        {foregroundElements.map(renderElement)}
+        {showForegroundLayer ? foregroundElements.map((element) => renderElement(element, 1)) : null}
       </View>
 
       {selectedElement && selectedElement.visible ? (
@@ -376,19 +388,21 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         />
       ) : null}
 
-      <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
-        <Image
-          source={PHONE_CASE_IMAGE}
-          resizeMode="cover"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: canvasWidth,
-            height: canvasHeight,
-            opacity: foregroundTemplateOpacity,
-          }}
-        />
-      </View>
+      {showCaseOverlay ? (
+        <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
+          <Image
+            source={PHONE_CASE_IMAGE}
+            resizeMode="cover"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: canvasWidth,
+              height: canvasHeight,
+              opacity: 0.12,
+            }}
+          />
+        </View>
+      ) : null}
     </View>
   );
 });

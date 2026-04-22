@@ -4,6 +4,11 @@
 export type DiySceneKey = 'background' | 'foreground';
 
 /**
+ * DIY 工艺模式。
+ */
+export type DiyCraftMode = 'single' | 'dual';
+
+/**
  * DIY 编辑器工具栏类型。
  */
 export type DiyToolKey = 'image' | 'cutout' | 'text' | 'sticker' | 'layers';
@@ -184,6 +189,8 @@ export type DiyDraftProduct = {
   brandName?: string;
   /** 手机型号。 */
   modelName: string;
+  /** 工艺模式。 */
+  craftMode: DiyCraftMode;
   /** 效果 key。 */
   effectKey?: string;
   /** 效果文案。 */
