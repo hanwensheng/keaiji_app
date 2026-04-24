@@ -82,6 +82,7 @@ design/                  Figma / PR 参考资产
 - [订单链路实施留痕](docs/plans/2026-04-18-order-flow-implementation.md)
 - [首页首启、缓存重置与订单交互修正留痕](docs/plans/2026-04-19-launch-cache-and-order-polish.md)
 - [Mine 邀请好友实施留痕](docs/plans/2026-04-21-mine-invite-friends-implementation.md)
+- [接口接入分析](docs/plans/2026-04-23-api-integration-analysis.md)
 
 ## 环境变量
 

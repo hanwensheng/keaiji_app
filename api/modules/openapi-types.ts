@@ -1,0 +1,374 @@
+export type ApiId = number;
+
+/**
+ * 后端通用返回结构。
+ */
+export type ApiResult<T = unknown> = {
+  code?: string;
+  data?: T;
+  msg?: string;
+  status?: boolean;
+};
+
+export type AppVersionQuery = {
+  deviceId?: string;
+};
+
+export type WechatPayNotifyHeaders = {
+  nonce: string;
+  serial: string;
+  signature: string;
+  timestamp: string;
+};
+
+export type LoginAO = {
+  code?: string;
+  openId?: string;
+  password?: string;
+  phone?: string;
+  smsCode?: string;
+  userImg?: string;
+  username?: string;
+};
+
+export type LoginVO = {
+  accountType?: number;
+  applyOpenId?: string;
+  countryId?: number;
+  deactApplyTime?: string;
+  email?: string;
+  googleOpenId?: string;
+  passportExpiration?: string;
+  pendingDeact?: boolean;
+  refreshToken?: string;
+  status?: number;
+  token?: string;
+  userImg?: string;
+  userName?: string;
+  userPhone?: string;
+  wechatOpenId?: string;
+};
+
+export type UploadAO = {
+  contentType?: string[];
+  objectName?: string[];
+};
+
+export type AppVersionVO = {
+  content?: string;
+  downloadUrl?: string;
+  platform?: number;
+  qrCodeUrl?: string;
+  title?: string;
+  updateType?: number;
+  versionCode?: string;
+};
+
+export type AppUserMinBean = {
+  countryId?: number;
+  passportExpiration?: string;
+  userImg?: string;
+  userName?: string;
+};
+
+export type AppUserAddressBean = {
+  addressType?: string;
+  city?: string;
+  country?: number;
+  detailAddress?: string;
+  district?: string;
+  isDefault?: string;
+  province?: string;
+};
+
+export type AppUserAddressBeanAO = {
+  pageNum?: number;
+  pageSize?: number;
+  userId?: number;
+};
+
+export type AppUserAddressBeanVO = {
+  addressType?: string;
+  city?: string;
+  country?: number;
+  detailAddress?: string;
+  district?: string;
+  isDefault?: string;
+  province?: string;
+};
+
+export type AppUserCutoutImgBean = {
+  cutoutImg?: string;
+  uploadImg?: string;
+};
+
+export type AppUserCutoutImgBeanAO = {
+  cutoutImg?: string;
+  pageNum?: number;
+  pageSize?: number;
+  uploadImg?: string;
+  userId?: number;
+  userImg?: string;
+  userName?: string;
+};
+
+export type AppUserCutoutImgBeanVO = {
+  cutoutImg?: string;
+  uploadImg?: string;
+};
+
+export type AppUserPhoneModelBean = {
+  phoneBrand?: string;
+  phoneModel?: string;
+};
+
+export type AppUserRefundApplyBean = {
+  orderId?: number;
+  orderNo?: string;
+  orderPrice?: number;
+  refundReason?: string;
+};
+
+export type BizBrandBeanAO = {
+  pageNum?: number;
+  pageSize?: number;
+};
+
+export type BizBrandBeanVO = {
+  brandLogo?: string;
+  brandName?: string;
+  sortNum?: number;
+};
+
+export type BizModelBeanAO = {
+  brandId?: number;
+  isShow?: number;
+  pageNum?: number;
+  pageSize?: number;
+};
+
+export type BizModelBeanVO = {
+  brandId?: number;
+  brandName?: string;
+  isShow?: number;
+  modelImg?: string;
+  modelName?: string;
+  sortNum?: number;
+};
+
+export type BizPhoneCaseBean = {
+  caseImg?: string;
+  caseIntro?: string;
+  caseLink3d?: string;
+  caseName?: string;
+  casePrice?: number;
+  imgLinks?: string[];
+  isShow?: number;
+};
+
+export type BizPhoneCaseBeanAO = {
+  isShow?: number;
+  pageNum?: number;
+  pageSize?: number;
+};
+
+export type BizPhoneCaseBeanVO = {
+  caseImg?: string;
+  caseIntro?: string;
+  caseLink3d?: string;
+  caseName?: string;
+  casePrice?: number;
+  imgLinks?: string[];
+  isShow?: number;
+};
+
+export type BizPictureBeanAO = {
+  pageNum?: number;
+  pageSize?: number;
+  pictureTypeId?: number;
+};
+
+export type BizPictureBeanVO = {
+  pictureImage?: string;
+  pictureIntro?: string;
+  pictureName?: string;
+  pictureTypeId?: number;
+  useNum?: number;
+};
+
+export type BizPictureTypeBeanAO = {
+  pageNum?: number;
+  pageSize?: number;
+};
+
+export type BizPictureTypeBeanVO = {
+  num?: number;
+  typeImg?: string;
+  typeName?: string;
+};
+
+export type BizPrintEffectBean = {
+  effectImg?: string;
+  effectIntro?: string;
+  effectLink3d?: string;
+  effectName?: string;
+  effectPrice?: number;
+  imgLinks?: string[];
+  isShow?: number;
+};
+
+export type BizPrintEffectBeanAO = {
+  isShow?: number;
+  pageNum?: number;
+  pageSize?: number;
+};
+
+export type BizPrintEffectBeanVO = {
+  effectImg?: string;
+  effectIntro?: string;
+  effectLink3d?: string;
+  effectName?: string;
+  effectPrice?: number;
+  imgLinks?: string[];
+  isShow?: number;
+};
+
+export type BizStickerBeanAO = {
+  pageNum?: number;
+  pageSize?: number;
+  stickerTypeId?: number;
+};
+
+export type BizStickerBeanVO = {
+  stickerImage?: string;
+  stickerIntro?: string;
+  stickerName?: string;
+  stickerTypeId?: number;
+  useNum?: number;
+};
+
+export type BizStickerTypeBeanAO = {
+  pageNum?: number;
+  pageSize?: number;
+};
+
+export type BizStickerTypeBeanVO = {
+  num?: number;
+  typeImg?: string;
+  typeName?: string;
+};
+
+export type OrdCouponBeanAO = {
+  couponType?: number;
+  pageNum?: number;
+  pageSize?: number;
+  useType?: number;
+  userId?: number;
+};
+
+export type OrdCouponBeanVO = {
+  couponPrice?: number;
+  couponType?: number;
+  expirationTime?: string;
+  inviteeId?: number;
+  inviteeImg?: string;
+  inviteeName?: string;
+  useType?: number;
+  userId?: number;
+  userImg?: string;
+  userName?: string;
+};
+
+export type OrdOrderBean = {
+  address?: string;
+  brandId?: number;
+  brandName?: string;
+  couponId?: number;
+  couponPrice?: number;
+  couponType?: number;
+  designPrice?: number;
+  isReview?: number;
+  modelId?: number;
+  modelName?: string;
+  orderNo?: string;
+  orderPrice?: number;
+  orderSource?: number;
+  orderStatus?: number;
+  payPrice?: number;
+  phoneCaseId?: number;
+  phoneCaseName?: string;
+  phoneCasePrice?: number;
+  printEffectId?: number;
+  printEffectName?: string;
+  printEffectPrice?: number;
+  printImg?: string;
+  printImg2?: string;
+  recipient?: string;
+  recipientPhone?: string;
+  showImg?: string;
+};
+
+export type OrdOrderBeanAO = {
+  orderNo?: string;
+  orderStatus?: number;
+  pageNum?: number;
+  pageSize?: number;
+  userId?: number;
+};
+
+export type OrdOrderBeanVO = {
+  address?: string;
+  brandId?: number;
+  brandName?: string;
+  couponId?: number;
+  couponPrice?: number;
+  couponType?: number;
+  designPrice?: number;
+  isReview?: number;
+  modelId?: number;
+  modelName?: string;
+  orderNo?: string;
+  orderPrice?: number;
+  orderSource?: number;
+  orderStatus?: number;
+  payPrice?: number;
+  phoneCaseId?: number;
+  phoneCaseName?: string;
+  phoneCasePrice?: number;
+  printEffectId?: number;
+  printEffectName?: string;
+  printEffectPrice?: number;
+  printImg?: string;
+  printImg2?: string;
+  recipient?: string;
+  recipientPhone?: string;
+  showImg?: string;
+};
+
+export type OrdOrderReviewBean = {
+  content?: string;
+  isAnonymous?: number;
+  orderId?: number;
+  rating?: number;
+  tag?: string;
+};
+
+export type OrdOrderReviewBeanAO = {
+  content?: string;
+  isAnonymous?: number;
+  orderId?: number;
+  pageNum?: number;
+  pageSize?: number;
+  rating?: number;
+  tag?: string;
+  userId?: number;
+  userName?: string;
+};
+
+export type OrdOrderReviewBeanVO = {
+  content?: string;
+  isAnonymous?: number;
+  orderId?: number;
+  rating?: number;
+  tag?: string;
+};
