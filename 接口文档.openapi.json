@@ -279,7 +279,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/Result%C2%ABAppUserBean%C2%BB"
                 }
               }
             },
@@ -2605,8 +2605,8 @@
       "post": {
         "summary": "根据条件分页查询",
         "deprecated": false,
-        "description": "根据条件分页查询",
-        "operationId": "findPageBySearchUsingPOST_10",
+        "description": "根据条件分页查询（物流详情后续会有单独接口）",
+        "operationId": "findPageBySearchUsingPOST_9",
         "tags": [
           "订单"
         ],
@@ -2839,7 +2839,7 @@
       "post": {
         "summary": "保存",
         "deprecated": false,
-        "description": "保存",
+        "description": "保存（订单不需要数量字段）",
         "operationId": "saveUsingPOST_6",
         "tags": [
           "订单"
@@ -2963,7 +2963,7 @@
         "summary": "根据条件分页查询",
         "deprecated": false,
         "description": "根据条件分页查询",
-        "operationId": "findPageBySearchUsingPOST_11",
+        "operationId": "findPageBySearchUsingPOST_10",
         "tags": [
           "订单评价"
         ],
@@ -4018,38 +4018,58 @@
           "addressType": {
             "type": "string",
             "description": "地址类型（家,公司,学校,其他）",
-            "example": "地址类型（家,公司,学校,其他）"
+            "example": "家"
           },
           "city": {
             "type": "string",
             "description": "市",
-            "example": "市"
+            "example": "沈阳"
           },
           "country": {
             "type": "integer",
             "format": "int64",
             "description": "国家",
-            "example": "国家"
+            "example": "中国"
           },
           "detailAddress": {
             "type": "string",
             "description": "详细地址",
-            "example": "详细地址"
+            "example": "建业路46号1-2-3"
           },
           "district": {
             "type": "string",
             "description": "区",
-            "example": "区"
+            "example": "和平区"
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
           },
           "isDefault": {
             "type": "string",
             "description": "是否默认",
-            "example": "是否默认"
+            "example": 1
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "province": {
             "type": "string",
             "description": "省",
-            "example": "省"
+            "example": "辽宁"
+          },
+          "recipient": {
+            "type": "string",
+            "description": "收件人",
+            "example": "六六"
+          },
+          "recipientPhone": {
+            "type": "string",
+            "description": "收件人联系方式",
+            "example": 13466668888
           }
         },
         "title": "AppUserAddressBean"
@@ -4080,38 +4100,58 @@
           "addressType": {
             "type": "string",
             "description": "地址类型（家,公司,学校,其他）",
-            "example": "地址类型（家,公司,学校,其他）"
+            "example": "家"
           },
           "city": {
             "type": "string",
             "description": "市",
-            "example": "市"
+            "example": "沈阳"
           },
           "country": {
             "type": "integer",
             "format": "int64",
             "description": "国家",
-            "example": "国家"
+            "example": "中国"
           },
           "detailAddress": {
             "type": "string",
             "description": "详细地址",
-            "example": "详细地址"
+            "example": "建业路46号1-2-3"
           },
           "district": {
             "type": "string",
             "description": "区",
-            "example": "区"
+            "example": "和平区"
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
           },
           "isDefault": {
             "type": "string",
             "description": "是否默认",
-            "example": "是否默认"
+            "example": 1
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "province": {
             "type": "string",
             "description": "省",
-            "example": "省"
+            "example": "辽宁"
+          },
+          "recipient": {
+            "type": "string",
+            "description": "收件人",
+            "example": "六六"
+          },
+          "recipientPhone": {
+            "type": "string",
+            "description": "收件人联系方式",
+            "example": 13466668888
           }
         },
         "title": "AppUserAddressBeanVO"
@@ -4124,13 +4164,114 @@
             "description": "已抠图图片",
             "example": "已抠图图片"
           },
-          "uploadImg": {
+          "gmtCreate": {
             "type": "string",
-            "description": "用户上传图片",
-            "example": "用户上传图片"
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "用户id(保存时无需传递)",
+            "example": 112839127473
+          },
+          "userImg": {
+            "type": "string",
+            "description": "用户头像(保存时无需传递)",
+            "example": "http://touxiang.com"
+          },
+          "userName": {
+            "type": "string",
+            "description": "用户昵称(保存时无需传递)",
+            "example": "哈喽world"
           }
         },
         "title": "AppUserCutoutImgBean"
+      },
+      "AppUserBean": {
+        "type": "object",
+        "properties": {
+          "accountType": {
+            "type": "integer",
+            "format": "int32",
+            "description": "账号类别（1谷歌2苹果）",
+            "example": 1
+          },
+          "applyOpenId": {
+            "type": "string",
+            "description": "苹果唯一键",
+            "example": "sdfsdfsdfksdf"
+          },
+          "countryId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "国家id",
+            "example": "国家id"
+          },
+          "deactApplyTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "发起注销时间",
+            "example": "2025-02-15 13:38:37"
+          },
+          "email": {
+            "type": "string",
+            "description": "email",
+            "example": "zhao@111.com"
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "googleOpenId": {
+            "type": "string",
+            "description": "谷歌唯一键",
+            "example": "sdfsdfsdfksdf"
+          },
+          "pendingDeact": {
+            "type": "boolean",
+            "description": "是否发起注销",
+            "example": false
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "description": "状态",
+            "example": 1
+          },
+          "userImg": {
+            "type": "string",
+            "description": "头像链接",
+            "example": "http://touxiang.com"
+          },
+          "userName": {
+            "type": "string",
+            "description": "昵称",
+            "example": "哈喽world"
+          },
+          "userPhone": {
+            "type": "string",
+            "description": "手机号",
+            "example": 13466668888
+          },
+          "wechatOpenId": {
+            "type": "string",
+            "description": "微信唯一键",
+            "example": "sdfsdfsdfksdf"
+          }
+        },
+        "title": "AppUserBean"
       },
       "AppUserCutoutImgBeanAO": {
         "type": "object",
@@ -4180,10 +4321,31 @@
             "description": "已抠图图片",
             "example": "已抠图图片"
           },
-          "uploadImg": {
+          "gmtCreate": {
             "type": "string",
-            "description": "用户上传图片",
-            "example": "用户上传图片"
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "用户id(保存时无需传递)",
+            "example": 112839127473
+          },
+          "userImg": {
+            "type": "string",
+            "description": "用户头像(保存时无需传递)",
+            "example": "http://touxiang.com"
+          },
+          "userName": {
+            "type": "string",
+            "description": "用户昵称(保存时无需传递)",
+            "example": "哈喽world"
           }
         },
         "title": "AppUserCutoutImgBeanVO"
@@ -4197,11 +4359,21 @@
             "description": "国家id",
             "example": "国家id"
           },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
           "passportExpiration": {
             "type": "string",
             "format": "date",
             "description": "护照到期时间",
             "example": "护照到期时间"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "userImg": {
             "type": "string",
@@ -4230,6 +4402,11 @@
             "description": "品牌名称",
             "example": "品牌名称"
           },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
           "modelId": {
             "type": "integer",
             "format": "int64",
@@ -4251,6 +4428,11 @@
             "type": "string",
             "description": "材质名称",
             "example": "材质名称"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "printEffectId": {
             "type": "integer",
@@ -4305,15 +4487,47 @@
       "AppUserPhoneModelBean": {
         "type": "object",
         "properties": {
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "isNotice": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否通知（0未通知 1已通知）",
+            "example": 0
+          },
           "phoneBrand": {
             "type": "string",
             "description": "手机品牌",
-            "example": "手机品牌"
+            "example": "华为"
           },
           "phoneModel": {
             "type": "string",
             "description": "手机型号",
-            "example": "手机型号"
+            "example": 13466668888
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "用户id(保存时无需传递)",
+            "example": 112839127473
+          },
+          "userImg": {
+            "type": "string",
+            "description": "用户头像(保存时无需传递)",
+            "example": "http://touxiang.com"
+          },
+          "userName": {
+            "type": "string",
+            "description": "用户昵称(保存时无需传递)",
+            "example": "哈喽world"
           }
         },
         "title": "AppUserPhoneModelBean"
@@ -4341,26 +4555,58 @@
       "AppUserRefundApplyBean": {
         "type": "object",
         "properties": {
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "isAgree": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否同意退款（0未同意 1已同意）",
+            "example": 0
+          },
           "orderId": {
             "type": "integer",
             "format": "int64",
             "description": "订单id",
-            "example": "订单id"
+            "example": 12335431645
           },
           "orderNo": {
             "type": "string",
             "description": "订单流水号",
-            "example": "订单流水号"
+            "example": 202501010011
           },
           "orderPrice": {
             "type": "number",
             "description": "订单价格",
             "example": "订单价格"
           },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
+          },
           "refundReason": {
             "type": "string",
             "description": "退款原因",
             "example": "退款原因"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "用户id(保存时无需传递)",
+            "example": 112839127473
+          },
+          "userImg": {
+            "type": "string",
+            "description": "用户头像(保存时无需传递)",
+            "example": "http://touxiang.com"
+          },
+          "userName": {
+            "type": "string",
+            "description": "用户昵称(保存时无需传递)",
+            "example": "哈喽world"
           }
         },
         "title": "AppUserRefundApplyBean"
@@ -4378,6 +4624,11 @@
             "type": "string",
             "description": "品牌名称",
             "example": "品牌名称"
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
           },
           "modelId": {
             "type": "integer",
@@ -4400,6 +4651,11 @@
             "type": "string",
             "description": "材质名称",
             "example": "材质名称"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "printEffectId": {
             "type": "integer",
@@ -4493,12 +4749,43 @@
           "contact": {
             "type": "string",
             "description": "联系方式",
-            "example": "联系方式"
+            "example": 13466668888
           },
           "feedback": {
             "type": "string",
             "description": "反馈内容",
-            "example": "反馈内容"
+            "example": "有问题"
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
+          },
+          "userEmail": {
+            "type": "string",
+            "description": "用户email(保存时无需传递)",
+            "example": "zhao@111.com"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "用户id(保存时无需传递)",
+            "example": 112839127473
+          },
+          "userImg": {
+            "type": "string",
+            "description": "用户头像(保存时无需传递)",
+            "example": "http://touxiang.com"
+          },
+          "userName": {
+            "type": "string",
+            "description": "用户昵称(保存时无需传递)",
+            "example": "哈喽world"
           }
         },
         "title": "AppUserFeedbackBean"
@@ -4523,18 +4810,28 @@
           "brandLogo": {
             "type": "string",
             "description": "品牌logo",
-            "example": "品牌logo"
+            "example": "http://logo.com"
           },
           "brandName": {
             "type": "string",
             "description": "品牌名称",
-            "example": "品牌名称"
+            "example": "华为"
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "sortNum": {
             "type": "integer",
             "format": "int32",
             "description": "排序",
-            "example": "排序"
+            "example": 0
           }
         },
         "title": "BizBrandBeanVO"
@@ -4572,34 +4869,44 @@
             "type": "integer",
             "format": "int64",
             "description": "品牌id",
-            "example": "品牌id"
+            "example": 1234234235
           },
           "brandName": {
             "type": "string",
             "description": "品牌名称",
-            "example": "品牌名称"
+            "example": "华为"
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
           },
           "isShow": {
             "type": "integer",
             "format": "int32",
-            "description": "是否上架",
-            "example": "是否上架"
+            "description": "是否上架(0未上架 1已上架)",
+            "example": 1
           },
           "modelImg": {
             "type": "string",
             "description": "手机壳底图",
-            "example": "手机壳底图"
+            "example": "http://ditu.com"
           },
           "modelName": {
             "type": "string",
             "description": "型号名称",
-            "example": "型号名称"
+            "example": "x60"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "sortNum": {
             "type": "integer",
             "format": "int32",
             "description": "排序字段",
-            "example": "排序字段"
+            "example": 0
           }
         },
         "title": "BizModelBeanVO"
@@ -4610,27 +4917,32 @@
           "caseImg": {
             "type": "string",
             "description": "款式缩略图",
-            "example": "款式缩略图"
+            "example": "http://suoluetu.com"
           },
           "caseIntro": {
             "type": "string",
             "description": "款式简介",
-            "example": "款式简介"
+            "example": "这款不错"
           },
           "caseLink3d": {
             "type": "string",
             "description": "款式模型",
-            "example": "款式模型"
+            "example": "http://moxing.com"
           },
           "caseName": {
             "type": "string",
             "description": "款式名称",
-            "example": "款式名称"
+            "example": "云悬浮"
           },
           "casePrice": {
             "type": "number",
             "description": "款式价格",
-            "example": "款式价格"
+            "example": 17
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
           },
           "imgLinks": {
             "type": "array",
@@ -4638,13 +4950,18 @@
             "items": {
               "type": "string"
             },
-            "example": "款式图片"
+            "example": "http://tupian1.com"
           },
           "isShow": {
             "type": "integer",
             "format": "int32",
-            "description": "是否上架",
-            "example": "是否上架"
+            "description": "是否上架（0未上架 1已上架）",
+            "example": 1
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           }
         },
         "title": "BizPhoneCaseBean"
@@ -4675,27 +4992,32 @@
           "caseImg": {
             "type": "string",
             "description": "款式缩略图",
-            "example": "款式缩略图"
+            "example": "http://suoluetu.com"
           },
           "caseIntro": {
             "type": "string",
             "description": "款式简介",
-            "example": "款式简介"
+            "example": "这款不错"
           },
           "caseLink3d": {
             "type": "string",
             "description": "款式模型",
-            "example": "款式模型"
+            "example": "http://moxing.com"
           },
           "caseName": {
             "type": "string",
             "description": "款式名称",
-            "example": "款式名称"
+            "example": "云悬浮"
           },
           "casePrice": {
             "type": "number",
             "description": "款式价格",
-            "example": "款式价格"
+            "example": 17
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
           },
           "imgLinks": {
             "type": "array",
@@ -4703,13 +5025,18 @@
             "items": {
               "type": "string"
             },
-            "example": "款式图片"
+            "example": "http://tupian1.com"
           },
           "isShow": {
             "type": "integer",
             "format": "int32",
-            "description": "是否上架",
-            "example": "是否上架"
+            "description": "是否上架（0未上架 1已上架）",
+            "example": 1
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           }
         },
         "title": "BizPhoneCaseBeanVO"
@@ -4737,32 +5064,42 @@
       "BizPictureBeanVO": {
         "type": "object",
         "properties": {
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
           "pictureImage": {
             "type": "string",
-            "description": "图片",
-            "example": "图片"
+            "description": "图片地址",
+            "example": "https://tupian.com"
           },
           "pictureIntro": {
             "type": "string",
             "description": "图片简介",
-            "example": "图片简介"
+            "example": "图片不错"
           },
           "pictureName": {
             "type": "string",
             "description": "图片名称",
-            "example": "图片名称"
+            "example": "图片1"
           },
           "pictureTypeId": {
             "type": "integer",
             "format": "int64",
             "description": "分类id",
-            "example": "分类id"
+            "example": 1231231231
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "useNum": {
             "type": "integer",
             "format": "int32",
             "description": "使用次数",
-            "example": "使用次数"
+            "example": 1
           }
         },
         "title": "BizPictureBeanVO"
@@ -4784,21 +5121,31 @@
       "BizPictureTypeBeanVO": {
         "type": "object",
         "properties": {
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
           "num": {
             "type": "integer",
             "format": "int32",
             "description": "图片数量",
-            "example": "图片数量"
+            "example": 1
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "typeImg": {
             "type": "string",
             "description": "分类缩略图",
-            "example": "分类缩略图"
+            "example": "http://suoluetu.com"
           },
           "typeName": {
             "type": "string",
             "description": "分类名称",
-            "example": "分类名称"
+            "example": "分类1"
           }
         },
         "title": "BizPictureTypeBeanVO"
@@ -4809,27 +5156,32 @@
           "effectImg": {
             "type": "string",
             "description": "效果示例图",
-            "example": "效果示例图"
+            "example": "http://xiaoguo.com"
           },
           "effectIntro": {
             "type": "string",
             "description": "效果介绍",
-            "example": "效果介绍"
+            "example": "高端大气上档次"
           },
           "effectLink3d": {
             "type": "string",
             "description": "效果模型",
-            "example": "效果模型"
+            "example": "http://3dxiaoguo.com"
           },
           "effectName": {
             "type": "string",
             "description": "效果名称",
-            "example": "效果名称"
+            "example": "云悬浮"
           },
           "effectPrice": {
             "type": "number",
             "description": "效果价格",
-            "example": "效果价格"
+            "example": 20
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
           },
           "imgLinks": {
             "type": "array",
@@ -4837,13 +5189,18 @@
             "items": {
               "type": "string"
             },
-            "example": "款式图片"
+            "example": "http://tupian.com"
           },
           "isShow": {
             "type": "integer",
             "format": "int32",
-            "description": "是否上架",
-            "example": "是否上架"
+            "description": "是否上架（0未上架 1已上架）",
+            "example": 1
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           }
         },
         "title": "BizPrintEffectBean"
@@ -4874,27 +5231,32 @@
           "effectImg": {
             "type": "string",
             "description": "效果示例图",
-            "example": "效果示例图"
+            "example": "http://xiaoguo.com"
           },
           "effectIntro": {
             "type": "string",
             "description": "效果介绍",
-            "example": "效果介绍"
+            "example": "高端大气上档次"
           },
           "effectLink3d": {
             "type": "string",
             "description": "效果模型",
-            "example": "效果模型"
+            "example": "http://3dxiaoguo.com"
           },
           "effectName": {
             "type": "string",
             "description": "效果名称",
-            "example": "效果名称"
+            "example": "云悬浮"
           },
           "effectPrice": {
             "type": "number",
             "description": "效果价格",
-            "example": "效果价格"
+            "example": 20
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
           },
           "imgLinks": {
             "type": "array",
@@ -4902,13 +5264,18 @@
             "items": {
               "type": "string"
             },
-            "example": "款式图片"
+            "example": "http://tupian.com"
           },
           "isShow": {
             "type": "integer",
             "format": "int32",
-            "description": "是否上架",
-            "example": "是否上架"
+            "description": "是否上架（0未上架 1已上架）",
+            "example": 1
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           }
         },
         "title": "BizPrintEffectBeanVO"
@@ -4936,32 +5303,42 @@
       "BizStickerBeanVO": {
         "type": "object",
         "properties": {
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
+          },
           "stickerImage": {
             "type": "string",
             "description": "贴纸图",
-            "example": "贴纸图"
+            "example": "http://tietu.com"
           },
           "stickerIntro": {
             "type": "string",
             "description": "贴纸简介",
-            "example": "贴纸简介"
+            "example": "一只可爱的小猫"
           },
           "stickerName": {
             "type": "string",
             "description": "贴纸名称",
-            "example": "贴纸名称"
+            "example": "小猫图"
           },
           "stickerTypeId": {
             "type": "integer",
             "format": "int64",
             "description": "分类id",
-            "example": "分类id"
+            "example": 12342353456
           },
           "useNum": {
             "type": "integer",
             "format": "int32",
             "description": "使用次数",
-            "example": "使用次数"
+            "example": 120
           }
         },
         "title": "BizStickerBeanVO"
@@ -4973,81 +5350,91 @@
             "type": "integer",
             "format": "int64",
             "description": "品牌id",
-            "example": "品牌id"
+            "example": 123123123
           },
           "brandName": {
             "type": "string",
             "description": "品牌名称",
-            "example": "品牌名称"
+            "example": "华为"
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
           },
           "isShow": {
             "type": "integer",
             "format": "int32",
-            "description": "是否显示",
-            "example": "是否显示"
+            "description": "是否显示（0不显示 1显示）",
+            "example": 1
           },
           "modelId": {
             "type": "integer",
             "format": "int64",
             "description": "型号id",
-            "example": "型号id"
+            "example": 12341243423
           },
           "modelName": {
             "type": "string",
             "description": "型号名称",
-            "example": "型号名称"
+            "example": "x100"
           },
           "phoneCaseId": {
             "type": "integer",
             "format": "int64",
             "description": "材质id",
-            "example": "材质id"
+            "example": 12123123123
           },
           "phoneCaseLink3d": {
             "type": "string",
             "description": "模型链接",
-            "example": "模型链接"
+            "example": "http://moxing.com"
           },
           "phoneCaseName": {
             "type": "string",
             "description": "材质名称",
-            "example": "材质名称"
+            "example": "哑光壳"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "printEffectId": {
             "type": "integer",
             "format": "int64",
             "description": "工艺id",
-            "example": "工艺id"
+            "example": 2353462423234
           },
           "printEffectName": {
             "type": "string",
             "description": "工艺名称",
-            "example": "工艺名称"
+            "example": "云悬浮"
           },
           "printImg1": {
             "type": "string",
             "description": "打印用图",
-            "example": "打印用图"
+            "example": "http://dayin1.com"
           },
           "printImg2": {
             "type": "string",
             "description": "打印用图",
-            "example": "打印用图"
+            "example": "http://dayin2.com"
           },
           "showImg": {
             "type": "string",
             "description": "显示用图",
-            "example": "显示用图"
+            "example": "http://xianshi.com"
           },
           "tagId": {
             "type": "string",
             "description": "作品标签id",
-            "example": "作品标签id"
+            "example": 1243653456456
           },
           "tagName": {
             "type": "string",
             "description": "作品标签",
-            "example": "作品标签"
+            "example": "美观大气,宠物"
           }
         },
         "title": "BizPopularDesignBean"
@@ -5094,21 +5481,31 @@
       "BizStickerTypeBeanVO": {
         "type": "object",
         "properties": {
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
           "num": {
             "type": "integer",
             "format": "int32",
             "description": "图片数量",
-            "example": "图片数量"
+            "example": 16
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "typeImg": {
             "type": "string",
             "description": "分类缩略图",
-            "example": "分类缩略图"
+            "example": "http://suoluetu.com"
           },
           "typeName": {
             "type": "string",
             "description": "分类名称",
-            "example": "分类名称"
+            "example": "当下热门"
           }
         },
         "title": "BizStickerTypeBeanVO"
@@ -5120,81 +5517,91 @@
             "type": "integer",
             "format": "int64",
             "description": "品牌id",
-            "example": "品牌id"
+            "example": 123123123
           },
           "brandName": {
             "type": "string",
             "description": "品牌名称",
-            "example": "品牌名称"
+            "example": "华为"
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
           },
           "isShow": {
             "type": "integer",
             "format": "int32",
-            "description": "是否显示",
-            "example": "是否显示"
+            "description": "是否显示（0不显示 1显示）",
+            "example": 1
           },
           "modelId": {
             "type": "integer",
             "format": "int64",
             "description": "型号id",
-            "example": "型号id"
+            "example": 12341243423
           },
           "modelName": {
             "type": "string",
             "description": "型号名称",
-            "example": "型号名称"
+            "example": "x100"
           },
           "phoneCaseId": {
             "type": "integer",
             "format": "int64",
             "description": "材质id",
-            "example": "材质id"
+            "example": 12123123123
           },
           "phoneCaseLink3d": {
             "type": "string",
             "description": "模型链接",
-            "example": "模型链接"
+            "example": "http://moxing.com"
           },
           "phoneCaseName": {
             "type": "string",
             "description": "材质名称",
-            "example": "材质名称"
+            "example": "哑光壳"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "printEffectId": {
             "type": "integer",
             "format": "int64",
             "description": "工艺id",
-            "example": "工艺id"
+            "example": 2353462423234
           },
           "printEffectName": {
             "type": "string",
             "description": "工艺名称",
-            "example": "工艺名称"
+            "example": "云悬浮"
           },
           "printImg1": {
             "type": "string",
             "description": "打印用图",
-            "example": "打印用图"
+            "example": "http://dayin1.com"
           },
           "printImg2": {
             "type": "string",
             "description": "打印用图",
-            "example": "打印用图"
+            "example": "http://dayin2.com"
           },
           "showImg": {
             "type": "string",
             "description": "显示用图",
-            "example": "显示用图"
+            "example": "http://xianshi.com"
           },
           "tagId": {
             "type": "string",
             "description": "作品标签id",
-            "example": "作品标签id"
+            "example": 1243653456456
           },
           "tagName": {
             "type": "string",
             "description": "作品标签",
-            "example": "作品标签"
+            "example": "美观大气,宠物"
           }
         },
         "title": "BizPopularDesignBeanVO"
@@ -5243,16 +5650,26 @@
       "BizPopularDesignTagBean": {
         "type": "object",
         "properties": {
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
           "isShow": {
             "type": "integer",
             "format": "int32",
-            "description": "是否显示",
-            "example": "是否显示"
+            "description": "是否显示（0不显示 1显示）",
+            "example": 1
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "tagName": {
             "type": "string",
             "description": "作品标签名称",
-            "example": "作品标签名称"
+            "example": "情侣"
           }
         },
         "title": "BizPopularDesignTagBean"
@@ -5264,12 +5681,12 @@
             "type": "integer",
             "format": "int32",
             "description": "账号类别（1谷歌2苹果）",
-            "example": "账号类别（1谷歌2苹果）"
+            "example": 1
           },
           "applyOpenId": {
             "type": "string",
             "description": "苹果唯一键",
-            "example": "苹果唯一键"
+            "example": "sdfsdfsdfksdf"
           },
           "countryId": {
             "type": "integer",
@@ -5281,28 +5698,32 @@
             "type": "string",
             "format": "date-time",
             "description": "发起注销时间",
-            "example": "yyyy-MM-dd HH:mm:ss"
+            "example": "2025-02-15 13:38:37"
           },
           "email": {
             "type": "string",
             "description": "email",
-            "example": "email"
+            "example": "zhao@111.com"
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
           },
           "googleOpenId": {
             "type": "string",
             "description": "谷歌唯一键",
-            "example": "谷歌唯一键"
-          },
-          "passportExpiration": {
-            "type": "string",
-            "format": "date",
-            "description": "护照到期时间",
-            "example": "护照到期时间"
+            "example": "sdfsdfsdfksdf"
           },
           "pendingDeact": {
             "type": "boolean",
             "description": "是否发起注销",
             "example": false
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "refreshToken": {
             "type": "string"
@@ -5311,7 +5732,7 @@
             "type": "integer",
             "format": "int32",
             "description": "状态",
-            "example": "状态"
+            "example": 1
           },
           "token": {
             "type": "string"
@@ -5319,22 +5740,22 @@
           "userImg": {
             "type": "string",
             "description": "头像链接",
-            "example": "头像链接"
+            "example": "http://touxiang.com"
           },
           "userName": {
             "type": "string",
             "description": "昵称",
-            "example": "昵称"
+            "example": "哈喽world"
           },
           "userPhone": {
             "type": "string",
             "description": "手机号",
-            "example": "手机号"
+            "example": 13466668888
           },
           "wechatOpenId": {
             "type": "string",
             "description": "微信唯一键",
-            "example": "微信唯一键"
+            "example": "sdfsdfsdfksdf"
           }
         },
         "title": "LoginVO"
@@ -5367,16 +5788,26 @@
       "BizPopularDesignTagBeanVO": {
         "type": "object",
         "properties": {
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
           "isShow": {
             "type": "integer",
             "format": "int32",
-            "description": "是否显示",
-            "example": "是否显示"
+            "description": "是否显示（0不显示 1显示）",
+            "example": 1
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "tagName": {
             "type": "string",
             "description": "作品标签名称",
-            "example": "作品标签名称"
+            "example": "情侣"
           }
         },
         "title": "BizPopularDesignTagBeanVO"
@@ -5477,63 +5908,85 @@
         "properties": {
           "address": {
             "type": "string",
-            "description": "收货地址",
-            "example": "收货地址"
+            "description": "收货地址（组装地址信息存入）",
+            "example": "沈阳市和平区和平大街1号"
           },
           "brandId": {
             "type": "integer",
             "format": "int64",
             "description": "品牌id",
-            "example": "品牌id"
+            "example": 23451134656
           },
           "brandName": {
             "type": "string",
             "description": "品牌名称",
-            "example": "品牌名称"
+            "example": "华为"
+          },
+          "cancelTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "取消订单时间",
+            "example": "2023-02-15 13:38:37"
           },
           "couponId": {
             "type": "integer",
             "format": "int64",
-            "description": "优惠卷id",
-            "example": "优惠卷id"
+            "description": "优惠卷id（一期不用）",
+            "example": 12312312
           },
           "couponPrice": {
             "type": "number",
-            "description": "优惠卷价格",
-            "example": "优惠卷价格"
+            "description": "优惠卷价格（一期不用）",
+            "example": 11
           },
           "couponType": {
             "type": "integer",
             "format": "int32",
-            "description": "优惠券类型",
-            "example": "优惠券类型"
+            "description": "优惠券类型（一期不用）",
+            "example": 1
+          },
+          "courier": {
+            "type": "string",
+            "description": "快递公司",
+            "example": "京东"
+          },
+          "deliveryTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "发货时间",
+            "example": "2023-02-15 13:38:37"
           },
           "designPrice": {
             "type": "number",
             "description": "设计图价格",
-            "example": "设计图价格"
+            "example": 30
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
           },
           "isReview": {
             "type": "integer",
             "format": "int32",
-            "description": "是否评价",
-            "example": "是否评价"
+            "description": "是否评价（0未评价 1已评价）",
+            "example": 0
           },
           "modelId": {
             "type": "integer",
             "format": "int64",
             "description": "型号id",
-            "example": "型号id"
+            "example": 123134523534
           },
           "modelName": {
             "type": "string",
             "description": "型号名称",
-            "example": "型号名称"
+            "example": "x80"
           },
           "orderNo": {
             "type": "string",
             "description": "订单流水号",
-            "example": "订单流水号"
+            "example": 2025020200015
           },
           "orderPrice": {
             "type": "number",
@@ -5543,61 +5996,83 @@
           "orderSource": {
             "type": "integer",
             "format": "int32",
-            "description": "订单来源",
-            "example": "订单来源"
+            "description": "订单来源（1andoroid 2苹果 3鸿蒙 4小程序）",
+            "example": 1
           },
           "orderStatus": {
             "type": "integer",
             "format": "int32",
-            "description": "订单状态",
-            "example": "订单状态"
+            "description": "订单状态(0待支付_1已完成_2已退款_3待发货_4待收货_5已取消_6退款中)",
+            "example": 0
+          },
+          "payCurrency": {
+            "type": "string",
+            "description": "支付币种",
+            "example": "CNY"
           },
           "payPrice": {
             "type": "number",
             "description": "支付价格",
-            "example": "支付价格"
+            "example": 15
+          },
+          "payStatus": {
+            "type": "integer",
+            "format": "int32",
+            "description": "支付状态（0待支付 1已支付）",
+            "example": 0
+          },
+          "payTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "支付时间",
+            "example": "2023-02-15 13:38:37"
           },
           "phoneCaseId": {
             "type": "integer",
             "format": "int64",
             "description": "材质id",
-            "example": "材质id"
+            "example": 123134523534
           },
           "phoneCaseName": {
             "type": "string",
             "description": "材质名称",
-            "example": "材质名称"
+            "example": "哑光壳"
           },
           "phoneCasePrice": {
             "type": "number",
             "description": "材质价格",
-            "example": "材质价格"
+            "example": 17
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "printEffectId": {
             "type": "integer",
             "format": "int64",
             "description": "工艺id",
-            "example": "工艺id"
+            "example": 123134523534
           },
           "printEffectName": {
             "type": "string",
             "description": "工艺名称",
-            "example": "工艺名称"
+            "example": "云悬浮"
           },
           "printEffectPrice": {
             "type": "number",
             "description": "工艺价格",
-            "example": "工艺价格"
+            "example": 20
           },
           "printImg": {
             "type": "string",
             "description": "打印用图",
-            "example": "打印用图"
+            "example": "http://dayin1.com"
           },
           "printImg2": {
             "type": "string",
             "description": "打印用图2",
-            "example": "打印用图2"
+            "example": "http://dayin2.com"
           },
           "recipient": {
             "type": "string",
@@ -5607,12 +6082,44 @@
           "recipientPhone": {
             "type": "string",
             "description": "收件人联系方式",
-            "example": "收件人联系方式"
+            "example": 13466668888
+          },
+          "refundTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "退款申请时间",
+            "example": "2023-02-15 13:38:37"
           },
           "showImg": {
             "type": "string",
             "description": "显示用图",
-            "example": "显示用图"
+            "example": "http://xianshi.com"
+          },
+          "trackingNumber": {
+            "type": "string",
+            "description": "快递单号",
+            "example": "D291243275"
+          },
+          "userEmail": {
+            "type": "string",
+            "description": "用户email(保存时无需传递)",
+            "example": "zhao@111.com"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "用户id(保存时无需传递)",
+            "example": 112839127473
+          },
+          "userImg": {
+            "type": "string",
+            "description": "用户头像(保存时无需传递)",
+            "example": "http://touxiang.com"
+          },
+          "userName": {
+            "type": "string",
+            "description": "用户昵称(保存时无需传递)",
+            "example": "哈喽world"
           }
         },
         "title": "OrdOrderBean"
@@ -5653,63 +6160,85 @@
         "properties": {
           "address": {
             "type": "string",
-            "description": "收货地址",
-            "example": "收货地址"
+            "description": "收货地址（组装地址信息存入）",
+            "example": "沈阳市和平区和平大街1号"
           },
           "brandId": {
             "type": "integer",
             "format": "int64",
             "description": "品牌id",
-            "example": "品牌id"
+            "example": 23451134656
           },
           "brandName": {
             "type": "string",
             "description": "品牌名称",
-            "example": "品牌名称"
+            "example": "华为"
+          },
+          "cancelTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "取消订单时间",
+            "example": "2023-02-15 13:38:37"
           },
           "couponId": {
             "type": "integer",
             "format": "int64",
-            "description": "优惠卷id",
-            "example": "优惠卷id"
+            "description": "优惠卷id（一期不用）",
+            "example": 12312312
           },
           "couponPrice": {
             "type": "number",
-            "description": "优惠卷价格",
-            "example": "优惠卷价格"
+            "description": "优惠卷价格（一期不用）",
+            "example": 11
           },
           "couponType": {
             "type": "integer",
             "format": "int32",
-            "description": "优惠券类型",
-            "example": "优惠券类型"
+            "description": "优惠券类型（一期不用）",
+            "example": 1
+          },
+          "courier": {
+            "type": "string",
+            "description": "快递公司",
+            "example": "京东"
+          },
+          "deliveryTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "发货时间",
+            "example": "2023-02-15 13:38:37"
           },
           "designPrice": {
             "type": "number",
             "description": "设计图价格",
-            "example": "设计图价格"
+            "example": 30
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
           },
           "isReview": {
             "type": "integer",
             "format": "int32",
-            "description": "是否评价",
-            "example": "是否评价"
+            "description": "是否评价（0未评价 1已评价）",
+            "example": 0
           },
           "modelId": {
             "type": "integer",
             "format": "int64",
             "description": "型号id",
-            "example": "型号id"
+            "example": 123134523534
           },
           "modelName": {
             "type": "string",
             "description": "型号名称",
-            "example": "型号名称"
+            "example": "x80"
           },
           "orderNo": {
             "type": "string",
             "description": "订单流水号",
-            "example": "订单流水号"
+            "example": 2025020200015
           },
           "orderPrice": {
             "type": "number",
@@ -5719,61 +6248,83 @@
           "orderSource": {
             "type": "integer",
             "format": "int32",
-            "description": "订单来源",
-            "example": "订单来源"
+            "description": "订单来源（1andoroid 2苹果 3鸿蒙 4小程序）",
+            "example": 1
           },
           "orderStatus": {
             "type": "integer",
             "format": "int32",
-            "description": "订单状态",
-            "example": "订单状态"
+            "description": "订单状态(0待支付_1已完成_2已退款_3待发货_4待收货_5已取消_6退款中)",
+            "example": 0
+          },
+          "payCurrency": {
+            "type": "string",
+            "description": "支付币种",
+            "example": "CNY"
           },
           "payPrice": {
             "type": "number",
             "description": "支付价格",
-            "example": "支付价格"
+            "example": 15
+          },
+          "payStatus": {
+            "type": "integer",
+            "format": "int32",
+            "description": "支付状态（0待支付 1已支付）",
+            "example": 0
+          },
+          "payTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "支付时间",
+            "example": "2023-02-15 13:38:37"
           },
           "phoneCaseId": {
             "type": "integer",
             "format": "int64",
             "description": "材质id",
-            "example": "材质id"
+            "example": 123134523534
           },
           "phoneCaseName": {
             "type": "string",
             "description": "材质名称",
-            "example": "材质名称"
+            "example": "哑光壳"
           },
           "phoneCasePrice": {
             "type": "number",
             "description": "材质价格",
-            "example": "材质价格"
+            "example": 17
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "printEffectId": {
             "type": "integer",
             "format": "int64",
             "description": "工艺id",
-            "example": "工艺id"
+            "example": 123134523534
           },
           "printEffectName": {
             "type": "string",
             "description": "工艺名称",
-            "example": "工艺名称"
+            "example": "云悬浮"
           },
           "printEffectPrice": {
             "type": "number",
             "description": "工艺价格",
-            "example": "工艺价格"
+            "example": 20
           },
           "printImg": {
             "type": "string",
             "description": "打印用图",
-            "example": "打印用图"
+            "example": "http://dayin1.com"
           },
           "printImg2": {
             "type": "string",
             "description": "打印用图2",
-            "example": "打印用图2"
+            "example": "http://dayin2.com"
           },
           "recipient": {
             "type": "string",
@@ -5783,12 +6334,44 @@
           "recipientPhone": {
             "type": "string",
             "description": "收件人联系方式",
-            "example": "收件人联系方式"
+            "example": 13466668888
+          },
+          "refundTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "退款申请时间",
+            "example": "2023-02-15 13:38:37"
           },
           "showImg": {
             "type": "string",
             "description": "显示用图",
-            "example": "显示用图"
+            "example": "http://xianshi.com"
+          },
+          "trackingNumber": {
+            "type": "string",
+            "description": "快递单号",
+            "example": "D291243275"
+          },
+          "userEmail": {
+            "type": "string",
+            "description": "用户email(保存时无需传递)",
+            "example": "zhao@111.com"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "用户id(保存时无需传递)",
+            "example": 112839127473
+          },
+          "userImg": {
+            "type": "string",
+            "description": "用户头像(保存时无需传递)",
+            "example": "http://touxiang.com"
+          },
+          "userName": {
+            "type": "string",
+            "description": "用户昵称(保存时无需传递)",
+            "example": "哈喽world"
           }
         },
         "title": "OrdOrderBeanVO"
@@ -5799,30 +6382,56 @@
           "content": {
             "type": "string",
             "description": "评价内容",
-            "example": "评价内容"
+            "example": "不错的手机壳"
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
           },
           "isAnonymous": {
             "type": "integer",
             "format": "int32",
-            "description": "是否匿名",
-            "example": "是否匿名"
+            "description": "是否匿名（0不匿名 1匿名）",
+            "example": 0
           },
           "orderId": {
             "type": "integer",
             "format": "int64",
             "description": "订单id",
-            "example": "订单id"
+            "example": 123124234234
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "rating": {
             "type": "integer",
             "format": "int32",
             "description": "商品评分",
-            "example": "商品评分"
+            "example": 5
           },
           "tag": {
             "type": "string",
-            "description": "评价标签",
-            "example": "评价标签"
+            "description": "评价标签（逗号拼接）",
+            "example": "美观,大气"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "用户id(保存时无需传递)",
+            "example": 112839127473
+          },
+          "userImg": {
+            "type": "string",
+            "description": "用户头像(保存时无需传递)",
+            "example": "http://touxiang.com"
+          },
+          "userName": {
+            "type": "string",
+            "description": "用户昵称(保存时无需传递)",
+            "example": "哈喽world"
           }
         },
         "title": "OrdOrderReviewBean"
@@ -5886,30 +6495,56 @@
           "content": {
             "type": "string",
             "description": "评价内容",
-            "example": "评价内容"
+            "example": "不错的手机壳"
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
           },
           "isAnonymous": {
             "type": "integer",
             "format": "int32",
-            "description": "是否匿名",
-            "example": "是否匿名"
+            "description": "是否匿名（0不匿名 1匿名）",
+            "example": 0
           },
           "orderId": {
             "type": "integer",
             "format": "int64",
             "description": "订单id",
-            "example": "订单id"
+            "example": 123124234234
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "rating": {
             "type": "integer",
             "format": "int32",
             "description": "商品评分",
-            "example": "商品评分"
+            "example": 5
           },
           "tag": {
             "type": "string",
-            "description": "评价标签",
-            "example": "评价标签"
+            "description": "评价标签（逗号拼接）",
+            "example": "美观,大气"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "用户id(保存时无需传递)",
+            "example": 112839127473
+          },
+          "userImg": {
+            "type": "string",
+            "description": "用户头像(保存时无需传递)",
+            "example": "http://touxiang.com"
+          },
+          "userName": {
+            "type": "string",
+            "description": "用户昵称(保存时无需传递)",
+            "example": "哈喽world"
           }
         },
         "title": "OrdOrderReviewBeanVO"
@@ -6151,6 +6786,24 @@
           }
         },
         "title": "Result«List«BizPictureTypeBeanVO»»"
+      },
+      "Result«AppUserBean»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AppUserBean"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«AppUserBean»"
       },
       "Result«List«BizPrintEffectBeanVO»»": {
         "type": "object",
@@ -6508,27 +7161,37 @@
           "aboutUs": {
             "type": "string",
             "description": "关于我们",
-            "example": "关于我们"
+            "example": "巴拉巴拉"
           },
           "askedQuestions": {
             "type": "string",
             "description": "常见问题",
-            "example": "常见问题"
+            "example": "一些问题"
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
           },
           "servicePhone": {
             "type": "string",
             "description": "客服电话",
-            "example": "客服电话"
+            "example": 13466668888
           },
           "serviceTerms": {
             "type": "string",
             "description": "服务条款",
-            "example": "服务条款"
+            "example": "巴拉巴拉"
           },
           "serviceWechat": {
             "type": "string",
             "description": "客服微信",
-            "example": "客服微信"
+            "example": "v12312"
           }
         },
         "title": "SetGeneralSettingBean"

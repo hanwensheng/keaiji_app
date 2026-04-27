@@ -26,6 +26,7 @@ import {
 import { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
 import type { DiyElement, DiyTextElement, DiyToolKey } from '@/features/diy-editor/types';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { useRequireLogin } from '@/hooks/use-require-login';
 import { DiyEditorCanvas } from '@/components/diy-editor/diy-editor-canvas';
 import { DiyEditorFooter } from '@/components/diy-editor/diy-editor-footer';
 import { DiyEditorHeader } from '@/components/diy-editor/diy-editor-header';
@@ -106,6 +107,7 @@ type DiyEditorWorkspaceProps = {
 export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
+  const requireLogin = useRequireLogin();
   const params = useLocalSearchParams<{
     draftId?: string | string[];
     model?: string | string[];
@@ -672,8 +674,12 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    * 抠图工具点击上传时，先切到说明视图。
    */
   const handleOpenCutoutGuide = useCallback(() => {
+    if (!requireLogin()) {
+      return;
+    }
+
     setCutoutPanelMode('guide');
-  }, []);
+  }, [requireLogin]);
 
   /**
    * 关闭抠图面板。

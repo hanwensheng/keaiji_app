@@ -31,6 +31,7 @@ import {
 } from '@/features/diy-editor/repository';
 import type { DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy-editor/types';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { useRequireLogin } from '@/hooks/use-require-login';
 
 /**
  * 工艺页步骤卡片属性。
@@ -392,6 +393,7 @@ function CraftBottomActions({
 export function SelectCraftScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
+  const requireLogin = useRequireLogin();
   const params = useLocalSearchParams<{
     model?: string | string[];
     brand?: string | string[];
@@ -675,6 +677,14 @@ export function SelectCraftScreen() {
     setPreviewVisible(true);
   }, [latestDesignPreviewUri, showToast]);
 
+  const handleOpenSubmitConfirm = useCallback(() => {
+    if (!requireLogin()) {
+      return;
+    }
+
+    setSubmitConfirmVisible(true);
+  }, [requireLogin]);
+
   /**
    * 将当前草稿标记为已完成，供后续下单链路使用。
    */
@@ -888,7 +898,7 @@ export function SelectCraftScreen() {
           <CraftBottomActions
             visible={craftTabActive && hasCompletedCraftSteps}
             onPreview={handlePreviewDesign}
-            onSubmit={() => setSubmitConfirmVisible(true)}
+            onSubmit={handleOpenSubmitConfirm}
             submitting={submitting}
             scaleSize={scaleSize}
           />

@@ -168,3 +168,83 @@
 1. 设计工艺（`bizPrintEffect`）
 2. 手机壳材质（`bizPhoneCase`）
 3. 再根据后端最新文档回填 `pkId/gmtCreate/gmtModified` 的显式类型定义
+
+---
+
+## 9. 2026-04-27 当日追加联调（登录门禁 + 微信登录/支付）
+
+基于最新 `接口文档.openapi.json`（当日更新版）追加完成如下改动：
+
+1. 登录门禁按场景落地：
+   - 点击“立即下单”时，未登录直接跳转 `/mine-login`
+   - 点击“我的”tab 时，未登录拦截并跳转 `/mine-login`
+   - 缺失机型登记点击“立即提交”时，未登录直接跳转 `/mine-login`
+   - DIY 抠图点击上传入口时，未登录直接跳转 `/mine-login`
+2. 缺失机型登记接入真实保存接口：
+   - `POST /v1/appUserPhoneModel/save`
+   - 页面增加提交中状态与失败提示，不再直接本地跳成功页
+3. 微信登录接入：
+   - 引入 `expo-wechat`
+   - 登录页微信按钮改为真实授权流程：拉起微信授权 -> 拿到 `code/openId` -> 调用 `POST /login/wechat` -> 落 token 与账号信息
+4. 微信支付接入（一期兼容）：
+   - 在订单支付调用 `POST /v1/ordOrder/pay/{id}` 后，若返回体包含微信支付参数，则拉起 `expo-wechat.pay`
+   - 支付结果通过微信回调事件确认；取消/失败会回传页面提示，不再无条件当作支付成功
+5. 配置与文档补齐：
+   - `app.json` 增加 `expo-wechat` 插件与安卓混淆规则
+   - `.env.example`、`README.md` 增加微信配置项与 Dev Client 说明
+6. 去掉已接入接口的“本地模拟下一步”：
+   - 订单创建/支付不再在接口失败或缺字段时本地强行推进为“待发货”
+   - 统一改为真实支付成功后再刷新订单状态，未同步则提示用户去订单列表刷新
+
+本次追加改动后已再次执行：
+
+- `npx tsc --noEmit`
+- `npm run lint`
+
+结果：均通过。
+
+---
+
+## 10. 最新对照结论（基于当日最新 openapi）
+
+以 `接口文档.openapi.json` 当日版本为准，当前共识别到 `63` 个接口 path。
+
+当前状态分布：
+
+1. 已进入业务联调调用：`19` 个
+2. 未进入业务调用：`44` 个
+3. 未进入业务调用中：
+   - 已有 API 封装但业务未用：`29` 个
+   - 连 API 封装都还没有：`15` 个
+
+### 10.1 连 API 封装都还没有（15）
+
+- `/v1/appUserDesign/deleteById/{pkId}`
+- `/v1/appUserDesign/findAllBySearch`
+- `/v1/appUserDesign/findById/{pkId}`
+- `/v1/appUserDesign/findPageBySearch`
+- `/v1/appUserFeedback/save`
+- `/v1/bizPopularDesign/findById/{pkId}`
+- `/v1/bizPopularDesign/findPageBySearch`
+- `/v1/bizPopularDesignTag/deleteById/{pkId}`
+- `/v1/bizPopularDesignTag/deleteByIds`
+- `/v1/bizPopularDesignTag/findAllBySearch`
+- `/v1/bizPopularDesignTag/findById/{pkId}`
+- `/v1/bizPopularDesignTag/findPageBySearch`
+- `/v1/bizPopularDesignTag/save`
+- `/v1/bizPopularDesignTag/update`
+- `/v1/setGeneralSetting/find`
+
+### 10.2 已有 API 封装但业务未使用（29）
+
+- 认证相关：`/bind/phone`、`/bind/wx`、`/cancel/userOff`、`/userOff`、`/health`、`/secureImageUploadUrl`
+- 应用与用户：`/v1/app/version/{platform}`、`/v1/appUser/update`
+- 地址补充查询：`/v1/appUserAddress/findById/{pkId}`、`/v1/appUserAddress/findPageBySearch`
+- 抠图云端链路：`/v1/appUserCutoutImg/deleteById/{pkId}`、`/findAllBySearch`、`/save`、`/saveByFile`
+- 工艺与素材：`/v1/bizPhoneCase/*`、`/v1/bizPicture/*`、`/v1/bizPictureType/*`、`/v1/bizPrintEffect/*`、`/v1/bizSticker/*`、`/v1/bizStickerType/*`
+- 订单扩展：`/v1/ordCoupon/findPageBySearch`、`/v1/ordOrder/payNotify`、`/v1/ordOrderReview/findById/{pkId}`、`/v1/ordOrderReview/findPageBySearch`
+
+### 10.3 一期执行口径（已落地）
+
+- 已接入真实接口的流程，不再走本地模拟“下一步成功”。
+- 订单创建/支付链路改为真实支付成功后再推进状态，不再本地强行置为“待发货”。

@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MineCheckbox, MinePageShell, MinePrimaryButton, MINE_LOGO_SOURCE, MineWechatIcon } from '@/components/mine';
 import { AppToast } from '@/components/ui/app-toast';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
+import { useAccountProfile } from '@/features/account';
+import { requestWechatLoginCode } from '@/features/wechat';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -141,22 +143,37 @@ function LoginAgreementSheet({
 export function LoginScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
+  const { loginByWechat } = useAccountProfile();
   const { toastVisible, toastMessage, showToast } = useTransientToast();
   const [agreed, setAgreed] = useState(false);
   const [agreementSheetVisible, setAgreementSheetVisible] = useState(false);
+  const [wechatSubmitting, setWechatSubmitting] = useState(false);
   const pendingActionRef = useRef<LoginAction | null>(null);
   const shouldContinueAfterCloseRef = useRef(false);
 
   const executeLoginAction = useCallback(
-    (action: LoginAction) => {
+    async (action: LoginAction) => {
       if (action === 'one-tap' || action === 'phone-login') {
         router.push('/mine-phone-login');
         return;
       }
 
-      showToast('当前版本暂未接入微信登录');
+      if (wechatSubmitting) {
+        return;
+      }
+
+      try {
+        setWechatSubmitting(true);
+        const authPayload = await requestWechatLoginCode();
+        await loginByWechat(authPayload.code, authPayload.openId);
+        router.replace('/mine');
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : '微信登录失败，请稍后重试');
+      } finally {
+        setWechatSubmitting(false);
+      }
     },
-    [router, showToast]
+    [loginByWechat, router, showToast, wechatSubmitting]
   );
 
   const requestLoginAction = useCallback(
@@ -239,7 +256,7 @@ export function LoginScreen() {
               fontSize: scaleSize(14),
               lineHeight: scaleSize(20),
             }}>
-            当前已接入短信验证码登录
+            支持手机号验证码登录与微信授权登录
           </Text>
 
           <View
@@ -267,6 +284,7 @@ export function LoginScreen() {
 
           <Pressable
             accessibilityRole="button"
+            disabled={wechatSubmitting}
             onPress={() => requestLoginAction('wechat-login')}
             style={{
               marginTop: scaleSize(78),
@@ -277,6 +295,7 @@ export function LoginScreen() {
               borderColor: '#EFEFEF',
               alignItems: 'center',
               justifyContent: 'center',
+              opacity: wechatSubmitting ? 0.6 : 1,
             }}>
             <MineWechatIcon size={scaleSize(28)} />
           </Pressable>

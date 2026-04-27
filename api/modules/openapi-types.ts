@@ -37,9 +37,12 @@ export type LoginVO = {
   countryId?: number;
   deactApplyTime?: string;
   email?: string;
+  gmtCreate?: string;
+  gmtModified?: string;
   googleOpenId?: string;
   passportExpiration?: string;
   pendingDeact?: boolean;
+  pkId?: number;
   refreshToken?: string;
   status?: number;
   token?: string;
@@ -118,8 +121,15 @@ export type AppUserCutoutImgBeanVO = {
 };
 
 export type AppUserPhoneModelBean = {
+  gmtCreate?: string;
+  gmtModified?: string;
+  isNotice?: number;
+  pkId?: number;
   phoneBrand?: string;
   phoneModel?: string;
+  userId?: number;
+  userImg?: string;
+  userName?: string;
 };
 
 export type AppUserRefundApplyBean = {

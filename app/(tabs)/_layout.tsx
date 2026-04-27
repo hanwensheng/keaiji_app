@@ -1,7 +1,8 @@
-import { Tabs } from 'expo-router';
+import { Tabs, useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { getAccessToken } from '@/api';
 import { TabBarIcon } from '@/components/tab-icons/tab-bar-icon';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -10,6 +11,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
  * 底部 tab 导航布局。
  */
 export default function TabLayout() {
+  const router = useRouter();
   const colorScheme = useColorScheme() ?? 'light';
   const insets = useSafeAreaInsets();
   const activeColor = Colors[colorScheme].tabActive;
@@ -86,6 +88,16 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="mine"
+        listeners={{
+          tabPress: (event) => {
+            if (getAccessToken()) {
+              return;
+            }
+
+            event.preventDefault();
+            router.push('/mine-login');
+          },
+        }}
         options={{
           title: '我的',
           headerShown: false,

@@ -109,12 +109,16 @@ export function OrderDetailScreen() {
       return;
     }
 
-    await payOrder(order.orderId);
-    showToast('支付成功，订单已进入待发货');
-    router.replace({
-      pathname: '/mine-orders',
-      params: { tab: 'pending-shipment' },
-    });
+    try {
+      await payOrder(order.orderId);
+      showToast('支付成功，订单已进入待发货');
+      router.replace({
+        pathname: '/mine-orders',
+        params: { tab: 'pending-shipment' },
+      });
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '支付失败，请稍后重试');
+    }
   };
 
   const handleCancel = async () => {

@@ -497,6 +497,47 @@ export async function requestSmsLoginCode(phone: string) {
   return normalized;
 }
 
+async function syncProfileAfterLogin(loginData?: LoginVO) {
+  const accessToken = loginData?.token?.trim() ?? '';
+
+  if (!accessToken) {
+    throw new Error('登录失败：后端未返回 token。');
+  }
+
+  await setAuthTokens({
+    accessToken,
+    refreshToken: loginData?.refreshToken ?? null,
+  });
+
+  const localProfile = await readStoredAccountProfile();
+  let nextProfile = mergeAccountProfile({
+    ...localProfile,
+    ...mapRemoteProfile((loginData ?? {}) as RemoteUserPayload, localProfile),
+  });
+
+  try {
+    const userInfoResult = await authApi.getUserInfo({
+      skipAuthRefresh: true,
+    });
+    const userInfoData = assertApiResult(userInfoResult).data;
+
+    if (userInfoData && typeof userInfoData === 'object') {
+      nextProfile = mergeAccountProfile({
+        ...nextProfile,
+        ...mapRemoteProfile(userInfoData as RemoteUserPayload, nextProfile),
+      });
+    }
+  } catch (error) {
+    if (!(error instanceof ApiError && (error.isNetworkError || error.isTimeout))) {
+      throw error;
+    }
+  }
+
+  const syncedProfile = await withRemoteAddresses(nextProfile);
+  await saveAccountProfile(syncedProfile);
+  return syncedProfile;
+}
+
 /**
  * 使用短信验证码登录。
  */
@@ -526,38 +567,35 @@ export async function loginWithSmsCode(phone: string, smsCode: string) {
     fallbackMessage: '登录失败。',
   });
 
-  await setAuthTokens({
-    accessToken: loginData?.token ?? null,
-    refreshToken: loginData?.refreshToken ?? null,
-  });
+  return syncProfileAfterLogin(loginData);
+}
 
-  const localProfile = await readStoredAccountProfile();
-  let nextProfile = mergeAccountProfile({
-    ...localProfile,
-    ...mapRemoteProfile(loginData ?? ({} as RemoteUserPayload), localProfile),
-  });
+/**
+ * 使用微信授权码登录。
+ */
+export async function loginWithWechatAuth(code: string, openId?: string) {
+  const normalizedCode = code.trim();
+  const normalizedOpenId = openId?.trim();
 
-  try {
-    const userInfoResult = await authApi.getUserInfo({
-      skipAuthRefresh: true,
-    });
-    const userInfoData = assertApiResult(userInfoResult).data;
-
-    if (userInfoData && typeof userInfoData === 'object') {
-      nextProfile = mergeAccountProfile({
-        ...nextProfile,
-        ...mapRemoteProfile(userInfoData as RemoteUserPayload, nextProfile),
-      });
-    }
-  } catch (error) {
-    if (!(error instanceof ApiError && (error.isNetworkError || error.isTimeout))) {
-      throw error;
-    }
+  if (!normalizedCode) {
+    throw new Error('微信登录失败：缺少授权码。');
   }
 
-  const syncedProfile = await withRemoteAddresses(nextProfile);
-  await saveAccountProfile(syncedProfile);
-  return syncedProfile;
+  const loginResult = await authApi.loginByWechat(
+    {
+      code: normalizedCode,
+      openId: normalizedOpenId || undefined,
+    },
+    {
+      skipAuth: true,
+      skipAuthRefresh: true,
+    }
+  );
+  const loginData = unwrapApiResult<LoginVO>(loginResult, {
+    fallbackMessage: '微信登录失败。',
+  });
+
+  return syncProfileAfterLogin(loginData);
 }
 
 /**

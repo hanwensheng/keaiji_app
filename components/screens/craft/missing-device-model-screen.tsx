@@ -1,10 +1,15 @@
+import { useCallback, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { unwrapApiResult } from '@/api';
+import { userPhoneModelApi } from '@/api/modules';
+import { AppToast } from '@/components/ui/app-toast';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { useRequireLogin } from '@/hooks/use-require-login';
+import { useTransientToast } from '@/hooks/use-transient-toast';
 
 const DESCRIPTION_TEXT =
   '新款手机我们会在其上市后上架到壳爱记供您选择;对于已经上市的机型若您有需要可列出，我们收到您的反馈会尽快增加请您保持关注';
@@ -68,11 +73,53 @@ export function MissingDeviceModelScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
+  const requireLogin = useRequireLogin();
+  const { toastVisible, toastMessage, showToast } = useTransientToast();
   const [brand, setBrand] = useState('');
   const [model, setModel] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = useCallback(async () => {
+    const nextBrand = brand.trim();
+    const nextModel = model.trim();
+
+    if (!requireLogin()) {
+      return;
+    }
+
+    if (!nextBrand) {
+      showToast('请输入手机品牌');
+      return;
+    }
+
+    if (!nextModel) {
+      showToast('请输入手机型号');
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      const result = await userPhoneModelApi.save({
+        phoneBrand: nextBrand,
+        phoneModel: nextModel,
+      });
+
+      unwrapApiResult(result, {
+        allowEmpty: true,
+        fallbackMessage: '提交失败，请稍后重试。',
+      });
+
+      router.push('/missing-device-model-success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '提交失败，请稍后重试');
+    } finally {
+      setSubmitting(false);
+    }
+  }, [brand, model, requireLogin, router, showToast]);
 
   return (
-    <View
+    <>
+      <View
         style={{
           flex: 1,
           backgroundColor: '#F7F7F7',
@@ -155,7 +202,10 @@ export function MissingDeviceModelScreen() {
           </Text>
 
           <Pressable
-            onPress={() => router.push('/missing-device-model-success')}
+            disabled={submitting}
+            onPress={() => {
+              void handleSubmit();
+            }}
             style={{
               width: '100%',
               minHeight: scaleSize(50),
@@ -166,6 +216,7 @@ export function MissingDeviceModelScreen() {
               justifyContent: 'center',
               paddingHorizontal: scaleSize(16),
               paddingVertical: scaleSize(12),
+              opacity: submitting ? 0.7 : 1,
             }}>
             <Text
               style={{
@@ -174,10 +225,12 @@ export function MissingDeviceModelScreen() {
                 lineHeight: scaleSize(20),
                 fontWeight: '500',
               }}>
-              立即提交
+              {submitting ? '提交中...' : '立即提交'}
             </Text>
           </Pressable>
         </View>
       </View>
+      <AppToast visible={toastVisible} message={toastMessage} />
+    </>
   );
 }

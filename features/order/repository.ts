@@ -1,10 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 
 import { ApiError, getAccessToken, unwrapApiResult } from '@/api';
 import { orderApi, orderReviewApi, userRefundApplyApi } from '@/api/modules';
 import type { OrdOrderBean, OrdOrderBeanAO, OrdOrderBeanVO } from '@/api/modules/openapi-types';
 import { loadAccountProfile, normalizePhoneNumber } from '@/features/account';
 import { loadDiyDraft } from '@/features/diy-editor/repository';
+import { parseWechatPayOptions, requestWechatPay } from '@/features/wechat';
 
 import type {
   CreateOrderInput,
@@ -533,6 +535,20 @@ function toApiId(value?: string) {
   return Number(value);
 }
 
+async function handleWechatPay(payload: unknown) {
+  if (Platform.OS === 'web') {
+    throw new Error('Web 端不支持微信支付，请在 App 内完成支付。');
+  }
+
+  const payOptions = parseWechatPayOptions(payload);
+
+  if (!payOptions) {
+    throw new Error('后端未返回微信支付参数，无法拉起真实支付。');
+  }
+
+  await requestWechatPay(payOptions);
+}
+
 async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string): Promise<OrdOrderBean> {
   const goodsAmount = Number((input.product.unitOriginalPrice * input.quantity).toFixed(2));
   const payableAmount = goodsAmount;
@@ -585,13 +601,9 @@ export async function createPaidOrder(input: CreateOrderInput) {
     ...input,
     coupon: undefined,
   };
-  const optimisticPaidOrder = buildOptimisticOrder(phaseOneInput, {
-    status: 'pending-shipment',
-  });
 
   if (!getAccessToken()) {
-    await updateOrderRecords((current) => [optimisticPaidOrder, ...current]);
-    return optimisticPaidOrder;
+    throw new Error('请先登录后再下单。');
   }
 
   const orderNo = createOrderNo();
@@ -600,51 +612,36 @@ export async function createPaidOrder(input: CreateOrderInput) {
     status: 'pending-payment',
   });
 
-  try {
-    const payload = await buildRemoteCreatePayload(phaseOneInput, orderNo);
-    const saveResult = await orderApi.save(payload);
+  const payload = await buildRemoteCreatePayload(phaseOneInput, orderNo);
+  const saveResult = await orderApi.save(payload);
 
-    unwrapApiResult(saveResult, {
-      allowEmpty: true,
-      fallbackMessage: '创建订单失败。',
-    });
+  unwrapApiResult(saveResult, {
+    allowEmpty: true,
+    fallbackMessage: '创建订单失败。',
+  });
 
-    const savedOrder = (await refreshOrderByIdentity(optimisticPendingOrder)) ?? optimisticPendingOrder;
-    const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(savedOrder));
+  const savedOrder = (await refreshOrderByIdentity(optimisticPendingOrder)) ?? optimisticPendingOrder;
+  const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(savedOrder));
 
-    if (remoteIdentifier === undefined) {
-      await updateOrderRecords((current) => [savedOrder, ...current.filter((order) => order.orderNo !== orderNo)]);
-      return savedOrder;
-    }
-
-    const payResult = await orderApi.pay(remoteIdentifier);
-
-    unwrapApiResult(payResult, {
-      allowEmpty: true,
-      fallbackMessage: '支付失败。',
-    });
-
-    const paidOrder = (await refreshOrderByIdentity(savedOrder)) ?? {
-      ...savedOrder,
-      status: 'pending-shipment' as const,
-      paymentDeadlineAt: undefined,
-      refundDeadlineAt: addMinutes(new Date(), 120),
-      estimatedDeliveryText: savedOrder.estimatedDeliveryText || '预计3月22日(周日)配送',
-      logisticsSummary: savedOrder.logisticsSummary || '定制中',
-      paidAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    await updateOrderRecords((current) => [paidOrder, ...current.filter((order) => order.orderNo !== orderNo)]);
-    return paidOrder;
-  } catch (error) {
-    if (shouldFallbackToLocal(error)) {
-      await updateOrderRecords((current) => [optimisticPaidOrder, ...current]);
-      return optimisticPaidOrder;
-    }
-
-    throw error;
+  if (remoteIdentifier === undefined) {
+    throw new Error('订单主键缺失，无法发起支付。');
   }
+
+  const payResult = await orderApi.pay(remoteIdentifier);
+
+  const payPayload = unwrapApiResult<unknown>(payResult, {
+    allowEmpty: true,
+    fallbackMessage: '支付失败。',
+  });
+  await handleWechatPay(payPayload);
+
+  const paidOrder = await refreshOrderByIdentity(savedOrder);
+
+  if (!paidOrder) {
+    throw new Error('支付完成，订单状态同步中，请稍后在订单列表查看。');
+  }
+
+  return paidOrder;
 }
 
 export async function payOrder(orderId: string) {
@@ -657,41 +654,29 @@ export async function payOrder(orderId: string) {
 
   const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(currentOrder));
 
-  if (getAccessToken() && remoteIdentifier !== undefined) {
-    const result = await orderApi.pay(remoteIdentifier);
-
-    unwrapApiResult(result, {
-      allowEmpty: true,
-      fallbackMessage: '支付失败。',
-    });
-
-    const refreshedOrder = await refreshOrderByIdentity(currentOrder);
-
-    if (refreshedOrder) {
-      return refreshedOrder;
-    }
+  if (!getAccessToken()) {
+    throw new Error('请先登录后再支付。');
   }
 
-  const now = new Date().toISOString();
+  if (remoteIdentifier === undefined) {
+    throw new Error('当前订单缺少远端主键，无法发起真实支付。');
+  }
 
-  const nextOrders = await updateOrderRecords((current) =>
-    current.map((order) =>
-      order.orderId === orderId
-        ? {
-            ...order,
-            status: 'pending-shipment',
-            paymentDeadlineAt: undefined,
-            refundDeadlineAt: addMinutes(new Date(), 120),
-            estimatedDeliveryText: '预计3月22日(周日)配送',
-            logisticsSummary: '定制中',
-            paidAt: now,
-            updatedAt: now,
-          }
-        : order
-    )
-  );
+  const result = await orderApi.pay(remoteIdentifier);
 
-  return nextOrders.find((order) => order.orderId === orderId) ?? null;
+  const payPayload = unwrapApiResult<unknown>(result, {
+    allowEmpty: true,
+    fallbackMessage: '支付失败。',
+  });
+  await handleWechatPay(payPayload);
+
+  const refreshedOrder = await refreshOrderByIdentity(currentOrder);
+
+  if (!refreshedOrder) {
+    throw new Error('支付完成，订单状态同步中，请稍后刷新订单列表。');
+  }
+
+  return refreshedOrder;
 }
 
 export async function updateOrderAddress(orderId: string, address: OrderAddressSnapshot) {

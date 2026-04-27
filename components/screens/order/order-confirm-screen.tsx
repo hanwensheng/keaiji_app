@@ -154,25 +154,29 @@ export function OrderConfirmScreen() {
       return;
     }
 
-    const nextOrder = await createOrder({
-      sourceDraftId: product.draftId,
-      quantity,
-      product,
-      address: activeAddress,
-      coupon: selectedCoupon,
-    });
+    try {
+      const nextOrder = await createOrder({
+        sourceDraftId: product.draftId,
+        quantity,
+        product,
+        address: activeAddress,
+        coupon: selectedCoupon,
+      });
 
-    if (!nextOrder || Array.isArray(nextOrder)) {
-      showToast('下单失败，请稍后重试');
-      return;
+      if (!nextOrder || Array.isArray(nextOrder)) {
+        showToast('下单失败，请稍后重试');
+        return;
+      }
+
+      router.replace({
+        pathname: '/order-success',
+        params: {
+          orderId: nextOrder.orderId,
+        },
+      });
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '支付失败，请稍后重试');
     }
-
-    router.replace({
-      pathname: '/order-success',
-      params: {
-        orderId: nextOrder.orderId,
-      },
-    });
   };
 
   return (

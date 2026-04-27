@@ -10,6 +10,7 @@ import {
   deleteAccountAddress,
   deleteAccountPermanently,
   loadAccountProfile,
+  loginWithWechatAuth,
   loginWithSmsCode,
   logoutAccount,
   requestSmsLoginCode,
@@ -95,6 +96,7 @@ export function useAccountProfile() {
     refresh,
     requestSmsCode: (phone: string) => runWithLoading(() => requestSmsLoginCode(phone)),
     loginBySmsCode: (phone: string, smsCode: string) => mutate(() => loginWithSmsCode(phone, smsCode)),
+    loginByWechat: (code: string, openId?: string) => mutate(() => loginWithWechatAuth(code, openId)),
     logout: () => mutate(() => logoutAccount()),
     changePhoneNumber: (phone: string) => mutate(() => changeAccountPhoneNumber(phone)),
     setNotificationsEnabled: (value: boolean) =>

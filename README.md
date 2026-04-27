@@ -95,6 +95,11 @@ EXPO_PUBLIC_APP_ENV=development
 EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:3000/api
 EXPO_PUBLIC_WS_BASE_URL=ws://127.0.0.1:3000/ws
 EXPO_PUBLIC_API_TIMEOUT=15000
+EXPO_PUBLIC_WECHAT_APP_ID=wx1234567890
+EXPO_PUBLIC_WECHAT_UNIVERSAL_LINK=https://example.com/app/
 ```
 
 真机调试时不要使用 `127.0.0.1`，应改为局域网 IP 或真实域名。
+
+微信登录/支付基于原生模块，需使用 Dev Client 或正式构建包，`Expo Go` 不支持。
+微信 `scheme` 与 iOS `associatedDomains` 会在构建时根据上述两个微信环境变量自动注入（见 `app.config.js`）。
