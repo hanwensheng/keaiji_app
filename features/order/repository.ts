@@ -1,6 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { normalizePhoneNumber } from '@/features/account';
+import { ApiError, getAccessToken, unwrapApiResult } from '@/api';
+import { orderApi, orderReviewApi, userRefundApplyApi } from '@/api/modules';
+import type { OrdOrderBean, OrdOrderBeanAO, OrdOrderBeanVO } from '@/api/modules/openapi-types';
+import { loadAccountProfile, normalizePhoneNumber } from '@/features/account';
+import { loadDiyDraft } from '@/features/diy-editor/repository';
 
 import type {
   CreateOrderInput,
@@ -8,6 +12,7 @@ import type {
   OrderCouponSnapshot,
   OrderProductSnapshot,
   OrderRecord,
+  OrderStatus,
   SubmitOrderReviewInput,
 } from './types';
 
@@ -23,10 +28,6 @@ function createOrderNo() {
 
 function addMinutes(base: Date, minutes: number) {
   return new Date(base.getTime() + minutes * 60 * 1000).toISOString();
-}
-
-function addDays(base: Date, days: number) {
-  return new Date(base.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
 }
 
 function normalizeAddress(address?: OrderAddressSnapshot | null): OrderAddressSnapshot | undefined {
@@ -80,232 +81,296 @@ function normalizeOrderRecord(input: OrderRecord): OrderRecord {
   };
 }
 
-function buildMockOrders(): OrderRecord[] {
-  const now = new Date();
-  const address: OrderAddressSnapshot = {
-    id: 'address_default',
-    recipientName: '张三',
-    phone: '13112341111',
-    region: '浙江省 金华市 义乌市',
-    addressLine: '和平区万象云熙B座111室',
-    isDefault: true,
-  };
-  const product: OrderProductSnapshot = {
-    modelName: 'Iphone 17 promax',
-    effectLabel: '双层云悬浮',
-    materialLabel: '琉光素肌壳',
-    unitSalePrice: 169,
-    unitOriginalPrice: 199.99,
-  };
-  const coupon: OrderCouponSnapshot = {
-    id: 'coupon_new_user',
-    title: '新人注册礼',
-    amountLabel: '新人券',
-    subtitle: '无使用门槛',
-    expiryText: '23:59:59 后过期',
-    discountAmount: 30,
-  };
+function readString(source: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = source[key];
 
-  const mockOrders: OrderRecord[] = [
-    {
-      orderId: 'order_pending_payment',
-      orderNo: createOrderNo(),
-      status: 'pending-payment',
-      quantity: 1,
-      product,
-      address,
-      coupon,
-      goodsAmount: 199.99,
-      shippingFee: 0,
-      couponDiscount: 30,
-      payableAmount: 169,
-      paymentMethod: 'wechat',
-      paymentDeadlineAt: addMinutes(now, 15),
-      createdAt: now.toISOString(),
-      updatedAt: now.toISOString(),
-    },
-    {
-      orderId: 'order_pending_shipment_1',
-      orderNo: createOrderNo(),
-      status: 'pending-shipment',
-      quantity: 1,
-      product,
-      address,
-      coupon,
-      goodsAmount: 199.99,
-      shippingFee: 0,
-      couponDiscount: 30,
-      payableAmount: 169,
-      paymentMethod: 'wechat',
-      refundDeadlineAt: addMinutes(now, 120),
-      estimatedDeliveryText: '预计3月22日(周日)配送',
-      logisticsSummary: '定制中',
-      createdAt: addDays(now, -1),
-      paidAt: addDays(now, -1),
-      updatedAt: addDays(now, -1),
-    },
-    {
-      orderId: 'order_pending_shipment_2',
-      orderNo: createOrderNo(),
-      status: 'pending-shipment',
-      quantity: 1,
-      product,
-      address,
-      coupon,
-      goodsAmount: 199.99,
-      shippingFee: 0,
-      couponDiscount: 30,
-      payableAmount: 169,
-      paymentMethod: 'wechat',
-      estimatedDeliveryText: '预计3月22日(周日)配送',
-      logisticsSummary: '定制中',
-      createdAt: addDays(now, -2),
-      paidAt: addDays(now, -2),
-      updatedAt: addDays(now, -2),
-    },
-    {
-      orderId: 'order_pending_receive',
-      orderNo: createOrderNo(),
-      status: 'pending-receive',
-      quantity: 1,
-      product,
-      address,
-      coupon,
-      goodsAmount: 199.99,
-      shippingFee: 0,
-      couponDiscount: 30,
-      payableAmount: 169,
-      paymentMethod: 'wechat',
-      estimatedDeliveryText: '预计明天送达',
-      logisticsSummary: '运输中',
-      logisticsDetail: '【金华市】已离开浙江义乌分拣交付中心,发往辽宁...',
-      logisticsSigned: false,
-      createdAt: addDays(now, -3),
-      paidAt: addDays(now, -3),
-      shippedAt: addDays(now, -2),
-      updatedAt: addDays(now, -2),
-    },
-    {
-      orderId: 'order_completed_unreviewed',
-      orderNo: createOrderNo(),
-      status: 'completed',
-      quantity: 1,
-      product,
-      address,
-      coupon,
-      goodsAmount: 199.99,
-      shippingFee: 0,
-      couponDiscount: 30,
-      payableAmount: 169,
-      paymentMethod: 'wechat',
-      createdAt: addDays(now, -5),
-      paidAt: addDays(now, -5),
-      shippedAt: addDays(now, -4),
-      completedAt: addDays(now, -3),
-      updatedAt: addDays(now, -3),
-    },
-    {
-      orderId: 'order_completed_reviewed',
-      orderNo: createOrderNo(),
-      status: 'completed',
-      quantity: 1,
-      product,
-      address,
-      coupon,
-      goodsAmount: 199.99,
-      shippingFee: 0,
-      couponDiscount: 30,
-      payableAmount: 169,
-      paymentMethod: 'wechat',
-      createdAt: addDays(now, -7),
-      paidAt: addDays(now, -7),
-      shippedAt: addDays(now, -6),
-      completedAt: addDays(now, -5),
-      updatedAt: addDays(now, -5),
-      review: {
-        rating: 4,
-        tags: ['包装外观', '产品质量'],
-        content: '整体还不错，手感也比较舒服。',
-        anonymous: true,
-        createdAt: addDays(now, -4),
-      },
-    },
-    {
-      orderId: 'order_cancelled',
-      orderNo: createOrderNo(),
-      status: 'cancelled',
-      quantity: 1,
-      product,
-      address,
-      goodsAmount: 199.99,
-      shippingFee: 0,
-      couponDiscount: 0,
-      payableAmount: 169,
-      paymentMethod: 'wechat',
-      createdAt: addDays(now, -6),
-      updatedAt: addDays(now, -6),
-    },
-    {
-      orderId: 'order_closed',
-      orderNo: createOrderNo(),
-      status: 'closed',
-      quantity: 1,
-      product,
-      address,
-      goodsAmount: 199.99,
-      shippingFee: 0,
-      couponDiscount: 0,
-      payableAmount: 169,
-      paymentMethod: 'wechat',
-      createdAt: addDays(now, -8),
-      updatedAt: addDays(now, -8),
-    },
-  ];
-
-  return mockOrders.map(normalizeOrderRecord);
-}
-
-export async function loadOrderRecords() {
-  const raw = await AsyncStorage.getItem(ORDER_RECORDS_STORAGE_KEY);
-
-  if (!raw) {
-    return buildMockOrders();
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
   }
 
-  try {
-    const parsed = JSON.parse(raw) as OrderRecord[];
+  return '';
+}
 
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      return buildMockOrders();
+function readNumber(source: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = source[key];
+
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return value;
     }
 
-    return parsed.map(normalizeOrderRecord);
-  } catch {
-    return buildMockOrders();
+    if (typeof value === 'string' && value.trim()) {
+      const parsed = Number(value);
+
+      if (Number.isFinite(parsed)) {
+        return parsed;
+      }
+    }
   }
+
+  return undefined;
 }
 
-export async function saveOrderRecords(orders: OrderRecord[]) {
-  await AsyncStorage.setItem(ORDER_RECORDS_STORAGE_KEY, JSON.stringify(orders));
-  return orders;
+function readBoolean(source: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = source[key];
+
+    if (typeof value === 'boolean') {
+      return value;
+    }
+
+    if (typeof value === 'number') {
+      return value !== 0;
+    }
+
+    if (typeof value === 'string') {
+      if (value === 'true' || value === '1') {
+        return true;
+      }
+
+      if (value === 'false' || value === '0') {
+        return false;
+      }
+    }
+  }
+
+  return undefined;
 }
 
-export async function updateOrderRecords(updater: (current: OrderRecord[]) => OrderRecord[]) {
-  const current = await loadOrderRecords();
-  const next = updater(current).map(normalizeOrderRecord);
-  await saveOrderRecords(next);
-  return next;
+function readId(source: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = source[key];
+
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return String(value);
+    }
+  }
+
+  return undefined;
 }
 
-export async function createPaidOrder(input: CreateOrderInput) {
-  const now = new Date();
+function readIsoTime(source: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = source[key];
+
+    if (typeof value === 'string' && value.trim()) {
+      const timestamp = Date.parse(value);
+
+      if (!Number.isNaN(timestamp)) {
+        return new Date(timestamp).toISOString();
+      }
+    }
+  }
+
+  return undefined;
+}
+
+function inferOrderStatus(source: Record<string, unknown>): OrderStatus {
+  const rawStatusText = readString(source, ['orderStatusName', 'statusName', 'orderStatusText', 'statusText', 'status']);
+  const rawStatus = readNumber(source, ['orderStatus', 'status']);
+
+  if (rawStatusText.includes('待付款') || rawStatusText.includes('未支付') || rawStatusText.includes('pending-payment')) {
+    return 'pending-payment';
+  }
+
+  if (rawStatusText.includes('待发货') || rawStatusText.includes('定制中') || rawStatusText.includes('pending-shipment')) {
+    return 'pending-shipment';
+  }
+
+  if (rawStatusText.includes('待收货') || rawStatusText.includes('运输中') || rawStatusText.includes('pending-receive')) {
+    return 'pending-receive';
+  }
+
+  if (rawStatusText.includes('完成') || rawStatusText.includes('已签收') || rawStatusText.includes('completed')) {
+    return 'completed';
+  }
+
+  if (rawStatusText.includes('取消') || rawStatusText.includes('cancelled')) {
+    return 'cancelled';
+  }
+
+  if (rawStatusText.includes('关闭') || rawStatusText.includes('closed')) {
+    return 'closed';
+  }
+
+  if (rawStatus === 0 || rawStatus === 10) {
+    return 'pending-payment';
+  }
+
+  if (rawStatus === 1 || rawStatus === 20) {
+    return 'pending-shipment';
+  }
+
+  if (rawStatus === 2 || rawStatus === 30) {
+    return 'pending-receive';
+  }
+
+  if (rawStatus === 3 || rawStatus === 40) {
+    return 'completed';
+  }
+
+  if (rawStatus === 4 || rawStatus === 50) {
+    return 'cancelled';
+  }
+
+  if (rawStatus === 5 || rawStatus === 60) {
+    return 'closed';
+  }
+
+  const completedAt = readIsoTime(source, ['completedAt', 'completeTime', 'finishTime']);
+  const shippedAt = readIsoTime(source, ['shippedAt', 'sendTime', 'deliveryTime']);
+  const paidAt = readIsoTime(source, ['paidAt', 'payTime']);
+
+  if (completedAt) {
+    return 'completed';
+  }
+
+  if (shippedAt) {
+    return 'pending-receive';
+  }
+
+  if (paidAt) {
+    return 'pending-shipment';
+  }
+
+  return 'pending-payment';
+}
+
+function splitAddress(addressText: string) {
+  if (!addressText) {
+    return {
+      region: '',
+      addressLine: '',
+    };
+  }
+
+  const normalizedText = addressText.replace(/\s+/g, ' ').trim();
+  const boundaryIndex = ['区', '县', '旗', '镇', '乡', '街道']
+    .map((keyword) => normalizedText.indexOf(keyword))
+    .filter((index) => index >= 0)
+    .sort((left, right) => left - right)[0];
+
+  if (boundaryIndex === undefined || (!normalizedText.includes('省') && !normalizedText.includes('市'))) {
+    return {
+      region: '',
+      addressLine: normalizedText,
+    };
+  }
+
+  return {
+    region: normalizedText.slice(0, boundaryIndex + 1),
+    addressLine: normalizedText.slice(boundaryIndex + 1).trim(),
+  };
+}
+
+function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
+  const remoteId = readId(raw, ['pkId', 'id', 'orderId']);
+  const orderNo = readString(raw, ['orderNo']) || createOrderNo();
+  const orderId = remoteId || orderNo;
+  const status = inferOrderStatus(raw);
+  const quantity = readNumber(raw, ['quantity', 'goodsNum', 'num']) ?? 1;
+  const goodsAmount = readNumber(raw, ['orderPrice', 'designPrice']) ?? 0;
+  const payableAmount = readNumber(raw, ['payPrice']) ?? goodsAmount;
+  const couponDiscount = readNumber(raw, ['couponPrice']) ?? 0;
+  const addressText = readString(raw, ['address']);
+  const parsedAddress = splitAddress(addressText);
+  const recipientName = readString(raw, ['recipient', 'receiver', 'userName']);
+  const recipientPhone = normalizePhoneNumber(readString(raw, ['recipientPhone', 'receiverPhone', 'phone']));
+  const createdAt = readIsoTime(raw, ['createdAt', 'createTime', 'gmtCreate']) ?? new Date().toISOString();
+  const updatedAt =
+    readIsoTime(raw, ['updatedAt', 'updateTime', 'gmtModified', 'modifyTime']) ?? createdAt;
+  const paidAt = readIsoTime(raw, ['paidAt', 'payTime']);
+  const shippedAt = readIsoTime(raw, ['shippedAt', 'sendTime', 'deliveryTime']);
+  const completedAt = readIsoTime(raw, ['completedAt', 'completeTime', 'finishTime']);
+  const logisticsSigned = readBoolean(raw, ['logisticsSigned', 'isSigned', 'signStatus']) ?? status === 'completed';
+  const isReview = readBoolean(raw, ['isReview']) ?? false;
+
+  const review =
+    isReview
+      ? {
+          rating: readNumber(raw, ['reviewRating', 'rating']) ?? 5,
+          tags: readString(raw, ['reviewTag', 'tag'])
+            .split(/[，,、]/)
+            .map((item) => item.trim())
+            .filter(Boolean),
+          content: readString(raw, ['reviewContent', 'content']),
+          anonymous: readBoolean(raw, ['reviewAnonymous', 'isAnonymous']) ?? false,
+          createdAt: readIsoTime(raw, ['reviewCreatedAt', 'reviewTime']) ?? updatedAt,
+        }
+      : undefined;
+
+  return normalizeOrderRecord({
+    remoteId,
+    orderId,
+    orderNo,
+    status,
+    quantity,
+    product: {
+      previewUri: readString(raw, ['showImg', 'printImg', 'printImg2']),
+      modelName: readString(raw, ['modelName']) || '未命名机型',
+      effectLabel: readString(raw, ['printEffectName']),
+      materialLabel: readString(raw, ['phoneCaseName']),
+      unitSalePrice: readNumber(raw, ['payPrice', 'orderPrice']) ?? 0,
+      unitOriginalPrice: readNumber(raw, ['orderPrice']) ?? readNumber(raw, ['payPrice']) ?? 0,
+    },
+    address:
+      addressText || recipientName || recipientPhone
+        ? {
+            id: readId(raw, ['addressId']),
+            recipientName,
+            phone: recipientPhone,
+            region: parsedAddress.region,
+            addressLine: parsedAddress.addressLine,
+          }
+        : undefined,
+    coupon:
+      couponDiscount > 0
+        ? {
+            id: readId(raw, ['couponId']) ?? `${orderNo}_coupon`,
+            title: readString(raw, ['couponName']) || '优惠券',
+            amountLabel: readString(raw, ['couponTypeName']) || '优惠',
+            subtitle: readString(raw, ['couponDesc']) || '',
+            expiryText: readString(raw, ['couponExpireTime']) || '',
+            discountAmount: couponDiscount,
+          }
+        : undefined,
+    goodsAmount,
+    shippingFee: 0,
+    couponDiscount,
+    payableAmount,
+    paymentMethod: 'wechat',
+    paymentDeadlineAt: readIsoTime(raw, ['paymentDeadlineAt', 'expireTime', 'closeTime']),
+    refundDeadlineAt: readIsoTime(raw, ['refundDeadlineAt', 'refundExpireTime']),
+    estimatedDeliveryText: readString(raw, ['estimatedDeliveryText', 'deliveryTimeText']),
+    logisticsSummary: readString(raw, ['logisticsSummary', 'logisticsStatus', 'orderStatusDesc']),
+    logisticsDetail: readString(raw, ['logisticsDetail', 'logisticsInfo']),
+    logisticsSigned,
+    createdAt,
+    paidAt,
+    shippedAt,
+    completedAt,
+    updatedAt,
+    review,
+  });
+}
+
+function buildOptimisticOrder(input: CreateOrderInput, options?: { orderNo?: string; status?: OrderStatus }) {
+  const now = new Date().toISOString();
   const goodsAmount = Number((input.product.unitOriginalPrice * input.quantity).toFixed(2));
   const couponDiscount = input.coupon?.discountAmount ?? 0;
   const payableAmount = Number((goodsAmount - couponDiscount).toFixed(2));
-  const nextOrder: OrderRecord = normalizeOrderRecord({
+  const status = options?.status ?? 'pending-shipment';
+
+  return normalizeOrderRecord({
     orderId: createOrderId('order'),
-    orderNo: createOrderNo(),
-    status: 'pending-shipment',
+    orderNo: options?.orderNo ?? createOrderNo(),
+    status,
     quantity: input.quantity,
     product: input.product,
     address: input.address,
@@ -315,18 +380,298 @@ export async function createPaidOrder(input: CreateOrderInput) {
     couponDiscount,
     payableAmount,
     paymentMethod: 'wechat',
-    estimatedDeliveryText: '预计3月22日(周日)配送',
-    logisticsSummary: '定制中',
-    createdAt: now.toISOString(),
-    paidAt: now.toISOString(),
-    updatedAt: now.toISOString(),
+    paymentDeadlineAt: status === 'pending-payment' ? addMinutes(new Date(), 15) : undefined,
+    refundDeadlineAt: status === 'pending-shipment' ? addMinutes(new Date(), 120) : undefined,
+    estimatedDeliveryText: status !== 'pending-payment' ? '预计3月22日(周日)配送' : undefined,
+    logisticsSummary: status !== 'pending-payment' ? '定制中' : undefined,
+    createdAt: now,
+    paidAt: status === 'pending-shipment' ? now : undefined,
+    updatedAt: now,
+  });
+}
+
+async function readStoredOrderRecords() {
+  const raw = await AsyncStorage.getItem(ORDER_RECORDS_STORAGE_KEY);
+
+  if (!raw) {
+    return [] as OrderRecord[];
+  }
+
+  try {
+    const parsed = JSON.parse(raw) as OrderRecord[];
+
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+
+    return parsed.map(normalizeOrderRecord);
+  } catch {
+    return [];
+  }
+}
+
+export async function saveOrderRecords(orders: OrderRecord[]) {
+  await AsyncStorage.setItem(ORDER_RECORDS_STORAGE_KEY, JSON.stringify(orders));
+  return orders;
+}
+
+export async function updateOrderRecords(updater: (current: OrderRecord[]) => OrderRecord[]) {
+  const current = await readStoredOrderRecords();
+  const next = updater(current).map(normalizeOrderRecord);
+  await saveOrderRecords(next);
+  return next;
+}
+
+async function resolveCurrentUserId() {
+  const profile = await loadAccountProfile();
+  const numericUserId = Number(profile.userId);
+
+  return Number.isFinite(numericUserId) && numericUserId > 0 ? numericUserId : undefined;
+}
+
+async function fetchRemoteOrders(search: Partial<OrdOrderBeanAO> = {}) {
+  const userId = await resolveCurrentUserId();
+  const result = await orderApi.findPageBySearch({
+    pageNum: search.pageNum ?? 1,
+    pageSize: search.pageSize ?? 100,
+    orderNo: search.orderNo,
+    orderStatus: search.orderStatus,
+    userId: search.userId ?? userId,
+  });
+  const data = unwrapApiResult<OrdOrderBeanVO[]>(result, {
+    allowEmpty: true,
+    fallbackMessage: '获取订单列表失败。',
+  }) ?? [];
+
+  return data.map((item) => mapRemoteOrder(item as unknown as Record<string, unknown>));
+}
+
+async function mergeOrdersIntoCache(nextOrders: OrderRecord[]) {
+  const currentOrders = await readStoredOrderRecords();
+  const byIdentity = new Map<string, OrderRecord>();
+
+  for (const order of currentOrders) {
+    byIdentity.set(order.orderId, order);
+    byIdentity.set(order.orderNo, order);
+  }
+
+  for (const order of nextOrders) {
+    byIdentity.set(order.orderId, order);
+    byIdentity.set(order.orderNo, order);
+  }
+
+  const merged = Array.from(new Map(nextOrders.map((order) => [order.orderId, order])).values());
+
+  for (const order of currentOrders) {
+    if (!merged.some((item) => item.orderId === order.orderId || item.orderNo === order.orderNo)) {
+      merged.push(order);
+    }
+  }
+
+  await saveOrderRecords(merged);
+  return merged;
+}
+
+async function refreshOrderByIdentity(order: OrderRecord) {
+  try {
+    const remoteId = toApiId(order.remoteId);
+
+    if (remoteId !== undefined) {
+      const result = await orderApi.findById(remoteId);
+      const payload = unwrapApiResult<OrdOrderBean>(result, {
+        fallbackMessage: '获取订单详情失败。',
+      });
+
+      if (payload && typeof payload === 'object') {
+        const nextOrder = mapRemoteOrder(payload as unknown as Record<string, unknown>);
+        await mergeOrdersIntoCache([nextOrder]);
+        return nextOrder;
+      }
+    }
+
+    const orders = await fetchRemoteOrders({
+      orderNo: order.orderNo,
+      pageSize: 20,
+    });
+    const nextOrder = orders.find((item) => item.orderNo === order.orderNo) ?? null;
+
+    if (nextOrder) {
+      await mergeOrdersIntoCache([nextOrder]);
+    }
+
+    return nextOrder;
+  } catch {
+    return null;
+  }
+}
+
+function shouldFallbackToLocal(error: unknown) {
+  return error instanceof ApiError ? error.isNetworkError || error.isTimeout : false;
+}
+
+function resolveRemoteOrderIdentifier(order: OrderRecord | null) {
+  if (!order) {
+    return undefined;
+  }
+
+  if (order.remoteId) {
+    return order.remoteId;
+  }
+
+  if (/^\d+$/.test(order.orderId)) {
+    return order.orderId;
+  }
+
+  return undefined;
+}
+
+function toApiId(value?: string) {
+  if (!value || !/^\d+$/.test(value)) {
+    return undefined;
+  }
+
+  return Number(value);
+}
+
+async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string): Promise<OrdOrderBean> {
+  const goodsAmount = Number((input.product.unitOriginalPrice * input.quantity).toFixed(2));
+  const payableAmount = goodsAmount;
+  const draft = input.sourceDraftId ? await loadDiyDraft(input.sourceDraftId) : null;
+
+  return {
+    address: `${input.address.region}${input.address.addressLine}`.trim(),
+    brandName: draft?.product.brandName,
+    designPrice: goodsAmount,
+    modelName: input.product.modelName,
+    orderNo,
+    orderPrice: goodsAmount,
+    orderSource: 1,
+    payPrice: payableAmount,
+    phoneCaseName: input.product.materialLabel,
+    phoneCasePrice: input.product.unitSalePrice,
+    printEffectName: input.product.effectLabel,
+    printEffectPrice: input.product.unitOriginalPrice,
+    printImg: input.product.previewUri,
+    printImg2: input.product.previewUri,
+    recipient: input.address.recipientName,
+    recipientPhone: normalizePhoneNumber(input.address.phone),
+    showImg: input.product.previewUri,
+  };
+}
+
+export async function loadOrderRecords() {
+  const localOrders = await readStoredOrderRecords();
+
+  if (!getAccessToken()) {
+    return localOrders;
+  }
+
+  try {
+    const remoteOrders = await fetchRemoteOrders();
+    await saveOrderRecords(remoteOrders);
+    return remoteOrders;
+  } catch (error) {
+    if (shouldFallbackToLocal(error)) {
+      return localOrders;
+    }
+
+    return localOrders;
+  }
+}
+
+export async function createPaidOrder(input: CreateOrderInput) {
+  // 一期联调不接优惠券，统一忽略本地优惠券输入，避免金额与后端口径不一致。
+  const phaseOneInput: CreateOrderInput = {
+    ...input,
+    coupon: undefined,
+  };
+  const optimisticPaidOrder = buildOptimisticOrder(phaseOneInput, {
+    status: 'pending-shipment',
   });
 
-  await updateOrderRecords((current) => [nextOrder, ...current]);
-  return nextOrder;
+  if (!getAccessToken()) {
+    await updateOrderRecords((current) => [optimisticPaidOrder, ...current]);
+    return optimisticPaidOrder;
+  }
+
+  const orderNo = createOrderNo();
+  const optimisticPendingOrder = buildOptimisticOrder(phaseOneInput, {
+    orderNo,
+    status: 'pending-payment',
+  });
+
+  try {
+    const payload = await buildRemoteCreatePayload(phaseOneInput, orderNo);
+    const saveResult = await orderApi.save(payload);
+
+    unwrapApiResult(saveResult, {
+      allowEmpty: true,
+      fallbackMessage: '创建订单失败。',
+    });
+
+    const savedOrder = (await refreshOrderByIdentity(optimisticPendingOrder)) ?? optimisticPendingOrder;
+    const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(savedOrder));
+
+    if (remoteIdentifier === undefined) {
+      await updateOrderRecords((current) => [savedOrder, ...current.filter((order) => order.orderNo !== orderNo)]);
+      return savedOrder;
+    }
+
+    const payResult = await orderApi.pay(remoteIdentifier);
+
+    unwrapApiResult(payResult, {
+      allowEmpty: true,
+      fallbackMessage: '支付失败。',
+    });
+
+    const paidOrder = (await refreshOrderByIdentity(savedOrder)) ?? {
+      ...savedOrder,
+      status: 'pending-shipment' as const,
+      paymentDeadlineAt: undefined,
+      refundDeadlineAt: addMinutes(new Date(), 120),
+      estimatedDeliveryText: savedOrder.estimatedDeliveryText || '预计3月22日(周日)配送',
+      logisticsSummary: savedOrder.logisticsSummary || '定制中',
+      paidAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    await updateOrderRecords((current) => [paidOrder, ...current.filter((order) => order.orderNo !== orderNo)]);
+    return paidOrder;
+  } catch (error) {
+    if (shouldFallbackToLocal(error)) {
+      await updateOrderRecords((current) => [optimisticPaidOrder, ...current]);
+      return optimisticPaidOrder;
+    }
+
+    throw error;
+  }
 }
 
 export async function payOrder(orderId: string) {
+  const currentOrders = await readStoredOrderRecords();
+  const currentOrder = currentOrders.find((order) => order.orderId === orderId) ?? null;
+
+  if (!currentOrder) {
+    return null;
+  }
+
+  const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(currentOrder));
+
+  if (getAccessToken() && remoteIdentifier !== undefined) {
+    const result = await orderApi.pay(remoteIdentifier);
+
+    unwrapApiResult(result, {
+      allowEmpty: true,
+      fallbackMessage: '支付失败。',
+    });
+
+    const refreshedOrder = await refreshOrderByIdentity(currentOrder);
+
+    if (refreshedOrder) {
+      return refreshedOrder;
+    }
+  }
+
   const now = new Date().toISOString();
 
   const nextOrders = await updateOrderRecords((current) =>
@@ -368,6 +713,25 @@ export async function updateOrderAddress(orderId: string, address: OrderAddressS
 }
 
 export async function cancelPendingPaymentOrder(orderId: string) {
+  const currentOrders = await readStoredOrderRecords();
+  const currentOrder = currentOrders.find((order) => order.orderId === orderId) ?? null;
+  const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(currentOrder));
+
+  if (currentOrder && getAccessToken() && remoteIdentifier !== undefined) {
+    const result = await orderApi.cancel(remoteIdentifier);
+
+    unwrapApiResult(result, {
+      allowEmpty: true,
+      fallbackMessage: '取消订单失败。',
+    });
+
+    const refreshedOrder = await refreshOrderByIdentity(currentOrder);
+
+    if (refreshedOrder) {
+      return refreshedOrder;
+    }
+  }
+
   const now = new Date().toISOString();
 
   const nextOrders = await updateOrderRecords((current) =>
@@ -387,6 +751,24 @@ export async function cancelPendingPaymentOrder(orderId: string) {
 }
 
 export async function requestOrderRefund(orderId: string) {
+  const currentOrders = await readStoredOrderRecords();
+  const currentOrder = currentOrders.find((order) => order.orderId === orderId) ?? null;
+  const remoteIdentifier = resolveRemoteOrderIdentifier(currentOrder);
+
+  if (currentOrder && getAccessToken() && remoteIdentifier && /^\d+$/.test(String(remoteIdentifier))) {
+    const result = await userRefundApplyApi.save({
+      orderId: Number(remoteIdentifier),
+      orderNo: currentOrder.orderNo,
+      orderPrice: currentOrder.payableAmount,
+      refundReason: '申请退款',
+    });
+
+    unwrapApiResult(result, {
+      allowEmpty: true,
+      fallbackMessage: '退款申请失败。',
+    });
+  }
+
   const now = new Date().toISOString();
 
   const nextOrders = await updateOrderRecords((current) =>
@@ -426,6 +808,25 @@ export async function confirmOrderReceived(orderId: string) {
 }
 
 export async function submitOrderReview(orderId: string, input: SubmitOrderReviewInput) {
+  const currentOrders = await readStoredOrderRecords();
+  const currentOrder = currentOrders.find((order) => order.orderId === orderId) ?? null;
+  const remoteIdentifier = resolveRemoteOrderIdentifier(currentOrder);
+
+  if (currentOrder && getAccessToken() && remoteIdentifier && /^\d+$/.test(String(remoteIdentifier))) {
+    const result = await orderReviewApi.save({
+      orderId: Number(remoteIdentifier),
+      rating: input.rating,
+      tag: input.tags.join(','),
+      content: input.content,
+      isAnonymous: input.anonymous ? 1 : 0,
+    });
+
+    unwrapApiResult(result, {
+      allowEmpty: true,
+      fallbackMessage: '提交评价失败。',
+    });
+  }
+
   const now = new Date().toISOString();
 
   const nextOrders = await updateOrderRecords((current) =>

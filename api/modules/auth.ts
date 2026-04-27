@@ -20,7 +20,7 @@ export const authApi = {
   },
 
   getUserInfo(config?: ApiRequestConfig) {
-    return http.get<ApiResult>('/getUserInfo', config);
+    return http.get<ApiResult<Record<string, unknown>>>('/getUserInfo', config);
   },
 
   health(config?: ApiRequestConfig) {

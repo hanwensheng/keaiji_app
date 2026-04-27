@@ -1,5 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { ApiError, assertApiResult, clearAuthTokens, getAccessToken, setAuthTokens, unwrapApiResult } from '@/api';
+import { authApi, userAddressApi } from '@/api/modules';
+import type { AppUserAddressBean, AppUserAddressBeanVO, LoginVO } from '@/api/modules/openapi-types';
+
 import type {
   AccountAddress,
   AccountAddressInput,
@@ -9,6 +13,8 @@ import type {
 } from './types';
 
 const ACCOUNT_PROFILE_STORAGE_KEY = 'account.profile.v1';
+type RemoteUserPayload = Partial<LoginVO> & Record<string, unknown>;
+type RemoteAddressPayload = Partial<AppUserAddressBeanVO> & Record<string, unknown>;
 
 /**
  * 生成轻量唯一 ID。
@@ -38,106 +44,211 @@ export function maskPhoneNumber(phone: string) {
 }
 
 const DEFAULT_PROFILE: AccountProfile = {
-  isLoggedIn: true,
-  nickname: '小耳朵',
-  userId: 'Y7989889',
-  phone: '13700000202',
+  isLoggedIn: false,
+  nickname: '壳爱记用户',
+  userId: '',
+  phone: '',
   notificationsEnabled: true,
   personalizedRecommendationEnabled: false,
   wechatBound: false,
-  addresses: [
-    {
-      id: 'address_default',
-      region: '广东省 深圳市 南山区',
-      addressLine: '万象云熙B座111室',
-      recipientName: '张三',
-      phone: '13112341111',
-      clipboardText: '',
-      isDefault: true,
-    },
-    {
-      id: 'address_second',
-      region: '广东省 深圳市 南山区',
-      addressLine: '万象云熙B座111室',
-      recipientName: '张三',
-      phone: '13112341111',
-      clipboardText: '',
-      isDefault: false,
-    },
-    {
-      id: 'address_third',
-      region: '广东省 深圳市 南山区',
-      addressLine: '万象云熙B座111室',
-      recipientName: '张三',
-      phone: '13112341111',
-      clipboardText: '',
-      isDefault: false,
-    },
-  ],
-  coupons: [
-    {
-      id: 'coupon_new_user',
-      amount: 30,
-      amountPrefix: '¥',
-      amountLabel: '新人券',
-      title: '新人注册礼',
-      subtitle: '无使用门槛',
-      expiryText: '23:59:59 后过期',
-    },
-    {
-      id: 'coupon_discount',
-      amount: 50,
-      amountPrefix: '¥',
-      amountLabel: '满减券',
-      title: '商品优惠券',
-      subtitle: '满299减50',
-      expiryText: '23:59:59 后过期',
-    },
-  ],
+  addresses: [],
+  coupons: [],
   inviteProgram: {
-    inviteCode: '1002928',
+    inviteCode: '',
     submittedInviteCode: '',
-    invitedCount: 5,
-    orderedCount: 3,
-    earnedAllowance: 90,
-    withdrawableAllowance: 90,
-    records: [
-      {
-        id: 'invite_record_1',
-        nickname: '小张',
-        description: '已完成下单',
-        rewardAmount: 30,
-        status: 'claimable',
-      },
-      {
-        id: 'invite_record_2',
-        nickname: '小张',
-        description: '已完成下单',
-        rewardAmount: 30,
-        status: 'claimable',
-      },
-      {
-        id: 'invite_record_3',
-        nickname: '小张',
-        description: '未下单',
-        status: 'pending-order',
-      },
-      {
-        id: 'invite_record_4',
-        nickname: '小张',
-        description: '未下单',
-        status: 'pending-order',
-      },
-      {
-        id: 'invite_record_5',
-        nickname: '小张',
-        description: '已完成下单',
-        rewardAmount: 30,
-        status: 'claimed',
-      },
-    ],
+    invitedCount: 0,
+    orderedCount: 0,
+    earnedAllowance: 0,
+    withdrawableAllowance: 0,
+    records: [],
   },
 };
+
+function readString(source: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = source[key];
+
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+  }
+
+  return '';
+}
+
+function readId(source: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = source[key];
+
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return String(value);
+    }
+  }
+
+  return '';
+}
+
+function readBoolean(source: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = source[key];
+
+    if (typeof value === 'boolean') {
+      return value;
+    }
+
+    if (typeof value === 'number') {
+      return value !== 0;
+    }
+
+    if (typeof value === 'string') {
+      if (value === '1' || value.toLowerCase() === 'true') {
+        return true;
+      }
+
+      if (value === '0' || value.toLowerCase() === 'false') {
+        return false;
+      }
+    }
+  }
+
+  return false;
+}
+
+function shouldFallbackToLocal(error: unknown) {
+  return error instanceof ApiError ? error.isNetworkError || error.isTimeout : false;
+}
+
+function toApiId(value?: string) {
+  if (!value || !/^\d+$/.test(value)) {
+    return undefined;
+  }
+
+  return Number(value);
+}
+
+function splitAddressRegion(region: string) {
+  const tokens = region
+    .replace(/[，,]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean);
+
+  return {
+    province: tokens[0] ?? '',
+    city: tokens[1] ?? '',
+    district: tokens[2] ?? '',
+  };
+}
+
+function normalizeAddressInput(input: AccountAddressInput): AccountAddressInput {
+  return {
+    ...input,
+    recipientName: input.recipientName.trim(),
+    phone: normalizePhoneNumber(input.phone),
+    region: input.region.trim(),
+    addressLine: input.addressLine.trim(),
+    clipboardText: (input.clipboardText ?? '').trim(),
+    isDefault: Boolean(input.isDefault),
+  };
+}
+
+function toAddressInput(address: AccountAddress): AccountAddressInput {
+  return {
+    recipientName: address.recipientName,
+    phone: address.phone,
+    region: address.region,
+    addressLine: address.addressLine,
+    clipboardText: address.clipboardText ?? '',
+    isDefault: address.isDefault,
+  };
+}
+
+function mapRemoteAddress(input: RemoteAddressPayload): AccountAddress {
+  const province = readString(input, ['province']);
+  const city = readString(input, ['city']);
+  const district = readString(input, ['district']);
+  const region = readString(input, ['region']) || [province, city, district].filter(Boolean).join(' ');
+
+  return mergeAccountAddress({
+    id: readId(input, ['pkId', 'id', 'addressId']),
+    region,
+    addressLine: readString(input, ['detailAddress', 'addressLine', 'address']),
+    recipientName: readString(input, ['recipient', 'recipientName', 'receiver', 'consignee', 'userName']),
+    phone: normalizePhoneNumber(readString(input, ['recipientPhone', 'phone', 'receiverPhone', 'mobile'])),
+    clipboardText: readString(input, ['clipboardText']),
+    isDefault: readBoolean(input, ['isDefault', 'defaultAddress']),
+  });
+}
+
+function extractRemoteAddressList(data: unknown) {
+  if (Array.isArray(data)) {
+    return data.filter((item): item is RemoteAddressPayload => Boolean(item) && typeof item === 'object');
+  }
+
+  if (data && typeof data === 'object') {
+    const container = data as Record<string, unknown>;
+    const listCandidate = container.records ?? container.rows ?? container.items ?? container.list ?? container.data;
+
+    if (Array.isArray(listCandidate)) {
+      return listCandidate.filter((item): item is RemoteAddressPayload => Boolean(item) && typeof item === 'object');
+    }
+  }
+
+  return [] as RemoteAddressPayload[];
+}
+
+function toRemoteAddressPayload(input: AccountAddressInput, options?: { pkId?: string }) {
+  const normalizedInput = normalizeAddressInput(input);
+  const { province, city, district } = splitAddressRegion(normalizedInput.region);
+  const payload: Record<string, unknown> = {
+    addressType: 'home',
+    province: province || undefined,
+    city: city || undefined,
+    district: district || undefined,
+    detailAddress: normalizedInput.addressLine,
+    isDefault: normalizedInput.isDefault ? 1 : 0,
+    recipient: normalizedInput.recipientName,
+    recipientName: normalizedInput.recipientName,
+    recipientPhone: normalizedInput.phone,
+    phone: normalizedInput.phone,
+  };
+  const pkId = toApiId(options?.pkId);
+
+  if (pkId !== undefined) {
+    payload.pkId = pkId;
+  } else if (options?.pkId) {
+    payload.pkId = options.pkId;
+  }
+
+  return payload as AppUserAddressBean;
+}
+
+function mapRemoteProfile(input: RemoteUserPayload, current?: Partial<AccountProfile>): Partial<AccountProfile> {
+  const nickname =
+    readString(input, ['userName', 'username', 'nickName', 'nickname']) ||
+    current?.nickname ||
+    DEFAULT_PROFILE.nickname;
+  const phone =
+    normalizePhoneNumber(readString(input, ['userPhone', 'phone', 'mobile'])) ||
+    current?.phone ||
+    DEFAULT_PROFILE.phone;
+  const userId =
+    readId(input, ['pkId', 'userId', 'id', 'uid', 'memberId']) || current?.userId || DEFAULT_PROFILE.userId;
+  const wechatOpenId = readString(input, ['wechatOpenId']);
+
+  return {
+    isLoggedIn: true,
+    nickname,
+    userId,
+    phone,
+    wechatBound: Boolean(wechatOpenId) || Boolean(current?.wechatBound),
+  };
+}
 
 /**
  * 邀请码归一化。
@@ -236,10 +347,7 @@ function mergeAccountProfile(input?: Partial<AccountProfile> | null): AccountPro
   };
 }
 
-/**
- * 读取账号原型数据。
- */
-export async function loadAccountProfile() {
+async function readStoredAccountProfile() {
   const raw = await AsyncStorage.getItem(ACCOUNT_PROFILE_STORAGE_KEY);
 
   if (!raw) {
@@ -251,6 +359,93 @@ export async function loadAccountProfile() {
     return mergeAccountProfile(parsed);
   } catch {
     return DEFAULT_PROFILE;
+  }
+}
+
+async function fetchRemoteAddresses(userId?: string) {
+  const result = await userAddressApi.findAllBySearch({
+    pageNum: 1,
+    pageSize: 200,
+    userId: toApiId(userId),
+  });
+  const payload = unwrapApiResult<unknown>(result, {
+    allowEmpty: true,
+    fallbackMessage: '获取地址列表失败。',
+  });
+  const remoteList = extractRemoteAddressList(payload);
+
+  return normalizeAddresses(remoteList.map((item) => mapRemoteAddress(item)));
+}
+
+async function withRemoteAddresses(profile: AccountProfile) {
+  try {
+    const addresses = await fetchRemoteAddresses(profile.userId);
+    return mergeAccountProfile({
+      ...profile,
+      addresses,
+    });
+  } catch {
+    // 地址同步不阻塞登录态恢复，失败时沿用本地地址。
+    return profile;
+  }
+}
+
+/**
+ * 读取账号原型数据。
+ */
+export async function loadAccountProfile() {
+  const localProfile = await readStoredAccountProfile();
+  const accessToken = getAccessToken();
+
+  if (!accessToken) {
+    const nextProfile = mergeAccountProfile({
+      ...localProfile,
+      isLoggedIn: false,
+      wechatBound: false,
+    });
+
+    if (nextProfile.isLoggedIn !== localProfile.isLoggedIn) {
+      await saveAccountProfile(nextProfile);
+    }
+
+    return nextProfile;
+  }
+
+  try {
+    const result = await authApi.getUserInfo({
+      skipAuthRefresh: true,
+    });
+    const payload = assertApiResult(result, '获取用户信息失败。').data;
+    const nextProfile = mergeAccountProfile({
+      ...localProfile,
+      ...(payload && typeof payload === 'object'
+        ? mapRemoteProfile(payload as RemoteUserPayload, localProfile)
+        : {
+            isLoggedIn: true,
+          }),
+    });
+    const syncedProfile = await withRemoteAddresses(nextProfile);
+
+    await saveAccountProfile(syncedProfile);
+    return syncedProfile;
+  } catch (error) {
+    if (error instanceof ApiError && (error.isNetworkError || error.isTimeout)) {
+      return mergeAccountProfile({
+        ...localProfile,
+        isLoggedIn: true,
+      });
+    }
+
+    await clearAuthTokens();
+
+    const nextProfile = mergeAccountProfile({
+      ...localProfile,
+      isLoggedIn: false,
+      wechatBound: false,
+    });
+
+    await saveAccountProfile(nextProfile);
+    return nextProfile;
   }
 }
 
@@ -268,33 +463,134 @@ export async function saveAccountProfile(profile: AccountProfile) {
 export async function updateAccountProfile(
   updater: Partial<AccountProfile> | ((current: AccountProfile) => AccountProfile)
 ) {
-  const current = await loadAccountProfile();
+  const current = await readStoredAccountProfile();
   const next = typeof updater === 'function' ? updater(current) : mergeAccountProfile({ ...current, ...updater });
   await saveAccountProfile(next);
   return next;
 }
 
 /**
- * 直接登录当前手机号。
+ * 请求短信验证码。
  */
-export async function loginWithPhoneNumber(phone: string) {
-  const normalized = normalizePhoneNumber(phone) || DEFAULT_PROFILE.phone;
+export async function requestSmsLoginCode(phone: string) {
+  const normalized = normalizePhoneNumber(phone);
 
-  return updateAccountProfile((current) => ({
-    ...current,
-    isLoggedIn: true,
-    phone: normalized,
-  }));
+  if (normalized.length !== 11) {
+    throw new Error('请输入正确的手机号');
+  }
+
+  const result = await authApi.sendSmsCode(
+    {
+      phone: normalized,
+    },
+    {
+      skipAuth: true,
+      skipAuthRefresh: true,
+    }
+  );
+
+  unwrapApiResult(result, {
+    allowEmpty: true,
+    fallbackMessage: '验证码发送失败。',
+  });
+
+  return normalized;
+}
+
+/**
+ * 使用短信验证码登录。
+ */
+export async function loginWithSmsCode(phone: string, smsCode: string) {
+  const normalizedPhone = normalizePhoneNumber(phone);
+  const normalizedSmsCode = smsCode.trim();
+
+  if (normalizedPhone.length !== 11) {
+    throw new Error('请输入正确的手机号');
+  }
+
+  if (!normalizedSmsCode) {
+    throw new Error('请输入验证码');
+  }
+
+  const loginResult = await authApi.loginBySms(
+    {
+      phone: normalizedPhone,
+      smsCode: normalizedSmsCode,
+    },
+    {
+      skipAuth: true,
+      skipAuthRefresh: true,
+    }
+  );
+  const loginData = unwrapApiResult<LoginVO>(loginResult, {
+    fallbackMessage: '登录失败。',
+  });
+
+  await setAuthTokens({
+    accessToken: loginData?.token ?? null,
+    refreshToken: loginData?.refreshToken ?? null,
+  });
+
+  const localProfile = await readStoredAccountProfile();
+  let nextProfile = mergeAccountProfile({
+    ...localProfile,
+    ...mapRemoteProfile(loginData ?? ({} as RemoteUserPayload), localProfile),
+  });
+
+  try {
+    const userInfoResult = await authApi.getUserInfo({
+      skipAuthRefresh: true,
+    });
+    const userInfoData = assertApiResult(userInfoResult).data;
+
+    if (userInfoData && typeof userInfoData === 'object') {
+      nextProfile = mergeAccountProfile({
+        ...nextProfile,
+        ...mapRemoteProfile(userInfoData as RemoteUserPayload, nextProfile),
+      });
+    }
+  } catch (error) {
+    if (!(error instanceof ApiError && (error.isNetworkError || error.isTimeout))) {
+      throw error;
+    }
+  }
+
+  const syncedProfile = await withRemoteAddresses(nextProfile);
+  await saveAccountProfile(syncedProfile);
+  return syncedProfile;
 }
 
 /**
  * 退出登录。
  */
 export async function logoutAccount() {
-  return updateAccountProfile((current) => ({
+  const current = await readStoredAccountProfile();
+
+  try {
+    if (getAccessToken()) {
+      const result = await authApi.logout({
+        skipAuthRefresh: true,
+      });
+
+      unwrapApiResult(result, {
+        allowEmpty: true,
+        fallbackMessage: '退出登录失败。',
+      });
+    }
+  } catch {
+    // 退出登录允许远端失败时本地照常清理。
+  }
+
+  await clearAuthTokens();
+
+  const next = mergeAccountProfile({
     ...current,
     isLoggedIn: false,
-  }));
+    wechatBound: false,
+  });
+
+  await saveAccountProfile(next);
+  return next;
 }
 
 /**
@@ -367,10 +663,7 @@ export async function setWechatBinding(bound: boolean) {
   }));
 }
 
-/**
- * 设置默认地址。
- */
-export async function setDefaultAddress(addressId: string) {
+async function setDefaultAddressLocal(addressId: string) {
   return updateAccountProfile((current) => ({
     ...current,
     addresses: normalizeAddresses(
@@ -380,6 +673,44 @@ export async function setDefaultAddress(addressId: string) {
       }))
     ),
   }));
+}
+
+/**
+ * 设置默认地址。
+ */
+export async function setDefaultAddress(addressId: string) {
+  if (!getAccessToken()) {
+    return setDefaultAddressLocal(addressId);
+  }
+
+  try {
+    const current = await readStoredAccountProfile();
+    const remoteAddresses = await fetchRemoteAddresses(current.userId);
+
+    if (!remoteAddresses.length || !remoteAddresses.some((address) => address.id === addressId)) {
+      return setDefaultAddressLocal(addressId);
+    }
+
+    const nextAddresses = normalizeAddresses(
+      remoteAddresses.map((address) => ({
+        ...address,
+        isDefault: address.id === addressId,
+      }))
+    );
+
+    for (const address of nextAddresses) {
+      const payload = toRemoteAddressPayload(toAddressInput(address), { pkId: address.id });
+      await userAddressApi.update(payload);
+    }
+
+    return loadAccountProfile();
+  } catch (error) {
+    if (shouldFallbackToLocal(error)) {
+      return setDefaultAddressLocal(addressId);
+    }
+
+    throw error;
+  }
 }
 
 /**
@@ -405,20 +736,63 @@ export async function appendMockAddress() {
   });
 }
 
+async function addAccountAddressLocal(input: AccountAddressInput) {
+  const normalizedInput = normalizeAddressInput(input);
+
+  return updateAccountProfile((current) => {
+    const nextAddress = mergeAccountAddress({
+      ...normalizedInput,
+      id: createAccountId('address'),
+    });
+
+    const nextAddresses = normalizedInput.isDefault
+      ? current.addresses.map((address) => ({ ...address, isDefault: false })).concat(nextAddress)
+      : current.addresses.concat(nextAddress);
+
+    return {
+      ...current,
+      addresses: normalizeAddresses(nextAddresses),
+    };
+  });
+}
+
 /**
  * 新增收货地址。
  */
 export async function addAccountAddress(input: AccountAddressInput) {
-  return updateAccountProfile((current) => {
-    const nextAddress = mergeAccountAddress({
-      ...input,
-      id: createAccountId('address'),
-      phone: normalizePhoneNumber(input.phone),
-    });
+  if (!getAccessToken()) {
+    return addAccountAddressLocal(input);
+  }
 
-    const nextAddresses = input.isDefault
-      ? current.addresses.map((address) => ({ ...address, isDefault: false })).concat(nextAddress)
-      : current.addresses.concat(nextAddress);
+  try {
+    const payload = toRemoteAddressPayload(input);
+    await userAddressApi.save(payload);
+    return loadAccountProfile();
+  } catch (error) {
+    if (shouldFallbackToLocal(error)) {
+      return addAccountAddressLocal(input);
+    }
+
+    throw error;
+  }
+}
+
+async function updateAccountAddressLocal(addressId: string, input: AccountAddressInput) {
+  const normalizedInput = normalizeAddressInput(input);
+
+  return updateAccountProfile((current) => {
+    const nextAddresses = current.addresses.map((address) =>
+      address.id === addressId
+        ? mergeAccountAddress({
+            ...address,
+            ...normalizedInput,
+            id: address.id,
+          })
+        : {
+            ...address,
+            isDefault: normalizedInput.isDefault ? false : address.isDefault,
+          }
+    );
 
     return {
       ...current,
@@ -431,20 +805,26 @@ export async function addAccountAddress(input: AccountAddressInput) {
  * 更新收货地址。
  */
 export async function updateAccountAddress(addressId: string, input: AccountAddressInput) {
+  if (!getAccessToken()) {
+    return updateAccountAddressLocal(addressId, input);
+  }
+
+  try {
+    const payload = toRemoteAddressPayload(input, { pkId: addressId });
+    await userAddressApi.update(payload);
+    return loadAccountProfile();
+  } catch (error) {
+    if (shouldFallbackToLocal(error)) {
+      return updateAccountAddressLocal(addressId, input);
+    }
+
+    throw error;
+  }
+}
+
+async function deleteAccountAddressLocal(addressId: string) {
   return updateAccountProfile((current) => {
-    const nextAddresses = current.addresses.map((address) =>
-      address.id === addressId
-        ? mergeAccountAddress({
-            ...address,
-            ...input,
-            id: address.id,
-            phone: normalizePhoneNumber(input.phone),
-          })
-        : {
-            ...address,
-            isDefault: input.isDefault ? false : address.isDefault,
-          }
-    );
+    const nextAddresses = current.addresses.filter((address) => address.id !== addressId);
 
     return {
       ...current,
@@ -457,23 +837,37 @@ export async function updateAccountAddress(addressId: string, input: AccountAddr
  * 删除收货地址。
  */
 export async function deleteAccountAddress(addressId: string) {
-  return updateAccountProfile((current) => {
-    const nextAddresses = current.addresses.filter((address) => address.id !== addressId);
+  if (!getAccessToken()) {
+    return deleteAccountAddressLocal(addressId);
+  }
 
-    return {
-      ...current,
-      addresses: normalizeAddresses(nextAddresses),
-    };
-  });
+  try {
+    const pkId = toApiId(addressId);
+
+    if (pkId === undefined) {
+      return deleteAccountAddressLocal(addressId);
+    }
+
+    await userAddressApi.deleteById(pkId);
+    return loadAccountProfile();
+  } catch (error) {
+    if (shouldFallbackToLocal(error)) {
+      return deleteAccountAddressLocal(addressId);
+    }
+
+    throw error;
+  }
 }
 
 /**
  * 账号注销后清理登录状态和敏感绑定。
  */
 export async function deleteAccountPermanently() {
-  return updateAccountProfile((current) => ({
+  const nextProfile = await updateAccountProfile((current) => ({
     ...current,
     isLoggedIn: false,
     wechatBound: false,
   }));
+  await clearAuthTokens();
+  return nextProfile;
 }

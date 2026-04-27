@@ -59,6 +59,21 @@
     },
     {
       "name": "订单评价"
+    },
+    {
+      "name": "我的设计"
+    },
+    {
+      "name": "用户反馈"
+    },
+    {
+      "name": "热门作品"
+    },
+    {
+      "name": "热门作品标签"
+    },
+    {
+      "name": "基础设置(客服电话、微信、关于我们、常见问题)"
     }
   ],
   "paths": {
@@ -1465,7 +1480,7 @@
         "summary": "保存",
         "deprecated": false,
         "description": "保存",
-        "operationId": "saveUsingPOST_2",
+        "operationId": "saveUsingPOST_3",
         "tags": [
           "用户手机登记"
         ],
@@ -1528,7 +1543,7 @@
         "summary": "保存",
         "deprecated": false,
         "description": "保存",
-        "operationId": "saveUsingPOST_3",
+        "operationId": "saveUsingPOST_4",
         "tags": [
           "用户退款申请"
         ],
@@ -1591,7 +1606,7 @@
         "summary": "根据条件查询",
         "deprecated": false,
         "description": "根据条件查询",
-        "operationId": "findAllBySearchUsingPOST_2",
+        "operationId": "findAllBySearchUsingPOST_3",
         "tags": [
           "品牌"
         ],
@@ -1654,7 +1669,7 @@
         "summary": "根据条件查询",
         "deprecated": false,
         "description": "根据条件查询",
-        "operationId": "findAllBySearchUsingPOST_3",
+        "operationId": "findAllBySearchUsingPOST_4",
         "tags": [
           "品牌型号"
         ],
@@ -1717,7 +1732,7 @@
         "summary": "根据条件查询",
         "deprecated": false,
         "description": "根据条件查询",
-        "operationId": "findAllBySearchUsingPOST_4",
+        "operationId": "findAllBySearchUsingPOST_5",
         "tags": [
           "手机壳材质"
         ],
@@ -1780,7 +1795,7 @@
         "summary": "根据id查询",
         "deprecated": false,
         "description": "根据id查询",
-        "operationId": "findByIdUsingGET_1",
+        "operationId": "findByIdUsingGET_2",
         "tags": [
           "手机壳材质"
         ],
@@ -1840,7 +1855,7 @@
         "summary": "根据条件分页查询",
         "deprecated": false,
         "description": "根据条件分页查询",
-        "operationId": "findPageBySearchUsingPOST_1",
+        "operationId": "findPageBySearchUsingPOST_2",
         "tags": [
           "编辑器_图片"
         ],
@@ -1903,7 +1918,7 @@
         "summary": "根据条件查询",
         "deprecated": false,
         "description": "根据条件查询",
-        "operationId": "findAllBySearchUsingPOST_5",
+        "operationId": "findAllBySearchUsingPOST_6",
         "tags": [
           "编辑器_图片分类"
         ],
@@ -1966,7 +1981,7 @@
         "summary": "根据条件分页查询",
         "deprecated": false,
         "description": "根据条件分页查询",
-        "operationId": "findPageBySearchUsingPOST_2",
+        "operationId": "findPageBySearchUsingPOST_3",
         "tags": [
           "编辑器_图片分类"
         ],
@@ -2029,7 +2044,7 @@
         "summary": "根据条件查询",
         "deprecated": false,
         "description": "根据条件查询",
-        "operationId": "findAllBySearchUsingPOST_6",
+        "operationId": "findAllBySearchUsingPOST_8",
         "tags": [
           "设计工艺"
         ],
@@ -2092,7 +2107,7 @@
         "summary": "根据id查询",
         "deprecated": false,
         "description": "根据id查询",
-        "operationId": "findByIdUsingGET_2",
+        "operationId": "findByIdUsingGET_5",
         "tags": [
           "设计工艺"
         ],
@@ -2152,7 +2167,7 @@
         "summary": "根据条件分页查询",
         "deprecated": false,
         "description": "根据条件分页查询",
-        "operationId": "findPageBySearchUsingPOST_3",
+        "operationId": "findPageBySearchUsingPOST_6",
         "tags": [
           "设计工艺"
         ],
@@ -2215,7 +2230,7 @@
         "summary": "根据条件分页查询",
         "deprecated": false,
         "description": "根据条件分页查询",
-        "operationId": "findPageBySearchUsingPOST_4",
+        "operationId": "findPageBySearchUsingPOST_7",
         "tags": [
           "编辑器_贴纸"
         ],
@@ -2278,7 +2293,7 @@
         "summary": "根据条件查询",
         "deprecated": false,
         "description": "根据条件查询",
-        "operationId": "findAllBySearchUsingPOST_7",
+        "operationId": "findAllBySearchUsingPOST_9",
         "tags": [
           "编辑器_贴纸分类"
         ],
@@ -2341,7 +2356,7 @@
         "summary": "根据条件分页查询",
         "deprecated": false,
         "description": "根据条件分页查询",
-        "operationId": "findPageBySearchUsingPOST_5",
+        "operationId": "findPageBySearchUsingPOST_8",
         "tags": [
           "编辑器_贴纸分类"
         ],
@@ -2404,7 +2419,7 @@
         "summary": "根据条件分页查询",
         "deprecated": false,
         "description": "根据条件分页查询",
-        "operationId": "findPageBySearchUsingPOST_6",
+        "operationId": "findPageBySearchUsingPOST_9",
         "tags": [
           "优惠卷"
         ],
@@ -2531,7 +2546,7 @@
         "summary": "根据id查询",
         "deprecated": false,
         "description": "根据id查询",
-        "operationId": "findByIdUsingGET_3",
+        "operationId": "findByIdUsingGET_6",
         "tags": [
           "订单"
         ],
@@ -2591,7 +2606,7 @@
         "summary": "根据条件分页查询",
         "deprecated": false,
         "description": "根据条件分页查询",
-        "operationId": "findPageBySearchUsingPOST_7",
+        "operationId": "findPageBySearchUsingPOST_10",
         "tags": [
           "订单"
         ],
@@ -2825,7 +2840,7 @@
         "summary": "保存",
         "deprecated": false,
         "description": "保存",
-        "operationId": "saveUsingPOST_4",
+        "operationId": "saveUsingPOST_6",
         "tags": [
           "订单"
         ],
@@ -2888,7 +2903,7 @@
         "summary": "根据id查询",
         "deprecated": false,
         "description": "根据id查询",
-        "operationId": "findByIdUsingGET_4",
+        "operationId": "findByIdUsingGET_7",
         "tags": [
           "订单评价"
         ],
@@ -2948,7 +2963,7 @@
         "summary": "根据条件分页查询",
         "deprecated": false,
         "description": "根据条件分页查询",
-        "operationId": "findPageBySearchUsingPOST_8",
+        "operationId": "findPageBySearchUsingPOST_11",
         "tags": [
           "订单评价"
         ],
@@ -3011,7 +3026,7 @@
         "summary": "保存",
         "deprecated": false,
         "description": "保存",
-        "operationId": "saveUsingPOST_5",
+        "operationId": "saveUsingPOST_7",
         "tags": [
           "订单评价"
         ],
@@ -3051,6 +3066,931 @@
           },
           "201": {
             "description": "Created",
+            "headers": {}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {}
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {}
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/appUserDesign/deleteById/{pkId}": {
+      "post": {
+        "summary": "根据id删除",
+        "deprecated": false,
+        "description": "根据id删除",
+        "operationId": "deleteByIdUsingPOST_2",
+        "tags": [
+          "我的设计"
+        ],
+        "parameters": [
+          {
+            "name": "pkId",
+            "in": "path",
+            "description": "pkId",
+            "required": true,
+            "example": 0,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "201": {
+            "description": "Created",
+            "headers": {}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {}
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {}
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/appUserDesign/findAllBySearch": {
+      "post": {
+        "summary": "根据条件查询",
+        "deprecated": false,
+        "description": "根据条件查询",
+        "operationId": "findAllBySearchUsingPOST_2",
+        "tags": [
+          "我的设计"
+        ],
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppUserDesignBeanAO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result%C2%ABList%C2%ABAppUserDesignBeanVO%C2%BB%C2%BB"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "201": {
+            "description": "Created",
+            "headers": {}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {}
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {}
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/appUserDesign/findById/{pkId}": {
+      "get": {
+        "summary": "根据id查询",
+        "deprecated": false,
+        "description": "根据id查询",
+        "operationId": "findByIdUsingGET_1",
+        "tags": [
+          "我的设计"
+        ],
+        "parameters": [
+          {
+            "name": "pkId",
+            "in": "path",
+            "description": "pkId",
+            "required": true,
+            "example": 0,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result%C2%ABAppUserDesignBean%C2%BB"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {}
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {}
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/appUserDesign/findPageBySearch": {
+      "post": {
+        "summary": "根据条件分页查询",
+        "deprecated": false,
+        "description": "根据条件分页查询",
+        "operationId": "findPageBySearchUsingPOST_1",
+        "tags": [
+          "我的设计"
+        ],
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppUserDesignBeanAO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result%C2%ABList%C2%ABAppUserDesignBeanVO%C2%BB%C2%BB"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "201": {
+            "description": "Created",
+            "headers": {}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {}
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {}
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/appUserFeedback/save": {
+      "post": {
+        "summary": "保存",
+        "deprecated": false,
+        "description": "保存",
+        "operationId": "saveUsingPOST_2",
+        "tags": [
+          "用户反馈"
+        ],
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppUserFeedbackBean"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "201": {
+            "description": "Created",
+            "headers": {}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {}
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {}
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/bizPopularDesign/findById/{pkId}": {
+      "get": {
+        "summary": "根据id查询",
+        "deprecated": false,
+        "description": "根据id查询",
+        "operationId": "findByIdUsingGET_3",
+        "tags": [
+          "热门作品"
+        ],
+        "parameters": [
+          {
+            "name": "pkId",
+            "in": "path",
+            "description": "pkId",
+            "required": true,
+            "example": 0,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result%C2%ABBizPopularDesignBean%C2%BB"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {}
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {}
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/bizPopularDesign/findPageBySearch": {
+      "post": {
+        "summary": "根据条件分页查询",
+        "deprecated": false,
+        "description": "根据条件分页查询",
+        "operationId": "findPageBySearchUsingPOST_4",
+        "tags": [
+          "热门作品"
+        ],
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BizPopularDesignBeanAO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result%C2%ABList%C2%ABBizPopularDesignBeanVO%C2%BB%C2%BB"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "201": {
+            "description": "Created",
+            "headers": {}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {}
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {}
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/bizPopularDesignTag/deleteById/{pkId}": {
+      "post": {
+        "summary": "根据id删除",
+        "deprecated": false,
+        "description": "根据id删除",
+        "operationId": "deleteByIdUsingPOST_3",
+        "tags": [
+          "热门作品标签"
+        ],
+        "parameters": [
+          {
+            "name": "pkId",
+            "in": "path",
+            "description": "pkId",
+            "required": true,
+            "example": 0,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "201": {
+            "description": "Created",
+            "headers": {}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {}
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {}
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/bizPopularDesignTag/deleteByIds": {
+      "post": {
+        "summary": "根据ids批量删除",
+        "deprecated": false,
+        "description": "根据ids批量删除",
+        "operationId": "deleteByIdsUsingPOST",
+        "tags": [
+          "热门作品标签"
+        ],
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "201": {
+            "description": "Created",
+            "headers": {}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {}
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {}
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/bizPopularDesignTag/findAllBySearch": {
+      "post": {
+        "summary": "根据条件查询",
+        "deprecated": false,
+        "description": "根据条件查询",
+        "operationId": "findAllBySearchUsingPOST_7",
+        "tags": [
+          "热门作品标签"
+        ],
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BizPopularDesignTagBeanAO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result%C2%ABList%C2%ABBizPopularDesignTagBeanVO%C2%BB%C2%BB"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "201": {
+            "description": "Created",
+            "headers": {}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {}
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {}
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/bizPopularDesignTag/findById/{pkId}": {
+      "get": {
+        "summary": "根据id查询",
+        "deprecated": false,
+        "description": "根据id查询",
+        "operationId": "findByIdUsingGET_4",
+        "tags": [
+          "热门作品标签"
+        ],
+        "parameters": [
+          {
+            "name": "pkId",
+            "in": "path",
+            "description": "pkId",
+            "required": true,
+            "example": 0,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result%C2%ABBizPopularDesignTagBean%C2%BB"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {}
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {}
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/bizPopularDesignTag/findPageBySearch": {
+      "post": {
+        "summary": "根据条件分页查询",
+        "deprecated": false,
+        "description": "根据条件分页查询",
+        "operationId": "findPageBySearchUsingPOST_5",
+        "tags": [
+          "热门作品标签"
+        ],
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BizPopularDesignTagBeanAO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result%C2%ABList%C2%ABBizPopularDesignTagBeanVO%C2%BB%C2%BB"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "201": {
+            "description": "Created",
+            "headers": {}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {}
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {}
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/bizPopularDesignTag/save": {
+      "post": {
+        "summary": "保存",
+        "deprecated": false,
+        "description": "保存",
+        "operationId": "saveUsingPOST_5",
+        "tags": [
+          "热门作品标签"
+        ],
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BizPopularDesignTagBean"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "201": {
+            "description": "Created",
+            "headers": {}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {}
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {}
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/bizPopularDesignTag/update": {
+      "post": {
+        "summary": "修改",
+        "deprecated": false,
+        "description": "修改",
+        "operationId": "updateUsingPOST_2",
+        "tags": [
+          "热门作品标签"
+        ],
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BizPopularDesignTagBean"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "201": {
+            "description": "Created",
+            "headers": {}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {}
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {}
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/setGeneralSetting/find": {
+      "get": {
+        "summary": "查询",
+        "deprecated": false,
+        "description": "查询",
+        "operationId": "findUsingGET",
+        "tags": [
+          "基础设置(客服电话、微信、关于我们、常见问题)"
+        ],
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result%C2%ABSetGeneralSettingBean%C2%BB"
+                }
+              }
+            },
             "headers": {}
           },
           "401": {
@@ -3276,6 +4216,92 @@
         },
         "title": "AppUserMinBean"
       },
+      "AppUserDesignBean": {
+        "type": "object",
+        "properties": {
+          "brandId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "品牌id",
+            "example": "品牌id"
+          },
+          "brandName": {
+            "type": "string",
+            "description": "品牌名称",
+            "example": "品牌名称"
+          },
+          "modelId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "型号id",
+            "example": "型号id"
+          },
+          "modelName": {
+            "type": "string",
+            "description": "型号名称",
+            "example": "型号名称"
+          },
+          "phoneCaseId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "材质id",
+            "example": "材质id"
+          },
+          "phoneCaseName": {
+            "type": "string",
+            "description": "材质名称",
+            "example": "材质名称"
+          },
+          "printEffectId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "工艺id",
+            "example": "工艺id"
+          },
+          "printEffectName": {
+            "type": "string",
+            "description": "工艺名称",
+            "example": "工艺名称"
+          },
+          "printImg1": {
+            "type": "string",
+            "description": "打印用图",
+            "example": "打印用图"
+          },
+          "printImg2": {
+            "type": "string",
+            "description": "打印用图",
+            "example": "打印用图"
+          },
+          "showImg": {
+            "type": "string",
+            "description": "显示用图",
+            "example": "显示用图"
+          },
+          "userEmail": {
+            "type": "string",
+            "description": "用户email",
+            "example": "用户email"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "用户id",
+            "example": "用户id"
+          },
+          "userImg": {
+            "type": "string",
+            "description": "用户头像",
+            "example": "用户头像"
+          },
+          "userName": {
+            "type": "string",
+            "description": "用户昵称",
+            "example": "用户昵称"
+          }
+        },
+        "title": "AppUserDesignBean"
+      },
       "AppUserPhoneModelBean": {
         "type": "object",
         "properties": {
@@ -3291,6 +4317,26 @@
           }
         },
         "title": "AppUserPhoneModelBean"
+      },
+      "AppUserDesignBeanAO": {
+        "type": "object",
+        "properties": {
+          "pageNum": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "用户id",
+            "example": "用户id"
+          }
+        },
+        "title": "AppUserDesignBeanAO"
       },
       "AppUserRefundApplyBean": {
         "type": "object",
@@ -3318,6 +4364,92 @@
           }
         },
         "title": "AppUserRefundApplyBean"
+      },
+      "AppUserDesignBeanVO": {
+        "type": "object",
+        "properties": {
+          "brandId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "品牌id",
+            "example": "品牌id"
+          },
+          "brandName": {
+            "type": "string",
+            "description": "品牌名称",
+            "example": "品牌名称"
+          },
+          "modelId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "型号id",
+            "example": "型号id"
+          },
+          "modelName": {
+            "type": "string",
+            "description": "型号名称",
+            "example": "型号名称"
+          },
+          "phoneCaseId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "材质id",
+            "example": "材质id"
+          },
+          "phoneCaseName": {
+            "type": "string",
+            "description": "材质名称",
+            "example": "材质名称"
+          },
+          "printEffectId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "工艺id",
+            "example": "工艺id"
+          },
+          "printEffectName": {
+            "type": "string",
+            "description": "工艺名称",
+            "example": "工艺名称"
+          },
+          "printImg1": {
+            "type": "string",
+            "description": "打印用图",
+            "example": "打印用图"
+          },
+          "printImg2": {
+            "type": "string",
+            "description": "打印用图",
+            "example": "打印用图"
+          },
+          "showImg": {
+            "type": "string",
+            "description": "显示用图",
+            "example": "显示用图"
+          },
+          "userEmail": {
+            "type": "string",
+            "description": "用户email",
+            "example": "用户email"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "用户id",
+            "example": "用户id"
+          },
+          "userImg": {
+            "type": "string",
+            "description": "用户头像",
+            "example": "用户头像"
+          },
+          "userName": {
+            "type": "string",
+            "description": "用户昵称",
+            "example": "用户昵称"
+          }
+        },
+        "title": "AppUserDesignBeanVO"
       },
       "AppVersionVO": {
         "type": "object",
@@ -3354,6 +4486,22 @@
           }
         },
         "title": "AppVersionVO"
+      },
+      "AppUserFeedbackBean": {
+        "type": "object",
+        "properties": {
+          "contact": {
+            "type": "string",
+            "description": "联系方式",
+            "example": "联系方式"
+          },
+          "feedback": {
+            "type": "string",
+            "description": "反馈内容",
+            "example": "反馈内容"
+          }
+        },
+        "title": "AppUserFeedbackBean"
       },
       "BizBrandBeanAO": {
         "type": "object",
@@ -3818,6 +4966,92 @@
         },
         "title": "BizStickerBeanVO"
       },
+      "BizPopularDesignBean": {
+        "type": "object",
+        "properties": {
+          "brandId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "品牌id",
+            "example": "品牌id"
+          },
+          "brandName": {
+            "type": "string",
+            "description": "品牌名称",
+            "example": "品牌名称"
+          },
+          "isShow": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否显示",
+            "example": "是否显示"
+          },
+          "modelId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "型号id",
+            "example": "型号id"
+          },
+          "modelName": {
+            "type": "string",
+            "description": "型号名称",
+            "example": "型号名称"
+          },
+          "phoneCaseId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "材质id",
+            "example": "材质id"
+          },
+          "phoneCaseLink3d": {
+            "type": "string",
+            "description": "模型链接",
+            "example": "模型链接"
+          },
+          "phoneCaseName": {
+            "type": "string",
+            "description": "材质名称",
+            "example": "材质名称"
+          },
+          "printEffectId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "工艺id",
+            "example": "工艺id"
+          },
+          "printEffectName": {
+            "type": "string",
+            "description": "工艺名称",
+            "example": "工艺名称"
+          },
+          "printImg1": {
+            "type": "string",
+            "description": "打印用图",
+            "example": "打印用图"
+          },
+          "printImg2": {
+            "type": "string",
+            "description": "打印用图",
+            "example": "打印用图"
+          },
+          "showImg": {
+            "type": "string",
+            "description": "显示用图",
+            "example": "显示用图"
+          },
+          "tagId": {
+            "type": "string",
+            "description": "作品标签id",
+            "example": "作品标签id"
+          },
+          "tagName": {
+            "type": "string",
+            "description": "作品标签",
+            "example": "作品标签"
+          }
+        },
+        "title": "BizPopularDesignBean"
+      },
       "BizStickerTypeBeanAO": {
         "type": "object",
         "properties": {
@@ -3831,6 +5065,31 @@
           }
         },
         "title": "BizStickerTypeBeanAO"
+      },
+      "BizPopularDesignBeanAO": {
+        "type": "object",
+        "properties": {
+          "isShow": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否显示",
+            "example": "是否显示"
+          },
+          "pageNum": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tagId": {
+            "type": "string",
+            "description": "作品标签id",
+            "example": "作品标签id"
+          }
+        },
+        "title": "BizPopularDesignBeanAO"
       },
       "BizStickerTypeBeanVO": {
         "type": "object",
@@ -3853,6 +5112,92 @@
           }
         },
         "title": "BizStickerTypeBeanVO"
+      },
+      "BizPopularDesignBeanVO": {
+        "type": "object",
+        "properties": {
+          "brandId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "品牌id",
+            "example": "品牌id"
+          },
+          "brandName": {
+            "type": "string",
+            "description": "品牌名称",
+            "example": "品牌名称"
+          },
+          "isShow": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否显示",
+            "example": "是否显示"
+          },
+          "modelId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "型号id",
+            "example": "型号id"
+          },
+          "modelName": {
+            "type": "string",
+            "description": "型号名称",
+            "example": "型号名称"
+          },
+          "phoneCaseId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "材质id",
+            "example": "材质id"
+          },
+          "phoneCaseLink3d": {
+            "type": "string",
+            "description": "模型链接",
+            "example": "模型链接"
+          },
+          "phoneCaseName": {
+            "type": "string",
+            "description": "材质名称",
+            "example": "材质名称"
+          },
+          "printEffectId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "工艺id",
+            "example": "工艺id"
+          },
+          "printEffectName": {
+            "type": "string",
+            "description": "工艺名称",
+            "example": "工艺名称"
+          },
+          "printImg1": {
+            "type": "string",
+            "description": "打印用图",
+            "example": "打印用图"
+          },
+          "printImg2": {
+            "type": "string",
+            "description": "打印用图",
+            "example": "打印用图"
+          },
+          "showImg": {
+            "type": "string",
+            "description": "显示用图",
+            "example": "显示用图"
+          },
+          "tagId": {
+            "type": "string",
+            "description": "作品标签id",
+            "example": "作品标签id"
+          },
+          "tagName": {
+            "type": "string",
+            "description": "作品标签",
+            "example": "作品标签"
+          }
+        },
+        "title": "BizPopularDesignBeanVO"
       },
       "LoginAO": {
         "type": "object",
@@ -3894,6 +5239,23 @@
           }
         },
         "title": "LoginAO"
+      },
+      "BizPopularDesignTagBean": {
+        "type": "object",
+        "properties": {
+          "isShow": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否显示",
+            "example": "是否显示"
+          },
+          "tagName": {
+            "type": "string",
+            "description": "作品标签名称",
+            "example": "作品标签名称"
+          }
+        },
+        "title": "BizPopularDesignTagBean"
       },
       "LoginVO": {
         "type": "object",
@@ -3976,6 +5338,48 @@
           }
         },
         "title": "LoginVO"
+      },
+      "BizPopularDesignTagBeanAO": {
+        "type": "object",
+        "properties": {
+          "isShow": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否显示",
+            "example": "是否显示"
+          },
+          "pageNum": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tagName": {
+            "type": "string",
+            "description": "作品标签名称",
+            "example": "作品标签名称"
+          }
+        },
+        "title": "BizPopularDesignTagBeanAO"
+      },
+      "BizPopularDesignTagBeanVO": {
+        "type": "object",
+        "properties": {
+          "isShow": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否显示",
+            "example": "是否显示"
+          },
+          "tagName": {
+            "type": "string",
+            "description": "作品标签名称",
+            "example": "作品标签名称"
+          }
+        },
+        "title": "BizPopularDesignTagBeanVO"
       },
       "OrdCouponBeanAO": {
         "type": "object",
@@ -4769,6 +6173,24 @@
         },
         "title": "Result«List«BizPrintEffectBeanVO»»"
       },
+      "Result«AppUserDesignBean»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AppUserDesignBean"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«AppUserDesignBean»"
+      },
       "Result«List«BizStickerBeanVO»»": {
         "type": "object",
         "properties": {
@@ -4832,6 +6254,24 @@
         },
         "title": "Result«List«OrdCouponBeanVO»»"
       },
+      "Result«BizPopularDesignBean»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/BizPopularDesignBean"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«BizPopularDesignBean»"
+      },
       "Result«List«OrdOrderBeanVO»»": {
         "type": "object",
         "properties": {
@@ -4852,6 +6292,24 @@
           }
         },
         "title": "Result«List«OrdOrderBeanVO»»"
+      },
+      "Result«BizPopularDesignTagBean»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/BizPopularDesignTagBean"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«BizPopularDesignTagBean»"
       },
       "Result«List«OrdOrderReviewBeanVO»»": {
         "type": "object",
@@ -4928,6 +6386,27 @@
         },
         "title": "Result«OrdOrderReviewBean»"
       },
+      "Result«List«AppUserDesignBeanVO»»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppUserDesignBeanVO"
+            }
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«List«AppUserDesignBeanVO»»"
+      },
       "Result«Void»": {
         "type": "object",
         "properties": {
@@ -4962,6 +6441,97 @@
           }
         },
         "title": "UploadAO"
+      },
+      "Result«List«BizPopularDesignBeanVO»»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BizPopularDesignBeanVO"
+            }
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«List«BizPopularDesignBeanVO»»"
+      },
+      "Result«List«BizPopularDesignTagBeanVO»»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BizPopularDesignTagBeanVO"
+            }
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«List«BizPopularDesignTagBeanVO»»"
+      },
+      "Result«SetGeneralSettingBean»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SetGeneralSettingBean"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«SetGeneralSettingBean»"
+      },
+      "SetGeneralSettingBean": {
+        "type": "object",
+        "properties": {
+          "aboutUs": {
+            "type": "string",
+            "description": "关于我们",
+            "example": "关于我们"
+          },
+          "askedQuestions": {
+            "type": "string",
+            "description": "常见问题",
+            "example": "常见问题"
+          },
+          "servicePhone": {
+            "type": "string",
+            "description": "客服电话",
+            "example": "客服电话"
+          },
+          "serviceTerms": {
+            "type": "string",
+            "description": "服务条款",
+            "example": "服务条款"
+          },
+          "serviceWechat": {
+            "type": "string",
+            "description": "客服微信",
+            "example": "客服微信"
+          }
+        },
+        "title": "SetGeneralSettingBean"
       }
     },
     "responses": {},

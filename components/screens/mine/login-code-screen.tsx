@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { MinePageShell } from '@/components/mine';
-import { loginWithPhoneNumber, normalizePhoneNumber } from '@/features/account';
+import { normalizePhoneNumber, useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 const KEYPAD_ROWS = [
@@ -36,13 +36,17 @@ export function LoginCodeScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ phone?: string | string[] }>();
   const { scaleSize } = useDesignScale();
+  const { loading, loginBySmsCode } = useAccountProfile();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const rawPhone = Array.isArray(params.phone) ? params.phone[0] : params.phone;
   const phone = normalizePhoneNumber(rawPhone ?? '13700000202');
-  const expectedCode = phone.slice(-4) || '0202';
 
   const handleKeyPress = (key: string) => {
+    if (loading) {
+      return;
+    }
+
     if (key === 'placeholder-left') {
       return;
     }
@@ -65,15 +69,14 @@ export function LoginCodeScreen() {
       return;
     }
 
-    if (nextCode === expectedCode || nextCode === '1234') {
-      void loginWithPhoneNumber(phone).then(() => {
+    void loginBySmsCode(phone, nextCode)
+      .then(() => {
         router.replace('/mine');
+      })
+      .catch((nextError) => {
+        setError(nextError instanceof Error ? nextError.message : '验证码错误，请重新输入');
+        setCode('');
       });
-      return;
-    }
-
-    setError('验证码错误，请重新输入');
-    setCode('');
   };
 
   return (
@@ -134,12 +137,12 @@ export function LoginCodeScreen() {
           style={{
             minHeight: scaleSize(22),
             marginTop: scaleSize(18),
-            color: error ? '#E5484D' : 'transparent',
+            color: error ? '#E5484D' : loading ? '#8E8E93' : 'transparent',
             fontSize: scaleSize(13),
             lineHeight: scaleSize(18),
             textAlign: 'center',
           }}>
-          {error || ' '}
+          {error || (loading ? '验证中...' : ' ')}
         </Text>
 
         <View

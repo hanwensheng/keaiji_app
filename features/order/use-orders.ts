@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 
-import type { CreateOrderInput, OrderRecord, SubmitOrderReviewInput } from './types';
+import type { CreateOrderInput, OrderAddressSnapshot, OrderRecord, SubmitOrderReviewInput } from './types';
 import {
   cancelPendingPaymentOrder,
   confirmOrderReceived,
@@ -13,8 +13,6 @@ import {
   submitOrderReview,
   updateOrderAddress,
 } from './repository';
-import type { OrderAddressSnapshot } from './types';
-
 export function useOrders() {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(true);

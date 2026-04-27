@@ -45,6 +45,7 @@ export type OrderReview = {
 };
 
 export type OrderRecord = {
+  remoteId?: string;
   orderId: string;
   orderNo: string;
   status: OrderStatus;

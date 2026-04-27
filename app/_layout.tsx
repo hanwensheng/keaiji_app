@@ -1,8 +1,10 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { initializeAuthSession } from '@/api';
 import { useAppResetSignal } from '@/features/app-cache';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -17,6 +19,25 @@ export const unstable_settings = {
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const appResetVersion = useAppResetSignal();
+  const [isAuthSessionReady, setIsAuthSessionReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    void initializeAuthSession().finally(() => {
+      if (active) {
+        setIsAuthSessionReady(true);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!isAuthSessionReady) {
+    return <GestureHandlerRootView style={{ flex: 1 }} />;
+  }
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

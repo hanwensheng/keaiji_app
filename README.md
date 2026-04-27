@@ -83,6 +83,8 @@ design/                  Figma / PR 参考资产
 - [首页首启、缓存重置与订单交互修正留痕](docs/plans/2026-04-19-launch-cache-and-order-polish.md)
 - [Mine 邀请好友实施留痕](docs/plans/2026-04-21-mine-invite-friends-implementation.md)
 - [接口接入分析](docs/plans/2026-04-23-api-integration-analysis.md)
+- [接口联调实施留痕（2026-04-27）](docs/plans/2026-04-27-api-integration-implementation.md)
+- [后端接口契约确认与补充清单（一期）](docs/plans/2026-04-27-backend-api-contract-gap-list.md)
 
 ## 环境变量
 

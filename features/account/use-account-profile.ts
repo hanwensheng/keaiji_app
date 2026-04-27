@@ -10,8 +10,9 @@ import {
   deleteAccountAddress,
   deleteAccountPermanently,
   loadAccountProfile,
-  loginWithPhoneNumber,
+  loginWithSmsCode,
   logoutAccount,
+  requestSmsLoginCode,
   setDefaultAddress,
   setWechatBinding,
   submitFriendInviteCode,
@@ -75,11 +76,25 @@ export function useAccountProfile() {
     []
   );
 
+  const runWithLoading = useCallback(
+    async <T,>(runner: () => Promise<T>) => {
+      setLoading(true);
+
+      try {
+        return await runner();
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
+
   return {
     profile,
     loading,
     refresh,
-    login: (phone: string) => mutate(() => loginWithPhoneNumber(phone)),
+    requestSmsCode: (phone: string) => runWithLoading(() => requestSmsLoginCode(phone)),
+    loginBySmsCode: (phone: string, smsCode: string) => mutate(() => loginWithSmsCode(phone, smsCode)),
     logout: () => mutate(() => logoutAccount()),
     changePhoneNumber: (phone: string) => mutate(() => changeAccountPhoneNumber(phone)),
     setNotificationsEnabled: (value: boolean) =>

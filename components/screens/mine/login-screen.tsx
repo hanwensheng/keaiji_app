@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MineCheckbox, MinePageShell, MinePrimaryButton, MINE_LOGO_SOURCE, MineWechatIcon } from '@/components/mine';
 import { AppToast } from '@/components/ui/app-toast';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
-import { maskPhoneNumber, useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -142,30 +141,22 @@ function LoginAgreementSheet({
 export function LoginScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
-  const { profile, login } = useAccountProfile();
   const { toastVisible, toastMessage, showToast } = useTransientToast();
   const [agreed, setAgreed] = useState(false);
   const [agreementSheetVisible, setAgreementSheetVisible] = useState(false);
   const pendingActionRef = useRef<LoginAction | null>(null);
   const shouldContinueAfterCloseRef = useRef(false);
-  const displayPhone = maskPhoneNumber(profile?.phone ?? '13700000202');
 
   const executeLoginAction = useCallback(
-    async (action: LoginAction) => {
-      if (action === 'one-tap') {
-        await login(profile?.phone ?? '13700000202');
-        router.replace('/mine');
-        return;
-      }
-
-      if (action === 'phone-login') {
+    (action: LoginAction) => {
+      if (action === 'one-tap' || action === 'phone-login') {
         router.push('/mine-phone-login');
         return;
       }
 
-      showToast('微信登录原型暂未接入');
+      showToast('当前版本暂未接入微信登录');
     },
-    [login, profile?.phone, router, showToast]
+    [router, showToast]
   );
 
   const requestLoginAction = useCallback(
@@ -234,11 +225,11 @@ export function LoginScreen() {
             style={{
               marginTop: scaleSize(38),
               color: '#222222',
-              fontSize: scaleSize(32),
-              lineHeight: scaleSize(40),
+              fontSize: scaleSize(28),
+              lineHeight: scaleSize(36),
               fontWeight: '700',
             }}>
-            {displayPhone}
+            欢迎登录壳爱记
           </Text>
 
           <Text
@@ -248,7 +239,7 @@ export function LoginScreen() {
               fontSize: scaleSize(14),
               lineHeight: scaleSize(20),
             }}>
-            认证服务由中国移动提供
+            当前已接入短信验证码登录
           </Text>
 
           <View
@@ -256,12 +247,12 @@ export function LoginScreen() {
               width: '100%',
               marginTop: scaleSize(38),
             }}>
-            <MinePrimaryButton label="本机号码一键登录" onPress={() => requestLoginAction('one-tap')} />
+            <MinePrimaryButton label="手机号验证码登录" onPress={() => requestLoginAction('phone-login')} />
           </View>
 
           <Pressable
             accessibilityRole="button"
-            onPress={() => requestLoginAction('phone-login')}
+            onPress={() => requestLoginAction('one-tap')}
             style={{ marginTop: scaleSize(20) }}>
             <Text
               style={{
@@ -270,7 +261,7 @@ export function LoginScreen() {
                 lineHeight: scaleSize(22),
                 textDecorationLine: 'underline',
               }}>
-              其他手机号登录
+              使用当前设备手机号继续
             </Text>
           </Pressable>
 

@@ -4,7 +4,7 @@ import { Image, Pressable, Text, TextInput, View } from 'react-native';
 
 import { MinePageShell, MinePrimaryButton, MINE_LOGO_SOURCE } from '@/components/mine';
 import { AppToast } from '@/components/ui/app-toast';
-import { normalizePhoneNumber } from '@/features/account';
+import { normalizePhoneNumber, useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -14,22 +14,29 @@ import { useTransientToast } from '@/hooks/use-transient-toast';
 export function PhoneLoginScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
+  const { loading, requestSmsCode } = useAccountProfile();
   const { toastVisible, toastMessage, showToast } = useTransientToast();
   const [phone, setPhone] = useState('');
   const normalizedPhone = normalizePhoneNumber(phone);
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (normalizedPhone.length !== 11) {
       showToast('请输入正确的手机号');
       return;
     }
 
-    router.push({
-      pathname: '/mine-login-code',
-      params: {
-        phone: normalizedPhone,
-      },
-    });
+    try {
+      await requestSmsCode(normalizedPhone);
+      showToast('验证码已发送');
+      router.push({
+        pathname: '/mine-login-code',
+        params: {
+          phone: normalizedPhone,
+        },
+      });
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '验证码发送失败');
+    }
   };
 
   return (
@@ -91,7 +98,13 @@ export function PhoneLoginScreen() {
               width: '100%',
               marginTop: scaleSize(26),
             }}>
-            <MinePrimaryButton label="获取验证码" onPress={handleNext} disabled={normalizedPhone.length !== 11} />
+            <MinePrimaryButton
+              label={loading ? '发送中...' : '获取验证码'}
+              onPress={() => {
+                void handleNext();
+              }}
+              disabled={normalizedPhone.length !== 11 || loading}
+            />
           </View>
 
           <Pressable
@@ -106,7 +119,7 @@ export function PhoneLoginScreen() {
                 fontSize: scaleSize(15),
                 lineHeight: scaleSize(20),
               }}>
-              返回本机号码一键登录
+              返回登录方式选择
             </Text>
           </Pressable>
         </View>
