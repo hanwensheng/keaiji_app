@@ -20,6 +20,19 @@ import type {
 
 const ORDER_RECORDS_STORAGE_KEY = 'order.records.v1';
 
+function debugOrder(label: string, payload?: unknown) {
+  if (payload === undefined) {
+    console.log(`[order] ${label}`);
+    return;
+  }
+
+  try {
+    console.log(`[order] ${label}`, JSON.stringify(payload, null, 2));
+  } catch {
+    console.log(`[order] ${label}`, payload);
+  }
+}
+
 function createOrderId(prefix: string) {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -536,11 +549,14 @@ function toApiId(value?: string) {
 }
 
 async function handleWechatPay(payload: unknown) {
+  debugOrder('handle wechat pay payload', payload);
+
   if (Platform.OS === 'web') {
     throw new Error('Web 端不支持微信支付，请在 App 内完成支付。');
   }
 
   const payOptions = parseWechatPayOptions(payload);
+  debugOrder('handle wechat pay parsed options', payOptions);
 
   if (!payOptions) {
     throw new Error('后端未返回微信支付参数，无法拉起真实支付。');
@@ -613,7 +629,9 @@ export async function createPaidOrder(input: CreateOrderInput) {
   });
 
   const payload = await buildRemoteCreatePayload(phaseOneInput, orderNo);
+  debugOrder('create order request payload', payload);
   const saveResult = await orderApi.save(payload);
+  debugOrder('create order save result', saveResult);
 
   unwrapApiResult(saveResult, {
     allowEmpty: true,
@@ -622,12 +640,18 @@ export async function createPaidOrder(input: CreateOrderInput) {
 
   const savedOrder = (await refreshOrderByIdentity(optimisticPendingOrder)) ?? optimisticPendingOrder;
   const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(savedOrder));
+  debugOrder('create order resolved remote identifier', {
+    orderNo,
+    remoteIdentifier,
+    savedOrder,
+  });
 
   if (remoteIdentifier === undefined) {
     throw new Error('订单主键缺失，无法发起支付。');
   }
 
   const payResult = await orderApi.pay(remoteIdentifier);
+  debugOrder('create order pay result', payResult);
 
   const payPayload = unwrapApiResult<unknown>(payResult, {
     allowEmpty: true,
@@ -636,6 +660,7 @@ export async function createPaidOrder(input: CreateOrderInput) {
   await handleWechatPay(payPayload);
 
   const paidOrder = await refreshOrderByIdentity(savedOrder);
+  debugOrder('create order refreshed paid order', paidOrder);
 
   if (!paidOrder) {
     throw new Error('支付完成，订单状态同步中，请稍后在订单列表查看。');
@@ -653,6 +678,11 @@ export async function payOrder(orderId: string) {
   }
 
   const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(currentOrder));
+  debugOrder('pay order start', {
+    orderId,
+    remoteIdentifier,
+    currentOrder,
+  });
 
   if (!getAccessToken()) {
     throw new Error('请先登录后再支付。');
@@ -663,6 +693,7 @@ export async function payOrder(orderId: string) {
   }
 
   const result = await orderApi.pay(remoteIdentifier);
+  debugOrder('pay order api result', result);
 
   const payPayload = unwrapApiResult<unknown>(result, {
     allowEmpty: true,
@@ -671,6 +702,7 @@ export async function payOrder(orderId: string) {
   await handleWechatPay(payPayload);
 
   const refreshedOrder = await refreshOrderByIdentity(currentOrder);
+  debugOrder('pay order refreshed order', refreshedOrder);
 
   if (!refreshedOrder) {
     throw new Error('支付完成，订单状态同步中，请稍后刷新订单列表。');

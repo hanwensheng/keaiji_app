@@ -34,6 +34,27 @@ const WECHAT_RESULT_UNSUPPORTED = -5;
 let registerTask: Promise<boolean> | null = null;
 let wechatSdkCache: WechatSdk | null | undefined;
 
+function debugWechat(label: string, payload?: unknown) {
+  if (payload === undefined) {
+    console.log(`[wechat] ${label}`);
+    return;
+  }
+
+  try {
+    console.log(`[wechat] ${label}`, JSON.stringify(payload, null, 2));
+  } catch {
+    console.log(`[wechat] ${label}`, payload);
+  }
+}
+
+function maskText(value: string, keepStart = 6, keepEnd = 4) {
+  if (value.length <= keepStart + keepEnd) {
+    return value;
+  }
+
+  return `${value.slice(0, keepStart)}***${value.slice(-keepEnd)}`;
+}
+
 function getWechatSdk(): WechatSdk | null {
   if (wechatSdkCache !== undefined) {
     return wechatSdkCache;
@@ -100,6 +121,11 @@ function getWechatEnv() {
 
 function assertWechatConfig() {
   const { appId, universalLink } = getWechatEnv();
+  debugWechat('env detected', {
+    appId: appId || '<empty>',
+    hasUniversalLink: Boolean(universalLink),
+    platform: Platform.OS,
+  });
 
   if (!appId) {
     throw new Error('缺少 EXPO_PUBLIC_WECHAT_APP_ID，无法拉起微信授权。');
@@ -197,8 +223,14 @@ export async function ensureWechatReady() {
 
   const wechatSdk = requireWechatSdk();
   const { appId, universalLink } = assertWechatConfig();
+  debugWechat('ensure ready start', {
+    isRegistered: wechatSdk.isRegistered,
+    appId,
+    universalLink,
+  });
 
   if (wechatSdk.isRegistered) {
+    debugWechat('sdk already registered');
     return wechatSdk;
   }
 
@@ -209,6 +241,7 @@ export async function ensureWechatReady() {
   }
 
   const registered = await registerTask;
+  debugWechat('register result', { registered });
 
   if (!registered) {
     throw new Error('微信 SDK 初始化失败，请检查 appId 和 universalLink 配置。');
@@ -221,21 +254,25 @@ export async function requestWechatLoginCode() {
   const wechatSdk = await ensureWechatReady();
 
   const installed = await wechatSdk.isWXAppInstalled();
+  debugWechat('wx installed check', { installed });
 
   if (!installed) {
     throw new Error('请先安装微信客户端');
   }
 
   const state = `keaiji_${Date.now().toString(36)}`;
+  debugWechat('send auth request', { scope: 'snsapi_userinfo', state });
   const authTask = waitForWechatEvent(wechatSdk, 'onAuthResult', WECHAT_AUTH_TIMEOUT_MS);
   try {
     const requestSent = await wechatSdk.sendAuthRequest('snsapi_userinfo', state);
+    debugWechat('auth request sent', { requestSent });
 
     if (!requestSent) {
       throw new Error('拉起微信授权失败，请稍后重试。');
     }
 
     const authResult = await authTask.promise;
+    debugWechat('auth callback result', authResult);
 
     if (authResult.errorCode !== WECHAT_RESULT_OK || !authResult.code?.trim()) {
       throw new Error(resolveWechatErrorMessage(authResult.errorCode, authResult.errorMessage || '微信登录失败'));
@@ -251,6 +288,8 @@ export async function requestWechatLoginCode() {
 }
 
 export function parseWechatPayOptions(payload: unknown): PayOptions | null {
+  debugWechat('parse pay payload raw', payload);
+
   if (typeof payload === 'string' && payload.trim()) {
     try {
       return parseWechatPayOptions(JSON.parse(payload));
@@ -276,8 +315,7 @@ export function parseWechatPayOptions(payload: unknown): PayOptions | null {
   }
 
   const extraData = readString(source, ['extraData', 'outTradeNo', 'orderNo']) || prepayId;
-
-  return {
+  const payOptions = {
     partnerId,
     prepayId,
     nonceStr,
@@ -286,26 +324,44 @@ export function parseWechatPayOptions(payload: unknown): PayOptions | null {
     package: packageValue,
     extraData,
   };
+  debugWechat('parse pay payload normalized', {
+    partnerId,
+    prepayId,
+    nonceStr,
+    timeStamp,
+    sign: maskText(sign),
+    package: packageValue,
+    extraData,
+  });
+
+  return payOptions;
 }
 
 export async function requestWechatPay(options: PayOptions) {
   const wechatSdk = await ensureWechatReady();
 
   const installed = await wechatSdk.isWXAppInstalled();
+  debugWechat('pay installed check', { installed });
 
   if (!installed) {
     throw new Error('请先安装微信客户端');
   }
 
+  debugWechat('send pay request', {
+    ...options,
+    sign: maskText(options.sign),
+  });
   const payTask = waitForWechatEvent(wechatSdk, 'onPayResult', WECHAT_PAY_TIMEOUT_MS);
   try {
     const requestSent = await wechatSdk.pay(options);
+    debugWechat('pay request sent', { requestSent });
 
     if (!requestSent) {
       throw new Error('拉起微信支付失败，请稍后重试。');
     }
 
     const payResult = await payTask.promise;
+    debugWechat('pay callback result', payResult);
 
     if (payResult.errorCode !== WECHAT_RESULT_OK) {
       throw new Error(resolveWechatErrorMessage(payResult.errorCode, payResult.errorMessage || '支付失败'));

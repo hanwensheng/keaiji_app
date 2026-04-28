@@ -23,6 +23,19 @@ import { useTransientToast } from '@/hooks/use-transient-toast';
 
 type CouponSheetTab = 'available' | 'unavailable';
 
+function debugOrderConfirm(label: string, payload?: unknown) {
+  if (payload === undefined) {
+    console.log(`[order-confirm] ${label}`);
+    return;
+  }
+
+  try {
+    console.log(`[order-confirm] ${label}`, JSON.stringify(payload, null, 2));
+  } catch {
+    console.log(`[order-confirm] ${label}`, payload);
+  }
+}
+
 function pickFirstParam(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value;
 }
@@ -77,6 +90,14 @@ export function OrderConfirmScreen() {
   const draftId = pickFirstParam(params.draftId);
   const orderId = pickFirstParam(params.orderId);
   const activeAddress = getDefaultAddress(profile ?? null);
+
+  useEffect(() => {
+    debugOrderConfirm('route params', {
+      rawParams: params,
+      draftId,
+      orderId,
+    });
+  }, [draftId, orderId, params]);
 
   useEffect(() => {
     let disposed = false;
@@ -155,6 +176,13 @@ export function OrderConfirmScreen() {
     }
 
     try {
+      debugOrderConfirm('submit pay request', {
+        draftId: product.draftId,
+        quantity,
+        product,
+        activeAddress,
+        selectedCoupon,
+      });
       const nextOrder = await createOrder({
         sourceDraftId: product.draftId,
         quantity,
@@ -168,6 +196,7 @@ export function OrderConfirmScreen() {
         return;
       }
 
+      debugOrderConfirm('submit pay success order', nextOrder);
       router.replace({
         pathname: '/order-success',
         params: {
@@ -175,6 +204,7 @@ export function OrderConfirmScreen() {
         },
       });
     } catch (error) {
+      debugOrderConfirm('submit pay error', error instanceof Error ? error.message : error);
       showToast(error instanceof Error ? error.message : '支付失败，请稍后重试');
     }
   };
