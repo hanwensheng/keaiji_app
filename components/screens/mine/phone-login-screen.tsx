@@ -14,18 +14,24 @@ import { useTransientToast } from '@/hooks/use-transient-toast';
 export function PhoneLoginScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
-  const { loading, requestSmsCode } = useAccountProfile();
+  const { requestSmsCode } = useAccountProfile();
   const { toastVisible, toastMessage, showToast } = useTransientToast();
   const [phone, setPhone] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const normalizedPhone = normalizePhoneNumber(phone);
 
   const handleNext = async () => {
+    if (submitting) {
+      return;
+    }
+
     if (normalizedPhone.length !== 11) {
       showToast('请输入正确的手机号');
       return;
     }
 
     try {
+      setSubmitting(true);
       await requestSmsCode(normalizedPhone);
       showToast('验证码已发送');
       router.push({
@@ -36,6 +42,8 @@ export function PhoneLoginScreen() {
       });
     } catch (error) {
       showToast(error instanceof Error ? error.message : '验证码发送失败');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -99,11 +107,11 @@ export function PhoneLoginScreen() {
               marginTop: scaleSize(26),
             }}>
             <MinePrimaryButton
-              label={loading ? '发送中...' : '获取验证码'}
+              label={submitting ? '发送中...' : '获取验证码'}
               onPress={() => {
                 void handleNext();
               }}
-              disabled={normalizedPhone.length !== 11 || loading}
+              disabled={normalizedPhone.length !== 11 || submitting}
             />
           </View>
 

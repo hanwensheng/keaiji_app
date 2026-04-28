@@ -64,6 +64,19 @@ const DEFAULT_PROFILE: AccountProfile = {
   },
 };
 
+function debugSms(label: string, payload?: unknown) {
+  if (payload === undefined) {
+    console.log(`[sms] ${label}`);
+    return;
+  }
+
+  try {
+    console.log(`[sms] ${label}`, JSON.stringify(payload, null, 2));
+  } catch {
+    console.log(`[sms] ${label}`, payload);
+  }
+}
+
 function readString(source: Record<string, unknown>, keys: string[]) {
   for (const key of keys) {
     const value = source[key];
@@ -479,15 +492,27 @@ export async function requestSmsLoginCode(phone: string) {
     throw new Error('请输入正确的手机号');
   }
 
-  const result = await authApi.sendSmsCode(
-    {
-      phone: normalized,
-    },
-    {
-      skipAuth: true,
-      skipAuthRefresh: true,
-    }
-  );
+  debugSms('sendSmsCode request', {
+    phone: normalized,
+  });
+
+  let result;
+  try {
+    result = await authApi.sendSmsCode(
+      {
+        phone: normalized,
+      },
+      {
+        skipAuth: true,
+        skipAuthRefresh: true,
+      }
+    );
+  } catch (error) {
+    debugSms('sendSmsCode transport error', error instanceof Error ? error.message : error);
+    throw error;
+  }
+
+  debugSms('sendSmsCode response', result);
 
   unwrapApiResult(result, {
     allowEmpty: true,
@@ -553,16 +578,30 @@ export async function loginWithSmsCode(phone: string, smsCode: string) {
     throw new Error('请输入验证码');
   }
 
-  const loginResult = await authApi.loginBySms(
-    {
-      phone: normalizedPhone,
-      smsCode: normalizedSmsCode,
-    },
-    {
-      skipAuth: true,
-      skipAuthRefresh: true,
-    }
-  );
+  debugSms('loginBySms request', {
+    phone: normalizedPhone,
+    smsCode: normalizedSmsCode,
+  });
+
+  let loginResult;
+  try {
+    loginResult = await authApi.loginBySms(
+      {
+        phone: normalizedPhone,
+        smsCode: normalizedSmsCode,
+      },
+      {
+        skipAuth: true,
+        skipAuthRefresh: true,
+      }
+    );
+  } catch (error) {
+    debugSms('loginBySms transport error', error instanceof Error ? error.message : error);
+    throw error;
+  }
+
+  debugSms('loginBySms response', loginResult);
+
   const loginData = unwrapApiResult<LoginVO>(loginResult, {
     fallbackMessage: '登录失败。',
   });
