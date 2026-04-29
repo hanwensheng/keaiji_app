@@ -14,7 +14,7 @@ import { useTransientToast } from '@/hooks/use-transient-toast';
 export function SetPhoneScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
-  const { changePhoneNumber } = useAccountProfile();
+  const { changePhoneNumber, requestSmsCode } = useAccountProfile();
   const { toastVisible, toastMessage, showToast } = useTransientToast();
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
@@ -30,14 +30,19 @@ export function SetPhoneScreen() {
     return () => clearTimeout(timer);
   }, [countdown]);
 
-  const handleSendCode = () => {
+  const handleSendCode = async () => {
     if (normalizedPhone.length !== 11) {
       showToast('请输入正确的新手机号');
       return;
     }
 
-    setCountdown(56);
-    showToast('验证码已发送');
+    try {
+      await requestSmsCode(normalizedPhone);
+      setCountdown(56);
+      showToast('验证码已发送');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '验证码发送失败，请稍后再试');
+    }
   };
 
   const handleSubmit = async () => {
@@ -51,7 +56,7 @@ export function SetPhoneScreen() {
       return;
     }
 
-    await changePhoneNumber(normalizedPhone);
+    await changePhoneNumber(normalizedPhone, code);
     router.replace('/mine-account-security');
   };
 
@@ -119,7 +124,7 @@ export function SetPhoneScreen() {
               value={code}
             />
 
-            <Pressable onPress={handleSendCode}>
+            <Pressable onPress={() => void handleSendCode()}>
               <Text
                 style={{
                   color: countdown > 0 ? '#B6B6B6' : '#222222',

@@ -30,6 +30,9 @@ const WECHAT_RESULT_SENT_FAILED = -3;
 const WECHAT_RESULT_USER_CANCEL = -2;
 const WECHAT_RESULT_AUTH_DENIED = -4;
 const WECHAT_RESULT_UNSUPPORTED = -5;
+const WECHAT_DEBUG_AUTH_CODE = process.env.EXPO_PUBLIC_WECHAT_DEBUG_CODE?.trim();
+const WECHAT_AUTH_SIMULATION_ENABLED = process.env.EXPO_PUBLIC_WECHAT_AUTH_SIMULATION === '1';
+const WECHAT_PAY_SIMULATION_ENABLED = process.env.EXPO_PUBLIC_WECHAT_PAY_SIMULATION === '1';
 
 let registerTask: Promise<boolean> | null = null;
 let wechatSdkCache: WechatSdk | null | undefined;
@@ -251,6 +254,16 @@ export async function ensureWechatReady() {
 }
 
 export async function requestWechatLoginCode() {
+  if (WECHAT_AUTH_SIMULATION_ENABLED && WECHAT_DEBUG_AUTH_CODE) {
+    debugWechat('auth simulation enabled, use debug code', {
+      code: WECHAT_DEBUG_AUTH_CODE,
+    });
+    return {
+      code: WECHAT_DEBUG_AUTH_CODE,
+      openId: undefined,
+    };
+  }
+
   const wechatSdk = await ensureWechatReady();
 
   const installed = await wechatSdk.isWXAppInstalled();
@@ -303,6 +316,20 @@ export function parseWechatPayOptions(payload: unknown): PayOptions | null {
   }
 
   const source = payload as Record<string, unknown>;
+  const nestedCandidateKeys = ['data', 'payData', 'wechatPay', 'wxPay', 'payment', 'paymentData', 'payParams'];
+
+  for (const key of nestedCandidateKeys) {
+    const nestedValue = source[key];
+
+    if (nestedValue && typeof nestedValue === 'object') {
+      const nestedResult = parseWechatPayOptions(nestedValue);
+
+      if (nestedResult) {
+        return nestedResult;
+      }
+    }
+  }
+
   const partnerId = readString(source, ['partnerId', 'partnerID', 'partnerid', 'mchId', 'mchid']);
   const prepayId = readString(source, ['prepayId', 'prepayID', 'prepayid', 'prepay_id']);
   const nonceStr = readString(source, ['nonceStr', 'nonceSTR', 'noncestr', 'nonce_str']);
@@ -338,6 +365,19 @@ export function parseWechatPayOptions(payload: unknown): PayOptions | null {
 }
 
 export async function requestWechatPay(options: PayOptions) {
+  if (WECHAT_PAY_SIMULATION_ENABLED) {
+    debugWechat('pay simulation enabled', {
+      ...options,
+      sign: maskText(options.sign),
+    });
+    return {
+      errorCode: WECHAT_RESULT_OK,
+      errorMessage: '',
+      extraData: options.extraData,
+      returnKey: '',
+    };
+  }
+
   const wechatSdk = await ensureWechatReady();
 
   const installed = await wechatSdk.isWXAppInstalled();

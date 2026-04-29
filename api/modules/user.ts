@@ -10,6 +10,7 @@ import type {
   AppUserCutoutImgBean,
   AppUserCutoutImgBeanAO,
   AppUserCutoutImgBeanVO,
+  AppUserFeedbackBean,
   AppUserMinBean,
   AppUserPhoneModelBean,
   AppUserRefundApplyBean,
@@ -107,5 +108,14 @@ export const userPhoneModelApi = {
 export const userRefundApplyApi = {
   save(payload: AppUserRefundApplyBean, config?: ApiRequestConfig) {
     return http.post<ApiResult>('/v1/appUserRefundApply/save', payload, config);
+  },
+};
+
+/**
+ * 用户反馈接口。
+ */
+export const userFeedbackApi = {
+  save(payload: AppUserFeedbackBean, config?: ApiRequestConfig) {
+    return http.post<ApiResult>('/v1/appUserFeedback/save', payload, config);
   },
 };

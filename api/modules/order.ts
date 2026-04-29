@@ -32,6 +32,14 @@ export const orderApi = {
     return http.post<ApiResult>(`/v1/ordOrder/cancel/${pkId}`, undefined, config);
   },
 
+  confirmReceipt(pkId: ApiId, config?: ApiRequestConfig) {
+    return http.post<ApiResult>(`/v1/ordOrder/confirmReceipt/${pkId}`, undefined, config);
+  },
+
+  deleteById(pkId: ApiId, config?: ApiRequestConfig) {
+    return http.post<ApiResult>(`/v1/ordOrder/deleteById/${pkId}`, undefined, config);
+  },
+
   findById(pkId: ApiId, config?: ApiRequestConfig) {
     return http.get<ApiResult<OrdOrderBean>>(`/v1/ordOrder/findById/${pkId}`, config);
   },

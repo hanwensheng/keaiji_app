@@ -1,0 +1,3885 @@
+{
+  "startedAt": "2026-04-29T09:36:56.757Z",
+  "baseUrl": "http://8.141.81.252:8098",
+  "successRule": "code === 10000 || code === '10000'",
+  "account": {
+    "phone": "13100000001"
+  },
+  "results": [
+    {
+      "name": "发送短信验证码",
+      "uiEntry": "components/screens/mine/phone-login-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/send/sms",
+      "path": "/send/sms",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "短信发送成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "phone",
+          "smsCode"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "phone"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "phone": "13100000001"
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "短信登录",
+      "uiEntry": "components/screens/mine/login-code-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/login/sms",
+      "path": "/login/sms",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "phone",
+          "smsCode"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "phone",
+          "smsCode"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "accountType",
+          "applyOpenId",
+          "countryId",
+          "deactApplyTime",
+          "email",
+          "gmtCreate",
+          "gmtModified",
+          "googleOpenId",
+          "passportExpiration",
+          "pendingDeact",
+          "pkId",
+          "refreshToken",
+          "status",
+          "token",
+          "userImg",
+          "userName",
+          "userPhone",
+          "wechatOpenId"
+        ],
+        "undocumentedDataFields": [
+          "accountType",
+          "applyOpenId",
+          "countryId",
+          "deactApplyTime",
+          "email",
+          "gmtCreate",
+          "gmtModified",
+          "googleOpenId",
+          "passportExpiration",
+          "pendingDeact",
+          "pkId",
+          "refreshToken",
+          "status",
+          "token",
+          "userImg",
+          "userName",
+          "userPhone",
+          "wechatOpenId"
+        ],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "phone": "13100000001",
+        "smsCode": "1111"
+      },
+      "responseDataPreview": {
+        "accountType": null,
+        "applyOpenId": null,
+        "countryId": null,
+        "deactApplyTime": null,
+        "email": null,
+        "gmtCreate": null,
+        "gmtModified": null,
+        "googleOpenId": null,
+        "passportExpiration": null,
+        "pendingDeact": false,
+        "pkId": "2",
+        "refreshToken": "eyJhbGciOiJIUzI1NiIsInppcCI6IkRFRiJ9.eNqMjrtuwjAUht_lzCGJnYtFJtYu3TojY6zkRMSxcuwBVR0qBlR1hYmHgKVr36Ylj4ERiJnx_Oe_fO9AfgEV_P98j8c9n4-fu_G0YUKIvCiyPGWMQQSe9PDS1cHXOGepShLVoJFWEsU90USZyUJji6aO5QrX3iiKVd8lqvfGDeuEiTIteDZNuSj4_Lb1d_g9f23j1tb3gVfZ6edIllDxCFA6qO7_nJUR6E7iKjQ82EJkxsrsihKi0rumH9ChpmCS1r6FrqC3DsPN4eMCAAD__w.FlgZnGPdoItGAWCiS1F5PCtiJx3CWGyhfaZ67WoQVPM",
+        "status": null,
+        "token": "eyJhbGciOiJIUzI1NiIsInppcCI6IkRFRiJ9.eNqMjrtuwjAUht_lzCGJnYtFJtYu3TojY6zkRMSxcuwBVR0qBlR1hYmHgKVr36Ylj4ERiJnx_Oe_fO9AfgEV_P98j8c9n4-fu_G0YUKIvCiyPGWMQQSe9PDS1cHXOGepShLVoJFWEsU90USZyUJji6aO5QrX3iiKVd8lqvfGDeuEiTIteDZNuSj4_Lb1d_g9f23j1tb3gVfZ6edIllDxCFA6qO7_nJUR6E7iKjQ82EJkxsrsihKi0rumH9ChpmCS1r6FrqC3DsPN4eMCAAD__w.H2LmSy6AsXzqjRnDTcyJtWBSKborObe7z1OxW1dKpSY",
+        "userImg": "https://chinapass.oss-cn-beijing.aliyuncs.com/country/1760523902752_测试图片.jpg",
+        "userName": "测试2_联调1777455340111",
+        "userPhone": null,
+        "wechatOpenId": null
+      }
+    },
+    {
+      "name": "获取用户信息",
+      "uiEntry": "features/account/repository.ts",
+      "method": "GET",
+      "pathTemplate": "/getUserInfo",
+      "path": "/getUserInfo",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "accountType",
+          "applyOpenId",
+          "countryId",
+          "deactApplyTime",
+          "email",
+          "gmtCreate",
+          "gmtModified",
+          "googleOpenId",
+          "passportExpiration",
+          "pendingDeact",
+          "pkId",
+          "status",
+          "userImg",
+          "userName",
+          "userPhone",
+          "wechatOpenId"
+        ],
+        "undocumentedDataFields": [
+          "accountType",
+          "applyOpenId",
+          "countryId",
+          "deactApplyTime",
+          "email",
+          "gmtCreate",
+          "gmtModified",
+          "googleOpenId",
+          "passportExpiration",
+          "pendingDeact",
+          "pkId",
+          "status",
+          "userImg",
+          "userName",
+          "userPhone",
+          "wechatOpenId"
+        ],
+        "missingDataFields": []
+      },
+      "responseDataPreview": {
+        "accountType": "2",
+        "applyOpenId": null,
+        "countryId": "235978759406665730",
+        "deactApplyTime": "2026-04-29 17:35:44",
+        "email": "chinapass111@163.com",
+        "gmtCreate": "2025-10-16 17:47:11",
+        "gmtModified": "2026-04-29 17:35:44",
+        "googleOpenId": null,
+        "passportExpiration": null,
+        "pendingDeact": false,
+        "pkId": "2",
+        "status": "0",
+        "userImg": "https://chinapass.oss-cn-beijing.aliyuncs.com/country/1760523902752_测试图片.jpg",
+        "userName": "测试2_联调1777455340111",
+        "userPhone": null,
+        "wechatOpenId": null
+      }
+    },
+    {
+      "name": "检查版本(iOS)",
+      "uiEntry": "components/screens/mine/about-screen.tsx",
+      "method": "GET",
+      "pathTemplate": "/v1/app/version/{platform}",
+      "path": "/v1/app/version/1",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "检查版本(Android)",
+      "uiEntry": "components/screens/mine/about-screen.tsx",
+      "method": "GET",
+      "pathTemplate": "/v1/app/version/{platform}",
+      "path": "/v1/app/version/2",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "更新用户昵称(联调写入)",
+      "uiEntry": "features/account/repository.ts",
+      "method": "POST",
+      "pathTemplate": "/v1/appUser/update",
+      "path": "/v1/appUser/update",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "countryId",
+          "gmtCreate",
+          "passportExpiration",
+          "pkId",
+          "userImg",
+          "userName"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "userName"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "userName": "测试2_联调1777455416758"
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "绑定手机号",
+      "uiEntry": "components/screens/mine/set-phone-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/bind/phone",
+      "path": "/bind/phone",
+      "httpStatus": 200,
+      "code": "3016",
+      "msg": "短信验证码错误",
+      "status": false,
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [
+          "openId",
+          "phone",
+          "smsCode"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "phone",
+          "smsCode"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "phone": "13100000001",
+        "smsCode": "1111"
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "地址列表(全量)",
+      "uiEntry": "components/screens/mine/address-management-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/appUserAddress/findAllBySearch",
+      "path": "/v1/appUserAddress/findAllBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "pageNum",
+          "pageSize",
+          "userId"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize",
+          "userId"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 50,
+        "userId": "2"
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "新增地址",
+      "uiEntry": "components/screens/mine/address-form-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/appUserAddress/save",
+      "path": "/v1/appUserAddress/save",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "保存成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "addressType",
+          "city",
+          "country",
+          "detailAddress",
+          "district",
+          "gmtCreate",
+          "isDefault",
+          "pkId",
+          "province",
+          "recipient",
+          "recipientPhone"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "addressType",
+          "country",
+          "userId",
+          "province",
+          "city",
+          "district",
+          "detailAddress",
+          "recipient",
+          "recipientPhone",
+          "isDefault"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": [
+          "userId"
+        ]
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "addressType": "home",
+        "country": "235978759406665730",
+        "userId": "2",
+        "province": "北京市",
+        "city": "北京市",
+        "district": "海淀区",
+        "detailAddress": "联调1777455416758测试路1号",
+        "recipient": "联调测试",
+        "recipientPhone": "13100000001",
+        "isDefault": 0
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "地址分页",
+      "uiEntry": "components/screens/mine/address-management-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/appUserAddress/findPageBySearch",
+      "path": "/v1/appUserAddress/findPageBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "pageNum",
+          "pageSize",
+          "userId"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize",
+          "userId"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "addressType",
+          "city",
+          "country",
+          "detailAddress",
+          "district",
+          "gmtCreate",
+          "gmtModified",
+          "isDefault",
+          "pkId",
+          "province",
+          "recipient",
+          "recipientPhone",
+          "userId"
+        ],
+        "undocumentedDataFields": [
+          "addressType",
+          "city",
+          "country",
+          "detailAddress",
+          "district",
+          "gmtCreate",
+          "gmtModified",
+          "isDefault",
+          "pkId",
+          "province",
+          "recipient",
+          "recipientPhone",
+          "userId"
+        ],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 100,
+        "userId": "2"
+      },
+      "responseDataPreview": {
+        "addressType": "home",
+        "city": "北京市",
+        "country": "235978759406665730",
+        "detailAddress": "联调1777455416758测试路1号",
+        "district": "海淀区",
+        "gmtCreate": "2026-04-29 17:36:57",
+        "gmtModified": "2026-04-29 17:36:57",
+        "isDefault": "0",
+        "pkId": "306994654276521985",
+        "province": "北京市",
+        "recipient": "联调测试",
+        "recipientPhone": "13100000001",
+        "userId": "2"
+      }
+    },
+    {
+      "name": "地址详情",
+      "uiEntry": "components/screens/mine/address-form-screen.tsx",
+      "method": "GET",
+      "pathTemplate": "/v1/appUserAddress/findById/{pkId}",
+      "path": "/v1/appUserAddress/findById/306994654276521985",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "addressType",
+          "city",
+          "country",
+          "detailAddress",
+          "district",
+          "gmtCreate",
+          "gmtModified",
+          "isDefault",
+          "pkId",
+          "province",
+          "recipient",
+          "recipientPhone",
+          "userId"
+        ],
+        "undocumentedDataFields": [
+          "addressType",
+          "city",
+          "country",
+          "detailAddress",
+          "district",
+          "gmtCreate",
+          "gmtModified",
+          "isDefault",
+          "pkId",
+          "province",
+          "recipient",
+          "recipientPhone",
+          "userId"
+        ],
+        "missingDataFields": []
+      },
+      "responseDataPreview": {
+        "addressType": "home",
+        "city": "北京市",
+        "country": "235978759406665730",
+        "detailAddress": "联调1777455416758测试路1号",
+        "district": "海淀区",
+        "gmtCreate": "2026-04-29 17:36:57",
+        "gmtModified": "2026-04-29 17:36:57",
+        "isDefault": "0",
+        "pkId": "306994654276521985",
+        "province": "北京市",
+        "recipient": "联调测试",
+        "recipientPhone": "13100000001",
+        "userId": "2"
+      }
+    },
+    {
+      "name": "更新地址",
+      "uiEntry": "components/screens/mine/address-form-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/appUserAddress/update",
+      "path": "/v1/appUserAddress/update",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "修改成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "addressType",
+          "city",
+          "country",
+          "detailAddress",
+          "district",
+          "gmtCreate",
+          "isDefault",
+          "pkId",
+          "province",
+          "recipient",
+          "recipientPhone"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pkId",
+          "addressType",
+          "country",
+          "userId",
+          "province",
+          "city",
+          "district",
+          "detailAddress",
+          "recipient",
+          "recipientPhone",
+          "isDefault"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": [
+          "userId"
+        ]
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pkId": "306994654276521985",
+        "addressType": "home",
+        "country": "235978759406665730",
+        "userId": "2",
+        "province": "北京市",
+        "city": "北京市",
+        "district": "海淀区",
+        "detailAddress": "联调1777455416758测试路2号",
+        "recipient": "联调测试改",
+        "recipientPhone": "13100000001",
+        "isDefault": 0
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "删除地址",
+      "uiEntry": "components/screens/mine/address-management-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/appUserAddress/deleteById/{pkId}",
+      "path": "/v1/appUserAddress/deleteById/306994654276521985",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "删除成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "缺少机型登记",
+      "uiEntry": "components/screens/craft/missing-device-model-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/appUserPhoneModel/save",
+      "path": "/v1/appUserPhoneModel/save",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "保存成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "gmtCreate",
+          "isNotice",
+          "phoneBrand",
+          "phoneModel",
+          "pkId",
+          "userId",
+          "userImg",
+          "userName"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "isNotice",
+          "phoneBrand",
+          "phoneModel"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "isNotice": 1,
+        "phoneBrand": "联调品牌",
+        "phoneModel": "联调型号-联调1777455416758"
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "品牌列表",
+      "uiEntry": "components/screens/craft/select-device-model-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/bizBrand/findAllBySearch",
+      "path": "/v1/bizBrand/findAllBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "pageNum",
+          "pageSize"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "brandLogo",
+          "brandName",
+          "gmtCreate",
+          "gmtModified",
+          "pkId",
+          "sortNum"
+        ],
+        "undocumentedDataFields": [
+          "brandLogo",
+          "brandName",
+          "gmtCreate",
+          "gmtModified",
+          "pkId",
+          "sortNum"
+        ],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20
+      },
+      "responseDataPreview": {
+        "brandLogo": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772699884545_测试图片.jpg",
+        "brandName": "测试品牌11",
+        "gmtCreate": "2026-03-05 16:38:06",
+        "gmtModified": "2026-03-05 16:38:36",
+        "pkId": "287048513764241410",
+        "sortNum": "0"
+      }
+    },
+    {
+      "name": "型号列表(按品牌)",
+      "uiEntry": "components/screens/craft/select-device-model-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/bizModel/findAllBySearch",
+      "path": "/v1/bizModel/findAllBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "brandId",
+          "isShow",
+          "pageNum",
+          "pageSize"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize",
+          "brandId",
+          "isShow"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 30,
+        "brandId": "287048513764241410",
+        "isShow": 1
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "工艺列表",
+      "uiEntry": "components/screens/craft/select-effect-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/bizPrintEffect/findAllBySearch",
+      "path": "/v1/bizPrintEffect/findAllBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "isShow",
+          "pageNum",
+          "pageSize"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize",
+          "isShow"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "effectImg",
+          "effectIntro",
+          "effectLink3d",
+          "effectName",
+          "effectPrice",
+          "gmtCreate",
+          "gmtModified",
+          "imgLinks",
+          "isShow",
+          "pkId"
+        ],
+        "undocumentedDataFields": [
+          "effectImg",
+          "effectIntro",
+          "effectLink3d",
+          "effectName",
+          "effectPrice",
+          "gmtCreate",
+          "gmtModified",
+          "imgLinks",
+          "isShow",
+          "pkId"
+        ],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20,
+        "isShow": 1
+      },
+      "responseDataPreview": {
+        "effectImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772700539302_测试图片.jpg",
+        "effectIntro": "2222",
+        "effectLink3d": "",
+        "effectName": "测试效果2",
+        "effectPrice": 0,
+        "gmtCreate": "2026-03-05 16:49:01",
+        "gmtModified": "2026-03-27 09:46:20",
+        "imgLinks": null,
+        "isShow": "1",
+        "pkId": "287051260370661378"
+      }
+    },
+    {
+      "name": "工艺详情",
+      "uiEntry": "features/catalog/repository.ts",
+      "method": "GET",
+      "pathTemplate": "/v1/bizPrintEffect/findById/{pkId}",
+      "path": "/v1/bizPrintEffect/findById/287051260370661378",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "effectImg",
+          "effectIntro",
+          "effectLink3d",
+          "effectName",
+          "effectPrice",
+          "gmtCreate",
+          "gmtModified",
+          "imgLinks",
+          "isShow",
+          "pkId"
+        ],
+        "undocumentedDataFields": [
+          "effectImg",
+          "effectIntro",
+          "effectLink3d",
+          "effectName",
+          "effectPrice",
+          "gmtCreate",
+          "gmtModified",
+          "imgLinks",
+          "isShow",
+          "pkId"
+        ],
+        "missingDataFields": []
+      },
+      "responseDataPreview": {
+        "effectImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772700539302_测试图片.jpg",
+        "effectIntro": "2222",
+        "effectLink3d": "",
+        "effectName": "测试效果2",
+        "effectPrice": 0,
+        "gmtCreate": "2026-03-05 16:49:01",
+        "gmtModified": "2026-03-27 09:46:20",
+        "imgLinks": null,
+        "isShow": "1",
+        "pkId": "287051260370661378"
+      }
+    },
+    {
+      "name": "材质列表",
+      "uiEntry": "components/screens/craft/select-material-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/bizPhoneCase/findAllBySearch",
+      "path": "/v1/bizPhoneCase/findAllBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "isShow",
+          "pageNum",
+          "pageSize"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize",
+          "isShow"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "caseImg",
+          "caseIntro",
+          "caseLink3d",
+          "caseName",
+          "casePrice",
+          "gmtCreate",
+          "gmtModified",
+          "imgLinks",
+          "isShow",
+          "pkId",
+          "ringPrice"
+        ],
+        "undocumentedDataFields": [
+          "caseImg",
+          "caseIntro",
+          "caseLink3d",
+          "caseName",
+          "casePrice",
+          "gmtCreate",
+          "gmtModified",
+          "imgLinks",
+          "isShow",
+          "pkId",
+          "ringPrice"
+        ],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20,
+        "isShow": 1
+      },
+      "responseDataPreview": {
+        "caseImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772765346183_测试图片.jpg",
+        "caseIntro": "11",
+        "caseLink3d": "",
+        "caseName": "2222",
+        "casePrice": 110,
+        "gmtCreate": "2026-03-06 10:49:24",
+        "gmtModified": "2026-03-27 09:45:58",
+        "imgLinks": null,
+        "isShow": "1",
+        "pkId": "287323145385873409",
+        "ringPrice": null
+      }
+    },
+    {
+      "name": "材质详情",
+      "uiEntry": "features/catalog/repository.ts",
+      "method": "GET",
+      "pathTemplate": "/v1/bizPhoneCase/findById/{pkId}",
+      "path": "/v1/bizPhoneCase/findById/287323145385873409",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "caseImg",
+          "caseIntro",
+          "caseLink3d",
+          "caseName",
+          "casePrice",
+          "gmtCreate",
+          "gmtModified",
+          "imgLinks",
+          "isShow",
+          "pkId",
+          "ringPrice"
+        ],
+        "undocumentedDataFields": [
+          "caseImg",
+          "caseIntro",
+          "caseLink3d",
+          "caseName",
+          "casePrice",
+          "gmtCreate",
+          "gmtModified",
+          "imgLinks",
+          "isShow",
+          "pkId",
+          "ringPrice"
+        ],
+        "missingDataFields": []
+      },
+      "responseDataPreview": {
+        "caseImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772765346183_测试图片.jpg",
+        "caseIntro": "11",
+        "caseLink3d": "",
+        "caseName": "2222",
+        "casePrice": 110,
+        "gmtCreate": "2026-03-06 10:49:24",
+        "gmtModified": "2026-03-27 09:45:58",
+        "imgLinks": null,
+        "isShow": "1",
+        "pkId": "287323145385873409",
+        "ringPrice": null
+      }
+    },
+    {
+      "name": "图片分类列表",
+      "uiEntry": "components/diy-editor/panels/diy-editor-panels.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/bizPictureType/findAllBySearch",
+      "path": "/v1/bizPictureType/findAllBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "pageNum",
+          "pageSize"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "num",
+          "pkId",
+          "typeImg",
+          "typeName"
+        ],
+        "undocumentedDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "num",
+          "pkId",
+          "typeImg",
+          "typeName"
+        ],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20
+      },
+      "responseDataPreview": {
+        "gmtCreate": "2026-03-05 16:34:16",
+        "gmtModified": "2026-03-05 16:34:23",
+        "num": "1",
+        "pkId": "287047547933470721",
+        "typeImg": "",
+        "typeName": "测试分类11"
+      }
+    },
+    {
+      "name": "图片分类分页",
+      "uiEntry": "components/diy-editor/panels/diy-editor-panels.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/bizPictureType/findPageBySearch",
+      "path": "/v1/bizPictureType/findPageBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "pageNum",
+          "pageSize"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "num",
+          "pkId",
+          "typeImg",
+          "typeName"
+        ],
+        "undocumentedDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "num",
+          "pkId",
+          "typeImg",
+          "typeName"
+        ],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20
+      },
+      "responseDataPreview": {
+        "gmtCreate": "2026-03-05 16:34:16",
+        "gmtModified": "2026-03-05 16:34:23",
+        "num": "1",
+        "pkId": "287047547933470721",
+        "typeImg": "",
+        "typeName": "测试分类11"
+      }
+    },
+    {
+      "name": "图片分页",
+      "uiEntry": "components/diy-editor/panels/diy-editor-panels.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/bizPicture/findPageBySearch",
+      "path": "/v1/bizPicture/findPageBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "pageNum",
+          "pageSize",
+          "pictureTypeId"
+        ],
+        "requiredFields": [
+          "pictureTypeId"
+        ],
+        "actualFields": [
+          "pageNum",
+          "pageSize",
+          "pictureTypeId"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "pictureImage",
+          "pictureIntro",
+          "pictureName",
+          "pictureTypeId",
+          "pkId",
+          "useNum"
+        ],
+        "undocumentedDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "pictureImage",
+          "pictureIntro",
+          "pictureName",
+          "pictureTypeId",
+          "pkId",
+          "useNum"
+        ],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20,
+        "pictureTypeId": "287047547933470721"
+      },
+      "responseDataPreview": {
+        "gmtCreate": "2026-03-26 17:09:02",
+        "gmtModified": "2026-03-26 17:09:02",
+        "pictureImage": "https://keaiji.oss-cn-beijing.aliyuncs.com/test/picture/1774516140671_test.jpg",
+        "pictureIntro": "11",
+        "pictureName": "11",
+        "pictureTypeId": "287047547933470721",
+        "pkId": "294666441691054081",
+        "useNum": "0"
+      }
+    },
+    {
+      "name": "贴纸分类列表",
+      "uiEntry": "components/diy-editor/panels/diy-editor-panels.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/bizStickerType/findAllBySearch",
+      "path": "/v1/bizStickerType/findAllBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "pageNum",
+          "pageSize"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "num",
+          "pkId",
+          "typeImg",
+          "typeName"
+        ],
+        "undocumentedDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "num",
+          "pkId",
+          "typeImg",
+          "typeName"
+        ],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20
+      },
+      "responseDataPreview": {
+        "gmtCreate": "2026-03-05 16:34:16",
+        "gmtModified": "2026-03-26 16:38:49",
+        "num": "1",
+        "pkId": "287047547933470721",
+        "typeImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/test/sticker/1774514327929_wai.png",
+        "typeName": "测试分类11"
+      }
+    },
+    {
+      "name": "贴纸分类分页",
+      "uiEntry": "components/diy-editor/panels/diy-editor-panels.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/bizStickerType/findPageBySearch",
+      "path": "/v1/bizStickerType/findPageBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "pageNum",
+          "pageSize"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "num",
+          "pkId",
+          "typeImg",
+          "typeName"
+        ],
+        "undocumentedDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "num",
+          "pkId",
+          "typeImg",
+          "typeName"
+        ],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20
+      },
+      "responseDataPreview": {
+        "gmtCreate": "2026-03-05 16:34:16",
+        "gmtModified": "2026-03-26 16:38:49",
+        "num": "1",
+        "pkId": "287047547933470721",
+        "typeImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/test/sticker/1774514327929_wai.png",
+        "typeName": "测试分类11"
+      }
+    },
+    {
+      "name": "贴纸分页",
+      "uiEntry": "components/diy-editor/panels/diy-editor-panels.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/bizSticker/findPageBySearch",
+      "path": "/v1/bizSticker/findPageBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "pageNum",
+          "pageSize",
+          "stickerTypeId"
+        ],
+        "requiredFields": [
+          "stickerTypeId"
+        ],
+        "actualFields": [
+          "pageNum",
+          "pageSize",
+          "stickerTypeId"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "pkId",
+          "stickerImage",
+          "stickerIntro",
+          "stickerName",
+          "stickerTypeId",
+          "useNum"
+        ],
+        "undocumentedDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "pkId",
+          "stickerImage",
+          "stickerIntro",
+          "stickerName",
+          "stickerTypeId",
+          "useNum"
+        ],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20,
+        "stickerTypeId": "287047547933470721"
+      },
+      "responseDataPreview": {
+        "gmtCreate": "2026-03-05 16:45:53",
+        "gmtModified": "2026-03-05 16:45:53",
+        "pkId": "287050472818782210",
+        "stickerImage": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772700349054_测试图片.jpg",
+        "stickerIntro": "11",
+        "stickerName": "测试图案1",
+        "stickerTypeId": "287047547933470721",
+        "useNum": "0"
+      }
+    },
+    {
+      "name": "抠图记录列表",
+      "uiEntry": "features/diy-editor/repository.ts",
+      "method": "POST",
+      "pathTemplate": "/v1/appUserCutoutImg/findAllBySearch",
+      "path": "/v1/appUserCutoutImg/findAllBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "cutoutImg",
+          "pageNum",
+          "pageSize",
+          "uploadImg",
+          "userId",
+          "userImg",
+          "userName"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize",
+          "userId"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20,
+        "userId": "2"
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "抠图记录保存(直传URL)",
+      "uiEntry": "features/diy-editor/repository.ts",
+      "method": "POST",
+      "pathTemplate": "/v1/appUserCutoutImg/save",
+      "path": "/v1/appUserCutoutImg/save",
+      "httpStatus": 200,
+      "code": "6001",
+      "msg": "抠图接口调用失败",
+      "status": false,
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [
+          "cutoutImg",
+          "gmtCreate",
+          "pkId",
+          "userId",
+          "userImg",
+          "userName"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "uploadImg",
+          "cutoutImg"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": [
+          "uploadImg"
+        ]
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "uploadImg": "https://example.com/source.png",
+        "cutoutImg": "https://example.com/cutout.png"
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "抠图记录删除(样例ID)",
+      "uiEntry": "features/diy-editor/repository.ts",
+      "method": "POST",
+      "pathTemplate": "/v1/appUserCutoutImg/deleteById/{pkId}",
+      "path": "/v1/appUserCutoutImg/deleteById/1",
+      "httpStatus": 200,
+      "code": "1504",
+      "msg": "删除失败",
+      "status": false,
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "抠图记录保存(文件上传)",
+      "uiEntry": "features/diy-editor/repository.ts",
+      "method": "POST",
+      "pathTemplate": "/v1/appUserCutoutImg/saveByFile",
+      "path": "/v1/appUserCutoutImg/saveByFile",
+      "httpStatus": 200,
+      "code": "6001",
+      "msg": "抠图接口调用失败",
+      "status": false,
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "退款申请保存(最小请求)",
+      "uiEntry": "待接入",
+      "method": "POST",
+      "pathTemplate": "/v1/appUserRefundApply/save",
+      "path": "/v1/appUserRefundApply/save",
+      "httpStatus": 200,
+      "code": "1501",
+      "msg": "参数错误",
+      "status": false,
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [
+          "gmtCreate",
+          "isAgree",
+          "orderId",
+          "orderNo",
+          "orderPrice",
+          "pkId",
+          "refundReason",
+          "userId",
+          "userImg",
+          "userName"
+        ],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {},
+      "responseDataPreview": "参数错误:orderId_不能为null;orderNo_不能为null;isAgree_不能为null;refundReason_不能为null;orderPrice_不能为null;"
+    },
+    {
+      "name": "订单列表分页",
+      "uiEntry": "components/screens/order/my-orders-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/ordOrder/findPageBySearch",
+      "path": "/v1/ordOrder/findPageBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "isDelete",
+          "orderNo",
+          "orderStatus",
+          "pageNum",
+          "pageSize",
+          "userId"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize",
+          "userId"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "address",
+          "brandId",
+          "brandName",
+          "cancelTime",
+          "closeTime",
+          "couponId",
+          "couponPrice",
+          "couponType",
+          "courier",
+          "deliveryTime",
+          "designPrice",
+          "finishTime",
+          "gmtCreate",
+          "gmtModified",
+          "isDelete",
+          "isReview",
+          "modelId",
+          "modelName",
+          "orderNo",
+          "orderPrice",
+          "orderSource",
+          "orderStatus",
+          "payCurrency",
+          "payPrice",
+          "payStatus",
+          "payTime",
+          "phoneCaseId",
+          "phoneCaseName",
+          "phoneCasePrice",
+          "pkId",
+          "printEffectId",
+          "printEffectName",
+          "printEffectPrice",
+          "printImg1",
+          "printImg2",
+          "recipient",
+          "recipientPhone",
+          "refundTime",
+          "showImg",
+          "trackingNumber",
+          "userEmail",
+          "userId",
+          "userImg",
+          "userName"
+        ],
+        "undocumentedDataFields": [
+          "address",
+          "brandId",
+          "brandName",
+          "cancelTime",
+          "closeTime",
+          "couponId",
+          "couponPrice",
+          "couponType",
+          "courier",
+          "deliveryTime",
+          "designPrice",
+          "finishTime",
+          "gmtCreate",
+          "gmtModified",
+          "isDelete",
+          "isReview",
+          "modelId",
+          "modelName",
+          "orderNo",
+          "orderPrice",
+          "orderSource",
+          "orderStatus",
+          "payCurrency",
+          "payPrice",
+          "payStatus",
+          "payTime",
+          "phoneCaseId",
+          "phoneCaseName",
+          "phoneCasePrice",
+          "pkId",
+          "printEffectId",
+          "printEffectName",
+          "printEffectPrice",
+          "printImg1",
+          "printImg2",
+          "recipient",
+          "recipientPhone",
+          "refundTime",
+          "showImg",
+          "trackingNumber",
+          "userEmail",
+          "userId",
+          "userImg",
+          "userName"
+        ],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20,
+        "userId": "2"
+      },
+      "responseDataPreview": {
+        "address": "123123123",
+        "brandId": "0",
+        "brandName": "",
+        "cancelTime": null,
+        "closeTime": "2026-04-29 16:56:16",
+        "couponId": null,
+        "couponPrice": 0,
+        "couponType": null,
+        "courier": "123",
+        "deliveryTime": null,
+        "designPrice": 15,
+        "finishTime": "2026-04-29 16:56:16",
+        "gmtCreate": "2026-03-27 17:29:12",
+        "gmtModified": null,
+        "isDelete": "0",
+        "isReview": null,
+        "modelId": "0",
+        "modelName": "",
+        "orderNo": "11111",
+        "orderPrice": 45,
+        "orderSource": "1",
+        "orderStatus": "1",
+        "payCurrency": "CNY",
+        "payPrice": 45,
+        "payStatus": "1",
+        "payTime": "2026-03-27 17:28:48",
+        "phoneCaseId": "287322944013144066",
+        "phoneCaseName": "11",
+        "phoneCasePrice": 15,
+        "pkId": "1",
+        "printEffectId": "287051206910062594",
+        "printEffectName": "测试效果11",
+        "printEffectPrice": 15,
+        "printImg1": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772700521327_测试图片.jpg",
+        "printImg2": null,
+        "recipient": "123123",
+        "recipientPhone": "123123123",
+        "refundTime": null,
+        "showImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772700521327_测试图片.jpg",
+        "trackingNumber": "123123",
+        "userEmail": "11@11.com",
+        "userId": "2",
+        "userImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772700521327_测试图片.jpg",
+        "userName": "111"
+      }
+    },
+    {
+      "name": "订单评价分页",
+      "uiEntry": "components/screens/order/order-detail-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/ordOrderReview/findPageBySearch",
+      "path": "/v1/ordOrderReview/findPageBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "content",
+          "isAnonymous",
+          "orderId",
+          "pageNum",
+          "pageSize",
+          "rating",
+          "tag",
+          "userId",
+          "userName"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize",
+          "userId"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20,
+        "userId": "2"
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "订单评价详情(样例ID)",
+      "uiEntry": "components/screens/order/order-detail-screen.tsx",
+      "method": "GET",
+      "pathTemplate": "/v1/ordOrderReview/findById/{pkId}",
+      "path": "/v1/ordOrderReview/findById/1",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "订单保存(最小请求)",
+      "uiEntry": "components/screens/order/order-confirm-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/ordOrder/save",
+      "path": "/v1/ordOrder/save",
+      "httpStatus": 200,
+      "code": "1501",
+      "msg": "参数错误",
+      "status": false,
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [
+          "address",
+          "brandId",
+          "brandName",
+          "cancelTime",
+          "closeTime",
+          "couponId",
+          "couponPrice",
+          "couponType",
+          "courier",
+          "deliveryTime",
+          "designPrice",
+          "finishTime",
+          "gmtCreate",
+          "isDelete",
+          "isReview",
+          "modelId",
+          "modelName",
+          "orderNo",
+          "orderPrice",
+          "orderSource",
+          "orderStatus",
+          "payCurrency",
+          "payPrice",
+          "payStatus",
+          "payTime",
+          "phoneCaseId",
+          "phoneCaseName",
+          "phoneCasePrice",
+          "pkId",
+          "printEffectId",
+          "printEffectName",
+          "printEffectPrice",
+          "printImg1",
+          "printImg2",
+          "recipient",
+          "recipientPhone",
+          "refundTime",
+          "showImg",
+          "trackingNumber",
+          "userEmail",
+          "userId",
+          "userImg",
+          "userName"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "userId",
+          "phoneCaseId",
+          "printEffectId",
+          "brandId",
+          "modelId",
+          "orderStatus"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "userId": "2",
+        "phoneCaseId": "287323145385873409",
+        "printEffectId": "287051260370661378",
+        "brandId": "287048513764241410",
+        "modelId": "1",
+        "orderStatus": "1"
+      },
+      "responseDataPreview": "参数错误:printEffectName_不能为null;printImg2_不能为null;brandName_不能为null;designPrice_不能为null;printImg1_不能为null;phoneCasePrice_不能为null;orderSource_不能为null;orderNo_不能为null;payPrice_不能为null;modelName_不能为null;printEffectPrice_不能为null;showImg_不能为null;phoneCaseName_不能为null;orderPrice_不能为null;"
+    },
+    {
+      "name": "订单详情(样例ID)",
+      "uiEntry": "components/screens/order/order-detail-screen.tsx",
+      "method": "GET",
+      "pathTemplate": "/v1/ordOrder/findById/{pkId}",
+      "path": "/v1/ordOrder/findById/1",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "address",
+          "brandId",
+          "brandName",
+          "cancelTime",
+          "closeTime",
+          "couponId",
+          "couponPrice",
+          "couponType",
+          "courier",
+          "deliveryTime",
+          "designPrice",
+          "finishTime",
+          "gmtCreate",
+          "gmtModified",
+          "isDelete",
+          "isReview",
+          "modelId",
+          "modelName",
+          "orderNo",
+          "orderPrice",
+          "orderSource",
+          "orderStatus",
+          "payCurrency",
+          "payPrice",
+          "payStatus",
+          "payTime",
+          "phoneCaseId",
+          "phoneCaseName",
+          "phoneCasePrice",
+          "pkId",
+          "printEffectId",
+          "printEffectName",
+          "printEffectPrice",
+          "printImg1",
+          "printImg2",
+          "recipient",
+          "recipientPhone",
+          "refundTime",
+          "showImg",
+          "trackingNumber",
+          "userEmail",
+          "userId",
+          "userImg",
+          "userName"
+        ],
+        "undocumentedDataFields": [
+          "address",
+          "brandId",
+          "brandName",
+          "cancelTime",
+          "closeTime",
+          "couponId",
+          "couponPrice",
+          "couponType",
+          "courier",
+          "deliveryTime",
+          "designPrice",
+          "finishTime",
+          "gmtCreate",
+          "gmtModified",
+          "isDelete",
+          "isReview",
+          "modelId",
+          "modelName",
+          "orderNo",
+          "orderPrice",
+          "orderSource",
+          "orderStatus",
+          "payCurrency",
+          "payPrice",
+          "payStatus",
+          "payTime",
+          "phoneCaseId",
+          "phoneCaseName",
+          "phoneCasePrice",
+          "pkId",
+          "printEffectId",
+          "printEffectName",
+          "printEffectPrice",
+          "printImg1",
+          "printImg2",
+          "recipient",
+          "recipientPhone",
+          "refundTime",
+          "showImg",
+          "trackingNumber",
+          "userEmail",
+          "userId",
+          "userImg",
+          "userName"
+        ],
+        "missingDataFields": []
+      },
+      "responseDataPreview": {
+        "address": "123123123",
+        "brandId": "0",
+        "brandName": "",
+        "cancelTime": null,
+        "closeTime": "2026-04-29 16:56:16",
+        "couponId": null,
+        "couponPrice": 0,
+        "couponType": null,
+        "courier": "123",
+        "deliveryTime": null,
+        "designPrice": 15,
+        "finishTime": "2026-04-29 16:56:16",
+        "gmtCreate": "2026-03-27 17:29:12",
+        "gmtModified": null,
+        "isDelete": "0",
+        "isReview": null,
+        "modelId": "0",
+        "modelName": "",
+        "orderNo": "11111",
+        "orderPrice": 45,
+        "orderSource": "1",
+        "orderStatus": "1",
+        "payCurrency": "CNY",
+        "payPrice": 45,
+        "payStatus": "1",
+        "payTime": "2026-03-27 17:28:48",
+        "phoneCaseId": "287322944013144066",
+        "phoneCaseName": "11",
+        "phoneCasePrice": 15,
+        "pkId": "1",
+        "printEffectId": "287051206910062594",
+        "printEffectName": "测试效果11",
+        "printEffectPrice": 15,
+        "printImg1": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772700521327_测试图片.jpg",
+        "printImg2": null,
+        "recipient": "123123",
+        "recipientPhone": "123123123",
+        "refundTime": null,
+        "showImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772700521327_测试图片.jpg",
+        "trackingNumber": "123123",
+        "userEmail": "11@11.com",
+        "userId": "2",
+        "userImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772700521327_测试图片.jpg",
+        "userName": "111"
+      }
+    },
+    {
+      "name": "订单支付(样例ID)",
+      "uiEntry": "components/screens/order/order-detail-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/ordOrder/pay/{id}",
+      "path": "/v1/ordOrder/pay/1",
+      "httpStatus": 200,
+      "code": "1502",
+      "msg": "操作失败",
+      "status": false,
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "responseDataPreview": "订单状态不正确，无法支付"
+    },
+    {
+      "name": "订单取消(样例ID)",
+      "uiEntry": "components/screens/order/order-detail-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/ordOrder/cancel/{pkId}",
+      "path": "/v1/ordOrder/cancel/1",
+      "httpStatus": 200,
+      "code": "1502",
+      "msg": "操作失败",
+      "status": false,
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "订单支付回调(样例)",
+      "uiEntry": "待接入",
+      "method": "POST",
+      "pathTemplate": "/v1/ordOrder/payNotify",
+      "path": "/v1/ordOrder/payNotify",
+      "httpStatus": 200,
+      "code": "1502",
+      "msg": "操作失败",
+      "status": false,
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [
+          "id",
+          "tradeNo",
+          "payAmount",
+          "payStatus"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": [
+          "id",
+          "tradeNo",
+          "payAmount",
+          "payStatus"
+        ]
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "id": "1",
+        "tradeNo": "debug-联调1777455416758",
+        "payAmount": 0.01,
+        "payStatus": "SUCCESS"
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "订单评价保存(最小请求)",
+      "uiEntry": "components/screens/order/order-detail-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/ordOrderReview/save",
+      "path": "/v1/ordOrderReview/save",
+      "httpStatus": 200,
+      "code": "1501",
+      "msg": "参数错误",
+      "status": false,
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [
+          "content",
+          "gmtCreate",
+          "isAnonymous",
+          "orderId",
+          "pkId",
+          "rating",
+          "tag",
+          "userId",
+          "userImg",
+          "userName"
+        ],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {},
+      "responseDataPreview": "参数错误:orderId_不能为null;tag_不能为null;rating_不能为null;isAnonymous_不能为null;content_不能为null;"
+    },
+    {
+      "name": "优惠券分页",
+      "uiEntry": "components/screens/mine/coupons-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/v1/ordCoupon/findPageBySearch",
+      "path": "/v1/ordCoupon/findPageBySearch",
+      "httpStatus": 404,
+      "status": "404",
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [
+          "couponType",
+          "pageNum",
+          "pageSize",
+          "useType",
+          "userId"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize",
+          "userId"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20,
+        "userId": "2"
+      }
+    },
+    {
+      "name": "系统配置",
+      "uiEntry": "待接入",
+      "method": "GET",
+      "pathTemplate": "/v1/setGeneralSetting/find",
+      "path": "/v1/setGeneralSetting/find",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "我的设计-全量",
+      "uiEntry": "待接入",
+      "method": "POST",
+      "pathTemplate": "/v1/appUserDesign/findAllBySearch",
+      "path": "/v1/appUserDesign/findAllBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "pageNum",
+          "pageSize",
+          "userId"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "我的设计-分页",
+      "uiEntry": "待接入",
+      "method": "POST",
+      "pathTemplate": "/v1/appUserDesign/findPageBySearch",
+      "path": "/v1/appUserDesign/findPageBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "pageNum",
+          "pageSize",
+          "userId"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "我的设计-详情(样例ID)",
+      "uiEntry": "待接入",
+      "method": "GET",
+      "pathTemplate": "/v1/appUserDesign/findById/{pkId}",
+      "path": "/v1/appUserDesign/findById/1",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "brandId",
+          "brandName",
+          "gmtCreate",
+          "gmtModified",
+          "modelId",
+          "modelName",
+          "phoneCaseId",
+          "phoneCaseName",
+          "pkId",
+          "printEffectId",
+          "printEffectName",
+          "printImg1",
+          "printImg2",
+          "showImg",
+          "userEmail",
+          "userId",
+          "userImg",
+          "userName"
+        ],
+        "undocumentedDataFields": [
+          "brandId",
+          "brandName",
+          "gmtCreate",
+          "gmtModified",
+          "modelId",
+          "modelName",
+          "phoneCaseId",
+          "phoneCaseName",
+          "pkId",
+          "printEffectId",
+          "printEffectName",
+          "printImg1",
+          "printImg2",
+          "showImg",
+          "userEmail",
+          "userId",
+          "userImg",
+          "userName"
+        ],
+        "missingDataFields": []
+      },
+      "responseDataPreview": {
+        "brandId": "0",
+        "brandName": "",
+        "gmtCreate": "2026-03-27 17:29:12",
+        "gmtModified": "2026-04-13 18:00:29",
+        "modelId": "0",
+        "modelName": "",
+        "phoneCaseId": "287322944013144066",
+        "phoneCaseName": "11",
+        "pkId": "1",
+        "printEffectId": "287051206910062594",
+        "printEffectName": "测试效果11",
+        "printImg1": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772700521327_测试图片.jpg",
+        "printImg2": "",
+        "showImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772700521327_测试图片.jpg",
+        "userEmail": "11@11.com",
+        "userId": "1",
+        "userImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772700521327_测试图片.jpg",
+        "userName": "111"
+      }
+    },
+    {
+      "name": "我的设计-删除(样例ID)",
+      "uiEntry": "待接入",
+      "method": "POST",
+      "pathTemplate": "/v1/appUserDesign/deleteById/{pkId}",
+      "path": "/v1/appUserDesign/deleteById/1",
+      "httpStatus": 200,
+      "code": "1504",
+      "msg": "删除失败",
+      "status": false,
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "热门设计-分页",
+      "uiEntry": "待接入",
+      "method": "POST",
+      "pathTemplate": "/v1/bizPopularDesign/findPageBySearch",
+      "path": "/v1/bizPopularDesign/findPageBySearch",
+      "httpStatus": 200,
+      "code": "9001",
+      "msg": "数据库错误",
+      "status": false,
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [
+          "isShow",
+          "pageNum",
+          "pageSize",
+          "tagId"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "热门设计-详情(样例ID)",
+      "uiEntry": "待接入",
+      "method": "GET",
+      "pathTemplate": "/v1/bizPopularDesign/findById/{pkId}",
+      "path": "/v1/bizPopularDesign/findById/1",
+      "httpStatus": 200,
+      "code": "9001",
+      "msg": "数据库错误",
+      "status": false,
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "热门标签-全量",
+      "uiEntry": "待接入",
+      "method": "POST",
+      "pathTemplate": "/v1/bizPopularDesignTag/findAllBySearch",
+      "path": "/v1/bizPopularDesignTag/findAllBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "isShow",
+          "pageNum",
+          "pageSize",
+          "tagName"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "isShow",
+          "pkId",
+          "tagName"
+        ],
+        "undocumentedDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "isShow",
+          "pkId",
+          "tagName"
+        ],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20
+      },
+      "responseDataPreview": {
+        "gmtCreate": "2026-04-29 16:55:07",
+        "gmtModified": "2026-04-29 16:55:07",
+        "isShow": "1",
+        "pkId": "306984126246326273",
+        "tagName": "联调标签-联调1777452901436"
+      }
+    },
+    {
+      "name": "热门标签-分页",
+      "uiEntry": "待接入",
+      "method": "POST",
+      "pathTemplate": "/v1/bizPopularDesignTag/findPageBySearch",
+      "path": "/v1/bizPopularDesignTag/findPageBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "isShow",
+          "pageNum",
+          "pageSize",
+          "tagName"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "isShow",
+          "pkId",
+          "tagName"
+        ],
+        "undocumentedDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "isShow",
+          "pkId",
+          "tagName"
+        ],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20
+      },
+      "responseDataPreview": {
+        "gmtCreate": "2026-04-29 16:55:07",
+        "gmtModified": "2026-04-29 16:55:07",
+        "isShow": "1",
+        "pkId": "306984126246326273",
+        "tagName": "联调标签-联调1777452901436"
+      }
+    },
+    {
+      "name": "热门标签-详情(样例ID)",
+      "uiEntry": "待接入",
+      "method": "GET",
+      "pathTemplate": "/v1/bizPopularDesignTag/findById/{pkId}",
+      "path": "/v1/bizPopularDesignTag/findById/1",
+      "httpStatus": 200,
+      "code": "1502",
+      "msg": "操作失败",
+      "status": false,
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "热门标签-新增",
+      "uiEntry": "待接入",
+      "method": "POST",
+      "pathTemplate": "/v1/bizPopularDesignTag/save",
+      "path": "/v1/bizPopularDesignTag/save",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "保存成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "gmtCreate",
+          "isShow",
+          "pkId",
+          "tagName"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "tagName",
+          "isShow",
+          "sort"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": [
+          "sort"
+        ]
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "tagName": "联调标签-联调1777455416758",
+        "isShow": "1",
+        "sort": 1
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "热门标签-新增后查询",
+      "uiEntry": "待接入",
+      "method": "POST",
+      "pathTemplate": "/v1/bizPopularDesignTag/findAllBySearch",
+      "path": "/v1/bizPopularDesignTag/findAllBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "isShow",
+          "pageNum",
+          "pageSize",
+          "tagName"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "isShow",
+          "pkId",
+          "tagName"
+        ],
+        "undocumentedDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "isShow",
+          "pkId",
+          "tagName"
+        ],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 50
+      },
+      "responseDataPreview": {
+        "gmtCreate": "2026-04-29 16:55:07",
+        "gmtModified": "2026-04-29 16:55:07",
+        "isShow": "1",
+        "pkId": "306984126246326273",
+        "tagName": "联调标签-联调1777452901436"
+      }
+    },
+    {
+      "name": "热门标签-更新",
+      "uiEntry": "待接入",
+      "method": "POST",
+      "pathTemplate": "/v1/bizPopularDesignTag/update",
+      "path": "/v1/bizPopularDesignTag/update",
+      "httpStatus": 200,
+      "code": "9001",
+      "msg": "数据库错误",
+      "status": false,
+      "isBusinessSuccess": false,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "gmtCreate",
+          "isShow",
+          "pkId",
+          "tagName"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pkId",
+          "tagName",
+          "isShow",
+          "sort"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": [
+          "sort"
+        ]
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pkId": "306994668738482177",
+        "tagName": "联调标签-联调1777455416758-更新",
+        "isShow": "1",
+        "sort": 2
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "热门标签-删除(单个)",
+      "uiEntry": "待接入",
+      "method": "POST",
+      "pathTemplate": "/v1/bizPopularDesignTag/deleteById/{pkId}",
+      "path": "/v1/bizPopularDesignTag/deleteById/306994668738482177",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "删除成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "热门标签-删除(批量)",
+      "uiEntry": "待接入",
+      "method": "POST",
+      "pathTemplate": "/v1/bizPopularDesignTag/deleteByIds",
+      "path": "/v1/bizPopularDesignTag/deleteByIds",
+      "httpStatus": 200,
+      "code": "1501",
+      "msg": "参数错误",
+      "status": false,
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [
+          "ids"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": [
+          "ids"
+        ]
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "ids": [
+          "306994668738482177"
+        ]
+      },
+      "responseDataPreview": "JSON parse error: format error, offset 1, character {, line 1, column 2, fastjson-version 2.0.27 {\"ids\":[\"306994668738482177\"]}; nested exception is com.alibaba.fastjson2.JSONException: format error, offset 1, character {, line 1, column 2, fastjson-version 2.0.27 {\"ids\":[\"306994668738482177\"]}"
+    },
+    {
+      "name": "意见反馈保存",
+      "uiEntry": "待接入",
+      "method": "POST",
+      "pathTemplate": "/v1/appUserFeedback/save",
+      "path": "/v1/appUserFeedback/save",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "保存成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "contact",
+          "feedback",
+          "gmtCreate",
+          "pkId",
+          "userEmail",
+          "userId",
+          "userImg",
+          "userName"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "feedback"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "feedback": "联调反馈-联调1777455416758"
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "微信绑定",
+      "uiEntry": "components/screens/mine/account-security-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/bind/wx",
+      "path": "/bind/wx",
+      "httpStatus": 200,
+      "code": "9001",
+      "msg": "数据库错误",
+      "status": false,
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [
+          "code"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "code"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "code": "test-code"
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "微信登录(测试码)",
+      "uiEntry": "components/screens/mine/login-code-screen.tsx",
+      "method": "POST",
+      "pathTemplate": "/login/wechat",
+      "path": "/login/wechat",
+      "httpStatus": 200,
+      "code": "1005",
+      "msg": "获取openid失败",
+      "status": false,
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [
+          "code"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "code"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "code": "test-code"
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "账号注销申请",
+      "uiEntry": "components/screens/mine/account-deletion-screen.tsx",
+      "method": "GET",
+      "pathTemplate": "/userOff",
+      "path": "/userOff",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "修改成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "账号注销撤销",
+      "uiEntry": "components/screens/mine/account-deletion-screen.tsx",
+      "method": "GET",
+      "pathTemplate": "/cancel/userOff",
+      "path": "/cancel/userOff",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "responseDataPreview": null
+    },
+    {
+      "name": "健康检查",
+      "uiEntry": "诊断",
+      "method": "GET",
+      "pathTemplate": "/health",
+      "path": "/health",
+      "httpStatus": 200,
+      "status": "UP",
+      "isBusinessSuccess": false,
+      "expectSuccess": false,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      }
+    },
+    {
+      "name": "安全上传URL",
+      "uiEntry": "待接入",
+      "method": "POST",
+      "pathTemplate": "/secureImageUploadUrl",
+      "path": "/secureImageUploadUrl",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "contentType",
+          "objectName"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "objectName",
+          "contentType"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "uploadUrl",
+          "showUrl"
+        ],
+        "undocumentedDataFields": [
+          "uploadUrl",
+          "showUrl"
+        ],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "objectName": [
+          "debug/联调1777455416758.png"
+        ],
+        "contentType": [
+          "image/png"
+        ]
+      },
+      "responseDataPreview": {
+        "uploadUrl": [
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/debug/%E8%81%94%E8%B0%831777455416758.png?Expires=1777456021&OSSAccessKeyId=LTAI5t6zx9FbHM3HuKEt7Gue&Signature=sKxfBkR%2BS1%2BN1ULW4ROu8x0y9Xc%3D"
+        ],
+        "showUrl": [
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/debug/联调1777455416758.png"
+        ]
+      }
+    },
+    {
+      "name": "工艺分页",
+      "uiEntry": "features/catalog/repository.ts",
+      "method": "POST",
+      "pathTemplate": "/v1/bizPrintEffect/findPageBySearch",
+      "path": "/v1/bizPrintEffect/findPageBySearch",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [
+          "isShow",
+          "pageNum",
+          "pageSize"
+        ],
+        "requiredFields": [],
+        "actualFields": [
+          "pageNum",
+          "pageSize",
+          "isShow"
+        ],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [
+          "effectImg",
+          "effectIntro",
+          "effectLink3d",
+          "effectName",
+          "effectPrice",
+          "gmtCreate",
+          "gmtModified",
+          "imgLinks",
+          "isShow",
+          "pkId"
+        ],
+        "undocumentedDataFields": [
+          "effectImg",
+          "effectIntro",
+          "effectLink3d",
+          "effectName",
+          "effectPrice",
+          "gmtCreate",
+          "gmtModified",
+          "imgLinks",
+          "isShow",
+          "pkId"
+        ],
+        "missingDataFields": []
+      },
+      "requestBody": {
+        "pageNum": 1,
+        "pageSize": 20,
+        "isShow": 1
+      },
+      "responseDataPreview": {
+        "effectImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772700539302_测试图片.jpg",
+        "effectIntro": "2222",
+        "effectLink3d": "",
+        "effectName": "测试效果2",
+        "effectPrice": 0,
+        "gmtCreate": "2026-03-05 16:49:01",
+        "gmtModified": "2026-03-27 09:46:20",
+        "imgLinks": null,
+        "isShow": "1",
+        "pkId": "287051260370661378"
+      }
+    },
+    {
+      "name": "退出登录",
+      "uiEntry": "features/account/repository.ts",
+      "method": "GET",
+      "pathTemplate": "/logOut",
+      "path": "/logOut",
+      "httpStatus": 200,
+      "code": "10000",
+      "msg": "操作成功",
+      "status": true,
+      "isBusinessSuccess": true,
+      "expectSuccess": true,
+      "requestCheck": {
+        "expectedFields": [],
+        "requiredFields": [],
+        "actualFields": [],
+        "missingRequiredFields": [],
+        "extraFields": []
+      },
+      "responseCheck": {
+        "expectedDataFields": [],
+        "actualDataFields": [],
+        "undocumentedDataFields": [],
+        "missingDataFields": []
+      },
+      "responseDataPreview": null
+    }
+  ],
+  "issues": [
+    {
+      "type": "schema",
+      "case": "短信登录",
+      "endpoint": "POST /login/sms",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "accountType",
+          "applyOpenId",
+          "countryId",
+          "deactApplyTime",
+          "email",
+          "gmtCreate",
+          "gmtModified",
+          "googleOpenId",
+          "passportExpiration",
+          "pendingDeact",
+          "pkId",
+          "refreshToken",
+          "status",
+          "token",
+          "userImg",
+          "userName",
+          "userPhone",
+          "wechatOpenId"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "获取用户信息",
+      "endpoint": "GET /getUserInfo",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "accountType",
+          "applyOpenId",
+          "countryId",
+          "deactApplyTime",
+          "email",
+          "gmtCreate",
+          "gmtModified",
+          "googleOpenId",
+          "passportExpiration",
+          "pendingDeact",
+          "pkId",
+          "status",
+          "userImg",
+          "userName",
+          "userPhone",
+          "wechatOpenId"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "地址分页",
+      "endpoint": "POST /v1/appUserAddress/findPageBySearch",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "addressType",
+          "city",
+          "country",
+          "detailAddress",
+          "district",
+          "gmtCreate",
+          "gmtModified",
+          "isDefault",
+          "pkId",
+          "province",
+          "recipient",
+          "recipientPhone",
+          "userId"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "地址详情",
+      "endpoint": "GET /v1/appUserAddress/findById/{pkId}",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "addressType",
+          "city",
+          "country",
+          "detailAddress",
+          "district",
+          "gmtCreate",
+          "gmtModified",
+          "isDefault",
+          "pkId",
+          "province",
+          "recipient",
+          "recipientPhone",
+          "userId"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "品牌列表",
+      "endpoint": "POST /v1/bizBrand/findAllBySearch",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "brandLogo",
+          "brandName",
+          "gmtCreate",
+          "gmtModified",
+          "pkId",
+          "sortNum"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "工艺列表",
+      "endpoint": "POST /v1/bizPrintEffect/findAllBySearch",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "effectImg",
+          "effectIntro",
+          "effectLink3d",
+          "effectName",
+          "effectPrice",
+          "gmtCreate",
+          "gmtModified",
+          "imgLinks",
+          "isShow",
+          "pkId"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "工艺详情",
+      "endpoint": "GET /v1/bizPrintEffect/findById/{pkId}",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "effectImg",
+          "effectIntro",
+          "effectLink3d",
+          "effectName",
+          "effectPrice",
+          "gmtCreate",
+          "gmtModified",
+          "imgLinks",
+          "isShow",
+          "pkId"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "材质列表",
+      "endpoint": "POST /v1/bizPhoneCase/findAllBySearch",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "caseImg",
+          "caseIntro",
+          "caseLink3d",
+          "caseName",
+          "casePrice",
+          "gmtCreate",
+          "gmtModified",
+          "imgLinks",
+          "isShow",
+          "pkId",
+          "ringPrice"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "材质详情",
+      "endpoint": "GET /v1/bizPhoneCase/findById/{pkId}",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "caseImg",
+          "caseIntro",
+          "caseLink3d",
+          "caseName",
+          "casePrice",
+          "gmtCreate",
+          "gmtModified",
+          "imgLinks",
+          "isShow",
+          "pkId",
+          "ringPrice"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "图片分类列表",
+      "endpoint": "POST /v1/bizPictureType/findAllBySearch",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "num",
+          "pkId",
+          "typeImg",
+          "typeName"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "图片分类分页",
+      "endpoint": "POST /v1/bizPictureType/findPageBySearch",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "num",
+          "pkId",
+          "typeImg",
+          "typeName"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "图片分页",
+      "endpoint": "POST /v1/bizPicture/findPageBySearch",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "pictureImage",
+          "pictureIntro",
+          "pictureName",
+          "pictureTypeId",
+          "pkId",
+          "useNum"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "贴纸分类列表",
+      "endpoint": "POST /v1/bizStickerType/findAllBySearch",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "num",
+          "pkId",
+          "typeImg",
+          "typeName"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "贴纸分类分页",
+      "endpoint": "POST /v1/bizStickerType/findPageBySearch",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "num",
+          "pkId",
+          "typeImg",
+          "typeName"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "贴纸分页",
+      "endpoint": "POST /v1/bizSticker/findPageBySearch",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "pkId",
+          "stickerImage",
+          "stickerIntro",
+          "stickerName",
+          "stickerTypeId",
+          "useNum"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "订单列表分页",
+      "endpoint": "POST /v1/ordOrder/findPageBySearch",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "address",
+          "brandId",
+          "brandName",
+          "cancelTime",
+          "closeTime",
+          "couponId",
+          "couponPrice",
+          "couponType",
+          "courier",
+          "deliveryTime",
+          "designPrice",
+          "finishTime",
+          "gmtCreate",
+          "gmtModified",
+          "isDelete",
+          "isReview",
+          "modelId",
+          "modelName",
+          "orderNo",
+          "orderPrice",
+          "orderSource",
+          "orderStatus",
+          "payCurrency",
+          "payPrice",
+          "payStatus",
+          "payTime",
+          "phoneCaseId",
+          "phoneCaseName",
+          "phoneCasePrice",
+          "pkId",
+          "printEffectId",
+          "printEffectName",
+          "printEffectPrice",
+          "printImg1",
+          "printImg2",
+          "recipient",
+          "recipientPhone",
+          "refundTime",
+          "showImg",
+          "trackingNumber",
+          "userEmail",
+          "userId",
+          "userImg",
+          "userName"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "订单详情(样例ID)",
+      "endpoint": "GET /v1/ordOrder/findById/{pkId}",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "address",
+          "brandId",
+          "brandName",
+          "cancelTime",
+          "closeTime",
+          "couponId",
+          "couponPrice",
+          "couponType",
+          "courier",
+          "deliveryTime",
+          "designPrice",
+          "finishTime",
+          "gmtCreate",
+          "gmtModified",
+          "isDelete",
+          "isReview",
+          "modelId",
+          "modelName",
+          "orderNo",
+          "orderPrice",
+          "orderSource",
+          "orderStatus",
+          "payCurrency",
+          "payPrice",
+          "payStatus",
+          "payTime",
+          "phoneCaseId",
+          "phoneCaseName",
+          "phoneCasePrice",
+          "pkId",
+          "printEffectId",
+          "printEffectName",
+          "printEffectPrice",
+          "printImg1",
+          "printImg2",
+          "recipient",
+          "recipientPhone",
+          "refundTime",
+          "showImg",
+          "trackingNumber",
+          "userEmail",
+          "userId",
+          "userImg",
+          "userName"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "我的设计-详情(样例ID)",
+      "endpoint": "GET /v1/appUserDesign/findById/{pkId}",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "brandId",
+          "brandName",
+          "gmtCreate",
+          "gmtModified",
+          "modelId",
+          "modelName",
+          "phoneCaseId",
+          "phoneCaseName",
+          "pkId",
+          "printEffectId",
+          "printEffectName",
+          "printImg1",
+          "printImg2",
+          "showImg",
+          "userEmail",
+          "userId",
+          "userImg",
+          "userName"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "热门标签-全量",
+      "endpoint": "POST /v1/bizPopularDesignTag/findAllBySearch",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "isShow",
+          "pkId",
+          "tagName"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "热门标签-分页",
+      "endpoint": "POST /v1/bizPopularDesignTag/findPageBySearch",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "isShow",
+          "pkId",
+          "tagName"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "热门标签-新增后查询",
+      "endpoint": "POST /v1/bizPopularDesignTag/findAllBySearch",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "gmtCreate",
+          "gmtModified",
+          "isShow",
+          "pkId",
+          "tagName"
+        ]
+      }
+    },
+    {
+      "type": "backend",
+      "case": "热门标签-更新",
+      "endpoint": "POST /v1/bizPopularDesignTag/update",
+      "detail": {
+        "code": "9001",
+        "msg": "数据库错误",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": []
+      }
+    },
+    {
+      "type": "schema",
+      "case": "安全上传URL",
+      "endpoint": "POST /secureImageUploadUrl",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "uploadUrl",
+          "showUrl"
+        ]
+      }
+    },
+    {
+      "type": "schema",
+      "case": "工艺分页",
+      "endpoint": "POST /v1/bizPrintEffect/findPageBySearch",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "effectImg",
+          "effectIntro",
+          "effectLink3d",
+          "effectName",
+          "effectPrice",
+          "gmtCreate",
+          "gmtModified",
+          "imgLinks",
+          "isShow",
+          "pkId"
+        ]
+      }
+    }
+  ],
+  "notes": [
+    {
+      "case": "绑定手机号",
+      "detail": "当前账号绑定手机号返回失败：code=3016, msg=短信验证码错误"
+    }
+  ],
+  "finishedAt": "2026-04-29T09:37:02.194Z"
+}

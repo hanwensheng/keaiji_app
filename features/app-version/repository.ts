@@ -1,0 +1,136 @@
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+
+import { unwrapApiResult } from '@/api';
+import { appApi } from '@/api/modules';
+import type { AppVersionVO } from '@/api/modules/openapi-types';
+
+import type { AppVersionCheckResult } from './types';
+
+function normalizeVersion(value?: string | null) {
+  const normalized = value?.trim();
+  return normalized && normalized.length > 0 ? normalized : undefined;
+}
+
+function getPlatformCode() {
+  if (Platform.OS === 'android') {
+    return 1;
+  }
+
+  if (Platform.OS === 'ios') {
+    return 2;
+  }
+
+  return 0;
+}
+
+function compareSemverLike(left: string, right: string) {
+  const leftTokens = left.split('.').map((token) => Number.parseInt(token, 10));
+  const rightTokens = right.split('.').map((token) => Number.parseInt(token, 10));
+  const tokenLength = Math.max(leftTokens.length, rightTokens.length);
+
+  for (let index = 0; index < tokenLength; index += 1) {
+    const leftValue = Number.isFinite(leftTokens[index]) ? leftTokens[index] : 0;
+    const rightValue = Number.isFinite(rightTokens[index]) ? rightTokens[index] : 0;
+
+    if (leftValue > rightValue) {
+      return 1;
+    }
+
+    if (leftValue < rightValue) {
+      return -1;
+    }
+  }
+
+  return 0;
+}
+
+function hasNewerVersion(currentVersion: string, latestVersion?: string) {
+  if (!latestVersion) {
+    return false;
+  }
+
+  const semverLikePattern = /^\d+(\.\d+)*$/;
+  const currentIsSemverLike = semverLikePattern.test(currentVersion);
+  const latestIsSemverLike = semverLikePattern.test(latestVersion);
+
+  if (currentIsSemverLike && latestIsSemverLike) {
+    return compareSemverLike(currentVersion, latestVersion) < 0;
+  }
+
+  return currentVersion !== latestVersion;
+}
+
+function mapVersionPayload(data?: AppVersionVO | null) {
+  if (!data || typeof data !== 'object') {
+    return null;
+  }
+
+  const latestVersion = normalizeVersion(data.versionCode);
+  const title = normalizeVersion(data.title);
+  const content = normalizeVersion(data.content);
+  const downloadUrl = normalizeVersion(data.downloadUrl) ?? normalizeVersion(data.qrCodeUrl);
+
+  return {
+    latestVersion,
+    title,
+    content,
+    downloadUrl,
+    updateType: typeof data.updateType === 'number' ? data.updateType : undefined,
+  };
+}
+
+export function getCurrentAppVersion() {
+  return (
+    normalizeVersion(Constants.expoConfig?.version) ||
+    normalizeVersion(Constants.manifest2?.extra?.expoClient?.version) ||
+    '1.0.0'
+  );
+}
+
+export async function checkAppVersion(): Promise<AppVersionCheckResult> {
+  const currentVersion = getCurrentAppVersion();
+  const platformCandidates = Array.from(new Set([getPlatformCode(), 0]));
+  let payload:
+    | {
+        latestVersion?: string;
+        title?: string;
+        content?: string;
+        downloadUrl?: string;
+        updateType?: number;
+      }
+    | null = null;
+
+  for (const platform of platformCandidates) {
+    const result = await appApi.getVersion(
+      platform,
+      undefined,
+      {
+        skipAuth: true,
+        skipAuthRefresh: true,
+      }
+    );
+    const data = unwrapApiResult<AppVersionVO | undefined>(result, {
+      allowEmpty: true,
+      fallbackMessage: '检查更新失败。',
+    });
+    payload = mapVersionPayload(data ?? null);
+
+    if (payload?.latestVersion || payload?.downloadUrl || payload?.title || payload?.content) {
+      break;
+    }
+  }
+
+  const hasUpdate = hasNewerVersion(currentVersion, payload?.latestVersion);
+
+  return {
+    hasUpdate,
+    currentVersion,
+    latestVersion: payload?.latestVersion,
+    title: payload?.title,
+    content: payload?.content,
+    downloadUrl: payload?.downloadUrl,
+    updateType: payload?.updateType,
+  };
+}
+

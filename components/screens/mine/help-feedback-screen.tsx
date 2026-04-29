@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Text, TextInput } from 'react-native';
 
+import { unwrapApiResult } from '@/api';
+import { userFeedbackApi } from '@/api/modules';
 import { MineCard, MinePageShell, MinePrimaryButton } from '@/components/mine';
 import { AppToast } from '@/components/ui/app-toast';
+import { loadAccountProfile } from '@/features/account';
+import { loadGeneralSetting } from '@/features/general-setting';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -18,15 +22,71 @@ export function HelpFeedbackScreen() {
   const { toastVisible, toastMessage, showToast } = useTransientToast();
   const [content, setContent] = useState('');
   const [contact, setContact] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [servicePhone, setServicePhone] = useState('400-xxx-xxxx');
+  const [serviceWechat, setServiceWechat] = useState('');
 
-  const handleSubmit = () => {
-    if (!content.trim()) {
+  useEffect(() => {
+    let cancelled = false;
+
+    const hydrateGeneralSetting = async () => {
+      try {
+        const setting = await loadGeneralSetting();
+
+        if (cancelled) {
+          return;
+        }
+
+        if (setting.servicePhone) {
+          setServicePhone(setting.servicePhone);
+        }
+
+        if (setting.serviceWechat) {
+          setServiceWechat(setting.serviceWechat);
+        }
+      } catch {
+        // 保留默认文案，不阻断反馈提交流程。
+      }
+    };
+
+    void hydrateGeneralSetting();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSubmit = async () => {
+    const normalizedContent = content.trim();
+
+    if (!normalizedContent || submitting) {
       return;
     }
 
-    showToast('反馈已提交，感谢你的建议');
-    setContent('');
-    setContact('');
+    try {
+      setSubmitting(true);
+      const profile = await loadAccountProfile();
+      const numericUserId = Number(profile.userId);
+
+      const result = await userFeedbackApi.save({
+        feedback: normalizedContent,
+        contact: contact.trim() || undefined,
+        userId: Number.isFinite(numericUserId) && numericUserId > 0 ? numericUserId : undefined,
+      });
+
+      unwrapApiResult(result, {
+        allowEmpty: true,
+        fallbackMessage: '提交反馈失败，请稍后重试。',
+      });
+
+      showToast('反馈已提交，感谢你的建议');
+      setContent('');
+      setContact('');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '提交失败，请稍后重试');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -34,7 +94,13 @@ export function HelpFeedbackScreen() {
       <MinePageShell
         title="帮助与反馈"
         onBack={() => router.back()}
-        footer={<MinePrimaryButton label="提交" onPress={handleSubmit} disabled={!content.trim()} />}>
+        footer={
+          <MinePrimaryButton
+            label={submitting ? '提交中...' : '提交'}
+            onPress={() => void handleSubmit()}
+            disabled={!content.trim() || submitting}
+          />
+        }>
         <Text
           style={{
             color: '#222222',
@@ -103,7 +169,8 @@ export function HelpFeedbackScreen() {
             lineHeight: scaleSize(18),
           }}>
           如有需要，可拨打客服热线
-          <Text style={{ color: '#666666', textDecorationLine: 'underline' }}> 400-xxx-xxxx</Text>
+          <Text style={{ color: '#666666', textDecorationLine: 'underline' }}> {servicePhone}</Text>
+          {serviceWechat ? <Text style={{ color: '#A4A4A4' }}>{`\n客服微信：${serviceWechat}`}</Text> : null}
         </Text>
       </MinePageShell>
 

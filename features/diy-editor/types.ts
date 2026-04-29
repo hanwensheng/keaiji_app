@@ -82,6 +82,10 @@ export type DiyDraftAsset = {
   kind: DiyDraftAssetKind;
   /** 若是衍生图，记录其来源资产 ID。 */
   derivedFromAssetId?: string;
+  /** 远端抠图记录主键。 */
+  remoteId?: string;
+  /** 远端抠图图片地址。 */
+  remoteUri?: string;
   /** 资产创建时间。 */
   createdAt: string;
 };

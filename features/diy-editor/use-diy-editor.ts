@@ -21,6 +21,7 @@ import {
   addCutoutAssetToDraft,
   saveDiyDraft,
   storePendingCutoutAsset,
+  syncRemoteCutoutLibrary,
   updateDraftProductSelection,
 } from './repository';
 import type {
@@ -140,7 +141,8 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
           return;
         }
 
-        commitDraftState(nextDraft);
+        const nextDraftWithRemoteCutouts = await syncRemoteCutoutLibrary(nextDraft.draftId);
+        commitDraftState(nextDraftWithRemoteCutouts ?? nextDraft);
         setTextDraft('');
         setHistoryPast([]);
         setHistoryFuture([]);

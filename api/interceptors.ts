@@ -15,6 +15,10 @@ type RetryableRequestConfig = InternalAxiosRequestConfig & {
 
 let refreshPromise: Promise<string | null> | null = null;
 
+function applyAuthorizationHeader(headers: AxiosHeaders, accessToken: string) {
+  headers.set('Authorization', accessToken);
+}
+
 /**
  * 创建请求链路追踪用的 requestId。
  */
@@ -100,7 +104,7 @@ export function applyHttpInterceptors(instance: AxiosInstance) {
     if (!config.skipAuth) {
       const accessToken = getAccessToken();
       if (accessToken) {
-        headers.set('Authorization', `Bearer ${accessToken}`);
+        applyAuthorizationHeader(headers, accessToken);
       }
     }
 
@@ -133,7 +137,7 @@ export function applyHttpInterceptors(instance: AxiosInstance) {
             const headers = AxiosHeaders.from(
               requestConfig.headers as ConstructorParameters<typeof AxiosHeaders>[0]
             );
-            headers.set('Authorization', `Bearer ${nextAccessToken}`);
+            applyAuthorizationHeader(headers, nextAccessToken);
             requestConfig.headers = headers;
 
             return instance.request(requestConfig);

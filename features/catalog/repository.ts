@@ -1,11 +1,18 @@
 import { ApiError, unwrapApiResult } from '@/api';
-import { brandApi, modelApi } from '@/api/modules';
-import type { BizBrandBeanVO, BizModelBeanVO } from '@/api/modules/openapi-types';
+import { brandApi, modelApi, phoneCaseApi, printEffectApi } from '@/api/modules';
+import type {
+  BizBrandBeanVO,
+  BizModelBeanVO,
+  BizPhoneCaseBeanVO,
+  BizPrintEffectBeanVO,
+} from '@/api/modules/openapi-types';
 
-import type { CatalogBrand, CatalogModel } from './types';
+import type { CatalogBrand, CatalogEffect, CatalogMaterial, CatalogModel } from './types';
 
 type RemoteBrandPayload = Partial<BizBrandBeanVO> & Record<string, unknown>;
 type RemoteModelPayload = Partial<BizModelBeanVO> & Record<string, unknown>;
+type RemoteEffectPayload = Partial<BizPrintEffectBeanVO> & Record<string, unknown>;
+type RemoteMaterialPayload = Partial<BizPhoneCaseBeanVO> & Record<string, unknown>;
 
 const FALLBACK_BRANDS: { key: string; label: string }[] = [
   { key: 'apple', label: '苹果' },
@@ -46,6 +53,43 @@ const FALLBACK_MODELS: Record<string, string[]> = {
   realme: ['GT 7 Pro', 'Neo 7', 'V60 Pro'],
   nubia: ['Z70 Ultra', '红魔 10 Pro', 'Flip 2'],
 };
+
+const FALLBACK_EFFECTS: Array<{
+  key: string;
+  label: string;
+  intro: string;
+  craftMode: CatalogEffect['craftMode'];
+}> = [
+  {
+    key: 'double-cloud',
+    label: '双层云悬浮',
+    intro: '硬底软边二合一，手感舒适。全包边设计，抗震防摔，全包镜头保护。',
+    craftMode: 'dual',
+  },
+  {
+    key: 'single-layer',
+    label: '单层图',
+    intro: '画面更利落直观，适合极简排版、单图展示和轻视觉风格。',
+    craftMode: 'single',
+  },
+];
+
+const FALLBACK_MATERIALS: Array<{
+  key: string;
+  label: string;
+  intro: string;
+}> = [
+  {
+    key: 'glow-soft-shell',
+    label: '琉光素肌壳',
+    intro: '全包边设计，抗震防摔手感舒适，镜头全包保护，握持更细腻。',
+  },
+  {
+    key: 'matte-yarn-shell',
+    label: '素纱哑光壳',
+    intro: '轻磨砂触感更克制，整体更低调耐看，适合日常和商务通勤风格。',
+  },
+];
 
 function readString(source: Record<string, unknown>, keys: string[]) {
   for (const key of keys) {
@@ -105,12 +149,17 @@ function normalizeKey(value: string, index: number) {
   return normalized || `brand-${index + 1}`;
 }
 
+function inferCraftModeFromEffectLabel(value: string) {
+  return value.includes('双层') ? 'dual' : 'single';
+}
+
 function toApiId(value?: string) {
   if (!value || !/^\d+$/.test(value)) {
     return undefined;
   }
 
-  return Number(value);
+  const numeric = Number(value);
+  return Number.isSafeInteger(numeric) ? numeric : value;
 }
 
 function extractArrayPayload<T extends Record<string, unknown>>(data: unknown) {
@@ -165,6 +214,53 @@ function mapRemoteModel(input: RemoteModelPayload): CatalogModel | null {
   };
 }
 
+function mapRemoteEffect(input: RemoteEffectPayload, index: number): CatalogEffect | null {
+  const label = readString(input, ['effectName', 'name']);
+
+  if (!label) {
+    return null;
+  }
+
+  const id = readId(input, ['pkId', 'effectId', 'id']) || undefined;
+  const previewImageUris = Array.isArray(input.imgLinks)
+    ? input.imgLinks.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    : [];
+
+  return {
+    id,
+    key: id || normalizeKey(label, index),
+    label,
+    intro: readString(input, ['effectIntro', 'intro']) || undefined,
+    imageUri: readString(input, ['effectImg', 'img']) || undefined,
+    previewImageUris,
+    craftMode: inferCraftModeFromEffectLabel(label),
+    sort: readNumber(input, ['sortNum', 'sort']),
+  };
+}
+
+function mapRemoteMaterial(input: RemoteMaterialPayload, index: number): CatalogMaterial | null {
+  const label = readString(input, ['caseName', 'name']);
+
+  if (!label) {
+    return null;
+  }
+
+  const id = readId(input, ['pkId', 'phoneCaseId', 'id']) || undefined;
+  const previewImageUris = Array.isArray(input.imgLinks)
+    ? input.imgLinks.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    : [];
+
+  return {
+    id,
+    key: id || normalizeKey(label, index),
+    label,
+    intro: readString(input, ['caseIntro', 'intro']) || undefined,
+    imageUri: readString(input, ['caseImg', 'img']) || undefined,
+    previewImageUris,
+    sort: readNumber(input, ['sortNum', 'sort']),
+  };
+}
+
 function getFallbackBrands() {
   return FALLBACK_BRANDS.map((brand, index) => ({
     key: brand.key,
@@ -185,6 +281,27 @@ function getFallbackModels(brand: CatalogBrand) {
     name,
     sort: index + 1,
   })) satisfies CatalogModel[];
+}
+
+function getFallbackEffects() {
+  return FALLBACK_EFFECTS.map((item, index) => ({
+    key: item.key,
+    label: item.label,
+    intro: item.intro,
+    craftMode: item.craftMode,
+    previewImageUris: [],
+    sort: index + 1,
+  })) satisfies CatalogEffect[];
+}
+
+function getFallbackMaterials() {
+  return FALLBACK_MATERIALS.map((item, index) => ({
+    key: item.key,
+    label: item.label,
+    intro: item.intro,
+    previewImageUris: [],
+    sort: index + 1,
+  })) satisfies CatalogMaterial[];
 }
 
 function shouldFallbackToLocal(error: unknown) {
@@ -219,11 +336,19 @@ export async function listCatalogBrands() {
 
 export async function listCatalogModelsByBrand(brand: CatalogBrand) {
   try {
-    const result = await modelApi.findAllBySearch({
-      brandId: toApiId(brand.id),
+    const requestPayload: Record<string, unknown> = {
       isShow: 1,
       pageNum: 1,
       pageSize: 300,
+    };
+    const brandId = toApiId(brand.id);
+
+    if (brandId !== undefined) {
+      requestPayload.brandId = brandId;
+    }
+
+    const result = await modelApi.findAllBySearch({
+      ...(requestPayload as any),
     });
     const payload = unwrapApiResult<unknown>(result, {
       allowEmpty: true,
@@ -251,6 +376,60 @@ export async function listCatalogModelsByBrand(brand: CatalogBrand) {
   } catch (error) {
     if (shouldFallbackToLocal(error)) {
       return getFallbackModels(brand);
+    }
+
+    throw error;
+  }
+}
+
+export async function listCatalogEffects() {
+  try {
+    const result = await printEffectApi.findAllBySearch({
+      isShow: 1,
+      pageNum: 1,
+      pageSize: 100,
+    });
+    const payload = unwrapApiResult<unknown>(result, {
+      allowEmpty: true,
+      fallbackMessage: '加载效果列表失败。',
+    });
+    const mapped = extractArrayPayload<RemoteEffectPayload>(payload)
+      .map((item, index) => mapRemoteEffect(item, index))
+      .filter((item): item is CatalogEffect => Boolean(item))
+      .sort((left, right) => (left.sort ?? 9999) - (right.sort ?? 9999));
+    const deduplicated = Array.from(new Map(mapped.map((item) => [item.key, item])).values());
+
+    return deduplicated.length > 0 ? deduplicated : getFallbackEffects();
+  } catch (error) {
+    if (shouldFallbackToLocal(error)) {
+      return getFallbackEffects();
+    }
+
+    throw error;
+  }
+}
+
+export async function listCatalogMaterials() {
+  try {
+    const result = await phoneCaseApi.findAllBySearch({
+      isShow: 1,
+      pageNum: 1,
+      pageSize: 100,
+    });
+    const payload = unwrapApiResult<unknown>(result, {
+      allowEmpty: true,
+      fallbackMessage: '加载材质列表失败。',
+    });
+    const mapped = extractArrayPayload<RemoteMaterialPayload>(payload)
+      .map((item, index) => mapRemoteMaterial(item, index))
+      .filter((item): item is CatalogMaterial => Boolean(item))
+      .sort((left, right) => (left.sort ?? 9999) - (right.sort ?? 9999));
+    const deduplicated = Array.from(new Map(mapped.map((item) => [item.key, item])).values());
+
+    return deduplicated.length > 0 ? deduplicated : getFallbackMaterials();
+  } catch (error) {
+    if (shouldFallbackToLocal(error)) {
+      return getFallbackMaterials();
     }
 
     throw error;

@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Image, Linking, Pressable, Text, View } from 'react-native';
 
 import { MinePageShell, MinePrimaryButton, MineSecondaryButton, MINE_LOGO_SOURCE } from '@/components/mine';
 import { AppToast } from '@/components/ui/app-toast';
 import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
 import { clearAllAppCaches, triggerAppReset } from '@/features/app-cache';
+import { checkAppVersion, getCurrentAppVersion } from '@/features/app-version';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -16,10 +17,16 @@ export function AboutScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const { toastVisible, toastMessage, showToast } = useTransientToast();
-  const version = '1.2.3';
+  const version = getCurrentAppVersion();
   const [hiddenTapCount, setHiddenTapCount] = useState(0);
   const [cacheDialogVisible, setCacheDialogVisible] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [versionUpdateDialogVisible, setVersionUpdateDialogVisible] = useState(false);
+  const [latestVersion, setLatestVersion] = useState<string | null>(null);
+  const [latestVersionTitle, setLatestVersionTitle] = useState('');
+  const [latestVersionContent, setLatestVersionContent] = useState('');
+  const [latestVersionDownloadUrl, setLatestVersionDownloadUrl] = useState<string | null>(null);
   const hiddenTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -60,6 +67,46 @@ export function AboutScreen() {
       router.replace('/');
     } finally {
       setClearingCache(false);
+    }
+  };
+
+  const handleCheckVersion = async () => {
+    try {
+      setCheckingUpdate(true);
+      const result = await checkAppVersion();
+
+      if (!result.hasUpdate) {
+        showToast('当前已经是最新版本');
+        return;
+      }
+
+      setLatestVersion(result.latestVersion ?? null);
+      setLatestVersionTitle(result.title ?? '发现新版本');
+      setLatestVersionContent(result.content ?? '检测到新版本，是否立即升级？');
+      setLatestVersionDownloadUrl(result.downloadUrl ?? null);
+      setVersionUpdateDialogVisible(true);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '检查更新失败，请稍后重试。');
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const handleConfirmVersionUpdate = async () => {
+    const targetUrl = latestVersionDownloadUrl?.trim();
+
+    if (!targetUrl) {
+      showToast('暂未获取到下载地址，请稍后重试。');
+      setVersionUpdateDialogVisible(false);
+      return;
+    }
+
+    try {
+      await Linking.openURL(targetUrl);
+    } catch {
+      showToast('打开下载链接失败，请稍后重试。');
+    } finally {
+      setVersionUpdateDialogVisible(false);
     }
   };
 
@@ -119,8 +166,10 @@ export function AboutScreen() {
               alignItems: 'center',
             }}>
             <MinePrimaryButton
-              label="检查更新"
-              onPress={() => showToast('当前已经是最新版本')}
+              label={checkingUpdate ? '检查中...' : '检查更新'}
+              onPress={() => {
+                void handleCheckVersion();
+              }}
               style={{ width: scaleSize(236), height: scaleSize(44) }}
             />
             <MineSecondaryButton
@@ -193,6 +242,19 @@ export function AboutScreen() {
         onConfirm={() => void handleClearAllCaches()}
         loading={clearingCache}
         loadingLabel="恢复中..."
+      />
+      <ConfirmDialogModal
+        visible={versionUpdateDialogVisible}
+        title={latestVersionTitle || '发现新版本'}
+        message={`${latestVersionContent || '检测到新版本，是否立即升级？'}${
+          latestVersion ? `\n\n最新版本：v.${latestVersion}` : ''
+        }`}
+        cancelLabel="稍后再说"
+        confirmLabel="立即升级"
+        onCancel={() => setVersionUpdateDialogVisible(false)}
+        onConfirm={() => {
+          void handleConfirmVersionUpdate();
+        }}
       />
       <AppToast visible={toastVisible} message={toastMessage} />
     </>

@@ -2,6 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
 import type { ImagePickerAsset } from 'expo-image-picker';
 
+import { getAccessToken, unwrapApiResult } from '@/api';
+import { userCutoutApi } from '@/api/modules';
+
 import {
   DIY_ACTIVE_DRAFT_STORAGE_KEY,
   DIY_DRAFT_INDEX_STORAGE_KEY,
@@ -75,6 +78,14 @@ type LocalDraftAssetInput = {
   kind?: DiyDraftAssetKind;
   /** 若为衍生图，记录来源资产。 */
   derivedFromAssetId?: string;
+};
+
+type RemoteCutoutItem = {
+  remoteId?: string;
+  remoteUri?: string;
+  fileName?: string;
+  width?: number;
+  height?: number;
 };
 
 /**
@@ -846,11 +857,16 @@ export async function addImageAssetToDraft(params: {
     return null;
   }
 
-  const savedAsset = await copyLocalImageToDraft(params.draftId, {
+  const nextAssetKind = params.kind ?? params.asset.kind;
+  const localSavedAsset = await copyLocalImageToDraft(params.draftId, {
     ...params.asset,
-    kind: params.kind ?? params.asset.kind,
+    kind: nextAssetKind,
     derivedFromAssetId: params.derivedFromAssetId ?? params.asset.derivedFromAssetId,
   });
+  const savedAsset =
+    nextAssetKind === 'cutout-result'
+      ? await uploadCutoutAssetToRemote(localSavedAsset)
+      : localSavedAsset;
   const scene = draft.scenes[params.scene];
   const nextElement = createImageLikeElement({
     type: params.type ?? 'image',
@@ -879,6 +895,182 @@ export async function addImageAssetToDraft(params: {
   };
 }
 
+function readUnknownString(source: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = source[key];
+
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return String(value);
+    }
+  }
+
+  return '';
+}
+
+function readUnknownNumber(source: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = source[key];
+
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return value;
+    }
+
+    if (typeof value === 'string' && value.trim()) {
+      const parsed = Number(value);
+      if (Number.isFinite(parsed)) {
+        return parsed;
+      }
+    }
+  }
+
+  return undefined;
+}
+
+function parseRemoteCutoutItems(data: unknown): RemoteCutoutItem[] {
+  const toArray = (value: unknown) => {
+    if (!Array.isArray(value)) {
+      return [] as Record<string, unknown>[];
+    }
+
+    return value.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object');
+  };
+
+  const directArray = toArray(data);
+  const sourceObject = data && typeof data === 'object' ? (data as Record<string, unknown>) : null;
+  const nestedArrayCandidates = [
+    toArray(sourceObject?.records),
+    toArray(sourceObject?.rows),
+    toArray(sourceObject?.items),
+    toArray(sourceObject?.list),
+    toArray(sourceObject?.data),
+  ];
+  const nestedArray = nestedArrayCandidates.find((item) => item.length > 0) ?? [];
+  const source = directArray.length > 0 ? directArray : nestedArray;
+
+  const mapped = source.map<RemoteCutoutItem | null>((item) => {
+      const remoteUri =
+        readUnknownString(item, ['cutoutImg', 'uploadImg', 'img', 'url', 'fileUrl']) || undefined;
+
+      if (!remoteUri) {
+        return null;
+      }
+
+      const remoteId = readUnknownString(item, ['pkId', 'id']) || undefined;
+
+      return {
+        remoteId,
+        remoteUri,
+        fileName: readUnknownString(item, ['fileName', 'name']) || undefined,
+        width: readUnknownNumber(item, ['width', 'imgWidth']),
+        height: readUnknownNumber(item, ['height', 'imgHeight']),
+      } satisfies RemoteCutoutItem;
+    });
+
+  return mapped.filter((item): item is RemoteCutoutItem => Boolean(item));
+}
+
+function extractRemoteCutoutItem(data: unknown): RemoteCutoutItem | null {
+  if (!data || typeof data !== 'object') {
+    return null;
+  }
+
+  const source = data as Record<string, unknown>;
+  const remoteUri =
+    readUnknownString(source, ['cutoutImg', 'uploadImg', 'img', 'url', 'fileUrl']) || undefined;
+
+  if (!remoteUri) {
+    return null;
+  }
+
+  return {
+    remoteId: readUnknownString(source, ['pkId', 'id']) || undefined,
+    remoteUri,
+    fileName: readUnknownString(source, ['fileName', 'name']) || undefined,
+    width: readUnknownNumber(source, ['width', 'imgWidth']),
+    height: readUnknownNumber(source, ['height', 'imgHeight']),
+  };
+}
+
+function toRemoteDeleteId(remoteId?: string) {
+  if (!remoteId || !/^\d+$/.test(remoteId)) {
+    return undefined;
+  }
+
+  const numeric = Number(remoteId);
+  return Number.isSafeInteger(numeric) ? numeric : remoteId;
+}
+
+function getAssetFileNameFromUri(uri: string) {
+  const normalized = uri.split('?')[0]?.split('#')[0] ?? uri;
+  const tokens = normalized.split('/').filter(Boolean);
+  const tail = tokens[tokens.length - 1];
+
+  if (!tail) {
+    return `cutout_${Date.now()}.png`;
+  }
+
+  return tail;
+}
+
+async function uploadCutoutAssetToRemote(asset: DiyDraftAsset) {
+  if (!getAccessToken()) {
+    return asset;
+  }
+
+  try {
+    const formData = new FormData();
+    formData.append(
+      'file',
+      {
+        uri: asset.uri,
+        name: asset.fileName || `cutout_${Date.now()}.png`,
+        type: asset.mimeType || 'image/png',
+      } as any
+    );
+
+    const result = await userCutoutApi.saveByFile(formData, {
+      skipAuthRefresh: true,
+    });
+    const payload = unwrapApiResult<unknown>(result, {
+      allowEmpty: true,
+      fallbackMessage: '抠图上传失败。',
+    });
+    const remoteItem = extractRemoteCutoutItem(payload);
+
+    if (!remoteItem) {
+      return asset;
+    }
+
+    return {
+      ...asset,
+      remoteId: remoteItem.remoteId ?? asset.remoteId,
+      remoteUri: remoteItem.remoteUri ?? asset.remoteUri,
+    };
+  } catch {
+    return asset;
+  }
+}
+
+async function deleteRemoteCutoutAsset(remoteId?: string) {
+  const pkId = toRemoteDeleteId(remoteId);
+
+  if (!pkId || !getAccessToken()) {
+    return;
+  }
+
+  try {
+    await userCutoutApi.deleteById(pkId, {
+      skipAuthRefresh: true,
+    });
+  } catch {
+    // 远端删除失败不阻断本地删除流程。
+  }
+}
+
 /**
  * 仅保存 AI 抠图结果到草稿图库，并挂起为“待确认添加”的状态。
  * 该资产会先回到编辑器里展示确认弹层，用户确认后才真正插入前景图。
@@ -899,12 +1091,13 @@ export async function storePendingCutoutAsset(params: {
     return null;
   }
 
-  const savedAsset = await copyLocalImageToDraft(params.draftId, {
+  const localSavedAsset = await copyLocalImageToDraft(params.draftId, {
     ...params.asset,
     kind: 'cutout-result',
     source: 'generated',
     derivedFromAssetId: params.derivedFromAssetId,
   });
+  const savedAsset = await uploadCutoutAssetToRemote(localSavedAsset);
 
   savedAsset.fileName = params.name || savedAsset.fileName;
   draft.assets = [savedAsset, ...draft.assets.filter((item) => item.id !== savedAsset.id)];
@@ -1035,5 +1228,86 @@ export async function removeDraftAsset(params: {
     targetFile.delete();
   }
 
+  if (targetAsset.kind === 'cutout-result') {
+    await deleteRemoteCutoutAsset(targetAsset.remoteId);
+  }
+
   return saveDiyDraft(draft);
+}
+
+/**
+ * 将远端抠图记录同步到当前草稿抠图库。
+ * 同步失败时静默回退，不影响本地编辑链路。
+ */
+export async function syncRemoteCutoutLibrary(draftId: string) {
+  const draft = await loadDiyDraft(draftId);
+
+  if (!draft || !getAccessToken()) {
+    return draft;
+  }
+
+  try {
+    const result = await userCutoutApi.findAllBySearch(
+      {
+        pageNum: 1,
+        pageSize: 200,
+      },
+      {
+        skipAuthRefresh: true,
+      }
+    );
+    const payload = unwrapApiResult<unknown>(result, {
+      allowEmpty: true,
+      fallbackMessage: '加载抠图库失败。',
+    });
+    const remoteItems = parseRemoteCutoutItems(payload);
+
+    if (remoteItems.length === 0) {
+      return draft;
+    }
+
+    const existingByRemoteId = new Set(
+      draft.assets
+        .filter((item) => item.kind === 'cutout-result' && item.remoteId)
+        .map((item) => item.remoteId as string)
+    );
+    const existingByUri = new Set(
+      draft.assets
+        .filter((item) => item.kind === 'cutout-result' && item.remoteUri)
+        .map((item) => item.remoteUri as string)
+    );
+    const appendedAssets: DiyDraftAsset[] = [];
+
+    for (const item of remoteItems) {
+      if ((item.remoteId && existingByRemoteId.has(item.remoteId)) || (item.remoteUri && existingByUri.has(item.remoteUri))) {
+        continue;
+      }
+
+      appendedAssets.push({
+        id: createDiyId('asset'),
+        fileName: item.fileName || getAssetFileNameFromUri(item.remoteUri || ''),
+        uri: item.remoteUri || '',
+        remoteId: item.remoteId,
+        remoteUri: item.remoteUri,
+        mimeType: 'image/png',
+        width: item.width ?? 720,
+        height: item.height ?? 720,
+        source: 'generated',
+        kind: 'cutout-result',
+        createdAt: createNowIsoString(),
+      });
+    }
+
+    if (appendedAssets.length === 0) {
+      return draft;
+    }
+
+    draft.assets = [...appendedAssets, ...draft.assets];
+    draft.updatedAt = createNowIsoString();
+    draft.summary = buildDraftSummary(draft);
+
+    return saveDiyDraft(draft);
+  } catch {
+    return draft;
+  }
 }

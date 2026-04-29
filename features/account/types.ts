@@ -105,6 +105,10 @@ export type AccountProfile = {
   isLoggedIn: boolean;
   /** 用户昵称。 */
   nickname: string;
+  /** 用户头像。 */
+  avatarUrl: string;
+  /** 国家 ID（后端约定字段）。 */
+  countryId: string;
   /** 用户 ID。 */
   userId: string;
   /** 当前手机号。 */

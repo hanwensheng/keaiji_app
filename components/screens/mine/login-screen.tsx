@@ -184,7 +184,7 @@ export function LoginScreen() {
           code: authPayload.code,
           openId: authPayload.openId,
         });
-        await loginByWechat(authPayload.code, authPayload.openId);
+        await loginByWechat(authPayload.code);
         debugLogin('wechat login success, redirect mine');
         router.replace('/mine');
       } catch (error) {

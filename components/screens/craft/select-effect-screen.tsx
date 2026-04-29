@@ -2,11 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
 
+import type { SelectionOption } from '@/components/select/selection-option-page';
 import { SelectionOptionPage } from '@/components/select/selection-option-page';
 import {
+  DEFAULT_SELECTION_PREVIEW,
   EFFECT_OPTIONS,
+  resolveCraftModeByEffect,
   resolveCraftModeByEffectKey,
 } from '@/components/select/select-options';
+import { listCatalogEffects, type CatalogEffect } from '@/features/catalog';
 import {
   resolveDiyDraftSession,
   updateDraftCraftMode,
@@ -36,14 +40,80 @@ export function SelectEffectScreen() {
     model?: string | string[];
     brand?: string | string[];
   }>();
+  const [effectOptions, setEffectOptions] = useState<CatalogEffect[]>([]);
   const [selectedKey, setSelectedKey] = useState(EFFECT_OPTIONS[0].key);
   const [draftId, setDraftId] = useState<string | null>(getSingleParam(params.draftId) ?? null);
-  const [isHydrating, setIsHydrating] = useState(true);
+  const [isHydratingDraft, setIsHydratingDraft] = useState(true);
+  const [isLoadingEffects, setIsLoadingEffects] = useState(true);
+
+  const normalizedEffectOptions = useMemo<CatalogEffect[]>(() => {
+    return effectOptions.length > 0
+      ? effectOptions
+      : EFFECT_OPTIONS.map((item) => ({
+          key: item.key,
+          label: item.title,
+          intro: item.subtitle,
+          craftMode: resolveCraftModeByEffectKey(item.key),
+          previewImageUris: [],
+        }));
+  }, [effectOptions]);
+
+  const selectionOptions = useMemo<SelectionOption[]>(
+    () =>
+      normalizedEffectOptions.map((item) => {
+        const previewImages =
+          item.previewImageUris.length > 0
+            ? item.previewImageUris.map((uri) => ({ uri }))
+            : [DEFAULT_SELECTION_PREVIEW];
+        const image = item.imageUri ? { uri: item.imageUri } : previewImages[0] ?? DEFAULT_SELECTION_PREVIEW;
+
+        return {
+          key: item.key,
+          title: item.label,
+          subtitle: item.intro || '请选择手机壳效果，完成后可在工艺页继续切换。',
+          image,
+          previewImages,
+        };
+      }),
+    [normalizedEffectOptions]
+  );
 
   const selectedOption = useMemo(
-    () => EFFECT_OPTIONS.find((item) => item.key === selectedKey) ?? EFFECT_OPTIONS[0],
-    [selectedKey]
+    () => selectionOptions.find((item) => item.key === selectedKey) ?? selectionOptions[0],
+    [selectionOptions, selectedKey]
   );
+  const selectedEffect = useMemo(
+    () => normalizedEffectOptions.find((item) => item.key === selectedKey) ?? normalizedEffectOptions[0],
+    [normalizedEffectOptions, selectedKey]
+  );
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadEffects() {
+      setIsLoadingEffects(true);
+
+      try {
+        const nextEffects = await listCatalogEffects();
+
+        if (!isMounted) {
+          return;
+        }
+
+        setEffectOptions(nextEffects);
+      } finally {
+        if (isMounted) {
+          setIsLoadingEffects(false);
+        }
+      }
+    }
+
+    void loadEffects();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   /**
    * 进入页面时优先读取当前会话草稿，避免依赖 URL 业务参数。
@@ -70,7 +140,7 @@ export function SelectEffectScreen() {
 
       setDraftId(nextDraft.draftId);
       setSelectedKey(nextDraft.product.effectKey ?? EFFECT_OPTIONS[0].key);
-      setIsHydrating(false);
+      setIsHydratingDraft(false);
     }
 
     void hydrateDraft();
@@ -79,6 +149,12 @@ export function SelectEffectScreen() {
       isMounted = false;
     };
   }, [draftId, params.brand, params.draftId, params.model, router]);
+
+  useEffect(() => {
+    if (!selectedOption && selectionOptions[0]) {
+      setSelectedKey(selectionOptions[0].key);
+    }
+  }, [selectedOption, selectionOptions]);
 
   /**
    * 回到手机工艺页。
@@ -92,20 +168,23 @@ export function SelectEffectScreen() {
    */
   const handleConfirm = async () => {
     if (draftId) {
-      const nextCraftMode = resolveCraftModeByEffectKey(selectedOption.key);
+      const nextCraftMode = resolveCraftModeByEffect({
+        effectKey: selectedEffect?.key ?? selectedOption?.key,
+        effectLabel: selectedEffect?.label ?? selectedOption?.title,
+      });
 
       await updateDraftCraftMode(draftId, nextCraftMode);
       await updateDraftProductSelection(draftId, {
         craftMode: nextCraftMode,
-        effectKey: selectedOption.key,
-        effectLabel: selectedOption.title,
+        effectKey: selectedEffect?.key ?? selectedOption?.key,
+        effectLabel: selectedEffect?.label ?? selectedOption?.title,
       });
     }
 
     goBackToCraft();
   };
 
-  if (isHydrating) {
+  if (isHydratingDraft || isLoadingEffects) {
     return (
       <View style={{ flex: 1, backgroundColor: '#F7F7F7', alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ color: '#222222', fontSize: scaleSize(14) }}>正在加载效果配置...</Text>
@@ -116,8 +195,8 @@ export function SelectEffectScreen() {
   return (
     <SelectionOptionPage
       title="选择效果"
-      options={EFFECT_OPTIONS}
-      selectedKey={selectedOption.key}
+      options={selectionOptions}
+      selectedKey={selectedOption?.key ?? selectionOptions[0].key}
       onSelect={setSelectedKey}
       onBack={goBackToCraft}
       onConfirm={() => {

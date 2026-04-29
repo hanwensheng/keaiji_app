@@ -96,14 +96,15 @@ export function useAccountProfile() {
     refresh,
     requestSmsCode: (phone: string) => runWithLoading(() => requestSmsLoginCode(phone)),
     loginBySmsCode: (phone: string, smsCode: string) => mutate(() => loginWithSmsCode(phone, smsCode)),
-    loginByWechat: (code: string, openId?: string) => mutate(() => loginWithWechatAuth(code, openId)),
+    loginByWechat: (code: string) => mutate(() => loginWithWechatAuth(code)),
     logout: () => mutate(() => logoutAccount()),
-    changePhoneNumber: (phone: string) => mutate(() => changeAccountPhoneNumber(phone)),
+    changePhoneNumber: (phone: string, smsCode?: string) => mutate(() => changeAccountPhoneNumber(phone, smsCode)),
     setNotificationsEnabled: (value: boolean) =>
       mutate(() => updateAccountPreferences({ notificationsEnabled: value })),
     setPersonalizedRecommendationEnabled: (value: boolean) =>
       mutate(() => updateAccountPreferences({ personalizedRecommendationEnabled: value })),
-    setWechatBound: (value: boolean) => mutate(() => setWechatBinding(value)),
+    setWechatBound: (value: boolean, authPayload?: { code?: string }) =>
+      mutate(() => setWechatBinding(value, authPayload)),
     setDefaultAddress: (addressId: string) => mutate(() => setDefaultAddress(addressId)),
     addAddress: (input: Parameters<typeof addAccountAddress>[0]) => mutate(() => addAccountAddress(input)),
     updateAddress: (addressId: string, input: Parameters<typeof addAccountAddress>[0]) =>

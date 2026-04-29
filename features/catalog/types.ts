@@ -15,3 +15,23 @@ export type CatalogModel = {
   sort?: number;
 };
 
+export type CatalogEffect = {
+  id?: string;
+  key: string;
+  label: string;
+  intro?: string;
+  imageUri?: string;
+  previewImageUris: string[];
+  craftMode: 'single' | 'dual';
+  sort?: number;
+};
+
+export type CatalogMaterial = {
+  id?: string;
+  key: string;
+  label: string;
+  intro?: string;
+  imageUri?: string;
+  previewImageUris: string[];
+  sort?: number;
+};

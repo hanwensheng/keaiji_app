@@ -100,6 +100,7 @@ export function MissingDeviceModelScreen() {
     try {
       setSubmitting(true);
       const result = await userPhoneModelApi.save({
+        isNotice: 1,
         phoneBrand: nextBrand,
         phoneModel: nextModel,
       });

@@ -30,6 +30,8 @@ export type MyDesignCardItem = {
   updatedAt: string;
   /** 优先展示的预览图。 */
   previewUri?: string;
+  /** 只读设计（例如远端历史记录），不支持复制/长按删除。 */
+  readOnly?: boolean;
 };
 
 type MyDesignsPanelProps = {
@@ -184,6 +186,10 @@ function MyDesignCard({
     <Pressable
       delayLongPress={280}
       onLongPress={() => {
+        if (item.readOnly) {
+          return;
+        }
+
         hasTriggeredLongPressRef.current = true;
         onLongPress?.(item.draftId);
       }}
@@ -239,15 +245,17 @@ function MyDesignCard({
             }}>
             {item.compactLabel}
           </Text>
-          <Pressable
-            hitSlop={8}
-            onPress={handlePressDuplicate}
-            style={{
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <DuplicateIcon scaleSize={scaleSize} />
-          </Pressable>
+          {!item.readOnly ? (
+            <Pressable
+              hitSlop={8}
+              onPress={handlePressDuplicate}
+              style={{
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <DuplicateIcon scaleSize={scaleSize} />
+            </Pressable>
+          ) : null}
         </View>
 
         <Text

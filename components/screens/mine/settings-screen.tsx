@@ -1,7 +1,10 @@
+import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 
 import { MineCard, MineListRow, MinePageShell, MineSecondaryButton, MineSwitch } from '@/components/mine';
 import { useAccountProfile } from '@/features/account';
+import { getCurrentAppVersion } from '@/features/app-version';
+import { loadGeneralSetting, type GeneralSetting } from '@/features/general-setting';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 /**
@@ -11,7 +14,32 @@ export function SettingsScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const { profile, logout, setNotificationsEnabled, setPersonalizedRecommendationEnabled } = useAccountProfile();
-  const versionLabel = 'v.1.2.0';
+  const [generalSetting, setGeneralSetting] = useState<GeneralSetting | null>(null);
+  const versionLabel = `v.${getCurrentAppVersion()}`;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const hydrateGeneralSetting = async () => {
+      try {
+        const nextSetting = await loadGeneralSetting();
+
+        if (!cancelled) {
+          setGeneralSetting(nextSetting);
+        }
+      } catch {
+        if (!cancelled) {
+          setGeneralSetting(null);
+        }
+      }
+    };
+
+    void hydrateGeneralSetting();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <MinePageShell
@@ -64,7 +92,13 @@ export function SettingsScreen() {
         }}>
         <MineListRow title="关于我们" rightText={versionLabel} onPress={() => router.push('/mine-about')} />
         <MineListRow title="常见问题" onPress={() => router.push('/mine-faq')} />
-        <MineListRow title="帮助与反馈" onPress={() => router.push('/mine-help-feedback')} isLast />
+        <MineListRow title="帮助与反馈" onPress={() => router.push('/mine-help-feedback')} />
+        <MineListRow
+          title="客服热线"
+          rightText={generalSetting?.servicePhone ?? '未配置'}
+          showChevron={false}
+          isLast
+        />
       </MineCard>
     </MinePageShell>
   );

@@ -1,10 +1,10 @@
-export type ApiId = number;
+export type ApiId = string | number;
 
 /**
  * 后端通用返回结构。
  */
 export type ApiResult<T = unknown> = {
-  code?: string;
+  code?: string | number;
   data?: T;
   msg?: string;
   status?: boolean;
@@ -87,7 +87,7 @@ export type AppUserAddressBean = {
 export type AppUserAddressBeanAO = {
   pageNum?: number;
   pageSize?: number;
-  userId?: number;
+  userId?: ApiId;
 };
 
 export type AppUserAddressBeanVO = {
@@ -137,6 +137,73 @@ export type AppUserRefundApplyBean = {
   orderNo?: string;
   orderPrice?: number;
   refundReason?: string;
+};
+
+export type AppUserFeedbackBean = {
+  contact?: string;
+  feedback?: string;
+  gmtCreate?: string;
+  pkId?: number;
+  userEmail?: string;
+  userId?: number;
+  userImg?: string;
+  userName?: string;
+};
+
+export type AppUserDesignBean = {
+  brandId?: number;
+  brandName?: string;
+  gmtCreate?: string;
+  modelId?: number;
+  modelName?: string;
+  phoneCaseId?: number;
+  phoneCaseName?: string;
+  pkId?: number;
+  printEffectId?: number;
+  printEffectName?: string;
+  printImg1?: string;
+  printImg2?: string;
+  showImg?: string;
+  userEmail?: string;
+  userId?: number;
+  userImg?: string;
+  userName?: string;
+};
+
+export type AppUserDesignBeanAO = {
+  pageNum?: number;
+  pageSize?: number;
+  userId?: number;
+};
+
+export type AppUserDesignBeanVO = {
+  brandId?: number;
+  brandName?: string;
+  gmtCreate?: string;
+  modelId?: number;
+  modelName?: string;
+  phoneCaseId?: number;
+  phoneCaseName?: string;
+  pkId?: number;
+  printEffectId?: number;
+  printEffectName?: string;
+  printImg1?: string;
+  printImg2?: string;
+  showImg?: string;
+  userEmail?: string;
+  userId?: number;
+  userImg?: string;
+  userName?: string;
+};
+
+export type SetGeneralSettingBean = {
+  aboutUs?: string;
+  askedQuestions?: string;
+  gmtCreate?: string;
+  pkId?: number;
+  servicePhone?: string;
+  serviceTerms?: string;
+  serviceWechat?: string;
 };
 
 export type BizBrandBeanAO = {

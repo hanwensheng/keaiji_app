@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { ApiError, assertApiResult, clearAuthTokens, getAccessToken, setAuthTokens, unwrapApiResult } from '@/api';
-import { authApi, userAddressApi } from '@/api/modules';
-import type { AppUserAddressBean, AppUserAddressBeanVO, LoginVO } from '@/api/modules/openapi-types';
+import { authApi, userAddressApi, userApi } from '@/api/modules';
+import type { AppUserAddressBean, AppUserAddressBeanVO, AppUserMinBean, LoginVO } from '@/api/modules/openapi-types';
 
 import type {
   AccountAddress,
@@ -46,6 +46,8 @@ export function maskPhoneNumber(phone: string) {
 const DEFAULT_PROFILE: AccountProfile = {
   isLoggedIn: false,
   nickname: '壳爱记用户',
+  avatarUrl: '',
+  countryId: '',
   userId: '',
   phone: '',
   notificationsEnabled: true,
@@ -140,7 +142,8 @@ function toApiId(value?: string) {
     return undefined;
   }
 
-  return Number(value);
+  const numeric = Number(value);
+  return Number.isSafeInteger(numeric) ? numeric : value;
 }
 
 function splitAddressRegion(region: string) {
@@ -215,9 +218,14 @@ function extractRemoteAddressList(data: unknown) {
   return [] as RemoteAddressPayload[];
 }
 
-function toRemoteAddressPayload(input: AccountAddressInput, options?: { pkId?: string }) {
+function toRemoteAddressPayload(
+  input: AccountAddressInput,
+  options?: { pkId?: string; userId?: string; countryId?: string }
+) {
   const normalizedInput = normalizeAddressInput(input);
   const { province, city, district } = splitAddressRegion(normalizedInput.region);
+  const userId = toApiId(options?.userId);
+  const countryId = toApiId(options?.countryId);
   const payload: Record<string, unknown> = {
     addressType: 'home',
     province: province || undefined,
@@ -225,6 +233,8 @@ function toRemoteAddressPayload(input: AccountAddressInput, options?: { pkId?: s
     district: district || undefined,
     detailAddress: normalizedInput.addressLine,
     isDefault: normalizedInput.isDefault ? 1 : 0,
+    country: countryId,
+    userId,
     recipient: normalizedInput.recipientName,
     recipientName: normalizedInput.recipientName,
     recipientPhone: normalizedInput.phone,
@@ -246,17 +256,23 @@ function mapRemoteProfile(input: RemoteUserPayload, current?: Partial<AccountPro
     readString(input, ['userName', 'username', 'nickName', 'nickname']) ||
     current?.nickname ||
     DEFAULT_PROFILE.nickname;
+  const avatarUrl =
+    readString(input, ['userImg', 'avatar', 'avatarUrl', 'headImg']) || current?.avatarUrl || DEFAULT_PROFILE.avatarUrl;
   const phone =
     normalizePhoneNumber(readString(input, ['userPhone', 'phone', 'mobile'])) ||
     current?.phone ||
     DEFAULT_PROFILE.phone;
   const userId =
     readId(input, ['pkId', 'userId', 'id', 'uid', 'memberId']) || current?.userId || DEFAULT_PROFILE.userId;
+  const countryId =
+    readId(input, ['countryId']) || current?.countryId || DEFAULT_PROFILE.countryId;
   const wechatOpenId = readString(input, ['wechatOpenId']);
 
   return {
     isLoggedIn: true,
     nickname,
+    avatarUrl,
+    countryId,
     userId,
     phone,
     wechatBound: Boolean(wechatOpenId) || Boolean(current?.wechatBound),
@@ -353,11 +369,43 @@ function mergeAccountProfile(input?: Partial<AccountProfile> | null): AccountPro
   return {
     ...DEFAULT_PROFILE,
     ...input,
+    avatarUrl: typeof input?.avatarUrl === 'string' ? input.avatarUrl.trim() : DEFAULT_PROFILE.avatarUrl,
+    countryId: typeof input?.countryId === 'string' ? input.countryId.trim() : DEFAULT_PROFILE.countryId,
     phone: normalizePhoneNumber(input?.phone ?? DEFAULT_PROFILE.phone),
     addresses: normalizeAddresses(Array.isArray(input?.addresses) ? input.addresses : DEFAULT_PROFILE.addresses),
     coupons: Array.isArray(input?.coupons) ? input.coupons : DEFAULT_PROFILE.coupons,
     inviteProgram: mergeInviteProgram(input?.inviteProgram),
   };
+}
+
+function toRemoteUserProfilePatch(next: AccountProfile, current: AccountProfile) {
+  const payload: AppUserMinBean = {};
+  const normalizedNickname = next.nickname.trim();
+  const normalizedAvatarUrl = next.avatarUrl.trim();
+
+  if (normalizedNickname && normalizedNickname !== current.nickname.trim()) {
+    payload.userName = normalizedNickname;
+  }
+
+  if (normalizedAvatarUrl && normalizedAvatarUrl !== current.avatarUrl.trim()) {
+    payload.userImg = normalizedAvatarUrl;
+  }
+
+  return Object.keys(payload).length > 0 ? payload : null;
+}
+
+async function syncRemoteUserProfile(next: AccountProfile, current: AccountProfile) {
+  const payload = toRemoteUserProfilePatch(next, current);
+
+  if (!payload) {
+    return;
+  }
+
+  const result = await userApi.update(payload);
+  unwrapApiResult(result, {
+    allowEmpty: true,
+    fallbackMessage: '更新用户资料失败。',
+  });
 }
 
 async function readStoredAccountProfile() {
@@ -477,7 +525,20 @@ export async function updateAccountProfile(
   updater: Partial<AccountProfile> | ((current: AccountProfile) => AccountProfile)
 ) {
   const current = await readStoredAccountProfile();
-  const next = typeof updater === 'function' ? updater(current) : mergeAccountProfile({ ...current, ...updater });
+  const next = mergeAccountProfile(
+    typeof updater === 'function' ? updater(current) : mergeAccountProfile({ ...current, ...updater })
+  );
+
+  if (next.isLoggedIn && getAccessToken()) {
+    try {
+      await syncRemoteUserProfile(next, current);
+    } catch (error) {
+      if (!shouldFallbackToLocal(error)) {
+        throw error;
+      }
+    }
+  }
+
   await saveAccountProfile(next);
   return next;
 }
@@ -612,9 +673,8 @@ export async function loginWithSmsCode(phone: string, smsCode: string) {
 /**
  * 使用微信授权码登录。
  */
-export async function loginWithWechatAuth(code: string, openId?: string) {
+export async function loginWithWechatAuth(code: string) {
   const normalizedCode = code.trim();
-  const normalizedOpenId = openId?.trim();
 
   if (!normalizedCode) {
     throw new Error('微信登录失败：缺少授权码。');
@@ -623,7 +683,6 @@ export async function loginWithWechatAuth(code: string, openId?: string) {
   const loginResult = await authApi.loginByWechat(
     {
       code: normalizedCode,
-      openId: normalizedOpenId || undefined,
     },
     {
       skipAuth: true,
@@ -686,8 +745,50 @@ export async function updateAccountPreferences(input: {
 /**
  * 更新绑定手机号。
  */
-export async function changeAccountPhoneNumber(phone: string) {
+export async function changeAccountPhoneNumber(phone: string, smsCode?: string) {
   const normalized = normalizePhoneNumber(phone);
+  const normalizedSmsCode = smsCode?.trim() ?? '';
+
+  if (normalized.length !== 11) {
+    throw new Error('请输入正确的新手机号');
+  }
+
+  if (!getAccessToken()) {
+    return updateAccountProfile((current) => ({
+      ...current,
+      phone: normalized || current.phone,
+    }));
+  }
+
+  if (!normalizedSmsCode) {
+    throw new Error('请输入验证码');
+  }
+
+  try {
+    const result = await authApi.bindPhone(
+      {
+        phone: normalized,
+        smsCode: normalizedSmsCode,
+      },
+      {
+        skipAuthRefresh: true,
+      }
+    );
+
+    unwrapApiResult(result, {
+      allowEmpty: true,
+      fallbackMessage: '更换手机号失败。',
+    });
+  } catch (error) {
+    if (shouldFallbackToLocal(error)) {
+      return updateAccountProfile((current) => ({
+        ...current,
+        phone: normalized || current.phone,
+      }));
+    }
+
+    throw error;
+  }
 
   return updateAccountProfile((current) => ({
     ...current,
@@ -733,10 +834,60 @@ export async function claimInviteAllowance(recordId: string) {
 /**
  * 切换微信绑定状态。
  */
-export async function setWechatBinding(bound: boolean) {
+export async function setWechatBinding(
+  bound: boolean,
+  authPayload?: {
+    code?: string;
+  }
+) {
+  if (!bound) {
+    return updateAccountProfile((current) => ({
+      ...current,
+      wechatBound: false,
+    }));
+  }
+
+  if (!getAccessToken()) {
+    return updateAccountProfile((current) => ({
+      ...current,
+      wechatBound: true,
+    }));
+  }
+
+  const code = authPayload?.code?.trim();
+
+  if (!code) {
+    throw new Error('微信绑定失败：缺少 code。');
+  }
+
+  try {
+    const result = await authApi.bindWechat(
+      {
+        code,
+      },
+      {
+        skipAuthRefresh: true,
+      }
+    );
+
+    unwrapApiResult(result, {
+      allowEmpty: true,
+      fallbackMessage: '微信绑定失败。',
+    });
+  } catch (error) {
+    if (shouldFallbackToLocal(error)) {
+      return updateAccountProfile((current) => ({
+        ...current,
+        wechatBound: true,
+      }));
+    }
+
+    throw error;
+  }
+
   return updateAccountProfile((current) => ({
     ...current,
-    wechatBound: bound,
+    wechatBound: true,
   }));
 }
 
@@ -776,7 +927,11 @@ export async function setDefaultAddress(addressId: string) {
     );
 
     for (const address of nextAddresses) {
-      const payload = toRemoteAddressPayload(toAddressInput(address), { pkId: address.id });
+      const payload = toRemoteAddressPayload(toAddressInput(address), {
+        pkId: address.id,
+        userId: current.userId,
+        countryId: current.countryId,
+      });
       await userAddressApi.update(payload);
     }
 
@@ -842,7 +997,11 @@ export async function addAccountAddress(input: AccountAddressInput) {
   }
 
   try {
-    const payload = toRemoteAddressPayload(input);
+    const current = await readStoredAccountProfile();
+    const payload = toRemoteAddressPayload(input, {
+      userId: current.userId,
+      countryId: current.countryId,
+    });
     await userAddressApi.save(payload);
     return loadAccountProfile();
   } catch (error) {
@@ -887,7 +1046,12 @@ export async function updateAccountAddress(addressId: string, input: AccountAddr
   }
 
   try {
-    const payload = toRemoteAddressPayload(input, { pkId: addressId });
+    const current = await readStoredAccountProfile();
+    const payload = toRemoteAddressPayload(input, {
+      pkId: addressId,
+      userId: current.userId,
+      countryId: current.countryId,
+    });
     await userAddressApi.update(payload);
     return loadAccountProfile();
   } catch (error) {

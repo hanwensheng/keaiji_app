@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { MineCard, MineListRow, MinePageShell, MineSectionTitle, MineWechatIcon } from '@/components/mine';
 import { AppToast } from '@/components/ui/app-toast';
 import { maskPhoneNumber, useAccountProfile } from '@/features/account';
+import { requestWechatLoginCode } from '@/features/wechat';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -18,8 +19,20 @@ export function AccountSecurityScreen() {
 
   const handleWechatPress = async () => {
     const nextValue = !profile?.wechatBound;
-    await setWechatBound(nextValue);
-    showToast(nextValue ? '已模拟绑定微信' : '已解除微信绑定');
+
+    try {
+      if (nextValue) {
+        const authPayload = await requestWechatLoginCode();
+        await setWechatBound(true, authPayload);
+        showToast('已绑定微信');
+        return;
+      }
+
+      await setWechatBound(false);
+      showToast('已解除微信绑定');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '微信绑定失败，请稍后重试');
+    }
   };
 
   return (

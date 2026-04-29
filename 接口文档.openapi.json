@@ -79,7 +79,7 @@
   "paths": {
     "/bind/phone": {
       "post": {
-        "summary": "绑定手机号",
+        "summary": "绑定手机号（微信登录后使用，绑定已存在手机号时，会合并用户）",
         "deprecated": false,
         "description": "绑定手机号",
         "operationId": "bindPhoneUsingPOST",
@@ -102,7 +102,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LoginAO"
+                "$ref": "#/components/schemas/WXBindPhoneAO"
               }
             }
           },
@@ -165,7 +165,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LoginAO"
+                "$ref": "#/components/schemas/WXBindAO"
               }
             }
           },
@@ -428,7 +428,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LoginAO"
+                "$ref": "#/components/schemas/SMSLoginAO"
               }
             }
           },
@@ -491,7 +491,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LoginAO"
+                "$ref": "#/components/schemas/WXBindAO"
               }
             }
           },
@@ -531,7 +531,7 @@
     },
     "/secureImageUploadUrl": {
       "post": {
-        "summary": "获取加签url",
+        "summary": "图片上传获取加签url",
         "deprecated": false,
         "description": "获取加签url",
         "operationId": "getSecureImageUploadUrlUsingPOST",
@@ -617,7 +617,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LoginAO"
+                "$ref": "#/components/schemas/SMSLoginAO"
               }
             }
           },
@@ -629,7 +629,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/Result"
+                  "$ref": "#/components/schemas/Result%C2%ABLoginVO%C2%BB"
                 }
               }
             },
@@ -2898,6 +2898,134 @@
         "security": []
       }
     },
+    "/v1/ordOrder/confirmReceipt/{pkId}": {
+      "post": {
+        "summary": "确认收货",
+        "deprecated": false,
+        "description": "确认收货",
+        "operationId": "confirmReceiptUsingPOST",
+        "tags": [
+          "订单"
+        ],
+        "parameters": [
+          {
+            "name": "pkId",
+            "in": "path",
+            "description": "订单ID",
+            "required": true,
+            "example": 0,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "201": {
+            "description": "Created",
+            "headers": {}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {}
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {}
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/ordOrder/deleteById/{pkId}": {
+      "post": {
+        "summary": "根据id删除",
+        "deprecated": false,
+        "description": "根据id删除",
+        "operationId": "deleteByIdUsingPOST_4",
+        "tags": [
+          "订单"
+        ],
+        "parameters": [
+          {
+            "name": "pkId",
+            "in": "path",
+            "description": "pkId",
+            "required": true,
+            "example": 0,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "201": {
+            "description": "Created",
+            "headers": {}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {}
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {}
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
     "/v1/ordOrderReview/findById/{pkId}": {
       "get": {
         "summary": "根据id查询",
@@ -4210,7 +4338,7 @@
           "countryId": {
             "type": "integer",
             "format": "int64",
-            "description": "国家id",
+            "description": "国家id(国际化之前是无用的)",
             "example": "国家id"
           },
           "deactApplyTime": {
@@ -4962,6 +5090,11 @@
             "type": "integer",
             "format": "int64",
             "description": "主键"
+          },
+          "ringPrice": {
+            "type": "number",
+            "description": "磁环价格（用户选择磁环时，与款式价格相加等于材质总价）",
+            "example": 15
           }
         },
         "title": "BizPhoneCaseBean"
@@ -5037,12 +5170,20 @@
             "type": "integer",
             "format": "int64",
             "description": "主键"
+          },
+          "ringPrice": {
+            "type": "number",
+            "description": "磁环价格（用户选择磁环时，与款式价格相加等于材质总价）",
+            "example": 15
           }
         },
         "title": "BizPhoneCaseBeanVO"
       },
       "BizPictureBeanAO": {
         "type": "object",
+        "required": [
+          "pictureTypeId"
+        ],
         "properties": {
           "pageNum": {
             "type": "integer",
@@ -5282,6 +5423,9 @@
       },
       "BizStickerBeanAO": {
         "type": "object",
+        "required": [
+          "stickerTypeId"
+        ],
         "properties": {
           "pageNum": {
             "type": "integer",
@@ -5606,47 +5750,6 @@
         },
         "title": "BizPopularDesignBeanVO"
       },
-      "LoginAO": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "description": "微信code",
-            "example": "微信code"
-          },
-          "openId": {
-            "type": "string",
-            "description": "openId",
-            "example": "openId"
-          },
-          "password": {
-            "type": "string",
-            "description": "密码",
-            "example": "password"
-          },
-          "phone": {
-            "type": "string",
-            "description": "手机号",
-            "example": "phone"
-          },
-          "smsCode": {
-            "type": "string",
-            "description": "验证码",
-            "example": "smsCode"
-          },
-          "userImg": {
-            "type": "string",
-            "description": "用户头像",
-            "example": "用户头像"
-          },
-          "username": {
-            "type": "string",
-            "description": "用户名",
-            "example": "account"
-          }
-        },
-        "title": "LoginAO"
-      },
       "BizPopularDesignTagBean": {
         "type": "object",
         "properties": {
@@ -5691,7 +5794,7 @@
           "countryId": {
             "type": "integer",
             "format": "int64",
-            "description": "国家id",
+            "description": "国家id(国际化之前是无用的)",
             "example": "国家id"
           },
           "deactApplyTime": {
@@ -5928,6 +6031,12 @@
             "description": "取消订单时间",
             "example": "2023-02-15 13:38:37"
           },
+          "closeTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "订单关闭时间",
+            "example": "yyyy-MM-dd HH:mm:ss"
+          },
           "couponId": {
             "type": "integer",
             "format": "int64",
@@ -5961,10 +6070,22 @@
             "description": "设计图价格",
             "example": 30
           },
+          "finishTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "订单完成时间",
+            "example": "yyyy-MM-dd HH:mm:ss"
+          },
           "gmtCreate": {
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
+          },
+          "isDelete": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否删除（0未删除 1已删除）",
+            "example": 0
           },
           "isReview": {
             "type": "integer",
@@ -6064,7 +6185,7 @@
             "description": "工艺价格",
             "example": 20
           },
-          "printImg": {
+          "printImg1": {
             "type": "string",
             "description": "打印用图",
             "example": "http://dayin1.com"
@@ -6127,6 +6248,12 @@
       "OrdOrderBeanAO": {
         "type": "object",
         "properties": {
+          "isDelete": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否删除（0未删除 1已删除）",
+            "example": 0
+          },
           "orderNo": {
             "type": "string",
             "description": "订单流水号",
@@ -6180,6 +6307,12 @@
             "description": "取消订单时间",
             "example": "2023-02-15 13:38:37"
           },
+          "closeTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "订单关闭时间",
+            "example": "yyyy-MM-dd HH:mm:ss"
+          },
           "couponId": {
             "type": "integer",
             "format": "int64",
@@ -6213,10 +6346,22 @@
             "description": "设计图价格",
             "example": 30
           },
+          "finishTime": {
+            "type": "string",
+            "format": "date-time",
+            "description": "订单完成时间",
+            "example": "yyyy-MM-dd HH:mm:ss"
+          },
           "gmtCreate": {
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
+          },
+          "isDelete": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否删除（0未删除 1已删除）",
+            "example": 0
           },
           "isReview": {
             "type": "integer",
@@ -6316,7 +6461,7 @@
             "description": "工艺价格",
             "example": 20
           },
-          "printImg": {
+          "printImg1": {
             "type": "string",
             "description": "打印用图",
             "example": "http://dayin1.com"
@@ -7155,6 +7300,22 @@
         },
         "title": "Result«SetGeneralSettingBean»"
       },
+      "SMSLoginAO": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "description": "手机号",
+            "example": "phone"
+          },
+          "smsCode": {
+            "type": "string",
+            "description": "验证码",
+            "example": "smsCode"
+          }
+        },
+        "title": "SMSLoginAO"
+      },
       "SetGeneralSettingBean": {
         "type": "object",
         "properties": {
@@ -7195,6 +7356,38 @@
           }
         },
         "title": "SetGeneralSettingBean"
+      },
+      "WXBindAO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "微信code",
+            "example": "微信code"
+          }
+        },
+        "title": "WXBindAO"
+      },
+      "WXBindPhoneAO": {
+        "type": "object",
+        "properties": {
+          "openId": {
+            "type": "string",
+            "description": "openId",
+            "example": "openId"
+          },
+          "phone": {
+            "type": "string",
+            "description": "手机号",
+            "example": "phone"
+          },
+          "smsCode": {
+            "type": "string",
+            "description": "验证码",
+            "example": "smsCode"
+          }
+        },
+        "title": "WXBindPhoneAO"
       }
     },
     "responses": {},

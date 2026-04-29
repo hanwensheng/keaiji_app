@@ -114,6 +114,22 @@ export function resolveCraftModeByEffectKey(effectKey?: string | null): DiyCraft
 }
 
 /**
+ * 根据效果 key 和效果标题推断当前 DIY 工艺模式。
+ * 兼容动态效果接口：若 key 非固定值，则通过标题关键字兜底识别双层模式。
+ */
+export function resolveCraftModeByEffect(params: {
+  effectKey?: string | null;
+  effectLabel?: string | null;
+}): DiyCraftMode {
+  if (resolveCraftModeByEffectKey(params.effectKey) === 'dual') {
+    return 'dual';
+  }
+
+  const normalizedLabel = params.effectLabel?.trim() ?? '';
+  return normalizedLabel.includes('双层') ? 'dual' : 'single';
+}
+
+/**
  * 根据效果和材质选择结果，解析当前应该展示的手机壳预览图。
  * 设计稿里的 DIY 手机壳展示，理论上应承接前两步的选中结果。
  */

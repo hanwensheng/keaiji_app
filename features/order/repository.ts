@@ -284,6 +284,25 @@ function splitAddress(addressText: string) {
   };
 }
 
+function extractRemoteOrderArray(payload: unknown) {
+  if (Array.isArray(payload)) {
+    return payload.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object');
+  }
+
+  if (!payload || typeof payload !== 'object') {
+    return [] as Record<string, unknown>[];
+  }
+
+  const source = payload as Record<string, unknown>;
+  const listCandidate = source.list ?? source.records ?? source.rows ?? source.items ?? source.data;
+
+  if (!Array.isArray(listCandidate)) {
+    return [] as Record<string, unknown>[];
+  }
+
+  return listCandidate.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object');
+}
+
 function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
   const remoteId = readId(raw, ['pkId', 'id', 'orderId']);
   const orderNo = readString(raw, ['orderNo']) || createOrderNo();
@@ -327,7 +346,7 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
     status,
     quantity,
     product: {
-      previewUri: readString(raw, ['showImg', 'printImg', 'printImg2']),
+      previewUri: readString(raw, ['showImg', 'printImg', 'printImg1', 'printImg2']),
       modelName: readString(raw, ['modelName']) || '未命名机型',
       effectLabel: readString(raw, ['printEffectName']),
       materialLabel: readString(raw, ['phoneCaseName']),
@@ -453,12 +472,13 @@ async function fetchRemoteOrders(search: Partial<OrdOrderBeanAO> = {}) {
     orderStatus: search.orderStatus,
     userId: search.userId ?? userId,
   });
-  const data = unwrapApiResult<OrdOrderBeanVO[]>(result, {
+  const data = unwrapApiResult<unknown>(result, {
     allowEmpty: true,
     fallbackMessage: '获取订单列表失败。',
-  }) ?? [];
+  });
+  const list = extractRemoteOrderArray(data);
 
-  return data.map((item) => mapRemoteOrder(item as unknown as Record<string, unknown>));
+  return list.map((item) => mapRemoteOrder(item));
 }
 
 async function mergeOrdersIntoCache(nextOrders: OrderRecord[]) {
@@ -545,7 +565,17 @@ function toApiId(value?: string) {
     return undefined;
   }
 
-  return Number(value);
+  const numeric = Number(value);
+  return Number.isSafeInteger(numeric) ? numeric : value;
+}
+
+function toNumericOrStringId(value?: string) {
+  if (!value || !/^\d+$/.test(value)) {
+    return undefined;
+  }
+
+  const numeric = Number(value);
+  return Number.isSafeInteger(numeric) ? numeric : value;
 }
 
 async function handleWechatPay(payload: unknown) {
@@ -774,7 +804,7 @@ export async function requestOrderRefund(orderId: string) {
 
   if (currentOrder && getAccessToken() && remoteIdentifier && /^\d+$/.test(String(remoteIdentifier))) {
     const result = await userRefundApplyApi.save({
-      orderId: Number(remoteIdentifier),
+      orderId: toNumericOrStringId(String(remoteIdentifier)) as any,
       orderNo: currentOrder.orderNo,
       orderPrice: currentOrder.payableAmount,
       refundReason: '申请退款',
@@ -805,6 +835,31 @@ export async function requestOrderRefund(orderId: string) {
 }
 
 export async function confirmOrderReceived(orderId: string) {
+  const currentOrders = await readStoredOrderRecords();
+  const currentOrder = currentOrders.find((order) => order.orderId === orderId) ?? null;
+  const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(currentOrder));
+
+  if (currentOrder && getAccessToken() && remoteIdentifier !== undefined) {
+    try {
+      const result = await orderApi.confirmReceipt(remoteIdentifier);
+
+      unwrapApiResult(result, {
+        allowEmpty: true,
+        fallbackMessage: '确认收货失败。',
+      });
+
+      const refreshedOrder = await refreshOrderByIdentity(currentOrder);
+
+      if (refreshedOrder) {
+        return refreshedOrder;
+      }
+    } catch (error) {
+      if (!shouldFallbackToLocal(error)) {
+        throw error;
+      }
+    }
+  }
+
   const now = new Date().toISOString();
 
   const nextOrders = await updateOrderRecords((current) =>
@@ -831,7 +886,7 @@ export async function submitOrderReview(orderId: string, input: SubmitOrderRevie
 
   if (currentOrder && getAccessToken() && remoteIdentifier && /^\d+$/.test(String(remoteIdentifier))) {
     const result = await orderReviewApi.save({
-      orderId: Number(remoteIdentifier),
+      orderId: toNumericOrStringId(String(remoteIdentifier)) as any,
       rating: input.rating,
       tag: input.tags.join(','),
       content: input.content,
@@ -870,5 +925,24 @@ export async function submitOrderReview(orderId: string, input: SubmitOrderRevie
 }
 
 export async function deleteOrder(orderId: string) {
+  const currentOrders = await readStoredOrderRecords();
+  const currentOrder = currentOrders.find((order) => order.orderId === orderId) ?? null;
+  const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(currentOrder));
+
+  if (currentOrder && getAccessToken() && remoteIdentifier !== undefined) {
+    try {
+      const result = await orderApi.deleteById(remoteIdentifier);
+
+      unwrapApiResult(result, {
+        allowEmpty: true,
+        fallbackMessage: '删除订单失败。',
+      });
+    } catch (error) {
+      if (!shouldFallbackToLocal(error)) {
+        throw error;
+      }
+    }
+  }
+
   return updateOrderRecords((current) => current.filter((order) => order.orderId !== orderId));
 }

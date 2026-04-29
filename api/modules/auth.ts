@@ -3,15 +3,18 @@ import type { ApiRequestConfig } from '@/api/types';
 
 import type { ApiResult, LoginAO, LoginVO, UploadAO } from './openapi-types';
 
+type BindPhonePayload = Pick<LoginAO, 'phone' | 'smsCode'>;
+type WechatAuthPayload = Pick<LoginAO, 'code'>;
+
 /**
  * 登录、登出、账号绑定等认证相关接口。
  */
 export const authApi = {
-  bindPhone(payload: LoginAO, config?: ApiRequestConfig) {
+  bindPhone(payload: BindPhonePayload, config?: ApiRequestConfig) {
     return http.post<ApiResult>('/bind/phone', payload, config);
   },
 
-  bindWechat(payload: LoginAO, config?: ApiRequestConfig) {
+  bindWechat(payload: WechatAuthPayload, config?: ApiRequestConfig) {
     return http.post<ApiResult<void>>('/bind/wx', payload, config);
   },
 
@@ -35,7 +38,7 @@ export const authApi = {
     return http.post<ApiResult<LoginVO>>('/login/sms', payload, config);
   },
 
-  loginByWechat(payload: LoginAO, config?: ApiRequestConfig) {
+  loginByWechat(payload: WechatAuthPayload, config?: ApiRequestConfig) {
     return http.post<ApiResult<LoginVO>>('/login/wechat', payload, config);
   },
 

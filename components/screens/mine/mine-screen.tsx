@@ -37,10 +37,13 @@ type ContactServiceAction = 'phone' | 'email';
 
 function MineAvatar({
   size,
+  avatarUrl,
 }: {
   size: number;
+  avatarUrl?: string;
 }) {
   const imageSize = size * 1.08;
+  const source = avatarUrl?.trim() ? { uri: avatarUrl.trim() } : MINE_AVATAR_SOURCE;
 
   return (
     <View
@@ -52,7 +55,7 @@ function MineAvatar({
         backgroundColor: '#FFFFFF',
       }}>
       <Image
-        source={MINE_AVATAR_SOURCE}
+        source={source}
         style={{
           width: imageSize,
           height: imageSize,
@@ -352,7 +355,7 @@ export function MineScreen() {
               paddingBottom: scaleSize(28),
               alignItems: 'center',
             }}>
-            <MineAvatar size={scaleSize(76)} />
+            <MineAvatar size={scaleSize(76)} avatarUrl={loggedOutProfile?.avatarUrl} />
 
             <Text
               style={{
@@ -396,7 +399,7 @@ export function MineScreen() {
                 paddingHorizontal: 0,
               }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <MineAvatar size={scaleSize(60)} />
+                <MineAvatar size={scaleSize(60)} avatarUrl={loggedInProfile?.avatarUrl} />
 
                 <View
                   style={{
