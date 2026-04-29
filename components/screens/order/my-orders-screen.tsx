@@ -194,7 +194,7 @@ export function MyOrdersScreen() {
 
     try {
       setSheetSubmitting(true);
-      await requestRefund(nextOrderId);
+      await requestRefund(nextOrderId, refundReason);
       pendingSheetActionRef.current = () => {
         setRefundSuccessVisible(true);
         setActiveTab('all');

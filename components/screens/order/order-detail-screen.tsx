@@ -152,7 +152,7 @@ export function OrderDetailScreen() {
 
     try {
       setSheetSubmitting(true);
-      await requestRefund(nextOrderId);
+      await requestRefund(nextOrderId, refundReason);
       pendingSheetActionRef.current = () => {
         setRefundSuccessVisible(true);
       };

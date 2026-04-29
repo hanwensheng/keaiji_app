@@ -99,6 +99,15 @@ function getSingleParam(value?: string | string[]) {
   return value;
 }
 
+function parseRemoteDesignId(draftId: string) {
+  if (!draftId.startsWith('remote:')) {
+    return null;
+  }
+
+  const remoteId = draftId.slice('remote:'.length).trim();
+  return remoteId || null;
+}
+
 /**
  * 当前选中态的小勾选徽标。
  */
@@ -838,7 +847,19 @@ export function SelectCraftScreen() {
 
     try {
       if (myDesignPendingAction.type === 'delete') {
-        await deleteDiyDraft(myDesignPendingAction.draftId);
+        const remoteDesignId = parseRemoteDesignId(myDesignPendingAction.draftId);
+
+        if (remoteDesignId) {
+          if (!getAccessToken()) {
+            showToast('请先登录后再删除云端设计');
+            return;
+          }
+
+          await appUserDesignApi.deleteById(/^\d+$/.test(remoteDesignId) ? Number(remoteDesignId) : remoteDesignId);
+        } else {
+          await deleteDiyDraft(myDesignPendingAction.draftId);
+        }
+
         await hydrateDraft();
         showToast('已删除设计');
         return;
@@ -901,11 +922,6 @@ export function SelectCraftScreen() {
                 });
               }}
               onLongPressItem={(draftId) => {
-                if (draftId.startsWith('remote:')) {
-                  showToast('云端历史设计暂不支持删除');
-                  return;
-                }
-
                 setMyDesignPendingAction({
                   type: 'delete',
                   draftId,

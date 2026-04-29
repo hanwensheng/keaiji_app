@@ -71,7 +71,7 @@ export function useOrders() {
     payOrder: (orderId: string) => mutate(() => payOrder(orderId)),
     updateAddress: (orderId: string, address: OrderAddressSnapshot) => mutate(() => updateOrderAddress(orderId, address)),
     cancelOrder: (orderId: string) => mutate(() => cancelPendingPaymentOrder(orderId)),
-    requestRefund: (orderId: string) => mutate(() => requestOrderRefund(orderId)),
+    requestRefund: (orderId: string, reason?: string) => mutate(() => requestOrderRefund(orderId, reason)),
     confirmReceived: (orderId: string) => mutate(() => confirmOrderReceived(orderId)),
     submitReview: (orderId: string, input: SubmitOrderReviewInput) => mutate(() => submitOrderReview(orderId, input)),
     deleteOrder: (orderId: string) => mutate(() => deleteOrder(orderId)),

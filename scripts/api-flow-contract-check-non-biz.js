@@ -200,6 +200,42 @@ async function httpRequest({ method, path, token, body, rawBody, headers: custom
   };
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function shouldRetryRequest(error) {
+  if (!error) {
+    return false;
+  }
+
+  const code = error?.cause?.code || error?.code;
+  const message = String(error?.message || '');
+  return code === 'UND_ERR_SOCKET' || message.includes('fetch failed');
+}
+
+async function httpRequestWithRetry(input, options = {}) {
+  const maxAttempts = options.maxAttempts ?? 3;
+  const retryDelayMs = options.retryDelayMs ?? 400;
+  let lastError = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await httpRequest(input);
+    } catch (error) {
+      lastError = error;
+
+      if (!shouldRetryRequest(error) || attempt >= maxAttempts) {
+        throw error;
+      }
+
+      await sleep(retryDelayMs * attempt);
+    }
+  }
+
+  throw lastError;
+}
+
 function summarizeCase(caseItem, requestCheck, responseCheck, payload) {
   return {
     name: caseItem.name,
@@ -258,7 +294,24 @@ async function run() {
   const rollbackNickname = '测试2';
 
   async function runCase(input) {
-    const result = await httpRequest(input);
+    let result;
+    try {
+      result = await httpRequestWithRetry(input);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      result = {
+        httpStatus: 0,
+        payload: {
+          code: 'NETWORK_ERROR',
+          msg: errorMessage,
+          status: false,
+        },
+      };
+      report.notes.push({
+        case: input.name,
+        detail: `请求失败（已重试）：${errorMessage}`,
+      });
+    }
     const requestCheck = compareRequest(input.pathTemplate, input.method, input.body);
     const responseCheck = compareResponse(input.pathTemplate, input.method, result.payload);
     const summary = summarizeCase(
@@ -684,7 +737,7 @@ async function run() {
     body: {
       pageNum: 1,
       pageSize: 20,
-      userId: userId || undefined,
+      orderId: '1',
     },
   });
 

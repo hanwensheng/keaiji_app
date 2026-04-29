@@ -336,19 +336,16 @@ export async function listCatalogBrands() {
 
 export async function listCatalogModelsByBrand(brand: CatalogBrand) {
   try {
-    const requestPayload: Record<string, unknown> = {
-      isShow: 1,
-      pageNum: 1,
-      pageSize: 300,
-    };
     const brandId = toApiId(brand.id);
-
-    if (brandId !== undefined) {
-      requestPayload.brandId = brandId;
+    if (brandId === undefined) {
+      return getFallbackModels(brand);
     }
 
     const result = await modelApi.findAllBySearch({
-      ...(requestPayload as any),
+      isShow: 1,
+      pageNum: 1,
+      pageSize: 300,
+      brandId,
     });
     const payload = unwrapApiResult<unknown>(result, {
       allowEmpty: true,

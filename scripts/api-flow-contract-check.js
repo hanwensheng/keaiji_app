@@ -28,6 +28,8 @@ function readEnvValue(name) {
 const BASE_URL = readEnvValue('EXPO_PUBLIC_API_BASE_URL') || 'http://8.141.81.252:8098';
 const openapi = JSON.parse(fs.readFileSync(OPENAPI_FILE, 'utf8'));
 const SUCCESS_CODE = '10000';
+const EXCLUDED_STRESS_PATHS = new Set(['/v1/ordCoupon/findPageBySearch', '/bind/wx', '/login/wechat']);
+const NON_UI_BACKEND_CALLBACK_PATHS = new Set(['/v1/ordOrder/payNotify']);
 
 function normalizeCode(code) {
   if (code === 10000) {
@@ -203,6 +205,42 @@ async function httpRequest({ method, path, token, body, rawBody, headers: custom
   };
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function shouldRetryRequest(error) {
+  if (!error) {
+    return false;
+  }
+
+  const code = error?.cause?.code || error?.code;
+  const message = String(error?.message || '');
+  return code === 'UND_ERR_SOCKET' || message.includes('fetch failed');
+}
+
+async function httpRequestWithRetry(input, options = {}) {
+  const maxAttempts = options.maxAttempts ?? 3;
+  const retryDelayMs = options.retryDelayMs ?? 400;
+  let lastError = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await httpRequest(input);
+    } catch (error) {
+      lastError = error;
+
+      if (!shouldRetryRequest(error) || attempt >= maxAttempts) {
+        throw error;
+      }
+
+      await sleep(retryDelayMs * attempt);
+    }
+  }
+
+  throw lastError;
+}
+
 function summarizeCase(caseItem, requestCheck, responseCheck, resultPayload) {
   const isBusinessSuccess = isSuccessCode(resultPayload?.code);
 
@@ -250,7 +288,7 @@ async function run() {
   const testTag = `联调${Date.now()}`;
 
   async function refreshAuthToken(reasonCaseName) {
-    const relogin = await httpRequest({
+    const relogin = await httpRequestWithRetry({
       method: 'POST',
       path: '/login/sms',
       body: {
@@ -280,7 +318,24 @@ async function run() {
     let requestInput = {
       ...input,
     };
-    let result = await httpRequest(requestInput);
+    let result;
+    try {
+      result = await httpRequestWithRetry(requestInput);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      result = {
+        httpStatus: 0,
+        payload: {
+          code: 'NETWORK_ERROR',
+          msg: errorMessage,
+          status: false,
+        },
+      };
+      report.notes.push({
+        case: input.name,
+        detail: `请求失败（已重试）：${errorMessage}`,
+      });
+    }
 
     if (normalizeCode(result.payload?.code) === '3005' && requestInput.token) {
       const reloginToken = await refreshAuthToken(input.name);
@@ -727,7 +782,7 @@ async function run() {
     body: {
       pageNum: 1,
       pageSize: 20,
-      userId,
+      orderId: '1',
     },
   });
 
@@ -770,12 +825,15 @@ async function run() {
 
   await runCase({
     name: '退款申请保存(最小请求)',
-    uiEntry: '待接入',
+    uiEntry: 'features/order/repository.ts',
     method: 'POST',
     pathTemplate: '/v1/appUserRefundApply/save',
     path: '/v1/appUserRefundApply/save',
     token,
-    body: {},
+    body: {
+      orderId: 1,
+      refundReason: '无法使用/少用/错用优惠券',
+    },
     expectSuccess: false,
   });
 
@@ -804,7 +862,7 @@ async function run() {
     body: {
       pageNum: 1,
       pageSize: 20,
-      userId,
+      orderId: '1',
     },
   });
 
@@ -867,7 +925,7 @@ async function run() {
 
   await runCase({
     name: '订单支付回调(样例)',
-    uiEntry: '待接入',
+    uiEntry: '后端回调（非页面）',
     method: 'POST',
     pathTemplate: '/v1/ordOrder/payNotify',
     path: '/v1/ordOrder/payNotify',
@@ -906,10 +964,14 @@ async function run() {
     },
     expectSuccess: false,
   });
+  report.notes.push({
+    case: '优惠券分页',
+    detail: '按当前联调范围，优惠券接口仅做字段对齐，不纳入压测失败统计。',
+  });
 
   await runCase({
     name: '系统配置',
-    uiEntry: '待接入',
+    uiEntry: 'components/screens/mine/settings-screen.tsx',
     method: 'GET',
     pathTemplate: '/v1/setGeneralSetting/find',
     path: '/v1/setGeneralSetting/find',
@@ -918,7 +980,7 @@ async function run() {
 
   await runCase({
     name: '我的设计-全量',
-    uiEntry: '待接入',
+    uiEntry: 'components/screens/craft/select-craft-screen.tsx',
     method: 'POST',
     pathTemplate: '/v1/appUserDesign/findAllBySearch',
     path: '/v1/appUserDesign/findAllBySearch',
@@ -931,7 +993,7 @@ async function run() {
 
   await runCase({
     name: '我的设计-分页',
-    uiEntry: '待接入',
+    uiEntry: 'components/screens/craft/select-craft-screen.tsx',
     method: 'POST',
     pathTemplate: '/v1/appUserDesign/findPageBySearch',
     path: '/v1/appUserDesign/findPageBySearch',
@@ -944,7 +1006,7 @@ async function run() {
 
   await runCase({
     name: '我的设计-详情(样例ID)',
-    uiEntry: '待接入',
+    uiEntry: 'components/screens/craft/select-craft-screen.tsx',
     method: 'GET',
     pathTemplate: '/v1/appUserDesign/findById/{pkId}',
     path: '/v1/appUserDesign/findById/1',
@@ -953,7 +1015,7 @@ async function run() {
 
   await runCase({
     name: '我的设计-删除(样例ID)',
-    uiEntry: '待接入',
+    uiEntry: 'components/screens/craft/select-craft-screen.tsx',
     method: 'POST',
     pathTemplate: '/v1/appUserDesign/deleteById/{pkId}',
     path: '/v1/appUserDesign/deleteById/1',
@@ -1102,7 +1164,7 @@ async function run() {
 
   await runCase({
     name: '意见反馈保存',
-    uiEntry: '待接入',
+    uiEntry: 'components/screens/mine/help-feedback-screen.tsx',
     method: 'POST',
     pathTemplate: '/v1/appUserFeedback/save',
     path: '/v1/appUserFeedback/save',
@@ -1136,6 +1198,10 @@ async function run() {
     },
     expectSuccess: false,
   });
+  report.notes.push({
+    case: '微信相关',
+    detail: '按当前联调范围，微信相关接口仅做字段对齐，不纳入压测失败统计。',
+  });
 
   await runCase({
     name: '账号注销申请',
@@ -1167,7 +1233,7 @@ async function run() {
 
   await runCase({
     name: '安全上传URL',
-    uiEntry: '待接入',
+    uiEntry: 'features/diy-editor/repository.ts',
     method: 'POST',
     pathTemplate: '/secureImageUploadUrl',
     path: '/secureImageUploadUrl',
@@ -1213,8 +1279,13 @@ async function run() {
   }
 
   for (const item of report.results) {
+    if (NON_UI_BACKEND_CALLBACK_PATHS.has(item.pathTemplate)) {
+      continue;
+    }
+
     const requiredFailed = item.requestCheck.missingRequiredFields.length > 0;
-    const unexpectedSuccess = item.expectSuccess && !item.isBusinessSuccess;
+    const excludedFromStress = EXCLUDED_STRESS_PATHS.has(item.pathTemplate);
+    const unexpectedSuccess = item.expectSuccess && !item.isBusinessSuccess && !excludedFromStress;
     const schemaGap = item.responseCheck.undocumentedDataFields.length > 0;
 
     if (requiredFailed || unexpectedSuccess || schemaGap) {

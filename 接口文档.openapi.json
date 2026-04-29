@@ -2840,7 +2840,7 @@
         "summary": "保存",
         "deprecated": false,
         "description": "保存（订单不需要数量字段）",
-        "operationId": "saveUsingPOST_6",
+        "operationId": "saveUsingPOST_5",
         "tags": [
           "订单"
         ],
@@ -2967,7 +2967,7 @@
         "summary": "根据id删除",
         "deprecated": false,
         "description": "根据id删除",
-        "operationId": "deleteByIdUsingPOST_4",
+        "operationId": "deleteByIdUsingPOST_3",
         "tags": [
           "订单"
         ],
@@ -3151,10 +3151,10 @@
     },
     "/v1/ordOrderReview/save": {
       "post": {
-        "summary": "保存",
+        "summary": "保存（订单isReview为0时可以提交，且只能评价一次）",
         "deprecated": false,
         "description": "保存",
-        "operationId": "saveUsingPOST_7",
+        "operationId": "saveUsingPOST_6",
         "tags": [
           "订单评价"
         ],
@@ -3712,6 +3712,69 @@
         "security": []
       }
     },
+    "/v1/bizPopularDesignTag/findAllBySearch": {
+      "post": {
+        "summary": "根据条件查询",
+        "deprecated": false,
+        "description": "根据条件查询",
+        "operationId": "findAllBySearchUsingPOST_7",
+        "tags": [
+          "热门作品标签"
+        ],
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BizPopularDesignTagBeanAO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result%C2%ABList%C2%ABBizPopularDesignTagBeanVO%C2%BB%C2%BB"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "201": {
+            "description": "Created",
+            "headers": {}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "headers": {}
+          },
+          "403": {
+            "description": "Forbidden",
+            "headers": {}
+          },
+          "404": {
+            "description": "Not Found",
+            "headers": {}
+          }
+        },
+        "security": []
+      }
+    },
     "/v1/bizPopularDesignTag/deleteByIds": {
       "post": {
         "summary": "根据ids批量删除",
@@ -3751,69 +3814,6 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/Result"
-                }
-              }
-            },
-            "headers": {}
-          },
-          "201": {
-            "description": "Created",
-            "headers": {}
-          },
-          "401": {
-            "description": "Unauthorized",
-            "headers": {}
-          },
-          "403": {
-            "description": "Forbidden",
-            "headers": {}
-          },
-          "404": {
-            "description": "Not Found",
-            "headers": {}
-          }
-        },
-        "security": []
-      }
-    },
-    "/v1/bizPopularDesignTag/findAllBySearch": {
-      "post": {
-        "summary": "根据条件查询",
-        "deprecated": false,
-        "description": "根据条件查询",
-        "operationId": "findAllBySearchUsingPOST_7",
-        "tags": [
-          "热门作品标签"
-        ],
-        "parameters": [
-          {
-            "name": "Authorization",
-            "in": "header",
-            "description": "token",
-            "required": false,
-            "example": "",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BizPopularDesignTagBeanAO"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/Result%C2%ABList%C2%ABBizPopularDesignTagBeanVO%C2%BB%C2%BB"
                 }
               }
             },
@@ -4404,11 +4404,6 @@
       "AppUserCutoutImgBeanAO": {
         "type": "object",
         "properties": {
-          "cutoutImg": {
-            "type": "string",
-            "description": "已抠图图片",
-            "example": "已抠图图片"
-          },
           "pageNum": {
             "type": "integer",
             "format": "int32"
@@ -4417,26 +4412,11 @@
             "type": "integer",
             "format": "int32"
           },
-          "uploadImg": {
-            "type": "string",
-            "description": "用户上传图片",
-            "example": "用户上传图片"
-          },
           "userId": {
             "type": "integer",
             "format": "int64",
             "description": "用户id",
             "example": "用户id"
-          },
-          "userImg": {
-            "type": "string",
-            "description": "用户头像",
-            "example": "用户头像"
-          },
-          "userName": {
-            "type": "string",
-            "description": "用户昵称",
-            "example": "用户昵称"
           }
         },
         "title": "AppUserCutoutImgBeanAO"
@@ -4614,6 +4594,10 @@
       },
       "AppUserPhoneModelBean": {
         "type": "object",
+        "required": [
+          "phoneBrand",
+          "phoneModel"
+        ],
         "properties": {
           "gmtCreate": {
             "type": "string",
@@ -4682,33 +4666,20 @@
       },
       "AppUserRefundApplyBean": {
         "type": "object",
+        "required": [
+          "orderId"
+        ],
         "properties": {
           "gmtCreate": {
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
           },
-          "isAgree": {
-            "type": "integer",
-            "format": "int32",
-            "description": "是否同意退款（0未同意 1已同意）",
-            "example": 0
-          },
           "orderId": {
             "type": "integer",
             "format": "int64",
             "description": "订单id",
             "example": 12335431645
-          },
-          "orderNo": {
-            "type": "string",
-            "description": "订单流水号",
-            "example": 202501010011
-          },
-          "orderPrice": {
-            "type": "number",
-            "description": "订单价格",
-            "example": "订单价格"
           },
           "pkId": {
             "type": "integer",
@@ -4873,6 +4844,10 @@
       },
       "AppUserFeedbackBean": {
         "type": "object",
+        "required": [
+          "contact",
+          "feedback"
+        ],
         "properties": {
           "contact": {
             "type": "string",
@@ -4966,18 +4941,15 @@
       },
       "BizModelBeanAO": {
         "type": "object",
+        "required": [
+          "brandId"
+        ],
         "properties": {
           "brandId": {
             "type": "integer",
             "format": "int64",
             "description": "品牌id",
             "example": "品牌id"
-          },
-          "isShow": {
-            "type": "integer",
-            "format": "int32",
-            "description": "是否上架",
-            "example": "是否上架"
           },
           "pageNum": {
             "type": "integer",
@@ -5102,12 +5074,6 @@
       "BizPhoneCaseBeanAO": {
         "type": "object",
         "properties": {
-          "isShow": {
-            "type": "integer",
-            "format": "int32",
-            "description": "是否上架",
-            "example": "是否上架"
-          },
           "pageNum": {
             "type": "integer",
             "format": "int32"
@@ -5349,12 +5315,6 @@
       "BizPrintEffectBeanAO": {
         "type": "object",
         "properties": {
-          "isShow": {
-            "type": "integer",
-            "format": "int32",
-            "description": "是否上架",
-            "example": "是否上架"
-          },
           "pageNum": {
             "type": "integer",
             "format": "int32"
@@ -5600,12 +5560,6 @@
       "BizPopularDesignBeanAO": {
         "type": "object",
         "properties": {
-          "isShow": {
-            "type": "integer",
-            "format": "int32",
-            "description": "是否显示",
-            "example": "是否显示"
-          },
           "pageNum": {
             "type": "integer",
             "format": "int32"
@@ -5879,11 +5833,6 @@
           "pageSize": {
             "type": "integer",
             "format": "int32"
-          },
-          "tagName": {
-            "type": "string",
-            "description": "作品标签名称",
-            "example": "作品标签名称"
           }
         },
         "title": "BizPopularDesignTagBeanAO"
@@ -6008,6 +5957,17 @@
       },
       "OrdOrderBean": {
         "type": "object",
+        "required": [
+          "brandId",
+          "brandName",
+          "modelId",
+          "modelName",
+          "orderSource",
+          "phoneCaseId",
+          "printEffectId",
+          "printImg1",
+          "showImg"
+        ],
         "properties": {
           "address": {
             "type": "string",
@@ -6248,17 +6208,6 @@
       "OrdOrderBeanAO": {
         "type": "object",
         "properties": {
-          "isDelete": {
-            "type": "integer",
-            "format": "int32",
-            "description": "是否删除（0未删除 1已删除）",
-            "example": 0
-          },
-          "orderNo": {
-            "type": "string",
-            "description": "订单流水号",
-            "example": "订单流水号"
-          },
           "orderStatus": {
             "type": "integer",
             "format": "int32",
@@ -6272,18 +6221,23 @@
           "pageSize": {
             "type": "integer",
             "format": "int32"
-          },
-          "userId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "用户id",
-            "example": "用户id"
           }
         },
         "title": "OrdOrderBeanAO"
       },
       "OrdOrderBeanVO": {
         "type": "object",
+        "required": [
+          "brandId",
+          "brandName",
+          "modelId",
+          "modelName",
+          "orderSource",
+          "phoneCaseId",
+          "printEffectId",
+          "printImg1",
+          "showImg"
+        ],
         "properties": {
           "address": {
             "type": "string",
@@ -6584,17 +6538,6 @@
       "OrdOrderReviewBeanAO": {
         "type": "object",
         "properties": {
-          "content": {
-            "type": "string",
-            "description": "评价内容",
-            "example": "评价内容"
-          },
-          "isAnonymous": {
-            "type": "integer",
-            "format": "int32",
-            "description": "是否匿名",
-            "example": "是否匿名"
-          },
           "orderId": {
             "type": "integer",
             "format": "int64",
@@ -6608,28 +6551,6 @@
           "pageSize": {
             "type": "integer",
             "format": "int32"
-          },
-          "rating": {
-            "type": "integer",
-            "format": "int32",
-            "description": "商品评分",
-            "example": "商品评分"
-          },
-          "tag": {
-            "type": "string",
-            "description": "评价标签",
-            "example": "评价标签"
-          },
-          "userId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "用户id",
-            "example": "用户id"
-          },
-          "userName": {
-            "type": "string",
-            "description": "用户名称",
-            "example": "用户名称"
           }
         },
         "title": "OrdOrderReviewBeanAO"

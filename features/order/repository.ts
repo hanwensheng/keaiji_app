@@ -797,7 +797,7 @@ export async function cancelPendingPaymentOrder(orderId: string) {
   return nextOrders.find((order) => order.orderId === orderId) ?? null;
 }
 
-export async function requestOrderRefund(orderId: string) {
+export async function requestOrderRefund(orderId: string, reason = '申请退款') {
   const currentOrders = await readStoredOrderRecords();
   const currentOrder = currentOrders.find((order) => order.orderId === orderId) ?? null;
   const remoteIdentifier = resolveRemoteOrderIdentifier(currentOrder);
@@ -807,7 +807,7 @@ export async function requestOrderRefund(orderId: string) {
       orderId: toNumericOrStringId(String(remoteIdentifier)) as any,
       orderNo: currentOrder.orderNo,
       orderPrice: currentOrder.payableAmount,
-      refundReason: '申请退款',
+      refundReason: reason,
     });
 
     unwrapApiResult(result, {

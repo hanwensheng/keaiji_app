@@ -122,6 +122,15 @@ function getSingleParam(value?: string | string[]) {
   return value;
 }
 
+function parseRemoteDesignId(draftId: string) {
+  if (!draftId.startsWith('remote:')) {
+    return null;
+  }
+
+  const remoteId = draftId.slice('remote:'.length).trim();
+  return remoteId || null;
+}
+
 /**
  * 将草稿更新时间格式化为设计稿样式。
  */
@@ -167,6 +176,7 @@ export function MyDesignDetailScreen() {
   const [toastMessage, setToastMessage] = useState('');
   const [toastVisible, setToastVisible] = useState(false);
   const draftId = getSingleParam(params.draftId);
+  const isRemoteDraft = Boolean(draftId?.startsWith('remote:'));
 
   useFocusEffect(
     useCallback(() => {
@@ -174,6 +184,11 @@ export function MyDesignDetailScreen() {
 
       const hydrateDetail = async () => {
         if (!draftId) {
+          router.back();
+          return;
+        }
+
+        if (draftId.startsWith('remote:')) {
           router.back();
           return;
         }
@@ -352,11 +367,13 @@ export function MyDesignDetailScreen() {
             </Text>
             <Pressable
               hitSlop={8}
-              onPress={() => setDuplicateConfirmVisible(true)}
-              style={{
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
+            onPress={() => setDuplicateConfirmVisible(true)}
+            disabled={isRemoteDraft}
+            style={{
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: isRemoteDraft ? 0.4 : 1,
+            }}>
               <DuplicateIcon size={scaleSize(12)} />
             </Pressable>
           </View>
