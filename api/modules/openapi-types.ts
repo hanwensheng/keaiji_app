@@ -379,6 +379,7 @@ export type OrdOrderBean = {
   printEffectName?: string;
   printEffectPrice?: number;
   printImg?: string;
+  printImg1?: string;
   printImg2?: string;
   recipient?: string;
   recipientPhone?: string;
@@ -416,6 +417,7 @@ export type OrdOrderBeanVO = {
   printEffectName?: string;
   printEffectPrice?: number;
   printImg?: string;
+  printImg1?: string;
   printImg2?: string;
   recipient?: string;
   recipientPhone?: string;

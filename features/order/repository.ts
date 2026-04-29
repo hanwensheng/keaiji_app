@@ -578,6 +578,19 @@ function toNumericOrStringId(value?: string) {
   return Number.isSafeInteger(numeric) ? numeric : value;
 }
 
+function toRemoteImageUri(uri?: string) {
+  if (!uri) {
+    return undefined;
+  }
+
+  const normalized = uri.trim();
+  if (!normalized) {
+    return undefined;
+  }
+
+  return normalized.startsWith('http://') || normalized.startsWith('https://') ? normalized : undefined;
+}
+
 async function handleWechatPay(payload: unknown) {
   debugOrder('handle wechat pay payload', payload);
 
@@ -599,25 +612,36 @@ async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string
   const goodsAmount = Number((input.product.unitOriginalPrice * input.quantity).toFixed(2));
   const payableAmount = goodsAmount;
   const draft = input.sourceDraftId ? await loadDiyDraft(input.sourceDraftId) : null;
+  const previewUri = toRemoteImageUri(input.product.previewUri);
+
+  const modelId = toNumericOrStringId(draft?.product.modelId);
+  const brandId = toNumericOrStringId(draft?.product.brandId);
+  const phoneCaseId = toNumericOrStringId(draft?.product.materialId);
+  const printEffectId = toNumericOrStringId(draft?.product.effectId);
 
   return {
     address: `${input.address.region}${input.address.addressLine}`.trim(),
+    brandId,
     brandName: draft?.product.brandName,
     designPrice: goodsAmount,
+    modelId,
     modelName: input.product.modelName,
     orderNo,
     orderPrice: goodsAmount,
     orderSource: 1,
     payPrice: payableAmount,
+    phoneCaseId,
     phoneCaseName: input.product.materialLabel,
     phoneCasePrice: input.product.unitSalePrice,
+    printEffectId,
     printEffectName: input.product.effectLabel,
     printEffectPrice: input.product.unitOriginalPrice,
-    printImg: input.product.previewUri,
-    printImg2: input.product.previewUri,
+    printImg: previewUri,
+    printImg1: previewUri,
+    printImg2: previewUri,
     recipient: input.address.recipientName,
     recipientPhone: normalizePhoneNumber(input.address.phone),
-    showImg: input.product.previewUri,
+    showImg: previewUri,
   };
 }
 

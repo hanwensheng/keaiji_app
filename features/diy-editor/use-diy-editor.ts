@@ -24,6 +24,7 @@ import {
   syncRemoteCutoutLibrary,
   updateDraftProductSelection,
 } from './repository';
+import { listRemoteStickerPresets } from './sticker-repository';
 import type {
   DiyDraft,
   DiyEditorUiState,
@@ -96,6 +97,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   const [textDraft, setTextDraft] = useState('');
   const [historyPast, setHistoryPast] = useState<DiyDraft[]>([]);
   const [historyFuture, setHistoryFuture] = useState<DiyDraft[]>([]);
+  const [stickerPresets, setStickerPresets] = useState<DiyStickerPreset[]>(DIY_STICKER_PRESETS);
   const draftRef = useRef<DiyDraft | null>(null);
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gestureSnapshotRef = useRef<GestureSnapshot | null>(null);
@@ -166,6 +168,25 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       isMounted = false;
     };
   }, [brandName, commitDraftState, draftId, modelName]);
+
+  useEffect(() => {
+    let mounted = true;
+    void listRemoteStickerPresets()
+      .then((remotePresets) => {
+        if (!mounted || remotePresets.length === 0) {
+          return;
+        }
+
+        setStickerPresets(remotePresets);
+      })
+      .catch(() => {
+        // 贴纸接口失败时保持本地预设，不阻断编辑器。
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   /**
    * 自动保存当前草稿。
@@ -1155,7 +1176,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     pendingCutoutAsset,
     orderedActiveElements,
     orderedLayerElements,
-    stickerPresets: DIY_STICKER_PRESETS,
+    stickerPresets,
     canUndo: historyPast.length > 0,
     canRedo: historyFuture.length > 0,
     selectScene,

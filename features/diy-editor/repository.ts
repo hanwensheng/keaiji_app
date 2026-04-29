@@ -714,6 +714,8 @@ export async function updateDraftCraftMode(draftId: string, craftMode: DiyCraftM
 export async function replaceDraftDevice(
   draftId: string,
   params: {
+    brandId?: string;
+    modelId?: string;
     modelName: string;
     brandName?: string;
   }
@@ -724,11 +726,15 @@ export async function replaceDraftDevice(
     return null;
   }
 
+  draft.product.brandId = params.brandId;
   draft.product.brandName = params.brandName;
+  draft.product.modelId = params.modelId;
   draft.product.modelName = params.modelName;
   draft.product.effectKey = undefined;
+  draft.product.effectId = undefined;
   draft.product.effectLabel = undefined;
   draft.product.materialKey = undefined;
+  draft.product.materialId = undefined;
   draft.product.materialLabel = undefined;
   draft.product.materialVariantKey = undefined;
   draft.product.materialVariantLabel = undefined;
@@ -1050,8 +1056,12 @@ async function uploadCutoutAssetToRemote(asset: DiyDraftAsset) {
       remoteId: remoteItem.remoteId ?? asset.remoteId,
       remoteUri: remoteItem.remoteUri ?? asset.remoteUri,
     };
-  } catch {
-    return asset;
+  } catch (error) {
+    if (error instanceof Error) {
+      throw error;
+    }
+
+    throw new Error('抠图上传失败。');
   }
 }
 

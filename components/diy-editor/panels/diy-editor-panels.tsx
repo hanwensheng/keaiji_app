@@ -221,9 +221,7 @@ export function DiyCutoutPanel({
       onClose={onClose}
       onAfterClose={onAfterClose}
       title={isGuideMode ? '抠图说明' : '抠图图库'}
-      description={
-        isGuideMode ? 'AI 智能识别头像、人体，一键自动为您抠图。' : '上传一张照片，我们将模拟 AI 自动为您抠图。'
-      }
+      description=""
       minHeight={isGuideMode ? scaleSize(318) : undefined}
       contentAlign={isGuideMode ? 'center' : 'left'}>
       {isGuideMode ? (
@@ -723,7 +721,7 @@ export function DiyStickerPanel({
       visible={visible}
       onClose={onClose}
       title="贴纸"
-      description="当前先提供轻量 Emoji 贴纸，后续可无缝升级为正式贴纸资源。">
+      description="请选择贴纸分类并添加贴纸到画布。">
       <View style={{ width: '100%' }}>
         {styleGroups.length > 0 ? (
           <ScrollView

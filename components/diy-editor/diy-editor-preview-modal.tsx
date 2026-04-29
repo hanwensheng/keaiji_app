@@ -5,8 +5,6 @@ import { useDesignScale } from '@/hooks/use-design-scale';
 
 import { DiyBackIcon } from './diy-editor-icons';
 
-const DIY_PREVIEW_PLACEHOLDER_IMAGE = require('@/assets/images/default-phone.png');
-
 type DiyEditorPreviewModalProps = {
   /** 是否显示预览。 */
   visible: boolean;
@@ -32,8 +30,9 @@ export function DiyEditorPreviewModal({
       <View style={{ flex: 1, backgroundColor: '#111111' }}>
         <View
           style={{
-            paddingTop: insets.top + scaleSize(10),
+            paddingTop: insets.top + scaleSize(2),
             paddingHorizontal: scaleSize(16),
+            paddingBottom: scaleSize(8),
             flexDirection: 'row',
             alignItems: 'center',
           }}>
@@ -56,30 +55,23 @@ export function DiyEditorPreviewModal({
           style={{
             flex: 1,
             alignItems: 'center',
-            justifyContent: 'center',
+            justifyContent: 'flex-start',
             paddingHorizontal: scaleSize(20),
+            paddingTop: scaleSize(8),
           }}>
           {imageUri ? (
             <Image
               source={{ uri: imageUri }}
               resizeMode="contain"
-              style={{ width: '100%', height: '88%' }}
+              style={{ width: '100%', height: '92%' }}
             />
           ) : (
             <View
               style={{
+                flex: 1,
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: scaleSize(14),
               }}>
-              <Image
-                source={DIY_PREVIEW_PLACEHOLDER_IMAGE}
-                resizeMode="contain"
-                style={{
-                  width: scaleSize(220),
-                  height: scaleSize(440),
-                }}
-              />
               <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14) }}>暂无可预览内容</Text>
             </View>
           )}

@@ -1,11 +1,13 @@
 import {
   AxiosHeaders,
   type AxiosInstance,
+  type AxiosResponse,
   type InternalAxiosRequestConfig,
 } from 'axios';
 
 import { clearAuthTokens, getAccessToken, getAuthInterceptorHandlers, getRefreshToken, setAuthTokens } from './auth-storage';
 import { apiEnv } from './env';
+import { ApiError } from './errors';
 import { normalizeApiError } from './errors';
 import type { AuthTokens } from './types';
 
@@ -14,6 +16,123 @@ type RetryableRequestConfig = InternalAxiosRequestConfig & {
 };
 
 let refreshPromise: Promise<string | null> | null = null;
+const API_SUCCESS_CODE = '10000';
+const API_SUCCESS_CODE_NUMBER = 10000;
+
+function isBusinessSuccess(code: unknown) {
+  if (code === API_SUCCESS_CODE_NUMBER) {
+    return true;
+  }
+
+  if (typeof code === 'string') {
+    return code.trim() === API_SUCCESS_CODE;
+  }
+
+  return false;
+}
+
+function toBusinessError(response: AxiosResponse) {
+  const payload = response.data as
+    | {
+        code?: unknown;
+        msg?: unknown;
+      }
+    | undefined;
+
+  const message =
+    typeof payload?.msg === 'string' && payload.msg.trim()
+      ? payload.msg.trim()
+      : '请求失败，请稍后重试。';
+
+  return new ApiError(message, {
+    status: response.status,
+    code: payload?.code ?? 'BUSINESS_ERROR',
+    data: response.data,
+    requestId: response.config.requestId,
+    url: response.config.url,
+    method: response.config.method?.toUpperCase(),
+    isCanceled: false,
+    isNetworkError: false,
+    isTimeout: false,
+  });
+}
+
+function maskSensitiveHeaders(headers: AxiosHeaders) {
+  const plainHeaders = headers.toJSON();
+  const authorization = plainHeaders.Authorization ?? plainHeaders.authorization;
+
+  if (typeof authorization === 'string' && authorization.length > 0) {
+    return {
+      ...plainHeaders,
+      Authorization: '***',
+      authorization: '***',
+    };
+  }
+
+  return plainHeaders;
+}
+
+function toPrettyJson(value: unknown) {
+  try {
+    return JSON.stringify(value ?? null, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
+function logApiRequest(config: InternalAxiosRequestConfig) {
+  const method = (config.method ?? 'GET').toUpperCase();
+  const url = config.url ?? '';
+  const headers = maskSensitiveHeaders(AxiosHeaders.from(config.headers));
+  const query = config.params ?? null;
+  const body = config.data ?? null;
+
+  console.log(
+    [
+      `[API][REQ][${config.requestId ?? '-'}] ${method} ${url}`,
+      `headers:\n${toPrettyJson(headers)}`,
+      `query:\n${toPrettyJson(query)}`,
+      `body:\n${toPrettyJson(body)}`,
+    ].join('\n')
+  );
+}
+
+function logApiResponse(response: AxiosResponse) {
+  const requestId = response.config.requestId ?? '-';
+  const method = (response.config.method ?? 'GET').toUpperCase();
+  const url = response.config.url ?? '';
+  const query = response.config.params ?? null;
+  const requestBody = response.config.data ?? null;
+
+  console.log(
+    [
+      `[API][RES][${requestId}] ${method} ${url} status=${response.status}`,
+      `query:\n${toPrettyJson(query)}`,
+      `requestBody:\n${toPrettyJson(requestBody)}`,
+      `response:\n${toPrettyJson(response.data ?? null)}`,
+    ].join('\n')
+  );
+}
+
+function logApiError(error: any) {
+  const requestId = error?.config?.requestId ?? '-';
+  const method = (error?.config?.method ?? 'GET').toUpperCase();
+  const url = error?.config?.url ?? '';
+  const status = error?.response?.status ?? null;
+  const query = error?.config?.params ?? null;
+  const requestBody = error?.config?.data ?? null;
+  const responseData = error?.response?.data ?? null;
+  const message = error?.message ?? 'Unknown error';
+
+  console.error(
+    [
+      `[API][ERR][${requestId}] ${method} ${url} status=${status ?? '-'} message=${message}`,
+      `query:\n${toPrettyJson(query)}`,
+      `requestBody:\n${toPrettyJson(requestBody)}`,
+      `response:\n${toPrettyJson(responseData)}`,
+    ].join('\n')
+  );
+}
 
 function applyAuthorizationHeader(headers: AxiosHeaders, accessToken: string) {
   headers.set('Authorization', accessToken);
@@ -110,13 +229,22 @@ export function applyHttpInterceptors(instance: AxiosInstance) {
 
     config.headers = headers;
     config.requestId = requestId;
+    logApiRequest(config);
 
     return config;
   });
 
   instance.interceptors.response.use(
-    (response) => response.data,
+    (response) => {
+      logApiResponse(response);
+      const payload = response.data as { code?: unknown } | null;
+      if (payload && typeof payload === 'object' && 'code' in payload && !isBusinessSuccess(payload.code)) {
+        throw toBusinessError(response);
+      }
+      return response.data;
+    },
     async (error) => {
+      logApiError(error);
       const requestConfig = error.config as RetryableRequestConfig | undefined;
       const handlers = getAuthInterceptorHandlers();
 

@@ -328,8 +328,12 @@ export function DiyImageCropScreen() {
       }
 
       router.back();
-    } catch {
-      Alert.alert('裁剪失败', '图片裁剪或写入草稿失败，请稍后重试。');
+    } catch (error) {
+      const message =
+        error instanceof Error && error.message.trim()
+          ? error.message
+          : '图片裁剪或写入草稿失败，请稍后重试。';
+      Alert.alert('裁剪失败', message);
     } finally {
       setIsSubmitting(false);
     }
@@ -642,21 +646,9 @@ export function DiyImageCropScreen() {
             marginTop: scaleSize(18),
             paddingHorizontal: scaleSize(8),
           }}>
-          <Text
-            style={{
-              color: 'rgba(255,255,255,0.72)',
-              fontSize: scaleSize(12),
-              lineHeight: scaleSize(18),
-              textAlign: 'center',
-            }}>
-            {mode === 'cutout'
-              ? '拖动裁剪框或四角手柄调整范围，确认后将模拟 AI 抠图处理。'
-              : '拖动裁剪框或四角手柄调整范围，确认后再进入 DIY 编辑器。'}
-          </Text>
-
           <View
             style={{
-              marginTop: scaleSize(14),
+              marginTop: scaleSize(6),
               flexDirection: 'row',
               justifyContent: 'space-between',
               gap: scaleSize(10),

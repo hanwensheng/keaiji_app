@@ -6,7 +6,12 @@ import Svg, { Path } from 'react-native-svg';
 
 import { BrandSwitchTabs } from '@/components/device-model/brand-switch-tabs';
 import { listCatalogBrands, listCatalogModelsByBrand, type CatalogBrand, type CatalogModel } from '@/features/catalog';
-import { createDiyDraft, replaceDraftDevice, setActiveDiyDraftId } from '@/features/diy-editor/repository';
+import {
+  createDiyDraft,
+  replaceDraftDevice,
+  setActiveDiyDraftId,
+  updateDraftProductSelection,
+} from '@/features/diy-editor/repository';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 const DEFAULT_MODEL_ICON = require('@/assets/images/phone-icon.png');
@@ -129,27 +134,34 @@ export function SelectDeviceModelScreen() {
   /**
    * 选中机型后，按入口模式新增工作区或替换当前工作区。
    */
-  const handleSelectModel = async (modelName: string) => {
+  const handleSelectModel = async (model: CatalogModel) => {
     if (!currentBrand) {
       return;
     }
 
-    setSelectedModel(modelName);
+    setSelectedModel(model.name);
 
     const nextDraft =
       routeMode === 'replace' && routeDraftId
         ? await replaceDraftDevice(routeDraftId, {
-            modelName,
+            brandId: currentBrand.id,
+            modelId: model.id,
+            modelName: model.name,
             brandName: currentBrand.label,
           })
         : await createDiyDraft({
-            modelName,
+            modelName: model.name,
             brandName: currentBrand.label,
           });
 
     if (!nextDraft) {
       return;
     }
+
+    await updateDraftProductSelection(nextDraft.draftId, {
+      brandId: currentBrand.id,
+      modelId: model.id,
+    });
 
     await setActiveDiyDraftId(nextDraft.draftId);
     router.dismissAll();
@@ -297,7 +309,7 @@ export function SelectDeviceModelScreen() {
                 <Pressable
                   key={`${currentBrand?.key ?? 'brand'}-${model.id ?? modelName}-${index}`}
                   onPress={() => {
-                    void handleSelectModel(modelName);
+                    void handleSelectModel(model);
                   }}
                   style={{
                     minHeight: scaleSize(63),
@@ -366,4 +378,3 @@ export function SelectDeviceModelScreen() {
     </View>
   );
 }
-

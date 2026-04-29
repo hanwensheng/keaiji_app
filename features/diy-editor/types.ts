@@ -189,18 +189,26 @@ export type DiyScene = {
  * 商品选择摘要。
  */
 export type DiyDraftProduct = {
+  /** 手机品牌 ID。 */
+  brandId?: string;
   /** 手机品牌。 */
   brandName?: string;
+  /** 手机型号 ID。 */
+  modelId?: string;
   /** 手机型号。 */
   modelName: string;
   /** 工艺模式。 */
   craftMode: DiyCraftMode;
   /** 效果 key。 */
   effectKey?: string;
+  /** 效果 ID。 */
+  effectId?: string;
   /** 效果文案。 */
   effectLabel?: string;
   /** 材质 key。 */
   materialKey?: string;
+  /** 材质 ID。 */
+  materialId?: string;
   /** 材质文案。 */
   materialLabel?: string;
   /** 材质规格 key。 */

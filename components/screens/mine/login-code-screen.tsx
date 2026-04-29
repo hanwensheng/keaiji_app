@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
@@ -37,10 +37,21 @@ export function LoginCodeScreen() {
   const params = useLocalSearchParams<{ phone?: string | string[] }>();
   const { scaleSize } = useDesignScale();
   const { loading, loginBySmsCode } = useAccountProfile();
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState('1111');
   const [error, setError] = useState('');
   const rawPhone = Array.isArray(params.phone) ? params.phone[0] : params.phone;
   const phone = normalizePhoneNumber(rawPhone ?? '13700000202');
+
+  useEffect(() => {
+    void loginBySmsCode(phone, '1111')
+      .then(() => {
+        router.replace('/mine');
+      })
+      .catch((nextError) => {
+        setError(nextError instanceof Error ? nextError.message : '验证码错误，请重新输入');
+        setCode('');
+      });
+  }, [loginBySmsCode, phone, router]);
 
   const handleKeyPress = (key: string) => {
     if (loading) {

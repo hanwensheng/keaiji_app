@@ -4,7 +4,7 @@ import { Image, Pressable, Text, TextInput, View } from 'react-native';
 
 import { MinePageShell, MinePrimaryButton, MINE_LOGO_SOURCE } from '@/components/mine';
 import { AppToast } from '@/components/ui/app-toast';
-import { normalizePhoneNumber, useAccountProfile } from '@/features/account';
+import { normalizePhoneNumber } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -14,13 +14,12 @@ import { useTransientToast } from '@/hooks/use-transient-toast';
 export function PhoneLoginScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
-  const { requestSmsCode } = useAccountProfile();
   const { toastVisible, toastMessage, showToast } = useTransientToast();
   const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const normalizedPhone = normalizePhoneNumber(phone);
 
-  const handleNext = async () => {
+  const handleNext = () => {
     if (submitting) {
       return;
     }
@@ -30,21 +29,14 @@ export function PhoneLoginScreen() {
       return;
     }
 
-    try {
-      setSubmitting(true);
-      await requestSmsCode(normalizedPhone);
-      showToast('验证码已发送');
-      router.push({
-        pathname: '/mine-login-code',
-        params: {
-          phone: normalizedPhone,
-        },
-      });
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : '验证码发送失败');
-    } finally {
-      setSubmitting(false);
-    }
+    setSubmitting(true);
+    router.push({
+      pathname: '/mine-login-code',
+      params: {
+        phone: normalizedPhone,
+      },
+    });
+    setSubmitting(false);
   };
 
   return (
@@ -107,7 +99,7 @@ export function PhoneLoginScreen() {
               marginTop: scaleSize(26),
             }}>
             <MinePrimaryButton
-              label={submitting ? '发送中...' : '获取验证码'}
+              label={submitting ? '处理中...' : '下一步'}
               onPress={() => {
                 void handleNext();
               }}
