@@ -1061,12 +1061,9 @@ async function uploadCutoutAssetToRemote(asset: DiyDraftAsset) {
       remoteId: remoteItem.remoteId ?? asset.remoteId,
       remoteUri: remoteItem.remoteUri ?? asset.remoteUri,
     };
-  } catch (error) {
-    if (error instanceof Error) {
-      throw error;
-    }
-
-    throw new Error('抠图上传失败。');
+  } catch {
+    // 远端抠图上传失败时，降级为仅使用本地资产，不阻断编辑流程。
+    return asset;
   }
 }
 

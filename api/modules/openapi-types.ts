@@ -365,10 +365,19 @@ export type OrdOrderBean = {
   address?: string;
   brandId?: number;
   brandName?: string;
+  cancelTime?: string;
+  closeTime?: string;
   couponId?: number;
   couponPrice?: number;
   couponType?: number;
+  courier?: string;
+  deliveryTime?: string;
   designPrice?: number;
+  finishTime?: string;
+  gmtCreate?: string;
+  gmtModified?: string;
+  isDelete?: number;
+  isRing?: number;
   isReview?: number;
   modelId?: number;
   modelName?: string;
@@ -376,7 +385,11 @@ export type OrdOrderBean = {
   orderPrice?: number;
   orderSource?: number;
   orderStatus?: number;
+  payCurrency?: string;
   payPrice?: number;
+  payStatus?: number;
+  payTime?: string;
+  pkId?: number;
   phoneCaseId?: number;
   phoneCaseName?: string;
   phoneCasePrice?: number;
@@ -388,7 +401,13 @@ export type OrdOrderBean = {
   printImg2?: string;
   recipient?: string;
   recipientPhone?: string;
+  refundTime?: string;
   showImg?: string;
+  trackingNumber?: string;
+  userEmail?: string;
+  userId?: number;
+  userImg?: string;
+  userName?: string;
 };
 
 export type OrdOrderBeanAO = {
@@ -403,10 +422,19 @@ export type OrdOrderBeanVO = {
   address?: string;
   brandId?: number;
   brandName?: string;
+  cancelTime?: string;
+  closeTime?: string;
   couponId?: number;
   couponPrice?: number;
   couponType?: number;
+  courier?: string;
+  deliveryTime?: string;
   designPrice?: number;
+  finishTime?: string;
+  gmtCreate?: string;
+  gmtModified?: string;
+  isDelete?: number;
+  isRing?: number;
   isReview?: number;
   modelId?: number;
   modelName?: string;
@@ -414,7 +442,11 @@ export type OrdOrderBeanVO = {
   orderPrice?: number;
   orderSource?: number;
   orderStatus?: number;
+  payCurrency?: string;
   payPrice?: number;
+  payStatus?: number;
+  payTime?: string;
+  pkId?: number;
   phoneCaseId?: number;
   phoneCaseName?: string;
   phoneCasePrice?: number;
@@ -426,15 +458,27 @@ export type OrdOrderBeanVO = {
   printImg2?: string;
   recipient?: string;
   recipientPhone?: string;
+  refundTime?: string;
   showImg?: string;
+  trackingNumber?: string;
+  userEmail?: string;
+  userId?: number;
+  userImg?: string;
+  userName?: string;
 };
 
 export type OrdOrderReviewBean = {
   content?: string;
+  gmtCreate?: string;
+  gmtModified?: string;
   isAnonymous?: number;
   orderId?: number;
+  pkId?: number;
   rating?: number;
   tag?: string;
+  userId?: number;
+  userImg?: string;
+  userName?: string;
 };
 
 export type OrdOrderReviewBeanAO = {
@@ -451,8 +495,14 @@ export type OrdOrderReviewBeanAO = {
 
 export type OrdOrderReviewBeanVO = {
   content?: string;
+  gmtCreate?: string;
+  gmtModified?: string;
   isAnonymous?: number;
   orderId?: number;
+  pkId?: number;
   rating?: number;
   tag?: string;
+  userId?: number;
+  userImg?: string;
+  userName?: string;
 };

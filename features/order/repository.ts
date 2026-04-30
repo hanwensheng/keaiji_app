@@ -211,6 +211,14 @@ function inferOrderStatus(source: Record<string, unknown>): OrderStatus {
     return 'cancelled';
   }
 
+  if (
+    rawStatusText.includes('退款') ||
+    rawStatusText.includes('refund') ||
+    rawStatusText.includes('退单')
+  ) {
+    return 'closed';
+  }
+
   if (rawStatusText.includes('关闭') || rawStatusText.includes('closed')) {
     return 'closed';
   }
@@ -219,23 +227,27 @@ function inferOrderStatus(source: Record<string, unknown>): OrderStatus {
     return 'pending-payment';
   }
 
-  if (rawStatus === 1 || rawStatus === 20) {
-    return 'pending-shipment';
-  }
-
-  if (rawStatus === 2 || rawStatus === 30) {
-    return 'pending-receive';
-  }
-
-  if (rawStatus === 3 || rawStatus === 40) {
+  if (rawStatus === 1 || rawStatus === 40) {
     return 'completed';
   }
 
-  if (rawStatus === 4 || rawStatus === 50) {
+  if (rawStatus === 2 || rawStatus === 70) {
+    return 'closed';
+  }
+
+  if (rawStatus === 3 || rawStatus === 20) {
+    return 'pending-shipment';
+  }
+
+  if (rawStatus === 4 || rawStatus === 30) {
+    return 'pending-receive';
+  }
+
+  if (rawStatus === 5 || rawStatus === 50) {
     return 'cancelled';
   }
 
-  if (rawStatus === 5 || rawStatus === 60) {
+  if (rawStatus === 6 || rawStatus === 60) {
     return 'closed';
   }
 
@@ -256,6 +268,14 @@ function inferOrderStatus(source: Record<string, unknown>): OrderStatus {
   }
 
   return 'pending-payment';
+}
+
+function resolveOrderSourceByPlatform() {
+  if (Platform.OS === 'ios') {
+    return 2;
+  }
+
+  return 1;
 }
 
 function splitAddress(addressText: string) {
@@ -592,6 +612,23 @@ function toRemoteImageUri(uri?: string) {
   return normalized.startsWith('http://') || normalized.startsWith('https://') ? normalized : undefined;
 }
 
+function resolveIsRingFromDraft(input: CreateOrderInput, draft: Awaited<ReturnType<typeof loadDiyDraft>>) {
+  const materialVariantKey = draft?.product.materialVariantKey?.trim().toLowerCase();
+  const materialVariantLabel = draft?.product.materialVariantLabel?.trim() ?? '';
+  const materialLabel = input.product.materialLabel?.trim() ?? draft?.product.materialLabel?.trim() ?? '';
+  const joinedText = `${materialVariantLabel} ${materialLabel}`.toLowerCase();
+
+  if (materialVariantKey === 'mag-safe') {
+    return 1;
+  }
+
+  if (joinedText.includes('磁环') || joinedText.includes('magsafe')) {
+    return 1;
+  }
+
+  return 0;
+}
+
 async function handleWechatPay(payload: unknown) {
   debugOrder('handle wechat pay payload', payload);
 
@@ -622,6 +659,7 @@ async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string
   const brandId = toNumericOrStringId(draft?.product.brandId);
   const phoneCaseId = toNumericOrStringId(draft?.product.materialId);
   const printEffectId = toNumericOrStringId(draft?.product.effectId);
+  const isRing = resolveIsRingFromDraft(input, draft);
 
   if (!previewUri && draft?.renderedPreviewUri) {
     const uploadResult = await uploadImageToRemote({
@@ -643,9 +681,10 @@ async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string
     designPrice: goodsAmount,
     modelId,
     modelName: input.product.modelName,
+    isRing,
     orderNo,
     orderPrice: goodsAmount,
-    orderSource: 1,
+    orderSource: resolveOrderSourceByPlatform(),
     payPrice: payableAmount,
     phoneCaseId,
     phoneCaseName: input.product.materialLabel,

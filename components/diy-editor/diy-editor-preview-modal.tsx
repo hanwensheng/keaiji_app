@@ -22,59 +22,156 @@ export function DiyEditorPreviewModal({
   imageUri,
   onClose,
 }: DiyEditorPreviewModalProps) {
-  const { scaleSize } = useDesignScale();
+  const { scaleSize, height } = useDesignScale();
   const insets = useSafeAreaInsets();
+  const previewStageHeight = Math.max(
+    scaleSize(320),
+    height - insets.top - insets.bottom - scaleSize(210)
+  );
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen">
       <View style={{ flex: 1, backgroundColor: '#111111' }}>
         <View
           style={{
-            paddingTop: insets.top + scaleSize(2),
+            paddingTop: insets.top,
             paddingHorizontal: scaleSize(16),
-            paddingBottom: scaleSize(8),
-            flexDirection: 'row',
-            alignItems: 'center',
+            backgroundColor: '#111111',
           }}>
-          <Pressable onPress={onClose} style={{ width: scaleSize(24), height: scaleSize(24) }}>
-            <DiyBackIcon size={scaleSize(24)} color="#FFFFFF" />
-          </Pressable>
-          <Text
+          <View
             style={{
-              marginLeft: scaleSize(12),
-              color: '#FFFFFF',
-              fontSize: scaleSize(18),
-              lineHeight: scaleSize(24),
-              fontWeight: '700',
+              height: scaleSize(44),
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
             }}>
-            成图预览
-          </Text>
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={12}
+              onPress={onClose}
+              style={{
+                width: scaleSize(36),
+                height: scaleSize(36),
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <DiyBackIcon size={scaleSize(24)} color="#FFFFFF" />
+            </Pressable>
+
+            <View style={{ flex: 1, paddingHorizontal: scaleSize(12) }}>
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: scaleSize(16),
+                  lineHeight: scaleSize(20),
+                  fontWeight: '600',
+                  textAlign: 'center',
+                }}>
+                成图预览
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{
+                  marginTop: scaleSize(2),
+                  color: 'rgba(255,255,255,0.64)',
+                  fontSize: scaleSize(11),
+                  lineHeight: scaleSize(14),
+                  textAlign: 'center',
+                }}>
+                检查位置、清晰度和边缘效果
+              </Text>
+            </View>
+
+            <View style={{ width: scaleSize(36), height: scaleSize(36) }} />
+          </View>
         </View>
 
         <View
           style={{
             flex: 1,
-            alignItems: 'center',
-            justifyContent: 'flex-start',
             paddingHorizontal: scaleSize(20),
-            paddingTop: scaleSize(8),
+            paddingTop: scaleSize(18),
+            paddingBottom: scaleSize(24),
+            justifyContent: 'space-between',
           }}>
-          {imageUri ? (
-            <Image
-              source={{ uri: imageUri }}
-              resizeMode="contain"
-              style={{ width: '100%', height: '92%' }}
-            />
-          ) : (
+          <View
+            style={{
+              minHeight: previewStageHeight,
+              flex: 1,
+              borderRadius: scaleSize(24),
+              backgroundColor: '#1B1B1B',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden',
+              padding: scaleSize(16),
+            }}>
             <View
               style={{
-                flex: 1,
+                width: '100%',
+                height: '100%',
+                borderRadius: scaleSize(18),
+                borderWidth: 1,
+                borderColor: 'rgba(255,255,255,0.12)',
+                backgroundColor: '#101010',
+                alignItems: 'center',
+                justifyContent: 'center',
+                overflow: 'hidden',
+              }}>
+              {imageUri ? (
+                <Image
+                  source={{ uri: imageUri }}
+                  resizeMode="contain"
+                  style={{
+                    width: '88%',
+                    height: '88%',
+                  }}
+                />
+              ) : (
+                <View
+                  style={{
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: scaleSize(8),
+                  }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '500' }}>
+                    暂无可预览内容
+                  </Text>
+                  <Text
+                    style={{
+                      color: 'rgba(255,255,255,0.62)',
+                      fontSize: scaleSize(12),
+                      lineHeight: scaleSize(16),
+                    }}>
+                    请先返回编辑器完成图案设计
+                  </Text>
+                </View>
+              )}
+            </View>
+          </View>
+
+          <View style={{ marginTop: scaleSize(18) }}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onClose}
+              style={{
+                height: scaleSize(50),
+                borderRadius: scaleSize(25),
+                backgroundColor: '#FFFFFF',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
-              <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14) }}>暂无可预览内容</Text>
-            </View>
-          )}
+              <Text
+                style={{
+                  color: '#222222',
+                  fontSize: scaleSize(16),
+                  lineHeight: scaleSize(20),
+                  fontWeight: '600',
+                }}>
+                关闭预览
+              </Text>
+            </Pressable>
+          </View>
         </View>
       </View>
     </Modal>

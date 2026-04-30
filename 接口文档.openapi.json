@@ -4174,6 +4174,11 @@
             "format": "date-time",
             "description": "创建时间"
           },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
           "isDefault": {
             "type": "string",
             "description": "是否默认",
@@ -4256,6 +4261,11 @@
             "format": "date-time",
             "description": "创建时间"
           },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
           "isDefault": {
             "type": "string",
             "description": "是否默认",
@@ -4296,6 +4306,11 @@
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
           },
           "pkId": {
             "type": "integer",
@@ -4356,6 +4371,11 @@
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
           },
           "googleOpenId": {
             "type": "string",
@@ -4434,6 +4454,11 @@
             "format": "date-time",
             "description": "创建时间"
           },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
           "pkId": {
             "type": "integer",
             "format": "int64",
@@ -4471,6 +4496,11 @@
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
           },
           "passportExpiration": {
             "type": "string",
@@ -4514,6 +4544,11 @@
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
           },
           "modelId": {
             "type": "integer",
@@ -4604,6 +4639,11 @@
             "format": "date-time",
             "description": "创建时间"
           },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
           "isNotice": {
             "type": "integer",
             "format": "int32",
@@ -4675,6 +4715,11 @@
             "format": "date-time",
             "description": "创建时间"
           },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
           "orderId": {
             "type": "integer",
             "format": "int64",
@@ -4728,6 +4773,11 @@
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
           },
           "modelId": {
             "type": "integer",
@@ -4864,6 +4914,11 @@
             "format": "date-time",
             "description": "创建时间"
           },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
           "pkId": {
             "type": "integer",
             "format": "int64",
@@ -4925,6 +4980,11 @@
             "format": "date-time",
             "description": "创建时间"
           },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
           "pkId": {
             "type": "integer",
             "format": "int64",
@@ -4980,6 +5040,17 @@
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
+          "isRing": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否有磁环（0没有 1有）",
+            "example": "是否有磁环"
           },
           "isShow": {
             "type": "integer",
@@ -5043,6 +5114,11 @@
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
           },
           "imgLinks": {
             "type": "array",
@@ -5118,6 +5194,11 @@
             "format": "date-time",
             "description": "创建时间"
           },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
           "imgLinks": {
             "type": "array",
             "description": "款式图片",
@@ -5176,6 +5257,11 @@
             "format": "date-time",
             "description": "创建时间"
           },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
           "pictureImage": {
             "type": "string",
             "description": "图片地址",
@@ -5232,6 +5318,11 @@
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
           },
           "num": {
             "type": "integer",
@@ -5290,6 +5381,11 @@
             "format": "date-time",
             "description": "创建时间"
           },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
           "imgLinks": {
             "type": "array",
             "description": "款式图片",
@@ -5297,6 +5393,12 @@
               "type": "string"
             },
             "example": "http://tupian.com"
+          },
+          "imgNum": {
+            "type": "integer",
+            "format": "int32",
+            "description": "图片数量（对应编辑器要编几张图）",
+            "example": 1
           },
           "isShow": {
             "type": "integer",
@@ -5359,6 +5461,11 @@
             "format": "date-time",
             "description": "创建时间"
           },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
           "imgLinks": {
             "type": "array",
             "description": "款式图片",
@@ -5366,6 +5473,12 @@
               "type": "string"
             },
             "example": "http://tupian.com"
+          },
+          "imgNum": {
+            "type": "integer",
+            "format": "int32",
+            "description": "图片数量（对应编辑器要编几张图）",
+            "example": 1
           },
           "isShow": {
             "type": "integer",
@@ -5411,6 +5524,11 @@
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
           },
           "pkId": {
             "type": "integer",
@@ -5465,6 +5583,11 @@
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
           },
           "isShow": {
             "type": "integer",
@@ -5584,6 +5707,11 @@
             "format": "date-time",
             "description": "创建时间"
           },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
           "num": {
             "type": "integer",
             "format": "int32",
@@ -5626,6 +5754,11 @@
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
           },
           "isShow": {
             "type": "integer",
@@ -5712,6 +5845,11 @@
             "format": "date-time",
             "description": "创建时间"
           },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
           "isShow": {
             "type": "integer",
             "format": "int32",
@@ -5766,6 +5904,11 @@
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
           },
           "googleOpenId": {
             "type": "string",
@@ -5844,6 +5987,11 @@
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
           },
           "isShow": {
             "type": "integer",
@@ -5960,6 +6108,7 @@
         "required": [
           "brandId",
           "brandName",
+          "isRing",
           "modelId",
           "modelName",
           "orderSource",
@@ -6041,6 +6190,11 @@
             "format": "date-time",
             "description": "创建时间"
           },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
           "isDelete": {
             "type": "integer",
             "format": "int32",
@@ -6052,6 +6206,12 @@
             "format": "int32",
             "description": "是否评价（0未评价 1已评价）",
             "example": 0
+          },
+          "isRing": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否选磁环（0没选 1选）",
+            "example": "是否有磁环"
           },
           "modelId": {
             "type": "integer",
@@ -6230,6 +6390,7 @@
         "required": [
           "brandId",
           "brandName",
+          "isRing",
           "modelId",
           "modelName",
           "orderSource",
@@ -6311,6 +6472,11 @@
             "format": "date-time",
             "description": "创建时间"
           },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
           "isDelete": {
             "type": "integer",
             "format": "int32",
@@ -6322,6 +6488,12 @@
             "format": "int32",
             "description": "是否评价（0未评价 1已评价）",
             "example": 0
+          },
+          "isRing": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否选磁环（0没选 1选）",
+            "example": "是否有磁环"
           },
           "modelId": {
             "type": "integer",
@@ -6477,6 +6649,12 @@
       },
       "OrdOrderReviewBean": {
         "type": "object",
+        "required": [
+          "content",
+          "isAnonymous",
+          "orderId",
+          "rating"
+        ],
         "properties": {
           "content": {
             "type": "string",
@@ -6487,6 +6665,11 @@
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
           },
           "isAnonymous": {
             "type": "integer",
@@ -6557,6 +6740,12 @@
       },
       "OrdOrderReviewBeanVO": {
         "type": "object",
+        "required": [
+          "content",
+          "isAnonymous",
+          "orderId",
+          "rating"
+        ],
         "properties": {
           "content": {
             "type": "string",
@@ -6567,6 +6756,11 @@
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
           },
           "isAnonymous": {
             "type": "integer",
@@ -7156,7 +7350,8 @@
             "description": "路径",
             "items": {
               "type": "string"
-            }
+            },
+            "example": "/app/img/abc.jpg"
           }
         },
         "title": "UploadAO"
@@ -7254,6 +7449,11 @@
             "type": "string",
             "format": "date-time",
             "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
           },
           "pkId": {
             "type": "integer",

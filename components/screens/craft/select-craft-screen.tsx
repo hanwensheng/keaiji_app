@@ -5,8 +5,6 @@ import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { getAccessToken, unwrapApiResult } from '@/api';
-import { appUserDesignApi } from '@/api/modules';
 import { DiyEditorPreviewModal } from '@/components/diy-editor/diy-editor-preview-modal';
 import { HomeEntryOverlay } from '@/components/home/home-entry-overlay';
 import { MyDesignsPanel, type MyDesignCardItem } from '@/components/home/my-designs-panel';
@@ -20,7 +18,6 @@ import {
 } from '@/components/select/select-options';
 import { AppToast } from '@/components/ui/app-toast';
 import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
-import { loadAccountProfile } from '@/features/account';
 import {
   clearActiveDiyDraftId,
   createDiyDraft,
@@ -96,15 +93,6 @@ function getSingleParam(value?: string | string[]) {
   }
 
   return value;
-}
-
-function parseRemoteDesignId(draftId: string) {
-  if (!draftId.startsWith('remote:')) {
-    return null;
-  }
-
-  const remoteId = draftId.slice('remote:'.length).trim();
-  return remoteId || null;
 }
 
 /**
@@ -496,69 +484,7 @@ export function SelectCraftScreen() {
         } satisfies MyDesignCardItem;
       })
     );
-
-    let remoteDesignItems: MyDesignCardItem[] = [];
-
-    if (getAccessToken()) {
-      try {
-        const profile = await loadAccountProfile();
-        const numericUserId = Number(profile.userId);
-        const result = await appUserDesignApi.findPageBySearch({
-          pageNum: 1,
-          pageSize: 60,
-          userId: Number.isFinite(numericUserId) && numericUserId > 0 ? numericUserId : undefined,
-        });
-        const payload = unwrapApiResult<unknown>(result, {
-          allowEmpty: true,
-          fallbackMessage: '获取我的设计失败。',
-        });
-        const source =
-          Array.isArray(payload)
-            ? payload
-            : payload && typeof payload === 'object'
-              ? ((payload as Record<string, unknown>).list as unknown[]) ??
-                ((payload as Record<string, unknown>).rows as unknown[]) ??
-                ((payload as Record<string, unknown>).records as unknown[]) ??
-                []
-              : [];
-
-        remoteDesignItems = source
-          .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
-          .map((item, index) => {
-            const pkId = item.pkId;
-            const modelName =
-              typeof item.modelName === 'string' && item.modelName.trim() ? item.modelName.trim() : '未命名机型';
-            const updatedAt =
-              typeof item.gmtCreate === 'string' && item.gmtCreate.trim()
-                ? item.gmtCreate.trim().replace(' ', 'T')
-                : new Date().toISOString();
-            const previewUri =
-              (typeof item.showImg === 'string' && item.showImg.trim() ? item.showImg.trim() : undefined) ??
-              (typeof item.printImg1 === 'string' && item.printImg1.trim() ? item.printImg1.trim() : undefined) ??
-              (typeof item.printImg2 === 'string' && item.printImg2.trim() ? item.printImg2.trim() : undefined);
-
-            return {
-              draftId: `remote:${typeof pkId === 'string' || typeof pkId === 'number' ? String(pkId) : index}`,
-              brandName: typeof item.brandName === 'string' ? item.brandName : undefined,
-              modelName,
-              compactLabel: modelName,
-              effectLabel: typeof item.printEffectName === 'string' ? item.printEffectName : undefined,
-              materialLabel: typeof item.phoneCaseName === 'string' ? item.phoneCaseName : undefined,
-              updatedAt,
-              previewUri,
-              readOnly: true,
-            } satisfies MyDesignCardItem;
-          });
-      } catch {
-        remoteDesignItems = [];
-      }
-    }
-
-    const mergedById = new Map<string, MyDesignCardItem>();
-    [...localDesignItems, ...remoteDesignItems].forEach((item) => {
-      mergedById.set(item.draftId, item);
-    });
-    setMyDesignItems(Array.from(mergedById.values()));
+    setMyDesignItems(localDesignItems);
   }, []);
 
   /**
@@ -851,19 +777,7 @@ export function SelectCraftScreen() {
 
     try {
       if (myDesignPendingAction.type === 'delete') {
-        const remoteDesignId = parseRemoteDesignId(myDesignPendingAction.draftId);
-
-        if (remoteDesignId) {
-          if (!getAccessToken()) {
-            showToast('请先登录后再删除云端设计');
-            return;
-          }
-
-          await appUserDesignApi.deleteById(/^\d+$/.test(remoteDesignId) ? Number(remoteDesignId) : remoteDesignId);
-        } else {
-          await deleteDiyDraft(myDesignPendingAction.draftId);
-        }
-
+        await deleteDiyDraft(myDesignPendingAction.draftId);
         await hydrateDraft();
         showToast('已删除设计');
         return;
@@ -913,11 +827,6 @@ export function SelectCraftScreen() {
             <MyDesignsPanel
               items={myDesignItems}
               onPressItem={(draftId) => {
-                if (draftId.startsWith('remote:')) {
-                  showToast('云端历史设计暂不支持编辑');
-                  return;
-                }
-
                 router.push({
                   pathname: '/my-design-detail',
                   params: {
@@ -932,11 +841,6 @@ export function SelectCraftScreen() {
                 });
               }}
               onDuplicateItem={(draftId) => {
-                if (draftId.startsWith('remote:')) {
-                  showToast('云端历史设计暂不支持复制');
-                  return;
-                }
-
                 setMyDesignPendingAction({
                   type: 'duplicate',
                   draftId,
