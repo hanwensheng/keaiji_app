@@ -1,7 +1,7 @@
 import { http } from '@/api/client';
 import type { ApiRequestConfig } from '@/api/types';
 
-import type { ApiResult, LoginAO, LoginVO, UploadAO } from './openapi-types';
+import type { ApiResult, LoginAO, LoginVO, SecureImageUploadData, UploadAO } from './openapi-types';
 
 type BindPhonePayload = Pick<LoginAO, 'phone' | 'smsCode'>;
 type WechatAuthPayload = Pick<LoginAO, 'code'>;
@@ -43,7 +43,7 @@ export const authApi = {
   },
 
   getSecureImageUploadUrl(payload: UploadAO, config?: ApiRequestConfig) {
-    return http.post<ApiResult>('/secureImageUploadUrl', payload, config);
+    return http.post<ApiResult<SecureImageUploadData>>('/secureImageUploadUrl', payload, config);
   },
 
   sendSmsCode(payload: LoginAO, config?: ApiRequestConfig) {

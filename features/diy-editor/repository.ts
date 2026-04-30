@@ -632,6 +632,7 @@ export async function updateDraftProductSelection(
 
   if (shouldInvalidateRenderedPreview) {
     draft.renderedPreviewUri = undefined;
+    draft.renderedPreviewRemoteUri = undefined;
     draft.status = 'editing';
   }
 
@@ -654,6 +655,7 @@ export async function clearDraftDesign(draftId: string) {
   draft.scenes.foreground.backgroundOpacity = draft.product.craftMode === 'dual' ? 0.7 : 1;
   draft.assets = [];
   draft.renderedPreviewUri = undefined;
+  draft.renderedPreviewRemoteUri = undefined;
   draft.pendingCutoutAssetId = undefined;
   draft.product.effectKey = undefined;
   draft.product.effectLabel = undefined;
@@ -694,6 +696,7 @@ export async function updateDraftCraftMode(draftId: string, craftMode: DiyCraftM
   draft.scenes.foreground.backgroundOpacity = craftMode === 'dual' ? 0.7 : 1;
   draft.assets = [];
   draft.renderedPreviewUri = undefined;
+  draft.renderedPreviewRemoteUri = undefined;
   draft.pendingCutoutAssetId = undefined;
   draft.activeScene = craftMode === 'dual' ? 'background' : 'foreground';
   draft.status = 'editing';
@@ -744,6 +747,7 @@ export async function replaceDraftDevice(
   draft.scenes.foreground.backgroundOpacity = draft.product.craftMode === 'dual' ? 0.7 : 1;
   draft.assets = [];
   draft.renderedPreviewUri = undefined;
+  draft.renderedPreviewRemoteUri = undefined;
   draft.pendingCutoutAssetId = undefined;
   draft.activeScene = draft.product.craftMode === 'dual' ? 'background' : 'foreground';
   draft.status = 'editing';
@@ -888,6 +892,7 @@ export async function addImageAssetToDraft(params: {
   draft.scenes[params.scene].elements.push(nextElement);
   draft.activeScene = params.scene;
   draft.renderedPreviewUri = undefined;
+  draft.renderedPreviewRemoteUri = undefined;
   draft.pendingCutoutAssetId = undefined;
   draft.status = 'editing';
   draft.updatedAt = createNowIsoString();
@@ -1114,6 +1119,7 @@ export async function storePendingCutoutAsset(params: {
   draft.pendingCutoutAssetId = savedAsset.id;
   draft.activeScene = 'foreground';
   draft.renderedPreviewUri = undefined;
+  draft.renderedPreviewRemoteUri = undefined;
   draft.status = 'editing';
   draft.updatedAt = createNowIsoString();
 
@@ -1183,6 +1189,7 @@ export async function addCutoutAssetToDraft(params: {
   draft.activeScene = 'foreground';
   draft.pendingCutoutAssetId = undefined;
   draft.renderedPreviewUri = undefined;
+  draft.renderedPreviewRemoteUri = undefined;
   draft.status = 'editing';
   draft.updatedAt = createNowIsoString();
 
@@ -1230,6 +1237,7 @@ export async function removeDraftAsset(params: {
   }
 
   draft.renderedPreviewUri = undefined;
+  draft.renderedPreviewRemoteUri = undefined;
   draft.status = 'editing';
   draft.updatedAt = createNowIsoString();
 

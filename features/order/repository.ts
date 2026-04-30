@@ -5,7 +5,8 @@ import { ApiError, getAccessToken, unwrapApiResult } from '@/api';
 import { orderApi, orderReviewApi, userRefundApplyApi } from '@/api/modules';
 import type { OrdOrderBean, OrdOrderBeanAO, OrdOrderBeanVO } from '@/api/modules/openapi-types';
 import { loadAccountProfile, normalizePhoneNumber } from '@/features/account';
-import { loadDiyDraft } from '@/features/diy-editor/repository';
+import { loadDiyDraft, saveDiyDraft } from '@/features/diy-editor/repository';
+import { uploadImageToRemote } from '@/features/app-cache/upload-repository';
 import { parseWechatPayOptions, requestWechatPay } from '@/features/wechat';
 
 import type {
@@ -612,12 +613,28 @@ async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string
   const goodsAmount = Number((input.product.unitOriginalPrice * input.quantity).toFixed(2));
   const payableAmount = goodsAmount;
   const draft = input.sourceDraftId ? await loadDiyDraft(input.sourceDraftId) : null;
-  const previewUri = toRemoteImageUri(input.product.previewUri);
+  let previewUri =
+    toRemoteImageUri(draft?.renderedPreviewRemoteUri) ??
+    toRemoteImageUri(input.product.previewUri) ??
+    toRemoteImageUri(draft?.renderedPreviewUri);
 
   const modelId = toNumericOrStringId(draft?.product.modelId);
   const brandId = toNumericOrStringId(draft?.product.brandId);
   const phoneCaseId = toNumericOrStringId(draft?.product.materialId);
   const printEffectId = toNumericOrStringId(draft?.product.effectId);
+
+  if (!previewUri && draft?.renderedPreviewUri) {
+    const uploadResult = await uploadImageToRemote({
+      uri: draft.renderedPreviewUri,
+      fileName: `${draft.draftId || 'design'}-preview.png`,
+      contentType: 'image/png',
+    });
+
+    previewUri = uploadResult.showUrl;
+    draft.renderedPreviewRemoteUri = uploadResult.showUrl;
+    draft.updatedAt = new Date().toISOString();
+    await saveDiyDraft(draft);
+  }
 
   return {
     address: `${input.address.region}${input.address.addressLine}`.trim(),

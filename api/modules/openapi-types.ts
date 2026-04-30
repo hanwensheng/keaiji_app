@@ -10,6 +10,11 @@ export type ApiResult<T = unknown> = {
   status?: boolean;
 };
 
+export type SecureImageUploadData = {
+  showUrl?: string[];
+  uploadUrl?: string[];
+};
+
 export type AppVersionQuery = {
   deviceId?: string;
 };

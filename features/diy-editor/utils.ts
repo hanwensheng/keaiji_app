@@ -348,6 +348,7 @@ export function buildDraftSummary(draft: DiyDraft): DiyDraftSummary {
     lastEditedScene: draft.activeScene,
     coverPreviewUri: draft.renderedPreviewUri ?? previewAsset?.uri,
     renderedPreviewUri: draft.renderedPreviewUri,
+    renderedPreviewRemoteUri: draft.renderedPreviewRemoteUri,
   };
 }
 
@@ -384,6 +385,7 @@ export function createEmptyDraft(params: {
     },
     assets: [],
     renderedPreviewUri: undefined,
+    renderedPreviewRemoteUri: undefined,
     pendingCutoutAssetId: undefined,
     summary: {
       hasEffectSelection: false,

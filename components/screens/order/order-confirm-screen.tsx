@@ -62,7 +62,11 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
 
   return {
     draftId: draft.draftId,
-    previewUri: draft.summary.renderedPreviewUri ?? draft.summary.coverPreviewUri,
+    previewUri:
+      draft.summary.renderedPreviewRemoteUri ??
+      draft.renderedPreviewRemoteUri ??
+      draft.summary.renderedPreviewUri ??
+      draft.summary.coverPreviewUri,
     modelName: draft.product.modelName,
     effectLabel: draft.product.effectLabel,
     materialLabel: draft.product.materialLabel,

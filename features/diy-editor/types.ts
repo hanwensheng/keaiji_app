@@ -239,6 +239,8 @@ export type DiyDraftSummary = {
   coverPreviewUri?: string;
   /** 最终导出的合成图 URI。 */
   renderedPreviewUri?: string;
+  /** 最终导出的合成图远端地址。 */
+  renderedPreviewRemoteUri?: string;
 };
 
 /**
@@ -285,6 +287,8 @@ export type DiyDraft = {
   assets: DiyDraftAsset[];
   /** 最近一次导出的合成图。 */
   renderedPreviewUri?: string;
+  /** 最近一次导出的合成图远端地址。 */
+  renderedPreviewRemoteUri?: string;
   /** 等待用户确认是否添加到画布的抠图结果资产 ID。 */
   pendingCutoutAssetId?: string;
   /** 草稿摘要。 */

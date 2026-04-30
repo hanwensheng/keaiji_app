@@ -996,7 +996,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    * 主动立即保存草稿。
    * 只有用户手动点击保存时，才驱动 isSaving，用于保持保存按钮状态稳定。
    */
-  const saveNow = useCallback(async (options?: { renderedPreviewUri?: string }) => {
+  const saveNow = useCallback(async (options?: { renderedPreviewRemoteUri?: string; renderedPreviewUri?: string }) => {
     const currentDraft = draftRef.current;
 
     if (!currentDraft) {
@@ -1009,6 +1009,9 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
 
       if (options?.renderedPreviewUri !== undefined) {
         nextDraft.renderedPreviewUri = options.renderedPreviewUri;
+      }
+      if (options?.renderedPreviewRemoteUri !== undefined) {
+        nextDraft.renderedPreviewRemoteUri = options.renderedPreviewRemoteUri;
       }
       nextDraft.updatedAt = createNowIsoString();
 
@@ -1026,39 +1029,51 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   /**
    * 将草稿状态标记为已完成。
    */
-  const submitDraft = useCallback(async (options?: { renderedPreviewUri?: string }) => {
-    if (!draftRef.current) {
-      return null;
-    }
+  const submitDraft = useCallback(
+    async (options?: { renderedPreviewRemoteUri?: string; renderedPreviewUri?: string }) => {
+      if (!draftRef.current) {
+        return null;
+      }
 
-    const nextDraft = cloneDraft(draftRef.current);
-    if (options?.renderedPreviewUri !== undefined) {
-      nextDraft.renderedPreviewUri = options.renderedPreviewUri;
-    }
-    nextDraft.status = 'ready';
-    nextDraft.updatedAt = createNowIsoString();
+      const nextDraft = cloneDraft(draftRef.current);
+      if (options?.renderedPreviewUri !== undefined) {
+        nextDraft.renderedPreviewUri = options.renderedPreviewUri;
+      }
+      if (options?.renderedPreviewRemoteUri !== undefined) {
+        nextDraft.renderedPreviewRemoteUri = options.renderedPreviewRemoteUri;
+      }
+      nextDraft.status = 'ready';
+      nextDraft.updatedAt = createNowIsoString();
 
-    const savedDraft = await saveDiyDraft(nextDraft);
-    commitDraftState(savedDraft);
-    return savedDraft;
-  }, [commitDraftState]);
+      const savedDraft = await saveDiyDraft(nextDraft);
+      commitDraftState(savedDraft);
+      return savedDraft;
+    },
+    [commitDraftState]
+  );
 
   /**
    * 更新导出的合成图 URI。
    */
-  const updateRenderedPreviewUri = useCallback(async (uri: string) => {
-    if (!draftRef.current) {
-      return null;
-    }
+  const updateRenderedPreviewUri = useCallback(
+    async (uri: string, remoteUri?: string) => {
+      if (!draftRef.current) {
+        return null;
+      }
 
-    const nextDraft = cloneDraft(draftRef.current);
-    nextDraft.renderedPreviewUri = uri;
-    nextDraft.updatedAt = createNowIsoString();
+      const nextDraft = cloneDraft(draftRef.current);
+      nextDraft.renderedPreviewUri = uri;
+      if (remoteUri !== undefined) {
+        nextDraft.renderedPreviewRemoteUri = remoteUri;
+      }
+      nextDraft.updatedAt = createNowIsoString();
 
-    const savedDraft = await saveDiyDraft(nextDraft);
-    commitDraftState(savedDraft);
-    return savedDraft;
-  }, [commitDraftState]);
+      const savedDraft = await saveDiyDraft(nextDraft);
+      commitDraftState(savedDraft);
+      return savedDraft;
+    },
+    [commitDraftState]
+  );
 
   /**
    * 将当前效果/材质信息补记到草稿里。
