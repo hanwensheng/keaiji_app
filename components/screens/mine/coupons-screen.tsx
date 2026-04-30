@@ -116,7 +116,7 @@ export function CouponsScreen() {
 
               <Pressable
                 accessibilityRole="button"
-                onPress={() => showToast('结算链路原型暂未接入优惠券抵扣')}
+                onPress={() => showToast('暂无可用优惠券')}
                 style={{
                   marginLeft: scaleSize(8),
                   minWidth: scaleSize(58),

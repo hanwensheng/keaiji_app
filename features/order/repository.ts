@@ -575,7 +575,7 @@ function toNumericOrStringId(value?: string) {
   }
 
   const numeric = Number(value);
-  return Number.isSafeInteger(numeric) ? numeric : value;
+  return Number.isSafeInteger(numeric) ? numeric : undefined;
 }
 
 function toRemoteImageUri(uri?: string) {

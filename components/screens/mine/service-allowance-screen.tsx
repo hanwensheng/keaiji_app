@@ -54,7 +54,7 @@ export function ServiceAllowanceScreen() {
 
             <Pressable
               accessibilityRole="button"
-              onPress={() => showToast('提现链路原型暂未接入')}
+              onPress={() => showToast('暂无可提现通道')}
               style={{
                 minWidth: scaleSize(112),
                 height: scaleSize(44),

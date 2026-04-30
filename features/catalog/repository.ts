@@ -83,7 +83,7 @@ function toApiId(value?: string) {
   }
 
   const numeric = Number(value);
-  return Number.isSafeInteger(numeric) ? numeric : value;
+  return Number.isSafeInteger(numeric) ? numeric : undefined;
 }
 
 function extractArrayPayload<T extends Record<string, unknown>>(data: unknown) {

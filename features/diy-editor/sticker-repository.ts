@@ -1,4 +1,4 @@
-import { ApiError, unwrapApiResult } from '@/api';
+import { unwrapApiResult } from '@/api';
 import { stickerApi, stickerTypeApi } from '@/api/modules';
 import type { BizStickerBeanVO, BizStickerTypeBeanVO } from '@/api/modules/openapi-types';
 
@@ -47,10 +47,6 @@ function normalizeStyleKey(value: string) {
   );
 }
 
-function shouldFallbackToLocal(error: unknown) {
-  return error instanceof ApiError ? error.isNetworkError || error.isTimeout : false;
-}
-
 function extractArrayPayload<T extends Record<string, unknown>>(data: unknown) {
   if (Array.isArray(data)) {
     return data.filter((item): item is T => Boolean(item) && typeof item === 'object');
@@ -69,70 +65,68 @@ function extractArrayPayload<T extends Record<string, unknown>>(data: unknown) {
 }
 
 export async function listRemoteStickerPresets() {
-  try {
-    const typeResult = await stickerTypeApi.findAllBySearch({
+  const typeResult = await stickerTypeApi.findAllBySearch({
+    pageNum: 1,
+    pageSize: 100,
+  });
+
+  const typePayload = unwrapApiResult<unknown>(typeResult, {
+    allowEmpty: true,
+    fallbackMessage: '加载贴纸分类失败。',
+  });
+
+  const typeEntries = extractArrayPayload<RemoteStickerTypePayload>(typePayload)
+    .map((item) => {
+      const id = readNumber(item, ['pkId', 'typeId', 'id']);
+      const label = readString(item, ['typeName', 'name']);
+
+      if (typeof id !== 'number' || !label) {
+        return null;
+      }
+
+      return { id, label };
+    })
+    .filter((item): item is { id: number; label: string } => Boolean(item));
+
+  const mapped: DiyStickerPreset[] = [];
+
+  for (const [typeIndex, typeEntry] of typeEntries.entries()) {
+    const stickerResult = await stickerApi.findPageBySearch({
       pageNum: 1,
-      pageSize: 100,
+      pageSize: 200,
+      stickerTypeId: typeEntry.id,
     });
-
-    const typePayload = unwrapApiResult<unknown>(typeResult, {
+    const stickerPayload = unwrapApiResult<unknown>(stickerResult, {
       allowEmpty: true,
-      fallbackMessage: '加载贴纸分类失败。',
+      fallbackMessage: '加载贴纸失败。',
     });
+    const styleLabel = typeEntry.label;
+    const styleKey = normalizeStyleKey(styleLabel);
+    const stickerItems = extractArrayPayload<RemoteStickerPayload>(stickerPayload)
+      .reduce<DiyStickerPreset[]>((items, item, index) => {
+        const imageUri = readString(item, ['stickerImage', 'imageUrl', 'img', 'url', 'fileUrl']);
 
-    const typeEntries = extractArrayPayload<RemoteStickerTypePayload>(typePayload)
-      .map((item) => {
-        const id = readNumber(item, ['pkId', 'typeId', 'id']);
-        const label = readString(item, ['typeName', 'name']);
-
-        if (typeof id !== 'number' || !label) {
-          return null;
+        if (!/^https?:\/\//i.test(imageUri)) {
+          return items;
         }
 
-        return { id, label };
-      })
-      .filter((item): item is { id: number; label: string } => Boolean(item));
+        const label = readString(item, ['stickerName', 'name', 'stickerIntro']) || styleLabel;
+        const remoteId = readNumber(item, ['pkId', 'stickerId', 'id']);
 
-    const mapped: DiyStickerPreset[] = [];
+        items.push({
+          key: `${styleKey}-${remoteId ?? `${typeIndex + 1}-${index + 1}`}`,
+          styleKey,
+          styleLabel,
+          label,
+          imageUri,
+          color: '#222222',
+        });
 
-    for (const [typeIndex, typeEntry] of typeEntries.entries()) {
-      const stickerResult = await stickerApi.findPageBySearch({
-        pageNum: 1,
-        pageSize: 200,
-        stickerTypeId: typeEntry.id,
-      });
-      const stickerPayload = unwrapApiResult<unknown>(stickerResult, {
-        allowEmpty: true,
-        fallbackMessage: '加载贴纸失败。',
-      });
-      const styleLabel = typeEntry.label;
-      const styleKey = normalizeStyleKey(styleLabel);
-      const stickerItems = extractArrayPayload<RemoteStickerPayload>(stickerPayload)
-        .map((item, index) => {
-          const label = readString(item, ['stickerImage', 'stickerName', 'stickerIntro', 'name']);
-          if (!label) {
-            return null;
-          }
+        return items;
+      }, []);
 
-          return {
-            key: `${styleKey}-${typeIndex + 1}-${index + 1}`,
-            styleKey,
-            styleLabel,
-            label,
-            color: '#222222',
-          } satisfies DiyStickerPreset;
-        })
-        .filter((item): item is DiyStickerPreset => Boolean(item));
-
-      mapped.push(...stickerItems);
-    }
-
-    return mapped;
-  } catch (error) {
-    if (shouldFallbackToLocal(error)) {
-      return [] as DiyStickerPreset[];
-    }
-
-    throw error;
+    mapped.push(...stickerItems);
   }
+
+  return mapped;
 }

@@ -392,7 +392,7 @@ export function DiyCutoutPanel({
               lineHeight: scaleSize(16),
               textAlign: 'center',
             }}>
-            上传一张照片，我们将模拟 AI 自动为您抠图
+            上传照片后自动抠图
           </Text>
         </View>
       )}
@@ -721,7 +721,7 @@ export function DiyStickerPanel({
       visible={visible}
       onClose={onClose}
       title="贴纸"
-      description="请选择贴纸分类并添加贴纸到画布。">
+      description="">
       <View style={{ width: '100%' }}>
         {styleGroups.length > 0 ? (
           <ScrollView
@@ -780,10 +780,36 @@ export function DiyStickerPanel({
                 backgroundColor: '#F7F7F7',
                 alignItems: 'center',
                 justifyContent: 'center',
+                overflow: 'hidden',
               }}>
-              <Text style={{ fontSize: scaleSize(30) }}>{preset.label}</Text>
+              <Image
+                source={{ uri: preset.imageUri }}
+                resizeMode="contain"
+                style={{
+                  width: '78%',
+                  height: '78%',
+                }}
+              />
             </Pressable>
           ))}
+          {filteredPresets.length === 0 ? (
+            <View
+              style={{
+                width: '100%',
+                paddingVertical: scaleSize(30),
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text
+                style={{
+                  color: '#999999',
+                  fontSize: scaleSize(14),
+                  lineHeight: scaleSize(20),
+                }}>
+                暂无贴纸
+              </Text>
+            </View>
+          ) : null}
         </View>
       </View>
     </StandardBottomSheet>
@@ -873,7 +899,11 @@ export function DiyLayersPanel({
             const isTopLayer = item.id === layers[0]?.id;
             const isBottomLayer = item.id === layers[layers.length - 1]?.id;
             const previewUri =
-              item.type === 'image' || item.type === 'cutout' ? assetUriMap[item.assetId] : undefined;
+              item.type === 'image' || item.type === 'cutout'
+                ? assetUriMap[item.assetId]
+                : item.type === 'sticker'
+                  ? item.imageUri
+                  : undefined;
 
             return (
               <Pressable

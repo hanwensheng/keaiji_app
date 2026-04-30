@@ -62,7 +62,6 @@ type StepCardProps = {
   scaleSize: (value: number) => number;
 };
 
-const EFFECT_PLACEHOLDER_IMAGE = require('@/assets/images/gongyi-default.png');
 const SELECT_CRAFT_CONTENT_TOP_PADDING = 16;
 const MY_DESIGNS_TAB_ID = '__my_designs__';
 
@@ -150,9 +149,11 @@ function StepPreview({
         height: scaleSize(72),
         borderRadius: scaleSize(10),
         overflow: 'hidden',
-        backgroundColor: '#D9D9D9',
+        backgroundColor: 'transparent',
       }}>
-      <Image source={source ?? EFFECT_PLACEHOLDER_IMAGE} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+      {source ? (
+        <Image source={source} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+      ) : null}
     </View>
   );
 }
@@ -214,6 +215,7 @@ function StepCard({
   const primaryColor = active ? '#222222' : '#999999';
   const arrowColor = active ? '#222222' : '#CCCCCC';
   const withPreview = showPreview && Boolean(value);
+  const shouldRenderPreviewImage = Boolean(previewSource);
   const cardHeight = withPreview ? scaleSize(142) : scaleSize(94);
 
   return (
@@ -260,7 +262,9 @@ function StepCard({
         }}>
         {withPreview ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(14), flex: 1 }}>
-            <StepPreview scaleSize={scaleSize} source={previewSource} />
+            {shouldRenderPreviewImage ? (
+              <StepPreview scaleSize={scaleSize} source={previewSource} />
+            ) : null}
             <View style={{ gap: scaleSize(10), flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(6) }}>
                 <CheckBadge scaleSize={scaleSize} />
@@ -961,7 +965,7 @@ export function SelectCraftScreen() {
                   subtitle="选择手机壳效果"
                   value={selectedEffectTitle}
                   active={Boolean(selectedEffectKey)}
-                  showPreview={Boolean(selectedEffectKey)}
+                  showPreview={false}
                   selectedDescription="已完成效果配置，可返回重新切换。"
                   onPress={() => router.push('/select-effect')}
                   scaleSize={scaleSize}
@@ -973,7 +977,7 @@ export function SelectCraftScreen() {
                   subtitle="选择手机壳材质"
                   value={materialValue}
                   active={Boolean(selectedMaterialKey)}
-                  showPreview={Boolean(selectedMaterialKey)}
+                  showPreview={false}
                   selectedDescription="已完成材质配置，可返回重新切换。"
                   onPress={() => router.push('/select-material')}
                   scaleSize={scaleSize}

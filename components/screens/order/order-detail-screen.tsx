@@ -261,13 +261,13 @@ export function OrderDetailScreen() {
             <DoubleFooter
               leftLabel="查看物流"
               rightLabel="确认收货"
-              onLeft={() => showToast('物流详情原型暂未接入')}
+              onLeft={() => showToast('暂无物流信息')}
               onRight={() => setConfirmReceiveVisible(true)}
             />
           ) : (
             <TripleFooter
               labels={[
-                { text: '查看物流', onPress: () => showToast('物流详情原型暂未接入') },
+                { text: '查看物流', onPress: () => showToast('暂无物流信息') },
                 {
                   text: '再买一单',
                   onPress: () =>
@@ -332,7 +332,7 @@ export function OrderDetailScreen() {
                 detail={order.status === 'pending-receive' ? order.logisticsDetail : undefined}
                 delivered={order.status === 'pending-receive'}
                 showMore={order.status === 'pending-receive'}
-                onPressMore={() => showToast('物流详情原型暂未接入')}
+                onPressMore={() => showToast('暂无物流信息')}
                 address={order.address}
               />
             </OrderSectionCard>

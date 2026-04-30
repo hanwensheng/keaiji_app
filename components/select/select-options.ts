@@ -4,71 +4,9 @@ import type {
 } from '@/components/select/selection-option-page';
 import type { DiyCraftMode } from '@/features/diy-editor/types';
 
-/**
- * 选择链路统一使用的手机壳效果预览占位图。
- * 后续如果效果/材质改为真实接口图片，这里可以平滑替换。
- */
-export const DEFAULT_SELECTION_PREVIEW = require('@/assets/images/gongyi-default.png');
-const SELECTION_PREVIEW_ALT_PHONE = require('@/assets/images/default-phone.png');
-const SELECTION_PREVIEW_ALT_ICON = require('@/assets/images/phone-icon.png');
+export const EFFECT_OPTIONS: SelectionOption[] = [];
 
-/**
- * 选择效果页的静态效果数据。
- * 注意：底部 tab 负责切换效果项；顶部左右箭头只在当前效果项下切换预览图。
- */
-export const EFFECT_OPTIONS: SelectionOption[] = [
-  {
-    key: 'double-cloud',
-    title: '双层云悬浮',
-    subtitle: '硬底软边二合一，手感舒适。全包边设计，抗震防摔，全包镜头保护。',
-    image: DEFAULT_SELECTION_PREVIEW,
-    previewImages: [
-      DEFAULT_SELECTION_PREVIEW,
-      SELECTION_PREVIEW_ALT_PHONE,
-      SELECTION_PREVIEW_ALT_ICON,
-    ],
-  },
-  {
-    key: 'single-layer',
-    title: '单层图',
-    subtitle: '画面更利落直观，适合极简排版、单图展示和轻视觉风格。',
-    image: DEFAULT_SELECTION_PREVIEW,
-    previewImages: [
-      SELECTION_PREVIEW_ALT_PHONE,
-      DEFAULT_SELECTION_PREVIEW,
-      SELECTION_PREVIEW_ALT_ICON,
-    ],
-  },
-];
-
-/**
- * 选择材质页的静态材质数据。
- * 注意：底部 tab 负责切换材质项；顶部左右箭头只在当前材质项下切换预览图。
- */
-export const MATERIAL_OPTIONS: SelectionOption[] = [
-  {
-    key: 'glow-soft-shell',
-    title: '琉光素肌壳',
-    subtitle: '全包边设计，抗震防摔手感舒适，镜头全包保护，握持更细腻。',
-    image: DEFAULT_SELECTION_PREVIEW,
-    previewImages: [
-      DEFAULT_SELECTION_PREVIEW,
-      SELECTION_PREVIEW_ALT_ICON,
-      SELECTION_PREVIEW_ALT_PHONE,
-    ],
-  },
-  {
-    key: 'matte-yarn-shell',
-    title: '素纱哑光壳',
-    subtitle: '轻磨砂触感更克制，整体更低调耐看，适合日常和商务通勤风格。',
-    image: DEFAULT_SELECTION_PREVIEW,
-    previewImages: [
-      SELECTION_PREVIEW_ALT_ICON,
-      DEFAULT_SELECTION_PREVIEW,
-      SELECTION_PREVIEW_ALT_PHONE,
-    ],
-  },
-];
+export const MATERIAL_OPTIONS: SelectionOption[] = [];
 
 /**
  * 材质页二级规格选项。
@@ -78,15 +16,7 @@ export const MATERIAL_VARIANTS: SelectionSecondaryOption[] = [
   { key: 'bare-shell', title: '裸壳' },
 ];
 
-/**
- * 工艺入口页中的图片占位选项。
- */
-export const IMAGE_OPTIONS = [
-  '樱花星轨',
-  '奶油云朵',
-  '像素霓虹',
-  '极简字母',
-];
+export const IMAGE_OPTIONS: string[] = [];
 
 /**
  * 根据 key 获取选项标题。
@@ -145,5 +75,5 @@ export function getCraftPreviewSource(params: {
 
   const effectPreview = EFFECT_OPTIONS.find((item) => item.key === params.effectKey)?.image;
 
-  return effectPreview ?? DEFAULT_SELECTION_PREVIEW;
+  return effectPreview;
 }

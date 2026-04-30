@@ -1,4 +1,4 @@
-import type { DiyStickerPreset, DiyTextFontPreset, DiyToolKey } from './types';
+import type { DiyTextFontPreset, DiyToolKey } from './types';
 
 /**
  * DIY 草稿 JSON 的结构版本号。
@@ -187,19 +187,4 @@ export const DIY_TEXT_COLOR_PRESETS = [
   '#A866B6',
   '#B681C2',
   '#C9AFE0',
-];
-
-/**
- * 贴纸预设列表。
- * 先用 Emoji 方案承接设计稿里的贴纸能力，后续可以切换成 SVG/位图贴纸资源。
- */
-export const DIY_STICKER_PRESETS: DiyStickerPreset[] = [
-  { key: 'tab-label', styleKey: 'tab', styleLabel: 'Tab', label: '🏷️', color: '#222222' },
-  { key: 'tab-ticket', styleKey: 'tab', styleLabel: 'Tab', label: '🎟️', color: '#222222' },
-  { key: 'heart-red', styleKey: 'cute', styleLabel: '可爱', label: '❤️', color: '#FF4D4F' },
-  { key: 'sparkles-gold', styleKey: 'cute', styleLabel: '可爱', label: '✨', color: '#F5A623' },
-  { key: 'star-yellow', styleKey: 'cute', styleLabel: '可爱', label: '⭐', color: '#FFCC00' },
-  { key: 'flower-pink', styleKey: 'cute', styleLabel: '可爱', label: '🌸', color: '#FF8FB2' },
-  { key: 'smile-yellow', styleKey: 'cute', styleLabel: '可爱', label: '😊', color: '#FFB400' },
-  { key: 'cool-blue', styleKey: 'trendy', styleLabel: '潮流', label: '🌀', color: '#4A90E2' },
 ];

@@ -234,7 +234,7 @@ export function OrderReviewScreen() {
             </View>
 
             <Pressable
-              onPress={() => showToast('图片/视频上传原型暂未接入')}
+              onPress={() => showToast('暂不支持上传图片或视频')}
               style={{
                 marginTop: scaleSize(14),
                 flexDirection: 'row',

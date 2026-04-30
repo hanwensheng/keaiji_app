@@ -6,7 +6,6 @@ import { DeviceNotDetectedSheet } from '@/components/home/device-not-detected-sh
 import { HomeStartPanel } from '@/components/home/home-start-panel';
 import { UnsupportedDeviceSheet } from '@/components/home/unsupported-device-sheet';
 import { PrivacyConsentModal } from '@/components/onboarding/privacy-consent-modal';
-import { WelcomeGiftModal } from '@/components/onboarding/welcome-gift-modal';
 import { useLaunchGates } from '@/hooks/use-launch-gates';
 
 type HomeEntryOverlayProps = {
@@ -16,7 +15,7 @@ type HomeEntryOverlayProps = {
 
 /**
  * 首页入口覆盖层。
- * 承接首页空态开始面板、启动协议弹窗、新人礼包弹窗与设备识别弹层，
+ * 承接首页空态开始面板、启动协议弹窗与设备识别弹层，
  * 现在作为 `home` 页面的覆盖层使用，而不再单独充当一个页面。
  */
 export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
@@ -24,11 +23,9 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   const {
     isReady,
     privacyAccepted,
-    welcomeGiftHandled,
     acceptPrivacy,
-    markWelcomeGiftHandled,
   } = useLaunchGates();
-  const [activeGate, setActiveGate] = useState<'privacy' | 'gift' | null>(null);
+  const [activeGate, setActiveGate] = useState<'privacy' | null>(null);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [shouldRenderStartPanel, setShouldRenderStartPanel] = useState(showStartPanel);
   const [activeDeviceSheet, setActiveDeviceSheet] = useState<
@@ -52,12 +49,8 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       return 'privacy';
     }
 
-    if (!welcomeGiftHandled) {
-      return 'gift';
-    }
-
     return null;
-  }, [isReady, privacyAccepted, welcomeGiftHandled]);
+  }, [isReady, privacyAccepted]);
 
   useFocusEffect(
     useCallback(() => {
@@ -187,14 +180,6 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   };
 
   /**
-   * 关闭新人礼包弹层并记录已处理状态。
-   */
-  const handleCloseWelcomeGift = async () => {
-    closeCurrentGate();
-    await markWelcomeGiftHandled();
-  };
-
-  /**
    * 打开服务协议页面。
    */
   const handleOpenAgreement = () => {
@@ -208,15 +193,6 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   const handleOpenPrivacy = () => {
     closeCurrentGate();
     router.push('/privacy-policy');
-  };
-
-  /**
-   * 立即使用新人礼包并进入礼包详情页。
-   */
-  const handleUseWelcomeGift = async () => {
-    closeCurrentGate();
-    await markWelcomeGiftHandled();
-    router.push('/welcome-gift');
   };
 
   /**
@@ -310,11 +286,6 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
         onAccept={handleAcceptPrivacy}
         onOpenAgreement={handleOpenAgreement}
         onOpenPrivacy={handleOpenPrivacy}
-      />
-      <WelcomeGiftModal
-        visible={activeGate === 'gift'}
-        onDismiss={handleCloseWelcomeGift}
-        onUse={handleUseWelcomeGift}
       />
     </>
   );

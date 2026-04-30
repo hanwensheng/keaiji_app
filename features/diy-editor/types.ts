@@ -160,8 +160,10 @@ export type DiyStickerElement = DiyBaseElement & {
   type: 'sticker';
   /** 贴纸唯一 key。 */
   stickerKey: string;
-  /** 贴纸文案，这里先用 emoji 方案承接。 */
+  /** 贴纸名称。 */
   label: string;
+  /** 贴纸远端图片地址。 */
+  imageUri?: string;
   /** 贴纸颜色。 */
   color: string;
   /** 贴纸字号。 */
@@ -299,8 +301,10 @@ export type DiyStickerPreset = {
   styleKey?: string;
   /** 风格分组文案。 */
   styleLabel?: string;
-  /** 展示文案。 */
+  /** 展示名称。 */
   label: string;
+  /** 贴纸远端图片地址。 */
+  imageUri: string;
   /** 贴纸颜色。 */
   color: string;
 };

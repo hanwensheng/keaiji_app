@@ -10,7 +10,6 @@ import {
   DIY_MIN_ELEMENT_SIZE,
   DIY_MIN_VISIBLE_EDGE,
   DIY_MIN_TEXT_FONT_SIZE,
-  DIY_STICKER_PRESETS,
 } from './constants';
 import {
   clearDraftDesign,
@@ -97,7 +96,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   const [textDraft, setTextDraft] = useState('');
   const [historyPast, setHistoryPast] = useState<DiyDraft[]>([]);
   const [historyFuture, setHistoryFuture] = useState<DiyDraft[]>([]);
-  const [stickerPresets, setStickerPresets] = useState<DiyStickerPreset[]>(DIY_STICKER_PRESETS);
+  const [stickerPresets, setStickerPresets] = useState<DiyStickerPreset[]>([]);
   const draftRef = useRef<DiyDraft | null>(null);
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gestureSnapshotRef = useRef<GestureSnapshot | null>(null);
@@ -173,14 +172,16 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     let mounted = true;
     void listRemoteStickerPresets()
       .then((remotePresets) => {
-        if (!mounted || remotePresets.length === 0) {
+        if (!mounted) {
           return;
         }
 
         setStickerPresets(remotePresets);
       })
       .catch(() => {
-        // 贴纸接口失败时保持本地预设，不阻断编辑器。
+        if (mounted) {
+          setStickerPresets([]);
+        }
       });
 
     return () => {
@@ -416,7 +417,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
 
   /**
    * 发起“相册选择 -> 裁剪页”的抠图链路。
-   * 当前会在裁剪完成后模拟 AI 抠图服务回写结果，并先挂起到待确认区。
+   * 裁剪完成后调用抠图服务，成功后先挂起到待确认区。
    */
   const addCutoutFromPicker = useCallback(async () => {
     const currentDraft = draftRef.current;

@@ -301,6 +301,7 @@ export function createStickerElement(
     name: `贴纸-${preset.label}`,
     stickerKey: preset.key,
     label: preset.label,
+    imageUri: preset.imageUri,
     color: preset.color,
     fontSize: DIY_DEFAULT_STICKER_FONT_SIZE,
     opacity: 1,

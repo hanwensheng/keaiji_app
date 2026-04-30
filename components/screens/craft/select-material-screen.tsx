@@ -44,24 +44,24 @@ export function SelectMaterialScreen() {
   const selectionOptions = useMemo<SelectionOption[]>(
     () =>
       materialOptions
-        .filter((item) => item.imageUri || item.previewImageUris.length > 0)
-        .map((item) => {
+        .reduce<SelectionOption[]>((options, item) => {
           const previewImages = item.previewImageUris.map((uri) => ({ uri }));
           const image = item.imageUri ? { uri: item.imageUri } : previewImages[0];
 
           if (!image) {
-            return null;
+            return options;
           }
 
-          return {
+          options.push({
             key: item.key,
             title: item.label,
             subtitle: item.intro || '',
             image,
             previewImages,
-          } satisfies SelectionOption;
-        })
-        .filter((item): item is SelectionOption => Boolean(item)),
+          });
+
+          return options;
+        }, []),
     [materialOptions]
   );
   const selectedOption = useMemo(

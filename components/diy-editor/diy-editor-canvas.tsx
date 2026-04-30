@@ -127,16 +127,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               }}
               resizeMode={element.contentMode}
             />
-          ) : (
-            <View
-              style={{
-                width: '100%',
-                height: '100%',
-                borderRadius: scaleCanvasValue(10),
-                backgroundColor: '#E5E5E5',
-              }}
-            />
-          )}
+          ) : null}
         </Pressable>
       );
     }
@@ -184,17 +175,21 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     }
 
     if (element.type === 'sticker') {
+      if (!element.imageUri) {
+        return null;
+      }
+
       if (isSelected) {
         return (
           <View key={element.id} style={baseStyle}>
-            <Text
+            <Image
+              source={{ uri: element.imageUri }}
+              resizeMode="contain"
               style={{
-                fontSize: element.fontSize * renderScale,
-                lineHeight: element.fontSize * renderScale,
-                color: element.color,
-              }}>
-              {element.label}
-            </Text>
+                width: '100%',
+                height: '100%',
+              }}
+            />
           </View>
         );
       }
@@ -205,14 +200,14 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           disabled={!element.visible || !isInteractive}
           onPress={() => onPressElement(element)}
           style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
-          <Text
+          <Image
+            source={{ uri: element.imageUri }}
+            resizeMode="contain"
             style={{
-              fontSize: element.fontSize * renderScale,
-              lineHeight: element.fontSize * renderScale,
-              color: element.color,
-            }}>
-            {element.label}
-          </Text>
+              width: '100%',
+              height: '100%',
+            }}
+          />
         </Pressable>
       );
     }

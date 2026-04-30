@@ -422,7 +422,7 @@ export function OrderConfirmScreen() {
             <OrderPaymentRow selected />
 
             <Pressable
-              onPress={() => showToast('更多支付方式原型暂未接入')}
+              onPress={() => showToast('暂无更多支付方式')}
               style={{
                 height: scaleSize(34),
                 alignItems: 'center',

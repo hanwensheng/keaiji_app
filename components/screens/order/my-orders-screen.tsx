@@ -234,7 +234,7 @@ export function MyOrdersScreen() {
               onCancel={() => setCancelOrderTarget(order)}
               onRefund={() => setRefundOrderTarget(order)}
               onConfirmReceive={() => setConfirmReceiveTarget(order)}
-              onViewLogistics={() => showToast('物流详情原型暂未接入')}
+              onViewLogistics={() => showToast('暂无物流信息')}
               onReview={() =>
                 router.push({
                   pathname: '/order-review',

@@ -200,7 +200,7 @@ export function InviteFriendsScreen() {
 
             <Pressable
               accessibilityRole="button"
-              onPress={() => showToast('邀请码复制功能原型暂未接入系统剪贴板')}
+              onPress={() => showToast('暂无可复制的邀请码')}
               style={{
                 minWidth: scaleSize(50),
                 height: scaleSize(30),
