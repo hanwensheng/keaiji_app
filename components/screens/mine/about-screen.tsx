@@ -6,7 +6,7 @@ import { MinePageShell, MinePrimaryButton, MineSecondaryButton, MINE_LOGO_SOURCE
 import { AppToast } from '@/components/ui/app-toast';
 import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
 import { clearAllAppCaches, triggerAppReset } from '@/features/app-cache';
-import { checkAppVersion, getCurrentAppVersion } from '@/features/app-version';
+import { checkAppVersion, getCurrentAppVersionDisplay } from '@/features/app-version';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -17,7 +17,7 @@ export function AboutScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const { toastVisible, toastMessage, showToast } = useTransientToast();
-  const version = getCurrentAppVersion();
+  const version = getCurrentAppVersionDisplay();
   const [hiddenTapCount, setHiddenTapCount] = useState(0);
   const [cacheDialogVisible, setCacheDialogVisible] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
@@ -154,7 +154,7 @@ export function AboutScreen() {
                 fontSize: scaleSize(18),
                 lineHeight: scaleSize(24),
               }}>
-              v.{version}
+              v{version}
             </Text>
           </Pressable>
 

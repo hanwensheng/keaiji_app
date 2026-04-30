@@ -17,7 +17,7 @@
         },
         "ITSAppUsesNonExemptEncryption": false
       },
-      "bundleIdentifier": "com.caohuiboss.keaiji"
+      "bundleIdentifier": "com.jianxi.keaiji"
     },
     "android": {
       "adaptiveIcon": {
@@ -28,7 +28,7 @@
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "usesCleartextTraffic": true,
-      "package": "com.caohuiboss.keaiji"
+      "package": "com.jianxi.keaiji"
     },
     "web": {
       "output": "static",

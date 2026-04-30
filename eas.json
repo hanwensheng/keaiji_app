@@ -9,10 +9,12 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "autoIncrement": true
     },
     "preview-apk": {
       "extends": "preview",
+      "credentialsSource": "local",
       "android": {
         "buildType": "apk"
       }
@@ -34,6 +36,7 @@
     },
     "production-apk": {
       "extends": "production",
+      "credentialsSource": "local",
       "android": {
         "buildType": "apk"
       }

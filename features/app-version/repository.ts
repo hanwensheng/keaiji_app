@@ -1,3 +1,4 @@
+import Application from 'expo-application';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
@@ -82,10 +83,40 @@ function mapVersionPayload(data?: AppVersionVO | null) {
 
 export function getCurrentAppVersion() {
   return (
+    normalizeVersion(Application.nativeApplicationVersion) ||
     normalizeVersion(Constants.expoConfig?.version) ||
     normalizeVersion(Constants.manifest2?.extra?.expoClient?.version) ||
     '1.0.0'
   );
+}
+
+export function getCurrentAppBuildVersion() {
+  const nativeBuildVersion = normalizeVersion(Application.nativeBuildVersion);
+
+  if (nativeBuildVersion) {
+    return nativeBuildVersion;
+  }
+
+  if (Platform.OS === 'ios') {
+    return normalizeVersion(Constants.expoConfig?.ios?.buildNumber);
+  }
+
+  if (Platform.OS === 'android') {
+    const versionCode = Constants.expoConfig?.android?.versionCode;
+
+    if (typeof versionCode === 'number' && Number.isFinite(versionCode)) {
+      return String(versionCode);
+    }
+  }
+
+  return undefined;
+}
+
+export function getCurrentAppVersionDisplay() {
+  const appVersion = getCurrentAppVersion();
+  const buildVersion = getCurrentAppBuildVersion();
+
+  return buildVersion ? `${appVersion} (${buildVersion})` : appVersion;
 }
 
 export async function checkAppVersion(): Promise<AppVersionCheckResult> {
@@ -133,4 +164,3 @@ export async function checkAppVersion(): Promise<AppVersionCheckResult> {
     updateType: payload?.updateType,
   };
 }
-

@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 
 import { MineCard, MineListRow, MinePageShell, MineSecondaryButton, MineSwitch } from '@/components/mine';
 import { useAccountProfile } from '@/features/account';
-import { getCurrentAppVersion } from '@/features/app-version';
+import { getCurrentAppVersionDisplay } from '@/features/app-version';
 import { loadGeneralSetting, type GeneralSetting } from '@/features/general-setting';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
@@ -15,7 +15,7 @@ export function SettingsScreen() {
   const { scaleSize } = useDesignScale();
   const { profile, logout, setNotificationsEnabled, setPersonalizedRecommendationEnabled } = useAccountProfile();
   const [generalSetting, setGeneralSetting] = useState<GeneralSetting | null>(null);
-  const versionLabel = `v.${getCurrentAppVersion()}`;
+  const versionLabel = `v${getCurrentAppVersionDisplay()}`;
 
   useEffect(() => {
     let cancelled = false;
