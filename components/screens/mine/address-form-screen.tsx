@@ -90,19 +90,19 @@ function AddressFieldRow({
   return (
     <View
       style={{
-        minHeight: scaleSize(62),
+        minHeight: scaleSize(60),
         flexDirection: 'row',
         alignItems: 'center',
         borderBottomWidth: isLast ? 0 : 1,
-        borderBottomColor: '#F2F2F2',
+        borderBottomColor: '#F4F4F4',
       }}>
       <Text
         style={{
-          width: scaleSize(62),
-          color: '#333333',
-          fontSize: scaleSize(14),
+          width: scaleSize(70),
+          color: '#2F2F2F',
+          fontSize: scaleSize(15),
           lineHeight: scaleSize(20),
-          fontWeight: '500',
+          fontWeight: '600',
         }}>
         {label}
       </Text>
@@ -284,8 +284,10 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
         }>
         <MineCard
           style={{
-            paddingTop: scaleSize(6),
-            paddingBottom: scaleSize(10),
+            borderRadius: scaleSize(20),
+            paddingHorizontal: scaleSize(18),
+            paddingTop: scaleSize(8),
+            paddingBottom: scaleSize(8),
           }}>
           <AddressFieldRow label="收货人">
             <TextInput
@@ -293,9 +295,9 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
               placeholder="请填写收货人姓名"
               placeholderTextColor="#C5C5C5"
               style={{
-                height: scaleSize(56),
+                height: scaleSize(58),
                 color: '#222222',
-                fontSize: scaleSize(15),
+                fontSize: scaleSize(16),
                 lineHeight: scaleSize(20),
               }}
               value={form.recipientName}
@@ -311,7 +313,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
               <Text
                 style={{
                   color: '#777777',
-                  fontSize: scaleSize(15),
+                  fontSize: scaleSize(16),
                   lineHeight: scaleSize(20),
                 }}>
                 +86
@@ -325,10 +327,10 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                 placeholderTextColor="#C5C5C5"
                 style={{
                   flex: 1,
-                  height: scaleSize(56),
+                  height: scaleSize(58),
                   marginLeft: scaleSize(8),
                   color: '#222222',
-                  fontSize: scaleSize(15),
+                  fontSize: scaleSize(16),
                   lineHeight: scaleSize(20),
                 }}
                 value={form.phone}
@@ -342,9 +344,9 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
               placeholder="省、市、区"
               placeholderTextColor="#C5C5C5"
               style={{
-                height: scaleSize(56),
+                height: scaleSize(58),
                 color: '#222222',
-                fontSize: scaleSize(15),
+                fontSize: scaleSize(16),
                 lineHeight: scaleSize(20),
               }}
               value={form.region}
@@ -357,9 +359,9 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
               placeholder="小区、门牌号"
               placeholderTextColor="#C5C5C5"
               style={{
-                height: scaleSize(56),
+                height: scaleSize(58),
                 color: '#222222',
-                fontSize: scaleSize(15),
+                fontSize: scaleSize(16),
                 lineHeight: scaleSize(20),
               }}
               value={form.addressLine}
@@ -369,11 +371,11 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
           {clipboardExpanded ? (
             <View
               style={{
-                marginTop: scaleSize(10),
-                borderRadius: scaleSize(12),
-                backgroundColor: '#F8F8F8',
-                paddingHorizontal: scaleSize(14),
-                paddingVertical: scaleSize(12),
+                marginTop: scaleSize(12),
+                borderRadius: scaleSize(16),
+                backgroundColor: '#F7F7F7',
+                paddingHorizontal: scaleSize(16),
+                paddingVertical: scaleSize(14),
               }}>
               <TextInput
                 multiline
@@ -382,7 +384,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                 placeholder="试试粘贴收件人姓名、手机号、收货地址，可快速识别您的收货信息"
                 placeholderTextColor="#C5C5C5"
                 style={{
-                  minHeight: scaleSize(72),
+                  minHeight: scaleSize(82),
                   color: '#555555',
                   fontSize: scaleSize(13),
                   lineHeight: scaleSize(20),
@@ -399,7 +401,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
               setClipboardExpanded((current) => !current);
             }}
             style={{
-              height: scaleSize(44),
+              height: scaleSize(46),
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
@@ -424,6 +426,8 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
         <MineCard
           style={{
             marginTop: scaleSize(14),
+            borderRadius: scaleSize(20),
+            paddingHorizontal: scaleSize(18),
             paddingTop: scaleSize(16),
             paddingBottom: scaleSize(16),
           }}>

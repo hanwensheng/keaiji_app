@@ -1,0 +1,9 @@
+node_modules
+.gradle
+.kotlin
+tmp-android-logcat.txt
+android_local_backup_20260501
+android/.gradle
+android/build
+android/hs_err_pid*
+android/replay_pid*

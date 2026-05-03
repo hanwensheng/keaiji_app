@@ -184,8 +184,8 @@ function MultiDraftTabs({
         {items.map((item, index) => {
           const active = item.draftId === activeDraftId;
           const activeLabel = item.fullLabel ?? item.label;
-          const inactiveWidth = item.type === 'my-designs' ? scaleSize(96) : scaleSize(70);
-          const inactiveTextWidth = item.type === 'my-designs' ? scaleSize(58) : scaleSize(42);
+          const inactiveWidth = item.type === 'my-designs' ? scaleSize(96) : scaleSize(98);
+          const inactiveTextWidth = item.type === 'my-designs' ? scaleSize(58) : scaleSize(58);
 
           return (
             <Pressable
@@ -194,12 +194,12 @@ function MultiDraftTabs({
               style={{
                 position: 'relative',
                 height: active ? scaleSize(48) : scaleSize(42),
-                minWidth: active ? scaleSize(118) : inactiveWidth,
+                minWidth: active ? scaleSize(116) : inactiveWidth,
                 maxWidth: active ? scaleSize(210) : inactiveWidth,
                 marginTop: active ? 0 : scaleSize(6),
                 marginRight: scaleSize(2),
-                paddingLeft: active ? scaleSize(14) : scaleSize(10),
-                paddingRight: active ? scaleSize(16) : scaleSize(10),
+                paddingLeft: active ? scaleSize(14) : scaleSize(16),
+                paddingRight: active ? scaleSize(16) : scaleSize(12),
                 borderTopLeftRadius: scaleSize(20),
                 borderTopRightRadius: scaleSize(20),
                 backgroundColor: active ? '#FFFFFF' : 'transparent',
@@ -517,6 +517,7 @@ export function SelectionPageShell({
 }: SelectionPageShellProps) {
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
+  const sheetBottomPadding = Math.max(insets.bottom, scaleSize(14));
   const hasDraftTabs = Boolean(tabs && tabs.length > 0);
   const shellTopBase = insets.top + scaleSize(SELECT_SHELL_TOP_GAP);
   const topPanelHeight = shellTopBase + scaleSize(SELECT_SHELL_TAB_HEIGHT);
@@ -781,12 +782,12 @@ export function SelectionPageShell({
       <BottomSheetModal
         visible={addDesignSheetVisible}
         onClose={() => setAddDesignSheetVisible(false)}
-        sheetStyle={{ minHeight: scaleSize(264) }}>
+        sheetStyle={{ minHeight: scaleSize(218) }}>
         <View
           style={{
-            minHeight: scaleSize(264),
+            minHeight: scaleSize(218),
             paddingTop: scaleSize(18),
-            paddingBottom: insets.bottom + scaleSize(24),
+            paddingBottom: sheetBottomPadding,
             paddingHorizontal: scaleSize(20),
           }}>
           <View
@@ -831,7 +832,7 @@ export function SelectionPageShell({
 
           <View
             style={{
-              marginTop: scaleSize(112),
+              marginTop: scaleSize(62),
               flexDirection: 'row',
               justifyContent: 'space-between',
               gap: scaleSize(15),

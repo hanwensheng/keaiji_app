@@ -176,19 +176,20 @@ function ContactServiceSheet({
 }) {
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
+  const bottomPadding = Math.max(insets.bottom, scaleSize(14));
 
   return (
     <BottomSheetModal
       visible={visible}
       onClose={onClose}
       onAfterClose={onAfterClose}
-      sheetStyle={{ minHeight: scaleSize(360) }}>
+      sheetStyle={{ minHeight: scaleSize(276) }}>
       <View
         style={{
-          minHeight: scaleSize(360),
-          paddingTop: scaleSize(22),
+          minHeight: scaleSize(276),
+          paddingTop: scaleSize(18),
           paddingHorizontal: scaleSize(20),
-          paddingBottom: insets.bottom + scaleSize(24),
+          paddingBottom: bottomPadding,
         }}>
         <View
           style={{
@@ -224,7 +225,7 @@ function ContactServiceSheet({
 
         <Text
           style={{
-            marginTop: scaleSize(18),
+            marginTop: scaleSize(14),
             textAlign: 'center',
             color: '#444444',
             fontSize: scaleSize(16),
@@ -235,8 +236,8 @@ function ContactServiceSheet({
 
         <View
           style={{
-            marginTop: scaleSize(34),
-            gap: scaleSize(14),
+            marginTop: scaleSize(24),
+            gap: scaleSize(12),
           }}>
           <ContactServiceActionRow
             icon={<ContactPhoneIcon size={scaleSize(18)} />}

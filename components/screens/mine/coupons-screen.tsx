@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { MineCard, MinePageShell } from '@/components/mine';
 import { AppToast } from '@/components/ui/app-toast';
@@ -13,13 +13,84 @@ import { useTransientToast } from '@/hooks/use-transient-toast';
 export function CouponsScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
-  const { profile } = useAccountProfile();
+  const { profile, loading } = useAccountProfile();
   const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const coupons = profile?.coupons ?? [];
 
   return (
     <>
       <MinePageShell title="优惠券" onBack={() => router.back()}>
-        {profile?.coupons.map((coupon) => (
+        {loading && !profile ? (
+          <View
+            style={{
+              minHeight: scaleSize(220),
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <ActivityIndicator color="#222222" />
+            <Text
+              style={{
+                marginTop: scaleSize(12),
+                color: '#8A8A8A',
+                fontSize: scaleSize(13),
+                lineHeight: scaleSize(18),
+              }}>
+              正在加载优惠券...
+            </Text>
+          </View>
+        ) : null}
+
+        {!loading && coupons.length === 0 ? (
+          <View
+            style={{
+              minHeight: scaleSize(360),
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingHorizontal: scaleSize(32),
+            }}>
+            <View
+              style={{
+                width: scaleSize(86),
+                height: scaleSize(62),
+                borderRadius: scaleSize(18),
+                backgroundColor: '#F5F5F5',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text
+                style={{
+                  color: '#222222',
+                  fontSize: scaleSize(22),
+                  lineHeight: scaleSize(28),
+                  fontWeight: '700',
+                }}>
+                ¥
+              </Text>
+            </View>
+            <Text
+              style={{
+                marginTop: scaleSize(20),
+                color: '#222222',
+                fontSize: scaleSize(16),
+                lineHeight: scaleSize(22),
+                fontWeight: '600',
+              }}>
+              暂无优惠券
+            </Text>
+            <Text
+              style={{
+                marginTop: scaleSize(8),
+                color: '#8A8A8A',
+                fontSize: scaleSize(13),
+                lineHeight: scaleSize(20),
+                textAlign: 'center',
+              }}>
+              有可用优惠时会展示在这里，下单时也会自动帮你匹配。
+            </Text>
+          </View>
+        ) : null}
+
+        {coupons.map((coupon) => (
           <MineCard
             key={coupon.id}
             style={{

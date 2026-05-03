@@ -23,20 +23,15 @@ export const DiyEditorFooter = memo(function DiyEditorFooter({
 }: DiyEditorFooterProps) {
   const { scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
-  const bottomInset = Math.min(insets.bottom, scaleSize(4));
+  const bottomInset = Math.max(insets.bottom, scaleSize(12));
 
   return (
     <View
       style={{
-        backgroundColor: '#FFFFFF',
-        minHeight: scaleSize(78) + bottomInset,
-        paddingTop: scaleSize(10),
-        paddingBottom: bottomInset + scaleSize(10),
-        shadowColor: '#000000',
-        shadowOpacity: 0.1,
-        shadowRadius: scaleSize(2),
-        shadowOffset: { width: 0, height: scaleSize(-1) },
-        elevation: 8,
+        backgroundColor: '#F7F7F7',
+        minHeight: scaleSize(76) + bottomInset,
+        paddingTop: scaleSize(8),
+        paddingBottom: bottomInset,
       }}>
       <View
         style={{
@@ -75,7 +70,7 @@ export const DiyEditorFooter = memo(function DiyEditorFooter({
             width: scaleSize(220),
             height: scaleSize(50),
             borderRadius: scaleSize(25),
-            backgroundColor: '#222222',
+            backgroundColor: submitting ? '#555555' : '#222222',
             alignItems: 'center',
             justifyContent: 'center',
           }}>

@@ -1,10 +1,10 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { initializeAuthSession } from '@/api';
+import { initializeAuthSession, registerAuthInterceptorHandlers } from '@/api';
 import { useAppResetSignal } from '@/features/app-cache';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -26,6 +26,11 @@ export default function RootLayout() {
 
     void initializeAuthSession().finally(() => {
       if (active) {
+        registerAuthInterceptorHandlers({
+          onAuthExpired() {
+            router.replace('/mine-login');
+          },
+        });
         setIsAuthSessionReady(true);
       }
     });

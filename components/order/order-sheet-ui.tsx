@@ -57,8 +57,9 @@ export function OrderSheetContainer({
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const topSpacing = bodyTopSpacing ?? scaleSize(title ? 18 : 12);
+  const bottomPadding = Math.max(insets.bottom, scaleSize(14));
   const maxSheetHeight = Math.max(scaleSize(240), height - insets.top - scaleSize(24));
-  const bodyMaxHeight = Math.max(scaleSize(180), maxSheetHeight - scaleSize(116) - insets.bottom);
+  const bodyMaxHeight = Math.max(scaleSize(180), maxSheetHeight - scaleSize(98) - bottomPadding);
 
   return (
     <BottomSheetModal
@@ -75,7 +76,7 @@ export function OrderSheetContainer({
         style={{
           paddingTop: scaleSize(18),
           paddingHorizontal: scaleSize(20),
-          paddingBottom: insets.bottom + scaleSize(20),
+          paddingBottom: bottomPadding,
         }}>
         <View
           style={{

@@ -6,11 +6,27 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "development",
+        "EXPO_PUBLIC_API_BASE_URL": "http://8.141.81.252:8098",
+        "EXPO_PUBLIC_WS_BASE_URL": "ws://8.141.81.252:3000/ws",
+        "EXPO_PUBLIC_API_TIMEOUT": "15000",
+        "EXPO_PUBLIC_WECHAT_APP_ID": "wx109e8b9ce115cc8c",
+        "EXPO_PUBLIC_WECHAT_UNIVERSAL_LINK": "https://zhonghantong.vip/app/"
+      }
     },
     "preview": {
       "distribution": "internal",
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "staging",
+        "EXPO_PUBLIC_API_BASE_URL": "http://8.141.81.252:8098",
+        "EXPO_PUBLIC_WS_BASE_URL": "ws://8.141.81.252:3000/ws",
+        "EXPO_PUBLIC_API_TIMEOUT": "15000",
+        "EXPO_PUBLIC_WECHAT_APP_ID": "wx109e8b9ce115cc8c",
+        "EXPO_PUBLIC_WECHAT_UNIVERSAL_LINK": "https://zhonghantong.vip/app/"
+      }
     },
     "preview-apk": {
       "extends": "preview",
@@ -32,7 +48,15 @@
       }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "production",
+        "EXPO_PUBLIC_API_BASE_URL": "http://8.141.81.252:8098",
+        "EXPO_PUBLIC_WS_BASE_URL": "ws://8.141.81.252:3000/ws",
+        "EXPO_PUBLIC_API_TIMEOUT": "15000",
+        "EXPO_PUBLIC_WECHAT_APP_ID": "wx109e8b9ce115cc8c",
+        "EXPO_PUBLIC_WECHAT_UNIVERSAL_LINK": "https://zhonghantong.vip/app/"
+      }
     },
     "production-apk": {
       "extends": "production",

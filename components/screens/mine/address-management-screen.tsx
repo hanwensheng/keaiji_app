@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
-import { MineCard, MineEditIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
+import { MineCard, MineCheckCircleIcon, MineCircleIcon, MineEditIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
 import { AppToast } from '@/components/ui/app-toast';
 import { maskPhoneNumber, useAccountProfile } from '@/features/account';
 import { updateOrderAddress } from '@/features/order';
@@ -54,21 +54,34 @@ export function AddressManagementScreen() {
             key={address.id}
             style={{
               marginBottom: scaleSize(14),
-              paddingTop: scaleSize(18),
-              paddingBottom: scaleSize(18),
+              borderRadius: scaleSize(20),
+              paddingHorizontal: scaleSize(18),
+              paddingTop: scaleSize(16),
+              paddingBottom: scaleSize(16),
             }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              {selectionMode ? (
+                <View style={{ marginRight: scaleSize(10) }}>
+                  {address.isDefault ? (
+                    <MineCheckCircleIcon size={scaleSize(22)} />
+                  ) : (
+                    <MineCircleIcon size={scaleSize(22)} color="#D7D7D7" />
+                  )}
+                </View>
+              ) : null}
+
               <Pressable
                 accessibilityRole="button"
                 onPress={() => void handleSetDefault(address.id)}
                 style={{ flex: 1, paddingRight: scaleSize(12) }}>
                 <Text
                   style={{
-                    color: '#555555',
+                    color: '#2C2C2C',
                     fontSize: scaleSize(16),
-                    lineHeight: scaleSize(22),
+                    lineHeight: scaleSize(23),
                     fontWeight: '600',
                   }}>
+                  {address.region}
                   {address.addressLine}
                 </Text>
 
@@ -95,13 +108,13 @@ export function AddressManagementScreen() {
                         paddingHorizontal: scaleSize(8),
                         height: scaleSize(20),
                         borderRadius: 999,
-                        backgroundColor: '#222222',
+                        backgroundColor: '#F3F3F3',
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}>
                       <Text
                         style={{
-                          color: '#FFFFFF',
+                          color: '#222222',
                           fontSize: scaleSize(10),
                           lineHeight: scaleSize(12),
                           fontWeight: '500',
@@ -145,6 +158,7 @@ export function AddressManagementScreen() {
             style={{
               paddingTop: scaleSize(24),
               paddingBottom: scaleSize(24),
+              borderRadius: scaleSize(20),
               alignItems: 'center',
             }}>
             <Text

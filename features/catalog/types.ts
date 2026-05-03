@@ -12,6 +12,8 @@ export type CatalogModel = {
   brandName?: string;
   name: string;
   iconUri?: string;
+  isRing?: number;
+  isShow?: number;
   sort?: number;
 };
 

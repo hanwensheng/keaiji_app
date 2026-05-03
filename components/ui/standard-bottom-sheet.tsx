@@ -38,6 +38,7 @@ export function StandardBottomSheet({
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
   const isCentered = contentAlign === 'center';
+  const bottomPadding = Math.max(insets.bottom, scaleSize(14));
 
   return (
     <BottomSheetModal
@@ -51,7 +52,7 @@ export function StandardBottomSheet({
         style={{
           paddingTop: scaleSize(12),
           paddingHorizontal: scaleSize(20),
-          paddingBottom: insets.bottom + scaleSize(20),
+          paddingBottom: bottomPadding,
         }}>
         <View
           style={{
@@ -65,7 +66,7 @@ export function StandardBottomSheet({
 
         <Text
           style={{
-            marginTop: scaleSize(20),
+            marginTop: scaleSize(16),
             color: '#222222',
             fontSize: scaleSize(16),
             lineHeight: scaleSize(20),
@@ -90,7 +91,7 @@ export function StandardBottomSheet({
 
         <View
           style={{
-            marginTop: scaleSize(20),
+            marginTop: scaleSize(18),
             alignItems: isCentered ? 'center' : 'stretch',
           }}>
           {children}

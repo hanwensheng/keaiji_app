@@ -85,8 +85,8 @@ export function BottomSheetModal({
         {
           backgroundColor: '#FFFFFF',
           width: '100%',
-          borderTopLeftRadius: 20,
-          borderTopRightRadius: 20,
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
           overflow: 'hidden',
         },
         sheetStyle,

@@ -416,22 +416,20 @@ export function DiyCutoutGuideSheet({
 }) {
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
+  const bottomPadding = Math.max(insets.bottom, scaleSize(10));
 
   return (
     <BottomSheetModal
       visible={visible}
       onClose={onClose}
       onAfterClose={onAfterClose}
-      closeOnOverlayPress
-      sheetStyle={{
-        minHeight: scaleSize(318) + Math.max(insets.bottom, scaleSize(8)),
-      }}>
+      closeOnOverlayPress>
       <View
         style={{
           width: '100%',
           paddingTop: scaleSize(14),
           paddingHorizontal: scaleSize(20),
-          paddingBottom: Math.max(insets.bottom, scaleSize(12)),
+          paddingBottom: bottomPadding,
           alignItems: 'center',
         }}>
         <View
@@ -515,21 +513,19 @@ export function DiyCutoutResultSheet({
 }) {
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
+  const bottomPadding = Math.max(insets.bottom, scaleSize(10));
 
   return (
     <BottomSheetModal
       visible={visible}
       onClose={onClose}
-      closeOnOverlayPress
-      sheetStyle={{
-        minHeight: scaleSize(316) + Math.max(insets.bottom, scaleSize(6)),
-      }}>
+      closeOnOverlayPress>
       <View
         style={{
           width: '100%',
           paddingTop: scaleSize(14),
           paddingHorizontal: scaleSize(20),
-          paddingBottom: Math.max(insets.bottom, scaleSize(8)),
+          paddingBottom: bottomPadding,
           alignItems: 'center',
         }}>
         <View
@@ -832,6 +828,7 @@ export function DiyLayersPanel({
 }: LayersPanelProps) {
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
+  const bottomPadding = Math.max(insets.bottom, scaleSize(10));
 
   return (
     <BottomSheetModal
@@ -845,7 +842,7 @@ export function DiyLayersPanel({
       <View
         style={{
           paddingTop: scaleSize(18),
-          paddingBottom: insets.bottom + scaleSize(8),
+          paddingBottom: bottomPadding,
           backgroundColor: '#FFFFFF',
         }}>
         <View
@@ -891,7 +888,7 @@ export function DiyLayersPanel({
 
         <ScrollView
           bounces={false}
-          style={{ maxHeight: scaleSize(296) }}
+          style={{ maxHeight: scaleSize(276) }}
           showsVerticalScrollIndicator={false}>
           {layers.map((item) => {
             const active = item.id === selectedElementId;

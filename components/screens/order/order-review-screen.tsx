@@ -3,14 +3,14 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { MineCheckCircleIcon, MineCircleIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
-import { OrderProductPreview, OrderRatingStars, OrderSectionCard, OrderSheetButton, OrderSheetContainer } from '@/components/order';
+import { OrderProductPreview, OrderRatingStars, OrderSectionCard, OrderSheetButton, OrderSheetContainer, OrderSuccessIcon } from '@/components/order';
 import { AppToast } from '@/components/ui/app-toast';
 import type { OrderRecord } from '@/features/order';
 import { useOrders } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
-const REVIEW_TAGS = ['包装外观', '产品质量', '手感'];
+const REVIEW_TAGS = ['包装外观', '产品质量', '手感', '图案清晰', '物流很快'];
 
 function pickFirstParam(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value;
@@ -112,16 +112,16 @@ export function OrderReviewScreen() {
 
           <OrderSectionCard
             style={{
-              paddingTop: scaleSize(18),
-              paddingBottom: scaleSize(18),
+              paddingTop: scaleSize(20),
+              paddingBottom: scaleSize(20),
             }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Text
                 style={{
-                  color: '#444444',
-                  fontSize: scaleSize(15),
-                  lineHeight: scaleSize(20),
-                  fontWeight: '500',
+                  color: '#222222',
+                  fontSize: scaleSize(16),
+                  lineHeight: scaleSize(22),
+                  fontWeight: '700',
                 }}>
                 商品评分
               </Text>
@@ -133,7 +133,7 @@ export function OrderReviewScreen() {
               style={{
                 marginTop: scaleSize(18),
                 borderRadius: scaleSize(14),
-                backgroundColor: '#FFE9E9',
+                backgroundColor: '#FFF2F2',
                 paddingHorizontal: scaleSize(14),
                 paddingVertical: scaleSize(10),
               }}>
@@ -165,18 +165,19 @@ export function OrderReviewScreen() {
                     style={{
                       height: scaleSize(28),
                       borderRadius: 999,
-                      paddingHorizontal: scaleSize(12),
+                      paddingHorizontal: scaleSize(14),
                       alignItems: 'center',
                       justifyContent: 'center',
-                      backgroundColor: selected ? '#FFEAEA' : '#F6F6F6',
+                      backgroundColor: selected ? '#222222' : '#F6F6F6',
                       borderWidth: 1,
-                      borderColor: selected ? '#FFB8B8' : '#EEEEEE',
+                      borderColor: selected ? '#222222' : '#EEEEEE',
                     }}>
                     <Text
                       style={{
-                        color: selected ? '#FF6363' : '#8C8C8C',
+                        color: selected ? '#FFFFFF' : '#8C8C8C',
                         fontSize: scaleSize(12),
                         lineHeight: scaleSize(16),
+                        fontWeight: selected ? '600' : '400',
                       }}>
                       {tag}
                     </Text>
@@ -189,7 +190,7 @@ export function OrderReviewScreen() {
               style={{
                 marginTop: scaleSize(12),
                 borderRadius: scaleSize(16),
-                backgroundColor: '#FAFAFA',
+                backgroundColor: '#F8F8F8',
                 minHeight: scaleSize(160),
                 paddingHorizontal: scaleSize(16),
                 paddingTop: scaleSize(14),
@@ -198,7 +199,7 @@ export function OrderReviewScreen() {
               <TextInput
                 multiline
                 onChangeText={setContent}
-                placeholder="请详细描述..."
+                placeholder="请详细描述你的使用感受，真实评价可以帮助更多人"
                 placeholderTextColor="#C6C6C6"
                 style={{
                   minHeight: scaleSize(110),
@@ -396,6 +397,9 @@ function ReviewSuccessSheet({
 
   return (
     <OrderSheetContainer visible={visible} onClose={onClose} onAfterClose={onAfterClose} title="评价成功">
+      <View style={{ alignItems: 'center', marginBottom: scaleSize(14) }}>
+        <OrderSuccessIcon size={scaleSize(64)} />
+      </View>
       <Text
         style={{
           textAlign: 'center',

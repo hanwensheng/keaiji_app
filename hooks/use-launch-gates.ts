@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const STORAGE_KEYS = {
   privacyAccepted: 'launch_gate_privacy_accepted',
@@ -26,6 +26,8 @@ export function useLaunchGates() {
   const [isReady, setIsReady] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [welcomeGiftHandled, setWelcomeGiftHandled] = useState(false);
+  const acceptedPrivacyOverrideRef = useRef(false);
+  const handledWelcomeGiftOverrideRef = useRef(false);
 
   const loadFlags = useCallback(async () => {
     setIsReady(false);
@@ -37,8 +39,12 @@ export function useLaunchGates() {
       ]);
       const map = Object.fromEntries(values);
 
-      setPrivacyAccepted(map[STORAGE_KEYS.privacyAccepted] === 'true');
-      setWelcomeGiftHandled(map[STORAGE_KEYS.welcomeGiftHandled] === 'true');
+      setPrivacyAccepted(
+        acceptedPrivacyOverrideRef.current || map[STORAGE_KEYS.privacyAccepted] === 'true'
+      );
+      setWelcomeGiftHandled(
+        handledWelcomeGiftOverrideRef.current || map[STORAGE_KEYS.welcomeGiftHandled] === 'true'
+      );
     } finally {
       setIsReady(true);
     }
@@ -61,6 +67,8 @@ export function useLaunchGates() {
    * 标记用户已同意隐私协议。
    */
   const acceptPrivacy = async () => {
+    acceptedPrivacyOverrideRef.current = true;
+    setPrivacyAccepted(true);
     await persistLaunchGateFlag(STORAGE_KEYS.privacyAccepted, setPrivacyAccepted);
   };
 
@@ -68,6 +76,8 @@ export function useLaunchGates() {
    * 标记新人礼包弹层已处理，避免重复弹出。
    */
   const markWelcomeGiftHandled = async () => {
+    handledWelcomeGiftOverrideRef.current = true;
+    setWelcomeGiftHandled(true);
     await persistLaunchGateFlag(STORAGE_KEYS.welcomeGiftHandled, setWelcomeGiftHandled);
   };
 

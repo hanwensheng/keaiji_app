@@ -1,7 +1,6 @@
 import { useRef } from 'react';
-import type { GestureResponderEvent, ImageSourcePropType } from 'react-native';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import type { ImageSourcePropType } from 'react-native';
+import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { AppleLogo } from '@/components/select/selection-page-shell';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -41,8 +40,6 @@ type MyDesignsPanelProps = {
   onPressItem?: (draftId: string) => void;
   /** 长按卡片时触发删除。 */
   onLongPressItem?: (draftId: string) => void;
-  /** 点击复制 icon 时触发。 */
-  onDuplicateItem?: (draftId: string) => void;
 };
 
 /**
@@ -105,82 +102,24 @@ function BrandMark({
 }
 
 /**
- * 小复制图标。
- * 设计稿里型号右侧有一个很小的辅助图标，这里用双层方块还原其视觉存在感。
- */
-function DuplicateIcon({ scaleSize }: { scaleSize: (value: number) => number }) {
-  return (
-    <Svg width={scaleSize(12)} height={scaleSize(12)} viewBox="0 0 12 12" fill="none">
-      <Path
-        d="M4.5 3H8.2C8.64 3 9 3.36 9 3.8V7.5"
-        stroke="#222222"
-        strokeWidth={1}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <Path
-        d="M3.8 4H7.2C7.64 4 8 4.36 8 4.8V8.2C8 8.64 7.64 9 7.2 9H3.8C3.36 9 3 8.64 3 8.2V4.8C3 4.36 3.36 4 3.8 4Z"
-        stroke="#222222"
-        strokeWidth={1}
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-/**
- * 将草稿更新时间格式化为首页设计稿里使用的日期时间展示。
- */
-function formatDraftUpdatedAt(value: string) {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  const pad = (input: number) => input.toString().padStart(2, '0');
-
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-/**
- * 组合卡片下方的效果/材质摘要。
- */
-function buildDesignMeta(item: MyDesignCardItem) {
-  const detailParts = [item.effectLabel, item.materialVariantLabel ?? item.materialLabel].filter(
-    Boolean
-  );
-
-  return detailParts.length > 0 ? detailParts.join('  ') : '未完成设计配置';
-}
-
-/**
  * 单个设计卡片。
  */
 function MyDesignCard({
   item,
+  cardWidth,
   onPress,
   onLongPress,
-  onDuplicate,
 }: {
   item: MyDesignCardItem;
+  cardWidth: number;
   onPress?: (draftId: string) => void;
   onLongPress?: (draftId: string) => void;
-  onDuplicate?: (draftId: string) => void;
 }) {
   const { scaleSize } = useDesignScale();
   const hasTriggeredLongPressRef = useRef(false);
   const previewSource: ImageSourcePropType = item.previewUri
     ? { uri: item.previewUri }
     : MY_DESIGNS_PLACEHOLDER_IMAGE;
-
-  /**
-   * 复制 icon 单独消费点击事件，避免冒泡到整张卡片的详情跳转。
-   */
-  const handlePressDuplicate = (event: GestureResponderEvent) => {
-    event.stopPropagation?.();
-    onDuplicate?.(item.draftId);
-  };
 
   return (
     <Pressable
@@ -202,82 +141,74 @@ function MyDesignCard({
         onPress?.(item.draftId);
       }}
       style={{
-        width: scaleSize(160),
-        minHeight: scaleSize(264),
+        width: cardWidth,
+        height: scaleSize(264),
         borderRadius: scaleSize(16),
         backgroundColor: '#F7F7F7',
-        paddingHorizontal: scaleSize(20),
+        paddingHorizontal: scaleSize(10),
         paddingTop: scaleSize(20),
-        paddingBottom: scaleSize(18),
-        shadowColor: '#000000',
-        shadowOpacity: 0.05,
-        shadowRadius: scaleSize(10),
-        shadowOffset: { width: 0, height: scaleSize(2) },
-        elevation: 2,
       }}>
-      <Image
-        source={previewSource}
-        resizeMode="cover"
+      <View
         style={{
-          width: scaleSize(82),
+          width: '100%',
           height: scaleSize(160),
           alignSelf: 'center',
-          borderRadius: scaleSize(14),
-          backgroundColor: '#ECECEC',
-        }}
-      />
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+        <Image
+          source={previewSource}
+          resizeMode="contain"
+          style={{
+            width: scaleSize(82),
+            height: scaleSize(160),
+          }}
+        />
+      </View>
 
       <View
         style={{
-          marginTop: scaleSize(14),
+          marginTop: scaleSize(11),
           alignItems: 'center',
-          gap: scaleSize(8),
         }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(4) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(3) }}>
           <BrandMark brandName={item.brandName} scaleSize={scaleSize} />
           <Text
             numberOfLines={1}
             style={{
-              color: '#4B4B4B',
-              fontSize: scaleSize(11),
-              lineHeight: scaleSize(11),
+              color: '#222222',
+              fontSize: scaleSize(12),
+              lineHeight: scaleSize(14),
               fontWeight: '400',
             }}>
             {item.compactLabel}
           </Text>
-          {!item.readOnly ? (
-            <Pressable
-              hitSlop={8}
-              onPress={handlePressDuplicate}
-              style={{
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <DuplicateIcon scaleSize={scaleSize} />
-            </Pressable>
-          ) : null}
         </View>
 
         <Text
           numberOfLines={1}
           style={{
-            color: '#4B4B4B',
-            fontSize: scaleSize(11),
-            lineHeight: scaleSize(15),
+            marginTop: scaleSize(3),
+            color: '#222222',
+            fontSize: scaleSize(13),
+            lineHeight: scaleSize(19),
             fontWeight: '400',
             textAlign: 'center',
           }}>
-          {buildDesignMeta(item)}
+          {item.effectLabel ?? '双层圆高级立体'}
         </Text>
 
         <Text
+          numberOfLines={1}
           style={{
-            color: '#999999',
-            fontSize: scaleSize(11),
-            lineHeight: scaleSize(15),
+            marginTop: scaleSize(1),
+            color: '#222222',
+            fontSize: scaleSize(13),
+            lineHeight: scaleSize(19),
             fontWeight: '400',
+            textAlign: 'center',
           }}>
-          {formatDraftUpdatedAt(item.updatedAt)}
+          {item.materialVariantLabel ?? item.materialLabel ?? '素肌壳质感高级'}
         </Text>
       </View>
     </Pressable>
@@ -383,9 +314,12 @@ export function MyDesignsPanel({
   items,
   onPressItem,
   onLongPressItem,
-  onDuplicateItem,
 }: MyDesignsPanelProps) {
   const { scaleSize } = useDesignScale();
+  const { width } = useWindowDimensions();
+  const horizontalPadding = scaleSize(20);
+  const columnGap = scaleSize(15);
+  const cardWidth = (width - horizontalPadding * 2 - columnGap) / 2;
 
   if (items.length === 0) {
     return <MyDesignsEmptyState />;
@@ -396,23 +330,21 @@ export function MyDesignsPanel({
       bounces={false}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{
-        paddingHorizontal: scaleSize(20),
+        paddingHorizontal: horizontalPadding,
         paddingTop: scaleSize(24),
-        paddingBottom: scaleSize(28),
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-        rowGap: scaleSize(12),
+        paddingBottom: scaleSize(118),
       }}>
-      {items.map((item) => (
-        <MyDesignCard
-          key={item.draftId}
-          item={item}
-          onPress={onPressItem}
-          onLongPress={onLongPressItem}
-          onDuplicate={onDuplicateItem}
-        />
-      ))}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: columnGap, rowGap: scaleSize(14) }}>
+        {items.map((item) => (
+          <MyDesignCard
+            key={item.draftId}
+            item={item}
+            cardWidth={cardWidth}
+            onPress={onPressItem}
+            onLongPress={onLongPressItem}
+          />
+        ))}
+      </View>
     </ScrollView>
   );
 }

@@ -13,19 +13,6 @@ import { useTransientToast } from '@/hooks/use-transient-toast';
 
 type LoginAction = 'one-tap' | 'phone-login' | 'wechat-login';
 
-function debugLogin(label: string, payload?: unknown) {
-  if (payload === undefined) {
-    console.log(`[login] ${label}`);
-    return;
-  }
-
-  try {
-    console.log(`[login] ${label}`, JSON.stringify(payload, null, 2));
-  } catch {
-    console.log(`[login] ${label}`, payload);
-  }
-}
-
 function LoginAgreementSheet({
   visible,
   onClose,
@@ -45,19 +32,20 @@ function LoginAgreementSheet({
 }) {
   const { scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
+  const bottomPadding = Math.max(insets.bottom, scaleSize(14));
 
   return (
     <BottomSheetModal
       visible={visible}
       onClose={onClose}
       onAfterClose={onAfterClose}
-      sheetStyle={{ minHeight: scaleSize(264) }}>
+      sheetStyle={{ minHeight: scaleSize(236) }}>
       <View
         style={{
-          minHeight: scaleSize(264),
-          paddingTop: scaleSize(30),
+          minHeight: scaleSize(236),
+          paddingTop: scaleSize(24),
           paddingHorizontal: scaleSize(20),
-          paddingBottom: insets.bottom + scaleSize(24),
+          paddingBottom: bottomPadding,
         }}>
         <Text
           style={{
@@ -94,7 +82,7 @@ function LoginAgreementSheet({
 
         <View
           style={{
-            marginTop: scaleSize(28),
+            marginTop: scaleSize(22),
             flexDirection: 'row',
             justifyContent: 'space-between',
             gap: scaleSize(14),
@@ -166,8 +154,6 @@ export function LoginScreen() {
 
   const executeLoginAction = useCallback(
     async (action: LoginAction) => {
-      debugLogin('execute action', { action, agreed, wechatSubmitting });
-
       if (action === 'one-tap' || action === 'phone-login') {
         router.push('/mine-phone-login');
         return;
@@ -180,21 +166,15 @@ export function LoginScreen() {
       try {
         setWechatSubmitting(true);
         const authPayload = await requestWechatLoginCode();
-        debugLogin('wechat auth payload', {
-          code: authPayload.code,
-          openId: authPayload.openId,
-        });
         await loginByWechat(authPayload.code);
-        debugLogin('wechat login success, redirect mine');
         router.replace('/mine');
       } catch (error) {
-        debugLogin('wechat login error', error instanceof Error ? error.message : error);
         showToast(error instanceof Error ? error.message : '微信登录失败，请稍后重试');
       } finally {
         setWechatSubmitting(false);
       }
     },
-    [agreed, loginByWechat, router, showToast, wechatSubmitting]
+    [loginByWechat, router, showToast, wechatSubmitting]
   );
 
   const requestLoginAction = useCallback(

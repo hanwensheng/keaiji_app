@@ -18,6 +18,7 @@ type RetryableRequestConfig = InternalAxiosRequestConfig & {
 let refreshPromise: Promise<string | null> | null = null;
 const API_SUCCESS_CODE = '10000';
 const API_SUCCESS_CODE_NUMBER = 10000;
+const API_AUTH_EXPIRED_CODE = '3005';
 
 function isBusinessSuccess(code: unknown) {
   if (code === API_SUCCESS_CODE_NUMBER) {
@@ -29,6 +30,25 @@ function isBusinessSuccess(code: unknown) {
   }
 
   return false;
+}
+
+function isAuthExpiredBusinessCode(code: unknown) {
+  if (typeof code === 'number') {
+    return String(code) === API_AUTH_EXPIRED_CODE;
+  }
+
+  if (typeof code === 'string') {
+    return code.trim() === API_AUTH_EXPIRED_CODE;
+  }
+
+  return false;
+}
+
+async function handleAuthExpiredBusinessCode() {
+  const handlers = getAuthInterceptorHandlers();
+
+  await clearAuthTokens();
+  await handlers.onAuthExpired?.();
 }
 
 function toBusinessError(response: AxiosResponse) {
@@ -235,10 +255,14 @@ export function applyHttpInterceptors(instance: AxiosInstance) {
   });
 
   instance.interceptors.response.use(
-    (response) => {
+    async (response) => {
       logApiResponse(response);
       const payload = response.data as { code?: unknown } | null;
       if (payload && typeof payload === 'object' && 'code' in payload && !isBusinessSuccess(payload.code)) {
+        if (isAuthExpiredBusinessCode(payload.code) && !response.config.skipAuthRefresh) {
+          await handleAuthExpiredBusinessCode();
+        }
+
         throw toBusinessError(response);
       }
       return response.data;

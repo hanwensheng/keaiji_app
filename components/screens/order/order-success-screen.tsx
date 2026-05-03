@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { MinePageShell } from '@/components/mine';
+import { MinePageShell, MinePrimaryButton, MineSecondaryButton } from '@/components/mine';
 import { OrderSuccessIcon } from '@/components/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
@@ -37,32 +37,24 @@ export function OrderSuccessScreen() {
           下单成功
         </Text>
 
+        <Text
+          style={{
+            marginTop: scaleSize(10),
+            color: '#8A8A8A',
+            fontSize: scaleSize(14),
+            lineHeight: scaleSize(20),
+          }}>
+          订单已提交，可在我的订单中查看进度
+        </Text>
+
         <View
           style={{
-            marginTop: scaleSize(146),
+            marginTop: scaleSize(128),
             width: '100%',
+            gap: scaleSize(12),
           }}>
-          <Pressable
-            onPress={() => router.replace('/home')}
-            style={{
-              width: '100%',
-              height: scaleSize(48),
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: '#222222',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <Text
-              style={{
-                color: '#222222',
-                fontSize: scaleSize(18),
-                lineHeight: scaleSize(22),
-                fontWeight: '500',
-              }}>
-              返回首页
-            </Text>
-          </Pressable>
+          <MinePrimaryButton label="查看订单" onPress={() => router.replace('/mine-orders')} />
+          <MineSecondaryButton label="返回首页" onPress={() => router.replace('/home')} />
         </View>
       </View>
     </MinePageShell>

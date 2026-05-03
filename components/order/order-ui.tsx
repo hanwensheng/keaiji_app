@@ -6,6 +6,7 @@ import type { OrderAddressSnapshot, OrderCouponSnapshot, OrderRecord, OrderStatu
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import {
+  OrderAddressAddIcon,
   OrderCustomizingIcon,
   OrderDeliveredIcon,
   OrderInfoCircleIcon,
@@ -102,7 +103,23 @@ export function OrderSectionCard({
 }: PropsWithChildren<{
   style?: ViewStyle;
 }>) {
-  return <MineCard style={style}>{children}</MineCard>;
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <MineCard
+      style={{
+        borderRadius: scaleSize(20),
+        paddingHorizontal: scaleSize(18),
+        shadowColor: '#000000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.03,
+        shadowRadius: scaleSize(12),
+        elevation: 1,
+        ...(style ?? {}),
+      }}>
+      {children}
+    </MineCard>
+  );
 }
 
 export function OrderStatusTabs({
@@ -176,9 +193,9 @@ export function OrderStatusTabs({
 
             <View
               style={{
-                marginTop: scaleSize(8),
-                width: scaleSize(24),
-                height: scaleSize(2),
+                marginTop: scaleSize(7),
+                width: scaleSize(22),
+                height: scaleSize(3),
                 borderRadius: 999,
                 backgroundColor: isActive ? '#222222' : 'transparent',
               }}
@@ -203,10 +220,10 @@ export function OrderProductPreview({
       source={source}
       resizeMode="cover"
       style={{
-        width: scaleSize(40),
-        height: scaleSize(70),
-        borderRadius: scaleSize(8),
-        backgroundColor: '#F0F0F0',
+        width: scaleSize(46),
+        height: scaleSize(82),
+        borderRadius: scaleSize(12),
+        backgroundColor: '#F3F3F3',
       }}
     />
   );
@@ -414,8 +431,8 @@ export function OrderActionButton({
     <Pressable
       onPress={onPress}
       style={{
-        minWidth: scaleSize(94),
-        height: scaleSize(38),
+        minWidth: scaleSize(92),
+        height: scaleSize(36),
         borderRadius: 999,
         backgroundColor: isFilled ? '#222222' : '#FFFFFF',
         borderWidth: isFilled ? 0 : 1,
@@ -569,18 +586,24 @@ export function OrderCouponOption({
       disabled={disabled}
       onPress={onPress}
       style={{
-        minHeight: scaleSize(92),
-        borderRadius: scaleSize(16),
+        minHeight: scaleSize(96),
+        borderRadius: scaleSize(18),
         backgroundColor: '#FFFFFF',
-        paddingHorizontal: scaleSize(18),
-        paddingVertical: scaleSize(16),
+        paddingHorizontal: scaleSize(16),
+        paddingVertical: scaleSize(14),
         opacity: disabled ? 0.58 : 1,
+        borderWidth: selected ? 1 : 0,
+        borderColor: selected ? '#222222' : 'transparent',
       }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <View
           style={{
-            width: scaleSize(72),
+            width: scaleSize(74),
+            minHeight: scaleSize(68),
+            borderRadius: scaleSize(14),
+            backgroundColor: disabled ? '#F5F5F5' : '#FFF6F6',
             alignItems: 'center',
+            justifyContent: 'center',
           }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
             <Text
@@ -618,10 +641,10 @@ export function OrderCouponOption({
           style={{
             width: 1,
             alignSelf: 'stretch',
-            marginHorizontal: scaleSize(18),
+            marginHorizontal: scaleSize(14),
             borderStyle: 'dashed',
             borderWidth: 1,
-            borderColor: '#D6D6D6',
+            borderColor: '#E2E2E2',
           }}
         />
 
@@ -675,7 +698,7 @@ export function OrderCouponOption({
 export function OrderAddressSummary({
   address,
   onPress,
-  emptyLabel = '添加地址',
+  emptyLabel = '添加收货地址',
 }: {
   address?: OrderRecord['address'];
   onPress?: () => void;
@@ -687,7 +710,7 @@ export function OrderAddressSummary({
     <Pressable
       onPress={onPress}
       style={{
-        minHeight: scaleSize(82),
+        minHeight: scaleSize(address ? 96 : 82),
         justifyContent: 'center',
       }}>
       {address ? (
@@ -695,9 +718,10 @@ export function OrderAddressSummary({
           <View style={{ flex: 1 }}>
             <Text
               style={{
-                color: '#555555',
-                fontSize: scaleSize(15),
-                lineHeight: scaleSize(20),
+                color: '#2C2C2C',
+                fontSize: scaleSize(16),
+                lineHeight: scaleSize(22),
+                fontWeight: '600',
               }}>
               {address.region}
               {address.addressLine}
@@ -706,7 +730,7 @@ export function OrderAddressSummary({
               <Text
                 style={{
                   color: '#4B4B4B',
-                  fontSize: scaleSize(14),
+                  fontSize: scaleSize(13),
                   lineHeight: scaleSize(18),
                 }}>
                 {address.recipientName} {address.phone.slice(0, 3)}****{address.phone.slice(-4)}
@@ -738,15 +762,30 @@ export function OrderAddressSummary({
           <MineChevronIcon size={scaleSize(18)} color="#A7A7A7" />
         </View>
       ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View
+            style={{
+              width: scaleSize(34),
+              height: scaleSize(34),
+              borderRadius: 999,
+              backgroundColor: '#F6F6F6',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginRight: scaleSize(10),
+            }}>
+            <OrderAddressAddIcon size={scaleSize(20)} color="#333333" />
+          </View>
           <Text
             style={{
-              color: '#555555',
+              flex: 1,
+              color: '#333333',
               fontSize: scaleSize(16),
-              lineHeight: scaleSize(20),
+              lineHeight: scaleSize(22),
+              fontWeight: '600',
             }}>
             {emptyLabel}
           </Text>
+          <MineChevronIcon size={scaleSize(18)} color="#A7A7A7" />
         </View>
       )}
     </Pressable>

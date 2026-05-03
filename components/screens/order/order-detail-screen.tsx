@@ -15,6 +15,7 @@ import {
   OrderSheetContainer,
   OrderSheetDualActions,
   OrderSelectionRow,
+  OrderSuccessIcon,
   useCountdownLabel,
 } from '@/components/order';
 import { AppToast } from '@/components/ui/app-toast';
@@ -298,6 +299,8 @@ export function OrderDetailScreen() {
             gap: scaleSize(14),
             paddingBottom: scaleSize(16),
           }}>
+          <OrderStatusHero order={order} paymentCountdown={paymentCountdown} refundCountdown={refundCountdown} />
+
           {order.status === 'pending-payment' ? (
             <OrderSectionCard
               style={{
@@ -493,6 +496,103 @@ export function OrderDetailScreen() {
 
       <AppToast visible={toastVisible} message={toastMessage} />
     </>
+  );
+}
+
+function OrderStatusHero({
+  order,
+  paymentCountdown,
+  refundCountdown,
+}: {
+  order: OrderRecord;
+  paymentCountdown: string | null;
+  refundCountdown: string | null;
+}) {
+  const { scaleSize } = useDesignScale();
+  const statusCopy = (() => {
+    switch (order.status) {
+      case 'pending-payment':
+        return {
+          title: '待支付',
+          detail: `请在 ${paymentCountdown ?? '00:14:59'} 内完成支付，超时订单将自动关闭`,
+          accent: '#FF6E78',
+        };
+      case 'pending-shipment':
+        return {
+          title: '待发货',
+          detail: refundCountdown ? `商品正在定制中，${refundCountdown} 内可申请退款` : '商品正在定制中，请耐心等待发货',
+          accent: '#4F8BF8',
+        };
+      case 'pending-receive':
+        return {
+          title: '待收货',
+          detail: order.logisticsSummary ?? '包裹正在运输中，请留意物流动态',
+          accent: '#4F8BF8',
+        };
+      case 'completed':
+        return {
+          title: '交易完成',
+          detail: order.review ? '感谢你的评价，欢迎再次购买' : '商品已完成收货，可以去评价一下',
+          accent: '#222222',
+        };
+      default:
+        return {
+          title: getDetailTitle(order),
+          detail: '订单状态已更新',
+          accent: '#222222',
+        };
+    }
+  })();
+
+  return (
+    <OrderSectionCard
+      style={{
+        paddingTop: scaleSize(18),
+        paddingBottom: scaleSize(18),
+      }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View
+          style={{
+            width: scaleSize(42),
+            height: scaleSize(42),
+            borderRadius: 999,
+            backgroundColor: '#F6F6F6',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginRight: scaleSize(12),
+          }}>
+          <View
+            style={{
+              width: scaleSize(12),
+              height: scaleSize(12),
+              borderRadius: 999,
+              backgroundColor: statusCopy.accent,
+            }}
+          />
+        </View>
+
+        <View style={{ flex: 1 }}>
+          <Text
+            style={{
+              color: '#222222',
+              fontSize: scaleSize(20),
+              lineHeight: scaleSize(26),
+              fontWeight: '700',
+            }}>
+            {statusCopy.title}
+          </Text>
+          <Text
+            style={{
+              marginTop: scaleSize(4),
+              color: '#7C7C7C',
+              fontSize: scaleSize(13),
+              lineHeight: scaleSize(18),
+            }}>
+            {statusCopy.detail}
+          </Text>
+        </View>
+      </View>
+    </OrderSectionCard>
   );
 }
 
@@ -730,6 +830,7 @@ function SingleActionSheet({
   onAction: () => void;
 }) {
   const { scaleSize } = useDesignScale();
+  const success = title.includes('成功');
 
   return (
     <OrderSheetContainer
@@ -738,6 +839,12 @@ function SingleActionSheet({
       onAfterClose={onAfterClose}
       title={title}
       closeDisabled={submitting}>
+      {success ? (
+        <View style={{ alignItems: 'center', marginBottom: scaleSize(14) }}>
+          <OrderSuccessIcon size={scaleSize(64)} />
+        </View>
+      ) : null}
+
       <Text
         style={{
           textAlign: 'center',

@@ -40,7 +40,7 @@ export const DiyEditorHeader = memo(function DiyEditorHeader({
       }}>
       <View
         style={{
-          height: scaleSize(44),
+          height: scaleSize(52),
           width: scaleSize(375),
           alignSelf: 'center',
           position: 'relative',
@@ -51,8 +51,8 @@ export const DiyEditorHeader = memo(function DiyEditorHeader({
           onPress={onBack}
           style={{
             position: 'absolute',
-            left: scaleSize(12),
-            top: scaleSize(10),
+            left: scaleSize(14),
+            top: scaleSize(14),
             width: scaleSize(24),
             height: scaleSize(24),
             alignItems: 'center',
@@ -71,13 +71,13 @@ export const DiyEditorHeader = memo(function DiyEditorHeader({
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: scaleSize(30),
+            gap: scaleSize(18),
           }}>
           <Pressable
             accessibilityRole="button"
             onPress={() => onSelectScene('background')}
             style={{
-              height: scaleSize(44),
+              height: scaleSize(52),
               minWidth: scaleSize(106),
               alignItems: 'center',
               justifyContent: 'center',
@@ -86,7 +86,7 @@ export const DiyEditorHeader = memo(function DiyEditorHeader({
             <Text
               style={{
                 color: isBackgroundActive ? '#15171E' : '#999999',
-                fontSize: scaleSize(isBackgroundActive ? 16 : 14),
+                fontSize: scaleSize(isBackgroundActive ? 15 : 14),
                 lineHeight: scaleSize(20),
                 fontWeight: isBackgroundActive ? '500' : '400',
               }}>
@@ -97,7 +97,7 @@ export const DiyEditorHeader = memo(function DiyEditorHeader({
                 style={{
                   position: 'absolute',
                   bottom: 0,
-                  width: scaleSize(91),
+                  width: scaleSize(80),
                   height: scaleSize(2),
                   borderRadius: 999,
                   backgroundColor: '#222222',
@@ -110,7 +110,7 @@ export const DiyEditorHeader = memo(function DiyEditorHeader({
             accessibilityRole="button"
             onPress={() => onSelectScene('foreground')}
             style={{
-              height: scaleSize(44),
+              height: scaleSize(52),
               minWidth: scaleSize(106),
               alignItems: 'center',
               justifyContent: 'center',
@@ -119,7 +119,7 @@ export const DiyEditorHeader = memo(function DiyEditorHeader({
             <Text
               style={{
                 color: !isBackgroundActive ? '#15171E' : '#999999',
-                fontSize: scaleSize(!isBackgroundActive ? 16 : 14),
+                fontSize: scaleSize(!isBackgroundActive ? 15 : 14),
                 lineHeight: scaleSize(20),
                 fontWeight: !isBackgroundActive ? '500' : '400',
               }}>
@@ -130,7 +130,7 @@ export const DiyEditorHeader = memo(function DiyEditorHeader({
                 style={{
                   position: 'absolute',
                   bottom: 0,
-                  width: scaleSize(91),
+                  width: scaleSize(80),
                   height: scaleSize(2),
                   borderRadius: 999,
                   backgroundColor: '#222222',
@@ -146,8 +146,8 @@ export const DiyEditorHeader = memo(function DiyEditorHeader({
           onPress={onHelp}
           style={{
             position: 'absolute',
-            right: scaleSize(11),
-            top: scaleSize(13),
+            right: scaleSize(14),
+            top: scaleSize(17),
             width: scaleSize(18),
             height: scaleSize(18),
             alignItems: 'center',

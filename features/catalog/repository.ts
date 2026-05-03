@@ -134,6 +134,8 @@ function mapRemoteModel(input: RemoteModelPayload): CatalogModel | null {
     brandName: readString(input, ['brandName']) || undefined,
     name,
     iconUri: readString(input, ['modelImg', 'icon', 'img']) || undefined,
+    isRing: readNumber(input, ['isRing']),
+    isShow: readNumber(input, ['isShow']),
     sort: readNumber(input, ['sortNum', 'sort']),
   };
 }
@@ -210,7 +212,6 @@ export async function listCatalogModelsByBrand(brand: CatalogBrand) {
   }
 
   const result = await modelApi.findAllBySearch({
-    isShow: 1,
     pageNum: 1,
     pageSize: 300,
     brandId,
@@ -223,6 +224,7 @@ export async function listCatalogModelsByBrand(brand: CatalogBrand) {
   const mapped = rawModels
     .map((item) => mapRemoteModel(item))
     .filter((item): item is CatalogModel => Boolean(item))
+    .filter((item) => item.isShow === undefined || item.isShow === 1)
     .filter((item) => {
       if (brand.id && item.brandId) {
         return item.brandId === brand.id;

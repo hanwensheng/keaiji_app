@@ -27,6 +27,9 @@ credentials.json
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+tmp-android-logcat.txt
+hs_err_pid*.log
+replay_pid*.log
 
 # macOS
 .DS_Store
@@ -43,3 +46,7 @@ app-example
 # generated native folders
 /ios
 /android
+
+# local generated scratch files
+/tmp/
+/android_local_backup_*/

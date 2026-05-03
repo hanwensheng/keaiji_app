@@ -24,6 +24,11 @@ export function PrivacyConsentModal({
 }: PrivacyConsentModalProps) {
   const { scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
+  const bottomPadding = Math.max(insets.bottom, scaleSize(14));
+
+  if (!visible) {
+    return null;
+  }
 
   return (
     <Modal
@@ -45,8 +50,8 @@ export function PrivacyConsentModal({
             backgroundColor: '#FFFFFF',
             borderTopLeftRadius: scaleSize(32),
             borderTopRightRadius: scaleSize(32),
-            paddingTop: scaleSize(28),
-            paddingBottom: insets.bottom + scaleSize(24),
+            paddingTop: scaleSize(24),
+            paddingBottom: bottomPadding,
             paddingHorizontal: scaleSize(20),
           }}>
           <Text

@@ -62,7 +62,7 @@ export function ConfirmActionSheet({
         }}>
         <View
           style={{
-            width: scaleSize(335),
+            width: '100%',
             flexDirection: 'row',
             gap: scaleSize(15),
           }}>

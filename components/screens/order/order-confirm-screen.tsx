@@ -23,19 +23,6 @@ import { useTransientToast } from '@/hooks/use-transient-toast';
 
 type CouponSheetTab = 'available' | 'unavailable';
 
-function debugOrderConfirm(label: string, payload?: unknown) {
-  if (payload === undefined) {
-    console.log(`[order-confirm] ${label}`);
-    return;
-  }
-
-  try {
-    console.log(`[order-confirm] ${label}`, JSON.stringify(payload, null, 2));
-  } catch {
-    console.log(`[order-confirm] ${label}`, payload);
-  }
-}
-
 function pickFirstParam(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value;
 }
@@ -94,14 +81,6 @@ export function OrderConfirmScreen() {
   const draftId = pickFirstParam(params.draftId);
   const orderId = pickFirstParam(params.orderId);
   const activeAddress = getDefaultAddress(profile ?? null);
-
-  useEffect(() => {
-    debugOrderConfirm('route params', {
-      rawParams: params,
-      draftId,
-      orderId,
-    });
-  }, [draftId, orderId, params]);
 
   useEffect(() => {
     let disposed = false;
@@ -180,13 +159,6 @@ export function OrderConfirmScreen() {
     }
 
     try {
-      debugOrderConfirm('submit pay request', {
-        draftId: product.draftId,
-        quantity,
-        product,
-        activeAddress,
-        selectedCoupon,
-      });
       const nextOrder = await createOrder({
         sourceDraftId: product.draftId,
         quantity,
@@ -200,7 +172,6 @@ export function OrderConfirmScreen() {
         return;
       }
 
-      debugOrderConfirm('submit pay success order', nextOrder);
       router.replace({
         pathname: '/order-success',
         params: {
@@ -208,7 +179,6 @@ export function OrderConfirmScreen() {
         },
       });
     } catch (error) {
-      debugOrderConfirm('submit pay error', error instanceof Error ? error.message : error);
       showToast(error instanceof Error ? error.message : '支付失败，请稍后重试');
     }
   };
@@ -246,7 +216,7 @@ export function OrderConfirmScreen() {
                     }
                   : undefined
               }
-              emptyLabel="添加地址"
+              emptyLabel="添加收货地址"
               onPress={() =>
                 router.push({
                   pathname: '/mine-addresses',
@@ -535,8 +505,8 @@ function CouponSheet({
         style={{
           alignSelf: 'center',
           width: scaleSize(260),
-          height: scaleSize(34),
-          borderRadius: scaleSize(4),
+          height: scaleSize(36),
+          borderRadius: 999,
           backgroundColor: '#F1F1F1',
           flexDirection: 'row',
           padding: scaleSize(2),
@@ -644,14 +614,14 @@ function CouponTabButton({
       onPress={onPress}
       style={{
         flex: 1,
-        borderRadius: scaleSize(4),
-        backgroundColor: active ? '#FFFFFF' : 'transparent',
+        borderRadius: 999,
+        backgroundColor: active ? '#222222' : 'transparent',
         alignItems: 'center',
         justifyContent: 'center',
       }}>
       <Text
         style={{
-          color: active ? '#333333' : '#A8A8A8',
+          color: active ? '#FFFFFF' : '#9A9A9A',
           fontSize: scaleSize(14),
           lineHeight: scaleSize(18),
           fontWeight: '600',

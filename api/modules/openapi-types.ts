@@ -219,12 +219,12 @@ export type BizBrandBeanAO = {
 export type BizBrandBeanVO = {
   brandLogo?: string;
   brandName?: string;
+  pkId?: number;
   sortNum?: number;
 };
 
 export type BizModelBeanAO = {
   brandId?: number;
-  isShow?: number;
   pageNum?: number;
   pageSize?: number;
 };
@@ -232,9 +232,11 @@ export type BizModelBeanAO = {
 export type BizModelBeanVO = {
   brandId?: number;
   brandName?: string;
+  isRing?: number;
   isShow?: number;
   modelImg?: string;
   modelName?: string;
+  pkId?: number;
   sortNum?: number;
 };
 

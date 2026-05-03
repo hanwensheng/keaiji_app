@@ -14,6 +14,7 @@ import {
   OrderSectionCard,
   OrderSelectionRow,
   OrderStatusTabs,
+  OrderSuccessIcon,
   useCountdownLabel,
 } from '@/components/order';
 import { AppToast } from '@/components/ui/app-toast';
@@ -212,7 +213,12 @@ export function MyOrdersScreen() {
 
   return (
     <>
-      <MinePageShell title="我的订单" onBack={() => router.back()} bodyPaddingHorizontal={0} bodyPaddingTop={0}>
+      <MinePageShell
+        title="我的订单"
+        onBack={() => router.back()}
+        bodyPaddingHorizontal={0}
+        bodyPaddingTop={0}
+        scrollable={false}>
         <View style={{ backgroundColor: '#FFFFFF', paddingHorizontal: scaleSize(16) }}>
           <OrderStatusTabs activeTab={activeTab} counts={counts} onChange={setActiveTab} />
         </View>
@@ -220,6 +226,7 @@ export function MyOrdersScreen() {
         <ScrollView
           bounces={false}
           showsVerticalScrollIndicator={false}
+          style={{ flex: 1 }}
           contentContainerStyle={{
             paddingHorizontal: scaleSize(20),
             paddingTop: scaleSize(16),
@@ -566,6 +573,7 @@ function SingleActionSheet({
   onAction: () => void;
 }) {
   const { scaleSize } = useDesignScale();
+  const success = title.includes('成功');
 
   return (
     <OrderSheetContainer
@@ -574,6 +582,12 @@ function SingleActionSheet({
       onAfterClose={onAfterClose}
       title={title}
       closeDisabled={submitting}>
+      {success ? (
+        <View style={{ alignItems: 'center', marginBottom: scaleSize(14) }}>
+          <OrderSuccessIcon size={scaleSize(64)} />
+        </View>
+      ) : null}
+
       <Text
         style={{
           textAlign: 'center',

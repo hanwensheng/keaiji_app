@@ -6,6 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { captureRef } from 'react-native-view-shot';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -31,6 +32,8 @@ import { DiyEditorCanvas } from '@/components/diy-editor/diy-editor-canvas';
 import { DiyEditorFooter } from '@/components/diy-editor/diy-editor-footer';
 import { DiyEditorHeader } from '@/components/diy-editor/diy-editor-header';
 import {
+  DiyBackIcon,
+  DiyHelpCircleIcon,
   DiyRedoIcon,
   DiySaveIcon,
   DiyUndoIcon,
@@ -75,15 +78,13 @@ function clampValue(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
-const DIY_CANVAS_DISPLAY_SCALE = 1.04;
+const DIY_CANVAS_DISPLAY_SCALE = 1.06;
 const DIY_CANVAS_FRAME_LEFT = 72.5;
-const DIY_CANVAS_FRAME_TOP = 39.5;
+const DIY_CANVAS_FRAME_TOP = 24;
 const DIY_EDITOR_CONTENT_HEIGHT = 594;
 const DIY_OPACITY_SLIDER_LEFT = 6;
 const DIY_OPACITY_SLIDER_GROUP_HEIGHT = 272;
-const DIY_HISTORY_ACTIONS_RIGHT = 102;
 const DIY_CONTENT_ACTIONS_BOTTOM = 18;
-const DIY_SAVE_ACTION_RIGHT = 20;
 
 /**
  * 将路由参数收敛成单值字符串。
@@ -107,6 +108,7 @@ type DiyEditorWorkspaceProps = {
 export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
+  const insets = useSafeAreaInsets();
   const requireLogin = useRequireLogin();
   const params = useLocalSearchParams<{
     draftId?: string | string[];
@@ -766,34 +768,50 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       ) : (
         <View
           style={{
-            paddingTop: scaleSize(52),
-            height: scaleSize(96),
+            paddingTop: insets.top,
+            height: insets.top + scaleSize(52),
             justifyContent: 'center',
-            alignItems: 'center',
             position: 'relative',
           }}>
           <Pressable
+            accessibilityRole="button"
+            hitSlop={12}
             onPress={() => router.back()}
             style={{
               position: 'absolute',
-              left: scaleSize(16),
-              top: scaleSize(52),
-              height: scaleSize(32),
+              left: scaleSize(14),
+              top: insets.top + scaleSize(14),
+              width: scaleSize(24),
+              height: scaleSize(24),
+              alignItems: 'center',
               justifyContent: 'center',
             }}>
-            <Text style={{ color: '#222222', fontSize: scaleSize(16), fontWeight: '500' }}>返回</Text>
+            <DiyBackIcon size={scaleSize(24)} />
           </Pressable>
-          <Text style={{ color: '#15171E', fontSize: scaleSize(18), fontWeight: '600' }}>设计界面</Text>
+          <Text
+            style={{
+              marginLeft: scaleSize(38),
+              color: '#15171E',
+              fontSize: scaleSize(16),
+              lineHeight: scaleSize(52),
+              fontWeight: '500',
+            }}>
+            上传图片DIY
+          </Text>
           <Pressable
+            accessibilityRole="button"
+            hitSlop={12}
             onPress={handleOpenHelp}
             style={{
               position: 'absolute',
-              right: scaleSize(16),
-              top: scaleSize(52),
-              height: scaleSize(32),
+              right: scaleSize(14),
+              top: insets.top + scaleSize(17),
+              width: scaleSize(18),
+              height: scaleSize(18),
+              alignItems: 'center',
               justifyContent: 'center',
             }}>
-            <Text style={{ color: '#666666', fontSize: scaleSize(14) }}>帮助</Text>
+            <DiyHelpCircleIcon size={scaleSize(18)} color="#666666" />
           </Pressable>
         </View>
       )}
@@ -889,9 +907,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           <View
             style={{
               position: 'absolute',
-              right: scaleEditorSize(DIY_HISTORY_ACTIONS_RIGHT),
+              left: 0,
+              right: 0,
               bottom: scaleEditorSize(DIY_CONTENT_ACTIONS_BOTTOM),
               flexDirection: 'row',
+              justifyContent: 'center',
               gap: scaleEditorSize(12),
             }}>
             <Pressable
@@ -931,39 +951,36 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               }}>
               <DiyRedoIcon size={scaleEditorSize(18)} color={canRedo ? '#222222' : '#BFBFBF'} />
             </Pressable>
-          </View>
 
-          <Pressable
-            onPress={handleSave}
-            style={{
-              position: 'absolute',
-              right: scaleEditorSize(DIY_SAVE_ACTION_RIGHT),
-              bottom: scaleEditorSize(DIY_CONTENT_ACTIONS_BOTTOM),
-              width: scaleEditorSize(70),
-              height: scaleEditorSize(32),
-              borderRadius: scaleEditorSize(16),
-              backgroundColor: '#FFFFFF',
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: scaleEditorSize(4),
-              shadowColor: '#15171E',
-              shadowOpacity: 0.08,
-              shadowRadius: scaleEditorSize(12),
-              shadowOffset: { width: 0, height: scaleEditorSize(6) },
-              elevation: 3,
-            }}>
-            <DiySaveIcon size={scaleEditorSize(16)} />
-            <Text
+            <Pressable
+              onPress={handleSave}
               style={{
-                color: '#222222',
-                fontSize: scaleEditorSize(14),
-                lineHeight: scaleEditorSize(14),
-                fontWeight: '400',
+                width: scaleEditorSize(70),
+                height: scaleEditorSize(32),
+                borderRadius: scaleEditorSize(16),
+                backgroundColor: '#FFFFFF',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: scaleEditorSize(4),
+                shadowColor: '#15171E',
+                shadowOpacity: 0.08,
+                shadowRadius: scaleEditorSize(12),
+                shadowOffset: { width: 0, height: scaleEditorSize(6) },
+                elevation: 3,
               }}>
-              {isSaving ? '保存中' : '保存'}
-            </Text>
-          </Pressable>
+              <DiySaveIcon size={scaleEditorSize(16)} />
+              <Text
+                style={{
+                  color: '#222222',
+                  fontSize: scaleEditorSize(14),
+                  lineHeight: scaleEditorSize(14),
+                  fontWeight: '400',
+                }}>
+                {isSaving ? '保存中' : '保存'}
+              </Text>
+            </Pressable>
+          </View>
         </View>
       </View>
 
@@ -990,9 +1007,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       {isDualMode && draft.activeScene === 'background' ? (
         <View
           style={{
-            backgroundColor: '#FFFFFF',
-            paddingTop: scaleSize(10),
-            paddingBottom: scaleSize(18),
+            backgroundColor: '#F7F7F7',
+            paddingTop: scaleSize(8),
+            paddingBottom: Math.max(insets.bottom, scaleSize(12)),
           }}>
           <Pressable
             onPress={() => {
