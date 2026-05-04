@@ -9,6 +9,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "brand:generate": "bash scripts/generate-brand-assets.sh",
+    "api:flow:check": "node scripts/api-page-flow-connectivity-check.js",
+    "api:pressure:readonly": "node scripts/api-readonly-pressure-check.js",
     "lint": "expo lint"
   },
   "dependencies": {

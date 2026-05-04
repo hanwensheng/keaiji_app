@@ -2,6 +2,8 @@ import type { AppEnv } from './types';
 
 const DEFAULT_API_TIMEOUT = 15000;
 const DEFAULT_APP_ENV: AppEnv = __DEV__ ? 'development' : 'production';
+const DEFAULT_API_BASE_URL = 'http://8.141.81.252:8098';
+const DEFAULT_WS_BASE_URL = 'ws://8.141.81.252:3000/ws';
 
 /**
  * 规范化应用环境变量值。
@@ -18,7 +20,12 @@ function normalizeAppEnv(value?: string): AppEnv {
  * 读取字符串环境变量，并处理空值与默认值。
  */
 function readStringEnv(name: string, fallback = ''): string {
-  const value = process.env[name];
+  const value = {
+    EXPO_PUBLIC_APP_ENV: process.env.EXPO_PUBLIC_APP_ENV,
+    EXPO_PUBLIC_API_BASE_URL: process.env.EXPO_PUBLIC_API_BASE_URL,
+    EXPO_PUBLIC_WS_BASE_URL: process.env.EXPO_PUBLIC_WS_BASE_URL,
+    EXPO_PUBLIC_API_TIMEOUT: process.env.EXPO_PUBLIC_API_TIMEOUT,
+  }[name];
 
   if (typeof value !== 'string') {
     return fallback;
@@ -60,8 +67,8 @@ function deriveWsBaseUrl(apiBaseUrl: string): string {
  */
 export const apiEnv = {
   appEnv: normalizeAppEnv(readStringEnv('EXPO_PUBLIC_APP_ENV')),
-  apiBaseUrl: readStringEnv('EXPO_PUBLIC_API_BASE_URL'),
-  wsBaseUrl: readStringEnv('EXPO_PUBLIC_WS_BASE_URL'),
+  apiBaseUrl: readStringEnv('EXPO_PUBLIC_API_BASE_URL', DEFAULT_API_BASE_URL),
+  wsBaseUrl: readStringEnv('EXPO_PUBLIC_WS_BASE_URL', DEFAULT_WS_BASE_URL),
   apiTimeout: readNumberEnv('EXPO_PUBLIC_API_TIMEOUT', DEFAULT_API_TIMEOUT),
 };
 

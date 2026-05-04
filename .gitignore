@@ -49,4 +49,5 @@ app-example
 
 # local generated scratch files
 /tmp/
+/logs/
 /android_local_backup_*/

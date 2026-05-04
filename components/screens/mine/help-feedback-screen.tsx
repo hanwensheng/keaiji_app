@@ -67,10 +67,11 @@ export function HelpFeedbackScreen() {
       setSubmitting(true);
       const profile = await loadAccountProfile();
       const numericUserId = Number(profile.userId);
+      const normalizedContact = contact.trim() || profile.phone || '未留联系方式';
 
       const result = await userFeedbackApi.save({
         feedback: normalizedContent,
-        contact: contact.trim() || undefined,
+        contact: normalizedContact,
         userId: Number.isFinite(numericUserId) && numericUserId > 0 ? numericUserId : undefined,
       });
 
@@ -149,7 +150,7 @@ export function HelpFeedbackScreen() {
           }}>
           <TextInput
             onChangeText={setContact}
-            placeholder="留下您的邮箱或电话已获得回复（选填）"
+            placeholder="留下您的邮箱或电话以获得回复"
             placeholderTextColor="#C2C2C2"
             style={{
               height: scaleSize(58),
