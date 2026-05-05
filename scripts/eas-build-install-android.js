@@ -180,6 +180,11 @@ function extractBuildId(output) {
   return match?.[1] || '';
 }
 
+function normalizeBuildMessage(message, profile) {
+  const text = message || `Android-APK-${profile}-${new Date().toISOString()}`;
+  return text.trim().replace(/\s+/g, '-');
+}
+
 function startBuild(options) {
   const args = [
     'eas-cli',
@@ -191,7 +196,7 @@ function startBuild(options) {
     '--non-interactive',
     '--no-wait',
     '--message',
-    options.message || `Android APK ${options.profile} ${new Date().toISOString()}`,
+    normalizeBuildMessage(options.message, options.profile),
   ];
 
   if (options.clearCache) {
