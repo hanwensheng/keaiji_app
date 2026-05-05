@@ -51,3 +51,5 @@ app-example
 /tmp/
 /logs/
 /android_local_backup_*/
+/design/
+/docs/
