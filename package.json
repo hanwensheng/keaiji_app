@@ -9,6 +9,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "brand:generate": "bash scripts/generate-brand-assets.sh",
+    "android:local:build": "node scripts/local-build-android.js --no-install",
+    "android:local:install": "node scripts/local-build-android.js",
     "android:cloud:build": "node scripts/eas-build-install-android.js --no-install",
     "android:cloud:install": "node scripts/eas-build-install-android.js",
     "api:flow:check": "node scripts/api-page-flow-connectivity-check.js",
