@@ -26,6 +26,7 @@ import {
 } from '@/features/diy-editor/constants';
 import { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
 import type { DiyElement, DiyTextElement, DiyToolKey } from '@/features/diy-editor/types';
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useRequireLogin } from '@/hooks/use-require-login';
 import { DiyEditorCanvas } from '@/components/diy-editor/diy-editor-canvas';
@@ -109,6 +110,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
+  const bottomSafeSpacing = useBottomSafeSpacing({ minimum: scaleSize(12) });
   const requireLogin = useRequireLogin();
   const params = useLocalSearchParams<{
     draftId?: string | string[];
@@ -1009,7 +1011,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           style={{
             backgroundColor: '#F7F7F7',
             paddingTop: scaleSize(8),
-            paddingBottom: Math.max(insets.bottom, scaleSize(12)),
+            paddingBottom: bottomSafeSpacing,
           }}>
           <Pressable
             onPress={() => {

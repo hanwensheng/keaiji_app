@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
-import { ApiError, getAccessToken, unwrapApiResult } from '@/api';
+import { ApiError, debugLog, getAccessToken, unwrapApiResult } from '@/api';
 import { orderApi, orderReviewApi, userRefundApplyApi } from '@/api/modules';
 import type { OrdOrderBean, OrdOrderBeanAO, OrdOrderBeanVO } from '@/api/modules/openapi-types';
 import { loadAccountProfile, normalizePhoneNumber } from '@/features/account';
@@ -22,16 +22,7 @@ import type {
 const ORDER_RECORDS_STORAGE_KEY = 'order.records.v1';
 
 function debugOrder(label: string, payload?: unknown) {
-  if (payload === undefined) {
-    console.log(`[order] ${label}`);
-    return;
-  }
-
-  try {
-    console.log(`[order] ${label}`, JSON.stringify(payload, null, 2));
-  } catch {
-    console.log(`[order] ${label}`, payload);
-  }
+  debugLog('order', label, payload);
 }
 
 function createOrderId(prefix: string) {
@@ -417,7 +408,7 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
 
 function buildOptimisticOrder(input: CreateOrderInput, options?: { orderNo?: string; status?: OrderStatus }) {
   const now = new Date().toISOString();
-  const goodsAmount = Number((input.product.unitOriginalPrice * input.quantity).toFixed(2));
+  const goodsAmount = Number((input.product.unitSalePrice * input.quantity).toFixed(2));
   const couponDiscount = input.coupon?.discountAmount ?? 0;
   const payableAmount = Number((goodsAmount - couponDiscount).toFixed(2));
   const status = options?.status ?? 'pending-shipment';
@@ -479,9 +470,8 @@ export async function updateOrderRecords(updater: (current: OrderRecord[]) => Or
 
 async function resolveCurrentUserId() {
   const profile = await loadAccountProfile();
-  const numericUserId = Number(profile.userId);
 
-  return Number.isFinite(numericUserId) && numericUserId > 0 ? numericUserId : undefined;
+  return /^\d+$/.test(profile.userId) ? profile.userId : undefined;
 }
 
 async function fetchRemoteOrders(search: Partial<OrdOrderBeanAO> = {}) {
@@ -595,8 +585,7 @@ function toNumericOrStringId(value?: string) {
     return undefined;
   }
 
-  const numeric = Number(value);
-  return Number.isSafeInteger(numeric) ? numeric : undefined;
+  return value;
 }
 
 function toRemoteImageUri(uri?: string) {
@@ -647,7 +636,7 @@ async function handleWechatPay(payload: unknown) {
 }
 
 async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string): Promise<OrdOrderBean> {
-  const goodsAmount = Number((input.product.unitOriginalPrice * input.quantity).toFixed(2));
+  const goodsAmount = Number((input.product.unitSalePrice * input.quantity).toFixed(2));
   const payableAmount = goodsAmount;
   const draft = input.sourceDraftId ? await loadDiyDraft(input.sourceDraftId) : null;
   let previewUri =
@@ -717,7 +706,7 @@ export async function loadOrderRecords() {
       return localOrders;
     }
 
-    return localOrders;
+    throw error;
   }
 }
 

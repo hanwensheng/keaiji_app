@@ -193,7 +193,7 @@ function createEndpoints(brandId) {
             name: '按品牌查询型号',
             method: 'POST',
             path: '/v1/bizModel/findAllBySearch',
-            body: { pageNum: 1, pageSize: 300, brandId: Number(brandId) },
+            body: { pageNum: 1, pageSize: 300, brandId },
           },
         ]
       : []),

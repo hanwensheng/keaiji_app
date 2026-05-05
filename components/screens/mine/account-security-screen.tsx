@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 
 import { MineCard, MineListRow, MinePageShell, MineSectionTitle, MineWechatIcon } from '@/components/mine';
-import { AppToast } from '@/components/ui/app-toast';
 import { maskPhoneNumber, useAccountProfile } from '@/features/account';
 import { requestWechatLoginCode } from '@/features/wechat';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -15,7 +14,7 @@ export function AccountSecurityScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const { profile, setWechatBound } = useAccountProfile();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { showToast } = useTransientToast();
 
   const handleWechatPress = async () => {
     const nextValue = !profile?.wechatBound;
@@ -64,8 +63,6 @@ export function AccountSecurityScreen() {
           />
         </MineCard>
       </MinePageShell>
-
-      <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );
 }

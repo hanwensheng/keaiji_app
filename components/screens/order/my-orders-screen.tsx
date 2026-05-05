@@ -17,7 +17,6 @@ import {
   OrderSuccessIcon,
   useCountdownLabel,
 } from '@/components/order';
-import { AppToast } from '@/components/ui/app-toast';
 import type { OrderRecord, OrderTabKey } from '@/features/order';
 import { useOrders } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -47,8 +46,8 @@ export function MyOrdersScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string | string[] }>();
   const { scaleSize } = useDesignScale();
-  const { orders, loading, payOrder, cancelOrder, requestRefund, confirmReceived, deleteOrder } = useOrders();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { orders, loading, errorMessage, payOrder, cancelOrder, requestRefund, confirmReceived, deleteOrder } = useOrders();
+  const { showToast } = useTransientToast();
   const initialTab = pickFirstParam(params.tab) as OrderTabKey | undefined;
   const [activeTab, setActiveTab] = useState<OrderTabKey>(initialTab ?? 'all');
   const [paymentOrder, setPaymentOrder] = useState<OrderRecord | null>(null);
@@ -66,6 +65,12 @@ export function MyOrdersScreen() {
       setActiveTab(initialTab);
     }
   }, [initialTab]);
+
+  useEffect(() => {
+    if (errorMessage) {
+      showToast(errorMessage);
+    }
+  }, [errorMessage, showToast]);
 
   const counts = useMemo(
     () => ({
@@ -141,6 +146,8 @@ export function MyOrdersScreen() {
         });
       };
       setConfirmReceiveTarget(null);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '确认收货失败，请稍后重试');
     } finally {
       setSheetSubmitting(false);
     }
@@ -161,6 +168,8 @@ export function MyOrdersScreen() {
         setActiveTab('pending-shipment');
       };
       setPaymentOrder(null);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '支付失败，请稍后重试');
     } finally {
       setSheetSubmitting(false);
     }
@@ -181,6 +190,8 @@ export function MyOrdersScreen() {
         setActiveTab('all');
       };
       setCancelOrderTarget(null);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '取消订单失败，请稍后重试');
     } finally {
       setSheetSubmitting(false);
     }
@@ -201,14 +212,20 @@ export function MyOrdersScreen() {
         setActiveTab('all');
       };
       setRefundOrderTarget(null);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '退款申请失败，请稍后重试');
     } finally {
       setSheetSubmitting(false);
     }
   };
 
   const handleDeleteOrder = async (orderId: string) => {
-    await deleteOrder(orderId);
-    showToast('订单已删除');
+    try {
+      await deleteOrder(orderId);
+      showToast('订单已删除');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '删除订单失败，请稍后重试');
+    }
   };
 
   return (
@@ -338,8 +355,6 @@ export function MyOrdersScreen() {
         onAfterClose={runPendingSheetAction}
         onAction={() => void handleConfirmReceive()}
       />
-
-      <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );
 }

@@ -27,6 +27,7 @@ import {
 } from '@/features/diy-editor/crop-utils';
 import { addImageAssetToDraft } from '@/features/diy-editor/repository';
 import type { DiySceneKey } from '@/features/diy-editor/types';
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 type CropPreset = {
@@ -91,6 +92,7 @@ export function DiyImageCropScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { scaleSize, height } = useDesignScale();
+  const bottomSafeSpacing = useBottomSafeSpacing({ minimum: scaleSize(24) });
   const params = useLocalSearchParams<{
     draftId?: string | string[];
     model?: string | string[];
@@ -352,7 +354,7 @@ export function DiyImageCropScreen() {
     sourceSize.width,
   ]);
 
-  const stageHeight = Math.max(scaleSize(220), height - insets.top - insets.bottom - scaleSize(220));
+  const stageHeight = Math.max(scaleSize(220), height - insets.top - bottomSafeSpacing - scaleSize(220));
   const hasReadyState = Boolean(imageUri && displayFrame && cropRect);
 
   return (
@@ -450,7 +452,7 @@ export function DiyImageCropScreen() {
           flex: 1,
           paddingHorizontal: scaleSize(20),
           paddingTop: scaleSize(18),
-          paddingBottom: scaleSize(24),
+          paddingBottom: bottomSafeSpacing,
           justifyContent: 'space-between',
         }}>
         <View

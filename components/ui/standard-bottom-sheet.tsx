@@ -1,6 +1,5 @@
 import { type ReactNode } from 'react';
 import { Text, View, type DimensionValue } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDesignScale } from '@/hooks/use-design-scale';
 
@@ -17,6 +16,7 @@ type StandardBottomSheetProps = {
   closeOnOverlayPress?: boolean;
   contentAlign?: 'left' | 'center';
   keyboardAvoiding?: boolean;
+  bottomPadding?: number;
 };
 
 /**
@@ -34,11 +34,11 @@ export function StandardBottomSheet({
   closeOnOverlayPress = true,
   contentAlign = 'left',
   keyboardAvoiding = false,
+  bottomPadding,
 }: StandardBottomSheetProps) {
-  const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
   const isCentered = contentAlign === 'center';
-  const bottomPadding = Math.max(insets.bottom, scaleSize(14));
+  const resolvedBottomPadding = bottomPadding ?? scaleSize(16);
 
   return (
     <BottomSheetModal
@@ -52,7 +52,7 @@ export function StandardBottomSheet({
         style={{
           paddingTop: scaleSize(12),
           paddingHorizontal: scaleSize(20),
-          paddingBottom: bottomPadding,
+          paddingBottom: resolvedBottomPadding,
         }}>
         <View
           style={{

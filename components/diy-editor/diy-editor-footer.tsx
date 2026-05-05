@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 type DiyEditorFooterProps = {
@@ -22,8 +22,7 @@ export const DiyEditorFooter = memo(function DiyEditorFooter({
   submitting = false,
 }: DiyEditorFooterProps) {
   const { scaleSize } = useDesignScale();
-  const insets = useSafeAreaInsets();
-  const bottomInset = Math.max(insets.bottom, scaleSize(12));
+  const bottomInset = useBottomSafeSpacing({ minimum: scaleSize(12) });
 
   return (
     <View

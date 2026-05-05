@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { MineCard, MinePageShell } from '@/components/mine';
-import { AppToast } from '@/components/ui/app-toast';
 import { useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
@@ -14,7 +13,7 @@ export function CouponsScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const { profile, loading } = useAccountProfile();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { showToast } = useTransientToast();
   const coupons = profile?.coupons ?? [];
 
   return (
@@ -187,20 +186,20 @@ export function CouponsScreen() {
 
               <Pressable
                 accessibilityRole="button"
-                onPress={() => showToast('暂无可用优惠券')}
+                onPress={() => showToast('优惠券暂未接入真实结算，当前下单不会抵扣')}
                 style={{
                   marginLeft: scaleSize(8),
                   minWidth: scaleSize(58),
                   height: scaleSize(30),
                   borderRadius: 999,
-                  backgroundColor: '#222222',
+                  backgroundColor: '#D8D8D8',
                   alignItems: 'center',
                   justifyContent: 'center',
                   paddingHorizontal: scaleSize(14),
                 }}>
                 <Text
                   style={{
-                    color: '#FFFFFF',
+                    color: '#777777',
                     fontSize: scaleSize(13),
                     lineHeight: scaleSize(17),
                     fontWeight: '500',
@@ -212,8 +211,6 @@ export function CouponsScreen() {
           </MineCard>
         ))}
       </MinePageShell>
-
-      <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );
 }

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { MinePageShell } from '@/components/mine';
 import { normalizePhoneNumber, useAccountProfile } from '@/features/account';
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 const KEYPAD_ROWS = [
@@ -37,21 +38,14 @@ export function LoginCodeScreen() {
   const params = useLocalSearchParams<{ phone?: string | string[] }>();
   const { scaleSize } = useDesignScale();
   const { loading, loginBySmsCode } = useAccountProfile();
-  const [code, setCode] = useState('1111');
+  const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const rawPhone = Array.isArray(params.phone) ? params.phone[0] : params.phone;
-  const phone = normalizePhoneNumber(rawPhone ?? '13700000202');
-
-  useEffect(() => {
-    void loginBySmsCode(phone, '1111')
-      .then(() => {
-        router.replace('/mine');
-      })
-      .catch((nextError) => {
-        setError(nextError instanceof Error ? nextError.message : '验证码错误，请重新输入');
-        setCode('');
-      });
-  }, [loginBySmsCode, phone, router]);
+  const phone = normalizePhoneNumber(rawPhone ?? '');
+  const keypadBottomPadding = useBottomSafeSpacing({
+    minimum: scaleSize(18),
+    extra: scaleSize(8),
+  });
 
   const handleKeyPress = (key: string) => {
     if (loading) {
@@ -77,6 +71,12 @@ export function LoginCodeScreen() {
     setCode(nextCode);
 
     if (nextCode.length !== 4) {
+      return;
+    }
+
+    if (phone.length !== 11) {
+      setError('手机号参数异常，请返回重新输入');
+      setCode('');
       return;
     }
 
@@ -164,7 +164,7 @@ export function LoginCodeScreen() {
             backgroundColor: '#D8DBE2',
             paddingHorizontal: scaleSize(6),
             paddingTop: scaleSize(10),
-            paddingBottom: scaleSize(18),
+            paddingBottom: keypadBottomPadding,
           }}>
           {KEYPAD_ROWS.map((row, rowIndex) => (
             <View

@@ -37,6 +37,22 @@ function readNumber(source: Record<string, unknown>, keys: string[]) {
   return undefined;
 }
 
+function readId(source: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = source[key];
+
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return String(value);
+    }
+  }
+
+  return '';
+}
+
 function normalizeStyleKey(value: string) {
   return (
     value
@@ -77,16 +93,16 @@ export async function listRemoteStickerPresets() {
 
   const typeEntries = extractArrayPayload<RemoteStickerTypePayload>(typePayload)
     .map((item) => {
-      const id = readNumber(item, ['pkId', 'typeId', 'id']);
+      const id = readId(item, ['pkId', 'typeId', 'id']);
       const label = readString(item, ['typeName', 'name']);
 
-      if (typeof id !== 'number' || !label) {
+      if (!id || !label) {
         return null;
       }
 
       return { id, label };
     })
-    .filter((item): item is { id: number; label: string } => Boolean(item));
+    .filter((item): item is { id: string; label: string } => Boolean(item));
 
   const mapped: DiyStickerPreset[] = [];
 
@@ -111,7 +127,7 @@ export async function listRemoteStickerPresets() {
         }
 
         const label = readString(item, ['stickerName', 'name', 'stickerIntro']) || styleLabel;
-        const remoteId = readNumber(item, ['pkId', 'stickerId', 'id']);
+        const remoteId = readId(item, ['pkId', 'stickerId', 'id']);
 
         items.push({
           key: `${styleKey}-${remoteId ?? `${typeIndex + 1}-${index + 1}`}`,

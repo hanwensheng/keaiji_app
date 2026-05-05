@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { MineCard, MinePageShell } from '@/components/mine';
-import { AppToast } from '@/components/ui/app-toast';
 import { normalizeInviteCode, useAccountProfile, type AccountInviteRecord } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
@@ -97,7 +96,7 @@ export function InviteFriendsScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const { profile, submitInviteCode, claimInviteAllowance } = useAccountProfile();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { showToast } = useTransientToast();
   const inviteProgram = profile?.inviteProgram;
   const [friendInviteCode, setFriendInviteCode] = useState(inviteProgram?.submittedInviteCode ?? '');
 
@@ -463,8 +462,6 @@ export function InviteFriendsScreen() {
           </View>
         </MineCard>
       </MinePageShell>
-
-      <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );
 }

@@ -1,11 +1,11 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { AppToast } from '@/components/ui/app-toast';
 import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
+import { showGlobalToast } from '@/components/ui/toast-service';
 import { AppleLogo } from '@/components/select/selection-page-shell';
 import { duplicateDiyDraft, loadDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyDraft } from '@/features/diy-editor/types';
@@ -164,8 +164,6 @@ export function MyDesignDetailScreen() {
   const [draft, setDraft] = useState<DiyDraft | null>(null);
   const [duplicateConfirmVisible, setDuplicateConfirmVisible] = useState(false);
   const [duplicateSubmitting, setDuplicateSubmitting] = useState(false);
-  const [toastMessage, setToastMessage] = useState('');
-  const [toastVisible, setToastVisible] = useState(false);
   const draftId = getSingleParam(params.draftId);
 
   useFocusEffect(
@@ -204,12 +202,7 @@ export function MyDesignDetailScreen() {
    * 详情页里的弱提醒提示。
    */
   const showToast = useCallback((message: string) => {
-    setToastMessage(message);
-    setToastVisible(false);
-
-    requestAnimationFrame(() => {
-      setToastVisible(true);
-    });
+    showGlobalToast(message);
   }, []);
 
   /**
@@ -237,18 +230,6 @@ export function MyDesignDetailScreen() {
       setDuplicateSubmitting(false);
     }
   }, [draftId, duplicateSubmitting, showToast]);
-
-  useEffect(() => {
-    if (!toastVisible) {
-      return undefined;
-    }
-
-    const timer = setTimeout(() => {
-      setToastVisible(false);
-    }, 1800);
-
-    return () => clearTimeout(timer);
-  }, [toastVisible]);
 
   const previewSource = useMemo(() => {
     if (draft?.renderedPreviewUri) {
@@ -373,8 +354,6 @@ export function MyDesignDetailScreen() {
           </Text>
         </View>
       </ScrollView>
-
-      <AppToast visible={toastVisible} message={toastMessage} bottomOffset={scaleSize(110)} />
 
       <ConfirmActionSheet
         visible={duplicateConfirmVisible}

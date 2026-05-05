@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-04-29T13:54:52.989Z",
+  "startedAt": "2026-05-05T02:54:18.483Z",
   "baseUrl": "http://8.141.81.252:8098",
   "successRule": "code === 10000 || code === '10000'",
   "account": {
@@ -13,10 +13,10 @@
       "pathTemplate": "/send/sms",
       "path": "/send/sms",
       "httpStatus": 200,
-      "code": "3019",
-      "msg": "短信发送失败",
-      "status": false,
-      "isBusinessSuccess": false,
+      "code": "10000",
+      "msg": "短信发送成功",
+      "status": true,
+      "isBusinessSuccess": true,
       "expectSuccess": true,
       "requestCheck": {
         "expectedFields": [
@@ -126,11 +126,11 @@
         "passportExpiration": null,
         "pendingDeact": false,
         "pkId": "2",
-        "refreshToken": "eyJhbGciOiJIUzI1NiIsInppcCI6IkRFRiJ9.eNqMjrFuwjAURf_lzSGJnSYOmbp2YeuMjLGSFxHHyrOHCHWoGBBibad-RFlY-Zu2-Yy6KmJmvO_ed-_ZAvkVVPB9Pk6f73w5vb5Npx0TQjyINC9YmZcQgSc9PHV1yDXOWaqSRDVopJVEcU80U2a20tiiqWO5wdEbRbHqu0T13rhhTJgo0pxn85SLnC__t74-Lj-Hfdza-jqwkJ2-j2QNFY8ApYPq6pfzLALdSdyEhhsbY-yRFdkfSniV3jX9gA41hZC09jl0hXvrMGgOL78AAAD__w.80C6JDoczdO9wrjvu2nymGcw3b__4HEJyth7paKHT2E",
+        "refreshToken": "eyJhbGciOiJIUzI1NiIsInppcCI6IkRFRiJ9.eNqMjrFuwjAURf_lzSGJHRInmbqysDEj41rJi4hj5dkDQh2qDlXVtZ36Ee3Cyt-05DMwAjF3vO_ed-_ZA_kN1PB3eJ--P_l6ev6Yfl6YEKKaV_Oi5FUOEXjS46JvQq51zlKdJKpFI60kigeimTKzjcYOTRPLLe68URSroU_U4I0bdwkTRZrzrEq5yPn6uvX7dTy9vcadbW4DS9nr_5E8Qs0jQOmgvvlFXkage4nb0HBnY4w9sCK7oIRX6V07jOhQUwhJa1ehK9w7h0FzeDoDAAD__w._XMb1WGEQ7zNK9O_MATt66jYU7wvhGC2yRryj6RgilQ",
         "status": null,
-        "token": "eyJhbGciOiJIUzI1NiIsInppcCI6IkRFRiJ9.eNqMjrFuwjAURf_lzSGJnSYOmbp2YeuMjLGSFxHHyrOHCHWoGBBibad-RFlY-Zu2-Yy6KmJmvO_ed-_ZAvkVVPB9Pk6f73w5vb5Npx0TQjyINC9YmZcQgSc9PHV1yDXOWaqSRDVopJVEcU80U2a20tiiqWO5wdEbRbHqu0T13rhhTJgo0pxn85SLnC__t74-Lj-Hfdza-jqwkJ2-j2QNFY8ApYPq6pfzLALdSdyEhhsbY-yRFdkfSniV3jX9gA41hZC09jl0hXvrMGgOL78AAAD__w.6qIcBDaUQk6T3oLxRalvWFgAXRuip6-4ux9YD2mDJyI",
+        "token": "eyJhbGciOiJIUzI1NiIsInppcCI6IkRFRiJ9.eNqMjrGOwjAQRP9l65BgQ2KS6tpr6K5GxljJRsSxsnaB0BWnK04nWqj4CGho-Rsgn4ER6OorZ2d25q2B_BwKuJ42_WHHZ_3Xtj9-MyFEPs7H2YTnKUTgSXfvTRlylXOWiiRRFRppJVHcEg2UGcw11mjKWC5x5Y2iWLVNolpvXLdKmMiGKR_lQy5SPntuXfbn2-9PXNvyNTCVjf4fyQIKHgFKB8XLz1IRgW4kLkPDHxtj7I1lowdKeJXeVW2HDjWFkLT2I3SFe-0waA6fdwAAAP__.JJEz7cIe94Exr801I7d4DX2QwkQarDBlibSCOa6tEmE",
         "userImg": "https://chinapass.oss-cn-beijing.aliyuncs.com/country/1760523902752_测试图片.jpg",
-        "userName": "测试2_联调1777470561858",
+        "userName": "测试2_联调1777949468295",
         "userPhone": null,
         "wechatOpenId": null
       }
@@ -198,17 +198,17 @@
         "accountType": "2",
         "applyOpenId": null,
         "countryId": "235978759406665730",
-        "deactApplyTime": "2026-04-29 21:49:26",
+        "deactApplyTime": "2026-05-05 10:51:13",
         "email": "chinapass111@163.com",
         "gmtCreate": "2025-10-16 17:47:11",
-        "gmtModified": "2026-04-29 21:49:26",
+        "gmtModified": "2026-05-05 10:51:13",
         "googleOpenId": null,
         "passportExpiration": null,
         "pendingDeact": false,
         "pkId": "2",
         "status": "0",
         "userImg": "https://chinapass.oss-cn-beijing.aliyuncs.com/country/1760523902752_测试图片.jpg",
-        "userName": "测试2_联调1777470561858",
+        "userName": "测试2_联调1777949468295",
         "userPhone": null,
         "wechatOpenId": null
       }
@@ -283,6 +283,7 @@
         "expectedFields": [
           "countryId",
           "gmtCreate",
+          "gmtModified",
           "passportExpiration",
           "pkId",
           "userImg",
@@ -302,7 +303,7 @@
         "missingDataFields": []
       },
       "requestBody": {
-        "userName": "测试2_联调1777470892990"
+        "userName": "测试2_联调1777949658484"
       },
       "responseDataPreview": null
     },
@@ -313,8 +314,8 @@
       "pathTemplate": "/bind/phone",
       "path": "/bind/phone",
       "httpStatus": 200,
-      "code": "3015",
-      "msg": "短信验证码已失效",
+      "code": "3016",
+      "msg": "短信验证码错误",
       "status": false,
       "isBusinessSuccess": false,
       "expectSuccess": false,
@@ -414,12 +415,12 @@
         "addressType": "home",
         "city": "北京市",
         "country": "235978759406665730",
-        "detailAddress": "app联调1777456413587朝阳路88号",
+        "detailAddress": "app联调1777456539793朝阳路88号",
         "district": "朝阳区",
-        "gmtCreate": "2026-04-29 17:53:35",
-        "gmtModified": "2026-04-29 17:53:35",
+        "gmtCreate": "2026-04-29 17:55:40",
+        "gmtModified": "2026-04-29 23:56:38",
         "isDefault": "0",
-        "pkId": "306998841869660161",
+        "pkId": "306999364895174658",
         "province": "北京市",
         "recipient": "联调测试",
         "recipientPhone": "13100000001",
@@ -446,6 +447,7 @@
           "detailAddress",
           "district",
           "gmtCreate",
+          "gmtModified",
           "isDefault",
           "pkId",
           "province",
@@ -483,7 +485,7 @@
         "province": "北京市",
         "city": "北京市",
         "district": "海淀区",
-        "detailAddress": "联调1777470892990测试路1号",
+        "detailAddress": "联调1777949658484测试路1号",
         "recipient": "联调测试",
         "recipientPhone": "13100000001",
         "isDefault": 0
@@ -560,12 +562,12 @@
         "addressType": "home",
         "city": "北京市",
         "country": "235978759406665730",
-        "detailAddress": "app联调1777456413587朝阳路88号",
+        "detailAddress": "app联调1777456539793朝阳路88号",
         "district": "朝阳区",
-        "gmtCreate": "2026-04-29 17:53:35",
-        "gmtModified": "2026-04-29 17:53:35",
+        "gmtCreate": "2026-04-29 17:55:40",
+        "gmtModified": "2026-04-29 23:56:38",
         "isDefault": "0",
-        "pkId": "306998841869660161",
+        "pkId": "306999364895174658",
         "province": "北京市",
         "recipient": "联调测试",
         "recipientPhone": "13100000001",
@@ -577,7 +579,7 @@
       "uiEntry": "components/screens/mine/address-form-screen.tsx",
       "method": "GET",
       "pathTemplate": "/v1/appUserAddress/findById/{pkId}",
-      "path": "/v1/appUserAddress/findById/307059570064777217",
+      "path": "/v1/appUserAddress/findById/309067653972545537",
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
@@ -629,12 +631,12 @@
         "addressType": "home",
         "city": "北京市",
         "country": "235978759406665730",
-        "detailAddress": "联调1777470892990测试路1号",
+        "detailAddress": "联调1777949658484测试路1号",
         "district": "海淀区",
-        "gmtCreate": "2026-04-29 21:54:54",
-        "gmtModified": "2026-04-29 21:54:54",
+        "gmtCreate": "2026-05-05 10:54:18",
+        "gmtModified": "2026-05-05 10:54:18",
         "isDefault": "0",
-        "pkId": "307059570064777217",
+        "pkId": "309067653972545537",
         "province": "北京市",
         "recipient": "联调测试",
         "recipientPhone": "13100000001",
@@ -661,6 +663,7 @@
           "detailAddress",
           "district",
           "gmtCreate",
+          "gmtModified",
           "isDefault",
           "pkId",
           "province",
@@ -693,14 +696,14 @@
         "missingDataFields": []
       },
       "requestBody": {
-        "pkId": "307059570064777217",
+        "pkId": "309067653972545537",
         "addressType": "home",
         "country": "235978759406665730",
         "userId": "2",
         "province": "北京市",
         "city": "北京市",
         "district": "海淀区",
-        "detailAddress": "联调1777470892990测试路2号",
+        "detailAddress": "联调1777949658484测试路2号",
         "recipient": "联调测试改",
         "recipientPhone": "13100000001",
         "isDefault": 0
@@ -712,7 +715,7 @@
       "uiEntry": "components/screens/mine/address-management-screen.tsx",
       "method": "POST",
       "pathTemplate": "/v1/appUserAddress/deleteById/{pkId}",
-      "path": "/v1/appUserAddress/deleteById/307059570064777217",
+      "path": "/v1/appUserAddress/deleteById/309067653972545537",
       "httpStatus": 200,
       "code": "10000",
       "msg": "删除成功",
@@ -749,6 +752,7 @@
       "requestCheck": {
         "expectedFields": [
           "gmtCreate",
+          "gmtModified",
           "isNotice",
           "phoneBrand",
           "phoneModel",
@@ -778,7 +782,7 @@
       "requestBody": {
         "isNotice": 1,
         "phoneBrand": "联调品牌",
-        "phoneModel": "联调型号-联调1777470892990"
+        "phoneModel": "联调型号-联调1777949658484"
       },
       "responseDataPreview": null
     },
@@ -874,8 +878,30 @@
       },
       "responseCheck": {
         "expectedDataFields": [],
-        "actualDataFields": [],
-        "undocumentedDataFields": [],
+        "actualDataFields": [
+          "brandId",
+          "brandName",
+          "gmtCreate",
+          "gmtModified",
+          "isRing",
+          "isShow",
+          "modelImg",
+          "modelName",
+          "pkId",
+          "sortNum"
+        ],
+        "undocumentedDataFields": [
+          "brandId",
+          "brandName",
+          "gmtCreate",
+          "gmtModified",
+          "isRing",
+          "isShow",
+          "modelImg",
+          "modelName",
+          "pkId",
+          "sortNum"
+        ],
         "missingDataFields": []
       },
       "requestBody": {
@@ -884,7 +910,18 @@
         "brandId": "287048513764241410",
         "isShow": 1
       },
-      "responseDataPreview": null
+      "responseDataPreview": {
+        "brandId": "287048513764241410",
+        "brandName": "测试品牌11",
+        "gmtCreate": "2026-03-27 09:22:03",
+        "gmtModified": "2026-05-03 22:12:11",
+        "isRing": "0",
+        "isShow": "1",
+        "modelImg": null,
+        "modelName": "111",
+        "pkId": "294911310921551873",
+        "sortNum": "1"
+      }
     },
     {
       "name": "工艺列表",
@@ -925,6 +962,7 @@
           "gmtCreate",
           "gmtModified",
           "imgLinks",
+          "imgNum",
           "isShow",
           "pkId"
         ],
@@ -937,6 +975,7 @@
           "gmtCreate",
           "gmtModified",
           "imgLinks",
+          "imgNum",
           "isShow",
           "pkId"
         ],
@@ -948,16 +987,21 @@
         "isShow": 1
       },
       "responseDataPreview": {
-        "effectImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772700539302_测试图片.jpg",
-        "effectIntro": "2222",
-        "effectLink3d": "",
-        "effectName": "测试效果2",
-        "effectPrice": 0,
-        "gmtCreate": "2026-03-05 16:49:01",
-        "gmtModified": "2026-03-27 09:46:20",
-        "imgLinks": null,
+        "effectImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774577853517_202603171051405302730933B91DC9705A-1470-0~tplv-vuqhorh59i-image-v1.png",
+        "effectIntro": "111",
+        "effectLink3d": "https://keaiji.oss-cn-beijing.aliyuncs.com/files/1774520094796_model.glb",
+        "effectName": "测试效果11",
+        "effectPrice": 66,
+        "gmtCreate": "2026-03-05 16:48:48",
+        "gmtModified": "2026-04-29 23:42:34",
+        "imgLinks": [
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774577984540_202603171051405302730933B91DC9705A-1470-0~tplv-vuqhorh59i-image-v1.png",
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774577990415_downloaded-image.jpg",
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774577997278_hou.jpg"
+        ],
+        "imgNum": "1",
         "isShow": "1",
-        "pkId": "287051260370661378"
+        "pkId": "287051206910062594"
       }
     },
     {
@@ -965,7 +1009,7 @@
       "uiEntry": "features/catalog/repository.ts",
       "method": "GET",
       "pathTemplate": "/v1/bizPrintEffect/findById/{pkId}",
-      "path": "/v1/bizPrintEffect/findById/287051260370661378",
+      "path": "/v1/bizPrintEffect/findById/287051206910062594",
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
@@ -990,6 +1034,7 @@
           "gmtCreate",
           "gmtModified",
           "imgLinks",
+          "imgNum",
           "isShow",
           "pkId"
         ],
@@ -1002,22 +1047,28 @@
           "gmtCreate",
           "gmtModified",
           "imgLinks",
+          "imgNum",
           "isShow",
           "pkId"
         ],
         "missingDataFields": []
       },
       "responseDataPreview": {
-        "effectImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772700539302_测试图片.jpg",
-        "effectIntro": "2222",
-        "effectLink3d": "",
-        "effectName": "测试效果2",
-        "effectPrice": 0,
-        "gmtCreate": "2026-03-05 16:49:01",
-        "gmtModified": "2026-03-27 09:46:20",
-        "imgLinks": null,
+        "effectImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774577853517_202603171051405302730933B91DC9705A-1470-0~tplv-vuqhorh59i-image-v1.png",
+        "effectIntro": "111",
+        "effectLink3d": "https://keaiji.oss-cn-beijing.aliyuncs.com/files/1774520094796_model.glb",
+        "effectName": "测试效果11",
+        "effectPrice": 66,
+        "gmtCreate": "2026-03-05 16:48:48",
+        "gmtModified": "2026-04-29 23:42:34",
+        "imgLinks": [
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774577984540_202603171051405302730933B91DC9705A-1470-0~tplv-vuqhorh59i-image-v1.png",
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774577990415_downloaded-image.jpg",
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774577997278_hou.jpg"
+        ],
+        "imgNum": "1",
         "isShow": "1",
-        "pkId": "287051260370661378"
+        "pkId": "287051206910062594"
       }
     },
     {
@@ -1084,16 +1135,20 @@
         "isShow": 1
       },
       "responseDataPreview": {
-        "caseImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772765346183_测试图片.jpg",
+        "caseImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772765305023_测试图片.jpg",
         "caseIntro": "11",
-        "caseLink3d": "",
-        "caseName": "2222",
-        "casePrice": 110,
-        "gmtCreate": "2026-03-06 10:49:24",
-        "gmtModified": "2026-03-27 09:45:58",
-        "imgLinks": null,
+        "caseLink3d": "https://keaiji.oss-cn-beijing.aliyuncs.com/files/1774519822812_model.glb",
+        "caseName": "111",
+        "casePrice": 10,
+        "gmtCreate": "2026-03-06 10:48:36",
+        "gmtModified": "2026-04-29 23:42:30",
+        "imgLinks": [
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774602676822_202603171051405302730933B91DC9705A-1470-0~tplv-vuqhorh59i-image-v1.png",
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774602684169_hou.jpg",
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774602691919_downloaded-image.jpg"
+        ],
         "isShow": "1",
-        "pkId": "287323145385873409",
+        "pkId": "287322944013144066",
         "ringPrice": null
       }
     },
@@ -1102,7 +1157,7 @@
       "uiEntry": "features/catalog/repository.ts",
       "method": "GET",
       "pathTemplate": "/v1/bizPhoneCase/findById/{pkId}",
-      "path": "/v1/bizPhoneCase/findById/287323145385873409",
+      "path": "/v1/bizPhoneCase/findById/287322944013144066",
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
@@ -1147,16 +1202,20 @@
         "missingDataFields": []
       },
       "responseDataPreview": {
-        "caseImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772765346183_测试图片.jpg",
+        "caseImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772765305023_测试图片.jpg",
         "caseIntro": "11",
-        "caseLink3d": "",
-        "caseName": "2222",
-        "casePrice": 110,
-        "gmtCreate": "2026-03-06 10:49:24",
-        "gmtModified": "2026-03-27 09:45:58",
-        "imgLinks": null,
+        "caseLink3d": "https://keaiji.oss-cn-beijing.aliyuncs.com/files/1774519822812_model.glb",
+        "caseName": "111",
+        "casePrice": 10,
+        "gmtCreate": "2026-03-06 10:48:36",
+        "gmtModified": "2026-04-29 23:42:30",
+        "imgLinks": [
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774602676822_202603171051405302730933B91DC9705A-1470-0~tplv-vuqhorh59i-image-v1.png",
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774602684169_hou.jpg",
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774602691919_downloaded-image.jpg"
+        ],
         "isShow": "1",
-        "pkId": "287323145385873409",
+        "pkId": "287322944013144066",
         "ringPrice": null
       }
     },
@@ -1579,8 +1638,8 @@
       "pathTemplate": "/v1/appUserCutoutImg/save",
       "path": "/v1/appUserCutoutImg/save",
       "httpStatus": 200,
-      "code": "6003",
-      "msg": "每日抠图次数已达上限",
+      "code": "6001",
+      "msg": "抠图接口调用失败",
       "status": false,
       "isBusinessSuccess": false,
       "expectSuccess": false,
@@ -1588,6 +1647,7 @@
         "expectedFields": [
           "cutoutImg",
           "gmtCreate",
+          "gmtModified",
           "pkId",
           "userId",
           "userImg",
@@ -1649,8 +1709,8 @@
       "pathTemplate": "/v1/appUserCutoutImg/saveByFile",
       "path": "/v1/appUserCutoutImg/saveByFile",
       "httpStatus": 200,
-      "code": "6003",
-      "msg": "每日抠图次数已达上限",
+      "code": "6001",
+      "msg": "抠图接口调用失败",
       "status": false,
       "isBusinessSuccess": false,
       "expectSuccess": false,
@@ -1684,6 +1744,7 @@
       "requestCheck": {
         "expectedFields": [
           "gmtCreate",
+          "gmtModified",
           "orderId",
           "pkId",
           "refundReason",
@@ -1744,8 +1805,100 @@
       },
       "responseCheck": {
         "expectedDataFields": [],
-        "actualDataFields": [],
-        "undocumentedDataFields": [],
+        "actualDataFields": [
+          "address",
+          "brandId",
+          "brandName",
+          "cancelTime",
+          "closeTime",
+          "couponId",
+          "couponPrice",
+          "couponType",
+          "courier",
+          "deliveryTime",
+          "designPrice",
+          "finishTime",
+          "gmtCreate",
+          "gmtModified",
+          "isDelete",
+          "isReview",
+          "isRing",
+          "modelId",
+          "modelName",
+          "orderNo",
+          "orderPrice",
+          "orderSource",
+          "orderStatus",
+          "payCurrency",
+          "payPrice",
+          "payStatus",
+          "payTime",
+          "phoneCaseId",
+          "phoneCaseName",
+          "phoneCasePrice",
+          "pkId",
+          "printEffectId",
+          "printEffectName",
+          "printEffectPrice",
+          "printImg1",
+          "printImg2",
+          "recipient",
+          "recipientPhone",
+          "refundTime",
+          "showImg",
+          "trackingNumber",
+          "userEmail",
+          "userId",
+          "userImg",
+          "userName"
+        ],
+        "undocumentedDataFields": [
+          "address",
+          "brandId",
+          "brandName",
+          "cancelTime",
+          "closeTime",
+          "couponId",
+          "couponPrice",
+          "couponType",
+          "courier",
+          "deliveryTime",
+          "designPrice",
+          "finishTime",
+          "gmtCreate",
+          "gmtModified",
+          "isDelete",
+          "isReview",
+          "isRing",
+          "modelId",
+          "modelName",
+          "orderNo",
+          "orderPrice",
+          "orderSource",
+          "orderStatus",
+          "payCurrency",
+          "payPrice",
+          "payStatus",
+          "payTime",
+          "phoneCaseId",
+          "phoneCaseName",
+          "phoneCasePrice",
+          "pkId",
+          "printEffectId",
+          "printEffectName",
+          "printEffectPrice",
+          "printImg1",
+          "printImg2",
+          "recipient",
+          "recipientPhone",
+          "refundTime",
+          "showImg",
+          "trackingNumber",
+          "userEmail",
+          "userId",
+          "userImg",
+          "userName"
+        ],
         "missingDataFields": []
       },
       "requestBody": {
@@ -1753,7 +1906,53 @@
         "pageSize": 20,
         "userId": "2"
       },
-      "responseDataPreview": null
+      "responseDataPreview": {
+        "address": "北京市 北京市 朝阳区app联调1777469188045朝阳路88号",
+        "brandId": "287048513764241410",
+        "brandName": "测试品牌11",
+        "cancelTime": null,
+        "closeTime": "2026-04-30 00:20:00",
+        "couponId": null,
+        "couponPrice": null,
+        "couponType": null,
+        "courier": null,
+        "deliveryTime": null,
+        "designPrice": 199.99,
+        "finishTime": "2026-04-30 00:20:00",
+        "gmtCreate": "2026-04-30 00:03:24",
+        "gmtModified": "2026-04-30 00:03:24",
+        "isDelete": "0",
+        "isReview": "0",
+        "isRing": null,
+        "modelId": "294911310921551873",
+        "modelName": "111",
+        "orderNo": "20260430475100002",
+        "orderPrice": 76,
+        "orderSource": "1",
+        "orderStatus": "7",
+        "payCurrency": null,
+        "payPrice": 199.99,
+        "payStatus": "0",
+        "payTime": null,
+        "phoneCaseId": "287322944013144066",
+        "phoneCaseName": "111",
+        "phoneCasePrice": 10,
+        "pkId": "307091907460751361",
+        "printEffectId": "287051206910062594",
+        "printEffectName": "测试效果11",
+        "printEffectPrice": 66,
+        "printImg1": "file:///data/user/0/host.exp.exponent/cache/ExperienceData/%2540caohuiboss%252Fkeaiji/ReactNative-snapshot-image7728594771982799122.png",
+        "printImg2": "file:///data/user/0/host.exp.exponent/cache/ExperienceData/%2540caohuiboss%252Fkeaiji/ReactNative-snapshot-image7728594771982799122.png",
+        "recipient": "联调测试",
+        "recipientPhone": "13100000001",
+        "refundTime": null,
+        "showImg": "file:///data/user/0/host.exp.exponent/cache/ExperienceData/%2540caohuiboss%252Fkeaiji/ReactNative-snapshot-image7728594771982799122.png",
+        "trackingNumber": null,
+        "userEmail": null,
+        "userId": "2",
+        "userImg": "https://chinapass.oss-cn-beijing.aliyuncs.com/country/1760523902752_测试图片.jpg",
+        "userName": "测试2_联调1777470892990"
+      }
     },
     {
       "name": "订单评价分页",
@@ -1846,8 +2045,10 @@
           "designPrice",
           "finishTime",
           "gmtCreate",
+          "gmtModified",
           "isDelete",
           "isReview",
+          "isRing",
           "modelId",
           "modelName",
           "orderNo",
@@ -1880,6 +2081,7 @@
         "requiredFields": [
           "brandId",
           "brandName",
+          "isRing",
           "modelId",
           "modelName",
           "orderSource",
@@ -1898,6 +2100,7 @@
         ],
         "missingRequiredFields": [
           "brandName",
+          "isRing",
           "modelName",
           "orderSource",
           "printImg1",
@@ -1913,13 +2116,13 @@
       },
       "requestBody": {
         "userId": "2",
-        "phoneCaseId": "287323145385873409",
-        "printEffectId": "287051260370661378",
+        "phoneCaseId": "287322944013144066",
+        "printEffectId": "287051206910062594",
         "brandId": "287048513764241410",
         "modelId": "1",
         "orderStatus": "1"
       },
-      "responseDataPreview": "参数错误:printImg1_不能为null;brandName_不能为null;orderSource_不能为null;showImg_不能为null;modelName_不能为null;"
+      "responseDataPreview": "参数错误:modelName_不能为null;isRing_不能为null;orderSource_不能为null;showImg_不能为null;printImg1_不能为null;brandName_不能为null;"
     },
     {
       "name": "订单详情(样例ID)",
@@ -1959,6 +2162,7 @@
           "gmtModified",
           "isDelete",
           "isReview",
+          "isRing",
           "modelId",
           "modelName",
           "orderNo",
@@ -2005,6 +2209,7 @@
           "gmtModified",
           "isDelete",
           "isReview",
+          "isRing",
           "modelId",
           "modelName",
           "orderNo",
@@ -2053,6 +2258,7 @@
         "gmtModified": "2026-04-29 17:53:37",
         "isDelete": "1",
         "isReview": null,
+        "isRing": null,
         "modelId": "0",
         "modelName": "",
         "orderNo": "11111",
@@ -2174,7 +2380,7 @@
       },
       "requestBody": {
         "id": "1",
-        "tradeNo": "debug-联调1777470892990",
+        "tradeNo": "debug-联调1777949658484",
         "payAmount": 0.01,
         "payStatus": "SUCCESS"
       },
@@ -2196,6 +2402,7 @@
         "expectedFields": [
           "content",
           "gmtCreate",
+          "gmtModified",
           "isAnonymous",
           "orderId",
           "pkId",
@@ -2205,9 +2412,19 @@
           "userImg",
           "userName"
         ],
-        "requiredFields": [],
+        "requiredFields": [
+          "content",
+          "isAnonymous",
+          "orderId",
+          "rating"
+        ],
         "actualFields": [],
-        "missingRequiredFields": [],
+        "missingRequiredFields": [
+          "content",
+          "isAnonymous",
+          "orderId",
+          "rating"
+        ],
         "extraFields": []
       },
       "responseCheck": {
@@ -2217,7 +2434,7 @@
         "missingDataFields": []
       },
       "requestBody": {},
-      "responseDataPreview": "参数错误:orderId_不能为null;content_不能为null;isAnonymous_不能为null;rating_不能为null;tag_不能为null;"
+      "responseDataPreview": "参数错误:content_不能为null;orderId_不能为null;rating_不能为null;isAnonymous_不能为null;"
     },
     {
       "name": "优惠券分页",
@@ -2689,6 +2906,7 @@
       "requestCheck": {
         "expectedFields": [
           "gmtCreate",
+          "gmtModified",
           "isShow",
           "pkId",
           "tagName"
@@ -2711,7 +2929,7 @@
         "missingDataFields": []
       },
       "requestBody": {
-        "tagName": "联调标签-联调1777470892990",
+        "tagName": "联调标签-联调1777949658484",
         "isShow": "1",
         "sort": 1
       }
@@ -2789,6 +3007,7 @@
           "contact",
           "feedback",
           "gmtCreate",
+          "gmtModified",
           "pkId",
           "userEmail",
           "userId",
@@ -2814,7 +3033,7 @@
         "missingDataFields": []
       },
       "requestBody": {
-        "feedback": "联调反馈-联调1777470892990"
+        "feedback": "联调反馈-联调1777949658484"
       },
       "responseDataPreview": null
     },
@@ -3003,7 +3222,7 @@
       },
       "requestBody": {
         "objectName": [
-          "debug/联调1777470892990.png"
+          "debug/联调1777949658484.png"
         ],
         "contentType": [
           "image/png"
@@ -3011,10 +3230,10 @@
       },
       "responseDataPreview": {
         "uploadUrl": [
-          "https://keaiji.oss-cn-beijing.aliyuncs.com/debug/%E8%81%94%E8%B0%831777470892990.png?Expires=1777471497&OSSAccessKeyId=LTAI5t6zx9FbHM3HuKEt7Gue&Signature=VHJDAmO3JwN%2B63oaOc8oQd8btkE%3D"
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/debug/%E8%81%94%E8%B0%831777949658484.png?Expires=1777950262&OSSAccessKeyId=LTAI5t6zx9FbHM3HuKEt7Gue&Signature=dhD2QEayMbdhAxSuKSO%2FERLjxjM%3D"
         ],
         "showUrl": [
-          "https://keaiji.oss-cn-beijing.aliyuncs.com/debug/联调1777470892990.png"
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/debug/联调1777949658484.png"
         ]
       }
     },
@@ -3057,6 +3276,7 @@
           "gmtCreate",
           "gmtModified",
           "imgLinks",
+          "imgNum",
           "isShow",
           "pkId"
         ],
@@ -3069,6 +3289,7 @@
           "gmtCreate",
           "gmtModified",
           "imgLinks",
+          "imgNum",
           "isShow",
           "pkId"
         ],
@@ -3080,16 +3301,21 @@
         "isShow": 1
       },
       "responseDataPreview": {
-        "effectImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772700539302_测试图片.jpg",
-        "effectIntro": "2222",
-        "effectLink3d": "",
-        "effectName": "测试效果2",
-        "effectPrice": 0,
-        "gmtCreate": "2026-03-05 16:49:01",
-        "gmtModified": "2026-03-27 09:46:20",
-        "imgLinks": null,
+        "effectImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774577853517_202603171051405302730933B91DC9705A-1470-0~tplv-vuqhorh59i-image-v1.png",
+        "effectIntro": "111",
+        "effectLink3d": "https://keaiji.oss-cn-beijing.aliyuncs.com/files/1774520094796_model.glb",
+        "effectName": "测试效果11",
+        "effectPrice": 66,
+        "gmtCreate": "2026-03-05 16:48:48",
+        "gmtModified": "2026-04-29 23:42:34",
+        "imgLinks": [
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774577984540_202603171051405302730933B91DC9705A-1470-0~tplv-vuqhorh59i-image-v1.png",
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774577990415_downloaded-image.jpg",
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774577997278_hou.jpg"
+        ],
+        "imgNum": "1",
         "isShow": "1",
-        "pkId": "287051260370661378"
+        "pkId": "287051206910062594"
       }
     },
     {
@@ -3121,22 +3347,6 @@
     }
   ],
   "issues": [
-    {
-      "type": "blocking",
-      "case": "发送短信验证码",
-      "detail": "发送验证码失败：code=3019, msg=短信发送失败"
-    },
-    {
-      "type": "backend",
-      "case": "发送短信验证码",
-      "endpoint": "POST /send/sms",
-      "detail": {
-        "code": "3019",
-        "msg": "短信发送失败",
-        "missingRequiredFields": [],
-        "undocumentedDataFields": []
-      }
-    },
     {
       "type": "schema",
       "case": "短信登录",
@@ -3290,6 +3500,28 @@
     },
     {
       "type": "schema",
+      "case": "型号列表(按品牌)",
+      "endpoint": "POST /v1/bizModel/findAllBySearch",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "brandId",
+          "brandName",
+          "gmtCreate",
+          "gmtModified",
+          "isRing",
+          "isShow",
+          "modelImg",
+          "modelName",
+          "pkId",
+          "sortNum"
+        ]
+      }
+    },
+    {
+      "type": "schema",
       "case": "工艺列表",
       "endpoint": "POST /v1/bizPrintEffect/findAllBySearch",
       "detail": {
@@ -3305,6 +3537,7 @@
           "gmtCreate",
           "gmtModified",
           "imgLinks",
+          "imgNum",
           "isShow",
           "pkId"
         ]
@@ -3327,6 +3560,7 @@
           "gmtCreate",
           "gmtModified",
           "imgLinks",
+          "imgNum",
           "isShow",
           "pkId"
         ]
@@ -3491,6 +3725,63 @@
       }
     },
     {
+      "type": "schema",
+      "case": "订单列表分页",
+      "endpoint": "POST /v1/ordOrder/findPageBySearch",
+      "detail": {
+        "code": "10000",
+        "msg": "操作成功",
+        "missingRequiredFields": [],
+        "undocumentedDataFields": [
+          "address",
+          "brandId",
+          "brandName",
+          "cancelTime",
+          "closeTime",
+          "couponId",
+          "couponPrice",
+          "couponType",
+          "courier",
+          "deliveryTime",
+          "designPrice",
+          "finishTime",
+          "gmtCreate",
+          "gmtModified",
+          "isDelete",
+          "isReview",
+          "isRing",
+          "modelId",
+          "modelName",
+          "orderNo",
+          "orderPrice",
+          "orderSource",
+          "orderStatus",
+          "payCurrency",
+          "payPrice",
+          "payStatus",
+          "payTime",
+          "phoneCaseId",
+          "phoneCaseName",
+          "phoneCasePrice",
+          "pkId",
+          "printEffectId",
+          "printEffectName",
+          "printEffectPrice",
+          "printImg1",
+          "printImg2",
+          "recipient",
+          "recipientPhone",
+          "refundTime",
+          "showImg",
+          "trackingNumber",
+          "userEmail",
+          "userId",
+          "userImg",
+          "userName"
+        ]
+      }
+    },
+    {
       "type": "backend",
       "case": "订单评价详情(样例ID)",
       "endpoint": "GET /v1/ordOrderReview/findById/{pkId}",
@@ -3508,6 +3799,7 @@
         "msg": "参数错误",
         "missingRequiredFields": [
           "brandName",
+          "isRing",
           "modelName",
           "orderSource",
           "printImg1",
@@ -3541,6 +3833,7 @@
           "gmtModified",
           "isDelete",
           "isReview",
+          "isRing",
           "modelId",
           "modelName",
           "orderNo",
@@ -3570,6 +3863,22 @@
           "userImg",
           "userName"
         ]
+      }
+    },
+    {
+      "type": "contract",
+      "case": "订单评价保存(最小请求)",
+      "endpoint": "POST /v1/ordOrderReview/save",
+      "detail": {
+        "code": "1501",
+        "msg": "参数错误",
+        "missingRequiredFields": [
+          "content",
+          "isAnonymous",
+          "orderId",
+          "rating"
+        ],
+        "undocumentedDataFields": []
       }
     },
     {
@@ -3706,6 +4015,7 @@
           "gmtCreate",
           "gmtModified",
           "imgLinks",
+          "imgNum",
           "isShow",
           "pkId"
         ]
@@ -3715,7 +4025,7 @@
   "notes": [
     {
       "case": "绑定手机号",
-      "detail": "当前账号绑定手机号返回失败：code=3015, msg=短信验证码已失效"
+      "detail": "当前账号绑定手机号返回失败：code=3016, msg=短信验证码错误"
     },
     {
       "case": "优惠券分页",
@@ -3730,5 +4040,5 @@
       "detail": "按当前联调范围，微信相关接口仅做字段对齐，不纳入压测失败统计。"
     }
   ],
-  "finishedAt": "2026-04-29T13:54:57.651Z"
+  "finishedAt": "2026-05-05T02:54:24.122Z"
 }

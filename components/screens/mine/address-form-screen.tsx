@@ -11,7 +11,6 @@ import {
   MinePageShell,
   MinePrimaryButton,
 } from '@/components/mine';
-import { AppToast } from '@/components/ui/app-toast';
 import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
 import { normalizePhoneNumber, type AccountAddressInput, useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -116,7 +115,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
   const router = useRouter();
   const params = useLocalSearchParams<{ addressId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { showToast } = useTransientToast();
   const { profile, loading, addAddress, updateAddress, deleteAddress } = useAccountProfile();
   const [form, setForm] = useState<AccountAddressInput>(EMPTY_ADDRESS_FORM);
   const [clipboardExpanded, setClipboardExpanded] = useState(mode === 'edit');
@@ -500,8 +499,6 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
         loading={loading}
         loadingLabel="删除中..."
       />
-
-      <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );
 }

@@ -12,6 +12,7 @@ import {
   setActiveDiyDraftId,
   updateDraftProductSelection,
 } from '@/features/diy-editor/repository';
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 const DEFAULT_MODEL_ICON = require('@/assets/images/phone-icon.png');
@@ -38,6 +39,7 @@ export function SelectDeviceModelScreen() {
   }>();
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
+  const bottomSafeSpacing = useBottomSafeSpacing();
   const [brands, setBrands] = useState<CatalogBrand[]>([]);
   const [models, setModels] = useState<CatalogModel[]>([]);
   const [loadingBrands, setLoadingBrands] = useState(true);
@@ -262,7 +264,7 @@ export function SelectDeviceModelScreen() {
             bounces={false}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{
-              paddingBottom: insets.bottom,
+              paddingBottom: bottomSafeSpacing,
             }}>
             {loadingBrands || loadingModels ? (
               <View

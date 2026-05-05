@@ -4,6 +4,7 @@ import { Image, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 /**
@@ -347,9 +348,10 @@ export function SelectionOptionPage({
 }: SelectionOptionPageProps) {
   const { height, scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
+  const detectedBottomInset = useBottomSafeSpacing();
   const selectedOption = getSelectedOption(options, selectedKey);
   const previewImages = getOptionPreviewImages(selectedOption);
-  const bottomInset = hasTabBar ? 0 : Math.min(insets.bottom, scaleSize(4));
+  const bottomInset = hasTabBar ? 0 : detectedBottomInset;
   const bottomBarHeight = scaleSize(168) + bottomInset;
   const previewSectionTopPadding = deviceLabel ? scaleSize(18) : scaleSize(12);
   const topHeaderHeight =

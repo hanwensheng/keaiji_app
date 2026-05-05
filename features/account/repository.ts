@@ -1,6 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { ApiError, assertApiResult, clearAuthTokens, getAccessToken, setAuthTokens, unwrapApiResult } from '@/api';
+import {
+  ApiError,
+  assertApiResult,
+  clearAuthTokens,
+  debugLog,
+  getAccessToken,
+  setAuthTokens,
+  unwrapApiResult,
+} from '@/api';
 import { authApi, userAddressApi, userApi } from '@/api/modules';
 import type { AppUserAddressBean, AppUserAddressBeanVO, AppUserMinBean, LoginVO } from '@/api/modules/openapi-types';
 
@@ -67,16 +75,7 @@ const DEFAULT_PROFILE: AccountProfile = {
 };
 
 function debugSms(label: string, payload?: unknown) {
-  if (payload === undefined) {
-    console.log(`[sms] ${label}`);
-    return;
-  }
-
-  try {
-    console.log(`[sms] ${label}`, JSON.stringify(payload, null, 2));
-  } catch {
-    console.log(`[sms] ${label}`, payload);
-  }
+  debugLog('sms', label, payload);
 }
 
 function readString(source: Record<string, unknown>, keys: string[]) {
@@ -841,17 +840,11 @@ export async function setWechatBinding(
   }
 ) {
   if (!bound) {
-    return updateAccountProfile((current) => ({
-      ...current,
-      wechatBound: false,
-    }));
+    throw new Error('暂不支持解除微信绑定，请联系客服处理。');
   }
 
   if (!getAccessToken()) {
-    return updateAccountProfile((current) => ({
-      ...current,
-      wechatBound: true,
-    }));
+    throw new Error('请先登录后再绑定微信。');
   }
 
   const code = authPayload?.code?.trim();
@@ -876,10 +869,7 @@ export async function setWechatBinding(
     });
   } catch (error) {
     if (shouldFallbackToLocal(error)) {
-      return updateAccountProfile((current) => ({
-        ...current,
-        wechatBound: true,
-      }));
+      throw new Error('网络异常，微信绑定未完成，请稍后重试。');
     }
 
     throw error;

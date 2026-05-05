@@ -1,4 +1,6 @@
 node_modules
+.expo
+tmp
 .gradle
 .kotlin
 tmp-android-logcat.txt
@@ -7,3 +9,4 @@ android/.gradle
 android/build
 android/hs_err_pid*
 android/replay_pid*
+expo-env.d.ts

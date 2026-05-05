@@ -126,6 +126,26 @@ function pickFirst(data) {
   return list[0] || null;
 }
 
+function redactValue(key, value) {
+  if (value && typeof value === 'object') {
+    return redactPayload(value);
+  }
+
+  return /token|password|smsCode|phone|code|paySign|prepayId/i.test(key) ? '<redacted>' : value;
+}
+
+function redactPayload(value) {
+  if (Array.isArray(value)) {
+    return value.map((item) => redactPayload(item));
+  }
+
+  if (!value || typeof value !== 'object') {
+    return value ?? null;
+  }
+
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, redactValue(key, item)]));
+}
+
 function getId(item) {
   if (!item || typeof item !== 'object') {
     return '';
@@ -215,6 +235,7 @@ function summarizeCase(input, result) {
     businessSuccess,
     expectBusinessSuccess: expectedBusinessSuccess,
     ok,
+    requestBody: redactPayload(input.body),
     requestCheck,
     responseDataPreview: pickFirst(result.payload?.data),
   };
@@ -490,7 +511,7 @@ async function main() {
     body: {
       pageNum: 1,
       pageSize: 300,
-      brandId: Number(context.firstBrandId) || undefined,
+      brandId: context.firstBrandId || undefined,
     },
   });
   context.firstModelId = getId(pickFirst(model.payload?.data));
@@ -571,7 +592,7 @@ async function main() {
     body: {
       pageNum: 1,
       pageSize: 20,
-      pictureTypeId: Number(context.firstPictureTypeId) || undefined,
+      pictureTypeId: context.firstPictureTypeId || undefined,
     },
   });
 
@@ -599,7 +620,7 @@ async function main() {
     body: {
       pageNum: 1,
       pageSize: 20,
-      stickerTypeId: Number(context.firstStickerTypeId) || undefined,
+      stickerTypeId: context.firstStickerTypeId || undefined,
     },
   });
 

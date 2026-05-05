@@ -6,7 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { unwrapApiResult } from '@/api';
 import { userPhoneModelApi } from '@/api/modules';
-import { AppToast } from '@/components/ui/app-toast';
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useRequireLogin } from '@/hooks/use-require-login';
 import { useTransientToast } from '@/hooks/use-transient-toast';
@@ -73,8 +73,9 @@ export function MissingDeviceModelScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
+  const bottomSafeSpacing = useBottomSafeSpacing({ minimum: scaleSize(24) });
   const requireLogin = useRequireLogin();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { showToast } = useTransientToast();
   const [brand, setBrand] = useState('');
   const [model, setModel] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -171,7 +172,7 @@ export function MissingDeviceModelScreen() {
             flex: 1,
             paddingHorizontal: scaleSize(20),
             paddingTop: scaleSize(28),
-            paddingBottom: Math.max(insets.bottom, scaleSize(24)),
+            paddingBottom: bottomSafeSpacing,
           }}>
           <InputCard
             label="您的手机品牌："
@@ -231,7 +232,6 @@ export function MissingDeviceModelScreen() {
           </Pressable>
         </View>
       </View>
-      <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );
 }

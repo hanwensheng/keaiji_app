@@ -1,7 +1,6 @@
 import { type ReactNode, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Image, Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import {
@@ -17,7 +16,6 @@ import {
   MinePageShell,
   MinePrimaryButton,
 } from '@/components/mine';
-import { AppToast } from '@/components/ui/app-toast';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { useAccountProfile } from '@/features/account';
 import { useOrders, type OrderTabKey } from '@/features/order';
@@ -174,9 +172,8 @@ function ContactServiceSheet({
   onAfterClose: () => void;
   onSelectAction: (action: ContactServiceAction) => void;
 }) {
-  const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
-  const bottomPadding = Math.max(insets.bottom, scaleSize(14));
+  const bottomPadding = scaleSize(16);
 
   return (
     <BottomSheetModal
@@ -264,7 +261,7 @@ export function MineScreen() {
   const { scaleSize } = useDesignScale();
   const { profile, loading } = useAccountProfile();
   const { orders } = useOrders();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { showToast } = useTransientToast();
   const loggedOutProfile = profile && !profile.isLoggedIn ? profile : null;
   const loggedInProfile = profile?.isLoggedIn ? profile : null;
   const showInitialPlaceholder = !profile && loading;
@@ -566,7 +563,6 @@ export function MineScreen() {
         onAfterClose={handleContactSheetAfterClose}
         onSelectAction={handleSelectContactAction}
       />
-      <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );
 }

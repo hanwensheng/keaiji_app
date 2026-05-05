@@ -1,0 +1,263 @@
+{
+  "startedAt": "2026-05-05T02:54:24.179Z",
+  "finishedAt": "2026-05-05T02:54:24.733Z",
+  "baseUrl": "http://8.141.81.252:8098",
+  "mode": "readonly-pressure",
+  "account": {
+    "phone": "13100000001"
+  },
+  "options": {
+    "rounds": 1,
+    "concurrency": 3,
+    "timeoutMs": 15000
+  },
+  "login": {
+    "httpStatus": 200,
+    "code": "10000",
+    "msg": "操作成功",
+    "ms": 144.7
+  },
+  "firstBrandId": "287048513764241410",
+  "endpoints": [
+    {
+      "name": "health",
+      "method": "GET",
+      "path": "/health",
+      "total": 1,
+      "success": 1,
+      "successRate": 1,
+      "minMs": 50.4,
+      "avgMs": 50.4,
+      "p50Ms": 50.4,
+      "p95Ms": 50.4,
+      "maxMs": 50.4,
+      "codes": {
+        "RAW": 1
+      },
+      "lastMessage": "",
+      "lastCount": 0
+    },
+    {
+      "name": "获取用户信息",
+      "method": "GET",
+      "path": "/getUserInfo",
+      "total": 1,
+      "success": 1,
+      "successRate": 1,
+      "minMs": 113.5,
+      "avgMs": 113.5,
+      "p50Ms": 113.5,
+      "p95Ms": 113.5,
+      "maxMs": 113.5,
+      "codes": {
+        "10000": 1
+      },
+      "lastMessage": "操作成功",
+      "lastCount": 0
+    },
+    {
+      "name": "查询品牌",
+      "method": "POST",
+      "path": "/v1/bizBrand/findAllBySearch",
+      "total": 1,
+      "success": 1,
+      "successRate": 1,
+      "minMs": 99.8,
+      "avgMs": 99.8,
+      "p50Ms": 99.8,
+      "p95Ms": 99.8,
+      "maxMs": 99.8,
+      "codes": {
+        "10000": 1
+      },
+      "lastMessage": "操作成功",
+      "lastCount": 2
+    },
+    {
+      "name": "按品牌查询型号",
+      "method": "POST",
+      "path": "/v1/bizModel/findAllBySearch",
+      "total": 1,
+      "success": 1,
+      "successRate": 1,
+      "minMs": 58.7,
+      "avgMs": 58.7,
+      "p50Ms": 58.7,
+      "p95Ms": 58.7,
+      "maxMs": 58.7,
+      "codes": {
+        "10000": 1
+      },
+      "lastMessage": "操作成功",
+      "lastCount": 1
+    },
+    {
+      "name": "查询手机壳材质",
+      "method": "POST",
+      "path": "/v1/bizPhoneCase/findAllBySearch",
+      "total": 1,
+      "success": 1,
+      "successRate": 1,
+      "minMs": 58.9,
+      "avgMs": 58.9,
+      "p50Ms": 58.9,
+      "p95Ms": 58.9,
+      "maxMs": 58.9,
+      "codes": {
+        "10000": 1
+      },
+      "lastMessage": "操作成功",
+      "lastCount": 3
+    },
+    {
+      "name": "查询设计工艺",
+      "method": "POST",
+      "path": "/v1/bizPrintEffect/findAllBySearch",
+      "total": 1,
+      "success": 1,
+      "successRate": 1,
+      "minMs": 54.1,
+      "avgMs": 54.1,
+      "p50Ms": 54.1,
+      "p95Ms": 54.1,
+      "maxMs": 54.1,
+      "codes": {
+        "10000": 1
+      },
+      "lastMessage": "操作成功",
+      "lastCount": 4
+    },
+    {
+      "name": "查询图片分类",
+      "method": "POST",
+      "path": "/v1/bizPictureType/findAllBySearch",
+      "total": 1,
+      "success": 1,
+      "successRate": 1,
+      "minMs": 57.6,
+      "avgMs": 57.6,
+      "p50Ms": 57.6,
+      "p95Ms": 57.6,
+      "maxMs": 57.6,
+      "codes": {
+        "10000": 1
+      },
+      "lastMessage": "操作成功",
+      "lastCount": 4
+    },
+    {
+      "name": "查询贴纸分类",
+      "method": "POST",
+      "path": "/v1/bizStickerType/findAllBySearch",
+      "total": 1,
+      "success": 1,
+      "successRate": 1,
+      "minMs": 59.9,
+      "avgMs": 59.9,
+      "p50Ms": 59.9,
+      "p95Ms": 59.9,
+      "maxMs": 59.9,
+      "codes": {
+        "10000": 1
+      },
+      "lastMessage": "操作成功",
+      "lastCount": 5
+    },
+    {
+      "name": "分页查询订单",
+      "method": "POST",
+      "path": "/v1/ordOrder/findPageBySearch",
+      "total": 1,
+      "success": 1,
+      "successRate": 1,
+      "minMs": 68,
+      "avgMs": 68,
+      "p50Ms": 68,
+      "p95Ms": 68,
+      "maxMs": 68,
+      "codes": {
+        "10000": 1
+      },
+      "lastMessage": "操作成功",
+      "lastCount": 3
+    },
+    {
+      "name": "查询收货地址",
+      "method": "POST",
+      "path": "/v1/appUserAddress/findAllBySearch",
+      "total": 1,
+      "success": 1,
+      "successRate": 1,
+      "minMs": 62,
+      "avgMs": 62,
+      "p50Ms": 62,
+      "p95Ms": 62,
+      "maxMs": 62,
+      "codes": {
+        "10000": 1
+      },
+      "lastMessage": "操作成功",
+      "lastCount": 5
+    },
+    {
+      "name": "分页查询我的设计",
+      "method": "POST",
+      "path": "/v1/appUserDesign/findPageBySearch",
+      "total": 1,
+      "success": 1,
+      "successRate": 1,
+      "minMs": 58.8,
+      "avgMs": 58.8,
+      "p50Ms": 58.8,
+      "p95Ms": 58.8,
+      "maxMs": 58.8,
+      "codes": {
+        "10000": 1
+      },
+      "lastMessage": "操作成功",
+      "lastCount": 0
+    },
+    {
+      "name": "查询热门标签",
+      "method": "POST",
+      "path": "/v1/bizPopularDesignTag/findAllBySearch",
+      "total": 1,
+      "success": 1,
+      "successRate": 1,
+      "minMs": 62.1,
+      "avgMs": 62.1,
+      "p50Ms": 62.1,
+      "p95Ms": 62.1,
+      "maxMs": 62.1,
+      "codes": {
+        "10000": 1
+      },
+      "lastMessage": "操作成功",
+      "lastCount": 1
+    },
+    {
+      "name": "查询基础设置",
+      "method": "GET",
+      "path": "/v1/setGeneralSetting/find",
+      "total": 1,
+      "success": 1,
+      "successRate": 1,
+      "minMs": 60.2,
+      "avgMs": 60.2,
+      "p50Ms": 60.2,
+      "p95Ms": 60.2,
+      "maxMs": 60.2,
+      "codes": {
+        "10000": 1
+      },
+      "lastMessage": "操作成功",
+      "lastCount": 0
+    }
+  ],
+  "totals": {
+    "requests": 13,
+    "success": 13,
+    "failed": 0,
+    "successRate": 1
+  }
+}

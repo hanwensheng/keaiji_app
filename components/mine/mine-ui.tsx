@@ -2,6 +2,7 @@ import type { PropsWithChildren, ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import { MineBackIcon, MineChevronIcon } from './mine-icons';
@@ -45,6 +46,7 @@ export function MinePageShell({
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
   const sideSlotWidth = scaleSize(rightSlotWidth);
+  const footerBottomPadding = useBottomSafeSpacing({ minimum: scaleSize(16) });
 
   const body = scrollable ? (
     <ScrollView
@@ -142,7 +144,7 @@ export function MinePageShell({
           style={{
             paddingHorizontal: scaleSize(bodyPaddingHorizontal),
             paddingTop: scaleSize(12),
-            paddingBottom: Math.max(insets.bottom, scaleSize(16)),
+            paddingBottom: footerBottomPadding,
             backgroundColor,
           }}>
           {footer}

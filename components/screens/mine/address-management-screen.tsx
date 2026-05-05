@@ -2,7 +2,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { MineCard, MineCheckCircleIcon, MineCircleIcon, MineEditIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
-import { AppToast } from '@/components/ui/app-toast';
 import { maskPhoneNumber, useAccountProfile } from '@/features/account';
 import { updateOrderAddress } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -16,7 +15,7 @@ export function AddressManagementScreen() {
   const params = useLocalSearchParams<{ mode?: string | string[]; orderId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
   const { profile, setDefaultAddress } = useAccountProfile();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { showToast } = useTransientToast();
   const selectionMode = (Array.isArray(params.mode) ? params.mode[0] : params.mode) === 'select';
   const targetOrderId = Array.isArray(params.orderId) ? params.orderId[0] : params.orderId;
 
@@ -172,8 +171,6 @@ export function AddressManagementScreen() {
           </MineCard>
         ) : null}
       </MinePageShell>
-
-      <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );
 }

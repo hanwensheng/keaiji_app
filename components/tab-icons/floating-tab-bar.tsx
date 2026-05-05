@@ -1,7 +1,7 @@
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import { TabBarIcon } from './tab-bar-icon';
@@ -23,9 +23,8 @@ function isSupportedTabName(value: string): value is SupportedTabName {
  */
 export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const { scaleSize } = useDesignScale();
-  const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
-  const bottomInset = Math.max(insets.bottom, scaleSize(10));
+  const bottomInset = useBottomSafeSpacing({ minimum: scaleSize(10) });
   const tabBarWidth = Math.min(scaleSize(345), windowWidth - scaleSize(24));
 
   return (

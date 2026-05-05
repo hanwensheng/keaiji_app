@@ -57,7 +57,7 @@ export function OrderSheetContainer({
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const topSpacing = bodyTopSpacing ?? scaleSize(title ? 18 : 12);
-  const bottomPadding = Math.max(insets.bottom, scaleSize(14));
+  const bottomPadding = scaleSize(16);
   const maxSheetHeight = Math.max(scaleSize(240), height - insets.top - scaleSize(24));
   const bodyMaxHeight = Math.max(scaleSize(180), maxSheetHeight - scaleSize(98) - bottomPadding);
 

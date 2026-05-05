@@ -1,6 +1,7 @@
 import { Modal, Image, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import { DiyBackIcon } from './diy-editor-icons';
@@ -24,9 +25,10 @@ export function DiyEditorPreviewModal({
 }: DiyEditorPreviewModalProps) {
   const { scaleSize, height } = useDesignScale();
   const insets = useSafeAreaInsets();
+  const bottomSafeSpacing = useBottomSafeSpacing({ minimum: scaleSize(24) });
   const previewStageHeight = Math.max(
     scaleSize(320),
-    height - insets.top - insets.bottom - scaleSize(210)
+    height - insets.top - bottomSafeSpacing - scaleSize(210)
   );
 
   return (
@@ -92,7 +94,7 @@ export function DiyEditorPreviewModal({
             flex: 1,
             paddingHorizontal: scaleSize(20),
             paddingTop: scaleSize(18),
-            paddingBottom: scaleSize(24),
+            paddingBottom: bottomSafeSpacing,
             justifyContent: 'space-between',
           }}>
           <View

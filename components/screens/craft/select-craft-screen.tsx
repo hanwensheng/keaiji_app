@@ -16,8 +16,8 @@ import {
   getOptionTitleByKey,
   getSecondaryTitleByKey,
 } from '@/components/select/select-options';
-import { AppToast } from '@/components/ui/app-toast';
 import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
+import { showGlobalToast } from '@/components/ui/toast-service';
 import {
   clearActiveDiyDraftId,
   createDiyDraft,
@@ -29,6 +29,7 @@ import {
   setActiveDiyDraftId,
 } from '@/features/diy-editor/repository';
 import type { DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy-editor/types';
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useRequireLogin } from '@/hooks/use-require-login';
 
@@ -70,6 +71,8 @@ type CraftBottomActionsProps = {
   onSubmit: () => void;
   /** 是否提交中。 */
   submitting?: boolean;
+  /** 底部动态安全距离。 */
+  bottomPadding: number;
   /** 设计稿缩放函数。 */
   scaleSize: (value: number) => number;
 };
@@ -344,6 +347,7 @@ function CraftBottomActions({
   onPreview,
   onSubmit,
   submitting = false,
+  bottomPadding,
   scaleSize,
 }: CraftBottomActionsProps) {
   if (!visible) {
@@ -359,7 +363,7 @@ function CraftBottomActions({
         bottom: 0,
         backgroundColor: '#FFFFFF',
         paddingTop: scaleSize(10),
-        paddingBottom: scaleSize(12),
+        paddingBottom: bottomPadding,
         shadowColor: '#000000',
         shadowOpacity: 0.08,
         shadowRadius: scaleSize(10),
@@ -429,6 +433,7 @@ function CraftBottomActions({
 export function SelectCraftScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
+  const craftActionBottomPadding = useBottomSafeSpacing({ minimum: scaleSize(12) });
   const requireLogin = useRequireLogin();
   const params = useLocalSearchParams<{
     model?: string | string[];
@@ -452,8 +457,6 @@ export function SelectCraftScreen() {
   const [diySummary, setDiySummary] = useState<DiyDraftSummary | null>(null);
   const [draftTabs, setDraftTabs] = useState<DiyDraftIndexItem[]>([]);
   const [myDesignItems, setMyDesignItems] = useState<MyDesignCardItem[]>([]);
-  const [toastMessage, setToastMessage] = useState('');
-  const [toastVisible, setToastVisible] = useState(false);
   const [hasResolvedDraftOnce, setHasResolvedDraftOnce] = useState(false);
   const [previewVisible, setPreviewVisible] = useState(false);
   const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
@@ -615,29 +618,14 @@ export function SelectCraftScreen() {
     return null;
   }, [myDesignPendingAction]);
 
-  useEffect(() => {
-    if (!toastVisible) {
-      return undefined;
-    }
-
-    const timer = setTimeout(() => {
-      setToastVisible(false);
-    }, 1800);
-
-    return () => clearTimeout(timer);
-  }, [toastVisible]);
-
   /**
    * 展示工艺页里的弱提醒提示。
    */
   const showToast = useCallback((message: string) => {
-    setToastMessage(message);
-    setToastVisible(false);
-
-    requestAnimationFrame(() => {
-      setToastVisible(true);
-    });
-  }, []);
+    if (!showHomeOverlay) {
+      showGlobalToast(message);
+    }
+  }, [showHomeOverlay]);
 
   /**
    * 点击顶部 tab 时切换当前激活草稿。
@@ -868,7 +856,7 @@ export function SelectCraftScreen() {
               contentContainerStyle={{
                 paddingTop: scaleSize(SELECT_CRAFT_CONTENT_TOP_PADDING + 5),
                 paddingHorizontal: scaleSize(17),
-                paddingBottom: hasCompletedCraftSteps ? scaleSize(104) : scaleSize(28),
+                paddingBottom: hasCompletedCraftSteps ? scaleSize(92) + craftActionBottomPadding : scaleSize(28),
               }}>
               <View
                 style={{
@@ -945,14 +933,10 @@ export function SelectCraftScreen() {
             onPreview={handlePreviewDesign}
             onSubmit={handleOpenSubmitConfirm}
             submitting={submitting}
+            bottomPadding={craftActionBottomPadding}
             scaleSize={scaleSize}
           />
 
-          <AppToast
-            visible={!showHomeOverlay && toastVisible}
-            message={toastMessage}
-            bottomOffset={scaleSize(110)}
-          />
         </View>
       </SelectionPageShell>
       <HomeEntryOverlay showStartPanel={showHomeOverlay} />

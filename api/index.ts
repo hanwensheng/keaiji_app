@@ -1,6 +1,7 @@
 export * from './auth-storage';
 export * from './auth-session';
 export * from './client';
+export * from './debug-log';
 export * from './env';
 export * from './errors';
 export * from './result';

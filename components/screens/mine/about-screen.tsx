@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Pressable, Text, View } from 'react-native';
 
 import { MinePageShell, MinePrimaryButton, MineSecondaryButton, MINE_LOGO_SOURCE } from '@/components/mine';
-import { AppToast } from '@/components/ui/app-toast';
 import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
 import { clearAllAppCaches, triggerAppReset } from '@/features/app-cache';
 import { checkAppVersion, getCurrentAppVersionDisplay } from '@/features/app-version';
@@ -16,7 +15,7 @@ import { useTransientToast } from '@/hooks/use-transient-toast';
 export function AboutScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { showToast } = useTransientToast();
   const version = getCurrentAppVersionDisplay();
   const [hiddenTapCount, setHiddenTapCount] = useState(0);
   const [cacheDialogVisible, setCacheDialogVisible] = useState(false);
@@ -256,7 +255,6 @@ export function AboutScreen() {
           void handleConfirmVersionUpdate();
         }}
       />
-      <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );
 }

@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { MineCard, MinePageShell } from '@/components/mine';
-import { AppToast } from '@/components/ui/app-toast';
 import { useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
@@ -14,7 +13,7 @@ export function ServiceAllowanceScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const { profile } = useAccountProfile();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { showToast } = useTransientToast();
   const allowance = profile?.inviteProgram.withdrawableAllowance ?? 0;
 
   return (
@@ -77,8 +76,6 @@ export function ServiceAllowanceScreen() {
           </View>
         </MineCard>
       </MinePageShell>
-
-      <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );
 }

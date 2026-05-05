@@ -5,7 +5,6 @@ import { Text, TextInput } from 'react-native';
 import { unwrapApiResult } from '@/api';
 import { userFeedbackApi } from '@/api/modules';
 import { MineCard, MinePageShell, MinePrimaryButton } from '@/components/mine';
-import { AppToast } from '@/components/ui/app-toast';
 import { loadAccountProfile } from '@/features/account';
 import { loadGeneralSetting } from '@/features/general-setting';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -19,7 +18,7 @@ const MAX_FEEDBACK_LENGTH = 500;
 export function HelpFeedbackScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { showToast } = useTransientToast();
   const [content, setContent] = useState('');
   const [contact, setContact] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -174,8 +173,6 @@ export function HelpFeedbackScreen() {
           {serviceWechat ? <Text style={{ color: '#A4A4A4' }}>{`\n客服微信：${serviceWechat}`}</Text> : null}
         </Text>
       </MinePageShell>
-
-      <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );
 }

@@ -77,15 +77,6 @@ function inferCraftModeFromEffectLabel(value: string) {
   return value.includes('双层') ? 'dual' : 'single';
 }
 
-function toApiId(value?: string) {
-  if (!value || !/^\d+$/.test(value)) {
-    return undefined;
-  }
-
-  const numeric = Number(value);
-  return Number.isSafeInteger(numeric) ? numeric : undefined;
-}
-
 function extractArrayPayload<T extends Record<string, unknown>>(data: unknown) {
   if (Array.isArray(data)) {
     return data.filter((item): item is T => Boolean(item) && typeof item === 'object');
@@ -206,15 +197,14 @@ export async function listCatalogBrands() {
 }
 
 export async function listCatalogModelsByBrand(brand: CatalogBrand) {
-  const brandId = toApiId(brand.id);
-  if (brandId === undefined) {
+  if (!brand.id) {
     return [] as CatalogModel[];
   }
 
   const result = await modelApi.findAllBySearch({
     pageNum: 1,
     pageSize: 300,
-    brandId,
+    brandId: brand.id,
   });
   const payload = unwrapApiResult<unknown>(result, {
     allowEmpty: true,

@@ -1,7 +1,6 @@
 import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import type { ImageSourcePropType } from 'react-native';
 import { useEffect, useState } from 'react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { DiyDraftAsset, DiyElement, DiyStickerPreset } from '@/features/diy-editor/types';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -414,9 +413,8 @@ export function DiyCutoutGuideSheet({
   /** 阅读说明后继续抠图。 */
   onAcknowledge: () => void;
 }) {
-  const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
-  const bottomPadding = Math.max(insets.bottom, scaleSize(10));
+  const bottomPadding = scaleSize(16);
 
   return (
     <BottomSheetModal
@@ -511,9 +509,8 @@ export function DiyCutoutResultSheet({
   /** 确认添加到手机壳时触发。 */
   onConfirm: () => void;
 }) {
-  const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
-  const bottomPadding = Math.max(insets.bottom, scaleSize(10));
+  const bottomPadding = scaleSize(16);
 
   return (
     <BottomSheetModal
@@ -826,9 +823,8 @@ export function DiyLayersPanel({
   onSendLayerToBack,
   onDeleteLayer,
 }: LayersPanelProps) {
-  const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
-  const bottomPadding = Math.max(insets.bottom, scaleSize(10));
+  const bottomPadding = scaleSize(16);
 
   return (
     <BottomSheetModal

@@ -1,6 +1,6 @@
 import { Modal, Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 type PrivacyConsentModalProps = {
@@ -23,8 +23,7 @@ export function PrivacyConsentModal({
   onOpenPrivacy,
 }: PrivacyConsentModalProps) {
   const { scaleSize } = useDesignScale();
-  const insets = useSafeAreaInsets();
-  const bottomPadding = Math.max(insets.bottom, scaleSize(14));
+  const bottomPadding = useBottomSafeSpacing({ minimum: scaleSize(14) });
 
   if (!visible) {
     return null;

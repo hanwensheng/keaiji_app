@@ -39,7 +39,7 @@ export type LoginAO = {
 export type LoginVO = {
   accountType?: number;
   applyOpenId?: string;
-  countryId?: number;
+  countryId?: ApiId;
   deactApplyTime?: string;
   email?: string;
   gmtCreate?: string;
@@ -47,7 +47,7 @@ export type LoginVO = {
   googleOpenId?: string;
   passportExpiration?: string;
   pendingDeact?: boolean;
-  pkId?: number;
+  pkId?: ApiId;
   refreshToken?: string;
   status?: number;
   token?: string;
@@ -73,7 +73,7 @@ export type AppVersionVO = {
 };
 
 export type AppUserMinBean = {
-  countryId?: number;
+  countryId?: ApiId;
   passportExpiration?: string;
   userImg?: string;
   userName?: string;
@@ -82,11 +82,13 @@ export type AppUserMinBean = {
 export type AppUserAddressBean = {
   addressType?: string;
   city?: string;
-  country?: number;
+  country?: ApiId;
   detailAddress?: string;
   district?: string;
   isDefault?: string;
+  pkId?: ApiId;
   province?: string;
+  userId?: ApiId;
 };
 
 export type AppUserAddressBeanAO = {
@@ -98,11 +100,13 @@ export type AppUserAddressBeanAO = {
 export type AppUserAddressBeanVO = {
   addressType?: string;
   city?: string;
-  country?: number;
+  country?: ApiId;
   detailAddress?: string;
   district?: string;
   isDefault?: string;
+  pkId?: ApiId;
   province?: string;
+  userId?: ApiId;
 };
 
 export type AppUserCutoutImgBean = {
@@ -115,7 +119,7 @@ export type AppUserCutoutImgBeanAO = {
   pageNum?: number;
   pageSize?: number;
   uploadImg?: string;
-  userId?: number;
+  userId?: ApiId;
   userImg?: string;
   userName?: string;
 };
@@ -129,16 +133,16 @@ export type AppUserPhoneModelBean = {
   gmtCreate?: string;
   gmtModified?: string;
   isNotice?: number;
-  pkId?: number;
+  pkId?: ApiId;
   phoneBrand?: string;
   phoneModel?: string;
-  userId?: number;
+  userId?: ApiId;
   userImg?: string;
   userName?: string;
 };
 
 export type AppUserRefundApplyBean = {
-  orderId?: number;
+  orderId?: ApiId;
   orderNo?: string;
   orderPrice?: number;
   refundReason?: string;
@@ -148,29 +152,29 @@ export type AppUserFeedbackBean = {
   contact?: string;
   feedback?: string;
   gmtCreate?: string;
-  pkId?: number;
+  pkId?: ApiId;
   userEmail?: string;
-  userId?: number;
+  userId?: ApiId;
   userImg?: string;
   userName?: string;
 };
 
 export type AppUserDesignBean = {
-  brandId?: number;
+  brandId?: ApiId;
   brandName?: string;
   gmtCreate?: string;
-  modelId?: number;
+  modelId?: ApiId;
   modelName?: string;
-  phoneCaseId?: number;
+  phoneCaseId?: ApiId;
   phoneCaseName?: string;
-  pkId?: number;
-  printEffectId?: number;
+  pkId?: ApiId;
+  printEffectId?: ApiId;
   printEffectName?: string;
   printImg1?: string;
   printImg2?: string;
   showImg?: string;
   userEmail?: string;
-  userId?: number;
+  userId?: ApiId;
   userImg?: string;
   userName?: string;
 };
@@ -178,25 +182,25 @@ export type AppUserDesignBean = {
 export type AppUserDesignBeanAO = {
   pageNum?: number;
   pageSize?: number;
-  userId?: number;
+  userId?: ApiId;
 };
 
 export type AppUserDesignBeanVO = {
-  brandId?: number;
+  brandId?: ApiId;
   brandName?: string;
   gmtCreate?: string;
-  modelId?: number;
+  modelId?: ApiId;
   modelName?: string;
-  phoneCaseId?: number;
+  phoneCaseId?: ApiId;
   phoneCaseName?: string;
-  pkId?: number;
-  printEffectId?: number;
+  pkId?: ApiId;
+  printEffectId?: ApiId;
   printEffectName?: string;
   printImg1?: string;
   printImg2?: string;
   showImg?: string;
   userEmail?: string;
-  userId?: number;
+  userId?: ApiId;
   userImg?: string;
   userName?: string;
 };
@@ -205,7 +209,7 @@ export type SetGeneralSettingBean = {
   aboutUs?: string;
   askedQuestions?: string;
   gmtCreate?: string;
-  pkId?: number;
+  pkId?: ApiId;
   servicePhone?: string;
   serviceTerms?: string;
   serviceWechat?: string;
@@ -219,24 +223,24 @@ export type BizBrandBeanAO = {
 export type BizBrandBeanVO = {
   brandLogo?: string;
   brandName?: string;
-  pkId?: number;
+  pkId?: ApiId;
   sortNum?: number;
 };
 
 export type BizModelBeanAO = {
-  brandId?: number;
+  brandId?: ApiId;
   pageNum?: number;
   pageSize?: number;
 };
 
 export type BizModelBeanVO = {
-  brandId?: number;
+  brandId?: ApiId;
   brandName?: string;
   isRing?: number;
   isShow?: number;
   modelImg?: string;
   modelName?: string;
-  pkId?: number;
+  pkId?: ApiId;
   sortNum?: number;
 };
 
@@ -269,14 +273,14 @@ export type BizPhoneCaseBeanVO = {
 export type BizPictureBeanAO = {
   pageNum?: number;
   pageSize?: number;
-  pictureTypeId?: number;
+  pictureTypeId?: ApiId;
 };
 
 export type BizPictureBeanVO = {
   pictureImage?: string;
   pictureIntro?: string;
   pictureName?: string;
-  pictureTypeId?: number;
+  pictureTypeId?: ApiId;
   useNum?: number;
 };
 
@@ -320,14 +324,14 @@ export type BizPrintEffectBeanVO = {
 export type BizStickerBeanAO = {
   pageNum?: number;
   pageSize?: number;
-  stickerTypeId?: number;
+  stickerTypeId?: ApiId;
 };
 
 export type BizStickerBeanVO = {
   stickerImage?: string;
   stickerIntro?: string;
   stickerName?: string;
-  stickerTypeId?: number;
+  stickerTypeId?: ApiId;
   useNum?: number;
 };
 
@@ -347,29 +351,29 @@ export type OrdCouponBeanAO = {
   pageNum?: number;
   pageSize?: number;
   useType?: number;
-  userId?: number;
+  userId?: ApiId;
 };
 
 export type OrdCouponBeanVO = {
   couponPrice?: number;
   couponType?: number;
   expirationTime?: string;
-  inviteeId?: number;
+  inviteeId?: ApiId;
   inviteeImg?: string;
   inviteeName?: string;
   useType?: number;
-  userId?: number;
+  userId?: ApiId;
   userImg?: string;
   userName?: string;
 };
 
 export type OrdOrderBean = {
   address?: string;
-  brandId?: number;
+  brandId?: ApiId;
   brandName?: string;
   cancelTime?: string;
   closeTime?: string;
-  couponId?: number;
+  couponId?: ApiId;
   couponPrice?: number;
   couponType?: number;
   courier?: string;
@@ -381,7 +385,7 @@ export type OrdOrderBean = {
   isDelete?: number;
   isRing?: number;
   isReview?: number;
-  modelId?: number;
+  modelId?: ApiId;
   modelName?: string;
   orderNo?: string;
   orderPrice?: number;
@@ -391,11 +395,11 @@ export type OrdOrderBean = {
   payPrice?: number;
   payStatus?: number;
   payTime?: string;
-  pkId?: number;
-  phoneCaseId?: number;
+  pkId?: ApiId;
+  phoneCaseId?: ApiId;
   phoneCaseName?: string;
   phoneCasePrice?: number;
-  printEffectId?: number;
+  printEffectId?: ApiId;
   printEffectName?: string;
   printEffectPrice?: number;
   printImg?: string;
@@ -407,7 +411,7 @@ export type OrdOrderBean = {
   showImg?: string;
   trackingNumber?: string;
   userEmail?: string;
-  userId?: number;
+  userId?: ApiId;
   userImg?: string;
   userName?: string;
 };
@@ -417,16 +421,16 @@ export type OrdOrderBeanAO = {
   orderStatus?: number;
   pageNum?: number;
   pageSize?: number;
-  userId?: number;
+  userId?: ApiId;
 };
 
 export type OrdOrderBeanVO = {
   address?: string;
-  brandId?: number;
+  brandId?: ApiId;
   brandName?: string;
   cancelTime?: string;
   closeTime?: string;
-  couponId?: number;
+  couponId?: ApiId;
   couponPrice?: number;
   couponType?: number;
   courier?: string;
@@ -438,7 +442,7 @@ export type OrdOrderBeanVO = {
   isDelete?: number;
   isRing?: number;
   isReview?: number;
-  modelId?: number;
+  modelId?: ApiId;
   modelName?: string;
   orderNo?: string;
   orderPrice?: number;
@@ -448,11 +452,11 @@ export type OrdOrderBeanVO = {
   payPrice?: number;
   payStatus?: number;
   payTime?: string;
-  pkId?: number;
-  phoneCaseId?: number;
+  pkId?: ApiId;
+  phoneCaseId?: ApiId;
   phoneCaseName?: string;
   phoneCasePrice?: number;
-  printEffectId?: number;
+  printEffectId?: ApiId;
   printEffectName?: string;
   printEffectPrice?: number;
   printImg?: string;
@@ -464,7 +468,7 @@ export type OrdOrderBeanVO = {
   showImg?: string;
   trackingNumber?: string;
   userEmail?: string;
-  userId?: number;
+  userId?: ApiId;
   userImg?: string;
   userName?: string;
 };
@@ -474,11 +478,11 @@ export type OrdOrderReviewBean = {
   gmtCreate?: string;
   gmtModified?: string;
   isAnonymous?: number;
-  orderId?: number;
-  pkId?: number;
+  orderId?: ApiId;
+  pkId?: ApiId;
   rating?: number;
   tag?: string;
-  userId?: number;
+  userId?: ApiId;
   userImg?: string;
   userName?: string;
 };
@@ -486,12 +490,12 @@ export type OrdOrderReviewBean = {
 export type OrdOrderReviewBeanAO = {
   content?: string;
   isAnonymous?: number;
-  orderId?: number;
+  orderId?: ApiId;
   pageNum?: number;
   pageSize?: number;
   rating?: number;
   tag?: string;
-  userId?: number;
+  userId?: ApiId;
   userName?: string;
 };
 
@@ -500,11 +504,11 @@ export type OrdOrderReviewBeanVO = {
   gmtCreate?: string;
   gmtModified?: string;
   isAnonymous?: number;
-  orderId?: number;
-  pkId?: number;
+  orderId?: ApiId;
+  pkId?: ApiId;
   rating?: number;
   tag?: string;
-  userId?: number;
+  userId?: ApiId;
   userImg?: string;
   userName?: string;
 };

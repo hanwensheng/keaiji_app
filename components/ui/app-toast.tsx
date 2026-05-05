@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Text, View } from 'react-native';
 
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 type AppToastProps = {
@@ -22,6 +23,7 @@ export function AppToast({
   bottomOffset,
 }: AppToastProps) {
   const { scaleSize } = useDesignScale();
+  const bottomSafeSpacing = useBottomSafeSpacing();
   const [mounted, setMounted] = useState(visible && Boolean(message));
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(12)).current;
@@ -73,7 +75,7 @@ export function AppToast({
         position: 'absolute',
         left: 0,
         right: 0,
-        bottom: bottomOffset ?? scaleSize(92),
+        bottom: (bottomOffset ?? scaleSize(92)) + bottomSafeSpacing,
         alignItems: 'center',
         zIndex: 40,
       }}>

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { initializeAuthSession, registerAuthInterceptorHandlers } from '@/api';
+import { GlobalToastHost } from '@/components/ui/global-toast-host';
 import { useAppResetSignal } from '@/features/app-cache';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -87,6 +88,7 @@ export default function RootLayout() {
           <Stack.Screen name="welcome-gift" options={{ headerShown: false }} />
         </Stack>
         <StatusBar style="auto" />
+        <GlobalToastHost />
       </ThemeProvider>
     </GestureHandlerRootView>
   );

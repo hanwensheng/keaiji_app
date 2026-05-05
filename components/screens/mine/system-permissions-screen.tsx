@@ -2,7 +2,6 @@ import { Linking } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { MineCard, MineListRow, MinePageShell } from '@/components/mine';
-import { AppToast } from '@/components/ui/app-toast';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
 const PERMISSION_ITEMS = [
@@ -25,7 +24,7 @@ const PERMISSION_ITEMS = [
  */
 export function SystemPermissionsScreen() {
   const router = useRouter();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { showToast } = useTransientToast();
 
   const handleOpenSettings = async () => {
     try {
@@ -53,8 +52,6 @@ export function SystemPermissionsScreen() {
           ))}
         </MineCard>
       </MinePageShell>
-
-      <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );
 }

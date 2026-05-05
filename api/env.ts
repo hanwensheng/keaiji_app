@@ -25,6 +25,7 @@ function readStringEnv(name: string, fallback = ''): string {
     EXPO_PUBLIC_API_BASE_URL: process.env.EXPO_PUBLIC_API_BASE_URL,
     EXPO_PUBLIC_WS_BASE_URL: process.env.EXPO_PUBLIC_WS_BASE_URL,
     EXPO_PUBLIC_API_TIMEOUT: process.env.EXPO_PUBLIC_API_TIMEOUT,
+    EXPO_PUBLIC_DEBUG_LOGS: process.env.EXPO_PUBLIC_DEBUG_LOGS,
   }[name];
 
   if (typeof value !== 'string') {
@@ -41,6 +42,23 @@ function readStringEnv(name: string, fallback = ''): string {
 function readNumberEnv(name: string, fallback: number): number {
   const value = Number(readStringEnv(name));
   return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+/**
+ * 读取布尔环境变量。开发模式默认开启调试日志，正式/预览包需要显式配置。
+ */
+function readBooleanEnv(name: string, fallback: boolean): boolean {
+  const value = readStringEnv(name).toLowerCase();
+
+  if (['1', 'true', 'yes', 'on'].includes(value)) {
+    return true;
+  }
+
+  if (['0', 'false', 'no', 'off'].includes(value)) {
+    return false;
+  }
+
+  return fallback;
 }
 
 /**
@@ -70,6 +88,7 @@ export const apiEnv = {
   apiBaseUrl: readStringEnv('EXPO_PUBLIC_API_BASE_URL', DEFAULT_API_BASE_URL),
   wsBaseUrl: readStringEnv('EXPO_PUBLIC_WS_BASE_URL', DEFAULT_WS_BASE_URL),
   apiTimeout: readNumberEnv('EXPO_PUBLIC_API_TIMEOUT', DEFAULT_API_TIMEOUT),
+  debugLogs: readBooleanEnv('EXPO_PUBLIC_DEBUG_LOGS', __DEV__),
 };
 
 if (!apiEnv.wsBaseUrl) {

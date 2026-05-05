@@ -13,9 +13,15 @@ import {
   submitOrderReview,
   updateOrderAddress,
 } from './repository';
+
+function getErrorMessage(error: unknown, fallback = '订单数据同步失败，请稍后重试') {
+  return error instanceof Error ? error.message : fallback;
+}
+
 export function useOrders() {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
   const ordersRef = useRef<OrderRecord[] | null>(null);
 
   useEffect(() => {
@@ -32,7 +38,11 @@ export function useOrders() {
     try {
       const nextOrders = await loadOrderRecords();
       setOrders(nextOrders);
+      setErrorMessage('');
       return nextOrders;
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error));
+      throw error;
     } finally {
       if (!shouldKeepCurrentContent) {
         setLoading(false);
@@ -41,12 +51,12 @@ export function useOrders() {
   }, []);
 
   useEffect(() => {
-    void refresh();
+    void refresh().catch(() => undefined);
   }, [refresh]);
 
   useFocusEffect(
     useCallback(() => {
-      void refresh({ silent: true });
+      void refresh({ silent: true }).catch(() => undefined);
     }, [refresh])
   );
 
@@ -57,7 +67,10 @@ export function useOrders() {
       const result = await runner();
       const nextOrders = await loadOrderRecords();
       setOrders(nextOrders);
+      setErrorMessage('');
       return result;
+    } catch (error) {
+      throw error;
     } finally {
       setLoading(false);
     }
@@ -66,6 +79,7 @@ export function useOrders() {
   return {
     orders,
     loading,
+    errorMessage,
     refresh,
     createOrder: (input: CreateOrderInput) => mutate(() => createPaidOrder(input)),
     payOrder: (orderId: string) => mutate(() => payOrder(orderId)),

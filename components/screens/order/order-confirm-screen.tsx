@@ -12,7 +12,6 @@ import {
   OrderSheetContainer,
   OrderSectionCard,
 } from '@/components/order';
-import { AppToast } from '@/components/ui/app-toast';
 import type { AccountCoupon, AccountProfile } from '@/features/account';
 import { useAccountProfile } from '@/features/account';
 import { loadDiyDraft } from '@/features/diy-editor/repository';
@@ -22,6 +21,7 @@ import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
 type CouponSheetTab = 'available' | 'unavailable';
+const REMOTE_COUPON_SETTLEMENT_ENABLED = false;
 
 function pickFirstParam(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value;
@@ -72,7 +72,7 @@ export function OrderConfirmScreen() {
   const { scaleSize } = useDesignScale();
   const { profile } = useAccountProfile();
   const { orders, createOrder, loading } = useOrders();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { showToast } = useTransientToast();
   const [product, setProduct] = useState<OrderProductSnapshot | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [couponSheetVisible, setCouponSheetVisible] = useState(false);
@@ -105,10 +105,14 @@ export function OrderConfirmScreen() {
     setProduct(targetOrder?.product ?? null);
   }, [draftId, orderId, orders]);
 
-  const goodsAmount = useMemo(() => Number(((product?.unitOriginalPrice ?? 199.99) * quantity).toFixed(2)), [product, quantity]);
+  const goodsAmount = useMemo(() => Number(((product?.unitSalePrice ?? 169) * quantity).toFixed(2)), [product, quantity]);
   const availableCoupons = useMemo(
-    () =>
-      (profile?.coupons ?? [])
+    () => {
+      if (!REMOTE_COUPON_SETTLEMENT_ENABLED) {
+        return [] as OrderCouponSnapshot[];
+      }
+
+      return (profile?.coupons ?? [])
         .filter((coupon) => {
           const lowerSubtitle = coupon.subtitle.toLowerCase();
 
@@ -118,24 +122,36 @@ export function OrderConfirmScreen() {
 
           return true;
         })
-        .map(mapAccountCoupon),
+        .map(mapAccountCoupon);
+    },
     [goodsAmount, profile?.coupons]
   );
   const unavailableCoupons = useMemo(
     () =>
       (profile?.coupons ?? [])
         .filter((coupon) => {
+          if (!REMOTE_COUPON_SETTLEMENT_ENABLED) {
+            return true;
+          }
+
           const lowerSubtitle = coupon.subtitle.toLowerCase();
           return lowerSubtitle.includes('299') && goodsAmount < 299.99;
         })
         .map(mapAccountCoupon),
     [goodsAmount, profile?.coupons]
   );
-  const selectedCoupon = availableCoupons.find((coupon) => coupon.id === selectedCouponId) ?? availableCoupons[0];
+  const selectedCoupon = REMOTE_COUPON_SETTLEMENT_ENABLED
+    ? availableCoupons.find((coupon) => coupon.id === selectedCouponId) ?? availableCoupons[0]
+    : undefined;
   const couponDiscount = selectedCoupon?.discountAmount ?? 0;
   const payableAmount = Number((goodsAmount - couponDiscount).toFixed(2));
 
   useEffect(() => {
+    if (!REMOTE_COUPON_SETTLEMENT_ENABLED) {
+      setSelectedCouponId(undefined);
+      return;
+    }
+
     if (!availableCoupons.length) {
       setSelectedCouponId(undefined);
       return;
@@ -164,7 +180,7 @@ export function OrderConfirmScreen() {
         quantity,
         product,
         address: activeAddress,
-        coupon: selectedCoupon,
+        coupon: REMOTE_COUPON_SETTLEMENT_ENABLED ? selectedCoupon : undefined,
       });
 
       if (!nextOrder || Array.isArray(nextOrder)) {
@@ -354,7 +370,7 @@ export function OrderConfirmScreen() {
                   fontSize: scaleSize(15),
                   lineHeight: scaleSize(20),
                 }}>
-                -¥ {formatPrice(couponDiscount)}
+                {REMOTE_COUPON_SETTLEMENT_ENABLED ? `-¥ ${formatPrice(couponDiscount)}` : '暂不可用'}
               </Text>
               <MineChevronIcon size={scaleSize(18)} color="#B1B1B1" />
             </Pressable>
@@ -431,8 +447,6 @@ export function OrderConfirmScreen() {
           setCouponSheetVisible(false);
         }}
       />
-
-      <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );
 }

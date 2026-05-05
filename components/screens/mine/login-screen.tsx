@@ -1,13 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Image, Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MineCheckbox, MinePageShell, MinePrimaryButton, MINE_LOGO_SOURCE, MineWechatIcon } from '@/components/mine';
-import { AppToast } from '@/components/ui/app-toast';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { useAccountProfile } from '@/features/account';
 import { requestWechatLoginCode } from '@/features/wechat';
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -31,8 +30,7 @@ function LoginAgreementSheet({
   onOpenCertification: () => void;
 }) {
   const { scaleSize } = useDesignScale();
-  const insets = useSafeAreaInsets();
-  const bottomPadding = Math.max(insets.bottom, scaleSize(14));
+  const bottomPadding = scaleSize(16);
 
   return (
     <BottomSheetModal
@@ -145,12 +143,16 @@ export function LoginScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const { loginByWechat } = useAccountProfile();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { showToast } = useTransientToast();
   const [agreed, setAgreed] = useState(false);
   const [agreementSheetVisible, setAgreementSheetVisible] = useState(false);
   const [wechatSubmitting, setWechatSubmitting] = useState(false);
   const pendingActionRef = useRef<LoginAction | null>(null);
   const shouldContinueAfterCloseRef = useRef(false);
+  const bottomSafeSpacing = useBottomSafeSpacing({
+    minimum: scaleSize(24),
+    extra: scaleSize(16),
+  });
 
   const executeLoginAction = useCallback(
     async (action: LoginAction) => {
@@ -279,7 +281,7 @@ export function LoginScreen() {
                 lineHeight: scaleSize(22),
                 textDecorationLine: 'underline',
               }}>
-              使用当前设备手机号继续
+              使用手机号验证码继续
             </Text>
           </Pressable>
 
@@ -304,7 +306,7 @@ export function LoginScreen() {
           <View
             style={{
               marginTop: 'auto',
-              marginBottom: scaleSize(24),
+              marginBottom: bottomSafeSpacing,
               width: '100%',
               flexDirection: 'row',
               alignItems: 'flex-start',
@@ -345,7 +347,6 @@ export function LoginScreen() {
         onOpenPrivacy={() => router.push('/privacy-policy')}
         onOpenCertification={() => router.push('/service-agreement')}
       />
-      <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );
 }

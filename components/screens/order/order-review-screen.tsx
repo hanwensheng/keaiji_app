@@ -4,7 +4,6 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { MineCheckCircleIcon, MineCircleIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
 import { OrderProductPreview, OrderRatingStars, OrderSectionCard, OrderSheetButton, OrderSheetContainer, OrderSuccessIcon } from '@/components/order';
-import { AppToast } from '@/components/ui/app-toast';
 import type { OrderRecord } from '@/features/order';
 import { useOrders } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -25,7 +24,7 @@ export function OrderReviewScreen() {
   const params = useLocalSearchParams<{ orderId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
   const { orders, loading, submitReview } = useOrders();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { showToast } = useTransientToast();
   const [rating, setRating] = useState(4);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [content, setContent] = useState('');
@@ -309,7 +308,6 @@ export function OrderReviewScreen() {
       </MinePageShell>
 
       <ReviewSuccessSheet visible={successVisible} onClose={handleCloseSuccess} onAfterClose={runPendingSheetAction} />
-      <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );
 }

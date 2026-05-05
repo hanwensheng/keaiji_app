@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -18,7 +19,6 @@ import {
   OrderSuccessIcon,
   useCountdownLabel,
 } from '@/components/order';
-import { AppToast } from '@/components/ui/app-toast';
 import type { OrderRecord } from '@/features/order';
 import { useOrders } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -55,8 +55,8 @@ export function OrderDetailScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ orderId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
-  const { orders, payOrder, cancelOrder, requestRefund, confirmReceived } = useOrders();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { orders, errorMessage, payOrder, cancelOrder, requestRefund, confirmReceived } = useOrders();
+  const { showToast } = useTransientToast();
   const orderId = pickFirstParam(params.orderId);
   const order = useMemo(() => orders.find((item) => item.orderId === orderId) ?? null, [orderId, orders]);
   const paymentCountdown = useCountdownLabel(order?.paymentDeadlineAt);
@@ -70,6 +70,12 @@ export function OrderDetailScreen() {
   const [confirmReceiveVisible, setConfirmReceiveVisible] = useState(false);
   const [sheetSubmitting, setSheetSubmitting] = useState(false);
   const pendingSheetActionRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (errorMessage) {
+      showToast(errorMessage);
+    }
+  }, [errorMessage, showToast]);
 
   const runPendingSheetAction = () => {
     const action = pendingSheetActionRef.current;
@@ -139,6 +145,8 @@ export function OrderDetailScreen() {
         });
       };
       setCancelVisible(false);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '取消订单失败，请稍后重试');
     } finally {
       setSheetSubmitting(false);
     }
@@ -158,6 +166,8 @@ export function OrderDetailScreen() {
         setRefundSuccessVisible(true);
       };
       setRefundVisible(false);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '退款申请失败，请稍后重试');
     } finally {
       setSheetSubmitting(false);
     }
@@ -182,8 +192,24 @@ export function OrderDetailScreen() {
         });
       };
       setConfirmReceiveVisible(false);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '确认收货失败，请稍后重试');
     } finally {
       setSheetSubmitting(false);
+    }
+  };
+
+  const handleCopyOrderNo = async () => {
+    if (!order?.orderNo) {
+      showToast('暂无可复制的订单号');
+      return;
+    }
+
+    try {
+      await Clipboard.setStringAsync(order.orderNo);
+      showToast('订单号已复制');
+    } catch {
+      showToast('复制失败，请稍后重试');
     }
   };
 
@@ -380,7 +406,7 @@ export function OrderDetailScreen() {
                   <OrderInfoRow
                     label="订单编号"
                     rightSlot={
-                      <Pressable onPress={() => showToast('订单号已复制')}>
+                      <Pressable onPress={() => void handleCopyOrderNo()}>
                         <Text
                           style={{
                             marginLeft: scaleSize(8),
@@ -404,7 +430,7 @@ export function OrderDetailScreen() {
                   <OrderInfoRow
                     label="订单编号"
                     rightSlot={
-                      <Pressable onPress={() => showToast('订单号已复制')}>
+                      <Pressable onPress={() => void handleCopyOrderNo()}>
                         <Text
                           style={{
                             marginLeft: scaleSize(8),
@@ -493,8 +519,6 @@ export function OrderDetailScreen() {
         onAfterClose={runPendingSheetAction}
         onAction={() => void handleConfirmReceive()}
       />
-
-      <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );
 }

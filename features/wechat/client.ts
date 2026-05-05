@@ -6,6 +6,8 @@ import type {
   PayResultPayload,
 } from 'expo-wechat';
 
+import { debugLog } from '@/api';
+
 type WechatEventName = 'onAuthResult' | 'onPayResult';
 type WechatEventWaitTask<T> = {
   promise: Promise<T>;
@@ -38,16 +40,7 @@ let registerTask: Promise<boolean> | null = null;
 let wechatSdkCache: WechatSdk | null | undefined;
 
 function debugWechat(label: string, payload?: unknown) {
-  if (payload === undefined) {
-    console.log(`[wechat] ${label}`);
-    return;
-  }
-
-  try {
-    console.log(`[wechat] ${label}`, JSON.stringify(payload, null, 2));
-  } catch {
-    console.log(`[wechat] ${label}`, payload);
-  }
+  debugLog('wechat', label, payload);
 }
 
 function maskText(value: string, keepStart = 6, keepEnd = 4) {

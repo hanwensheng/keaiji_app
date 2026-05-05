@@ -3,8 +3,7 @@ import { useRouter } from 'expo-router';
 import { Image, Pressable, Text, TextInput, View } from 'react-native';
 
 import { MinePageShell, MinePrimaryButton, MINE_LOGO_SOURCE } from '@/components/mine';
-import { AppToast } from '@/components/ui/app-toast';
-import { normalizePhoneNumber } from '@/features/account';
+import { normalizePhoneNumber, useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -14,12 +13,13 @@ import { useTransientToast } from '@/hooks/use-transient-toast';
 export function PhoneLoginScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { requestSmsCode } = useAccountProfile();
+  const { showToast } = useTransientToast();
   const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const normalizedPhone = normalizePhoneNumber(phone);
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (submitting) {
       return;
     }
@@ -29,14 +29,20 @@ export function PhoneLoginScreen() {
       return;
     }
 
-    setSubmitting(true);
-    router.push({
-      pathname: '/mine-login-code',
-      params: {
-        phone: normalizedPhone,
-      },
-    });
-    setSubmitting(false);
+    try {
+      setSubmitting(true);
+      await requestSmsCode(normalizedPhone);
+      router.push({
+        pathname: '/mine-login-code',
+        params: {
+          phone: normalizedPhone,
+        },
+      });
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '验证码发送失败，请稍后再试');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -124,8 +130,6 @@ export function PhoneLoginScreen() {
           </Pressable>
         </View>
       </MinePageShell>
-
-      <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );
 }

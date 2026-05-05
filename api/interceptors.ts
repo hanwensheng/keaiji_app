@@ -5,7 +5,9 @@ import {
   type InternalAxiosRequestConfig,
 } from 'axios';
 
+import { showGlobalToast } from '@/components/ui/toast-service';
 import { clearAuthTokens, getAccessToken, getAuthInterceptorHandlers, getRefreshToken, setAuthTokens } from './auth-storage';
+import { isDebugLogEnabled, redactSensitiveData, toDebugJson } from './debug-log';
 import { apiEnv } from './env';
 import { ApiError } from './errors';
 import { normalizeApiError } from './errors';
@@ -18,7 +20,14 @@ type RetryableRequestConfig = InternalAxiosRequestConfig & {
 let refreshPromise: Promise<string | null> | null = null;
 const API_SUCCESS_CODE = '10000';
 const API_SUCCESS_CODE_NUMBER = 10000;
-const API_AUTH_EXPIRED_CODE = '3005';
+const BUSINESS_ERROR_TOAST_DEDUPE_MS = 1200;
+
+let lastBusinessErrorToast:
+  | {
+      message: string;
+      shownAt: number;
+    }
+  | undefined;
 
 function isBusinessSuccess(code: unknown) {
   if (code === API_SUCCESS_CODE_NUMBER) {
@@ -30,25 +39,6 @@ function isBusinessSuccess(code: unknown) {
   }
 
   return false;
-}
-
-function isAuthExpiredBusinessCode(code: unknown) {
-  if (typeof code === 'number') {
-    return String(code) === API_AUTH_EXPIRED_CODE;
-  }
-
-  if (typeof code === 'string') {
-    return code.trim() === API_AUTH_EXPIRED_CODE;
-  }
-
-  return false;
-}
-
-async function handleAuthExpiredBusinessCode() {
-  const handlers = getAuthInterceptorHandlers();
-
-  await clearAuthTokens();
-  await handlers.onAuthExpired?.();
 }
 
 function toBusinessError(response: AxiosResponse) {
@@ -77,30 +67,49 @@ function toBusinessError(response: AxiosResponse) {
   });
 }
 
-function maskSensitiveHeaders(headers: AxiosHeaders) {
-  const plainHeaders = headers.toJSON();
-  const authorization = plainHeaders.Authorization ?? plainHeaders.authorization;
+function getBusinessErrorMessage(response: AxiosResponse) {
+  const payload = response.data as
+    | {
+        message?: unknown;
+        msg?: unknown;
+        error?: unknown;
+      }
+    | undefined;
 
-  if (typeof authorization === 'string' && authorization.length > 0) {
-    return {
-      ...plainHeaders,
-      Authorization: '***',
-      authorization: '***',
-    };
-  }
+  const message = payload?.msg ?? payload?.message ?? payload?.error;
 
-  return plainHeaders;
+  return typeof message === 'string' && message.trim()
+    ? message.trim()
+    : '请求失败，请稍后重试。';
 }
 
-function toPrettyJson(value: unknown) {
-  try {
-    return JSON.stringify(value ?? null, null, 2);
-  } catch {
-    return String(value);
+function showBusinessErrorToast(message: string) {
+  const now = Date.now();
+
+  if (
+    lastBusinessErrorToast?.message === message &&
+    now - lastBusinessErrorToast.shownAt < BUSINESS_ERROR_TOAST_DEDUPE_MS
+  ) {
+    return;
   }
+
+  lastBusinessErrorToast = {
+    message,
+    shownAt: now,
+  };
+
+  showGlobalToast(message, { dedupeMs: BUSINESS_ERROR_TOAST_DEDUPE_MS });
+}
+
+function maskSensitiveHeaders(headers: AxiosHeaders) {
+  return redactSensitiveData(headers.toJSON());
 }
 
 function logApiRequest(config: InternalAxiosRequestConfig) {
+  if (!isDebugLogEnabled()) {
+    return;
+  }
+
   const method = (config.method ?? 'GET').toUpperCase();
   const url = config.url ?? '';
   const headers = maskSensitiveHeaders(AxiosHeaders.from(config.headers));
@@ -110,14 +119,18 @@ function logApiRequest(config: InternalAxiosRequestConfig) {
   console.log(
     [
       `[API][REQ][${config.requestId ?? '-'}] ${method} ${url}`,
-      `headers:\n${toPrettyJson(headers)}`,
-      `query:\n${toPrettyJson(query)}`,
-      `body:\n${toPrettyJson(body)}`,
+      `headers:\n${toDebugJson(headers)}`,
+      `query:\n${toDebugJson(query)}`,
+      `body:\n${toDebugJson(body)}`,
     ].join('\n')
   );
 }
 
 function logApiResponse(response: AxiosResponse) {
+  if (!isDebugLogEnabled()) {
+    return;
+  }
+
   const requestId = response.config.requestId ?? '-';
   const method = (response.config.method ?? 'GET').toUpperCase();
   const url = response.config.url ?? '';
@@ -127,14 +140,18 @@ function logApiResponse(response: AxiosResponse) {
   console.log(
     [
       `[API][RES][${requestId}] ${method} ${url} status=${response.status}`,
-      `query:\n${toPrettyJson(query)}`,
-      `requestBody:\n${toPrettyJson(requestBody)}`,
-      `response:\n${toPrettyJson(response.data ?? null)}`,
+      `query:\n${toDebugJson(query)}`,
+      `requestBody:\n${toDebugJson(requestBody)}`,
+      `response:\n${toDebugJson(response.data ?? null)}`,
     ].join('\n')
   );
 }
 
 function logApiError(error: any) {
+  if (!isDebugLogEnabled()) {
+    return;
+  }
+
   const requestId = error?.config?.requestId ?? '-';
   const method = (error?.config?.method ?? 'GET').toUpperCase();
   const url = error?.config?.url ?? '';
@@ -147,9 +164,9 @@ function logApiError(error: any) {
   console.error(
     [
       `[API][ERR][${requestId}] ${method} ${url} status=${status ?? '-'} message=${message}`,
-      `query:\n${toPrettyJson(query)}`,
-      `requestBody:\n${toPrettyJson(requestBody)}`,
-      `response:\n${toPrettyJson(responseData)}`,
+      `query:\n${toDebugJson(query)}`,
+      `requestBody:\n${toDebugJson(requestBody)}`,
+      `response:\n${toDebugJson(responseData)}`,
     ].join('\n')
   );
 }
@@ -259,10 +276,7 @@ export function applyHttpInterceptors(instance: AxiosInstance) {
       logApiResponse(response);
       const payload = response.data as { code?: unknown } | null;
       if (payload && typeof payload === 'object' && 'code' in payload && !isBusinessSuccess(payload.code)) {
-        if (isAuthExpiredBusinessCode(payload.code) && !response.config.skipAuthRefresh) {
-          await handleAuthExpiredBusinessCode();
-        }
-
+        showBusinessErrorToast(getBusinessErrorMessage(response));
         throw toBusinessError(response);
       }
       return response.data;

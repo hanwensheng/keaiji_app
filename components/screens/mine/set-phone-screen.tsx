@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { MinePageShell, MinePrimaryButton } from '@/components/mine';
-import { AppToast } from '@/components/ui/app-toast';
 import { normalizePhoneNumber, useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
@@ -15,7 +14,7 @@ export function SetPhoneScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const { changePhoneNumber, requestSmsCode } = useAccountProfile();
-  const { toastVisible, toastMessage, showToast } = useTransientToast();
+  const { showToast } = useTransientToast();
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [countdown, setCountdown] = useState(0);
@@ -161,8 +160,6 @@ export function SetPhoneScreen() {
           </View>
         </View>
       </MinePageShell>
-
-      <AppToast visible={toastVisible} message={toastMessage} />
     </>
   );
 }
