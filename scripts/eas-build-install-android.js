@@ -7,6 +7,7 @@ const path = require('node:path');
 
 const BUILD_ID_PATTERN = /builds\/([0-9a-f-]{36})/i;
 const FINAL_STATUSES = new Set(['FINISHED', 'ERRORED', 'CANCELED']);
+const LOCAL_PROXY_PORTS = [7897, 7890, 7891, 7892, 7893, 1080, 10808];
 
 function parseArgs(argv) {
   const options = {
@@ -140,6 +141,108 @@ function run(command, args, options = {}) {
   return result;
 }
 
+function hasProxyEnv(env = process.env) {
+  return Boolean(
+    env.HTTP_PROXY ||
+      env.HTTPS_PROXY ||
+      env.http_proxy ||
+      env.https_proxy ||
+      env.ALL_PROXY ||
+      env.all_proxy,
+  );
+}
+
+function normalizeProxyUrl(proxy) {
+  if (!proxy) {
+    return '';
+  }
+
+  const firstProxy = proxy.split(';')[0]?.replace(/^(https?|socks)=/i, '').trim();
+  if (!firstProxy) {
+    return '';
+  }
+
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(firstProxy) ? firstProxy : `http://${firstProxy}`;
+}
+
+function readWindowsProxyServer() {
+  if (process.platform !== 'win32') {
+    return '';
+  }
+
+  const result = childProcess.spawnSync(
+    'reg',
+    [
+      'query',
+      'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings',
+      '/v',
+      'ProxyServer',
+    ],
+    {
+      encoding: 'utf8',
+      shell: true,
+    },
+  );
+
+  if (result.status !== 0) {
+    return '';
+  }
+
+  const match = result.stdout.match(/ProxyServer\s+REG_SZ\s+(.+)/i);
+  return normalizeProxyUrl(match?.[1] || '');
+}
+
+function isLocalPortListening(port) {
+  const result = childProcess.spawnSync(
+    'powershell',
+    [
+      '-NoProfile',
+      '-Command',
+      `if (Get-NetTCPConnection -State Listen -LocalPort ${port} -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }`,
+    ],
+    {
+      encoding: 'utf8',
+      shell: true,
+    },
+  );
+
+  return result.status === 0;
+}
+
+function detectLocalProxy() {
+  const windowsProxy = readWindowsProxyServer();
+  if (windowsProxy) {
+    return windowsProxy;
+  }
+
+  if (process.platform !== 'win32') {
+    return '';
+  }
+
+  const port = LOCAL_PROXY_PORTS.find(isLocalPortListening);
+  return port ? `http://127.0.0.1:${port}` : '';
+}
+
+function createToolEnv() {
+  const env = { ...process.env };
+  const proxy = normalizeProxyUrl(env.HTTPS_PROXY || env.HTTP_PROXY || env.https_proxy || env.http_proxy || env.ALL_PROXY || env.all_proxy) || detectLocalProxy();
+
+  if (!hasProxyEnv(env) && proxy) {
+    log(`Proxy: ${proxy}`);
+  }
+
+  if (proxy) {
+    env.HTTP_PROXY = env.HTTP_PROXY || proxy;
+    env.HTTPS_PROXY = env.HTTPS_PROXY || proxy;
+    env.http_proxy = env.http_proxy || proxy;
+    env.https_proxy = env.https_proxy || proxy;
+    env.ALL_PROXY = env.ALL_PROXY || proxy;
+    env.all_proxy = env.all_proxy || proxy;
+  }
+
+  return env;
+}
+
 function commandExists(command) {
   const checker = process.platform === 'win32' ? 'where' : 'which';
   const result = childProcess.spawnSync(checker, [command], {
@@ -203,7 +306,7 @@ function startBuild(options) {
     args.push('--clear-cache');
   }
 
-  const result = run('npx', args, { capture: true });
+  const result = run('npx', args, { capture: true, env: createToolEnv() });
   const output = `${result.stdout || ''}\n${result.stderr || ''}`;
   const buildId = extractBuildId(output);
 
@@ -217,6 +320,7 @@ function startBuild(options) {
 function viewBuild(buildId) {
   const result = run('npx', ['eas-cli', 'build:view', buildId, '--json'], {
     capture: true,
+    env: createToolEnv(),
   });
   const combined = `${result.stdout || ''}\n${result.stderr || ''}`;
   const jsonStart = combined.indexOf('{');
