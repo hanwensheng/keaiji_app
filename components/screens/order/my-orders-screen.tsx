@@ -258,7 +258,7 @@ export function MyOrdersScreen() {
               onCancel={() => setCancelOrderTarget(order)}
               onRefund={() => setRefundOrderTarget(order)}
               onConfirmReceive={() => setConfirmReceiveTarget(order)}
-              onViewLogistics={() => showToast('暂无物流信息')}
+              onViewLogistics={() => handleOpenDetail(order)}
               onReview={() =>
                 router.push({
                   pathname: '/order-review',
@@ -385,6 +385,7 @@ function OrderListCard({
   const { scaleSize } = useDesignScale();
   const paymentCountdown = useCountdownLabel(order.paymentDeadlineAt);
   const refundCountdown = useCountdownLabel(order.refundDeadlineAt);
+  const paymentActionLabel = paymentCountdown ? `去支付 ${paymentCountdown}` : '去支付';
   const bannerText =
     order.status === 'pending-payment'
       ? '商品热销中，数量有限，请尽快支付哦～'
@@ -412,10 +413,10 @@ function OrderListCard({
           order.status === 'pending-payment' ? (
             <>
               <OrderActionButton label="取消订单" onPress={onCancel} />
-              <OrderActionButton label={`去支付 ${paymentCountdown ?? '00:14:59'}`} variant="filled" onPress={onPay} />
+              <OrderActionButton label={paymentActionLabel} variant="filled" onPress={onPay} />
             </>
           ) : order.status === 'pending-shipment' ? (
-            refundCountdown ? <OrderActionButton label={`申请退款 ${refundCountdown}`} onPress={onRefund} /> : null
+            <OrderActionButton label={refundCountdown ? `申请退款 ${refundCountdown}` : '申请退款'} onPress={onRefund} />
           ) : order.status === 'pending-receive' ? (
             <>
               <OrderActionButton label="查看物流" onPress={onViewLogistics} />

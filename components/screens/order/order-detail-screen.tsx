@@ -32,6 +32,23 @@ function formatPrice(amount: number) {
   return amount.toFixed(2);
 }
 
+function buildLogisticsTitle(order: OrderRecord) {
+  const summary = order.logisticsSummary || (order.courier ? `${order.courier}运输中` : '运输中');
+
+  return order.estimatedDeliveryText ? `${summary}   ${order.estimatedDeliveryText}` : summary;
+}
+
+function buildLogisticsDetail(order: OrderRecord) {
+  const detailItems = [
+    order.logisticsDetail,
+    order.courier ? `快递公司：${order.courier}` : undefined,
+    order.trackingNumber ? `快递单号：${order.trackingNumber}` : undefined,
+    order.shippedAt ? `发货时间：${formatDisplayTime(order.shippedAt)}` : undefined,
+  ].filter(Boolean);
+
+  return detailItems.length ? detailItems.join('\n') : undefined;
+}
+
 function getDetailTitle(order?: OrderRecord | null) {
   if (!order) {
     return '订单详情';
@@ -55,12 +72,13 @@ export function OrderDetailScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ orderId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
-  const { orders, errorMessage, payOrder, cancelOrder, requestRefund, confirmReceived } = useOrders();
+  const { orders, errorMessage, payOrder, cancelOrder, requestRefund, confirmReceived, refreshDetail } = useOrders();
   const { showToast } = useTransientToast();
   const orderId = pickFirstParam(params.orderId);
   const order = useMemo(() => orders.find((item) => item.orderId === orderId) ?? null, [orderId, orders]);
   const paymentCountdown = useCountdownLabel(order?.paymentDeadlineAt);
   const refundCountdown = useCountdownLabel(order?.refundDeadlineAt);
+  const paymentActionLabel = paymentCountdown ? `去支付 ${paymentCountdown}` : '去支付';
   const [expanded, setExpanded] = useState(false);
   const [cancelVisible, setCancelVisible] = useState(false);
   const [cancelReason, setCancelReason] = useState('暂时不需要这个商品');
@@ -76,6 +94,14 @@ export function OrderDetailScreen() {
       showToast(errorMessage);
     }
   }, [errorMessage, showToast]);
+
+  useEffect(() => {
+    if (orderId) {
+      void refreshDetail(orderId).catch((error) => {
+        showToast(error instanceof Error ? error.message : '获取订单详情失败');
+      });
+    }
+  }, [orderId, refreshDetail, showToast]);
 
   const runPendingSheetAction = () => {
     const action = pendingSheetActionRef.current;
@@ -213,6 +239,20 @@ export function OrderDetailScreen() {
     }
   };
 
+  const handleViewLogistics = async () => {
+    if (orderId) {
+      await refreshDetail(orderId).catch(() => undefined);
+    }
+
+    if (!order?.courier && !order?.trackingNumber && !order?.logisticsDetail && !order?.shippedAt) {
+      showToast('暂无物流信息');
+      return;
+    }
+
+    setExpanded(true);
+    showToast('物流信息已更新');
+  };
+
   if (!order) {
     return (
       <MinePageShell title="订单详情" onBack={() => router.back()}>
@@ -260,7 +300,7 @@ export function OrderDetailScreen() {
                   lineHeight: scaleSize(18),
                   fontWeight: '600',
                 }}>
-                {paymentCountdown ?? '00:14:59'}
+                {paymentCountdown ?? '--:--:--'}
               </Text>
               <Text
                 style={{
@@ -278,23 +318,23 @@ export function OrderDetailScreen() {
           order.status === 'pending-payment' ? (
             <DoubleFooter
               leftLabel="取消订单"
-              rightLabel={`去支付 ${paymentCountdown ?? '00:14:59'}`}
+              rightLabel={paymentActionLabel}
               onLeft={() => setCancelVisible(true)}
               onRight={() => void handlePay()}
             />
           ) : order.status === 'pending-shipment' ? (
-            refundCountdown ? <SingleFooter label={`申请退款 ${refundCountdown}`} onPress={() => setRefundVisible(true)} /> : null
+            <SingleFooter label={refundCountdown ? `申请退款 ${refundCountdown}` : '申请退款'} onPress={() => setRefundVisible(true)} />
           ) : order.status === 'pending-receive' ? (
             <DoubleFooter
               leftLabel="查看物流"
               rightLabel="确认收货"
-              onLeft={() => showToast('暂无物流信息')}
+              onLeft={() => void handleViewLogistics()}
               onRight={() => setConfirmReceiveVisible(true)}
             />
           ) : (
             <TripleFooter
               labels={[
-                { text: '查看物流', onPress: () => showToast('暂无物流信息') },
+                { text: '查看物流', onPress: () => void handleViewLogistics() },
                 {
                   text: '再买一单',
                   onPress: () =>
@@ -355,13 +395,13 @@ export function OrderDetailScreen() {
               <OrderDetailTimeline
                 title={
                   order.status === 'pending-shipment'
-                    ? `预计今天下午 完成定制发货，后天送达`
-                    : `${order.logisticsSummary ?? '运输中'}，预计 明天 送达`
+                    ? (order.logisticsSummary ?? '商品正在定制中，请耐心等待发货')
+                    : buildLogisticsTitle(order)
                 }
-                detail={order.status === 'pending-receive' ? order.logisticsDetail : undefined}
+                detail={order.status === 'pending-receive' ? buildLogisticsDetail(order) : undefined}
                 delivered={order.status === 'pending-receive'}
                 showMore={order.status === 'pending-receive'}
-                onPressMore={() => showToast('暂无物流信息')}
+                onPressMore={() => void handleViewLogistics()}
                 address={order.address}
               />
             </OrderSectionCard>
@@ -445,6 +485,8 @@ export function OrderDetailScreen() {
                   />
                   <OrderInfoRow label="下单时间" value={formatDisplayTime(order.createdAt)} />
                   {expanded && order.paidAt ? <OrderInfoRow label="付款时间" value={formatDisplayTime(order.paidAt)} /> : null}
+                  {expanded && order.courier ? <OrderInfoRow label="快递公司" value={order.courier} /> : null}
+                  {expanded && order.trackingNumber ? <OrderInfoRow label="快递单号" value={order.trackingNumber} /> : null}
                   {expanded && order.shippedAt ? <OrderInfoRow label="发货时间" value={formatDisplayTime(order.shippedAt)} /> : null}
                   {expanded && order.completedAt ? <OrderInfoRow label="成交时间" value={formatDisplayTime(order.completedAt)} /> : null}
                   {expanded ? <OrderInfoRow label="支付方式" value="微信支付" /> : null}
@@ -538,7 +580,7 @@ function OrderStatusHero({
       case 'pending-payment':
         return {
           title: '待支付',
-          detail: `请在 ${paymentCountdown ?? '00:14:59'} 内完成支付，超时订单将自动关闭`,
+          detail: paymentCountdown ? `请在 ${paymentCountdown} 内完成支付，超时订单将自动关闭` : '请尽快完成支付，超时订单将自动关闭',
           accent: '#FF6E78',
         };
       case 'pending-shipment':

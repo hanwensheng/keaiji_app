@@ -74,13 +74,13 @@ export function OrderConfirmScreen() {
   const { orders, createOrder, loading } = useOrders();
   const { showToast } = useTransientToast();
   const [product, setProduct] = useState<OrderProductSnapshot | null>(null);
-  const [quantity, setQuantity] = useState(1);
   const [couponSheetVisible, setCouponSheetVisible] = useState(false);
   const [couponSheetTab, setCouponSheetTab] = useState<CouponSheetTab>('available');
   const [selectedCouponId, setSelectedCouponId] = useState<string | undefined>(undefined);
   const draftId = pickFirstParam(params.draftId);
   const orderId = pickFirstParam(params.orderId);
   const activeAddress = getDefaultAddress(profile ?? null);
+  const quantity = 1;
 
   useEffect(() => {
     let disposed = false;
@@ -305,38 +305,6 @@ export function OrderConfirmScreen() {
                     ¥{formatPrice(product?.unitOriginalPrice ?? 199.99)}
                   </Text>
                 </View>
-              </View>
-
-              <View
-                style={{
-                  width: scaleSize(76),
-                  height: scaleSize(30),
-                  borderRadius: 999,
-                  borderWidth: 1,
-                  borderColor: '#D9D9D9',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  paddingHorizontal: scaleSize(10),
-                }}>
-                <Pressable
-                  onPress={() => setQuantity((current) => Math.max(1, current - 1))}
-                  style={{ padding: scaleSize(2) }}>
-                  <Text style={{ color: '#888888', fontSize: scaleSize(18), lineHeight: scaleSize(18) }}>-</Text>
-                </Pressable>
-                <Text
-                  style={{
-                    color: '#555555',
-                    fontSize: scaleSize(16),
-                    lineHeight: scaleSize(20),
-                  }}>
-                  {quantity}
-                </Text>
-                <Pressable
-                  onPress={() => setQuantity((current) => Math.min(9, current + 1))}
-                  style={{ padding: scaleSize(2) }}>
-                  <Text style={{ color: '#555555', fontSize: scaleSize(18), lineHeight: scaleSize(18) }}>+</Text>
-                </Pressable>
               </View>
             </View>
           </OrderSectionCard>

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
+import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { MineCheckCircleIcon, MineCircleIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
 import { OrderProductPreview, OrderRatingStars, OrderSectionCard, OrderSheetButton, OrderSheetContainer, OrderSuccessIcon } from '@/components/order';
@@ -10,6 +11,14 @@ import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
 const REVIEW_TAGS = ['包装外观', '产品质量', '手感', '图案清晰', '物流很快'];
+const REVIEW_IMAGE_LIMIT = 6;
+
+type ReviewImageAsset = {
+  id: string;
+  uri: string;
+  fileName?: string | null;
+  mimeType?: string | null;
+};
 
 function pickFirstParam(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value;
@@ -29,6 +38,7 @@ export function OrderReviewScreen() {
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [content, setContent] = useState('');
   const [anonymous, setAnonymous] = useState(false);
+  const [reviewImages, setReviewImages] = useState<ReviewImageAsset[]>([]);
   const [successVisible, setSuccessVisible] = useState(false);
   const pendingSheetActionRef = useRef<(() => void) | null>(null);
   const orderId = pickFirstParam(params.orderId);
@@ -38,6 +48,46 @@ export function OrderReviewScreen() {
     const action = pendingSheetActionRef.current;
     pendingSheetActionRef.current = null;
     action?.();
+  };
+
+  const handlePickImages = async () => {
+    if (reviewImages.length >= REVIEW_IMAGE_LIMIT) {
+      showToast(`最多上传${REVIEW_IMAGE_LIMIT}张图片`);
+      return;
+    }
+
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permission.granted) {
+        showToast('请先允许访问系统相册');
+        return;
+      }
+
+      const remainingCount = REVIEW_IMAGE_LIMIT - reviewImages.length;
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        allowsMultipleSelection: true,
+        selectionLimit: remainingCount,
+        quality: 1,
+      });
+
+      if (result.canceled || !result.assets?.length) {
+        return;
+      }
+
+      const nextAssets = result.assets.slice(0, remainingCount).map((asset, index) => ({
+        id: `${asset.uri}-${Date.now()}-${index}`,
+        uri: asset.uri,
+        fileName: asset.fileName,
+        mimeType: asset.mimeType,
+      }));
+
+      setReviewImages((current) => [...current, ...nextAssets]);
+    } catch {
+      showToast('读取相册失败，请检查权限或稍后再试');
+    }
   };
 
   const handleSubmit = async () => {
@@ -55,6 +105,11 @@ export function OrderReviewScreen() {
       tags: selectedTags,
       content: content.trim(),
       anonymous,
+      imageAssets: reviewImages.map((asset) => ({
+        uri: asset.uri,
+        fileName: asset.fileName,
+        mimeType: asset.mimeType,
+      })),
     });
 
     setSuccessVisible(true);
@@ -233,54 +288,92 @@ export function OrderReviewScreen() {
               </View>
             </View>
 
-            <Pressable
-              onPress={() => showToast('暂不支持上传图片或视频')}
+            <View
               style={{
                 marginTop: scaleSize(14),
                 flexDirection: 'row',
-                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: scaleSize(10),
               }}>
-              <View
-                style={{
-                  width: scaleSize(94),
-                  height: scaleSize(94),
-                  borderRadius: scaleSize(16),
-                  backgroundColor: '#F8F8F8',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                <Text
+              {reviewImages.map((asset) => (
+                <View
+                  key={asset.id}
                   style={{
-                    color: '#222222',
-                    fontSize: scaleSize(34),
-                    lineHeight: scaleSize(34),
-                    fontWeight: '300',
+                    width: scaleSize(94),
+                    height: scaleSize(94),
+                    borderRadius: scaleSize(16),
+                    backgroundColor: '#F8F8F8',
                   }}>
-                  +
-                </Text>
-              </View>
+                  <Image
+                    source={{ uri: asset.uri }}
+                    resizeMode="cover"
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      borderRadius: scaleSize(16),
+                    }}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setReviewImages((current) => current.filter((item) => item.id !== asset.id))}
+                    style={{
+                      position: 'absolute',
+                      top: scaleSize(5),
+                      right: scaleSize(5),
+                      width: scaleSize(22),
+                      height: scaleSize(22),
+                      borderRadius: 999,
+                      backgroundColor: 'rgba(0,0,0,0.55)',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <Text
+                      style={{
+                        color: '#FFFFFF',
+                        fontSize: scaleSize(16),
+                        lineHeight: scaleSize(18),
+                        fontWeight: '500',
+                      }}>
+                      ×
+                    </Text>
+                  </Pressable>
+                </View>
+              ))}
 
-              <View style={{ flex: 1, marginLeft: scaleSize(12) }}>
-                <Text
+              {reviewImages.length < REVIEW_IMAGE_LIMIT ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void handlePickImages()}
                   style={{
-                    color: '#A0A0A0',
-                    fontSize: scaleSize(15),
-                    lineHeight: scaleSize(20),
-                    fontWeight: '500',
+                    width: scaleSize(94),
+                    height: scaleSize(94),
+                    borderRadius: scaleSize(16),
+                    backgroundColor: '#F8F8F8',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                   }}>
-                  上传图片/视频
-                </Text>
-                <Text
-                  style={{
-                    marginTop: scaleSize(8),
-                    color: '#B6B6B6',
-                    fontSize: scaleSize(13),
-                    lineHeight: scaleSize(18),
-                  }}>
-                  能更有效帮助其他人哦～
-                </Text>
-              </View>
-            </Pressable>
+                  <Text
+                    style={{
+                      color: '#222222',
+                      fontSize: scaleSize(34),
+                      lineHeight: scaleSize(34),
+                      fontWeight: '300',
+                    }}>
+                    +
+                  </Text>
+                  <Text
+                    style={{
+                      marginTop: scaleSize(8),
+                      color: '#A0A0A0',
+                      fontSize: scaleSize(12),
+                      lineHeight: scaleSize(16),
+                      fontWeight: '500',
+                    }}>
+                    上传图片
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
           </OrderSectionCard>
 
           <Pressable

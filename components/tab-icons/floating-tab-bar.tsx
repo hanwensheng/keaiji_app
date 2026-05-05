@@ -13,6 +13,11 @@ const TAB_LABELS: Record<SupportedTabName, string> = {
   hot: '热门作品',
   mine: '我的',
 };
+const TAB_BACKGROUND_COLORS: Record<SupportedTabName, string> = {
+  home: '#FFFFFF',
+  hot: '#FFFFFF',
+  mine: '#F6F6F6',
+};
 
 function isSupportedTabName(value: string): value is SupportedTabName {
   return value === 'home' || value === 'hot' || value === 'mine';
@@ -26,6 +31,10 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
   const { width: windowWidth } = useWindowDimensions();
   const bottomInset = useBottomSafeSpacing({ minimum: scaleSize(10) });
   const tabBarWidth = Math.min(scaleSize(345), windowWidth - scaleSize(24));
+  const focusedRouteName = state.routes[state.index]?.name;
+  const tabBackgroundColor = isSupportedTabName(focusedRouteName)
+    ? TAB_BACKGROUND_COLORS[focusedRouteName]
+    : 'transparent';
 
   return (
     <View
@@ -37,7 +46,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
         bottom: 0,
         paddingTop: scaleSize(6),
         paddingBottom: bottomInset,
-        backgroundColor: 'transparent',
+        backgroundColor: tabBackgroundColor,
       }}>
       <View
         pointerEvents="auto"
@@ -52,10 +61,10 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
           flexDirection: 'row',
           paddingHorizontal: scaleSize(8),
           shadowColor: '#000000',
-          shadowOffset: { width: 0, height: scaleSize(4) },
-          shadowOpacity: 0.06,
-          shadowRadius: scaleSize(12),
-          elevation: 4,
+          shadowOffset: { width: 0, height: scaleSize(2) },
+          shadowOpacity: 0.035,
+          shadowRadius: scaleSize(8),
+          elevation: 2,
         }}>
         {state.routes.map((route, index) => {
           if (!isSupportedTabName(route.name)) {

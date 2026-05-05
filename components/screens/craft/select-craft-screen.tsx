@@ -19,6 +19,12 @@ import {
 import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
 import { showGlobalToast } from '@/components/ui/toast-service';
 import {
+  listCatalogEffects,
+  listCatalogMaterials,
+  type CatalogEffect,
+  type CatalogMaterial,
+} from '@/features/catalog';
+import {
   clearActiveDiyDraftId,
   createDiyDraft,
   deleteDiyDraft,
@@ -61,18 +67,22 @@ type StepCardProps = {
 
 const SELECT_CRAFT_CONTENT_TOP_PADDING = 16;
 const MY_DESIGNS_TAB_ID = '__my_designs__';
+const HOME_TAB_BAR_FLOATING_HEIGHT = 63;
+const CRAFT_ACTION_TAB_BAR_GAP = 10;
 
 type CraftBottomActionsProps = {
   /** 是否展示底部操作区。 */
   visible: boolean;
   /** 点击预览。 */
   onPreview: () => void;
-  /** 点击提交订单。 */
+  /** 点击发起订单。 */
   onSubmit: () => void;
   /** 是否提交中。 */
   submitting?: boolean;
   /** 底部动态安全距离。 */
   bottomPadding: number;
+  /** 避开首页底部主 tabbar 的吸底偏移。 */
+  bottomOffset: number;
   /** 设计稿缩放函数。 */
   scaleSize: (value: number) => number;
 };
@@ -261,6 +271,7 @@ function StepCard({
 }: StepCardProps) {
   const titleColor = active ? '#222222' : '#999999';
   const detailText = value ?? selectedDescription ?? subtitle;
+  const shouldShowPreview = showPreview && Boolean(previewSource);
 
   return (
     <Pressable
@@ -318,7 +329,7 @@ function StepCard({
           alignItems: 'center',
           gap: scaleSize(10),
         }}>
-        <CheckBadge scaleSize={scaleSize} dark={false} />
+        <CheckBadge scaleSize={scaleSize} dark={active} />
 
         <Svg width={scaleSize(12)} height={scaleSize(12)} viewBox="0 0 12 12" fill="none">
           <Path
@@ -332,7 +343,7 @@ function StepCard({
 
         <StepPreview
           scaleSize={scaleSize}
-          source={showPreview && Boolean(value) ? previewSource : undefined}
+          source={shouldShowPreview ? previewSource : undefined}
         />
       </View>
     </Pressable>
@@ -348,6 +359,7 @@ function CraftBottomActions({
   onSubmit,
   submitting = false,
   bottomPadding,
+  bottomOffset,
   scaleSize,
 }: CraftBottomActionsProps) {
   if (!visible) {
@@ -360,7 +372,8 @@ function CraftBottomActions({
         position: 'absolute',
         left: 0,
         right: 0,
-        bottom: 0,
+        bottom: bottomOffset,
+        zIndex: 40,
         backgroundColor: '#FFFFFF',
         paddingTop: scaleSize(10),
         paddingBottom: bottomPadding,
@@ -368,7 +381,7 @@ function CraftBottomActions({
         shadowOpacity: 0.08,
         shadowRadius: scaleSize(10),
         shadowOffset: { width: 0, height: scaleSize(-2) },
-        elevation: 8,
+        elevation: 40,
       }}>
       <View
         style={{
@@ -418,7 +431,7 @@ function CraftBottomActions({
               lineHeight: scaleSize(20),
               fontWeight: '500',
             }}>
-            {submitting ? '提交中...' : '提交订单'}
+            {submitting ? '提交中...' : '发起订单'}
           </Text>
         </Pressable>
       </View>
@@ -434,6 +447,8 @@ export function SelectCraftScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const craftActionBottomPadding = useBottomSafeSpacing({ minimum: scaleSize(12) });
+  const craftActionBottomOffset =
+    scaleSize(HOME_TAB_BAR_FLOATING_HEIGHT + CRAFT_ACTION_TAB_BAR_GAP);
   const requireLogin = useRequireLogin();
   const params = useLocalSearchParams<{
     model?: string | string[];
@@ -455,6 +470,8 @@ export function SelectCraftScreen() {
     getSingleParam(params.model)?.trim() || '选择手机型号'
   );
   const [diySummary, setDiySummary] = useState<DiyDraftSummary | null>(null);
+  const [effectOptions, setEffectOptions] = useState<CatalogEffect[]>([]);
+  const [materialOptions, setMaterialOptions] = useState<CatalogMaterial[]>([]);
   const [draftTabs, setDraftTabs] = useState<DiyDraftIndexItem[]>([]);
   const [myDesignItems, setMyDesignItems] = useState<MyDesignCardItem[]>([]);
   const [hasResolvedDraftOnce, setHasResolvedDraftOnce] = useState(false);
@@ -480,6 +497,49 @@ export function SelectCraftScreen() {
     ],
     [draftHeaderTabs]
   );
+
+  const selectedEffectPreviewSource = useMemo(() => {
+    const selectedEffect = effectOptions.find((item) => {
+      return (
+        item.key === selectedEffectKey ||
+        item.id === selectedEffectKey ||
+        item.id === selectedEffectLabel ||
+        item.label === selectedEffectLabel
+      );
+    });
+    const previewUri = selectedEffect?.imageUri ?? selectedEffect?.previewImageUris[0];
+
+    return previewUri ? { uri: previewUri } : undefined;
+  }, [effectOptions, selectedEffectKey, selectedEffectLabel]);
+
+  const selectedMaterialPreviewSource = useMemo(() => {
+    const selectedMaterial = materialOptions.find((item) => {
+      return (
+        item.key === selectedMaterialKey ||
+        item.id === selectedMaterialKey ||
+        item.id === selectedMaterialLabel ||
+        item.label === selectedMaterialLabel
+      );
+    });
+    const previewUri = selectedMaterial?.imageUri ?? selectedMaterial?.previewImageUris[0];
+
+    return previewUri ? { uri: previewUri } : undefined;
+  }, [materialOptions, selectedMaterialKey, selectedMaterialLabel]);
+
+  const hydrateCatalogOptions = useCallback(async () => {
+    try {
+      const [nextEffects, nextMaterials] = await Promise.all([
+        listCatalogEffects(),
+        listCatalogMaterials(),
+      ]);
+
+      setEffectOptions(nextEffects);
+      setMaterialOptions(nextMaterials);
+    } catch {
+      setEffectOptions([]);
+      setMaterialOptions([]);
+    }
+  }, []);
 
   /**
    * 同步顶部多手机壳 tab 数据。
@@ -584,10 +644,15 @@ export function SelectCraftScreen() {
     void hydrateDraft();
   }, [hydrateDraft]);
 
+  useEffect(() => {
+    void hydrateCatalogOptions();
+  }, [hydrateCatalogOptions]);
+
   useFocusEffect(
     useCallback(() => {
       void hydrateDraft();
-    }, [hydrateDraft])
+      void hydrateCatalogOptions();
+    }, [hydrateCatalogOptions, hydrateDraft])
   );
 
   const selectedEffectTitle =
@@ -601,9 +666,24 @@ export function SelectCraftScreen() {
       : selectedMaterialTitle || undefined;
   const latestDesignPreviewUri = diySummary?.renderedPreviewUri ?? diySummary?.coverPreviewUri;
   const designPreviewSource = latestDesignPreviewUri ? { uri: latestDesignPreviewUri } : undefined;
-  const hasCompletedCraftSteps = Boolean(
-    selectedEffectKey && selectedMaterialKey && diySummary?.hasEditorContent
+  const hasCompletedEffectStep = Boolean(
+    selectedEffectKey ||
+      selectedEffectLabel ||
+      selectedEffectTitle ||
+      selectedEffectPreviewSource ||
+      diySummary?.hasEffectSelection
   );
+  const hasCompletedMaterialStep = Boolean(
+    selectedMaterialKey ||
+      selectedMaterialLabel ||
+      materialValue ||
+      selectedMaterialPreviewSource ||
+      diySummary?.hasMaterialSelection
+  );
+  const hasCompletedEditorStep = Boolean(
+    diySummary?.hasEditorContent || latestDesignPreviewUri || designPreviewSource
+  );
+  const hasCompletedCraftSteps = hasCompletedEffectStep && hasCompletedMaterialStep && hasCompletedEditorStep;
   const craftTabActive = activeHomePrimaryTab === 'craft' && Boolean(currentDraftId);
   const showHomeOverlay = hasResolvedDraftOnce && !currentDraftId && draftTabs.length === 0;
   const myDesignActionSheetConfig = useMemo(() => {
@@ -827,7 +907,7 @@ export function SelectCraftScreen() {
         activeDraftId={activeHomePrimaryTab === 'my-designs' ? MY_DESIGNS_TAB_ID : currentDraftId}
         onSelectTab={handleSelectDraftTab}
         showMoreActions={craftTabActive}>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, position: 'relative' }}>
           {activeHomePrimaryTab === 'my-designs' ? (
             <MyDesignsPanel
               items={myDesignItems}
@@ -856,7 +936,9 @@ export function SelectCraftScreen() {
               contentContainerStyle={{
                 paddingTop: scaleSize(SELECT_CRAFT_CONTENT_TOP_PADDING + 5),
                 paddingHorizontal: scaleSize(17),
-                paddingBottom: hasCompletedCraftSteps ? scaleSize(92) + craftActionBottomPadding : scaleSize(28),
+                paddingBottom: hasCompletedCraftSteps
+                  ? scaleSize(92) + craftActionBottomPadding + craftActionBottomOffset
+                  : scaleSize(28),
               }}>
               <View
                 style={{
@@ -870,8 +952,9 @@ export function SelectCraftScreen() {
                   title="选择呈现效果"
                   subtitle="双层图立体高级/单层图简约大气"
                   value={selectedEffectTitle}
-                  active={Boolean(selectedEffectKey)}
-                  showPreview={false}
+                  active={hasCompletedEffectStep}
+                  showPreview
+                  previewSource={selectedEffectPreviewSource}
                   selectedDescription="双层图立体高级/单层图简约大气"
                   onPress={() => router.push('/select-effect')}
                   scaleSize={scaleSize}
@@ -890,8 +973,9 @@ export function SelectCraftScreen() {
                   title="选择手机壳材质"
                   subtitle="素肌壳质感高级/晶透壳简约"
                   value={materialValue}
-                  active={Boolean(selectedMaterialKey)}
-                  showPreview={false}
+                  active={hasCompletedMaterialStep}
+                  showPreview
+                  previewSource={selectedMaterialPreviewSource}
                   selectedDescription="素肌壳质感高级/晶透壳简约"
                   onPress={() => router.push('/select-material')}
                   scaleSize={scaleSize}
@@ -909,13 +993,13 @@ export function SelectCraftScreen() {
                   index="3."
                   title="上传图片DIY"
                   subtitle="轻松DIY，随心如意"
-                  value={diySummary?.hasEditorContent ? '已完成图案设计' : undefined}
-                  active={Boolean(diySummary?.hasEditorContent)}
+                  value={hasCompletedEditorStep ? '已完成图案设计' : undefined}
+                  active={hasCompletedEditorStep}
                   showPreview
                   previewSource={designPreviewSource}
                   selectedDescription="轻松DIY，随心如意"
                   onPress={() => {
-                    if (!selectedEffectKey || !selectedMaterialKey) {
+                    if (!hasCompletedEffectStep || !hasCompletedMaterialStep) {
                       showToast('请先完成选择效果和选择材质');
                       return;
                     }
@@ -929,11 +1013,12 @@ export function SelectCraftScreen() {
           ) : null}
 
           <CraftBottomActions
-            visible={craftTabActive && hasCompletedCraftSteps}
+            visible={activeHomePrimaryTab !== 'my-designs' && Boolean(currentDraftId) && hasCompletedCraftSteps}
             onPreview={handlePreviewDesign}
             onSubmit={handleOpenSubmitConfirm}
             submitting={submitting}
             bottomPadding={craftActionBottomPadding}
+            bottomOffset={craftActionBottomOffset}
             scaleSize={scaleSize}
           />
 
@@ -950,7 +1035,7 @@ export function SelectCraftScreen() {
         title="提交确认"
         description="您确定完成了手机壳设计吗?"
         cancelLabel="继续编辑"
-        confirmLabel="提交订单"
+        confirmLabel="发起订单"
         loading={submitting}
         loadingLabel="提交中..."
         onCancel={() => setSubmitConfirmVisible(false)}

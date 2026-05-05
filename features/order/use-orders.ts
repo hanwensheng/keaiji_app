@@ -9,6 +9,7 @@ import {
   deleteOrder,
   loadOrderRecords,
   payOrder,
+  refreshOrderDetail,
   requestOrderRefund,
   submitOrderReview,
   updateOrderAddress,
@@ -76,11 +77,36 @@ export function useOrders() {
     }
   }, []);
 
+  const refreshDetail = useCallback(async (orderId: string) => {
+    setLoading(true);
+
+    try {
+      const nextOrder = await refreshOrderDetail(orderId);
+
+      if (nextOrder) {
+        setOrders((current) =>
+          current.some((order) => order.orderId === nextOrder.orderId)
+            ? current.map((order) => (order.orderId === nextOrder.orderId ? nextOrder : order))
+            : [nextOrder, ...current]
+        );
+      }
+
+      setErrorMessage('');
+      return nextOrder;
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error, '获取订单详情失败，请稍后重试'));
+      throw error;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   return {
     orders,
     loading,
     errorMessage,
     refresh,
+    refreshDetail,
     createOrder: (input: CreateOrderInput) => mutate(() => createPaidOrder(input)),
     payOrder: (orderId: string) => mutate(() => payOrder(orderId)),
     updateAddress: (orderId: string, address: OrderAddressSnapshot) => mutate(() => updateOrderAddress(orderId, address)),

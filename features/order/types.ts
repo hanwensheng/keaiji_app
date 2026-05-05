@@ -41,6 +41,7 @@ export type OrderReview = {
   tags: string[];
   content: string;
   anonymous: boolean;
+  imageUris?: string[];
   createdAt: string;
 };
 
@@ -63,6 +64,8 @@ export type OrderRecord = {
   estimatedDeliveryText?: string;
   logisticsSummary?: string;
   logisticsDetail?: string;
+  courier?: string;
+  trackingNumber?: string;
   logisticsSigned?: boolean;
   createdAt: string;
   paidAt?: string;
@@ -85,4 +88,9 @@ export type SubmitOrderReviewInput = {
   tags: string[];
   content: string;
   anonymous: boolean;
+  imageAssets?: {
+    uri: string;
+    fileName?: string | null;
+    mimeType?: string | null;
+  }[];
 };

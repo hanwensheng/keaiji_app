@@ -83,6 +83,7 @@ function normalizeOrderRecord(input: OrderRecord): OrderRecord {
           ...input.review,
           rating: Number(input.review.rating) || 0,
           tags: Array.isArray(input.review.tags) ? input.review.tags : [],
+          imageUris: Array.isArray(input.review.imageUris) ? input.review.imageUris : [],
         }
       : undefined,
   };
@@ -395,7 +396,9 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
     refundDeadlineAt: readIsoTime(raw, ['refundDeadlineAt', 'refundExpireTime']),
     estimatedDeliveryText: readString(raw, ['estimatedDeliveryText', 'deliveryTimeText']),
     logisticsSummary: readString(raw, ['logisticsSummary', 'logisticsStatus', 'orderStatusDesc']),
-    logisticsDetail: readString(raw, ['logisticsDetail', 'logisticsInfo']),
+    logisticsDetail: readString(raw, ['logisticsDetail', 'logisticsInfo', 'courier', 'trackingNumber']),
+    courier: readString(raw, ['courier', 'expressCompany', 'deliveryCompany']),
+    trackingNumber: readString(raw, ['trackingNumber', 'trackingNo', 'expressNo', 'deliveryNo']),
     logisticsSigned,
     createdAt,
     paidAt,
@@ -551,6 +554,37 @@ async function refreshOrderByIdentity(order: OrderRecord) {
   }
 }
 
+export async function refreshOrderDetail(orderId: string) {
+  const currentOrders = await readStoredOrderRecords();
+  const currentOrder = currentOrders.find((order) => order.orderId === orderId) ?? null;
+
+  if (!currentOrder) {
+    return null;
+  }
+
+  if (!getAccessToken()) {
+    return currentOrder;
+  }
+
+  const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(currentOrder));
+
+  if (remoteIdentifier !== undefined) {
+    const result = await orderApi.findById(remoteIdentifier);
+    const payload = unwrapApiResult<OrdOrderBean>(result, {
+      fallbackMessage: '获取订单详情失败。',
+    });
+
+    if (payload && typeof payload === 'object') {
+      const nextOrder = mapRemoteOrder(payload as unknown as Record<string, unknown>);
+      await mergeOrdersIntoCache([nextOrder]);
+      return nextOrder;
+    }
+  }
+
+  const refreshedOrder = await refreshOrderByIdentity(currentOrder);
+  return refreshedOrder ?? currentOrder;
+}
+
 function shouldFallbackToLocal(error: unknown) {
   return error instanceof ApiError ? error.isNetworkError || error.isTimeout : false;
 }
@@ -599,6 +633,26 @@ function toRemoteImageUri(uri?: string) {
   }
 
   return normalized.startsWith('http://') || normalized.startsWith('https://') ? normalized : undefined;
+}
+
+async function uploadOrderReviewImages(input: SubmitOrderReviewInput) {
+  const imageAssets = input.imageAssets ?? [];
+
+  if (!imageAssets.length) {
+    return [] as string[];
+  }
+
+  const uploadResults = await Promise.all(
+    imageAssets.map((asset, index) =>
+      uploadImageToRemote({
+        uri: asset.uri,
+        fileName: asset.fileName || `order-review-${index + 1}.jpg`,
+        contentType: asset.mimeType || undefined,
+      })
+    )
+  );
+
+  return uploadResults.map((result) => result.showUrl);
 }
 
 function resolveIsRingFromDraft(input: CreateOrderInput, draft: Awaited<ReturnType<typeof loadDiyDraft>>) {
@@ -952,8 +1006,13 @@ export async function submitOrderReview(orderId: string, input: SubmitOrderRevie
   const currentOrders = await readStoredOrderRecords();
   const currentOrder = currentOrders.find((order) => order.orderId === orderId) ?? null;
   const remoteIdentifier = resolveRemoteOrderIdentifier(currentOrder);
+  const canSubmitRemoteReview =
+    currentOrder && getAccessToken() && remoteIdentifier && /^\d+$/.test(String(remoteIdentifier));
+  const imageUris = canSubmitRemoteReview
+    ? await uploadOrderReviewImages(input)
+    : input.imageAssets?.map((asset) => asset.uri) ?? [];
 
-  if (currentOrder && getAccessToken() && remoteIdentifier && /^\d+$/.test(String(remoteIdentifier))) {
+  if (canSubmitRemoteReview) {
     const result = await orderReviewApi.save({
       orderId: toNumericOrStringId(String(remoteIdentifier)) as any,
       rating: input.rating,
@@ -983,6 +1042,7 @@ export async function submitOrderReview(orderId: string, input: SubmitOrderRevie
               tags: input.tags,
               content: input.content,
               anonymous: input.anonymous,
+              imageUris,
               createdAt: now,
             },
           }
