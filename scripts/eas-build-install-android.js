@@ -8,6 +8,7 @@ const path = require('node:path');
 const BUILD_ID_PATTERN = /builds\/([0-9a-f-]{36})/i;
 const FINAL_STATUSES = new Set(['FINISHED', 'ERRORED', 'CANCELED']);
 const LOCAL_PROXY_PORTS = [7897, 7890, 7891, 7892, 7893, 1080, 10808];
+const DIRECT_HOSTS = ['storage.googleapis.com', '.googleapis.com'];
 
 function parseArgs(argv) {
   const options = {
@@ -239,6 +240,15 @@ function createToolEnv() {
     env.ALL_PROXY = env.ALL_PROXY || proxy;
     env.all_proxy = env.all_proxy || proxy;
   }
+
+  const noProxy = new Set(
+    [env.NO_PROXY, env.no_proxy]
+      .filter(Boolean)
+      .flatMap((value) => value.split(',').map((part) => part.trim()).filter(Boolean)),
+  );
+  DIRECT_HOSTS.forEach((host) => noProxy.add(host));
+  env.NO_PROXY = Array.from(noProxy).join(',');
+  env.no_proxy = env.NO_PROXY;
 
   return env;
 }
