@@ -7,6 +7,8 @@ import { normalizePhoneNumber, useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
+const SMS_CODE_LENGTH = 6;
+
 /**
  * 更换手机号第二步：填写新手机号。
  */
@@ -50,7 +52,7 @@ export function SetPhoneScreen() {
       return;
     }
 
-    if (code.length < 4) {
+    if (code.length < SMS_CODE_LENGTH) {
       showToast('请输入验证码');
       return;
     }
@@ -65,7 +67,13 @@ export function SetPhoneScreen() {
         title="设置手机号"
         onBack={() => router.back()}
         scrollable={false}
-        footer={<MinePrimaryButton label="提交" onPress={handleSubmit} disabled={normalizedPhone.length !== 11 || code.length < 4} />}>
+        footer={
+          <MinePrimaryButton
+            label="提交"
+            onPress={handleSubmit}
+            disabled={normalizedPhone.length !== 11 || code.length < SMS_CODE_LENGTH}
+          />
+        }>
         <View style={{ paddingTop: scaleSize(26) }}>
           <Text
             style={{

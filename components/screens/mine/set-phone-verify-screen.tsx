@@ -3,9 +3,11 @@ import { useRouter } from 'expo-router';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { MinePageShell, MinePrimaryButton } from '@/components/mine';
-import { maskPhoneNumber, useAccountProfile } from '@/features/account';
+import { maskPhoneNumber, normalizePhoneNumber, useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
+
+const SMS_CODE_LENGTH = 6;
 
 /**
  * 更换手机号第一步：校验旧手机号。
@@ -13,10 +15,10 @@ import { useTransientToast } from '@/hooks/use-transient-toast';
 export function SetPhoneVerifyScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
-  const { profile } = useAccountProfile();
+  const { profile, requestSmsCode } = useAccountProfile();
   const { showToast } = useTransientToast();
   const [code, setCode] = useState('');
-  const [countdown, setCountdown] = useState(56);
+  const [countdown, setCountdown] = useState(0);
 
   useEffect(() => {
     if (countdown <= 0) {
@@ -27,8 +29,28 @@ export function SetPhoneVerifyScreen() {
     return () => clearTimeout(timer);
   }, [countdown]);
 
+  const handleSendCode = async () => {
+    if (countdown > 0) {
+      return;
+    }
+
+    const phone = normalizePhoneNumber(profile?.phone ?? '');
+    if (phone.length !== 11) {
+      showToast('当前手机号异常，请重新登录后重试');
+      return;
+    }
+
+    try {
+      await requestSmsCode(phone);
+      setCountdown(56);
+      showToast('验证码已发送');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '验证码发送失败，请稍后再试');
+    }
+  };
+
   const handleNext = () => {
-    if (code.length < 4) {
+    if (code.length < SMS_CODE_LENGTH) {
       showToast('请输入验证码');
       return;
     }
@@ -42,7 +64,7 @@ export function SetPhoneVerifyScreen() {
         title="设置手机号"
         onBack={() => router.back()}
         scrollable={false}
-        footer={<MinePrimaryButton label="下一步" onPress={handleNext} disabled={code.length < 4} />}>
+        footer={<MinePrimaryButton label="下一步" onPress={handleNext} disabled={code.length < SMS_CODE_LENGTH} />}>
         <View style={{ paddingTop: scaleSize(26) }}>
           <Text
             style={{
@@ -78,7 +100,7 @@ export function SetPhoneVerifyScreen() {
               value={code}
             />
 
-            <Pressable onPress={() => (countdown <= 0 ? setCountdown(56) : undefined)}>
+            <Pressable onPress={() => void handleSendCode()}>
               <Text
                 style={{
                   color: countdown > 0 ? '#B6B6B6' : '#222222',
@@ -86,7 +108,7 @@ export function SetPhoneVerifyScreen() {
                   lineHeight: scaleSize(18),
                   fontWeight: '500',
                 }}>
-                {countdown > 0 ? `重新发送（${countdown}s）` : '重新发送'}
+                {countdown > 0 ? `重新发送（${countdown}s）` : '获取验证码'}
               </Text>
             </Pressable>
           </View>

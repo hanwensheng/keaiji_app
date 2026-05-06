@@ -27,6 +27,24 @@ function pickFirstParam(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value;
 }
 
+function parseMoney(value: unknown) {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+
+  if (typeof value !== 'string') {
+    return 0;
+  }
+
+  const normalized = value
+    .trim()
+    .replace(/[,\s]/g, '')
+    .replace(/[￥¥]/g, '')
+    .replace(/元$/u, '');
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 function mapAccountCoupon(coupon: AccountCoupon): OrderCouponSnapshot {
   return {
     id: coupon.id,
@@ -47,6 +65,17 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
     return null;
   }
 
+  const effectPrice = parseMoney(draft.product.effectPrice);
+  const materialBasePrice = parseMoney(draft.product.materialCasePrice);
+  const materialRingPrice = parseMoney(draft.product.materialRingPrice);
+  const materialPrice =
+    draft.product.materialPrice !== undefined
+      ? parseMoney(draft.product.materialPrice)
+      : draft.product.materialVariantKey === 'mag-safe'
+        ? Number((materialBasePrice + materialRingPrice).toFixed(2))
+        : materialBasePrice;
+  const totalPrice = Number((effectPrice + materialPrice).toFixed(2));
+
   return {
     draftId: draft.draftId,
     previewUri:
@@ -56,14 +85,22 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
       draft.summary.coverPreviewUri,
     modelName: draft.product.modelName,
     effectLabel: draft.product.effectLabel,
+    effectPrice,
     materialLabel: draft.product.materialLabel,
-    unitSalePrice: 169,
-    unitOriginalPrice: 199.99,
+    materialBasePrice,
+    materialRingPrice,
+    materialPrice,
+    unitSalePrice: totalPrice,
+    unitOriginalPrice: totalPrice,
   };
 }
 
 function formatPrice(amount: number) {
   return amount.toFixed(2);
+}
+
+function isOrderPaidStatus(status?: string) {
+  return status === 'pending-shipment' || status === 'pending-receive' || status === 'completed';
 }
 
 export function OrderConfirmScreen() {
@@ -105,7 +142,10 @@ export function OrderConfirmScreen() {
     setProduct(targetOrder?.product ?? null);
   }, [draftId, orderId, orders]);
 
-  const goodsAmount = useMemo(() => Number(((product?.unitSalePrice ?? 169) * quantity).toFixed(2)), [product, quantity]);
+  const goodsAmount = useMemo(
+    () => Number(((product?.unitSalePrice ?? 0) * quantity).toFixed(2)),
+    [product, quantity]
+  );
   const availableCoupons = useMemo(
     () => {
       if (!REMOTE_COUPON_SETTLEMENT_ENABLED) {
@@ -188,10 +228,22 @@ export function OrderConfirmScreen() {
         return;
       }
 
+      if (isOrderPaidStatus(nextOrder.status)) {
+        showToast('下单成功');
+        router.replace({
+          pathname: '/order-success',
+          params: {
+            orderId: nextOrder.orderId,
+          },
+        });
+        return;
+      }
+
+      showToast('订单已创建，支付确认中，请在订单记录继续支付');
       router.replace({
-        pathname: '/order-success',
+        pathname: '/mine-orders',
         params: {
-          orderId: nextOrder.orderId,
+          tab: nextOrder.status === 'pending-payment' ? 'pending-payment' : 'all',
         },
       });
     } catch (error) {
@@ -206,7 +258,7 @@ export function OrderConfirmScreen() {
         onBack={() => router.back()}
         footer={
           <MinePrimaryButton
-            label={`立即支付 ¥${payableAmount.toFixed(0)}`}
+            label={`立即支付 ¥${formatPrice(payableAmount)}`}
             onPress={() => void handlePayNow()}
             disabled={loading}
           />
@@ -271,7 +323,7 @@ export function OrderConfirmScreen() {
                     lineHeight: scaleSize(20),
                   }}>
                   注塑工艺：
-                  {product?.effectLabel ?? '双层云悬浮'}
+                  {product?.effectLabel ?? '未选择工艺'}
                 </Text>
                 <Text
                   style={{
@@ -281,7 +333,7 @@ export function OrderConfirmScreen() {
                     lineHeight: scaleSize(20),
                   }}>
                   手机壳材质：
-                  {product?.materialLabel ?? '琉光素肌壳'}
+                  {product?.materialLabel ?? '未选择材质'}
                 </Text>
 
                 <View style={{ marginTop: scaleSize(12), flexDirection: 'row', alignItems: 'center' }}>
@@ -292,7 +344,7 @@ export function OrderConfirmScreen() {
                       lineHeight: scaleSize(24),
                       fontWeight: '700',
                     }}>
-                    ¥{product?.unitSalePrice ?? 169}
+                    ¥{formatPrice(product?.unitSalePrice ?? 0)}
                   </Text>
                   <Text
                     style={{
@@ -302,7 +354,7 @@ export function OrderConfirmScreen() {
                       lineHeight: scaleSize(18),
                       textDecorationLine: 'line-through',
                     }}>
-                    ¥{formatPrice(product?.unitOriginalPrice ?? 199.99)}
+                    ¥{formatPrice(product?.unitOriginalPrice ?? product?.unitSalePrice ?? 0)}
                   </Text>
                 </View>
               </View>

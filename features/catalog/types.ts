@@ -24,6 +24,7 @@ export type CatalogEffect = {
   intro?: string;
   imageUri?: string;
   previewImageUris: string[];
+  price?: number;
   craftMode: 'single' | 'dual';
   sort?: number;
 };
@@ -35,5 +36,7 @@ export type CatalogMaterial = {
   intro?: string;
   imageUri?: string;
   previewImageUris: string[];
+  casePrice?: number;
+  ringPrice?: number;
   sort?: number;
 };

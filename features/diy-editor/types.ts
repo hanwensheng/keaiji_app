@@ -207,12 +207,20 @@ export type DiyDraftProduct = {
   effectId?: string;
   /** 效果文案。 */
   effectLabel?: string;
+  /** 效果价格。 */
+  effectPrice?: number;
   /** 材质 key。 */
   materialKey?: string;
   /** 材质 ID。 */
   materialId?: string;
   /** 材质文案。 */
   materialLabel?: string;
+  /** 材质基础价格。 */
+  materialCasePrice?: number;
+  /** 磁环价格。 */
+  materialRingPrice?: number;
+  /** 当前规格下材质总价。 */
+  materialPrice?: number;
   /** 材质规格 key。 */
   materialVariantKey?: string;
   /** 材质规格文案。 */

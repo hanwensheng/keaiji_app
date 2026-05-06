@@ -166,6 +166,7 @@ export function SelectEffectScreen() {
         effectKey: selectedEffect?.key ?? selectedOption?.key,
         effectId: selectedEffect?.id,
         effectLabel: selectedEffect?.label ?? selectedOption?.title,
+        effectPrice: selectedEffect?.price,
       });
     }
 

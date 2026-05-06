@@ -38,6 +38,7 @@ export type AuthHandlers = {
 export type ApiRequestConfig = AxiosRequestConfig & {
   skipAuth?: boolean;
   skipAuthRefresh?: boolean;
+  allowBusinessError?: boolean;
   requestId?: string;
 };
 
@@ -63,6 +64,7 @@ declare module 'axios' {
   interface AxiosRequestConfig {
     skipAuth?: boolean;
     skipAuthRefresh?: boolean;
+    allowBusinessError?: boolean;
     requestId?: string;
   }
 }

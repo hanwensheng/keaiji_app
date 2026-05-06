@@ -150,6 +150,7 @@ function mapRemoteEffect(input: RemoteEffectPayload, index: number): CatalogEffe
     intro: readString(input, ['effectIntro', 'intro']) || undefined,
     imageUri: readString(input, ['effectImg', 'img']) || undefined,
     previewImageUris,
+    price: readNumber(input, ['effectPrice', 'price']),
     craftMode: inferCraftModeFromEffectLabel(label),
     sort: readNumber(input, ['sortNum', 'sort']),
   };
@@ -174,6 +175,8 @@ function mapRemoteMaterial(input: RemoteMaterialPayload, index: number): Catalog
     intro: readString(input, ['caseIntro', 'intro']) || undefined,
     imageUri: readString(input, ['caseImg', 'img']) || undefined,
     previewImageUris,
+    casePrice: readNumber(input, ['casePrice', 'price']),
+    ringPrice: readNumber(input, ['ringPrice']),
     sort: readNumber(input, ['sortNum', 'sort']),
   };
 }

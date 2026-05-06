@@ -5,6 +5,7 @@ import type { AccountProfile } from './types';
 import {
   addAccountAddress,
   appendMockAddress,
+  bindWechatPhoneAndLogin,
   changeAccountPhoneNumber,
   claimInviteAllowance,
   deleteAccountAddress,
@@ -97,6 +98,8 @@ export function useAccountProfile() {
     requestSmsCode: (phone: string) => runWithLoading(() => requestSmsLoginCode(phone)),
     loginBySmsCode: (phone: string, smsCode: string) => mutate(() => loginWithSmsCode(phone, smsCode)),
     loginByWechat: (code: string) => mutate(() => loginWithWechatAuth(code)),
+    bindWechatPhone: (openId: string, phone: string, smsCode: string) =>
+      mutate(() => bindWechatPhoneAndLogin(openId, phone, smsCode)),
     logout: () => mutate(() => logoutAccount()),
     changePhoneNumber: (phone: string, smsCode?: string) => mutate(() => changeAccountPhoneNumber(phone, smsCode)),
     setNotificationsEnabled: (value: boolean) =>

@@ -29,19 +29,28 @@ const KEYPAD_ROWS = [
     { key: 'delete', label: '⌫' },
   ],
 ];
+const SMS_CODE_LENGTH = 6;
 
 /**
  * 登录验证码页。
  */
 export function LoginCodeScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ phone?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    mode?: string | string[];
+    openId?: string | string[];
+    phone?: string | string[];
+  }>();
   const { scaleSize } = useDesignScale();
-  const { loading, loginBySmsCode } = useAccountProfile();
+  const { bindWechatPhone, loading, loginBySmsCode } = useAccountProfile();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const rawPhone = Array.isArray(params.phone) ? params.phone[0] : params.phone;
+  const rawMode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
+  const rawOpenId = Array.isArray(params.openId) ? params.openId[0] : params.openId;
   const phone = normalizePhoneNumber(rawPhone ?? '');
+  const openId = rawOpenId?.trim() ?? '';
+  const isWechatBindMode = rawMode === 'wechat-bind' && Boolean(openId);
   const keypadBottomPadding = useBottomSafeSpacing({
     minimum: scaleSize(18),
     extra: scaleSize(8),
@@ -62,7 +71,7 @@ export function LoginCodeScreen() {
       return;
     }
 
-    if (code.length >= 4) {
+    if (code.length >= SMS_CODE_LENGTH) {
       return;
     }
 
@@ -70,7 +79,7 @@ export function LoginCodeScreen() {
     setError('');
     setCode(nextCode);
 
-    if (nextCode.length !== 4) {
+    if (nextCode.length !== SMS_CODE_LENGTH) {
       return;
     }
 
@@ -80,7 +89,9 @@ export function LoginCodeScreen() {
       return;
     }
 
-    void loginBySmsCode(phone, nextCode)
+    const submitTask = isWechatBindMode ? bindWechatPhone(openId, phone, nextCode) : loginBySmsCode(phone, nextCode);
+
+    void submitTask
       .then(() => {
         router.replace('/mine');
       })
@@ -107,8 +118,21 @@ export function LoginCodeScreen() {
             fontWeight: '700',
             textAlign: 'center',
           }}>
-          请输入验证码
+          {isWechatBindMode ? '绑定手机号' : '请输入验证码'}
         </Text>
+
+        {isWechatBindMode ? (
+          <Text
+            style={{
+              marginTop: scaleSize(8),
+              color: '#8E8E93',
+              fontSize: scaleSize(14),
+              lineHeight: scaleSize(20),
+              textAlign: 'center',
+            }}>
+            输入短信验证码后将自动完成微信登录
+          </Text>
+        ) : null}
 
         <View
           style={{
@@ -116,14 +140,14 @@ export function LoginCodeScreen() {
             flexDirection: 'row',
             justifyContent: 'space-between',
           }}>
-          {new Array(4).fill(null).map((_, index) => {
+          {new Array(SMS_CODE_LENGTH).fill(null).map((_, index) => {
             const value = code[index];
 
             return (
               <View
                 key={index}
                 style={{
-                  width: scaleSize(70),
+                  width: scaleSize(48),
                   height: scaleSize(64),
                   borderRadius: scaleSize(16),
                   backgroundColor: '#F5F5F5',

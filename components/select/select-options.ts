@@ -12,8 +12,8 @@ export const MATERIAL_OPTIONS: SelectionOption[] = [];
  * 材质页二级规格选项。
  */
 export const MATERIAL_VARIANTS: SelectionSecondaryOption[] = [
-  { key: 'mag-safe', title: '磁环' },
   { key: 'bare-shell', title: '裸壳' },
+  { key: 'mag-safe', title: '磁环' },
 ];
 
 export const IMAGE_OPTIONS: string[] = [];

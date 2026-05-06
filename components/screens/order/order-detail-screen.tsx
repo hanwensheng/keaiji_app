@@ -32,6 +32,41 @@ function formatPrice(amount: number) {
   return amount.toFixed(2);
 }
 
+function isWechatPayCanceled(error: unknown) {
+  return error instanceof Error && error.message.includes('用户已取消操作');
+}
+
+function resolveOrderPaymentDeadlineTimestamp(order: OrderRecord) {
+  if (order.paymentDeadlineAt) {
+    const deadlineTimestamp = Date.parse(order.paymentDeadlineAt);
+
+    if (!Number.isNaN(deadlineTimestamp)) {
+      return deadlineTimestamp;
+    }
+  }
+
+  const createdAtTimestamp = Date.parse(order.createdAt);
+
+  if (Number.isNaN(createdAtTimestamp)) {
+    return null;
+  }
+
+  return createdAtTimestamp + 15 * 60 * 1000;
+}
+
+function getDisplayOrderStatus(order: OrderRecord) {
+  if (order.status !== 'pending-payment') {
+    return order.status;
+  }
+
+  const deadlineTimestamp = resolveOrderPaymentDeadlineTimestamp(order);
+  if (deadlineTimestamp !== null && deadlineTimestamp <= Date.now()) {
+    return 'closed' as const;
+  }
+
+  return order.status;
+}
+
 function buildLogisticsTitle(order: OrderRecord) {
   const summary = order.logisticsSummary || (order.courier ? `${order.courier}运输中` : '运输中');
 
@@ -78,7 +113,9 @@ export function OrderDetailScreen() {
   const order = useMemo(() => orders.find((item) => item.orderId === orderId) ?? null, [orderId, orders]);
   const paymentCountdown = useCountdownLabel(order?.paymentDeadlineAt);
   const refundCountdown = useCountdownLabel(order?.refundDeadlineAt);
-  const paymentActionLabel = paymentCountdown ? `去支付 ${paymentCountdown}` : '去支付';
+  const displayStatus = order ? getDisplayOrderStatus(order) : null;
+  const paymentActionLabel =
+    displayStatus === 'pending-payment' && paymentCountdown ? `去支付 ${paymentCountdown}` : '去支付';
   const [expanded, setExpanded] = useState(false);
   const [cancelVisible, setCancelVisible] = useState(false);
   const [cancelReason, setCancelReason] = useState('暂时不需要这个商品');
@@ -86,6 +123,7 @@ export function OrderDetailScreen() {
   const [refundReason, setRefundReason] = useState('无法使用/少用/错用优惠券');
   const [refundSuccessVisible, setRefundSuccessVisible] = useState(false);
   const [confirmReceiveVisible, setConfirmReceiveVisible] = useState(false);
+  const [paySubmitting, setPaySubmitting] = useState(false);
   const [sheetSubmitting, setSheetSubmitting] = useState(false);
   const pendingSheetActionRef = useRef<(() => void) | null>(null);
 
@@ -138,19 +176,38 @@ export function OrderDetailScreen() {
   };
 
   const handlePay = async () => {
-    if (!order) {
+    if (!order || paySubmitting) {
       return;
     }
 
     try {
-      await payOrder(order.orderId);
-      showToast('支付成功，订单已进入待发货');
+      setPaySubmitting(true);
+      const nextOrder = await payOrder(order.orderId);
+      const nextStatus = Array.isArray(nextOrder) ? undefined : nextOrder?.status;
+
+      if (nextStatus === 'pending-shipment') {
+        showToast('支付成功，订单已进入待发货');
+        router.replace({
+          pathname: '/mine-orders',
+          params: { tab: 'pending-shipment' },
+        });
+        return;
+      }
+
+      showToast('支付已发起，等待微信回调确认，当前仍为待支付');
       router.replace({
         pathname: '/mine-orders',
-        params: { tab: 'pending-shipment' },
+        params: { tab: 'pending-payment' },
       });
     } catch (error) {
+      if (isWechatPayCanceled(error)) {
+        showToast('已取消支付，订单仍为待支付');
+        return;
+      }
+
       showToast(error instanceof Error ? error.message : '支付失败，请稍后重试');
+    } finally {
+      setPaySubmitting(false);
     }
   };
 
@@ -278,11 +335,11 @@ export function OrderDetailScreen() {
   return (
     <>
       <MinePageShell
-        title={getDetailTitle(order)}
+        title={displayStatus === 'closed' ? '交易关闭' : getDetailTitle(order)}
         onBack={() => router.back()}
-        rightSlotWidth={order.status === 'pending-payment' ? 138 : 36}
+        rightSlotWidth={displayStatus === 'pending-payment' ? 138 : 36}
         right={
-          order.status === 'pending-payment' ? (
+          displayStatus === 'pending-payment' ? (
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Text
                 style={{
@@ -315,16 +372,17 @@ export function OrderDetailScreen() {
           ) : null
         }
         footer={
-          order.status === 'pending-payment' ? (
+          displayStatus === 'pending-payment' ? (
             <DoubleFooter
               leftLabel="取消订单"
-              rightLabel={paymentActionLabel}
+              rightLabel={paySubmitting ? '支付中...' : paymentActionLabel}
               onLeft={() => setCancelVisible(true)}
               onRight={() => void handlePay()}
+              disabled={paySubmitting}
             />
-          ) : order.status === 'pending-shipment' ? (
+          ) : displayStatus === 'pending-shipment' ? (
             <SingleFooter label={refundCountdown ? `申请退款 ${refundCountdown}` : '申请退款'} onPress={() => setRefundVisible(true)} />
-          ) : order.status === 'pending-receive' ? (
+          ) : displayStatus === 'pending-receive' ? (
             <DoubleFooter
               leftLabel="查看物流"
               rightLabel="确认收货"
@@ -365,9 +423,14 @@ export function OrderDetailScreen() {
             gap: scaleSize(14),
             paddingBottom: scaleSize(16),
           }}>
-          <OrderStatusHero order={order} paymentCountdown={paymentCountdown} refundCountdown={refundCountdown} />
+          <OrderStatusHero
+            order={order}
+            displayStatus={displayStatus ?? order.status}
+            paymentCountdown={paymentCountdown}
+            refundCountdown={refundCountdown}
+          />
 
-          {order.status === 'pending-payment' ? (
+          {displayStatus === 'pending-payment' ? (
             <OrderSectionCard
               style={{
                 paddingTop: scaleSize(6),
@@ -386,7 +449,7 @@ export function OrderDetailScreen() {
                 }
               />
             </OrderSectionCard>
-          ) : order.status === 'pending-shipment' || order.status === 'pending-receive' ? (
+          ) : displayStatus === 'pending-shipment' || displayStatus === 'pending-receive' ? (
             <OrderSectionCard
               style={{
                 paddingTop: scaleSize(18),
@@ -394,13 +457,13 @@ export function OrderDetailScreen() {
               }}>
               <OrderDetailTimeline
                 title={
-                  order.status === 'pending-shipment'
+                  displayStatus === 'pending-shipment'
                     ? (order.logisticsSummary ?? '商品正在定制中，请耐心等待发货')
                     : buildLogisticsTitle(order)
                 }
-                detail={order.status === 'pending-receive' ? buildLogisticsDetail(order) : undefined}
-                delivered={order.status === 'pending-receive'}
-                showMore={order.status === 'pending-receive'}
+                detail={displayStatus === 'pending-receive' ? buildLogisticsDetail(order) : undefined}
+                delivered={displayStatus === 'pending-receive'}
+                showMore={displayStatus === 'pending-receive'}
                 onPressMore={() => void handleViewLogistics()}
                 address={order.address}
               />
@@ -415,7 +478,7 @@ export function OrderDetailScreen() {
             <OrderProductHeader
               order={order}
               bottomActions={
-                order.status === 'pending-shipment' || order.status === 'pending-receive' || order.status === 'completed' ? (
+                displayStatus === 'pending-shipment' || displayStatus === 'pending-receive' || displayStatus === 'completed' ? (
                   <OrderActionButton
                     label="再买一单"
                     onPress={() =>
@@ -436,7 +499,7 @@ export function OrderDetailScreen() {
                 borderTopColor: '#F0F0F0',
                 paddingTop: scaleSize(10),
               }}>
-              {order.status === 'pending-payment' ? (
+              {displayStatus === 'pending-payment' ? (
                 <>
                   <OrderInfoRow label="商品总价" value={`¥ ${formatPrice(order.goodsAmount)}`} />
                   <OrderInfoRow label="订单运费" value="免配送费" />
@@ -567,16 +630,18 @@ export function OrderDetailScreen() {
 
 function OrderStatusHero({
   order,
+  displayStatus,
   paymentCountdown,
   refundCountdown,
 }: {
   order: OrderRecord;
+  displayStatus: OrderRecord['status'];
   paymentCountdown: string | null;
   refundCountdown: string | null;
 }) {
   const { scaleSize } = useDesignScale();
   const statusCopy = (() => {
-    switch (order.status) {
+    switch (displayStatus) {
       case 'pending-payment':
         return {
           title: '待支付',
@@ -601,9 +666,15 @@ function OrderStatusHero({
           detail: order.review ? '感谢你的评价，欢迎再次购买' : '商品已完成收货，可以去评价一下',
           accent: '#222222',
         };
+      case 'closed':
+        return {
+          title: '交易关闭',
+          detail: '订单支付已超时关闭，可重新下单',
+          accent: '#222222',
+        };
       default:
         return {
-          title: getDetailTitle(order),
+          title: displayStatus === 'cancelled' ? '已取消' : getDetailTitle(order),
           detail: '订单状态已更新',
           accent: '#222222',
         };
@@ -711,11 +782,13 @@ function DoubleFooter({
   rightLabel,
   onLeft,
   onRight,
+  disabled = false,
 }: {
   leftLabel: string;
   rightLabel: string;
   onLeft: () => void;
   onRight: () => void;
+  disabled?: boolean;
 }) {
   const { scaleSize } = useDesignScale();
 
@@ -723,6 +796,7 @@ function DoubleFooter({
     <View style={{ flexDirection: 'row', gap: scaleSize(12) }}>
       <View style={{ flex: 1 }}>
         <Pressable
+          disabled={disabled}
           onPress={onLeft}
           style={{
             height: scaleSize(46),
@@ -732,6 +806,7 @@ function DoubleFooter({
             backgroundColor: '#FFFFFF',
             alignItems: 'center',
             justifyContent: 'center',
+            opacity: disabled ? 0.55 : 1,
           }}>
           <Text
             style={{
@@ -745,6 +820,7 @@ function DoubleFooter({
       </View>
       <View style={{ flex: 1 }}>
         <Pressable
+          disabled={disabled}
           onPress={onRight}
           style={{
             height: scaleSize(46),
@@ -752,6 +828,7 @@ function DoubleFooter({
             backgroundColor: '#222222',
             alignItems: 'center',
             justifyContent: 'center',
+            opacity: disabled ? 0.55 : 1,
           }}>
           <Text
             style={{

@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 
 const PHONE = process.env.API_TEST_PHONE || '13100000001';
-const SMS_CODE = process.env.API_TEST_SMS_CODE || '1111';
+const SMS_CODE = process.env.API_TEST_SMS_CODE || '111111';
 const ROOT = process.cwd();
 const ENV_FILE = path.join(ROOT, '.env.development');
 const OUT_DIR = path.join(ROOT, 'docs', 'plans');

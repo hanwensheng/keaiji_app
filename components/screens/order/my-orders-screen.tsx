@@ -26,6 +26,59 @@ function pickFirstParam(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value;
 }
 
+function formatPayableAmount(value: unknown) {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value.toFixed(2);
+  }
+
+  if (typeof value !== 'string') {
+    return '0.00';
+  }
+
+  const normalized = value
+    .trim()
+    .replace(/[,\s]/g, '')
+    .replace(/[￥¥]/g, '')
+    .replace(/元$/u, '');
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed.toFixed(2) : '0.00';
+}
+
+function isWechatPayCanceled(error: unknown) {
+  return error instanceof Error && error.message.includes('用户已取消操作');
+}
+
+function resolveOrderPaymentDeadlineTimestamp(order: OrderRecord) {
+  if (order.paymentDeadlineAt) {
+    const deadlineTimestamp = Date.parse(order.paymentDeadlineAt);
+
+    if (!Number.isNaN(deadlineTimestamp)) {
+      return deadlineTimestamp;
+    }
+  }
+
+  const createdAtTimestamp = Date.parse(order.createdAt);
+
+  if (Number.isNaN(createdAtTimestamp)) {
+    return null;
+  }
+
+  return createdAtTimestamp + 15 * 60 * 1000;
+}
+
+function isOrderPaymentExpired(order: OrderRecord) {
+  if (order.status !== 'pending-payment') {
+    return false;
+  }
+
+  const deadlineTimestamp = resolveOrderPaymentDeadlineTimestamp(order);
+  return deadlineTimestamp !== null && deadlineTimestamp <= Date.now();
+}
+
+function getDisplayOrderStatus(order: OrderRecord) {
+  return isOrderPaymentExpired(order) ? 'closed' : order.status;
+}
+
 function getTabOrders(orders: OrderRecord[], tab: OrderTabKey) {
   const sortedOrders = [...orders].sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt));
 
@@ -34,11 +87,13 @@ function getTabOrders(orders: OrderRecord[], tab: OrderTabKey) {
   }
 
   return sortedOrders.filter((order) => {
+    const displayStatus = getDisplayOrderStatus(order);
+
     if (tab === 'completed') {
-      return order.status === 'completed';
+      return displayStatus === 'completed';
     }
 
-    return order.status === tab;
+    return displayStatus === tab;
   });
 }
 
@@ -57,6 +112,7 @@ export function MyOrdersScreen() {
   const [refundReason, setRefundReason] = useState('无法使用/少用/错用优惠券');
   const [refundSuccessVisible, setRefundSuccessVisible] = useState(false);
   const [confirmReceiveTarget, setConfirmReceiveTarget] = useState<OrderRecord | null>(null);
+  const [paymentSubmitting, setPaymentSubmitting] = useState(false);
   const [sheetSubmitting, setSheetSubmitting] = useState(false);
   const pendingSheetActionRef = useRef<(() => void) | null>(null);
 
@@ -75,10 +131,10 @@ export function MyOrdersScreen() {
   const counts = useMemo(
     () => ({
       all: orders.length,
-      'pending-payment': orders.filter((order) => order.status === 'pending-payment').length,
-      'pending-shipment': orders.filter((order) => order.status === 'pending-shipment').length,
-      'pending-receive': orders.filter((order) => order.status === 'pending-receive').length,
-      completed: orders.filter((order) => order.status === 'completed').length,
+      'pending-payment': orders.filter((order) => getDisplayOrderStatus(order) === 'pending-payment').length,
+      'pending-shipment': orders.filter((order) => getDisplayOrderStatus(order) === 'pending-shipment').length,
+      'pending-receive': orders.filter((order) => getDisplayOrderStatus(order) === 'pending-receive').length,
+      completed: orders.filter((order) => getDisplayOrderStatus(order) === 'completed').length,
     }),
     [orders]
   );
@@ -91,9 +147,7 @@ export function MyOrdersScreen() {
   };
 
   const closePaymentSheet = () => {
-    if (!sheetSubmitting) {
-      setPaymentOrder(null);
-    }
+    setPaymentOrder(null);
   };
 
   const closeCancelSheet = () => {
@@ -115,7 +169,7 @@ export function MyOrdersScreen() {
   };
 
   const handleOpenDetail = (order: OrderRecord) => {
-    if (order.status === 'cancelled' || order.status === 'closed') {
+    if (order.status === 'cancelled' || order.status === 'closed' || isOrderPaymentExpired(order)) {
       return;
     }
 
@@ -161,17 +215,30 @@ export function MyOrdersScreen() {
     const nextOrderId = paymentOrder.orderId;
 
     try {
-      setSheetSubmitting(true);
-      await payOrder(nextOrderId);
+      setPaymentSubmitting(true);
+      const nextOrder = await payOrder(nextOrderId);
+      const nextStatus = Array.isArray(nextOrder) ? undefined : nextOrder?.status;
       pendingSheetActionRef.current = () => {
-        showToast('支付成功，订单已进入待发货');
-        setActiveTab('pending-shipment');
+        if (nextStatus === 'pending-shipment') {
+          showToast('支付成功，订单已进入待发货');
+          setActiveTab('pending-shipment');
+          return;
+        }
+
+        showToast('支付已发起，等待微信回调确认，当前仍为待支付');
+        setActiveTab('pending-payment');
       };
       setPaymentOrder(null);
     } catch (error) {
+      if (isWechatPayCanceled(error)) {
+        setPaymentOrder(null);
+        showToast('已取消支付，订单仍为待支付');
+        return;
+      }
+
       showToast(error instanceof Error ? error.message : '支付失败，请稍后重试');
     } finally {
-      setSheetSubmitting(false);
+      setPaymentSubmitting(false);
     }
   };
 
@@ -302,7 +369,7 @@ export function MyOrdersScreen() {
       <PaymentSheet
         visible={Boolean(paymentOrder)}
         order={paymentOrder}
-        submitting={sheetSubmitting}
+        submitting={paymentSubmitting}
         onClose={closePaymentSheet}
         onAfterClose={runPendingSheetAction}
         onConfirm={() => void handlePayOrder()}
@@ -384,14 +451,15 @@ function OrderListCard({
 }) {
   const { scaleSize } = useDesignScale();
   const paymentCountdown = useCountdownLabel(order.paymentDeadlineAt);
+  const displayStatus = getDisplayOrderStatus(order);
   const refundCountdown = useCountdownLabel(order.refundDeadlineAt);
-  const paymentActionLabel = paymentCountdown ? `去支付 ${paymentCountdown}` : '去支付';
+  const paymentActionLabel = paymentCountdown && displayStatus === 'pending-payment' ? `去支付 ${paymentCountdown}` : '去支付';
   const bannerText =
-    order.status === 'pending-payment'
+    displayStatus === 'pending-payment'
       ? '商品热销中，数量有限，请尽快支付哦～'
-      : order.status === 'pending-shipment'
+      : displayStatus === 'pending-shipment'
         ? `${order.logisticsSummary ?? '定制中'}   ${order.estimatedDeliveryText ?? ''}`
-        : order.status === 'pending-receive'
+        : displayStatus === 'pending-receive'
           ? `已发货   ${order.estimatedDeliveryText ?? ''}`
           : undefined;
 
@@ -405,24 +473,24 @@ function OrderListCard({
       <OrderProductHeader
         order={order}
         onPress={onPress}
-        rightTopLabel={getOrderStatusLabel(order.status)}
+        rightTopLabel={getOrderStatusLabel(displayStatus)}
         bannerText={bannerText}
-        bannerIcon={order.status === 'pending-receive' ? 'delivered' : 'customizing'}
-        showRatingHint={order.status === 'completed'}
+        bannerIcon={displayStatus === 'pending-receive' ? 'delivered' : 'customizing'}
+        showRatingHint={displayStatus === 'completed'}
         bottomActions={
-          order.status === 'pending-payment' ? (
+          displayStatus === 'pending-payment' ? (
             <>
               <OrderActionButton label="取消订单" onPress={onCancel} />
               <OrderActionButton label={paymentActionLabel} variant="filled" onPress={onPay} />
             </>
-          ) : order.status === 'pending-shipment' ? (
+          ) : displayStatus === 'pending-shipment' ? (
             <OrderActionButton label={refundCountdown ? `申请退款 ${refundCountdown}` : '申请退款'} onPress={onRefund} />
-          ) : order.status === 'pending-receive' ? (
+          ) : displayStatus === 'pending-receive' ? (
             <>
               <OrderActionButton label="查看物流" onPress={onViewLogistics} />
               <OrderActionButton label="确认收货" variant="filled" onPress={onConfirmReceive} />
             </>
-          ) : order.status === 'completed' ? (
+          ) : displayStatus === 'completed' ? (
             <>
               <OrderActionButton label="再买一单" onPress={onRebuy} />
               {!order.review ? <OrderActionButton label="去评价" onPress={onReview} /> : null}
@@ -455,13 +523,14 @@ function PaymentSheet({
   onConfirm: () => void;
 }) {
   const { scaleSize } = useDesignScale();
+  const payableAmountText = formatPayableAmount(order?.payableAmount);
 
   return (
     <OrderSheetContainer
       visible={visible}
       onClose={onClose}
       onAfterClose={onAfterClose}
-      closeDisabled={submitting}
+      closeDisabled={false}
       bodyTopSpacing={scaleSize(10)}>
       <View style={{ alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
@@ -482,7 +551,7 @@ function PaymentSheet({
               lineHeight: scaleSize(48),
               fontWeight: '700',
             }}>
-            {order?.payableAmount.toFixed(0) ?? '169'}
+            {payableAmountText}
           </Text>
         </View>
       </View>

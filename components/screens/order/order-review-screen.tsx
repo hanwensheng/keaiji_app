@@ -458,7 +458,7 @@ function OrderSummaryCard({ order }: { order: OrderRecord }) {
               lineHeight: scaleSize(24),
               fontWeight: '700',
             }}>
-            ¥{order.payableAmount.toFixed(0)}
+            ¥{order.payableAmount}
           </Text>
           <Text
             style={{

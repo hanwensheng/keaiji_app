@@ -74,6 +74,21 @@ const DEFAULT_PROFILE: AccountProfile = {
   },
 };
 
+const WECHAT_PHONE_UNBOUND_CODE = '1008';
+
+/**
+ * 微信登录成功但后端提示未绑定手机号时，用这个错误把 openId 带到绑定流程。
+ */
+export class WechatPhoneUnboundError extends Error {
+  openId: string;
+
+  constructor(openId: string, message = '请先绑定手机号后再继续微信登录') {
+    super(message);
+    this.name = 'WechatPhoneUnboundError';
+    this.openId = openId;
+  }
+}
+
 function debugSms(label: string, payload?: unknown) {
   debugLog('sms', label, payload);
 }
@@ -143,6 +158,49 @@ function toApiId(value?: string) {
 
   const numeric = Number(value);
   return Number.isSafeInteger(numeric) ? numeric : value;
+}
+
+function readDeepString(source: unknown, keys: string[]): string {
+  if (typeof source === 'string' && source.trim()) {
+    return source.trim();
+  }
+
+  if (typeof source === 'number' && Number.isFinite(source)) {
+    return String(source);
+  }
+
+  if (!source || typeof source !== 'object') {
+    return '';
+  }
+
+  const record = source as Record<string, unknown>;
+
+  for (const key of keys) {
+    const value = record[key];
+
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return String(value);
+    }
+  }
+
+  for (const nestedKey of ['data', 'result', 'payload']) {
+    const nestedValue = record[nestedKey];
+    const nestedResult = readDeepString(nestedValue, keys);
+
+    if (nestedResult) {
+      return nestedResult;
+    }
+  }
+
+  return '';
+}
+
+function isWechatPhoneUnboundCode(code: unknown) {
+  return String(code ?? '').trim() === WECHAT_PHONE_UNBOUND_CODE;
 }
 
 function splitAddressRegion(region: string) {
@@ -686,10 +744,60 @@ export async function loginWithWechatAuth(code: string) {
     {
       skipAuth: true,
       skipAuthRefresh: true,
+      allowBusinessError: true,
     }
   );
+  if (isWechatPhoneUnboundCode(loginResult?.code)) {
+    const openId = readDeepString(loginResult, ['openId', 'wechatOpenId', 'applyOpenId']);
+
+    if (!openId) {
+      throw new Error('微信登录需要绑定手机号，但后端未返回 openId。');
+    }
+
+    throw new WechatPhoneUnboundError(openId, loginResult.msg?.trim());
+  }
+
   const loginData = unwrapApiResult<LoginVO>(loginResult, {
     fallbackMessage: '微信登录失败。',
+  });
+
+  return syncProfileAfterLogin(loginData);
+}
+
+/**
+ * 微信登录返回未绑定手机号后，使用 openId + 手机验证码完成绑定，并保存返回 token。
+ */
+export async function bindWechatPhoneAndLogin(openId: string, phone: string, smsCode: string) {
+  const normalizedOpenId = openId.trim();
+  const normalizedPhone = normalizePhoneNumber(phone);
+  const normalizedSmsCode = smsCode.trim();
+
+  if (!normalizedOpenId) {
+    throw new Error('微信绑定失败：缺少 openId。');
+  }
+
+  if (normalizedPhone.length !== 11) {
+    throw new Error('请输入正确的手机号');
+  }
+
+  if (!normalizedSmsCode) {
+    throw new Error('请输入验证码');
+  }
+
+  const bindResult = await authApi.bindPhone(
+    {
+      openId: normalizedOpenId,
+      phone: normalizedPhone,
+      smsCode: normalizedSmsCode,
+    },
+    {
+      skipAuth: true,
+      skipAuthRefresh: true,
+      allowBusinessError: true,
+    }
+  );
+  const loginData = unwrapApiResult<LoginVO>(bindResult, {
+    fallbackMessage: '绑定手机号失败。',
   });
 
   return syncProfileAfterLogin(loginData);

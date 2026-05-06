@@ -23,6 +23,17 @@ function getSingleParam(value?: string | string[]) {
   return value;
 }
 
+function resolveMaterialTotalPrice(material?: CatalogMaterial, variantKey?: string) {
+  const casePrice = Number(material?.casePrice) || 0;
+  const ringPrice = Number(material?.ringPrice) || 0;
+
+  if (variantKey === 'mag-safe') {
+    return Number((casePrice + ringPrice).toFixed(2));
+  }
+
+  return casePrice;
+}
+
 /**
  * 选择材质页面。
  */
@@ -36,7 +47,7 @@ export function SelectMaterialScreen() {
   }>();
   const [materialOptions, setMaterialOptions] = useState<CatalogMaterial[]>([]);
   const [selectedKey, setSelectedKey] = useState('');
-  const [selectedVariantKey, setSelectedVariantKey] = useState(MATERIAL_VARIANTS[0].key);
+  const [selectedVariantKey, setSelectedVariantKey] = useState('bare-shell');
   const [draftId, setDraftId] = useState<string | null>(getSingleParam(params.draftId) ?? null);
   const [isHydratingDraft, setIsHydratingDraft] = useState(true);
   const [isLoadingMaterials, setIsLoadingMaterials] = useState(true);
@@ -126,7 +137,7 @@ export function SelectMaterialScreen() {
 
       setDraftId(nextDraft.draftId);
       setSelectedKey(nextDraft.product.materialKey ?? '');
-      setSelectedVariantKey(nextDraft.product.materialVariantKey ?? MATERIAL_VARIANTS[0].key);
+      setSelectedVariantKey(nextDraft.product.materialVariantKey ?? 'bare-shell');
       setIsHydratingDraft(false);
     }
 
@@ -161,6 +172,9 @@ export function SelectMaterialScreen() {
         materialKey: selectedMaterial?.key ?? selectedOption?.key,
         materialId: selectedMaterial?.id,
         materialLabel: selectedMaterial?.label ?? selectedOption?.title,
+        materialCasePrice: selectedMaterial?.casePrice,
+        materialRingPrice: selectedMaterial?.ringPrice,
+        materialPrice: resolveMaterialTotalPrice(selectedMaterial, selectedVariantKey),
         materialVariantKey: selectedVariantKey,
         materialVariantLabel: selectedVariant?.title,
       });

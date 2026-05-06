@@ -11,6 +11,7 @@ import {
   MinePageShell,
   MinePrimaryButton,
 } from '@/components/mine';
+import { ChinaRegionField } from '@/components/ui/china-region-field';
 import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
 import { normalizePhoneNumber, type AccountAddressInput, useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -189,12 +190,11 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
         ...current,
         recipientName: parsed.recipientName || current.recipientName,
         phone: parsed.phone || current.phone,
-        region: parsed.region || current.region,
         addressLine: parsed.addressLine || current.addressLine,
         clipboardText: parsed.clipboardText ?? current.clipboardText,
       };
 
-      matchedCount = [parsed.recipientName, parsed.phone, parsed.region, parsed.addressLine].filter(Boolean).length;
+      matchedCount = [parsed.recipientName, parsed.phone, parsed.addressLine].filter(Boolean).length;
       return next;
     });
 
@@ -215,7 +215,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
     }
 
     if (!form.region.trim()) {
-      showToast('请填写所在地区');
+      showToast('请选择所在地区');
       return;
     }
 
@@ -338,18 +338,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
           </AddressFieldRow>
 
           <AddressFieldRow label="所在地区">
-            <TextInput
-              onChangeText={(value) => updateField('region', value)}
-              placeholder="省、市、区"
-              placeholderTextColor="#C5C5C5"
-              style={{
-                height: scaleSize(58),
-                color: '#222222',
-                fontSize: scaleSize(16),
-                lineHeight: scaleSize(20),
-              }}
-              value={form.region}
-            />
+            <ChinaRegionField value={form.region} onChange={(nextRegion) => updateField('region', nextRegion)} />
           </AddressFieldRow>
 
           <AddressFieldRow label="详细地址" isLast>
@@ -499,6 +488,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
         loading={loading}
         loadingLabel="删除中..."
       />
+
     </>
   );
 }

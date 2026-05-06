@@ -4,7 +4,7 @@ import { Image, Pressable, Text, View } from 'react-native';
 
 import { MineCheckbox, MinePageShell, MinePrimaryButton, MINE_LOGO_SOURCE, MineWechatIcon } from '@/components/mine';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
-import { useAccountProfile } from '@/features/account';
+import { useAccountProfile, WechatPhoneUnboundError } from '@/features/account';
 import { requestWechatLoginCode } from '@/features/wechat';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -171,6 +171,18 @@ export function LoginScreen() {
         await loginByWechat(authPayload.code);
         router.replace('/mine');
       } catch (error) {
+        if (error instanceof WechatPhoneUnboundError) {
+          showToast(error.message || '请先绑定手机号');
+          router.push({
+            pathname: '/mine-phone-login',
+            params: {
+              mode: 'wechat-bind',
+              openId: error.openId,
+            },
+          });
+          return;
+        }
+
         showToast(error instanceof Error ? error.message : '微信登录失败，请稍后重试');
       } finally {
         setWechatSubmitting(false);

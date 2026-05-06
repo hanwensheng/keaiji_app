@@ -27,14 +27,18 @@ type WechatSdk = {
 
 const WECHAT_AUTH_TIMEOUT_MS = 120000;
 const WECHAT_PAY_TIMEOUT_MS = 180000;
+const WECHAT_PAY_LAUNCH_TIMEOUT_MS = 2500;
 const WECHAT_RESULT_OK = 0;
 const WECHAT_RESULT_SENT_FAILED = -3;
 const WECHAT_RESULT_USER_CANCEL = -2;
 const WECHAT_RESULT_AUTH_DENIED = -4;
 const WECHAT_RESULT_UNSUPPORTED = -5;
+const WECHAT_SIMULATION_ALLOWED = __DEV__;
 const WECHAT_DEBUG_AUTH_CODE = process.env.EXPO_PUBLIC_WECHAT_DEBUG_CODE?.trim();
-const WECHAT_AUTH_SIMULATION_ENABLED = process.env.EXPO_PUBLIC_WECHAT_AUTH_SIMULATION === '1';
-const WECHAT_PAY_SIMULATION_ENABLED = process.env.EXPO_PUBLIC_WECHAT_PAY_SIMULATION === '1';
+const WECHAT_AUTH_SIMULATION_ENABLED =
+  WECHAT_SIMULATION_ALLOWED && process.env.EXPO_PUBLIC_WECHAT_AUTH_SIMULATION === '1';
+const WECHAT_PAY_SIMULATION_ENABLED =
+  WECHAT_SIMULATION_ALLOWED && process.env.EXPO_PUBLIC_WECHAT_PAY_SIMULATION === '1';
 
 let registerTask: Promise<boolean> | null = null;
 let wechatSdkCache: WechatSdk | null | undefined;
@@ -113,6 +117,26 @@ function getWechatEnv() {
     appId: process.env.EXPO_PUBLIC_WECHAT_APP_ID?.trim() ?? '',
     universalLink: process.env.EXPO_PUBLIC_WECHAT_UNIVERSAL_LINK?.trim() ?? '',
   };
+}
+
+function warnIfSimulationConfiguredForRelease() {
+  if (WECHAT_SIMULATION_ALLOWED) {
+    return;
+  }
+
+  const authSimulationRequested = process.env.EXPO_PUBLIC_WECHAT_AUTH_SIMULATION === '1';
+  const paySimulationRequested = process.env.EXPO_PUBLIC_WECHAT_PAY_SIMULATION === '1';
+  const debugCodeConfigured = Boolean(WECHAT_DEBUG_AUTH_CODE);
+
+  if (!authSimulationRequested && !paySimulationRequested && !debugCodeConfigured) {
+    return;
+  }
+
+  debugWechat('release build ignored wechat simulation config', {
+    authSimulationRequested,
+    paySimulationRequested,
+    debugCodeConfigured,
+  });
 }
 
 function assertWechatConfig() {
@@ -217,6 +241,7 @@ export async function ensureWechatReady() {
     throw new Error('Web 端不支持微信登录/支付，请在 App 内操作。');
   }
 
+  warnIfSimulationConfiguredForRelease();
   const wechatSdk = requireWechatSdk();
   const { appId, universalLink } = assertWechatConfig();
   debugWechat('ensure ready start', {
@@ -309,7 +334,19 @@ export function parseWechatPayOptions(payload: unknown): PayOptions | null {
   }
 
   const source = payload as Record<string, unknown>;
-  const nestedCandidateKeys = ['data', 'payData', 'wechatPay', 'wxPay', 'payment', 'paymentData', 'payParams'];
+  const nestedCandidateKeys = [
+    'data',
+    'result',
+    'payData',
+    'payInfo',
+    'wechatPay',
+    'wechatPayInfo',
+    'wxPay',
+    'wxPayInfo',
+    'payment',
+    'paymentData',
+    'payParams',
+  ];
 
   for (const key of nestedCandidateKeys) {
     const nestedValue = source[key];
@@ -357,11 +394,19 @@ export function parseWechatPayOptions(payload: unknown): PayOptions | null {
   return payOptions;
 }
 
-export async function requestWechatPay(options: PayOptions) {
+export async function requestWechatPay(
+  options: PayOptions,
+  config?: {
+    waitForResult?: boolean;
+  }
+) {
+  const waitForResult = config?.waitForResult !== false;
+
   if (WECHAT_PAY_SIMULATION_ENABLED) {
     debugWechat('pay simulation enabled', {
       ...options,
       sign: maskText(options.sign),
+      waitForResult,
     });
     return {
       errorCode: WECHAT_RESULT_OK,
@@ -383,11 +428,73 @@ export async function requestWechatPay(options: PayOptions) {
   debugWechat('send pay request', {
     ...options,
     sign: maskText(options.sign),
+    waitForResult,
   });
+
+  if (!waitForResult) {
+    const launchTask = wechatSdk.pay(options);
+    const launchResult = await Promise.race<
+      | { type: 'result'; requestSent: boolean }
+      | { type: 'error'; error: unknown }
+      | { type: 'timeout' }
+    >([
+      launchTask
+        .then((requestSent) => ({
+          type: 'result' as const,
+          requestSent,
+        }))
+        .catch((error: unknown) => ({
+          type: 'error' as const,
+          error,
+        })),
+      new Promise<{ type: 'timeout' }>((resolve) => {
+        setTimeout(() => {
+          resolve({ type: 'timeout' });
+        }, WECHAT_PAY_LAUNCH_TIMEOUT_MS);
+      }),
+    ]);
+
+    if (launchResult.type === 'result') {
+      debugWechat('pay request sent', {
+        requestSent: launchResult.requestSent,
+        waitForResult,
+      });
+
+      if (!launchResult.requestSent) {
+        throw new Error('拉起微信支付失败，请稍后重试。');
+      }
+    } else if (launchResult.type === 'error') {
+      throw launchResult.error;
+    } else {
+      debugWechat('pay launch timeout, continue by server status polling', {
+        timeoutMs: WECHAT_PAY_LAUNCH_TIMEOUT_MS,
+      });
+
+      void launchTask
+        .then((requestSent) => {
+          debugWechat('pay request settled after timeout', {
+            requestSent,
+          });
+        })
+        .catch((error: unknown) => {
+          debugWechat('pay request failed after timeout', {
+            error: error instanceof Error ? error.message : String(error),
+          });
+        });
+    }
+
+    return {
+      errorCode: WECHAT_RESULT_OK,
+      errorMessage: '',
+      extraData: options.extraData,
+      returnKey: '',
+    };
+  }
+
   const payTask = waitForWechatEvent(wechatSdk, 'onPayResult', WECHAT_PAY_TIMEOUT_MS);
   try {
     const requestSent = await wechatSdk.pay(options);
-    debugWechat('pay request sent', { requestSent });
+    debugWechat('pay request sent', { requestSent, waitForResult });
 
     if (!requestSent) {
       throw new Error('拉起微信支付失败，请稍后重试。');

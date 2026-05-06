@@ -275,7 +275,13 @@ export function applyHttpInterceptors(instance: AxiosInstance) {
     async (response) => {
       logApiResponse(response);
       const payload = response.data as { code?: unknown } | null;
-      if (payload && typeof payload === 'object' && 'code' in payload && !isBusinessSuccess(payload.code)) {
+      if (
+        payload &&
+        typeof payload === 'object' &&
+        'code' in payload &&
+        !isBusinessSuccess(payload.code) &&
+        !response.config.allowBusinessError
+      ) {
         showBusinessErrorToast(getBusinessErrorMessage(response));
         throw toBusinessError(response);
       }

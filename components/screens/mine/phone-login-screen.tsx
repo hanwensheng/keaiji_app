@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Image, Pressable, Text, TextInput, View } from 'react-native';
 
 import { MinePageShell, MinePrimaryButton, MINE_LOGO_SOURCE } from '@/components/mine';
@@ -12,11 +12,15 @@ import { useTransientToast } from '@/hooks/use-transient-toast';
  */
 export function PhoneLoginScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ mode?: string | string[]; openId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
   const { requestSmsCode } = useAccountProfile();
   const { showToast } = useTransientToast();
   const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const rawMode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
+  const rawOpenId = Array.isArray(params.openId) ? params.openId[0] : params.openId;
+  const isWechatBindMode = rawMode === 'wechat-bind' && Boolean(rawOpenId?.trim());
   const normalizedPhone = normalizePhoneNumber(phone);
 
   const handleNext = async () => {
@@ -36,6 +40,12 @@ export function PhoneLoginScreen() {
         pathname: '/mine-login-code',
         params: {
           phone: normalizedPhone,
+          ...(isWechatBindMode
+            ? {
+                mode: 'wechat-bind',
+                openId: rawOpenId?.trim(),
+              }
+            : null),
         },
       });
     } catch (error) {
@@ -72,8 +82,21 @@ export function PhoneLoginScreen() {
               lineHeight: scaleSize(36),
               fontWeight: '700',
             }}>
-            手机号登录
+            {isWechatBindMode ? '绑定手机号' : '手机号登录'}
           </Text>
+
+          {isWechatBindMode ? (
+            <Text
+              style={{
+                marginTop: scaleSize(8),
+                color: '#8E8E93',
+                fontSize: scaleSize(14),
+                lineHeight: scaleSize(20),
+                textAlign: 'center',
+              }}>
+              微信登录前需要先完成手机号绑定
+            </Text>
+          ) : null}
 
           <View
             style={{
@@ -113,21 +136,23 @@ export function PhoneLoginScreen() {
             />
           </View>
 
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.replace('/mine-login')}
-            style={{
-              marginTop: scaleSize(20),
-            }}>
-            <Text
+          {!isWechatBindMode ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.replace('/mine-login')}
               style={{
-                color: '#555555',
-                fontSize: scaleSize(15),
-                lineHeight: scaleSize(20),
+                marginTop: scaleSize(20),
               }}>
-              返回登录方式选择
-            </Text>
-          </Pressable>
+              <Text
+                style={{
+                  color: '#555555',
+                  fontSize: scaleSize(15),
+                  lineHeight: scaleSize(20),
+                }}>
+                返回登录方式选择
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       </MinePageShell>
     </>

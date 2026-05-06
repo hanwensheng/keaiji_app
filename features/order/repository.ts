@@ -20,9 +20,77 @@ import type {
 } from './types';
 
 const ORDER_RECORDS_STORAGE_KEY = 'order.records.v1';
+const ORDER_PAYMENT_EXPIRATION_MINUTES = 15;
+const ORDER_PAY_STATUS_POLL_ATTEMPTS = 4;
+const ORDER_PAY_STATUS_POLL_INTERVAL_MS = 1500;
 
 function debugOrder(label: string, payload?: unknown) {
   debugLog('order', label, payload);
+}
+
+function parseFiniteNumber(value: unknown) {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+
+  const normalized = value
+    .trim()
+    .replace(/[,\s]/g, '')
+    .replace(/[￥¥]/g, '')
+    .replace(/元$/u, '');
+
+  if (!normalized || !/^[+-]?\d+(\.\d+)?$/.test(normalized)) {
+    return undefined;
+  }
+
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function toSafeNumber(value: unknown, fallback = 0) {
+  return parseFiniteNumber(value) ?? fallback;
+}
+
+function resolvePaymentDeadlineAt(createdAt?: string, paymentDeadlineAt?: string) {
+  if (paymentDeadlineAt) {
+    const paymentDeadlineTimestamp = Date.parse(paymentDeadlineAt);
+
+    if (!Number.isNaN(paymentDeadlineTimestamp)) {
+      return new Date(paymentDeadlineTimestamp).toISOString();
+    }
+  }
+
+  if (!createdAt) {
+    return undefined;
+  }
+
+  const createdAtTimestamp = Date.parse(createdAt);
+
+  if (Number.isNaN(createdAtTimestamp)) {
+    return undefined;
+  }
+
+  return new Date(createdAtTimestamp + ORDER_PAYMENT_EXPIRATION_MINUTES * 60 * 1000).toISOString();
+}
+
+function isPaymentExpired(status: OrderStatus, paymentDeadlineAt?: string) {
+  if (status !== 'pending-payment' || !paymentDeadlineAt) {
+    return false;
+  }
+
+  const paymentDeadlineTimestamp = Date.parse(paymentDeadlineAt);
+
+  return !Number.isNaN(paymentDeadlineTimestamp) && paymentDeadlineTimestamp <= Date.now();
+}
+
+async function wait(ms: number) {
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }
 
 function createOrderId(prefix: string) {
@@ -31,10 +99,6 @@ function createOrderId(prefix: string) {
 
 function createOrderNo() {
   return `${Date.now()}${Math.floor(Math.random() * 9000 + 1000)}`;
-}
-
-function addMinutes(base: Date, minutes: number) {
-  return new Date(base.getTime() + minutes * 60 * 1000).toISOString();
 }
 
 function normalizeAddress(address?: OrderAddressSnapshot | null): OrderAddressSnapshot | undefined {
@@ -55,33 +119,43 @@ function normalizeCoupon(coupon?: OrderCouponSnapshot | null): OrderCouponSnapsh
 
   return {
     ...coupon,
-    discountAmount: Number(coupon.discountAmount) || 0,
+    discountAmount: toSafeNumber(coupon.discountAmount),
   };
 }
 
 function normalizeProduct(product: OrderProductSnapshot): OrderProductSnapshot {
   return {
     ...product,
-    unitSalePrice: Number(product.unitSalePrice) || 0,
-    unitOriginalPrice: Number(product.unitOriginalPrice) || 0,
+    unitSalePrice: toSafeNumber(product.unitSalePrice),
+    unitOriginalPrice: toSafeNumber(product.unitOriginalPrice),
   };
 }
 
 function normalizeOrderRecord(input: OrderRecord): OrderRecord {
+  const normalizedCreatedAt =
+    typeof input.createdAt === 'string' && !Number.isNaN(Date.parse(input.createdAt))
+      ? new Date(Date.parse(input.createdAt)).toISOString()
+      : new Date().toISOString();
+  const normalizedPaymentDeadlineAt = resolvePaymentDeadlineAt(normalizedCreatedAt, input.paymentDeadlineAt);
+  const normalizedStatus = isPaymentExpired(input.status, normalizedPaymentDeadlineAt) ? 'closed' : input.status;
+
   return {
     ...input,
+    status: normalizedStatus,
     product: normalizeProduct(input.product),
     address: normalizeAddress(input.address),
     coupon: normalizeCoupon(input.coupon),
-    quantity: Number(input.quantity) || 1,
-    goodsAmount: Number(input.goodsAmount) || 0,
-    shippingFee: Number(input.shippingFee) || 0,
-    couponDiscount: Number(input.couponDiscount) || 0,
-    payableAmount: Number(input.payableAmount) || 0,
+    quantity: Math.max(1, toSafeNumber(input.quantity, 1)),
+    goodsAmount: toSafeNumber(input.goodsAmount),
+    shippingFee: toSafeNumber(input.shippingFee),
+    couponDiscount: toSafeNumber(input.couponDiscount),
+    payableAmount: toSafeNumber(input.payableAmount),
+    paymentDeadlineAt: normalizedPaymentDeadlineAt,
+    createdAt: normalizedCreatedAt,
     review: input.review
       ? {
           ...input.review,
-          rating: Number(input.review.rating) || 0,
+          rating: toSafeNumber(input.review.rating),
           tags: Array.isArray(input.review.tags) ? input.review.tags : [],
           imageUris: Array.isArray(input.review.imageUris) ? input.review.imageUris : [],
         }
@@ -103,18 +177,10 @@ function readString(source: Record<string, unknown>, keys: string[]) {
 
 function readNumber(source: Record<string, unknown>, keys: string[]) {
   for (const key of keys) {
-    const value = source[key];
+    const parsed = parseFiniteNumber(source[key]);
 
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value;
-    }
-
-    if (typeof value === 'string' && value.trim()) {
-      const parsed = Number(value);
-
-      if (Number.isFinite(parsed)) {
-        return parsed;
-      }
+    if (parsed !== undefined) {
+      return parsed;
     }
   }
 
@@ -322,8 +388,19 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
   const orderId = remoteId || orderNo;
   const status = inferOrderStatus(raw);
   const quantity = readNumber(raw, ['quantity', 'goodsNum', 'num']) ?? 1;
-  const goodsAmount = readNumber(raw, ['orderPrice', 'designPrice']) ?? 0;
-  const payableAmount = readNumber(raw, ['payPrice']) ?? goodsAmount;
+  const effectPrice = readNumber(raw, ['printEffectPrice', 'effectPrice']) ?? 0;
+  const materialPrice = readNumber(raw, ['phoneCasePrice', 'casePrice']) ?? 0;
+  const componentTotalAmount = Number((effectPrice + materialPrice).toFixed(2));
+  const rawGoodsAmount = readNumber(raw, ['orderPrice', 'designPrice']);
+  const goodsAmount =
+    rawGoodsAmount !== undefined && !(rawGoodsAmount === 0 && componentTotalAmount > 0)
+      ? rawGoodsAmount
+      : componentTotalAmount;
+  const rawPayableAmount = readNumber(raw, ['payPrice']);
+  const payableAmount =
+    rawPayableAmount !== undefined && !(rawPayableAmount === 0 && goodsAmount > 0)
+      ? rawPayableAmount
+      : goodsAmount;
   const couponDiscount = readNumber(raw, ['couponPrice']) ?? 0;
   const addressText = readString(raw, ['address']);
   const parsedAddress = splitAddress(addressText);
@@ -363,8 +440,10 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
       modelName: readString(raw, ['modelName']) || '未命名机型',
       effectLabel: readString(raw, ['printEffectName']),
       materialLabel: readString(raw, ['phoneCaseName']),
-      unitSalePrice: readNumber(raw, ['payPrice', 'orderPrice']) ?? 0,
-      unitOriginalPrice: readNumber(raw, ['orderPrice']) ?? readNumber(raw, ['payPrice']) ?? 0,
+      effectPrice,
+      materialPrice,
+      unitSalePrice: payableAmount,
+      unitOriginalPrice: goodsAmount,
     },
     address:
       addressText || recipientName || recipientPhone
@@ -409,36 +488,6 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
   });
 }
 
-function buildOptimisticOrder(input: CreateOrderInput, options?: { orderNo?: string; status?: OrderStatus }) {
-  const now = new Date().toISOString();
-  const goodsAmount = Number((input.product.unitSalePrice * input.quantity).toFixed(2));
-  const couponDiscount = input.coupon?.discountAmount ?? 0;
-  const payableAmount = Number((goodsAmount - couponDiscount).toFixed(2));
-  const status = options?.status ?? 'pending-shipment';
-
-  return normalizeOrderRecord({
-    orderId: createOrderId('order'),
-    orderNo: options?.orderNo ?? createOrderNo(),
-    status,
-    quantity: input.quantity,
-    product: input.product,
-    address: input.address,
-    coupon: input.coupon,
-    goodsAmount,
-    shippingFee: 0,
-    couponDiscount,
-    payableAmount,
-    paymentMethod: 'wechat',
-    paymentDeadlineAt: status === 'pending-payment' ? addMinutes(new Date(), 15) : undefined,
-    refundDeadlineAt: status === 'pending-shipment' ? addMinutes(new Date(), 120) : undefined,
-    estimatedDeliveryText: status !== 'pending-payment' ? '预计3月22日(周日)配送' : undefined,
-    logisticsSummary: status !== 'pending-payment' ? '定制中' : undefined,
-    createdAt: now,
-    paidAt: status === 'pending-shipment' ? now : undefined,
-    updatedAt: now,
-  });
-}
-
 async function readStoredOrderRecords() {
   const raw = await AsyncStorage.getItem(ORDER_RECORDS_STORAGE_KEY);
 
@@ -462,13 +511,6 @@ async function readStoredOrderRecords() {
 export async function saveOrderRecords(orders: OrderRecord[]) {
   await AsyncStorage.setItem(ORDER_RECORDS_STORAGE_KEY, JSON.stringify(orders));
   return orders;
-}
-
-export async function updateOrderRecords(updater: (current: OrderRecord[]) => OrderRecord[]) {
-  const current = await readStoredOrderRecords();
-  const next = updater(current).map(normalizeOrderRecord);
-  await saveOrderRecords(next);
-  return next;
 }
 
 async function resolveCurrentUserId() {
@@ -563,7 +605,7 @@ export async function refreshOrderDetail(orderId: string) {
   }
 
   if (!getAccessToken()) {
-    return currentOrder;
+    return null;
   }
 
   const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(currentOrder));
@@ -582,11 +624,7 @@ export async function refreshOrderDetail(orderId: string) {
   }
 
   const refreshedOrder = await refreshOrderByIdentity(currentOrder);
-  return refreshedOrder ?? currentOrder;
-}
-
-function shouldFallbackToLocal(error: unknown) {
-  return error instanceof ApiError ? error.isNetworkError || error.isTimeout : false;
+  return refreshedOrder;
 }
 
 function resolveRemoteOrderIdentifier(order: OrderRecord | null) {
@@ -672,6 +710,29 @@ function resolveIsRingFromDraft(input: CreateOrderInput, draft: Awaited<ReturnTy
   return 0;
 }
 
+function resolveOrderComponentPrices(input: CreateOrderInput, draft: Awaited<ReturnType<typeof loadDiyDraft>>) {
+  const effectPrice = toSafeNumber(input.product.effectPrice ?? draft?.product.effectPrice);
+  const materialBasePrice = toSafeNumber(
+    input.product.materialBasePrice ?? draft?.product.materialCasePrice
+  );
+  const materialRingPrice = toSafeNumber(
+    input.product.materialRingPrice ?? draft?.product.materialRingPrice
+  );
+  const explicitMaterialPrice = input.product.materialPrice ?? draft?.product.materialPrice;
+  const isRing = resolveIsRingFromDraft(input, draft);
+  const materialPrice =
+    explicitMaterialPrice !== undefined
+      ? toSafeNumber(explicitMaterialPrice)
+      : isRing
+        ? Number((materialBasePrice + materialRingPrice).toFixed(2))
+        : materialBasePrice;
+
+  return {
+    effectPrice,
+    materialPrice,
+  };
+}
+
 async function handleWechatPay(payload: unknown) {
   debugOrder('handle wechat pay payload', payload);
 
@@ -686,13 +747,35 @@ async function handleWechatPay(payload: unknown) {
     throw new Error('后端未返回微信支付参数，无法拉起真实支付。');
   }
 
-  await requestWechatPay(payOptions);
+  await requestWechatPay(payOptions, {
+    waitForResult: false,
+  });
+}
+
+async function pollPaidOrderStatus(baseOrder: OrderRecord) {
+  let latestOrder: OrderRecord | null = null;
+
+  for (let attempt = 0; attempt < ORDER_PAY_STATUS_POLL_ATTEMPTS; attempt += 1) {
+    latestOrder = await refreshOrderByIdentity(baseOrder);
+
+    if (latestOrder && latestOrder.status !== 'pending-payment') {
+      return latestOrder;
+    }
+
+    if (attempt < ORDER_PAY_STATUS_POLL_ATTEMPTS - 1) {
+      await wait(ORDER_PAY_STATUS_POLL_INTERVAL_MS);
+    }
+  }
+
+  return latestOrder;
 }
 
 async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string): Promise<OrdOrderBean> {
-  const goodsAmount = Number((input.product.unitSalePrice * input.quantity).toFixed(2));
-  const payableAmount = goodsAmount;
   const draft = input.sourceDraftId ? await loadDiyDraft(input.sourceDraftId) : null;
+  const isRing = resolveIsRingFromDraft(input, draft);
+  const { effectPrice, materialPrice } = resolveOrderComponentPrices(input, draft);
+  const goodsAmount = Number(((effectPrice + materialPrice) * input.quantity).toFixed(2));
+  const payableAmount = goodsAmount;
   let previewUri =
     toRemoteImageUri(draft?.renderedPreviewRemoteUri) ??
     toRemoteImageUri(input.product.previewUri) ??
@@ -702,7 +785,6 @@ async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string
   const brandId = toNumericOrStringId(draft?.product.brandId);
   const phoneCaseId = toNumericOrStringId(draft?.product.materialId);
   const printEffectId = toNumericOrStringId(draft?.product.effectId);
-  const isRing = resolveIsRingFromDraft(input, draft);
 
   if (!previewUri && draft?.renderedPreviewUri) {
     const uploadResult = await uploadImageToRemote({
@@ -731,10 +813,10 @@ async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string
     payPrice: payableAmount,
     phoneCaseId,
     phoneCaseName: input.product.materialLabel,
-    phoneCasePrice: input.product.unitSalePrice,
+    phoneCasePrice: materialPrice,
     printEffectId,
     printEffectName: input.product.effectLabel,
-    printEffectPrice: input.product.unitOriginalPrice,
+    printEffectPrice: effectPrice,
     printImg: previewUri,
     printImg1: previewUri,
     printImg2: previewUri,
@@ -745,23 +827,14 @@ async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string
 }
 
 export async function loadOrderRecords() {
-  const localOrders = await readStoredOrderRecords();
-
   if (!getAccessToken()) {
-    return localOrders;
+    await saveOrderRecords([]);
+    return [] as OrderRecord[];
   }
 
-  try {
-    const remoteOrders = await fetchRemoteOrders();
-    await saveOrderRecords(remoteOrders);
-    return remoteOrders;
-  } catch (error) {
-    if (shouldFallbackToLocal(error)) {
-      return localOrders;
-    }
-
-    throw error;
-  }
+  const remoteOrders = await fetchRemoteOrders();
+  await saveOrderRecords(remoteOrders);
+  return remoteOrders;
 }
 
 export async function createPaidOrder(input: CreateOrderInput) {
@@ -776,22 +849,26 @@ export async function createPaidOrder(input: CreateOrderInput) {
   }
 
   const orderNo = createOrderNo();
-  const optimisticPendingOrder = buildOptimisticOrder(phaseOneInput, {
-    orderNo,
-    status: 'pending-payment',
-  });
-
   const payload = await buildRemoteCreatePayload(phaseOneInput, orderNo);
   debugOrder('create order request payload', payload);
   const saveResult = await orderApi.save(payload);
   debugOrder('create order save result', saveResult);
 
-  unwrapApiResult(saveResult, {
+  const savedRemotePayload = unwrapApiResult<unknown>(saveResult, {
     allowEmpty: true,
     fallbackMessage: '创建订单失败。',
   });
 
-  const savedOrder = (await refreshOrderByIdentity(optimisticPendingOrder)) ?? optimisticPendingOrder;
+  const savedOrder =
+    savedRemotePayload && typeof savedRemotePayload === 'object'
+      ? mapRemoteOrder(savedRemotePayload as Record<string, unknown>)
+      : null;
+
+  if (!savedOrder) {
+    throw new Error('订单创建失败：后端未返回完整订单详情（缺少支付所需主键）。');
+  }
+
+  await mergeOrdersIntoCache([savedOrder]);
   const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(savedOrder));
   debugOrder('create order resolved remote identifier', {
     orderNo,
@@ -812,14 +889,9 @@ export async function createPaidOrder(input: CreateOrderInput) {
   });
   await handleWechatPay(payPayload);
 
-  const paidOrder = await refreshOrderByIdentity(savedOrder);
+  const paidOrder = await pollPaidOrderStatus(savedOrder);
   debugOrder('create order refreshed paid order', paidOrder);
-
-  if (!paidOrder) {
-    throw new Error('支付完成，订单状态同步中，请稍后在订单列表查看。');
-  }
-
-  return paidOrder;
+  return paidOrder ?? savedOrder;
 }
 
 export async function payOrder(orderId: string) {
@@ -854,32 +926,23 @@ export async function payOrder(orderId: string) {
   });
   await handleWechatPay(payPayload);
 
-  const refreshedOrder = await refreshOrderByIdentity(currentOrder);
+  const refreshedOrder = await pollPaidOrderStatus(currentOrder);
   debugOrder('pay order refreshed order', refreshedOrder);
-
-  if (!refreshedOrder) {
-    throw new Error('支付完成，订单状态同步中，请稍后刷新订单列表。');
-  }
-
-  return refreshedOrder;
+  return refreshedOrder ?? currentOrder;
 }
 
 export async function updateOrderAddress(orderId: string, address: OrderAddressSnapshot) {
-  const now = new Date().toISOString();
+  const currentOrders = await readStoredOrderRecords();
+  const currentOrder = currentOrders.find((order) => order.orderId === orderId) ?? null;
 
-  const nextOrders = await updateOrderRecords((current) =>
-    current.map((order) =>
-      order.orderId === orderId
-        ? {
-            ...order,
-            address: normalizeAddress(address),
-            updatedAt: now,
-          }
-        : order
-    )
-  );
+  if (!currentOrder) {
+    return null;
+  }
 
-  return nextOrders.find((order) => order.orderId === orderId) ?? null;
+  return normalizeOrderRecord({
+    ...currentOrder,
+    address: normalizeAddress(address),
+  });
 }
 
 export async function cancelPendingPaymentOrder(orderId: string) {
@@ -887,37 +950,24 @@ export async function cancelPendingPaymentOrder(orderId: string) {
   const currentOrder = currentOrders.find((order) => order.orderId === orderId) ?? null;
   const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(currentOrder));
 
-  if (currentOrder && getAccessToken() && remoteIdentifier !== undefined) {
-    const result = await orderApi.cancel(remoteIdentifier);
-
-    unwrapApiResult(result, {
-      allowEmpty: true,
-      fallbackMessage: '取消订单失败。',
-    });
-
-    const refreshedOrder = await refreshOrderByIdentity(currentOrder);
-
-    if (refreshedOrder) {
-      return refreshedOrder;
-    }
+  if (!currentOrder || !getAccessToken() || remoteIdentifier === undefined) {
+    throw new Error('当前订单缺少远端主键，无法取消。');
   }
 
-  const now = new Date().toISOString();
+  const result = await orderApi.cancel(remoteIdentifier);
 
-  const nextOrders = await updateOrderRecords((current) =>
-    current.map((order) =>
-      order.orderId === orderId
-        ? {
-            ...order,
-            status: 'cancelled',
-            paymentDeadlineAt: undefined,
-            updatedAt: now,
-          }
-        : order
-    )
-  );
+  unwrapApiResult(result, {
+    allowEmpty: true,
+    fallbackMessage: '取消订单失败。',
+  });
 
-  return nextOrders.find((order) => order.orderId === orderId) ?? null;
+  const refreshedOrder = await refreshOrderByIdentity(currentOrder);
+
+  if (!refreshedOrder) {
+    throw new Error('订单已取消，但最新状态未同步成功，请刷新后确认。');
+  }
+
+  return refreshedOrder;
 }
 
 export async function requestOrderRefund(orderId: string, reason = '申请退款') {
@@ -925,36 +975,29 @@ export async function requestOrderRefund(orderId: string, reason = '申请退款
   const currentOrder = currentOrders.find((order) => order.orderId === orderId) ?? null;
   const remoteIdentifier = resolveRemoteOrderIdentifier(currentOrder);
 
-  if (currentOrder && getAccessToken() && remoteIdentifier && /^\d+$/.test(String(remoteIdentifier))) {
-    const result = await userRefundApplyApi.save({
-      orderId: toNumericOrStringId(String(remoteIdentifier)) as any,
-      orderNo: currentOrder.orderNo,
-      orderPrice: currentOrder.payableAmount,
-      refundReason: reason,
-    });
-
-    unwrapApiResult(result, {
-      allowEmpty: true,
-      fallbackMessage: '退款申请失败。',
-    });
+  if (!currentOrder || !getAccessToken() || !remoteIdentifier || !/^\d+$/.test(String(remoteIdentifier))) {
+    throw new Error('当前订单缺少远端主键，无法申请退款。');
   }
 
-  const now = new Date().toISOString();
+  const result = await userRefundApplyApi.save({
+    orderId: toNumericOrStringId(String(remoteIdentifier)) as any,
+    orderNo: currentOrder.orderNo,
+    orderPrice: currentOrder.payableAmount,
+    refundReason: reason,
+  });
 
-  const nextOrders = await updateOrderRecords((current) =>
-    current.map((order) =>
-      order.orderId === orderId
-        ? {
-            ...order,
-            status: 'closed',
-            refundDeadlineAt: undefined,
-            updatedAt: now,
-          }
-        : order
-    )
-  );
+  unwrapApiResult(result, {
+    allowEmpty: true,
+    fallbackMessage: '退款申请失败。',
+  });
 
-  return nextOrders.find((order) => order.orderId === orderId) ?? null;
+  const refreshedOrder = await refreshOrderByIdentity(currentOrder);
+
+  if (!refreshedOrder) {
+    throw new Error('退款申请已提交，但订单状态未同步成功，请刷新后确认。');
+  }
+
+  return refreshedOrder;
 }
 
 export async function confirmOrderReceived(orderId: string) {
@@ -962,95 +1005,55 @@ export async function confirmOrderReceived(orderId: string) {
   const currentOrder = currentOrders.find((order) => order.orderId === orderId) ?? null;
   const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(currentOrder));
 
-  if (currentOrder && getAccessToken() && remoteIdentifier !== undefined) {
-    try {
-      const result = await orderApi.confirmReceipt(remoteIdentifier);
-
-      unwrapApiResult(result, {
-        allowEmpty: true,
-        fallbackMessage: '确认收货失败。',
-      });
-
-      const refreshedOrder = await refreshOrderByIdentity(currentOrder);
-
-      if (refreshedOrder) {
-        return refreshedOrder;
-      }
-    } catch (error) {
-      if (!shouldFallbackToLocal(error)) {
-        throw error;
-      }
-    }
+  if (!currentOrder || !getAccessToken() || remoteIdentifier === undefined) {
+    throw new Error('当前订单缺少远端主键，无法确认收货。');
   }
 
-  const now = new Date().toISOString();
+  const result = await orderApi.confirmReceipt(remoteIdentifier);
 
-  const nextOrders = await updateOrderRecords((current) =>
-    current.map((order) =>
-      order.orderId === orderId
-        ? {
-            ...order,
-            status: 'completed',
-            logisticsSigned: true,
-            completedAt: now,
-            updatedAt: now,
-          }
-        : order
-    )
-  );
+  unwrapApiResult(result, {
+    allowEmpty: true,
+    fallbackMessage: '确认收货失败。',
+  });
 
-  return nextOrders.find((order) => order.orderId === orderId) ?? null;
+  const refreshedOrder = await refreshOrderByIdentity(currentOrder);
+
+  if (!refreshedOrder) {
+    throw new Error('确认收货成功，但订单状态未同步成功，请刷新后确认。');
+  }
+
+  return refreshedOrder;
 }
 
 export async function submitOrderReview(orderId: string, input: SubmitOrderReviewInput) {
   const currentOrders = await readStoredOrderRecords();
   const currentOrder = currentOrders.find((order) => order.orderId === orderId) ?? null;
   const remoteIdentifier = resolveRemoteOrderIdentifier(currentOrder);
-  const canSubmitRemoteReview =
-    currentOrder && getAccessToken() && remoteIdentifier && /^\d+$/.test(String(remoteIdentifier));
-  const imageUris = canSubmitRemoteReview
-    ? await uploadOrderReviewImages(input)
-    : input.imageAssets?.map((asset) => asset.uri) ?? [];
-
-  if (canSubmitRemoteReview) {
-    const result = await orderReviewApi.save({
-      orderId: toNumericOrStringId(String(remoteIdentifier)) as any,
-      rating: input.rating,
-      tag: input.tags.join(','),
-      content: input.content,
-      isAnonymous: input.anonymous ? 1 : 0,
-    });
-
-    unwrapApiResult(result, {
-      allowEmpty: true,
-      fallbackMessage: '提交评价失败。',
-    });
+  if (!currentOrder || !getAccessToken() || !remoteIdentifier || !/^\d+$/.test(String(remoteIdentifier))) {
+    throw new Error('当前订单缺少远端主键，无法提交评价。');
   }
 
-  const now = new Date().toISOString();
+  await uploadOrderReviewImages(input);
+  const result = await orderReviewApi.save({
+    orderId: toNumericOrStringId(String(remoteIdentifier)) as any,
+    rating: input.rating,
+    tag: input.tags.join(','),
+    content: input.content,
+    isAnonymous: input.anonymous ? 1 : 0,
+  });
 
-  const nextOrders = await updateOrderRecords((current) =>
-    current.map((order) =>
-      order.orderId === orderId
-        ? {
-            ...order,
-            status: 'completed',
-            completedAt: order.completedAt ?? now,
-            updatedAt: now,
-            review: {
-              rating: input.rating,
-              tags: input.tags,
-              content: input.content,
-              anonymous: input.anonymous,
-              imageUris,
-              createdAt: now,
-            },
-          }
-        : order
-    )
-  );
+  unwrapApiResult(result, {
+    allowEmpty: true,
+    fallbackMessage: '提交评价失败。',
+  });
 
-  return nextOrders.find((order) => order.orderId === orderId) ?? null;
+  const refreshedOrder = await refreshOrderByIdentity(currentOrder);
+
+  if (!refreshedOrder) {
+    throw new Error('评价提交成功，但订单状态未同步成功，请刷新后确认。');
+  }
+
+  return refreshedOrder;
 }
 
 export async function deleteOrder(orderId: string) {
@@ -1058,20 +1061,18 @@ export async function deleteOrder(orderId: string) {
   const currentOrder = currentOrders.find((order) => order.orderId === orderId) ?? null;
   const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(currentOrder));
 
-  if (currentOrder && getAccessToken() && remoteIdentifier !== undefined) {
-    try {
-      const result = await orderApi.deleteById(remoteIdentifier);
-
-      unwrapApiResult(result, {
-        allowEmpty: true,
-        fallbackMessage: '删除订单失败。',
-      });
-    } catch (error) {
-      if (!shouldFallbackToLocal(error)) {
-        throw error;
-      }
-    }
+  if (!currentOrder || !getAccessToken() || remoteIdentifier === undefined) {
+    throw new Error('当前订单缺少远端主键，无法删除。');
   }
 
-  return updateOrderRecords((current) => current.filter((order) => order.orderId !== orderId));
+  const result = await orderApi.deleteById(remoteIdentifier);
+
+  unwrapApiResult(result, {
+    allowEmpty: true,
+    fallbackMessage: '删除订单失败。',
+  });
+
+  const nextOrders = (await readStoredOrderRecords()).filter((order) => order.orderId !== orderId);
+  await saveOrderRecords(nextOrders);
+  return nextOrders;
 }

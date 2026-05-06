@@ -31,7 +31,11 @@ export type OrderProductSnapshot = {
   previewUri?: string;
   modelName: string;
   effectLabel?: string;
+  effectPrice?: number;
   materialLabel?: string;
+  materialBasePrice?: number;
+  materialRingPrice?: number;
+  materialPrice?: number;
   unitSalePrice: number;
   unitOriginalPrice: number;
 };

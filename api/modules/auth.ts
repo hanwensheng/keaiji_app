@@ -3,7 +3,7 @@ import type { ApiRequestConfig } from '@/api/types';
 
 import type { ApiResult, LoginAO, LoginVO, SecureImageUploadData, UploadAO } from './openapi-types';
 
-type BindPhonePayload = Pick<LoginAO, 'phone' | 'smsCode'>;
+type BindPhonePayload = Pick<LoginAO, 'openId' | 'phone' | 'smsCode'>;
 type WechatAuthPayload = Pick<LoginAO, 'code'>;
 
 /**
@@ -11,7 +11,7 @@ type WechatAuthPayload = Pick<LoginAO, 'code'>;
  */
 export const authApi = {
   bindPhone(payload: BindPhonePayload, config?: ApiRequestConfig) {
-    return http.post<ApiResult>('/bind/phone', payload, config);
+    return http.post<ApiResult<LoginVO>>('/bind/phone', payload, config);
   },
 
   bindWechat(payload: WechatAuthPayload, config?: ApiRequestConfig) {
