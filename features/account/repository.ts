@@ -11,6 +11,7 @@ import {
 } from '@/api';
 import { authApi, userAddressApi, userApi } from '@/api/modules';
 import type { AppUserAddressBean, AppUserAddressBeanVO, AppUserMinBean, LoginVO } from '@/api/modules/openapi-types';
+import { requestOneTapAccessToken } from '@/features/account/one-tap-client';
 
 import type {
   AccountAddress,
@@ -765,6 +766,27 @@ export async function loginWithWechatAuth(code: string) {
 }
 
 /**
+ * 使用阿里云一键登录 token 完成登录。
+ */
+export async function loginWithOneTap() {
+  const tokenPayload = await requestOneTapAccessToken();
+  const loginResult = await authApi.oneClickLogin(
+    {
+      accessToken: tokenPayload.accessToken,
+    },
+    {
+      skipAuth: true,
+      skipAuthRefresh: true,
+    }
+  );
+  const loginData = unwrapApiResult<LoginVO>(loginResult, {
+    fallbackMessage: '一键登录失败。',
+  });
+
+  return syncProfileAfterLogin(loginData);
+}
+
+/**
  * 微信登录返回未绑定手机号后，使用 openId + 手机验证码完成绑定，并保存返回 token。
  */
 export async function bindWechatPhoneAndLogin(openId: string, phone: string, smsCode: string) {
@@ -1109,6 +1131,36 @@ export async function addAccountAddress(input: AccountAddressInput) {
 
     throw error;
   }
+}
+
+/**
+ * 服务端地址解析：输入粘贴文本，返回结构化地址字段。
+ */
+export async function parseAddressByServer(addressText: string) {
+  const normalizedText = addressText.trim();
+
+  if (!normalizedText) {
+    return null;
+  }
+
+  const result = await userAddressApi.addressParse(
+    {
+      addressText: normalizedText,
+    },
+    {
+      skipAuthRefresh: true,
+      allowBusinessError: true,
+    }
+  );
+  const payload = unwrapApiResult(result, {
+    fallbackMessage: '地址解析失败，请稍后重试。',
+  });
+
+  if (!payload || typeof payload !== 'object') {
+    return null;
+  }
+
+  return mapRemoteAddress(payload as RemoteAddressPayload);
 }
 
 async function updateAccountAddressLocal(addressId: string, input: AccountAddressInput) {

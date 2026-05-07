@@ -107,6 +107,14 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
   const { scaleSize } = useDesignScale();
   const [secondaryPanel, setSecondaryPanel] = useState<SecondaryPanelKey>(null);
   const isTextElement = selectedElement.type === 'text';
+  const normalFontPresets = useMemo(
+    () => DIY_TEXT_FONT_PRESETS.filter((preset) => !preset.commercial),
+    []
+  );
+  const commercialFontPresets = useMemo(
+    () => DIY_TEXT_FONT_PRESETS.filter((preset) => preset.commercial),
+    []
+  );
 
   useEffect(() => {
     setSecondaryPanel(null);
@@ -358,6 +366,18 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
             </View>
           </View>
 
+          <Text
+            style={{
+              paddingHorizontal: scaleSize(16),
+              paddingBottom: scaleSize(8),
+              color: '#999999',
+              fontSize: scaleSize(11),
+              lineHeight: scaleSize(16),
+              fontWeight: '500',
+            }}>
+            默认字体
+          </Text>
+
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -366,7 +386,7 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
               gap: scaleSize(10),
               alignItems: 'center',
             }}>
-            {DIY_TEXT_FONT_PRESETS.map((preset) => {
+            {normalFontPresets.map((preset) => {
               const active = preset.key === selectedTextFontPresetKey;
 
               return (
@@ -396,6 +416,63 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
               );
             })}
           </ScrollView>
+
+          {commercialFontPresets.length > 0 ? (
+            <>
+              <Text
+                style={{
+                  marginTop: scaleSize(12),
+                  paddingHorizontal: scaleSize(16),
+                  paddingBottom: scaleSize(8),
+                  color: '#999999',
+                  fontSize: scaleSize(11),
+                  lineHeight: scaleSize(16),
+                  fontWeight: '500',
+                }}>
+                商用字体
+              </Text>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{
+                  paddingHorizontal: scaleSize(16),
+                  gap: scaleSize(10),
+                  alignItems: 'center',
+                }}>
+                {commercialFontPresets.map((preset) => {
+                  const active = preset.key === selectedTextFontPresetKey;
+
+                  return (
+                    <Pressable
+                      key={preset.key}
+                      onPress={() => onSelectTextFontPreset(preset.key)}
+                      style={{
+                        minWidth: scaleSize(108),
+                        height: scaleSize(40),
+                        borderRadius: scaleSize(14),
+                        paddingHorizontal: scaleSize(14),
+                        backgroundColor: active ? '#222222' : '#F7F7F7',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}>
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          color: active ? '#FFFFFF' : '#222222',
+                          fontSize: scaleSize(13),
+                          lineHeight: scaleSize(17),
+                          fontWeight: preset.fontWeight,
+                          fontFamily: preset.fontFamily,
+                        }}>
+                        {preset.previewText}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </>
+          ) : null}
         </View>
       ) : null}
 

@@ -47,7 +47,16 @@ export type DiyTextFontPresetKey =
   | 'serif-regular'
   | 'serif-medium'
   | 'sans-medium'
-  | 'mono-bold';
+  | 'mono-bold'
+  | 'smiley-sans-oblique'
+  | 'source-han-sans-regular'
+  | 'source-han-sans-bold'
+  | 'alibaba-puhui-regular'
+  | 'alibaba-puhui-semibold'
+  | 'alimama-dao-li-ti'
+  | 'alimama-dongfang-da-kai'
+  | 'alimama-shu-hei-ti'
+  | 'dingtalk-jinbuti';
 
 /**
  * 字重类型。
@@ -331,6 +340,8 @@ export type DiyTextFontPreset = {
   label: string;
   /** 预览文案。 */
   previewText: string;
+  /** 是否为商用字体。 */
+  commercial?: boolean;
   /** 字体族。 */
   fontFamily?: string;
   /** 字重。 */

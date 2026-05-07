@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, Text, TextInput, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 
+import { ApiError } from '@/api';
 import {
   MineCard,
   MineCheckCircleIcon,
@@ -117,11 +119,12 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
   const params = useLocalSearchParams<{ addressId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
   const { showToast } = useTransientToast();
-  const { profile, loading, addAddress, updateAddress, deleteAddress } = useAccountProfile();
+  const { profile, loading, addAddress, updateAddress, deleteAddress, parseAddressText } = useAccountProfile();
   const [form, setForm] = useState<AccountAddressInput>(EMPTY_ADDRESS_FORM);
   const [clipboardExpanded, setClipboardExpanded] = useState(mode === 'edit');
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
   const [initialized, setInitialized] = useState(false);
+  const [parsingClipboard, setParsingClipboard] = useState(false);
   const addressId = pickFirstParam(params.addressId);
   const currentAddress = useMemo(
     () => profile?.addresses.find((address) => address.id === addressId) ?? null,
@@ -176,31 +179,81 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
     }));
   };
 
-  const applyClipboardText = () => {
-    const parsed = parseClipboardAddress(form.clipboardText ?? '');
-
-    if (!parsed) {
+  const applyClipboardText = async (rawClipboardText?: string) => {
+    if (parsingClipboard) {
       return;
     }
 
-    let matchedCount = 0;
+    const rawText = rawClipboardText ?? form.clipboardText ?? '';
+    const localParsed = parseClipboardAddress(rawText);
 
-    setForm((current) => {
-      const next = {
-        ...current,
-        recipientName: parsed.recipientName || current.recipientName,
-        phone: parsed.phone || current.phone,
-        addressLine: parsed.addressLine || current.addressLine,
-        clipboardText: parsed.clipboardText ?? current.clipboardText,
-      };
-
-      matchedCount = [parsed.recipientName, parsed.phone, parsed.addressLine].filter(Boolean).length;
-      return next;
-    });
-
-    if (matchedCount > 0) {
-      showToast('已尝试识别贴贴板内容');
+    if (!localParsed) {
+      showToast('请先粘贴地址文本');
+      return;
     }
+
+    setForm((current) => ({
+      ...current,
+      recipientName: localParsed.recipientName || current.recipientName,
+      phone: localParsed.phone || current.phone,
+      region: localParsed.region || current.region,
+      addressLine: localParsed.addressLine || current.addressLine,
+      clipboardText: localParsed.clipboardText ?? current.clipboardText,
+    }));
+
+    if (!profile?.isLoggedIn) {
+      showToast('已完成本地解析，登录后可用智能解析补全');
+      return;
+    }
+
+    try {
+      setParsingClipboard(true);
+      const remoteParsed = await parseAddressText(rawText);
+
+      if (!remoteParsed) {
+        showToast('已完成本地解析');
+        return;
+      }
+
+      setForm((current) => ({
+        ...current,
+        recipientName: remoteParsed.recipientName || current.recipientName,
+        phone: remoteParsed.phone || current.phone,
+        region: remoteParsed.region || current.region,
+        addressLine: remoteParsed.addressLine || current.addressLine,
+      }));
+
+      showToast('已使用智能解析补全地址');
+    } catch (error) {
+      if (error instanceof ApiError) {
+        if (error.isNetworkError || error.isTimeout) {
+          showToast('网络异常，已使用本地解析结果');
+          return;
+        }
+
+        showToast(error.message || '智能解析失败，已使用本地解析结果');
+        return;
+      }
+
+      showToast(error instanceof Error ? error.message : '智能解析失败，已使用本地解析结果');
+    } finally {
+      setParsingClipboard(false);
+    }
+  };
+
+  const handlePasteAndParse = async () => {
+    const clipboardValue = await Clipboard.getStringAsync();
+
+    if (!clipboardValue.trim()) {
+      showToast('剪贴板暂无可识别内容');
+      return;
+    }
+
+    setForm((current) => ({
+      ...current,
+      clipboardText: clipboardValue,
+    }));
+    await applyClipboardText(clipboardValue);
   };
 
   const handleSubmit = async () => {
@@ -367,7 +420,6 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
               }}>
               <TextInput
                 multiline
-                onBlur={applyClipboardText}
                 onChangeText={(value) => updateField('clipboardText', value)}
                 placeholder="试试粘贴收件人姓名、手机号、收货地址，可快速识别您的收货信息"
                 placeholderTextColor="#C5C5C5"
@@ -380,6 +432,62 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                 }}
                 value={form.clipboardText}
               />
+              <View
+                style={{
+                  marginTop: scaleSize(10),
+                  flexDirection: 'row',
+                  gap: scaleSize(10),
+                }}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    void handlePasteAndParse();
+                  }}
+                  disabled={parsingClipboard}
+                  style={{
+                    flex: 1,
+                    height: scaleSize(36),
+                    borderRadius: scaleSize(12),
+                    backgroundColor: parsingClipboard ? '#BDBDBD' : '#222222',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Text
+                    style={{
+                      color: '#FFFFFF',
+                      fontSize: scaleSize(13),
+                      lineHeight: scaleSize(16),
+                      fontWeight: '600',
+                    }}>
+                    {parsingClipboard ? '解析中...' : '一键粘贴并解析'}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    void applyClipboardText();
+                  }}
+                  disabled={parsingClipboard}
+                  style={{
+                    flex: 1,
+                    height: scaleSize(36),
+                    borderRadius: scaleSize(12),
+                    backgroundColor: parsingClipboard ? '#F3F3F3' : '#ECECEC',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Text
+                    style={{
+                      color: parsingClipboard ? '#AAAAAA' : '#333333',
+                      fontSize: scaleSize(13),
+                      lineHeight: scaleSize(16),
+                      fontWeight: '500',
+                    }}>
+                    解析当前文本
+                  </Text>
+                </Pressable>
+              </View>
             </View>
           ) : null}
 
@@ -401,7 +509,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                 lineHeight: scaleSize(18),
                 fontWeight: '500',
               }}>
-              地址贴贴板
+              地址粘贴解析
             </Text>
             {clipboardExpanded ? (
               <MineChevronUpIcon size={scaleSize(16)} />

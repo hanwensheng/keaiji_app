@@ -4,6 +4,7 @@ import type { ApiRequestConfig } from '@/api/types';
 import type {
   ApiId,
   ApiResult,
+  AddressParseBeanAO,
   AppUserAddressBean,
   AppUserAddressBeanAO,
   AppUserAddressBeanVO,
@@ -43,6 +44,10 @@ export const userAddressApi = {
 
   findById(pkId: ApiId, config?: ApiRequestConfig) {
     return http.get<ApiResult<AppUserAddressBean>>(`/v1/appUserAddress/findById/${pkId}`, config);
+  },
+
+  addressParse(payload: AddressParseBeanAO, config?: ApiRequestConfig) {
+    return http.post<ApiResult<AppUserAddressBean>>('/v1/appUserAddress/addressParse', payload, config);
   },
 
   findPageBySearch(payload: AppUserAddressBeanAO, config?: ApiRequestConfig) {

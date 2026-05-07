@@ -36,6 +36,10 @@ export type LoginAO = {
   username?: string;
 };
 
+export type OneClickAO = {
+  accessToken: string;
+};
+
 export type LoginVO = {
   accountType?: number;
   applyOpenId?: string;
@@ -95,6 +99,10 @@ export type AppUserAddressBeanAO = {
   pageNum?: number;
   pageSize?: number;
   userId?: ApiId;
+};
+
+export type AddressParseBeanAO = {
+  addressText?: string;
 };
 
 export type AppUserAddressBeanVO = {

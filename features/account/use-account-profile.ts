@@ -12,9 +12,11 @@ import {
   deleteAccountPermanently,
   loadAccountProfile,
   loginWithWechatAuth,
+  loginWithOneTap,
   loginWithSmsCode,
   logoutAccount,
   requestSmsLoginCode,
+  parseAddressByServer,
   setDefaultAddress,
   setWechatBinding,
   submitFriendInviteCode,
@@ -97,6 +99,7 @@ export function useAccountProfile() {
     refresh,
     requestSmsCode: (phone: string) => runWithLoading(() => requestSmsLoginCode(phone)),
     loginBySmsCode: (phone: string, smsCode: string) => mutate(() => loginWithSmsCode(phone, smsCode)),
+    loginByOneTap: () => mutate(() => loginWithOneTap()),
     loginByWechat: (code: string) => mutate(() => loginWithWechatAuth(code)),
     bindWechatPhone: (openId: string, phone: string, smsCode: string) =>
       mutate(() => bindWechatPhoneAndLogin(openId, phone, smsCode)),
@@ -113,6 +116,7 @@ export function useAccountProfile() {
     updateAddress: (addressId: string, input: Parameters<typeof addAccountAddress>[0]) =>
       mutate(() => updateAccountAddress(addressId, input)),
     deleteAddress: (addressId: string) => mutate(() => deleteAccountAddress(addressId)),
+    parseAddressText: (text: string) => runWithLoading(() => parseAddressByServer(text)),
     addMockAddress: () => mutate(() => appendMockAddress()),
     submitInviteCode: (code: string) => mutate(() => submitFriendInviteCode(code)),
     claimInviteAllowance: (recordId: string) => mutate(() => claimInviteAllowance(recordId)),
