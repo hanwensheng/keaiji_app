@@ -1,6 +1,6 @@
 import { unwrapApiResult } from '@/api';
 import { popularDesignApi, popularDesignTagApi } from '@/api/modules';
-import { extractRemoteArray, readRemoteId, readRemoteString } from '@/utils/remote-data';
+import { extractRemoteArray, readRemoteId, readRemoteNumber, readRemoteString } from '@/utils/remote-data';
 import type {
   BizPopularDesignBeanAO,
   BizPopularDesignBeanVO,
@@ -29,25 +29,27 @@ export type HotWorkItem = {
 type RemotePopularDesignPayload = Partial<BizPopularDesignBeanVO> & Record<string, unknown>;
 type RemotePopularDesignTagPayload = Partial<BizPopularDesignTagBeanVO> & Record<string, unknown>;
 
-function mapRemotePopularDesign(input: RemotePopularDesignPayload, index: number): HotWorkItem | null {
-  const title = readRemoteString(input, ['tagName', 'showImg', 'printEffectName', 'modelName', 'brandName']);
+function mapRemotePopularDesign(input: RemotePopularDesignPayload): HotWorkItem | null {
+  const id = readRemoteId(input, ['pkId', 'id']);
+  const title = readRemoteString(input, ['tagName', 'printEffectName', 'modelName', 'brandName']);
+  const heatRaw = readRemoteNumber(input, ['browseNum', 'viewNum', 'views', 'hotNum', 'heatNum']);
 
-  if (!title) {
+  if (!id) {
     return null;
   }
 
   const brandName = readRemoteString(input, ['brandName']) || undefined;
-  const modelName = readRemoteString(input, ['modelName']) || '';
-  const craftLabel = readRemoteString(input, ['printEffectName']) || '热门设计';
-  const materialLabel = readRemoteString(input, ['phoneCaseName']) || '手机壳';
-  const heatLabel = readRemoteString(input, ['tagName']) || '热门推荐';
+  const modelName = readRemoteString(input, ['modelName']);
+  const craftLabel = readRemoteString(input, ['printEffectName']);
+  const materialLabel = readRemoteString(input, ['phoneCaseName']);
+  const heatLabel = heatRaw !== undefined ? String(heatRaw) : '';
 
   return {
-    id: readRemoteId(input, ['pkId', 'id']) || `popular-${index + 1}`,
+    id,
     title,
     categories: [heatLabel],
     brandName,
-    modelLabel: modelName || '未命名型号',
+    modelLabel: modelName,
     craftLabel,
     materialLabel,
     heatLabel,
@@ -55,15 +57,16 @@ function mapRemotePopularDesign(input: RemotePopularDesignPayload, index: number
   };
 }
 
-function mapRemotePopularDesignTag(input: RemotePopularDesignTagPayload, index: number): HotWorkCategory | null {
+function mapRemotePopularDesignTag(input: RemotePopularDesignTagPayload): HotWorkCategory | null {
+  const id = readRemoteId(input, ['pkId', 'id']);
   const label = readRemoteString(input, ['tagName']);
 
-  if (!label) {
+  if (!id || !label) {
     return null;
   }
 
   return {
-    id: readRemoteId(input, ['pkId', 'id']) || `tag-${index + 1}`,
+    id,
     label,
   };
 }
@@ -80,7 +83,7 @@ export async function listHotWorkCategories() {
   });
 
   return extractRemoteArray<RemotePopularDesignTagPayload>(payload)
-    .map((item, index) => mapRemotePopularDesignTag(item, index))
+    .map((item) => mapRemotePopularDesignTag(item))
     .filter((item): item is HotWorkCategory => Boolean(item));
 }
 
@@ -98,7 +101,7 @@ export async function listHotWorkItems(tagId?: string) {
   });
 
   return extractRemoteArray<RemotePopularDesignPayload>(payload)
-    .map((item, index) => mapRemotePopularDesign(item, index))
+    .map((item) => mapRemotePopularDesign(item))
     .filter((item): item is HotWorkItem => Boolean(item));
 }
 
@@ -123,7 +126,7 @@ export async function getHotWorkDetailById(id: string, fallback?: HotWorkItem) {
     return fallback ?? null;
   }
 
-  const mapped = mapRemotePopularDesign(payload as RemotePopularDesignPayload, 0);
+  const mapped = mapRemotePopularDesign(payload as RemotePopularDesignPayload);
 
   if (!mapped) {
     return fallback ?? null;

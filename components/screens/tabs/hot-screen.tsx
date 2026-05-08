@@ -1,241 +1,263 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { listHotWorkCategories, listHotWorkItems, type HotWorkCategory, type HotWorkItem } from '@/features/hot-works/data';
 
-const HOT_TOP_GAP = 8;
-const HOT_TAB_HEIGHT = 48;
+const HOT_TOP_GAP = 10;
+
+function EyeIcon({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M2 12C4.2 7.8 7.7 5.5 12 5.5C16.3 5.5 19.8 7.8 22 12C19.8 16.2 16.3 18.5 12 18.5C7.7 18.5 4.2 16.2 2 12Z"
+        stroke="#8F8F93"
+        strokeWidth={1.7}
+      />
+      <Path d="M12 15.2C13.77 15.2 15.2 13.77 15.2 12C15.2 10.23 13.77 8.8 12 8.8C10.23 8.8 8.8 10.23 8.8 12C8.8 13.77 10.23 15.2 12 15.2Z" fill="#8F8F93" />
+    </Svg>
+  );
+}
 
 export function HotWorksScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
+  const { width: screenWidth } = useWindowDimensions();
   const shellTopBase = insets.top + scaleSize(HOT_TOP_GAP);
-  const topPanelHeight = shellTopBase + scaleSize(HOT_TAB_HEIGHT);
   const [categories, setCategories] = useState<HotWorkCategory[]>([]);
   const [selectedTagId, setSelectedTagId] = useState<string | undefined>(undefined);
   const [items, setItems] = useState<HotWorkItem[]>([]);
   const [loading, setLoading] = useState(true);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-
-    try {
-      const nextCategories = await listHotWorkCategories();
-      setCategories(nextCategories);
-      const nextSelectedTagId = selectedTagId ?? nextCategories[0]?.id;
-      setSelectedTagId(nextSelectedTagId);
-      const nextItems = await listHotWorkItems(nextSelectedTagId);
-      setItems(nextItems);
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedTagId]);
+  const [isSwitchingTab, setIsSwitchingTab] = useState(false);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    let isMounted = true;
 
-  const activeTagId = selectedTagId ?? categories[0]?.id;
+    setLoading(true);
+
+    async function loadInitialData() {
+      try {
+        const nextCategories = await listHotWorkCategories();
+
+        if (!isMounted) {
+          return;
+        }
+
+        setCategories(nextCategories);
+        const nextSelectedTagId = nextCategories[0]?.id;
+        setSelectedTagId(nextSelectedTagId);
+
+        const nextItems = await listHotWorkItems(nextSelectedTagId);
+
+        if (!isMounted) {
+          return;
+        }
+
+        setItems(nextItems);
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadInitialData();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const activeTagId = selectedTagId;
+
+  async function handleSelectCategory(tagId?: string) {
+    if (tagId === activeTagId && !loading) {
+      return;
+    }
+
+    setSelectedTagId(tagId);
+    setIsSwitchingTab(true);
+
+    try {
+      const nextItems = await listHotWorkItems(tagId);
+      setItems(nextItems);
+    } finally {
+      setIsSwitchingTab(false);
+    }
+  }
 
   const visibleItems = useMemo(() => items, [items]);
+  const horizontalPadding = scaleSize(20);
+  const columnGap = scaleSize(12);
+  const cardWidth = Math.max(120, (screenWidth - horizontalPadding * 2 - columnGap) / 2);
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
-      <View
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          top: 0,
-          height: topPanelHeight,
-          backgroundColor: '#FFFFFF',
-          zIndex: 2,
-        }}
-      />
-
-      <View
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          top: shellTopBase,
-          height: scaleSize(HOT_TAB_HEIGHT),
-          paddingHorizontal: scaleSize(20),
-          justifyContent: 'center',
-          zIndex: 3,
-        }}>
-        <Text
-          style={{
-            color: '#15171E',
-            fontSize: scaleSize(18),
-            lineHeight: scaleSize(24),
-            fontWeight: '600',
-          }}>
-          热门作品
-        </Text>
-      </View>
-
-      <View style={{ flex: 1, paddingTop: topPanelHeight }}>
+    <View style={{ flex: 1, backgroundColor: '#F2F2F2' }}>
+      <View style={{ paddingTop: shellTopBase, paddingHorizontal: scaleSize(20), backgroundColor: '#F2F2F2' }}>
         <ScrollView
+          horizontal
           bounces={false}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            paddingHorizontal: scaleSize(20),
-            paddingBottom: scaleSize(24) + insets.bottom,
-          }}>
-          <ScrollView
-            horizontal
-            bounces={false}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingVertical: scaleSize(14), gap: scaleSize(10) }}>
-            <Pressable
-              onPress={() => {
-                setSelectedTagId(undefined);
-                void listHotWorkItems().then(setItems);
-              }}
-              style={{
-                paddingHorizontal: scaleSize(14),
-                height: scaleSize(32),
-                borderRadius: scaleSize(16),
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: !activeTagId ? '#222222' : '#F2F2F2',
-              }}>
-              <Text
-                style={{
-                  color: !activeTagId ? '#FFFFFF' : '#444444',
-                  fontSize: scaleSize(13),
-                  lineHeight: scaleSize(18),
-                }}>
-                全部
-              </Text>
-            </Pressable>
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: scaleSize(28), paddingBottom: scaleSize(10) }}>
+          {categories.map((item) => {
+            const selected = item.id === activeTagId;
 
-            {categories.map((item) => {
-              const selected = item.id === activeTagId;
-
-              return (
-                <Pressable
-                  key={item.id}
-                  onPress={() => {
-                    setSelectedTagId(item.id);
-                    void listHotWorkItems(item.id).then(setItems);
-                  }}
+            return (
+              <Pressable key={item.id} onPress={() => void handleSelectCategory(item.id)}>
+                <Text
                   style={{
-                    paddingHorizontal: scaleSize(14),
-                    height: scaleSize(32),
-                    borderRadius: scaleSize(16),
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: selected ? '#222222' : '#F2F2F2',
+                    color: selected ? '#181818' : '#626262',
+                    fontSize: scaleSize(16),
+                    lineHeight: scaleSize(22),
+                    fontWeight: selected ? '600' : '400',
                   }}>
-                  <Text
-                    style={{
-                      color: selected ? '#FFFFFF' : '#444444',
-                      fontSize: scaleSize(13),
-                      lineHeight: scaleSize(18),
-                    }}>
-                    {item.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-
-          <View style={{ gap: scaleSize(14) }}>
-            {visibleItems.map((item) => (
-              <Pressable
-                key={item.id}
-                onPress={() =>
-                  router.push({
-                    pathname: '/hot-work-detail',
-                    params: {
-                      id: item.id,
-                      title: item.title,
-                      brandName: item.brandName ?? '',
-                      modelLabel: item.modelLabel,
-                      craftLabel: item.craftLabel,
-                      materialLabel: item.materialLabel,
-                      heatLabel: item.heatLabel,
-                      previewUri: item.previewUri ?? '',
-                    },
-                  })
-                }
-                style={{
-                  borderRadius: scaleSize(20),
-                  backgroundColor: '#FAFAFA',
-                  overflow: 'hidden',
-                }}>
-                {item.previewUri ? (
-                  <Image
-                    source={{ uri: item.previewUri }}
-                    style={{
-                      width: '100%',
-                      height: scaleSize(210),
-                      backgroundColor: '#F3F3F3',
-                    }}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <View
-                    style={{
-                      width: '100%',
-                      height: scaleSize(210),
-                      backgroundColor: '#F3F3F3',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                    <Text
-                      style={{
-                        color: '#999999',
-                        fontSize: scaleSize(14),
-                        lineHeight: scaleSize(20),
-                      }}>
-                      暂无预览图
-                    </Text>
-                  </View>
-                )}
-
-                <View style={{ padding: scaleSize(16) }}>
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      color: '#222222',
-                      fontSize: scaleSize(16),
-                      lineHeight: scaleSize(22),
-                      fontWeight: '600',
-                    }}>
-                    {item.title}
-                  </Text>
-                  <Text
-                    numberOfLines={2}
-                    style={{
-                      marginTop: scaleSize(6),
-                      color: '#666666',
-                      fontSize: scaleSize(13),
-                      lineHeight: scaleSize(18),
-                    }}>
-                    {item.brandName ? `${item.brandName} · ` : ''}
-                    {item.modelLabel} · {item.craftLabel} · {item.materialLabel}
-                  </Text>
-                </View>
+                  {item.label}
+                </Text>
+                <View
+                  style={{
+                    marginTop: scaleSize(4),
+                    height: scaleSize(2.5),
+                    borderRadius: scaleSize(2),
+                    backgroundColor: selected ? '#181818' : 'transparent',
+                  }}
+                />
               </Pressable>
-            ))}
-          </View>
-
-          {!loading && visibleItems.length === 0 ? (
-            <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: scaleSize(40) }}>
-              <Text style={{ color: '#999999', fontSize: scaleSize(14), lineHeight: scaleSize(20) }}>
-                暂无作品数据
-              </Text>
-            </View>
-          ) : null}
+            );
+          })}
         </ScrollView>
       </View>
+
+      <ScrollView
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingHorizontal: scaleSize(20),
+          paddingBottom: scaleSize(20) + insets.bottom,
+        }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            rowGap: scaleSize(12),
+          }}>
+          {visibleItems.map((item) => (
+            <Pressable
+              key={item.id}
+              onPress={() =>
+                router.push({
+                  pathname: '/hot-work-detail',
+                  params: {
+                    id: item.id,
+                    title: item.title,
+                    brandName: item.brandName ?? '',
+                    modelLabel: item.modelLabel,
+                    craftLabel: item.craftLabel,
+                    materialLabel: item.materialLabel,
+                    heatLabel: item.heatLabel,
+                    previewUri: item.previewUri ?? '',
+                  },
+                })
+              }
+              style={{
+                width: cardWidth,
+                borderRadius: scaleSize(18),
+                backgroundColor: '#EAEAEA',
+                overflow: 'hidden',
+                paddingHorizontal: scaleSize(10),
+                paddingTop: scaleSize(12),
+                paddingBottom: scaleSize(12),
+              }}>
+              {item.previewUri ? (
+                <Image
+                  source={{ uri: item.previewUri }}
+                  style={{
+                    width: '100%',
+                    height: scaleSize(166),
+                  }}
+                  resizeMode="contain"
+                />
+              ) : (
+                <View
+                  style={{
+                    width: '100%',
+                    height: scaleSize(166),
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Text style={{ color: '#999999', fontSize: scaleSize(12), lineHeight: scaleSize(18) }}>暂无预览图</Text>
+                </View>
+              )}
+
+              <View
+                style={{
+                  marginTop: scaleSize(6),
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: '#303030',
+                    fontSize: scaleSize(12),
+                    lineHeight: scaleSize(17),
+                  }}>
+                   {item.modelLabel}
+                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <EyeIcon size={scaleSize(12)} />
+                  <Text
+                    style={{
+                      marginLeft: scaleSize(2),
+                      color: '#8F8F93',
+                      fontSize: scaleSize(11),
+                      lineHeight: scaleSize(15),
+                    }}>
+                    {item.heatLabel}
+                  </Text>
+                </View>
+              </View>
+
+              <Text
+                numberOfLines={1}
+                style={{
+                  marginTop: scaleSize(4),
+                  color: '#3C3C3C',
+                  fontSize: scaleSize(12),
+                  lineHeight: scaleSize(16),
+                }}>
+                {item.craftLabel}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{
+                  marginTop: scaleSize(2),
+                  color: '#3C3C3C',
+                  fontSize: scaleSize(12),
+                  lineHeight: scaleSize(16),
+                }}>
+                {item.materialLabel}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
+        {!loading && !isSwitchingTab && visibleItems.length === 0 ? (
+          <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: scaleSize(40) }}>
+            <Text style={{ color: '#999999', fontSize: scaleSize(14), lineHeight: scaleSize(20) }}>暂无作品数据</Text>
+          </View>
+        ) : null}
+      </ScrollView>
+      {(loading || isSwitchingTab) ? (
+        <View style={{ position: 'absolute', right: scaleSize(20), top: shellTopBase + scaleSize(4) }}>
+          <Text style={{ color: '#A4A4A4', fontSize: scaleSize(11), lineHeight: scaleSize(15) }}>加载中...</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
