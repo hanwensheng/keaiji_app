@@ -12,6 +12,8 @@ export type CatalogModel = {
   brandName?: string;
   name: string;
   iconUri?: string;
+  /** DIY 编辑器手机壳底图，没有时回退默认底图。 */
+  caseBaseImageUri?: string;
   isRing?: number;
   isShow?: number;
   sort?: number;

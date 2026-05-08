@@ -6,6 +6,7 @@ import { orderApi, orderReviewApi, userRefundApplyApi } from '@/api/modules';
 import type { OrdOrderBean, OrdOrderBeanAO, OrdOrderBeanVO } from '@/api/modules/openapi-types';
 import { loadAccountProfile, normalizePhoneNumber } from '@/features/account';
 import { loadDiyDraft, saveDiyDraft } from '@/features/diy-editor/repository';
+import type { DiyCraftMode, DiyDraft } from '@/features/diy-editor/types';
 import { uploadImageToRemote } from '@/features/app-cache/upload-repository';
 import { parseWechatPayOptions, requestWechatPay } from '@/features/wechat';
 
@@ -673,6 +674,98 @@ function toRemoteImageUri(uri?: string) {
   return normalized.startsWith('http://') || normalized.startsWith('https://') ? normalized : undefined;
 }
 
+function resolveDraftCraftMode(draft: DiyDraft | null): DiyCraftMode {
+  return draft?.product.craftMode === 'dual' ? 'dual' : 'single';
+}
+
+async function uploadOrderPrintImage(input: {
+  fileName: string;
+  localUri?: string;
+  remoteUri?: string;
+}) {
+  const remoteUri = toRemoteImageUri(input.remoteUri);
+
+  if (remoteUri) {
+    return remoteUri;
+  }
+
+  if (!input.localUri) {
+    return undefined;
+  }
+
+  const uploadResult = await uploadImageToRemote({
+    uri: input.localUri,
+    fileName: input.fileName,
+    contentType: 'image/png',
+  });
+
+  return uploadResult.showUrl;
+}
+
+async function resolveOrderPrintImages(draft: DiyDraft | null, fallbackPreviewUri?: string) {
+  if (!draft) {
+    throw new Error('请先完成 DIY 设计并生成有效印刷图后再下单。');
+  }
+
+  const craftMode = resolveDraftCraftMode(draft);
+  let previewUri =
+    toRemoteImageUri(draft.renderedPreviewRemoteUri) ??
+    toRemoteImageUri(draft.summary.renderedPreviewRemoteUri) ??
+    toRemoteImageUri(fallbackPreviewUri);
+
+  if (!previewUri && draft.renderedPreviewUri) {
+    const uploadResult = await uploadImageToRemote({
+      uri: draft.renderedPreviewUri,
+      fileName: `${draft.draftId || 'design'}-preview.png`,
+      contentType: 'image/png',
+    });
+
+    previewUri = uploadResult.showUrl;
+    draft.renderedPreviewRemoteUri = uploadResult.showUrl;
+  }
+
+  const printImg1 = await uploadOrderPrintImage({
+    fileName: `${draft.draftId || 'design'}-print-1.png`,
+    localUri: draft.printImg1Uri ?? draft.summary.printImg1Uri,
+    remoteUri: draft.printImg1RemoteUri ?? draft.summary.printImg1RemoteUri,
+  });
+
+  if (printImg1) {
+    draft.printImg1RemoteUri = printImg1;
+  }
+
+  let printImg2: string | undefined;
+
+  if (craftMode === 'dual') {
+    printImg2 = await uploadOrderPrintImage({
+      fileName: `${draft.draftId || 'design'}-print-2.png`,
+      localUri: draft.printImg2Uri ?? draft.summary.printImg2Uri,
+      remoteUri: draft.printImg2RemoteUri ?? draft.summary.printImg2RemoteUri,
+    });
+
+    if (printImg2) {
+      draft.printImg2RemoteUri = printImg2;
+    }
+  }
+
+  if (!printImg1) {
+    throw new Error('未找到有效的印刷图，请返回 DIY 编辑器重新提交设计。');
+  }
+
+  if (craftMode === 'dual' && !printImg2) {
+    throw new Error('双层工艺需要同时生成背景图和前景图，请返回 DIY 编辑器重新提交设计。');
+  }
+
+  draft.updatedAt = new Date().toISOString();
+  await saveDiyDraft(draft);
+
+  return {
+    previewUri: previewUri ?? printImg1,
+    printImg1,
+    printImg2,
+  };
+}
+
 async function uploadOrderReviewImages(input: SubmitOrderReviewInput) {
   const imageAssets = input.imageAssets ?? [];
 
@@ -776,28 +869,12 @@ async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string
   const { effectPrice, materialPrice } = resolveOrderComponentPrices(input, draft);
   const goodsAmount = Number(((effectPrice + materialPrice) * input.quantity).toFixed(2));
   const payableAmount = goodsAmount;
-  let previewUri =
-    toRemoteImageUri(draft?.renderedPreviewRemoteUri) ??
-    toRemoteImageUri(input.product.previewUri) ??
-    toRemoteImageUri(draft?.renderedPreviewUri);
+  const printImages = await resolveOrderPrintImages(draft, input.product.previewUri);
 
   const modelId = toNumericOrStringId(draft?.product.modelId);
   const brandId = toNumericOrStringId(draft?.product.brandId);
   const phoneCaseId = toNumericOrStringId(draft?.product.materialId);
   const printEffectId = toNumericOrStringId(draft?.product.effectId);
-
-  if (!previewUri && draft?.renderedPreviewUri) {
-    const uploadResult = await uploadImageToRemote({
-      uri: draft.renderedPreviewUri,
-      fileName: `${draft.draftId || 'design'}-preview.png`,
-      contentType: 'image/png',
-    });
-
-    previewUri = uploadResult.showUrl;
-    draft.renderedPreviewRemoteUri = uploadResult.showUrl;
-    draft.updatedAt = new Date().toISOString();
-    await saveDiyDraft(draft);
-  }
 
   return {
     address: `${input.address.region}${input.address.addressLine}`.trim(),
@@ -817,12 +894,12 @@ async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string
     printEffectId,
     printEffectName: input.product.effectLabel,
     printEffectPrice: effectPrice,
-    printImg: previewUri,
-    printImg1: previewUri,
-    printImg2: previewUri,
+    printImg: printImages.previewUri,
+    printImg1: printImages.printImg1,
+    printImg2: printImages.printImg2,
     recipient: input.address.recipientName,
     recipientPhone: normalizePhoneNumber(input.address.phone),
-    showImg: previewUri,
+    showImg: printImages.previewUri,
   };
 }
 

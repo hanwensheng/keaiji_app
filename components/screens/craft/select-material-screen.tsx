@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 import type { SelectionOption } from '@/components/select/selection-option-page';
 import { SelectionOptionPage } from '@/components/select/selection-option-page';
 import { MATERIAL_VARIANTS } from '@/components/select/select-options';
-import { listCatalogMaterials, type CatalogMaterial } from '@/features/catalog';
+import { getCatalogMaterialById, listCatalogMaterials, type CatalogMaterial } from '@/features/catalog';
 import {
   resolveDiyDraftSession,
   updateDraftProductSelection,
@@ -166,15 +166,18 @@ export function SelectMaterialScreen() {
    */
   const handleConfirm = async () => {
     if (draftId) {
+      const materialDetail = selectedMaterial?.id
+        ? await getCatalogMaterialById(selectedMaterial.id, selectedMaterial)
+        : selectedMaterial;
       const selectedVariant = MATERIAL_VARIANTS.find((item) => item.key === selectedVariantKey);
 
       await updateDraftProductSelection(draftId, {
-        materialKey: selectedMaterial?.key ?? selectedOption?.key,
-        materialId: selectedMaterial?.id,
-        materialLabel: selectedMaterial?.label ?? selectedOption?.title,
-        materialCasePrice: selectedMaterial?.casePrice,
-        materialRingPrice: selectedMaterial?.ringPrice,
-        materialPrice: resolveMaterialTotalPrice(selectedMaterial, selectedVariantKey),
+        materialKey: materialDetail?.key ?? selectedMaterial?.key ?? selectedOption?.key,
+        materialId: materialDetail?.id ?? selectedMaterial?.id,
+        materialLabel: materialDetail?.label ?? selectedMaterial?.label ?? selectedOption?.title,
+        materialCasePrice: materialDetail?.casePrice ?? selectedMaterial?.casePrice,
+        materialRingPrice: materialDetail?.ringPrice ?? selectedMaterial?.ringPrice,
+        materialPrice: resolveMaterialTotalPrice(materialDetail ?? selectedMaterial, selectedVariantKey),
         materialVariantKey: selectedVariantKey,
         materialVariantLabel: selectedVariant?.title,
       });

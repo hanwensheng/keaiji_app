@@ -996,7 +996,14 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    * 主动立即保存草稿。
    * 只有用户手动点击保存时，才驱动 isSaving，用于保持保存按钮状态稳定。
    */
-  const saveNow = useCallback(async (options?: { renderedPreviewRemoteUri?: string; renderedPreviewUri?: string }) => {
+  const saveNow = useCallback(async (options?: {
+    printImg1RemoteUri?: string;
+    printImg1Uri?: string;
+    printImg2RemoteUri?: string;
+    printImg2Uri?: string;
+    renderedPreviewRemoteUri?: string;
+    renderedPreviewUri?: string;
+  }) => {
     const currentDraft = draftRef.current;
 
     if (!currentDraft) {
@@ -1012,6 +1019,18 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       }
       if (options?.renderedPreviewRemoteUri !== undefined) {
         nextDraft.renderedPreviewRemoteUri = options.renderedPreviewRemoteUri;
+      }
+      if (options?.printImg1Uri !== undefined) {
+        nextDraft.printImg1Uri = options.printImg1Uri;
+      }
+      if (options?.printImg1RemoteUri !== undefined) {
+        nextDraft.printImg1RemoteUri = options.printImg1RemoteUri;
+      }
+      if (options?.printImg2Uri !== undefined) {
+        nextDraft.printImg2Uri = options.printImg2Uri;
+      }
+      if (options?.printImg2RemoteUri !== undefined) {
+        nextDraft.printImg2RemoteUri = options.printImg2RemoteUri;
       }
       nextDraft.updatedAt = createNowIsoString();
 
@@ -1030,7 +1049,14 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    * 将草稿状态标记为已完成。
    */
   const submitDraft = useCallback(
-    async (options?: { renderedPreviewRemoteUri?: string; renderedPreviewUri?: string }) => {
+    async (options?: {
+      printImg1RemoteUri?: string;
+      printImg1Uri?: string;
+      printImg2RemoteUri?: string;
+      printImg2Uri?: string;
+      renderedPreviewRemoteUri?: string;
+      renderedPreviewUri?: string;
+    }) => {
       if (!draftRef.current) {
         return null;
       }
@@ -1041,6 +1067,18 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       }
       if (options?.renderedPreviewRemoteUri !== undefined) {
         nextDraft.renderedPreviewRemoteUri = options.renderedPreviewRemoteUri;
+      }
+      if (options?.printImg1Uri !== undefined) {
+        nextDraft.printImg1Uri = options.printImg1Uri;
+      }
+      if (options?.printImg1RemoteUri !== undefined) {
+        nextDraft.printImg1RemoteUri = options.printImg1RemoteUri;
+      }
+      if (options?.printImg2Uri !== undefined) {
+        nextDraft.printImg2Uri = options.printImg2Uri;
+      }
+      if (options?.printImg2RemoteUri !== undefined) {
+        nextDraft.printImg2RemoteUri = options.printImg2RemoteUri;
       }
       nextDraft.status = 'ready';
       nextDraft.updatedAt = createNowIsoString();

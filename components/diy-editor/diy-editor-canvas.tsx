@@ -46,6 +46,8 @@ type DiyEditorCanvasProps = {
   showForegroundLayer?: boolean;
   /** 是否显示手机壳模板覆盖层。 */
   showCaseOverlay?: boolean;
+  /** 手机壳模板底图，优先取机型接口配置，没有时使用默认图。 */
+  caseBaseImageUri?: string;
 };
 
 /**
@@ -72,6 +74,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     showBackgroundLayer = true,
     showForegroundLayer = true,
     showCaseOverlay = true,
+    caseBaseImageUri,
   },
   ref
 ) {
@@ -85,6 +88,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const innerRadius = scaleCanvasValue(38);
   const cameraBlockWidth = scaleCanvasValue(198);
   const cameraBlockHeight = scaleCanvasValue(112);
+  const caseImageSource = caseBaseImageUri ? { uri: caseBaseImageUri } : PHONE_CASE_IMAGE;
   /**
    * 渲染单个画布元素。
    */
@@ -397,7 +401,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       {showCaseOverlay ? (
         <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
           <Image
-            source={PHONE_CASE_IMAGE}
+            source={caseImageSource}
             resizeMode="cover"
             style={{
               position: 'absolute',

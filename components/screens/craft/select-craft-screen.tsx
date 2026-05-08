@@ -1004,7 +1004,10 @@ export function SelectCraftScreen() {
                       return;
                     }
 
-                    router.push('/diy-editor');
+                    router.push({
+                      pathname: '/diy-editor',
+                      params: currentDraftId ? { draftId: currentDraftId } : undefined,
+                    });
                   }}
                   scaleSize={scaleSize}
                 />

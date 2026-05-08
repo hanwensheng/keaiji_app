@@ -349,6 +349,10 @@ export function buildDraftSummary(draft: DiyDraft): DiyDraftSummary {
     coverPreviewUri: draft.renderedPreviewUri ?? previewAsset?.uri,
     renderedPreviewUri: draft.renderedPreviewUri,
     renderedPreviewRemoteUri: draft.renderedPreviewRemoteUri,
+    printImg1Uri: draft.printImg1Uri,
+    printImg1RemoteUri: draft.printImg1RemoteUri,
+    printImg2Uri: draft.printImg2Uri,
+    printImg2RemoteUri: draft.printImg2RemoteUri,
   };
 }
 
@@ -359,6 +363,7 @@ export function createEmptyDraft(params: {
   draftId?: string;
   modelName: string;
   brandName?: string;
+  caseBaseImageUri?: string;
   craftMode?: DiyCraftMode;
 }): DiyDraft {
   const now = createNowIsoString();
@@ -373,6 +378,7 @@ export function createEmptyDraft(params: {
     product: {
       brandName: params.brandName,
       modelName: params.modelName,
+      caseBaseImageUri: params.caseBaseImageUri,
       craftMode,
     },
     activeScene,
@@ -386,6 +392,10 @@ export function createEmptyDraft(params: {
     assets: [],
     renderedPreviewUri: undefined,
     renderedPreviewRemoteUri: undefined,
+    printImg1Uri: undefined,
+    printImg1RemoteUri: undefined,
+    printImg2Uri: undefined,
+    printImg2RemoteUri: undefined,
     pendingCutoutAssetId: undefined,
     summary: {
       hasEffectSelection: false,

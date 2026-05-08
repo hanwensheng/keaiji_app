@@ -15,6 +15,12 @@ import type {
   BizPictureBeanVO,
   BizPictureTypeBeanAO,
   BizPictureTypeBeanVO,
+  BizPopularDesignBean,
+  BizPopularDesignBeanAO,
+  BizPopularDesignBeanVO,
+  BizPopularDesignTagBean,
+  BizPopularDesignTagBeanAO,
+  BizPopularDesignTagBeanVO,
   BizPrintEffectBean,
   BizPrintEffectBeanAO,
   BizPrintEffectBeanVO,
@@ -84,6 +90,51 @@ export const pictureTypeApi = {
     return http.post<ApiResult<BizPictureTypeBeanVO[]>>(
       '/v1/bizPictureType/findPageBySearch',
       payload,
+      config
+    );
+  },
+};
+
+/**
+ * 热门作品接口。
+ */
+export const popularDesignApi = {
+  findPageBySearch(payload: BizPopularDesignBeanAO, config?: ApiRequestConfig) {
+    return http.post<ApiResult<BizPopularDesignBeanVO[]>>(
+      '/v1/bizPopularDesign/findPageBySearch',
+      payload,
+      config
+    );
+  },
+
+  findById(pkId: ApiId, config?: ApiRequestConfig) {
+    return http.get<ApiResult<BizPopularDesignBean>>(`/v1/bizPopularDesign/findById/${pkId}`, config);
+  },
+};
+
+/**
+ * 热门作品标签接口。
+ */
+export const popularDesignTagApi = {
+  findAllBySearch(payload: BizPopularDesignTagBeanAO, config?: ApiRequestConfig) {
+    return http.post<ApiResult<BizPopularDesignTagBeanVO[]>>(
+      '/v1/bizPopularDesignTag/findAllBySearch',
+      payload,
+      config
+    );
+  },
+
+  findPageBySearch(payload: BizPopularDesignTagBeanAO, config?: ApiRequestConfig) {
+    return http.post<ApiResult<BizPopularDesignTagBeanVO[]>>(
+      '/v1/bizPopularDesignTag/findPageBySearch',
+      payload,
+      config
+    );
+  },
+
+  findById(pkId: ApiId, config?: ApiRequestConfig) {
+    return http.get<ApiResult<BizPopularDesignTagBean>>(
+      `/v1/bizPopularDesignTag/findById/${pkId}`,
       config
     );
   },

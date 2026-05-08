@@ -125,6 +125,7 @@ function mapRemoteModel(input: RemoteModelPayload): CatalogModel | null {
     brandName: readString(input, ['brandName']) || undefined,
     name,
     iconUri: readString(input, ['modelImg', 'icon', 'img']) || undefined,
+    caseBaseImageUri: readString(input, ['modelImg', 'caseImg', 'phoneCaseImg', 'phoneCaseImage', 'img']) || undefined,
     isRing: readNumber(input, ['isRing']),
     isShow: readNumber(input, ['isShow']),
     sort: readNumber(input, ['sortNum', 'sort']),
@@ -254,6 +255,41 @@ export async function listCatalogEffects() {
   return deduplicated;
 }
 
+export async function getCatalogEffectById(effectId: string, fallback?: CatalogEffect) {
+  if (!effectId) {
+    return fallback ?? null;
+  }
+
+  let payload: unknown;
+
+  try {
+    const result = await printEffectApi.findById(effectId);
+    payload = unwrapApiResult<unknown>(result, {
+      allowEmpty: true,
+      fallbackMessage: '加载效果详情失败。',
+    });
+  } catch {
+    return fallback ?? null;
+  }
+
+  if (!payload || typeof payload !== 'object') {
+    return fallback ?? null;
+  }
+
+  const mapped = mapRemoteEffect(payload as RemoteEffectPayload, 0);
+
+  if (!mapped) {
+    return fallback ?? null;
+  }
+
+  return {
+    ...fallback,
+    ...mapped,
+    id: mapped.id ?? fallback?.id ?? effectId,
+    key: mapped.id ?? fallback?.key ?? effectId,
+  };
+}
+
 export async function listCatalogMaterials() {
   const result = await phoneCaseApi.findAllBySearch({
     isShow: 1,
@@ -271,4 +307,39 @@ export async function listCatalogMaterials() {
   const deduplicated = Array.from(new Map(mapped.map((item) => [item.key, item])).values());
 
   return deduplicated;
+}
+
+export async function getCatalogMaterialById(materialId: string, fallback?: CatalogMaterial) {
+  if (!materialId) {
+    return fallback ?? null;
+  }
+
+  let payload: unknown;
+
+  try {
+    const result = await phoneCaseApi.findById(materialId);
+    payload = unwrapApiResult<unknown>(result, {
+      allowEmpty: true,
+      fallbackMessage: '加载材质详情失败。',
+    });
+  } catch {
+    return fallback ?? null;
+  }
+
+  if (!payload || typeof payload !== 'object') {
+    return fallback ?? null;
+  }
+
+  const mapped = mapRemoteMaterial(payload as RemoteMaterialPayload, 0);
+
+  if (!mapped) {
+    return fallback ?? null;
+  }
+
+  return {
+    ...fallback,
+    ...mapped,
+    id: mapped.id ?? fallback?.id ?? materialId,
+    key: mapped.id ?? fallback?.key ?? materialId,
+  };
 }

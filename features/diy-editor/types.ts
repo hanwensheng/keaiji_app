@@ -208,6 +208,8 @@ export type DiyDraftProduct = {
   modelId?: string;
   /** 手机型号。 */
   modelName: string;
+  /** 手机壳底图，优先取机型接口配置，没有时回退默认底图。 */
+  caseBaseImageUri?: string;
   /** 工艺模式。 */
   craftMode: DiyCraftMode;
   /** 效果 key。 */
@@ -258,6 +260,14 @@ export type DiyDraftSummary = {
   renderedPreviewUri?: string;
   /** 最终导出的合成图远端地址。 */
   renderedPreviewRemoteUri?: string;
+  /** 下单用印刷图 1 本地 URI。单层为最终印刷图；双层为背景图。 */
+  printImg1Uri?: string;
+  /** 下单用印刷图 1 远端地址。 */
+  printImg1RemoteUri?: string;
+  /** 下单用印刷图 2 本地 URI。双层为前景图。 */
+  printImg2Uri?: string;
+  /** 下单用印刷图 2 远端地址。 */
+  printImg2RemoteUri?: string;
 };
 
 /**
@@ -306,6 +316,14 @@ export type DiyDraft = {
   renderedPreviewUri?: string;
   /** 最近一次导出的合成图远端地址。 */
   renderedPreviewRemoteUri?: string;
+  /** 下单用印刷图 1 本地 URI。单层为最终印刷图；双层为背景图。 */
+  printImg1Uri?: string;
+  /** 下单用印刷图 1 远端地址。 */
+  printImg1RemoteUri?: string;
+  /** 下单用印刷图 2 本地 URI。双层为前景图。 */
+  printImg2Uri?: string;
+  /** 下单用印刷图 2 远端地址。 */
+  printImg2RemoteUri?: string;
   /** 等待用户确认是否添加到画布的抠图结果资产 ID。 */
   pendingCutoutAssetId?: string;
   /** 草稿摘要。 */

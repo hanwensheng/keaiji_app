@@ -303,6 +303,51 @@ export type BizPictureTypeBeanVO = {
   typeName?: string;
 };
 
+export type BizPopularDesignBeanAO = {
+  pageNum?: number;
+  pageSize?: number;
+  tagId?: ApiId;
+};
+
+export type BizPopularDesignBeanVO = {
+  brandId?: ApiId;
+  brandName?: string;
+  gmtCreate?: string;
+  gmtModified?: string;
+  isShow?: number;
+  modelId?: ApiId;
+  modelName?: string;
+  phoneCaseId?: ApiId;
+  phoneCaseLink3d?: string;
+  phoneCaseName?: string;
+  pkId?: ApiId;
+  printEffectId?: ApiId;
+  printEffectName?: string;
+  printImg1?: string;
+  printImg2?: string;
+  showImg?: string;
+  tagId?: ApiId;
+  tagName?: string;
+};
+
+export type BizPopularDesignBean = BizPopularDesignBeanVO;
+
+export type BizPopularDesignTagBeanAO = {
+  isShow?: number;
+  pageNum?: number;
+  pageSize?: number;
+};
+
+export type BizPopularDesignTagBeanVO = {
+  gmtCreate?: string;
+  gmtModified?: string;
+  isShow?: number;
+  pkId?: ApiId;
+  tagName?: string;
+};
+
+export type BizPopularDesignTagBean = BizPopularDesignTagBeanVO;
+
 export type BizPrintEffectBean = {
   effectImg?: string;
   effectIntro?: string;

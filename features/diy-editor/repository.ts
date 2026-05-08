@@ -194,6 +194,15 @@ function isValidDiyDraftShape(parsed?: DiyDraft | null): parsed is DiyDraft {
   );
 }
 
+function clearDraftRenderedImages(draft: DiyDraft) {
+  draft.renderedPreviewUri = undefined;
+  draft.renderedPreviewRemoteUri = undefined;
+  draft.printImg1Uri = undefined;
+  draft.printImg1RemoteUri = undefined;
+  draft.printImg2Uri = undefined;
+  draft.printImg2RemoteUri = undefined;
+}
+
 /**
  * 读取可用草稿索引，并顺手清掉不符合当前 schema 的旧数据。
  * 新项目不再保留旧结构兼容，因此发现无效草稿时会直接移除。
@@ -363,6 +372,22 @@ export async function duplicateDiyDraft(draftId: string) {
         fileName: `rendered_preview${previewExtension}`,
       }) ?? nextDraft.renderedPreviewUri;
   }
+  if (nextDraft.printImg1Uri) {
+    nextDraft.printImg1Uri =
+      copyDraftFileToDirectory({
+        sourceUri: nextDraft.printImg1Uri,
+        directory: draftDirectory,
+        fileName: `print_img_1${resolveAssetExtension({ uri: nextDraft.printImg1Uri })}`,
+      }) ?? nextDraft.printImg1Uri;
+  }
+  if (nextDraft.printImg2Uri) {
+    nextDraft.printImg2Uri =
+      copyDraftFileToDirectory({
+        sourceUri: nextDraft.printImg2Uri,
+        directory: draftDirectory,
+        fileName: `print_img_2${resolveAssetExtension({ uri: nextDraft.printImg2Uri })}`,
+      }) ?? nextDraft.printImg2Uri;
+  }
 
   return saveDiyDraft(nextDraft);
 }
@@ -487,6 +512,7 @@ export async function createDiyDraft(params: {
   draftId?: string;
   modelName: string;
   brandName?: string;
+  caseBaseImageUri?: string;
   craftMode?: DiyCraftMode;
 }) {
   const draft = createEmptyDraft(params);
@@ -500,6 +526,7 @@ export async function loadOrCreateDiyDraft(params: {
   draftId?: string;
   modelName: string;
   brandName?: string;
+  caseBaseImageUri?: string;
   craftMode?: DiyCraftMode;
 }) {
   if (params.draftId) {
@@ -522,6 +549,7 @@ export async function resolveDiyDraftSession(params: {
   draftId?: string;
   modelName?: string;
   brandName?: string;
+  caseBaseImageUri?: string;
   createIfMissing?: boolean;
   craftMode?: DiyCraftMode;
 }) {
@@ -581,6 +609,7 @@ export async function resolveDiyDraftSession(params: {
       const createdDraft = await createDiyDraft({
         modelName: normalizedModelName,
         brandName: normalizedBrandName,
+        caseBaseImageUri: params.caseBaseImageUri,
         craftMode: params.craftMode,
       });
       await setActiveDiyDraftId(createdDraft.draftId);
@@ -631,8 +660,7 @@ export async function updateDraftProductSelection(
   draft.product = nextProduct;
 
   if (shouldInvalidateRenderedPreview) {
-    draft.renderedPreviewUri = undefined;
-    draft.renderedPreviewRemoteUri = undefined;
+    clearDraftRenderedImages(draft);
     draft.status = 'editing';
   }
 
@@ -654,8 +682,7 @@ export async function clearDraftDesign(draftId: string) {
   draft.scenes.foreground.elements = [];
   draft.scenes.foreground.backgroundOpacity = draft.product.craftMode === 'dual' ? 0.7 : 1;
   draft.assets = [];
-  draft.renderedPreviewUri = undefined;
-  draft.renderedPreviewRemoteUri = undefined;
+  clearDraftRenderedImages(draft);
   draft.pendingCutoutAssetId = undefined;
   draft.product.effectKey = undefined;
   draft.product.effectId = undefined;
@@ -701,8 +728,7 @@ export async function updateDraftCraftMode(draftId: string, craftMode: DiyCraftM
   draft.scenes.foreground.elements = [];
   draft.scenes.foreground.backgroundOpacity = craftMode === 'dual' ? 0.7 : 1;
   draft.assets = [];
-  draft.renderedPreviewUri = undefined;
-  draft.renderedPreviewRemoteUri = undefined;
+  clearDraftRenderedImages(draft);
   draft.pendingCutoutAssetId = undefined;
   draft.activeScene = craftMode === 'dual' ? 'background' : 'foreground';
   draft.status = 'editing';
@@ -724,6 +750,7 @@ export async function replaceDraftDevice(
   draftId: string,
   params: {
     brandId?: string;
+    caseBaseImageUri?: string;
     modelId?: string;
     modelName: string;
     brandName?: string;
@@ -739,6 +766,7 @@ export async function replaceDraftDevice(
   draft.product.brandName = params.brandName;
   draft.product.modelId = params.modelId;
   draft.product.modelName = params.modelName;
+  draft.product.caseBaseImageUri = params.caseBaseImageUri;
   draft.product.effectKey = undefined;
   draft.product.effectId = undefined;
   draft.product.effectLabel = undefined;
@@ -756,8 +784,7 @@ export async function replaceDraftDevice(
   draft.scenes.foreground.elements = [];
   draft.scenes.foreground.backgroundOpacity = draft.product.craftMode === 'dual' ? 0.7 : 1;
   draft.assets = [];
-  draft.renderedPreviewUri = undefined;
-  draft.renderedPreviewRemoteUri = undefined;
+  clearDraftRenderedImages(draft);
   draft.pendingCutoutAssetId = undefined;
   draft.activeScene = draft.product.craftMode === 'dual' ? 'background' : 'foreground';
   draft.status = 'editing';
@@ -901,8 +928,7 @@ export async function addImageAssetToDraft(params: {
   draft.assets.unshift(savedAsset);
   draft.scenes[params.scene].elements.push(nextElement);
   draft.activeScene = params.scene;
-  draft.renderedPreviewUri = undefined;
-  draft.renderedPreviewRemoteUri = undefined;
+  clearDraftRenderedImages(draft);
   draft.pendingCutoutAssetId = undefined;
   draft.status = 'editing';
   draft.updatedAt = createNowIsoString();
@@ -1125,8 +1151,7 @@ export async function storePendingCutoutAsset(params: {
   draft.assets = [savedAsset, ...draft.assets.filter((item) => item.id !== savedAsset.id)];
   draft.pendingCutoutAssetId = savedAsset.id;
   draft.activeScene = 'foreground';
-  draft.renderedPreviewUri = undefined;
-  draft.renderedPreviewRemoteUri = undefined;
+  clearDraftRenderedImages(draft);
   draft.status = 'editing';
   draft.updatedAt = createNowIsoString();
 
@@ -1195,8 +1220,7 @@ export async function addCutoutAssetToDraft(params: {
   draft.scenes.foreground.elements.push(nextElement);
   draft.activeScene = 'foreground';
   draft.pendingCutoutAssetId = undefined;
-  draft.renderedPreviewUri = undefined;
-  draft.renderedPreviewRemoteUri = undefined;
+  clearDraftRenderedImages(draft);
   draft.status = 'editing';
   draft.updatedAt = createNowIsoString();
 
@@ -1243,8 +1267,7 @@ export async function removeDraftAsset(params: {
     draft.pendingCutoutAssetId = undefined;
   }
 
-  draft.renderedPreviewUri = undefined;
-  draft.renderedPreviewRemoteUri = undefined;
+  clearDraftRenderedImages(draft);
   draft.status = 'editing';
   draft.updatedAt = createNowIsoString();
 

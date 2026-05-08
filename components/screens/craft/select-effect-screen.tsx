@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 import type { SelectionOption } from '@/components/select/selection-option-page';
 import { SelectionOptionPage } from '@/components/select/selection-option-page';
 import { resolveCraftModeByEffect } from '@/components/select/select-options';
-import { listCatalogEffects, type CatalogEffect } from '@/features/catalog';
+import { getCatalogEffectById, listCatalogEffects, type CatalogEffect } from '@/features/catalog';
 import {
   resolveDiyDraftSession,
   updateDraftCraftMode,
@@ -155,18 +155,21 @@ export function SelectEffectScreen() {
    */
   const handleConfirm = async () => {
     if (draftId) {
+      const effectDetail = selectedEffect?.id
+        ? await getCatalogEffectById(selectedEffect.id, selectedEffect)
+        : selectedEffect;
       const nextCraftMode = resolveCraftModeByEffect({
-        effectKey: selectedEffect?.key ?? selectedOption?.key,
-        effectLabel: selectedEffect?.label ?? selectedOption?.title,
+        effectKey: effectDetail?.key ?? selectedEffect?.key ?? selectedOption?.key,
+        effectLabel: effectDetail?.label ?? selectedEffect?.label ?? selectedOption?.title,
       });
 
       await updateDraftCraftMode(draftId, nextCraftMode);
       await updateDraftProductSelection(draftId, {
         craftMode: nextCraftMode,
-        effectKey: selectedEffect?.key ?? selectedOption?.key,
-        effectId: selectedEffect?.id,
-        effectLabel: selectedEffect?.label ?? selectedOption?.title,
-        effectPrice: selectedEffect?.price,
+        effectKey: effectDetail?.key ?? selectedEffect?.key ?? selectedOption?.key,
+        effectId: effectDetail?.id ?? selectedEffect?.id,
+        effectLabel: effectDetail?.label ?? selectedEffect?.label ?? selectedOption?.title,
+        effectPrice: effectDetail?.price ?? selectedEffect?.price,
       });
     }
 

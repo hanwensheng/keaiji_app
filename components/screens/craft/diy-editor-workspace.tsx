@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   InteractionManager,
+  Platform,
   Pressable,
   Text,
   View,
@@ -86,6 +87,12 @@ const DIY_EDITOR_CONTENT_HEIGHT = 594;
 const DIY_OPACITY_SLIDER_LEFT = 6;
 const DIY_OPACITY_SLIDER_GROUP_HEIGHT = 272;
 const DIY_CONTENT_ACTIONS_BOTTOM = 18;
+const EXPORT_LAYER_CAPTURE_DELAY_MS = Platform.OS === 'android' ? 140 : 90;
+
+async function waitForNextFrame(ms = EXPORT_LAYER_CAPTURE_DELAY_MS) {
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 /**
  * 将路由参数收敛成单值字符串。
@@ -134,6 +141,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     panY: number;
   } | null>(null);
   const [previewUri, setPreviewUri] = useState<string>();
+  const [exportLayerMode, setExportLayerMode] = useState<'composite' | 'foreground' | 'background'>(
+    'composite'
+  );
   const [submitting, setSubmitting] = useState(false);
   const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
   const [cutoutPanelVisible, setCutoutPanelVisible] = useState(false);
@@ -468,6 +478,55 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     return uri;
   }, [setUiState, uiState.selectedElementId, updateRenderedPreviewUri]);
 
+  const captureCanvasForExport = useCallback(
+    async (mode: 'composite' | 'foreground' | 'background') => {
+      if (!canvasRef.current) {
+        return undefined;
+      }
+
+      setExportLayerMode(mode);
+      await waitForNextFrame();
+
+      return captureRef(canvasRef, {
+        format: 'png',
+        quality: 1,
+        result: 'tmpfile',
+      });
+    },
+    []
+  );
+
+  const captureOrderPrintImages = useCallback(async () => {
+    const previousSelectedElementId = uiState.selectedElementId;
+    setUiState((current) => ({ ...current, selectedElementId: undefined }));
+
+    try {
+      await waitForNextFrame(80);
+      const compositeUri = await captureCanvasForExport('composite');
+
+      if (!isDualMode) {
+        const foregroundUri = await captureCanvasForExport('foreground');
+        return {
+          renderedPreviewUri: compositeUri,
+          printImg1Uri: foregroundUri,
+          printImg2Uri: undefined,
+        };
+      }
+
+      const backgroundUri = await captureCanvasForExport('background');
+      const foregroundUri = await captureCanvasForExport('foreground');
+
+      return {
+        renderedPreviewUri: compositeUri,
+        printImg1Uri: backgroundUri,
+        printImg2Uri: foregroundUri,
+      };
+    } finally {
+      setExportLayerMode('composite');
+      setUiState((current) => ({ ...current, selectedElementId: previousSelectedElementId }));
+    }
+  }, [captureCanvasForExport, isDualMode, setUiState, uiState.selectedElementId]);
+
   /**
    * 打开预览。
    */
@@ -484,9 +543,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    */
   const handleSave = useCallback(async () => {
     try {
-      const uri = await captureCurrentPreview({ persist: false });
+      const exportImages = await captureOrderPrintImages();
       const savedDraft = await saveNow({
-        renderedPreviewUri: uri,
+        ...exportImages,
       });
 
       if (savedDraft) {
@@ -495,7 +554,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     } catch {
       Alert.alert('保存失败', '当前 DIY 草稿保存失败，请稍后重试。');
     }
-  }, [captureCurrentPreview, saveNow]);
+  }, [captureOrderPrintImages, saveNow]);
 
   /**
    * 打开使用说明。
@@ -521,9 +580,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const handleSubmit = useCallback(async () => {
     try {
       setSubmitting(true);
-      const uri = await captureCurrentPreview({ persist: false });
+      const exportImages = await captureOrderPrintImages();
       const savedDraft = await submitDraft({
-        renderedPreviewUri: uri,
+        ...exportImages,
       });
 
       if (!savedDraft) {
@@ -537,7 +596,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     } finally {
       setSubmitting(false);
     }
-  }, [captureCurrentPreview, router, submitDraft]);
+  }, [captureOrderPrintImages, router, submitDraft]);
 
   /**
    * 点击画布元素时自动切换到对应场景。
@@ -893,13 +952,21 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                     viewportScale={canvasViewport.scale}
                     displayScale={canvasDisplayScale}
                     interactiveSceneKey={draft.activeScene}
-                    showBackgroundLayer={isDualMode}
-                    showForegroundLayer={!isDualMode || draft.activeScene === 'foreground'}
+                    showBackgroundLayer={
+                      exportLayerMode === 'background' ||
+                      (exportLayerMode === 'composite' && isDualMode)
+                    }
+                    showForegroundLayer={
+                      exportLayerMode === 'foreground' ||
+                      (exportLayerMode === 'composite' && (!isDualMode || draft.activeScene === 'foreground'))
+                    }
                     backgroundLayerOpacity={
-                      isDualMode && draft.activeScene === 'foreground'
+                      exportLayerMode === 'composite' && isDualMode && draft.activeScene === 'foreground'
                         ? draft.scenes.foreground.backgroundOpacity
                         : 1
                     }
+                    showCaseOverlay={exportLayerMode === 'composite'}
+                    caseBaseImageUri={draft.product.caseBaseImageUri}
                   />
                 </View>
               </View>

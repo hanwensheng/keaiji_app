@@ -147,6 +147,7 @@ export function SelectDeviceModelScreen() {
       routeMode === 'replace' && routeDraftId
         ? await replaceDraftDevice(routeDraftId, {
             brandId: currentBrand.id,
+            caseBaseImageUri: model.caseBaseImageUri ?? model.iconUri,
             modelId: model.id,
             modelName: model.name,
             brandName: currentBrand.label,
@@ -154,6 +155,7 @@ export function SelectDeviceModelScreen() {
         : await createDiyDraft({
             modelName: model.name,
             brandName: currentBrand.label,
+            caseBaseImageUri: model.caseBaseImageUri ?? model.iconUri,
           });
 
     if (!nextDraft) {
@@ -162,6 +164,7 @@ export function SelectDeviceModelScreen() {
 
     await updateDraftProductSelection(nextDraft.draftId, {
       brandId: currentBrand.id,
+      caseBaseImageUri: model.caseBaseImageUri ?? model.iconUri,
       modelId: model.id,
     });
 
