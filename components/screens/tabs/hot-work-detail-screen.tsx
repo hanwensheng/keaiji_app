@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { getHotWorkDetailById, type HotWorkItem } from '@/features/hot-works/data';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { pickFirstParam } from '@/utils/route-params';
 
 function BackIcon({ size }: { size: number }) {
   return (
@@ -36,14 +37,14 @@ export function HotWorkDetailScreen() {
     id?: string | string[];
   }>();
 
-  const id = Array.isArray(params.id) ? params.id[0] : params.id;
-  const title = Array.isArray(params.title) ? params.title[0] : params.title;
-  const brandName = Array.isArray(params.brandName) ? params.brandName[0] : params.brandName;
-  const modelLabel = Array.isArray(params.modelLabel) ? params.modelLabel[0] : params.modelLabel;
-  const craftLabel = Array.isArray(params.craftLabel) ? params.craftLabel[0] : params.craftLabel;
-  const materialLabel = Array.isArray(params.materialLabel) ? params.materialLabel[0] : params.materialLabel;
-  const heatLabel = Array.isArray(params.heatLabel) ? params.heatLabel[0] : params.heatLabel;
-  const previewUri = Array.isArray(params.previewUri) ? params.previewUri[0] : params.previewUri;
+  const id = pickFirstParam(params.id);
+  const title = pickFirstParam(params.title);
+  const brandName = pickFirstParam(params.brandName);
+  const modelLabel = pickFirstParam(params.modelLabel);
+  const craftLabel = pickFirstParam(params.craftLabel);
+  const materialLabel = pickFirstParam(params.materialLabel);
+  const heatLabel = pickFirstParam(params.heatLabel);
+  const previewUri = pickFirstParam(params.previewUri);
   const fallbackDetail = useMemo<HotWorkItem | undefined>(() => {
     if (!id && !title) {
       return undefined;

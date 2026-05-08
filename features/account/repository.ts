@@ -12,6 +12,7 @@ import {
 import { authApi, userAddressApi, userApi } from '@/api/modules';
 import type { AppUserAddressBean, AppUserAddressBeanVO, AppUserMinBean, LoginVO } from '@/api/modules/openapi-types';
 import { requestOneTapAccessToken } from '@/features/account/one-tap-client';
+import { extractRemoteArray, readRemoteBoolean, readRemoteId, readRemoteString } from '@/utils/remote-data';
 
 import type {
   AccountAddress,
@@ -94,58 +95,11 @@ function debugSms(label: string, payload?: unknown) {
   debugLog('sms', label, payload);
 }
 
-function readString(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-  }
-
-  return '';
-}
-
-function readId(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return String(value);
-    }
-  }
-
-  return '';
-}
+const readString = readRemoteString;
+const readId = readRemoteId;
 
 function readBoolean(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-
-    if (typeof value === 'boolean') {
-      return value;
-    }
-
-    if (typeof value === 'number') {
-      return value !== 0;
-    }
-
-    if (typeof value === 'string') {
-      if (value === '1' || value.toLowerCase() === 'true') {
-        return true;
-      }
-
-      if (value === '0' || value.toLowerCase() === 'false') {
-        return false;
-      }
-    }
-  }
-
-  return false;
+  return readRemoteBoolean(source, keys) ?? false;
 }
 
 function shouldFallbackToLocal(error: unknown) {
@@ -260,20 +214,7 @@ function mapRemoteAddress(input: RemoteAddressPayload): AccountAddress {
 }
 
 function extractRemoteAddressList(data: unknown) {
-  if (Array.isArray(data)) {
-    return data.filter((item): item is RemoteAddressPayload => Boolean(item) && typeof item === 'object');
-  }
-
-  if (data && typeof data === 'object') {
-    const container = data as Record<string, unknown>;
-    const listCandidate = container.records ?? container.rows ?? container.items ?? container.list ?? container.data;
-
-    if (Array.isArray(listCandidate)) {
-      return listCandidate.filter((item): item is RemoteAddressPayload => Boolean(item) && typeof item === 'object');
-    }
-  }
-
-  return [] as RemoteAddressPayload[];
+  return extractRemoteArray<RemoteAddressPayload>(data);
 }
 
 function toRemoteAddressPayload(

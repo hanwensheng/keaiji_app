@@ -1,5 +1,6 @@
 import { unwrapApiResult } from '@/api';
 import { popularDesignApi, popularDesignTagApi } from '@/api/modules';
+import { extractRemoteArray, readRemoteId, readRemoteString } from '@/utils/remote-data';
 import type {
   BizPopularDesignBeanAO,
   BizPopularDesignBeanVO,
@@ -28,64 +29,21 @@ export type HotWorkItem = {
 type RemotePopularDesignPayload = Partial<BizPopularDesignBeanVO> & Record<string, unknown>;
 type RemotePopularDesignTagPayload = Partial<BizPopularDesignTagBeanVO> & Record<string, unknown>;
 
-function readString(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-  }
-
-  return '';
-}
-
-function readId(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return String(value);
-    }
-  }
-
-  return '';
-}
-
-function extractArrayPayload<T extends Record<string, unknown>>(data: unknown) {
-  if (Array.isArray(data)) {
-    return data.filter((item): item is T => Boolean(item) && typeof item === 'object');
-  }
-
-  if (data && typeof data === 'object') {
-    const container = data as Record<string, unknown>;
-    const listCandidate = container.records ?? container.rows ?? container.items ?? container.list ?? container.data;
-
-    if (Array.isArray(listCandidate)) {
-      return listCandidate.filter((item): item is T => Boolean(item) && typeof item === 'object');
-    }
-  }
-
-  return [] as T[];
-}
-
 function mapRemotePopularDesign(input: RemotePopularDesignPayload, index: number): HotWorkItem | null {
-  const title = readString(input, ['tagName', 'showImg', 'printEffectName', 'modelName', 'brandName']);
+  const title = readRemoteString(input, ['tagName', 'showImg', 'printEffectName', 'modelName', 'brandName']);
 
   if (!title) {
     return null;
   }
 
-  const brandName = readString(input, ['brandName']) || undefined;
-  const modelName = readString(input, ['modelName']) || '';
-  const craftLabel = readString(input, ['printEffectName']) || '热门设计';
-  const materialLabel = readString(input, ['phoneCaseName']) || '手机壳';
-  const heatLabel = readString(input, ['tagName']) || '热门推荐';
+  const brandName = readRemoteString(input, ['brandName']) || undefined;
+  const modelName = readRemoteString(input, ['modelName']) || '';
+  const craftLabel = readRemoteString(input, ['printEffectName']) || '热门设计';
+  const materialLabel = readRemoteString(input, ['phoneCaseName']) || '手机壳';
+  const heatLabel = readRemoteString(input, ['tagName']) || '热门推荐';
 
   return {
-    id: readId(input, ['pkId', 'id']) || `popular-${index + 1}`,
+    id: readRemoteId(input, ['pkId', 'id']) || `popular-${index + 1}`,
     title,
     categories: [heatLabel],
     brandName,
@@ -93,19 +51,19 @@ function mapRemotePopularDesign(input: RemotePopularDesignPayload, index: number
     craftLabel,
     materialLabel,
     heatLabel,
-    previewUri: readString(input, ['showImg', 'printImg1', 'printImg2', 'phoneCaseLink3d']) || undefined,
+    previewUri: readRemoteString(input, ['showImg', 'printImg1', 'printImg2', 'phoneCaseLink3d']) || undefined,
   };
 }
 
 function mapRemotePopularDesignTag(input: RemotePopularDesignTagPayload, index: number): HotWorkCategory | null {
-  const label = readString(input, ['tagName']);
+  const label = readRemoteString(input, ['tagName']);
 
   if (!label) {
     return null;
   }
 
   return {
-    id: readId(input, ['pkId', 'id']) || `tag-${index + 1}`,
+    id: readRemoteId(input, ['pkId', 'id']) || `tag-${index + 1}`,
     label,
   };
 }
@@ -121,7 +79,7 @@ export async function listHotWorkCategories() {
     fallbackMessage: '加载热门作品标签失败。',
   });
 
-  return extractArrayPayload<RemotePopularDesignTagPayload>(payload)
+  return extractRemoteArray<RemotePopularDesignTagPayload>(payload)
     .map((item, index) => mapRemotePopularDesignTag(item, index))
     .filter((item): item is HotWorkCategory => Boolean(item));
 }
@@ -139,7 +97,7 @@ export async function listHotWorkItems(tagId?: string) {
     fallbackMessage: '加载热门作品失败。',
   });
 
-  return extractArrayPayload<RemotePopularDesignPayload>(payload)
+  return extractRemoteArray<RemotePopularDesignPayload>(payload)
     .map((item, index) => mapRemotePopularDesign(item, index))
     .filter((item): item is HotWorkItem => Boolean(item));
 }

@@ -2,17 +2,10 @@ import { Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 
 import { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
+import { pickFirstParam } from '@/utils/route-params';
 
 import { DualLayerDiyEditorScreen } from './dual-layer-diy-editor-screen';
 import { SingleLayerDiyEditorScreen } from './single-layer-diy-editor-screen';
-
-function getSingleParam(value?: string | string[]) {
-  if (Array.isArray(value)) {
-    return value[0];
-  }
-
-  return value;
-}
 
 export function DiyEditorScreen() {
   const params = useLocalSearchParams<{
@@ -20,11 +13,11 @@ export function DiyEditorScreen() {
     model?: string | string[];
     brand?: string | string[];
   }>();
-  const routeDraftId = getSingleParam(params.draftId) || undefined;
+  const routeDraftId = pickFirstParam(params.draftId) || undefined;
   const { draft, isLoading } = useDiyEditor({
     draftId: routeDraftId,
-    modelName: getSingleParam(params.model)?.trim() || undefined,
-    brandName: getSingleParam(params.brand)?.trim() || undefined,
+    modelName: pickFirstParam(params.model)?.trim() || undefined,
+    brandName: pickFirstParam(params.brand)?.trim() || undefined,
   });
 
   if (isLoading || !draft) {

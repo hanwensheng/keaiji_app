@@ -1,57 +1,17 @@
 import { unwrapApiResult } from '@/api';
 import { stickerApi, stickerTypeApi } from '@/api/modules';
 import type { BizStickerBeanVO, BizStickerTypeBeanVO } from '@/api/modules/openapi-types';
+import {
+  extractRemoteArray,
+  normalizeRemoteHttpUrl,
+  readRemoteId,
+  readRemoteString,
+} from '@/utils/remote-data';
 
 import type { DiyStickerPreset } from './types';
 
 type RemoteStickerPayload = Partial<BizStickerBeanVO> & Record<string, unknown>;
 type RemoteStickerTypePayload = Partial<BizStickerTypeBeanVO> & Record<string, unknown>;
-
-function readString(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-  }
-
-  return '';
-}
-
-function readNumber(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value;
-    }
-
-    if (typeof value === 'string' && value.trim()) {
-      const parsed = Number(value);
-      if (Number.isFinite(parsed)) {
-        return parsed;
-      }
-    }
-  }
-
-  return undefined;
-}
-
-function readId(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return String(value);
-    }
-  }
-
-  return '';
-}
 
 function normalizeStyleKey(value: string) {
   return (
@@ -61,23 +21,6 @@ function normalizeStyleKey(value: string) {
       .replace(/\s+/g, '-')
       .replace(/[^a-z0-9\-_]/g, '') || 'default'
   );
-}
-
-function extractArrayPayload<T extends Record<string, unknown>>(data: unknown) {
-  if (Array.isArray(data)) {
-    return data.filter((item): item is T => Boolean(item) && typeof item === 'object');
-  }
-
-  if (data && typeof data === 'object') {
-    const container = data as Record<string, unknown>;
-    const listCandidate = container.records ?? container.rows ?? container.items ?? container.list ?? container.data;
-
-    if (Array.isArray(listCandidate)) {
-      return listCandidate.filter((item): item is T => Boolean(item) && typeof item === 'object');
-    }
-  }
-
-  return [] as T[];
 }
 
 export async function listRemoteStickerPresets() {
@@ -91,10 +34,10 @@ export async function listRemoteStickerPresets() {
     fallbackMessage: '加载贴纸分类失败。',
   });
 
-  const typeEntries = extractArrayPayload<RemoteStickerTypePayload>(typePayload)
+  const typeEntries = extractRemoteArray<RemoteStickerTypePayload>(typePayload)
     .map((item) => {
-      const id = readId(item, ['pkId', 'typeId', 'id']);
-      const label = readString(item, ['typeName', 'name']);
+      const id = readRemoteId(item, ['pkId', 'typeId', 'id']);
+      const label = readRemoteString(item, ['typeName', 'name']);
 
       if (!id || !label) {
         return null;
@@ -118,16 +61,18 @@ export async function listRemoteStickerPresets() {
     });
     const styleLabel = typeEntry.label;
     const styleKey = normalizeStyleKey(styleLabel);
-    const stickerItems = extractArrayPayload<RemoteStickerPayload>(stickerPayload)
+    const stickerItems = extractRemoteArray<RemoteStickerPayload>(stickerPayload)
       .reduce<DiyStickerPreset[]>((items, item, index) => {
-        const imageUri = readString(item, ['stickerImage', 'imageUrl', 'img', 'url', 'fileUrl']);
+        const imageUri = normalizeRemoteHttpUrl(
+          readRemoteString(item, ['stickerImage', 'imageUrl', 'img', 'url', 'fileUrl'])
+        );
 
-        if (!/^https?:\/\//i.test(imageUri)) {
+        if (!imageUri) {
           return items;
         }
 
-        const label = readString(item, ['stickerName', 'name', 'stickerIntro']) || styleLabel;
-        const remoteId = readId(item, ['pkId', 'stickerId', 'id']);
+        const label = readRemoteString(item, ['stickerName', 'name', 'stickerIntro']) || styleLabel;
+        const remoteId = readRemoteId(item, ['pkId', 'stickerId', 'id']);
 
         items.push({
           key: `${styleKey}-${remoteId ?? `${typeIndex + 1}-${index + 1}`}`,

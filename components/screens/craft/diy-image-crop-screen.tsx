@@ -29,6 +29,7 @@ import { addImageAssetToDraft } from '@/features/diy-editor/repository';
 import type { DiySceneKey } from '@/features/diy-editor/types';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { pickFirstParam } from '@/utils/route-params';
 
 type CropPreset = {
   /** 预设 key。 */
@@ -47,21 +48,10 @@ const CROP_PRESETS: CropPreset[] = [
 ];
 
 /**
- * 读取路由参数中的单值。
- */
-function getSingleParam(value?: string | string[]) {
-  if (Array.isArray(value)) {
-    return value[0];
-  }
-
-  return value;
-}
-
-/**
  * 解析数字型路由参数。
  */
 function getNumberParam(value?: string | string[]) {
-  const raw = getSingleParam(value);
+  const raw = pickFirstParam(value);
   const nextValue = Number(raw);
   return Number.isFinite(nextValue) && nextValue > 0 ? nextValue : 0;
 }
@@ -105,13 +95,13 @@ export function DiyImageCropScreen() {
     fileName?: string | string[];
     mimeType?: string | string[];
   }>();
-  const draftId = getSingleParam(params.draftId);
-  const modelName = getSingleParam(params.model);
-  const brandName = getSingleParam(params.brand);
-  const sceneKey = (getSingleParam(params.scene) as DiySceneKey | undefined) ?? 'background';
-  const mode = getSingleParam(params.mode) === 'cutout' ? 'cutout' : 'image';
-  const imageUri = getSingleParam(params.imageUri);
-  const fileName = getSingleParam(params.fileName) ?? '图片';
+  const draftId = pickFirstParam(params.draftId);
+  const modelName = pickFirstParam(params.model);
+  const brandName = pickFirstParam(params.brand);
+  const sceneKey = (pickFirstParam(params.scene) as DiySceneKey | undefined) ?? 'background';
+  const mode = pickFirstParam(params.mode) === 'cutout' ? 'cutout' : 'image';
+  const imageUri = pickFirstParam(params.imageUri);
+  const fileName = pickFirstParam(params.fileName) ?? '图片';
   const croppedFileName = useMemo(() => createCroppedFileName(fileName), [fileName]);
   const cutoutFileName = useMemo(() => createCutoutFileName(fileName), [fileName]);
   const initialImageWidth = getNumberParam(params.imageWidth);

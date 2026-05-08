@@ -4,6 +4,7 @@ import type { ImagePickerAsset } from 'expo-image-picker';
 
 import { getAccessToken, unwrapApiResult } from '@/api';
 import { userCutoutApi } from '@/api/modules';
+import { extractRemoteArray, readRemoteNumber, readRemoteString } from '@/utils/remote-data';
 
 import {
   DIY_ACTIVE_DRAFT_STORAGE_KEY,
@@ -942,61 +943,11 @@ export async function addImageAssetToDraft(params: {
   };
 }
 
-function readUnknownString(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return String(value);
-    }
-  }
-
-  return '';
-}
-
-function readUnknownNumber(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value;
-    }
-
-    if (typeof value === 'string' && value.trim()) {
-      const parsed = Number(value);
-      if (Number.isFinite(parsed)) {
-        return parsed;
-      }
-    }
-  }
-
-  return undefined;
-}
+const readUnknownString = readRemoteString;
+const readUnknownNumber = readRemoteNumber;
 
 function parseRemoteCutoutItems(data: unknown): RemoteCutoutItem[] {
-  const toArray = (value: unknown) => {
-    if (!Array.isArray(value)) {
-      return [] as Record<string, unknown>[];
-    }
-
-    return value.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object');
-  };
-
-  const directArray = toArray(data);
-  const sourceObject = data && typeof data === 'object' ? (data as Record<string, unknown>) : null;
-  const nestedArrayCandidates = [
-    toArray(sourceObject?.records),
-    toArray(sourceObject?.rows),
-    toArray(sourceObject?.items),
-    toArray(sourceObject?.list),
-    toArray(sourceObject?.data),
-  ];
-  const nestedArray = nestedArrayCandidates.find((item) => item.length > 0) ?? [];
-  const source = directArray.length > 0 ? directArray : nestedArray;
+  const source = extractRemoteArray<Record<string, unknown>>(data);
 
   const mapped = source.map<RemoteCutoutItem | null>((item) => {
       const remoteUri =

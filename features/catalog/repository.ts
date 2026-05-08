@@ -1,5 +1,11 @@
 import { unwrapApiResult } from '@/api';
 import { brandApi, modelApi, phoneCaseApi, printEffectApi } from '@/api/modules';
+import {
+  extractRemoteArray,
+  readRemoteId,
+  readRemoteNumber,
+  readRemoteString,
+} from '@/utils/remote-data';
 import type {
   BizBrandBeanVO,
   BizModelBeanVO,
@@ -13,55 +19,6 @@ type RemoteBrandPayload = Partial<BizBrandBeanVO> & Record<string, unknown>;
 type RemoteModelPayload = Partial<BizModelBeanVO> & Record<string, unknown>;
 type RemoteEffectPayload = Partial<BizPrintEffectBeanVO> & Record<string, unknown>;
 type RemoteMaterialPayload = Partial<BizPhoneCaseBeanVO> & Record<string, unknown>;
-
-
-function readString(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-  }
-
-  return '';
-}
-
-function readId(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return String(value);
-    }
-  }
-
-  return '';
-}
-
-function readNumber(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value;
-    }
-
-    if (typeof value === 'string' && value.trim()) {
-      const parsed = Number(value);
-
-      if (Number.isFinite(parsed)) {
-        return parsed;
-      }
-    }
-  }
-
-  return undefined;
-}
 
 function normalizeKey(value: string, index: number) {
   const normalized = value
@@ -77,69 +34,53 @@ function inferCraftModeFromEffectLabel(value: string) {
   return value.includes('双层') ? 'dual' : 'single';
 }
 
-function extractArrayPayload<T extends Record<string, unknown>>(data: unknown) {
-  if (Array.isArray(data)) {
-    return data.filter((item): item is T => Boolean(item) && typeof item === 'object');
-  }
-
-  if (data && typeof data === 'object') {
-    const container = data as Record<string, unknown>;
-    const listCandidate = container.records ?? container.rows ?? container.items ?? container.list ?? container.data;
-
-    if (Array.isArray(listCandidate)) {
-      return listCandidate.filter((item): item is T => Boolean(item) && typeof item === 'object');
-    }
-  }
-
-  return [] as T[];
-}
-
 function mapRemoteBrand(input: RemoteBrandPayload, index: number): CatalogBrand | null {
-  const label = readString(input, ['brandName', 'name']);
+  const label = readRemoteString(input, ['brandName', 'name']);
 
   if (!label) {
     return null;
   }
 
-  const id = readId(input, ['pkId', 'brandId', 'id']) || undefined;
+  const id = readRemoteId(input, ['pkId', 'brandId', 'id']) || undefined;
 
   return {
     id,
     key: id || normalizeKey(label, index),
     label,
-    logoUri: readString(input, ['brandLogo', 'logo', 'logoUrl']) || undefined,
-    sort: readNumber(input, ['sortNum', 'sort']),
+    logoUri: readRemoteString(input, ['brandLogo', 'logo', 'logoUrl']) || undefined,
+    sort: readRemoteNumber(input, ['sortNum', 'sort']),
   };
 }
 
 function mapRemoteModel(input: RemoteModelPayload): CatalogModel | null {
-  const name = readString(input, ['modelName', 'name']);
+  const name = readRemoteString(input, ['modelName', 'name']);
 
   if (!name) {
     return null;
   }
 
   return {
-    id: readId(input, ['pkId', 'modelId', 'id']) || undefined,
-    brandId: readId(input, ['brandId']) || undefined,
-    brandName: readString(input, ['brandName']) || undefined,
+    id: readRemoteId(input, ['pkId', 'modelId', 'id']) || undefined,
+    brandId: readRemoteId(input, ['brandId']) || undefined,
+    brandName: readRemoteString(input, ['brandName']) || undefined,
     name,
-    iconUri: readString(input, ['modelImg', 'icon', 'img']) || undefined,
-    caseBaseImageUri: readString(input, ['modelImg', 'caseImg', 'phoneCaseImg', 'phoneCaseImage', 'img']) || undefined,
-    isRing: readNumber(input, ['isRing']),
-    isShow: readNumber(input, ['isShow']),
-    sort: readNumber(input, ['sortNum', 'sort']),
+    iconUri: readRemoteString(input, ['modelImg', 'icon', 'img']) || undefined,
+    caseBaseImageUri:
+      readRemoteString(input, ['modelImg', 'caseImg', 'phoneCaseImg', 'phoneCaseImage', 'img']) || undefined,
+    isRing: readRemoteNumber(input, ['isRing']),
+    isShow: readRemoteNumber(input, ['isShow']),
+    sort: readRemoteNumber(input, ['sortNum', 'sort']),
   };
 }
 
 function mapRemoteEffect(input: RemoteEffectPayload, index: number): CatalogEffect | null {
-  const label = readString(input, ['effectName', 'name']);
+  const label = readRemoteString(input, ['effectName', 'name']);
 
   if (!label) {
     return null;
   }
 
-  const id = readId(input, ['pkId', 'effectId', 'id']) || undefined;
+  const id = readRemoteId(input, ['pkId', 'effectId', 'id']) || undefined;
   const previewImageUris = Array.isArray(input.imgLinks)
     ? input.imgLinks.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
     : [];
@@ -148,23 +89,23 @@ function mapRemoteEffect(input: RemoteEffectPayload, index: number): CatalogEffe
     id,
     key: id || normalizeKey(label, index),
     label,
-    intro: readString(input, ['effectIntro', 'intro']) || undefined,
-    imageUri: readString(input, ['effectImg', 'img']) || undefined,
+    intro: readRemoteString(input, ['effectIntro', 'intro']) || undefined,
+    imageUri: readRemoteString(input, ['effectImg', 'img']) || undefined,
     previewImageUris,
-    price: readNumber(input, ['effectPrice', 'price']),
+    price: readRemoteNumber(input, ['effectPrice', 'price']),
     craftMode: inferCraftModeFromEffectLabel(label),
-    sort: readNumber(input, ['sortNum', 'sort']),
+    sort: readRemoteNumber(input, ['sortNum', 'sort']),
   };
 }
 
 function mapRemoteMaterial(input: RemoteMaterialPayload, index: number): CatalogMaterial | null {
-  const label = readString(input, ['caseName', 'name']);
+  const label = readRemoteString(input, ['caseName', 'name']);
 
   if (!label) {
     return null;
   }
 
-  const id = readId(input, ['pkId', 'phoneCaseId', 'id']) || undefined;
+  const id = readRemoteId(input, ['pkId', 'phoneCaseId', 'id']) || undefined;
   const previewImageUris = Array.isArray(input.imgLinks)
     ? input.imgLinks.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
     : [];
@@ -173,12 +114,12 @@ function mapRemoteMaterial(input: RemoteMaterialPayload, index: number): Catalog
     id,
     key: id || normalizeKey(label, index),
     label,
-    intro: readString(input, ['caseIntro', 'intro']) || undefined,
-    imageUri: readString(input, ['caseImg', 'img']) || undefined,
+    intro: readRemoteString(input, ['caseIntro', 'intro']) || undefined,
+    imageUri: readRemoteString(input, ['caseImg', 'img']) || undefined,
     previewImageUris,
-    casePrice: readNumber(input, ['casePrice', 'price']),
-    ringPrice: readNumber(input, ['ringPrice']),
-    sort: readNumber(input, ['sortNum', 'sort']),
+    casePrice: readRemoteNumber(input, ['casePrice', 'price']),
+    ringPrice: readRemoteNumber(input, ['ringPrice']),
+    sort: readRemoteNumber(input, ['sortNum', 'sort']),
   };
 }
 
@@ -191,7 +132,7 @@ export async function listCatalogBrands() {
     allowEmpty: true,
     fallbackMessage: '加载品牌列表失败。',
   });
-  const mapped = extractArrayPayload<RemoteBrandPayload>(payload)
+  const mapped = extractRemoteArray<RemoteBrandPayload>(payload)
     .map((item, index) => mapRemoteBrand(item, index))
     .filter((item): item is CatalogBrand => Boolean(item))
     .sort((left, right) => (left.sort ?? 9999) - (right.sort ?? 9999));
@@ -214,7 +155,7 @@ export async function listCatalogModelsByBrand(brand: CatalogBrand) {
     allowEmpty: true,
     fallbackMessage: '加载机型列表失败。',
   });
-  const rawModels = extractArrayPayload<RemoteModelPayload>(payload);
+  const rawModels = extractRemoteArray<RemoteModelPayload>(payload);
   const mapped = rawModels
     .map((item) => mapRemoteModel(item))
     .filter((item): item is CatalogModel => Boolean(item))
@@ -246,7 +187,7 @@ export async function listCatalogEffects() {
     allowEmpty: true,
     fallbackMessage: '加载效果列表失败。',
   });
-  const mapped = extractArrayPayload<RemoteEffectPayload>(payload)
+  const mapped = extractRemoteArray<RemoteEffectPayload>(payload)
     .map((item, index) => mapRemoteEffect(item, index))
     .filter((item): item is CatalogEffect => Boolean(item))
     .sort((left, right) => (left.sort ?? 9999) - (right.sort ?? 9999));
@@ -300,7 +241,7 @@ export async function listCatalogMaterials() {
     allowEmpty: true,
     fallbackMessage: '加载材质列表失败。',
   });
-  const mapped = extractArrayPayload<RemoteMaterialPayload>(payload)
+  const mapped = extractRemoteArray<RemoteMaterialPayload>(payload)
     .map((item, index) => mapRemoteMaterial(item, index))
     .filter((item): item is CatalogMaterial => Boolean(item))
     .sort((left, right) => (left.sort ?? 9999) - (right.sort ?? 9999));

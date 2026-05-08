@@ -12,17 +12,7 @@ import {
   updateDraftProductSelection,
 } from '@/features/diy-editor/repository';
 import { useDesignScale } from '@/hooks/use-design-scale';
-
-/**
- * 读取单个路由参数，兼容字符串数组。
- */
-function getSingleParam(value?: string | string[]) {
-  if (Array.isArray(value)) {
-    return value[0];
-  }
-
-  return value;
-}
+import { pickFirstParam } from '@/utils/route-params';
 
 /**
  * 选择效果页面主体。
@@ -37,7 +27,7 @@ export function SelectEffectScreen() {
   }>();
   const [effectOptions, setEffectOptions] = useState<CatalogEffect[]>([]);
   const [selectedKey, setSelectedKey] = useState('');
-  const [draftId, setDraftId] = useState<string | null>(getSingleParam(params.draftId) ?? null);
+  const [draftId, setDraftId] = useState<string | null>(pickFirstParam(params.draftId) ?? null);
   const [isHydratingDraft, setIsHydratingDraft] = useState(true);
   const [isLoadingEffects, setIsLoadingEffects] = useState(true);
 
@@ -110,9 +100,9 @@ export function SelectEffectScreen() {
 
     async function hydrateDraft() {
       const nextDraft = await resolveDiyDraftSession({
-        draftId: draftId ?? getSingleParam(params.draftId) ?? undefined,
-        modelName: getSingleParam(params.model)?.trim() || undefined,
-        brandName: getSingleParam(params.brand)?.trim() || undefined,
+        draftId: draftId ?? pickFirstParam(params.draftId) ?? undefined,
+        modelName: pickFirstParam(params.model)?.trim() || undefined,
+        brandName: pickFirstParam(params.brand)?.trim() || undefined,
         createIfMissing: false,
       });
 

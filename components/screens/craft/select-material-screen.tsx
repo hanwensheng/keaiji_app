@@ -11,21 +11,12 @@ import {
   updateDraftProductSelection,
 } from '@/features/diy-editor/repository';
 import { useDesignScale } from '@/hooks/use-design-scale';
-
-/**
- * 读取单个路由参数，兼容字符串数组。
- */
-function getSingleParam(value?: string | string[]) {
-  if (Array.isArray(value)) {
-    return value[0];
-  }
-
-  return value;
-}
+import { toSafeRemoteNumber } from '@/utils/remote-data';
+import { pickFirstParam } from '@/utils/route-params';
 
 function resolveMaterialTotalPrice(material?: CatalogMaterial, variantKey?: string) {
-  const casePrice = Number(material?.casePrice) || 0;
-  const ringPrice = Number(material?.ringPrice) || 0;
+  const casePrice = toSafeRemoteNumber(material?.casePrice);
+  const ringPrice = toSafeRemoteNumber(material?.ringPrice);
 
   if (variantKey === 'mag-safe') {
     return Number((casePrice + ringPrice).toFixed(2));
@@ -48,7 +39,7 @@ export function SelectMaterialScreen() {
   const [materialOptions, setMaterialOptions] = useState<CatalogMaterial[]>([]);
   const [selectedKey, setSelectedKey] = useState('');
   const [selectedVariantKey, setSelectedVariantKey] = useState('bare-shell');
-  const [draftId, setDraftId] = useState<string | null>(getSingleParam(params.draftId) ?? null);
+  const [draftId, setDraftId] = useState<string | null>(pickFirstParam(params.draftId) ?? null);
   const [isHydratingDraft, setIsHydratingDraft] = useState(true);
   const [isLoadingMaterials, setIsLoadingMaterials] = useState(true);
 
@@ -120,9 +111,9 @@ export function SelectMaterialScreen() {
 
     async function hydrateDraft() {
       const nextDraft = await resolveDiyDraftSession({
-        draftId: draftId ?? getSingleParam(params.draftId) ?? undefined,
-        modelName: getSingleParam(params.model)?.trim() || undefined,
-        brandName: getSingleParam(params.brand)?.trim() || undefined,
+        draftId: draftId ?? pickFirstParam(params.draftId) ?? undefined,
+        modelName: pickFirstParam(params.model)?.trim() || undefined,
+        brandName: pickFirstParam(params.brand)?.trim() || undefined,
         createIfMissing: false,
       });
 

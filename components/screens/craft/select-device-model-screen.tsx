@@ -14,6 +14,7 @@ import {
 } from '@/features/diy-editor/repository';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { pickFirstParam } from '@/utils/route-params';
 
 const DEFAULT_MODEL_ICON = require('@/assets/images/phone-icon.png');
 
@@ -46,8 +47,8 @@ export function SelectDeviceModelScreen() {
   const [loadingModels, setLoadingModels] = useState(false);
   const [selectedBrand, setSelectedBrand] = useState('');
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
-  const routeMode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
-  const routeDraftId = Array.isArray(params.draftId) ? params.draftId[0] : params.draftId;
+  const routeMode = pickFirstParam(params.mode);
+  const routeDraftId = pickFirstParam(params.draftId);
 
   const currentBrand = useMemo(
     () => brands.find((item) => item.key === selectedBrand) ?? brands[0] ?? null,

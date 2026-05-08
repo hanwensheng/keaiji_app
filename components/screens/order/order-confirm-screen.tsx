@@ -19,31 +19,11 @@ import type { OrderCouponSnapshot, OrderProductSnapshot } from '@/features/order
 import { useOrders } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
+import { toSafeRemoteNumber } from '@/utils/remote-data';
+import { pickFirstParam } from '@/utils/route-params';
 
 type CouponSheetTab = 'available' | 'unavailable';
 const REMOTE_COUPON_SETTLEMENT_ENABLED = false;
-
-function pickFirstParam(value?: string | string[]) {
-  return Array.isArray(value) ? value[0] : value;
-}
-
-function parseMoney(value: unknown) {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value;
-  }
-
-  if (typeof value !== 'string') {
-    return 0;
-  }
-
-  const normalized = value
-    .trim()
-    .replace(/[,\s]/g, '')
-    .replace(/[￥¥]/g, '')
-    .replace(/元$/u, '');
-  const parsed = Number(normalized);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
 
 function mapAccountCoupon(coupon: AccountCoupon): OrderCouponSnapshot {
   return {
@@ -65,12 +45,12 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
     return null;
   }
 
-  const effectPrice = parseMoney(draft.product.effectPrice);
-  const materialBasePrice = parseMoney(draft.product.materialCasePrice);
-  const materialRingPrice = parseMoney(draft.product.materialRingPrice);
+  const effectPrice = toSafeRemoteNumber(draft.product.effectPrice);
+  const materialBasePrice = toSafeRemoteNumber(draft.product.materialCasePrice);
+  const materialRingPrice = toSafeRemoteNumber(draft.product.materialRingPrice);
   const materialPrice =
     draft.product.materialPrice !== undefined
-      ? parseMoney(draft.product.materialPrice)
+      ? toSafeRemoteNumber(draft.product.materialPrice)
       : draft.product.materialVariantKey === 'mag-safe'
         ? Number((materialBasePrice + materialRingPrice).toFixed(2))
         : materialBasePrice;

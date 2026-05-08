@@ -1,14 +1,24 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
-import { ApiError, debugLog, getAccessToken, unwrapApiResult } from '@/api';
+import { debugLog, getAccessToken, unwrapApiResult } from '@/api';
 import { orderApi, orderReviewApi, userRefundApplyApi } from '@/api/modules';
-import type { OrdOrderBean, OrdOrderBeanAO, OrdOrderBeanVO } from '@/api/modules/openapi-types';
+import type { OrdOrderBean, OrdOrderBeanAO } from '@/api/modules/openapi-types';
 import { loadAccountProfile, normalizePhoneNumber } from '@/features/account';
 import { loadDiyDraft, saveDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyCraftMode, DiyDraft } from '@/features/diy-editor/types';
 import { uploadImageToRemote } from '@/features/app-cache/upload-repository';
 import { parseWechatPayOptions, requestWechatPay } from '@/features/wechat';
+import {
+  extractRemoteArray,
+  normalizeRemoteHttpUrl,
+  readRemoteBoolean,
+  readRemoteId,
+  readRemoteIsoTime,
+  readRemoteNumber,
+  readRemoteString,
+  toSafeRemoteNumber,
+} from '@/utils/remote-data';
 
 import type {
   CreateOrderInput,
@@ -29,31 +39,8 @@ function debugOrder(label: string, payload?: unknown) {
   debugLog('order', label, payload);
 }
 
-function parseFiniteNumber(value: unknown) {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value;
-  }
-
-  if (typeof value !== 'string') {
-    return undefined;
-  }
-
-  const normalized = value
-    .trim()
-    .replace(/[,\s]/g, '')
-    .replace(/[￥¥]/g, '')
-    .replace(/元$/u, '');
-
-  if (!normalized || !/^[+-]?\d+(\.\d+)?$/.test(normalized)) {
-    return undefined;
-  }
-
-  const parsed = Number(normalized);
-  return Number.isFinite(parsed) ? parsed : undefined;
-}
-
 function toSafeNumber(value: unknown, fallback = 0) {
-  return parseFiniteNumber(value) ?? fallback;
+  return toSafeRemoteNumber(value, fallback);
 }
 
 function resolvePaymentDeadlineAt(createdAt?: string, paymentDeadlineAt?: string) {
@@ -92,10 +79,6 @@ async function wait(ms: number) {
   await new Promise<void>((resolve) => {
     setTimeout(resolve, ms);
   });
-}
-
-function createOrderId(prefix: string) {
-  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function createOrderNo() {
@@ -164,86 +147,13 @@ function normalizeOrderRecord(input: OrderRecord): OrderRecord {
   };
 }
 
-function readString(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-  }
-
-  return '';
-}
-
-function readNumber(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const parsed = parseFiniteNumber(source[key]);
-
-    if (parsed !== undefined) {
-      return parsed;
-    }
-  }
-
-  return undefined;
-}
-
-function readBoolean(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-
-    if (typeof value === 'boolean') {
-      return value;
-    }
-
-    if (typeof value === 'number') {
-      return value !== 0;
-    }
-
-    if (typeof value === 'string') {
-      if (value === 'true' || value === '1') {
-        return true;
-      }
-
-      if (value === 'false' || value === '0') {
-        return false;
-      }
-    }
-  }
-
-  return undefined;
-}
+const readString = readRemoteString;
+const readNumber = readRemoteNumber;
+const readBoolean = readRemoteBoolean;
+const readIsoTime = readRemoteIsoTime;
 
 function readId(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return String(value);
-    }
-  }
-
-  return undefined;
-}
-
-function readIsoTime(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-
-    if (typeof value === 'string' && value.trim()) {
-      const timestamp = Date.parse(value);
-
-      if (!Number.isNaN(timestamp)) {
-        return new Date(timestamp).toISOString();
-      }
-    }
-  }
-
-  return undefined;
+  return readRemoteId(source, keys) || undefined;
 }
 
 function inferOrderStatus(source: Record<string, unknown>): OrderStatus {
@@ -365,22 +275,7 @@ function splitAddress(addressText: string) {
 }
 
 function extractRemoteOrderArray(payload: unknown) {
-  if (Array.isArray(payload)) {
-    return payload.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object');
-  }
-
-  if (!payload || typeof payload !== 'object') {
-    return [] as Record<string, unknown>[];
-  }
-
-  const source = payload as Record<string, unknown>;
-  const listCandidate = source.list ?? source.records ?? source.rows ?? source.items ?? source.data;
-
-  if (!Array.isArray(listCandidate)) {
-    return [] as Record<string, unknown>[];
-  }
-
-  return listCandidate.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object');
+  return extractRemoteArray<Record<string, unknown>>(payload);
 }
 
 function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
@@ -662,16 +557,7 @@ function toNumericOrStringId(value?: string) {
 }
 
 function toRemoteImageUri(uri?: string) {
-  if (!uri) {
-    return undefined;
-  }
-
-  const normalized = uri.trim();
-  if (!normalized) {
-    return undefined;
-  }
-
-  return normalized.startsWith('http://') || normalized.startsWith('https://') ? normalized : undefined;
+  return normalizeRemoteHttpUrl(uri);
 }
 
 function resolveDraftCraftMode(draft: DiyDraft | null): DiyCraftMode {

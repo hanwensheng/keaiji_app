@@ -7,6 +7,7 @@ import type {
 } from 'expo-wechat';
 
 import { debugLog } from '@/api';
+import { readRemoteNumber, readRemoteString } from '@/utils/remote-data';
 
 type WechatEventName = 'onAuthResult' | 'onPayResult';
 type WechatEventWaitTask<T> = {
@@ -80,37 +81,8 @@ function requireWechatSdk() {
   return sdk;
 }
 
-function readString(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-  }
-
-  return '';
-}
-
-function readNumber(source: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = source[key];
-
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value;
-    }
-
-    if (typeof value === 'string' && value.trim()) {
-      const nextValue = Number(value);
-
-      if (Number.isFinite(nextValue)) {
-        return nextValue;
-      }
-    }
-  }
-
-  return undefined;
-}
+const readString = readRemoteString;
+const readNumber = readRemoteNumber;
 
 function getWechatEnv() {
   return {

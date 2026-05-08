@@ -30,6 +30,7 @@ import type { DiyElement, DiyTextElement, DiyToolKey } from '@/features/diy-edit
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useRequireLogin } from '@/hooks/use-require-login';
+import { pickFirstParam } from '@/utils/route-params';
 import { DiyEditorCanvas } from '@/components/diy-editor/diy-editor-canvas';
 import { DiyEditorFooter } from '@/components/diy-editor/diy-editor-footer';
 import { DiyEditorHeader } from '@/components/diy-editor/diy-editor-header';
@@ -94,17 +95,6 @@ async function waitForNextFrame(ms = EXPORT_LAYER_CAPTURE_DELAY_MS) {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/**
- * 将路由参数收敛成单值字符串。
- */
-function getSingleParam(value?: string | string[]) {
-  if (Array.isArray(value)) {
-    return value[0];
-  }
-
-  return value;
-}
-
 type DiyEditorWorkspaceProps = {
   mode: 'single' | 'dual';
 };
@@ -155,9 +145,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     translateX: 0,
     translateY: 0,
   });
-  const modelName = getSingleParam(params.model)?.trim() || undefined;
-  const brandName = getSingleParam(params.brand)?.trim() || undefined;
-  const routeDraftId = getSingleParam(params.draftId) || undefined;
+  const modelName = pickFirstParam(params.model)?.trim() || undefined;
+  const brandName = pickFirstParam(params.brand)?.trim() || undefined;
+  const routeDraftId = pickFirstParam(params.draftId) || undefined;
   const isDualMode = mode === 'dual';
   const baseContentHeight = scaleSize(DIY_EDITOR_CONTENT_HEIGHT);
   const editorContentScale =
