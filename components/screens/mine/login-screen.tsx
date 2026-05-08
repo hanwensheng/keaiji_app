@@ -1,6 +1,6 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { Image, Pressable, Text, View } from 'react-native';
+import { BackHandler, Image, Pressable, Text, View } from 'react-native';
 
 import { MineCheckbox, MinePageShell, MinePrimaryButton, MINE_LOGO_SOURCE, MineWechatIcon } from '@/components/mine';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
@@ -67,13 +67,13 @@ function LoginAgreementSheet({
           }}>
           已阅读并同意
           <Text style={{ color: '#4A4A4A' }} onPress={onOpenAgreement}>
-            《服务协议》
+            《用户协议》
           </Text>
           、
           <Text style={{ color: '#4A4A4A' }} onPress={onOpenPrivacy}>
-            《隐私政策》
+            《隐私保护政策》
           </Text>
-          以及{'\n'}
+          以及
           <Text style={{ color: '#4A4A4A' }} onPress={onOpenCertification}>
             《中国移动认证服务条款》
           </Text>
@@ -156,6 +156,14 @@ export function LoginScreen() {
     extra: scaleSize(16),
   });
 
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+
   const executeLoginAction = useCallback(
     async (action: LoginAction) => {
       if (action === 'phone-login') {
@@ -174,17 +182,30 @@ export function LoginScreen() {
         } catch (error) {
           if (error instanceof OneTapLoginError) {
             if (error.code === 'cancelled') {
+              showToast('已取消本机号码一键登录');
               return;
             }
 
             if (error.code === 'unsupported') {
-              showToast('当前环境不支持一键登录，已为你切换到验证码登录');
+              showToast('当前网络环境暂不支持本机号码一键登录，请使用短信验证码登录');
+              router.push('/mine-phone-login');
+              return;
+            }
+
+            if (error.code === 'timeout') {
+              showToast('运营商认证服务响应超时，请使用短信验证码登录');
+              router.push('/mine-phone-login');
+              return;
+            }
+
+            if (error.code === 'failed') {
+              showToast(error.message || '运营商认证服务暂不可用，请使用短信验证码登录');
               router.push('/mine-phone-login');
               return;
             }
           }
 
-          showToast(error instanceof Error ? error.message : '一键登录失败，请稍后重试');
+          showToast(error instanceof Error ? error.message : '运营商认证服务暂不可用，请使用短信验证码登录');
         } finally {
           setOneTapSubmitting(false);
         }
@@ -264,7 +285,7 @@ export function LoginScreen() {
     <>
       <MinePageShell
         title=""
-        onBack={() => router.back()}
+        showBack={false}
         scrollable={false}
         backgroundColor="#FFFFFF"
         headerVariant="minimal">
@@ -311,7 +332,7 @@ export function LoginScreen() {
               marginTop: scaleSize(30),
             }}>
             <MinePrimaryButton
-              label={oneTapSubmitting ? '一键登录处理中...' : '本机号码一键登录'}
+              label={oneTapSubmitting ? '正在拉起认证服务...' : '本机号码一键登录'}
               onPress={() => requestLoginAction('one-tap')}
               disabled={oneTapSubmitting || wechatSubmitting}
             />
@@ -386,7 +407,7 @@ export function LoginScreen() {
                 fontSize: scaleSize(12),
                 lineHeight: scaleSize(18),
               }}>
-              我同意并阅读
+              我已阅读并同意
               <Text style={{ color: '#4A4A4A' }} onPress={() => router.push('/service-agreement')}>
                 《用户协议》
               </Text>

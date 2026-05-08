@@ -72,9 +72,9 @@ export default function RootLayout() {
           <Stack.Screen name="diy-image-crop" options={{ headerShown: false }} />
           <Stack.Screen name="missing-device-model" options={{ headerShown: false }} />
           <Stack.Screen name="missing-device-model-success" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-login" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-phone-login" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-login-code" options={{ headerShown: false }} />
+          <Stack.Screen name="mine-login" options={{ headerShown: false, gestureEnabled: false }} />
+          <Stack.Screen name="mine-phone-login" options={{ headerShown: false, gestureEnabled: false }} />
+          <Stack.Screen name="mine-login-code" options={{ headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="mine-settings" options={{ headerShown: false }} />
           <Stack.Screen name="mine-account-security" options={{ headerShown: false }} />
           <Stack.Screen name="mine-system-permissions" options={{ headerShown: false }} />

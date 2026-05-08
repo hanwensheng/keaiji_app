@@ -9,8 +9,7 @@ import { showGlobalToast } from '@/components/ui/toast-service';
 import { clearAuthTokens, getAccessToken, getAuthInterceptorHandlers, getRefreshToken, setAuthTokens } from './auth-storage';
 import { isDebugLogEnabled, redactSensitiveData, toDebugJson } from './debug-log';
 import { apiEnv } from './env';
-import { ApiError } from './errors';
-import { normalizeApiError } from './errors';
+import { ApiError, normalizeApiError } from './errors';
 import type { AuthTokens } from './types';
 
 type RetryableRequestConfig = InternalAxiosRequestConfig & {
@@ -20,6 +19,7 @@ type RetryableRequestConfig = InternalAxiosRequestConfig & {
 let refreshPromise: Promise<string | null> | null = null;
 const API_SUCCESS_CODE = '10000';
 const API_SUCCESS_CODE_NUMBER = 10000;
+const AUTH_EXPIRED_BUSINESS_CODES = new Set(['3003', '3004', '3005']);
 const BUSINESS_ERROR_TOAST_DEDUPE_MS = 1200;
 
 let lastBusinessErrorToast:
@@ -39,6 +39,14 @@ function isBusinessSuccess(code: unknown) {
   }
 
   return false;
+}
+
+function normalizeBusinessCode(code: unknown) {
+  return String(code ?? '').trim();
+}
+
+function isAuthExpiredBusinessCode(code: unknown) {
+  return AUTH_EXPIRED_BUSINESS_CODES.has(normalizeBusinessCode(code));
 }
 
 function toBusinessError(response: AxiosResponse) {
@@ -67,20 +75,11 @@ function toBusinessError(response: AxiosResponse) {
   });
 }
 
-function getBusinessErrorMessage(response: AxiosResponse) {
-  const payload = response.data as
-    | {
-        message?: unknown;
-        msg?: unknown;
-        error?: unknown;
-      }
-    | undefined;
+async function handleAuthExpired() {
+  const handlers = getAuthInterceptorHandlers();
 
-  const message = payload?.msg ?? payload?.message ?? payload?.error;
-
-  return typeof message === 'string' && message.trim()
-    ? message.trim()
-    : '请求失败，请稍后重试。';
+  await clearAuthTokens();
+  await handlers.onAuthExpired?.();
 }
 
 function showBusinessErrorToast(message: string) {
@@ -279,11 +278,20 @@ export function applyHttpInterceptors(instance: AxiosInstance) {
         payload &&
         typeof payload === 'object' &&
         'code' in payload &&
-        !isBusinessSuccess(payload.code) &&
-        !response.config.allowBusinessError
+        !isBusinessSuccess(payload.code)
       ) {
-        showBusinessErrorToast(getBusinessErrorMessage(response));
-        throw toBusinessError(response);
+        const businessError = toBusinessError(response);
+
+        if (isAuthExpiredBusinessCode(payload.code)) {
+          showBusinessErrorToast(businessError.message);
+          await handleAuthExpired();
+          throw businessError;
+        }
+
+        if (!response.config.allowBusinessError) {
+          showBusinessErrorToast(businessError.message);
+          throw businessError;
+        }
       }
       return response.data;
     },

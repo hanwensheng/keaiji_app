@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Image, Pressable, Text, TextInput, View } from 'react-native';
+import { BackHandler, Image, Pressable, Text, TextInput, View } from 'react-native';
 
 import { MinePageShell, MinePrimaryButton, MINE_LOGO_SOURCE } from '@/components/mine';
 import { normalizePhoneNumber, useAccountProfile } from '@/features/account';
@@ -22,6 +22,17 @@ export function PhoneLoginScreen() {
   const rawOpenId = Array.isArray(params.openId) ? params.openId[0] : params.openId;
   const isWechatBindMode = rawMode === 'wechat-bind' && Boolean(rawOpenId?.trim());
   const normalizedPhone = normalizePhoneNumber(phone);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      router.replace('/mine-login');
+      return true;
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [router]);
 
   const handleNext = async () => {
     if (submitting) {

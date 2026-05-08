@@ -517,7 +517,8 @@ export function SelectionPageShell({
 }: SelectionPageShellProps) {
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
-  const addDesignSheetBottomPadding = scaleSize(16);
+  const addDesignSheetMinHeight = scaleSize(178);
+  const addDesignSheetBottomPadding = Math.max(insets.bottom + scaleSize(12), scaleSize(22));
   const hasDraftTabs = Boolean(tabs && tabs.length > 0);
   const shellTopBase = insets.top + scaleSize(SELECT_SHELL_TOP_GAP);
   const topPanelHeight = shellTopBase + scaleSize(SELECT_SHELL_TAB_HEIGHT);
@@ -782,11 +783,11 @@ export function SelectionPageShell({
       <BottomSheetModal
         visible={addDesignSheetVisible}
         onClose={() => setAddDesignSheetVisible(false)}
-        sheetStyle={{ minHeight: scaleSize(218) }}>
+        sheetStyle={{ minHeight: addDesignSheetMinHeight }}>
         <View
           style={{
-            minHeight: scaleSize(218),
-            paddingTop: scaleSize(18),
+            minHeight: addDesignSheetMinHeight,
+            paddingTop: scaleSize(22),
             paddingBottom: addDesignSheetBottomPadding,
             paddingHorizontal: scaleSize(20),
           }}>
@@ -832,7 +833,7 @@ export function SelectionPageShell({
 
           <View
             style={{
-              marginTop: scaleSize(62),
+              marginTop: scaleSize(40),
               flexDirection: 'row',
               justifyContent: 'space-between',
               gap: scaleSize(15),

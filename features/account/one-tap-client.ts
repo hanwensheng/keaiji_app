@@ -19,6 +19,7 @@ type OneTapTokenPayload = {
 };
 
 const ONE_TAP_TIMEOUT_MS = 8000;
+const ONE_TAP_LOGIN_TIMEOUT_MS = 15000;
 const ONE_TAP_PREHEAT_TIMEOUT_SECONDS = 3;
 const ONE_TAP_DEBUG_ACCESS_TOKEN = process.env.EXPO_PUBLIC_ONE_TAP_DEBUG_ACCESS_TOKEN?.trim();
 const ONE_TAP_ALI_AUTH_CODE = process.env.EXPO_PUBLIC_ALI_AUTH_CODE?.trim();
@@ -30,6 +31,10 @@ const ONE_TAP_UI_PROTOCOL_URL =
   process.env.EXPO_PUBLIC_ONE_TAP_PROTOCOL_URL?.trim() || 'https://example.com/service-agreement';
 const ONE_TAP_UI_PRIVACY_TITLE = process.env.EXPO_PUBLIC_ONE_TAP_PRIVACY_NAME?.trim() || '隐私政策';
 const ONE_TAP_UI_PROTOCOL_TITLE = process.env.EXPO_PUBLIC_ONE_TAP_PROTOCOL_NAME?.trim() || '用户协议';
+const ONE_TAP_BRAND_COLOR = '#222222';
+const ONE_TAP_TEXT_COLOR = '#222222';
+const ONE_TAP_MUTED_TEXT_COLOR = '#9A9A9A';
+const ONE_TAP_LINK_COLOR = '#4A4A4A';
 
 let oneTapInitAttempted = false;
 
@@ -228,9 +233,29 @@ export async function requestOneTapAccessToken() {
   }
 
   if (typeof module.preLogin === 'function') {
-    await invokeMaybeAsync(module.preLogin(ONE_TAP_TIMEOUT_MS));
+    try {
+      await invokeMaybeAsync(module.preLogin(ONE_TAP_TIMEOUT_MS));
+    } catch (error) {
+      const errorCode = inferErrorCode(error);
+
+      if (isUnsupportedCode(errorCode)) {
+        throw new OneTapLoginError('unsupported', '当前网络环境暂不支持本机号码一键登录，请使用短信验证码登录。');
+      }
+
+      // 预取号只用于加速授权页，运营商侧偶发超时不应阻断用户进入 SDK 授权页。
+    }
   } else if (typeof module.accelerateLoginPage === 'function') {
-    await invokeMaybeAsync(module.accelerateLoginPage(ONE_TAP_PREHEAT_TIMEOUT_SECONDS));
+    try {
+      await invokeMaybeAsync(module.accelerateLoginPage(ONE_TAP_PREHEAT_TIMEOUT_SECONDS));
+    } catch (error) {
+      const errorCode = inferErrorCode(error);
+
+      if (isUnsupportedCode(errorCode)) {
+        throw new OneTapLoginError('unsupported', '当前网络环境暂不支持本机号码一键登录，请使用短信验证码登录。');
+      }
+
+      // 预热失败不代表一键登录不可用，继续交给 SDK 授权页完成正式取号。
+    }
   }
 
   if (typeof module.login === 'function') {
@@ -239,14 +264,47 @@ export async function requestOneTapAccessToken() {
     try {
       modernResult = await invokeMaybeAsync(
         module.login({
-          mainColor: '#222222',
+          loginTimeoutMs: ONE_TAP_LOGIN_TIMEOUT_MS,
+          navColor: '#FFFFFF',
+          navTitle: '本机号码登录',
+          navTitleColor: ONE_TAP_TEXT_COLOR,
+          navTitleSize: 18,
+          logoIsHidden: true,
+          statusBarColor: '#FFFFFF',
+          lightStatusBar: true,
+          backgroundColor: '#FFFFFF',
+          numberColor: ONE_TAP_TEXT_COLOR,
+          numberSize: 28,
+          sloganText: '运营商提供本机号码认证服务',
+          sloganTextColor: ONE_TAP_MUTED_TEXT_COLOR,
+          sloganTextSize: 13,
+          mainColor: ONE_TAP_BRAND_COLOR,
           loginBtnText: '本机号码一键登录',
+          loginBtnTextColor: '#FFFFFF',
+          loginBtnTextSize: 16,
+          loginBtnHeight: 48,
+          loginBtnMarginHorizontal: 28,
+          loginBtnCornerRadius: 24,
+          changeBtnIsHidden: true,
           privacyName: ONE_TAP_UI_PRIVACY_TITLE,
           privacyUrl: ONE_TAP_UI_PRIVACY_URL,
           privacyTwoName: ONE_TAP_UI_PROTOCOL_TITLE,
           privacyTwoUrl: ONE_TAP_UI_PROTOCOL_URL,
           checkBoxIsChecked: true,
+          checkBoxIsHidden: true,
+          privacyBaseColor: ONE_TAP_MUTED_TEXT_COLOR,
+          privacyColor: ONE_TAP_LINK_COLOR,
+          privacyPreText: '已阅读并同意',
+          privacyBefore: '我已阅读并同意',
+          privacyEnd: '',
+          privacyTextSize: 11,
+          privacyMargin: 24,
+          vendorPrivacyPrefix: '《',
+          vendorPrivacySuffix: '》',
+          privacyAlignment: 1,
           privacyAlertIsNeedShow: true,
+          privacyAlertIsNeedAutoLogin: true,
+          privacyAlertTitleContent: '服务协议及隐私保护',
           privacyAlertBtnContent: '同意并继续',
         })
       );
@@ -258,14 +316,14 @@ export async function requestOneTapAccessToken() {
       }
 
       if (isTimeoutCode(errorCode)) {
-        throw new OneTapLoginError('timeout', '一键登录超时，请稍后重试');
+        throw new OneTapLoginError('timeout', '运营商认证服务响应超时，请使用短信验证码登录。');
       }
 
       if (isUnsupportedCode(errorCode)) {
-        throw new OneTapLoginError('unsupported', '当前环境不支持一键登录，请改用短信验证码登录。');
+        throw new OneTapLoginError('unsupported', '当前网络环境暂不支持本机号码一键登录，请使用短信验证码登录。');
       }
 
-      const message = error instanceof Error ? error.message : '一键登录拉起失败';
+      const message = error instanceof Error ? error.message : '运营商认证服务暂不可用，请使用短信验证码登录。';
       throw new OneTapLoginError('failed', message);
     }
 
@@ -312,14 +370,15 @@ export async function requestOneTapAccessToken() {
   }
 
   if (isTimeoutCode(errorCode)) {
-    throw new OneTapLoginError('timeout', '一键登录超时，请稍后重试');
+    throw new OneTapLoginError('timeout', '运营商认证服务响应超时，请使用短信验证码登录。');
   }
 
   if (isUnsupportedCode(errorCode)) {
-    throw new OneTapLoginError('unsupported', '当前环境不支持一键登录，请改用短信验证码登录。');
+    throw new OneTapLoginError('unsupported', '当前网络环境暂不支持本机号码一键登录，请使用短信验证码登录。');
   }
 
   const errorMessage =
-    readDeepString(rawResult, ['msg', 'message', 'errorMsg', 'errorMessage']) || '一键登录失败，请稍后重试';
+    readDeepString(rawResult, ['msg', 'message', 'errorMsg', 'errorMessage']) ||
+    '运营商认证服务暂不可用，请使用短信验证码登录。';
   throw new OneTapLoginError('failed', errorMessage);
 }

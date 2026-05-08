@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { BackHandler, Pressable, Text, View } from 'react-native';
 
 import { MinePageShell } from '@/components/mine';
 import { normalizePhoneNumber, useAccountProfile } from '@/features/account';
@@ -55,6 +55,17 @@ export function LoginCodeScreen() {
     minimum: scaleSize(18),
     extra: scaleSize(8),
   });
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      router.replace('/mine-login');
+      return true;
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [router]);
 
   const handleKeyPress = (key: string) => {
     if (loading) {
