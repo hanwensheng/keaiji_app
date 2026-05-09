@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { BackHandler, Image, Pressable, Text, TextInput, View } from 'react-native';
+import { BackHandler, Pressable, Text, TextInput, View } from 'react-native';
 
-import { MinePageShell, MinePrimaryButton, MINE_LOGO_SOURCE } from '@/components/mine';
+import { MineChevronDownIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
 import { normalizePhoneNumber, useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
@@ -68,26 +68,20 @@ export function PhoneLoginScreen() {
 
   return (
     <>
-      <MinePageShell title="" onBack={() => router.back()} scrollable={false} backgroundColor="#FFFFFF">
+      <MinePageShell
+        title=""
+        onBack={() => router.back()}
+        scrollable={false}
+        backgroundColor="#FFFFFF"
+        bodyPaddingHorizontal={28}>
         <View
           style={{
             flex: 1,
             alignItems: 'center',
-            paddingTop: scaleSize(44),
+            paddingTop: scaleSize(58),
           }}>
-          <Image
-            source={MINE_LOGO_SOURCE}
-            style={{
-              width: scaleSize(82),
-              height: scaleSize(82),
-              borderRadius: scaleSize(22),
-            }}
-            resizeMode="contain"
-          />
-
           <Text
             style={{
-              marginTop: scaleSize(34),
               color: '#222222',
               fontSize: scaleSize(28),
               lineHeight: scaleSize(36),
@@ -99,12 +93,12 @@ export function PhoneLoginScreen() {
           {isWechatBindMode ? (
             <Text
               style={{
-                marginTop: scaleSize(8),
-                color: '#8E8E93',
-                fontSize: scaleSize(14),
-                lineHeight: scaleSize(20),
-                textAlign: 'center',
-              }}>
+              marginTop: scaleSize(8),
+              color: '#8E8E93',
+              fontSize: scaleSize(14),
+              lineHeight: scaleSize(20),
+              textAlign: 'center',
+            }}>
               微信登录前需要先完成手机号绑定
             </Text>
           ) : null}
@@ -112,11 +106,32 @@ export function PhoneLoginScreen() {
           <View
             style={{
               width: '100%',
-              marginTop: scaleSize(30),
-              borderRadius: scaleSize(18),
-              backgroundColor: '#F8F8F8',
-              paddingHorizontal: scaleSize(18),
+              marginTop: scaleSize(isWechatBindMode ? 55 : 120),
+              height: scaleSize(56),
+              borderRadius: scaleSize(28),
+              backgroundColor: '#F7F7F7',
+              paddingHorizontal: scaleSize(20),
+              flexDirection: 'row',
+              alignItems: 'center',
             }}>
+            <Text
+              style={{
+                color: '#222222',
+                fontSize: scaleSize(16),
+                lineHeight: scaleSize(22),
+                fontWeight: '500',
+              }}>
+              +86
+            </Text>
+            <MineChevronDownIcon size={scaleSize(14)} color="#222222" />
+            <View
+              style={{
+                width: 1,
+                height: scaleSize(18),
+                marginLeft: scaleSize(10),
+                backgroundColor: '#E2E2E2',
+              }}
+            />
             <TextInput
               keyboardType="number-pad"
               maxLength={11}
@@ -124,10 +139,12 @@ export function PhoneLoginScreen() {
               placeholder="请输入手机号"
               placeholderTextColor="#B8B8B8"
               style={{
-                height: scaleSize(58),
+                flex: 1,
+                height: scaleSize(56),
+                marginLeft: scaleSize(18),
                 color: '#222222',
-                fontSize: scaleSize(18),
-                lineHeight: scaleSize(24),
+                fontSize: scaleSize(14),
+                lineHeight: scaleSize(20),
               }}
               value={phone}
             />
@@ -136,14 +153,15 @@ export function PhoneLoginScreen() {
           <View
             style={{
               width: '100%',
-              marginTop: scaleSize(26),
+              marginTop: scaleSize(isWechatBindMode ? 34 : 82),
             }}>
             <MinePrimaryButton
-              label={submitting ? '处理中...' : '下一步'}
+              label={submitting ? '处理中...' : isWechatBindMode ? '发送验证码' : '登录'}
               onPress={() => {
                 void handleNext();
               }}
               disabled={normalizedPhone.length !== 11 || submitting}
+              style={{ height: scaleSize(50) }}
             />
           </View>
 
@@ -152,13 +170,13 @@ export function PhoneLoginScreen() {
               accessibilityRole="button"
               onPress={() => router.replace('/mine-login')}
               style={{
-                marginTop: scaleSize(20),
+                marginTop: scaleSize(18),
               }}>
               <Text
                 style={{
-                  color: '#555555',
-                  fontSize: scaleSize(15),
-                  lineHeight: scaleSize(20),
+                  color: '#666666',
+                  fontSize: scaleSize(12),
+                  lineHeight: scaleSize(18),
                 }}>
                 返回登录方式选择
               </Text>

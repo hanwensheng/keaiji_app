@@ -1,5 +1,14 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View, type ViewStyle } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
@@ -36,7 +45,7 @@ export function MinePageShell({
   showBack = true,
   onBack,
   scrollable = true,
-  backgroundColor = '#F6F6F6',
+  backgroundColor = '#F2F2F2',
   headerVariant = 'default',
   bodyPaddingHorizontal = 20,
   bodyPaddingTop = 16,
@@ -96,7 +105,7 @@ export function MinePageShell({
           }}>
           <View
             style={{
-              height: headerVariant === 'minimal' ? scaleSize(38) : scaleSize(44),
+              height: headerVariant === 'minimal' ? scaleSize(36) : scaleSize(42),
               paddingHorizontal: scaleSize(12),
               flexDirection: 'row',
               alignItems: 'center',
@@ -107,12 +116,12 @@ export function MinePageShell({
                   accessibilityRole="button"
                   onPress={onBack}
                   style={{
-                    width: scaleSize(28),
-                    height: scaleSize(28),
+                    width: scaleSize(26),
+                    height: scaleSize(26),
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}>
-                  <MineBackIcon size={scaleSize(22)} />
+                  <MineBackIcon size={scaleSize(20)} />
                 </Pressable>
               ) : null}
             </View>
@@ -122,9 +131,9 @@ export function MinePageShell({
                 style={{
                   flex: 1,
                   color: '#222222',
-                  fontSize: scaleSize(16),
-                  lineHeight: scaleSize(22),
-                  fontWeight: '600',
+                  fontSize: scaleSize(15),
+                  lineHeight: scaleSize(21),
+                  fontWeight: '500',
                 }}>
                 {title}
               </Text>
@@ -169,7 +178,7 @@ export function MineCard({
     <View
       style={[
         {
-          borderRadius: scaleSize(16),
+          borderRadius: scaleSize(8),
           backgroundColor: '#FFFFFF',
           paddingHorizontal: scaleSize(16),
         },
@@ -183,16 +192,23 @@ export function MineCard({
 /**
  * 分组标题。
  */
-export function MineSectionTitle({ children }: PropsWithChildren) {
+export function MineSectionTitle({
+  children,
+  fontSize = 16,
+  marginBottom = 12,
+}: PropsWithChildren<{
+  fontSize?: number;
+  marginBottom?: number;
+}>) {
   const { scaleSize } = useDesignScale();
 
   return (
     <Text
       style={{
-        marginBottom: scaleSize(12),
+        marginBottom: scaleSize(marginBottom),
         color: '#222222',
-        fontSize: scaleSize(16),
-        lineHeight: scaleSize(22),
+        fontSize: scaleSize(fontSize),
+        lineHeight: scaleSize(fontSize + 6),
         fontWeight: '600',
       }}>
       {children}
@@ -210,6 +226,13 @@ type MineListRowProps = {
   showChevron?: boolean;
   isLast?: boolean;
   titleColor?: string;
+  minHeight?: number;
+  titleFontSize?: number;
+  subtitleFontSize?: number;
+  rightFontSize?: number;
+  chevronSize?: number;
+  contentPaddingVertical?: number;
+  titleFontWeight?: TextStyle['fontWeight'];
 };
 
 /**
@@ -225,6 +248,13 @@ export function MineListRow({
   showChevron = true,
   isLast = false,
   titleColor = '#222222',
+  minHeight = 62,
+  titleFontSize = 15,
+  subtitleFontSize = 12,
+  rightFontSize = 14,
+  chevronSize = 18,
+  contentPaddingVertical = 14,
+  titleFontWeight = '500',
 }: MineListRowProps) {
   const { scaleSize } = useDesignScale();
 
@@ -234,7 +264,7 @@ export function MineListRow({
       disabled={!onPress}
       onPress={onPress}
       style={{
-        minHeight: scaleSize(62),
+        minHeight: scaleSize(minHeight),
         flexDirection: 'row',
         alignItems: 'center',
         borderBottomWidth: isLast ? 0 : 1,
@@ -243,13 +273,13 @@ export function MineListRow({
       }}>
       {icon ? <View style={{ width: scaleSize(22), alignItems: 'center' }}>{icon}</View> : null}
 
-      <View style={{ flex: 1, paddingVertical: scaleSize(14) }}>
+      <View style={{ flex: 1, paddingVertical: scaleSize(contentPaddingVertical) }}>
         <Text
           style={{
             color: titleColor,
-            fontSize: scaleSize(15),
-            lineHeight: scaleSize(20),
-            fontWeight: '500',
+            fontSize: scaleSize(titleFontSize),
+            lineHeight: scaleSize(titleFontSize + 5),
+            fontWeight: titleFontWeight,
           }}>
           {title}
         </Text>
@@ -259,8 +289,8 @@ export function MineListRow({
             style={{
               marginTop: scaleSize(4),
               color: '#9B9B9B',
-              fontSize: scaleSize(12),
-              lineHeight: scaleSize(17),
+              fontSize: scaleSize(subtitleFontSize),
+              lineHeight: scaleSize(subtitleFontSize + 5),
               fontWeight: '400',
             }}>
             {subtitle}
@@ -272,8 +302,8 @@ export function MineListRow({
         <Text
           style={{
             color: '#8A8A8A',
-            fontSize: scaleSize(14),
-            lineHeight: scaleSize(18),
+            fontSize: scaleSize(rightFontSize),
+            lineHeight: scaleSize(rightFontSize + 4),
             fontWeight: '400',
           }}>
           {rightText}
@@ -282,7 +312,7 @@ export function MineListRow({
 
       {rightSlot}
 
-      {showChevron ? <MineChevronIcon size={scaleSize(18)} /> : null}
+      {showChevron ? <MineChevronIcon size={scaleSize(chevronSize)} /> : null}
     </Pressable>
   );
 }
@@ -307,7 +337,7 @@ export function MinePrimaryButton({ label, onPress, disabled = false, style }: M
       onPress={onPress}
       style={{
         width: '100%',
-        height: scaleSize(52),
+        height: scaleSize(48),
         borderRadius: 999,
         backgroundColor: disabled ? '#BDBDBD' : '#222222',
         alignItems: 'center',
@@ -317,8 +347,8 @@ export function MinePrimaryButton({ label, onPress, disabled = false, style }: M
       <Text
         style={{
           color: '#FFFFFF',
-          fontSize: scaleSize(18),
-          lineHeight: scaleSize(22),
+          fontSize: scaleSize(16),
+          lineHeight: scaleSize(20),
           fontWeight: '600',
         }}>
         {label}
@@ -340,7 +370,7 @@ export function MineSecondaryButton({ label, onPress, disabled = false, style }:
       onPress={onPress}
       style={{
         width: '100%',
-        height: scaleSize(52),
+        height: scaleSize(48),
         borderRadius: 999,
         borderWidth: 1,
         borderColor: '#D8D8D8',
@@ -353,8 +383,8 @@ export function MineSecondaryButton({ label, onPress, disabled = false, style }:
       <Text
         style={{
           color: '#999999',
-          fontSize: scaleSize(18),
-          lineHeight: scaleSize(22),
+          fontSize: scaleSize(16),
+          lineHeight: scaleSize(20),
           fontWeight: '500',
         }}>
         {label}
@@ -369,11 +399,16 @@ export function MineSecondaryButton({ label, onPress, disabled = false, style }:
 export function MineSwitch({
   value,
   onValueChange,
+  compact = false,
 }: {
   value: boolean;
   onValueChange?: (nextValue: boolean) => void;
+  compact?: boolean;
 }) {
   const { scaleSize } = useDesignScale();
+  const width = compact ? 48 : 50;
+  const height = compact ? 28 : 30;
+  const knobSize = compact ? 24 : 26;
 
   return (
     <Pressable
@@ -381,8 +416,8 @@ export function MineSwitch({
       accessibilityState={{ checked: value }}
       onPress={() => onValueChange?.(!value)}
       style={{
-        width: scaleSize(50),
-        height: scaleSize(30),
+        width: scaleSize(width),
+        height: scaleSize(height),
         borderRadius: 999,
         padding: scaleSize(2),
         backgroundColor: value ? '#222222' : '#D9D9D9',
@@ -390,8 +425,8 @@ export function MineSwitch({
       }}>
       <View
         style={{
-          width: scaleSize(26),
-          height: scaleSize(26),
+          width: scaleSize(knobSize),
+          height: scaleSize(knobSize),
           borderRadius: 999,
           backgroundColor: '#FFFFFF',
           alignSelf: value ? 'flex-end' : 'flex-start',

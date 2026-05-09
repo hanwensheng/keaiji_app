@@ -294,7 +294,7 @@ function SecondaryChip({
         borderRadius: scaleSize(14),
         borderWidth: 1,
         borderColor: active ? '#222222' : '#E0E0E0',
-        backgroundColor: active ? '#FFFFFF' : '#F7F7F7',
+        backgroundColor: active ? '#FFFFFF' : '#F2F2F2',
         alignItems: 'center',
         justifyContent: 'center',
       }}>
@@ -357,11 +357,12 @@ export function SelectionOptionPage({
   const topHeaderHeight =
     insets.top + (deviceLabel ? scaleSize(58) : scaleSize(44)) + (deviceLabel ? scaleSize(6) : 0);
   const previewStageHeight = Math.min(
-    scaleSize(470),
-    Math.max(scaleSize(260), height - topHeaderHeight - bottomBarHeight - previewSectionTopPadding)
+    scaleSize(452),
+    Math.max(scaleSize(300), height - topHeaderHeight - bottomBarHeight - previewSectionTopPadding)
   );
-  const previewImageWidth = Math.min(scaleSize(220), previewStageHeight * 0.6);
-  const previewImageHeight = Math.min(scaleSize(450), previewStageHeight - scaleSize(20));
+  const previewImageWidth = Math.min(scaleSize(218), previewStageHeight * 0.62);
+  const previewImageHeight = Math.min(scaleSize(408), previewStageHeight - scaleSize(28));
+  const arrowCenterTop = scaleSize(24) + previewImageHeight / 2;
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [previewIndex, setPreviewIndex] = useState(0);
   const currentPreviewImage = previewImages[previewIndex] ?? selectedOption.image;
@@ -375,7 +376,7 @@ export function SelectionOptionPage({
   }, [selectedKey]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#F7F7F7' }}>
+    <View style={{ flex: 1, backgroundColor: '#F2F2F2' }}>
       <View
         style={{
           paddingTop: insets.top,
@@ -455,14 +456,15 @@ export function SelectionOptionPage({
           style={{
             flex: 1,
             alignItems: 'center',
-            justifyContent: 'center',
+            justifyContent: 'flex-start',
           }}>
           <View
             style={{
               width: '100%',
               height: previewStageHeight,
               alignItems: 'center',
-              justifyContent: 'center',
+              justifyContent: 'flex-start',
+              paddingTop: scaleSize(24),
             }}>
             <Image
               source={currentPreviewImage}
@@ -478,7 +480,7 @@ export function SelectionOptionPage({
             style={{
               position: 'absolute',
               left: scaleSize(14),
-              top: '50%',
+              top: arrowCenterTop,
               marginTop: scaleSize(-20),
             }}>
             <CarouselArrow
@@ -498,7 +500,7 @@ export function SelectionOptionPage({
             style={{
               position: 'absolute',
               right: scaleSize(14),
-              top: '50%',
+              top: arrowCenterTop,
               marginTop: scaleSize(-20),
             }}>
             <CarouselArrow

@@ -15,6 +15,14 @@ export function AccountSecurityScreen() {
   const { scaleSize } = useDesignScale();
   const { profile, setWechatBound } = useAccountProfile();
   const { showToast } = useTransientToast();
+  const compactRowProps = {
+    minHeight: 52,
+    titleFontSize: 12,
+    rightFontSize: 12,
+    chevronSize: 13,
+    contentPaddingVertical: 12,
+    titleFontWeight: '400' as const,
+  };
 
   const handleWechatPress = async () => {
     const nextValue = !profile?.wechatBound;
@@ -37,18 +45,24 @@ export function AccountSecurityScreen() {
   return (
     <>
       <MinePageShell title="账号安全" onBack={() => router.back()}>
-        <MineSectionTitle>账号信息</MineSectionTitle>
+        <MineSectionTitle fontSize={13} marginBottom={10}>账号信息</MineSectionTitle>
         <MineCard>
           <MineListRow
             title="手机号"
             rightText={maskPhoneNumber(profile?.phone ?? '')}
             onPress={() => router.push('/mine-set-phone-verify')}
+            {...compactRowProps}
           />
-          <MineListRow title="永久注销手机号" onPress={() => router.push('/mine-account-deletion')} isLast />
+          <MineListRow
+            title="永久注销手机号"
+            onPress={() => router.push('/mine-account-deletion')}
+            isLast
+            {...compactRowProps}
+          />
         </MineCard>
 
-        <View style={{ marginTop: scaleSize(20) }}>
-          <MineSectionTitle>第三方账号绑定</MineSectionTitle>
+        <View style={{ marginTop: scaleSize(16) }}>
+          <MineSectionTitle fontSize={13} marginBottom={10}>第三方账号绑定</MineSectionTitle>
         </View>
         <MineCard
           style={{
@@ -60,6 +74,7 @@ export function AccountSecurityScreen() {
             rightText={profile?.wechatBound ? '已绑定' : '未绑定'}
             onPress={() => void handleWechatPress()}
             isLast
+            {...compactRowProps}
           />
         </MineCard>
       </MinePageShell>

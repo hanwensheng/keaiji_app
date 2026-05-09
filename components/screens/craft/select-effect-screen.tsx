@@ -35,8 +35,12 @@ export function SelectEffectScreen() {
     () =>
       effectOptions
         .reduce<SelectionOption[]>((options, item) => {
-          const previewImages = item.previewImageUris.map((uri) => ({ uri }));
-          const image = item.imageUri ? { uri: item.imageUri } : previewImages[0];
+          const primaryImage = item.imageUri ? { uri: item.imageUri } : undefined;
+          const previewImages = [
+            ...(primaryImage ? [primaryImage] : []),
+            ...item.previewImageUris.map((uri) => ({ uri })),
+          ];
+          const image = primaryImage ?? previewImages[0];
 
           if (!image) {
             return options;
@@ -111,7 +115,12 @@ export function SelectEffectScreen() {
       }
 
       if (!nextDraft) {
-        router.replace('/select-device-model');
+        router.replace({
+          pathname: '/home',
+          params: {
+            tab: 'my-designs',
+          },
+        });
         return;
       }
 

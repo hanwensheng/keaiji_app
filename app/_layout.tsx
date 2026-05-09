@@ -3,6 +3,7 @@ import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
+import { Text, TextInput } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { initializeAuthSession, registerAuthInterceptorHandlers } from '@/api';
@@ -13,6 +14,24 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 export const unstable_settings = {
   anchor: '(tabs)',
 };
+
+type FontScalingComponent = {
+  defaultProps?: {
+    allowFontScaling?: boolean;
+    maxFontSizeMultiplier?: number;
+  };
+};
+
+function disableFontScaling(Component: FontScalingComponent) {
+  Component.defaultProps = {
+    ...(Component.defaultProps ?? {}),
+    allowFontScaling: false,
+    maxFontSizeMultiplier: 1,
+  };
+}
+
+disableFontScaling(Text as FontScalingComponent);
+disableFontScaling(TextInput as FontScalingComponent);
 
 /**
  * 应用根布局。
@@ -60,7 +79,13 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <Stack key={appResetVersion}>
+        <Stack
+          key={appResetVersion}
+          screenOptions={{
+            headerShown: false,
+            gestureEnabled: false,
+            fullScreenGestureEnabled: false,
+          }}>
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="select-device-model" options={{ headerShown: false }} />
@@ -95,8 +120,8 @@ export default function RootLayout() {
           <Stack.Screen name="mine-set-phone-verify" options={{ headerShown: false }} />
           <Stack.Screen name="mine-set-phone" options={{ headerShown: false }} />
           <Stack.Screen name="mine-account-deletion" options={{ headerShown: false }} />
-          <Stack.Screen name="service-agreement" options={{ title: '服务协议' }} />
-          <Stack.Screen name="privacy-policy" options={{ title: '隐私政策' }} />
+          <Stack.Screen name="service-agreement" options={{ headerShown: false }} />
+          <Stack.Screen name="privacy-policy" options={{ headerShown: false }} />
           <Stack.Screen name="welcome-gift" options={{ headerShown: false }} />
         </Stack>
         <StatusBar style="auto" />

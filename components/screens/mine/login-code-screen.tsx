@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BackHandler, Pressable, Text, View } from 'react-native';
 
 import { MinePageShell } from '@/components/mine';
-import { normalizePhoneNumber, useAccountProfile } from '@/features/account';
+import { maskPhoneNumber, normalizePhoneNumber, useAccountProfile } from '@/features/account';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
@@ -120,19 +120,19 @@ export function LoginCodeScreen() {
       backgroundColor="#FFFFFF"
       headerVariant="minimal"
       bodyPaddingTop={0}>
-      <View style={{ flex: 1, paddingTop: scaleSize(54) }}>
+      <View style={{ flex: 1, paddingTop: scaleSize(82) }}>
         <Text
           style={{
             color: '#222222',
-            fontSize: scaleSize(24),
-            lineHeight: scaleSize(32),
+            fontSize: scaleSize(28),
+            lineHeight: scaleSize(36),
             fontWeight: '700',
             textAlign: 'center',
           }}>
           {isWechatBindMode ? '绑定手机号' : '请输入验证码'}
         </Text>
 
-        {isWechatBindMode ? (
+        {phone ? (
           <Text
             style={{
               marginTop: scaleSize(8),
@@ -141,13 +141,13 @@ export function LoginCodeScreen() {
               lineHeight: scaleSize(20),
               textAlign: 'center',
             }}>
-            输入短信验证码后将自动完成微信登录
+            {isWechatBindMode ? '输入短信验证码后将自动完成微信登录' : `已发送至 ${maskPhoneNumber(phone)}`}
           </Text>
         ) : null}
 
         <View
           style={{
-            marginTop: scaleSize(98),
+            marginTop: scaleSize(phone ? 88 : 110),
             flexDirection: 'row',
             justifyContent: 'space-between',
           }}>
@@ -159,8 +159,8 @@ export function LoginCodeScreen() {
                 key={index}
                 style={{
                   width: scaleSize(48),
-                  height: scaleSize(64),
-                  borderRadius: scaleSize(16),
+                  height: scaleSize(58),
+                  borderRadius: scaleSize(10),
                   backgroundColor: '#F5F5F5',
                   alignItems: 'center',
                   justifyContent: 'center',

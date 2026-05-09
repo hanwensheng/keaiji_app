@@ -51,7 +51,7 @@ export const DiyEditorToolbar = memo(function DiyEditorToolbar({
     <View
       style={{
         minHeight: scaleSize(72),
-        backgroundColor: '#F7F7F7',
+        backgroundColor: '#F2F2F2',
         alignItems: 'center',
         justifyContent: 'center',
         paddingTop: scaleSize(6),

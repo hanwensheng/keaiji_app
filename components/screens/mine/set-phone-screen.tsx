@@ -78,8 +78,8 @@ export function SetPhoneScreen() {
           <Text
             style={{
               color: '#222222',
-              fontSize: scaleSize(17),
-              lineHeight: scaleSize(24),
+              fontSize: scaleSize(14),
+              lineHeight: scaleSize(20),
               fontWeight: '600',
             }}>
             设置新手机号
@@ -88,7 +88,7 @@ export function SetPhoneScreen() {
           <View
             style={{
               marginTop: scaleSize(22),
-              borderRadius: scaleSize(16),
+              borderRadius: scaleSize(8),
               backgroundColor: '#FFFFFF',
               paddingHorizontal: scaleSize(18),
             }}>
@@ -101,7 +101,7 @@ export function SetPhoneScreen() {
               style={{
                 height: scaleSize(56),
                 color: '#222222',
-                fontSize: scaleSize(15),
+                fontSize: scaleSize(13),
               }}
               value={phone}
             />
@@ -110,7 +110,7 @@ export function SetPhoneScreen() {
           <View
             style={{
               marginTop: scaleSize(14),
-              borderRadius: scaleSize(16),
+              borderRadius: scaleSize(8),
               backgroundColor: '#FFFFFF',
               paddingHorizontal: scaleSize(18),
               flexDirection: 'row',
@@ -126,7 +126,7 @@ export function SetPhoneScreen() {
                 flex: 1,
                 height: scaleSize(56),
                 color: '#222222',
-                fontSize: scaleSize(15),
+                fontSize: scaleSize(13),
               }}
               value={code}
             />

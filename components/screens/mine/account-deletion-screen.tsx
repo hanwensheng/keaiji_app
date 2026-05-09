@@ -67,8 +67,8 @@ export function AccountDeletionScreen() {
         <Text
           style={{
             color: '#222222',
-            fontSize: scaleSize(17),
-            lineHeight: scaleSize(24),
+            fontSize: scaleSize(14),
+            lineHeight: scaleSize(20),
             fontWeight: '600',
             marginBottom: scaleSize(18),
           }}>
@@ -85,8 +85,8 @@ export function AccountDeletionScreen() {
             <Text
               style={{
                 color: '#555555',
-                fontSize: scaleSize(15),
-                lineHeight: scaleSize(22),
+                fontSize: scaleSize(13),
+                lineHeight: scaleSize(18),
                 fontWeight: '600',
               }}>
               账号生成的数据
@@ -106,8 +106,8 @@ export function AccountDeletionScreen() {
             <Text
               style={{
                 color: '#555555',
-                fontSize: scaleSize(15),
-                lineHeight: scaleSize(22),
+                fontSize: scaleSize(13),
+                lineHeight: scaleSize(18),
                 fontWeight: '600',
               }}>
               账号的基础数据
@@ -127,8 +127,8 @@ export function AccountDeletionScreen() {
             <Text
               style={{
                 color: '#555555',
-                fontSize: scaleSize(15),
-                lineHeight: scaleSize(22),
+                fontSize: scaleSize(13),
+                lineHeight: scaleSize(18),
                 fontWeight: '600',
               }}>
               账号的相关权益

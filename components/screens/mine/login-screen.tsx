@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { BackHandler, Image, Pressable, Text, View } from 'react-native';
 
-import { MineCheckbox, MinePageShell, MinePrimaryButton, MINE_LOGO_SOURCE, MineWechatIcon } from '@/components/mine';
+import { MineCheckbox, MinePageShell, MINE_LOGO_SOURCE, MineWechatIcon } from '@/components/mine';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { OneTapLoginError } from '@/features/account/one-tap-client';
-import { useAccountProfile, WechatPhoneUnboundError } from '@/features/account';
+import { maskPhoneNumber, useAccountProfile, WechatPhoneUnboundError } from '@/features/account';
 import { requestWechatLoginCode } from '@/features/wechat';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -143,7 +143,7 @@ function LoginAgreementSheet({
 export function LoginScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
-  const { loginByWechat, loginByOneTap } = useAccountProfile();
+  const { profile, loginByWechat, loginByOneTap } = useAccountProfile();
   const { showToast } = useTransientToast();
   const [agreed, setAgreed] = useState(false);
   const [agreementSheetVisible, setAgreementSheetVisible] = useState(false);
@@ -151,6 +151,7 @@ export function LoginScreen() {
   const [oneTapSubmitting, setOneTapSubmitting] = useState(false);
   const pendingActionRef = useRef<LoginAction | null>(null);
   const shouldContinueAfterCloseRef = useRef(false);
+  const oneTapPhoneLabel = profile?.phone ? maskPhoneNumber(profile.phone) : '本机号码';
   const bottomSafeSpacing = useBottomSafeSpacing({
     minimum: scaleSize(24),
     extra: scaleSize(16),
@@ -285,57 +286,74 @@ export function LoginScreen() {
     <>
       <MinePageShell
         title=""
-        showBack={false}
+        onBack={() => router.back()}
         scrollable={false}
         backgroundColor="#FFFFFF"
-        headerVariant="minimal">
+        headerVariant="minimal"
+        bodyPaddingHorizontal={28}>
         <View
           style={{
             flex: 1,
             alignItems: 'center',
-            paddingTop: scaleSize(44),
+            paddingTop: scaleSize(150),
           }}>
           <Image
             source={MINE_LOGO_SOURCE}
             style={{
-              width: scaleSize(82),
-              height: scaleSize(82),
-              borderRadius: scaleSize(22),
+              width: scaleSize(80),
+              height: scaleSize(80),
+              borderRadius: scaleSize(16),
             }}
             resizeMode="contain"
           />
 
           <Text
             style={{
-              marginTop: scaleSize(34),
+              marginTop: scaleSize(44),
               color: '#222222',
-              fontSize: scaleSize(28),
-              lineHeight: scaleSize(36),
+              fontSize: scaleSize(30),
+              lineHeight: scaleSize(38),
               fontWeight: '700',
             }}>
-            欢迎登录壳爱记
+            {oneTapPhoneLabel}
           </Text>
 
           <Text
             style={{
-              marginTop: scaleSize(8),
-              color: '#B1B1B1',
-              fontSize: scaleSize(14),
-              lineHeight: scaleSize(20),
+              marginTop: scaleSize(3),
+              color: '#9B9B9B',
+              fontSize: scaleSize(12),
+              lineHeight: scaleSize(17),
             }}>
-            支持本机号码一键登录、短信验证码与微信授权登录
+            认证服务由运营商提供
           </Text>
 
           <View
             style={{
               width: '100%',
-              marginTop: scaleSize(30),
+              marginTop: scaleSize(37),
             }}>
-            <MinePrimaryButton
-              label={oneTapSubmitting ? '正在拉起认证服务...' : '本机号码一键登录'}
+            <Pressable
+              accessibilityRole="button"
               onPress={() => requestLoginAction('one-tap')}
               disabled={oneTapSubmitting || wechatSubmitting}
-            />
+              style={{
+                height: scaleSize(50),
+                borderRadius: 999,
+                backgroundColor: oneTapSubmitting || wechatSubmitting ? '#8F8F8F' : '#222222',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: scaleSize(16),
+                  lineHeight: scaleSize(22),
+                  fontWeight: '600',
+                }}>
+                {oneTapSubmitting ? '正在拉起认证服务...' : '本机号码一键登录'}
+              </Text>
+            </Pressable>
           </View>
 
           <Pressable
@@ -348,17 +366,17 @@ export function LoginScreen() {
             }}>
             <Text
               style={{
-                color: '#555555',
-                fontSize: scaleSize(15),
+                color: '#666666',
+                fontSize: scaleSize(14),
                 lineHeight: scaleSize(20),
               }}>
-              使用短信验证码登录
+              其他手机号登录
             </Text>
           </Pressable>
 
           <View
             style={{
-              marginTop: scaleSize(64),
+              marginTop: scaleSize(70),
               alignItems: 'center',
             }}>
             <Pressable
@@ -375,7 +393,7 @@ export function LoginScreen() {
                 justifyContent: 'center',
                 opacity: wechatSubmitting || oneTapSubmitting ? 0.6 : 1,
               }}>
-              <MineWechatIcon size={scaleSize(28)} />
+              <MineWechatIcon size={scaleSize(32)} />
             </Pressable>
 
             <Text

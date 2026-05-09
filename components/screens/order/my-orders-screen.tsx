@@ -469,10 +469,12 @@ function OrderListCard({
         marginBottom: scaleSize(14),
         paddingTop: scaleSize(16),
         paddingBottom: scaleSize(16),
+        paddingHorizontal: scaleSize(16),
       }}>
       <OrderProductHeader
         order={order}
         onPress={onPress}
+        compact
         rightTopLabel={getOrderStatusLabel(displayStatus)}
         bannerText={bannerText}
         bannerIcon={displayStatus === 'pending-receive' ? 'delivered' : 'customizing'}

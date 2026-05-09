@@ -15,8 +15,8 @@ const TAB_LABELS: Record<SupportedTabName, string> = {
 };
 const TAB_BACKGROUND_COLORS: Record<SupportedTabName, string> = {
   home: '#FFFFFF',
-  hot: '#FFFFFF',
-  mine: '#F6F6F6',
+  hot: '#F2F2F2',
+  mine: '#F2F2F2',
 };
 
 function isSupportedTabName(value: string): value is SupportedTabName {
@@ -53,8 +53,8 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
         style={{
           alignSelf: 'center',
           width: tabBarWidth,
-          height: scaleSize(57),
-          borderRadius: scaleSize(28.5),
+          height: scaleSize(56),
+          borderRadius: scaleSize(28),
           borderWidth: 0.5,
           borderColor: '#E5E5E5',
           backgroundColor: '#FFFFFF',

@@ -312,7 +312,7 @@ export function OrderDetailScreen() {
 
   if (!order) {
     return (
-      <MinePageShell title="订单详情" onBack={() => router.back()}>
+      <MinePageShell title="订单详情" onBack={() => router.back()} bodyPaddingHorizontal={14}>
         <OrderSectionCard
           style={{
             paddingTop: scaleSize(28),
@@ -337,6 +337,7 @@ export function OrderDetailScreen() {
       <MinePageShell
         title={displayStatus === 'closed' ? '交易关闭' : getDetailTitle(order)}
         onBack={() => router.back()}
+        bodyPaddingHorizontal={14}
         rightSlotWidth={displayStatus === 'pending-payment' ? 138 : 36}
         right={
           displayStatus === 'pending-payment' ? (
@@ -477,6 +478,7 @@ export function OrderDetailScreen() {
             }}>
             <OrderProductHeader
               order={order}
+              compact
               bottomActions={
                 displayStatus === 'pending-shipment' || displayStatus === 'pending-receive' || displayStatus === 'completed' ? (
                   <OrderActionButton
@@ -514,8 +516,8 @@ export function OrderDetailScreen() {
                           style={{
                             marginLeft: scaleSize(8),
                             color: '#4A4A4A',
-                            fontSize: scaleSize(14),
-                            lineHeight: scaleSize(20),
+                            fontSize: scaleSize(13),
+                            lineHeight: scaleSize(18),
                           }}>
                           {order.orderNo} 复制
                         </Text>
@@ -538,8 +540,8 @@ export function OrderDetailScreen() {
                           style={{
                             marginLeft: scaleSize(8),
                             color: '#4A4A4A',
-                            fontSize: scaleSize(14),
-                            lineHeight: scaleSize(20),
+                            fontSize: scaleSize(13),
+                            lineHeight: scaleSize(18),
                           }}>
                           {order.orderNo} 复制
                         </Text>
@@ -555,15 +557,15 @@ export function OrderDetailScreen() {
                   {expanded ? <OrderInfoRow label="支付方式" value="微信支付" /> : null}
                   <View
                     style={{
-                      minHeight: scaleSize(34),
+                      minHeight: scaleSize(32),
                       flexDirection: 'row',
                       alignItems: 'center',
                     }}>
                     <Text
                       style={{
                         color: '#B6B6B6',
-                        fontSize: scaleSize(14),
-                        lineHeight: scaleSize(20),
+                        fontSize: scaleSize(13),
+                        lineHeight: scaleSize(18),
                       }}>
                       更多信息
                     </Text>
@@ -684,24 +686,24 @@ function OrderStatusHero({
   return (
     <OrderSectionCard
       style={{
-        paddingTop: scaleSize(18),
-        paddingBottom: scaleSize(18),
+        paddingTop: scaleSize(14),
+        paddingBottom: scaleSize(14),
       }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <View
           style={{
-            width: scaleSize(42),
-            height: scaleSize(42),
+            width: scaleSize(34),
+            height: scaleSize(34),
             borderRadius: 999,
             backgroundColor: '#F6F6F6',
             alignItems: 'center',
             justifyContent: 'center',
-            marginRight: scaleSize(12),
+            marginRight: scaleSize(10),
           }}>
           <View
             style={{
-              width: scaleSize(12),
-              height: scaleSize(12),
+              width: scaleSize(10),
+              height: scaleSize(10),
               borderRadius: 999,
               backgroundColor: statusCopy.accent,
             }}
@@ -712,9 +714,9 @@ function OrderStatusHero({
           <Text
             style={{
               color: '#222222',
-              fontSize: scaleSize(20),
-              lineHeight: scaleSize(26),
-              fontWeight: '700',
+              fontSize: scaleSize(16),
+              lineHeight: scaleSize(22),
+              fontWeight: '600',
             }}>
             {statusCopy.title}
           </Text>
@@ -722,8 +724,8 @@ function OrderStatusHero({
             style={{
               marginTop: scaleSize(4),
               color: '#7C7C7C',
-              fontSize: scaleSize(13),
-              lineHeight: scaleSize(18),
+              fontSize: scaleSize(12),
+              lineHeight: scaleSize(17),
             }}>
             {statusCopy.detail}
           </Text>
@@ -755,8 +757,8 @@ function SingleFooter({
       onPress={onPress}
       style={{
         alignSelf: 'flex-end',
-        minWidth: scaleSize(160),
-        height: scaleSize(42),
+        minWidth: scaleSize(140),
+        height: scaleSize(40),
         borderRadius: 999,
         borderWidth: 1,
         borderColor: '#D8D8D8',
@@ -768,8 +770,8 @@ function SingleFooter({
       <Text
         style={{
           color: '#4A4A4A',
-          fontSize: scaleSize(16),
-          lineHeight: scaleSize(20),
+          fontSize: scaleSize(14),
+          lineHeight: scaleSize(18),
         }}>
         {label}
       </Text>
@@ -799,7 +801,7 @@ function DoubleFooter({
           disabled={disabled}
           onPress={onLeft}
           style={{
-            height: scaleSize(46),
+            height: scaleSize(42),
             borderRadius: 999,
             borderWidth: 1,
             borderColor: '#D8D8D8',
@@ -811,8 +813,8 @@ function DoubleFooter({
           <Text
             style={{
               color: '#4A4A4A',
-              fontSize: scaleSize(16),
-              lineHeight: scaleSize(20),
+              fontSize: scaleSize(14),
+              lineHeight: scaleSize(18),
             }}>
             {leftLabel}
           </Text>
@@ -823,7 +825,7 @@ function DoubleFooter({
           disabled={disabled}
           onPress={onRight}
           style={{
-            height: scaleSize(46),
+            height: scaleSize(42),
             borderRadius: 999,
             backgroundColor: '#222222',
             alignItems: 'center',
@@ -833,8 +835,8 @@ function DoubleFooter({
           <Text
             style={{
               color: '#FFFFFF',
-              fontSize: scaleSize(16),
-              lineHeight: scaleSize(20),
+              fontSize: scaleSize(14),
+              lineHeight: scaleSize(18),
               fontWeight: '600',
             }}>
             {rightLabel}
@@ -868,7 +870,7 @@ function TripleFooter({
             <Pressable
               onPress={item.onPress}
               style={{
-                height: scaleSize(42),
+                height: scaleSize(40),
                 borderRadius: 999,
                 borderWidth: 1,
                 borderColor: item.variant === 'ghost-red' ? '#FF6E78' : '#D8D8D8',
@@ -879,8 +881,8 @@ function TripleFooter({
               <Text
                 style={{
                   color: item.variant === 'ghost-red' ? '#FF6E78' : '#4A4A4A',
-                  fontSize: scaleSize(16),
-                  lineHeight: scaleSize(20),
+                  fontSize: scaleSize(14),
+                  lineHeight: scaleSize(18),
                 }}>
                 {item.text}
               </Text>

@@ -377,11 +377,6 @@ function CraftBottomActions({
         backgroundColor: '#FFFFFF',
         paddingTop: scaleSize(10),
         paddingBottom: bottomPadding,
-        shadowColor: '#000000',
-        shadowOpacity: 0.08,
-        shadowRadius: scaleSize(10),
-        shadowOffset: { width: 0, height: scaleSize(-2) },
-        elevation: 40,
       }}>
       <View
         style={{
@@ -409,6 +404,7 @@ function CraftBottomActions({
               fontSize: scaleSize(16),
               lineHeight: scaleSize(20),
               fontWeight: '500',
+              textDecorationLine: 'none',
             }}>
             预览
           </Text>
@@ -430,6 +426,7 @@ function CraftBottomActions({
               fontSize: scaleSize(16),
               lineHeight: scaleSize(20),
               fontWeight: '500',
+              textDecorationLine: 'none',
             }}>
             {submitting ? '提交中...' : '发起订单'}
           </Text>
@@ -454,7 +451,9 @@ export function SelectCraftScreen() {
     model?: string | string[];
     brand?: string | string[];
     draftId?: string | string[];
+    tab?: string | string[];
   }>();
+  const routeTab = getSingleParam(params.tab);
   const [selectedEffectKey, setSelectedEffectKey] = useState<string | null>(null);
   const [selectedEffectLabel, setSelectedEffectLabel] = useState<string | null>(null);
   const [selectedMaterialKey, setSelectedMaterialKey] = useState<string | null>(null);
@@ -464,7 +463,7 @@ export function SelectCraftScreen() {
     getSingleParam(params.draftId) ?? null
   );
   const [activeHomePrimaryTab, setActiveHomePrimaryTab] = useState<HomePrimaryTabKey>(
-    getSingleParam(params.draftId) ? 'craft' : 'my-designs'
+    routeTab === 'my-designs' ? 'my-designs' : getSingleParam(params.draftId) ? 'craft' : 'my-designs'
   );
   const [currentModel, setCurrentModel] = useState(
     getSingleParam(params.model)?.trim() || '选择手机型号'
@@ -626,7 +625,7 @@ export function SelectCraftScreen() {
     setSelectedVariantKey(nextDraft.product.materialVariantKey ?? null);
     setDiySummary(nextDraft.summary);
     if (!hasResolvedDraftOnce) {
-      setActiveHomePrimaryTab('craft');
+      setActiveHomePrimaryTab(routeTab === 'my-designs' ? 'my-designs' : 'craft');
     }
     await hydrateDraftTabs();
     setHasResolvedDraftOnce(true);
@@ -638,6 +637,7 @@ export function SelectCraftScreen() {
     params.draftId,
     params.model,
     router,
+    routeTab,
   ]);
 
   useEffect(() => {

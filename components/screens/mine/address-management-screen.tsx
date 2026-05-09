@@ -47,24 +47,26 @@ export function AddressManagementScreen() {
       <MinePageShell
         title="收货地址"
         onBack={() => router.back()}
+        bodyPaddingHorizontal={20}
+        bodyPaddingTop={12}
         footer={<MinePrimaryButton label="新增收货地址" onPress={() => router.push('/mine-address-create')} />}>
         {profile?.addresses.map((address) => (
           <MineCard
             key={address.id}
             style={{
-              marginBottom: scaleSize(14),
-              borderRadius: scaleSize(20),
-              paddingHorizontal: scaleSize(18),
-              paddingTop: scaleSize(16),
-              paddingBottom: scaleSize(16),
+              marginBottom: scaleSize(12),
+              borderRadius: scaleSize(8),
+              paddingHorizontal: scaleSize(16),
+              paddingTop: scaleSize(14),
+              paddingBottom: scaleSize(14),
             }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               {selectionMode ? (
                 <View style={{ marginRight: scaleSize(10) }}>
                   {address.isDefault ? (
-                    <MineCheckCircleIcon size={scaleSize(22)} />
+                    <MineCheckCircleIcon size={scaleSize(18)} />
                   ) : (
-                    <MineCircleIcon size={scaleSize(22)} color="#D7D7D7" />
+                    <MineCircleIcon size={scaleSize(18)} color="#D7D7D7" />
                   )}
                 </View>
               ) : null}
@@ -76,9 +78,9 @@ export function AddressManagementScreen() {
                 <Text
                   style={{
                     color: '#2C2C2C',
-                    fontSize: scaleSize(16),
-                    lineHeight: scaleSize(23),
-                    fontWeight: '600',
+                    fontSize: scaleSize(13),
+                    lineHeight: scaleSize(19),
+                    fontWeight: '500',
                   }}>
                   {address.region}
                   {address.addressLine}
@@ -86,7 +88,7 @@ export function AddressManagementScreen() {
 
                 <View
                   style={{
-                    marginTop: scaleSize(12),
+                    marginTop: scaleSize(7),
                     flexDirection: 'row',
                     alignItems: 'center',
                     flexWrap: 'wrap',
@@ -94,8 +96,8 @@ export function AddressManagementScreen() {
                   <Text
                     style={{
                       color: '#4E4E4E',
-                      fontSize: scaleSize(14),
-                      lineHeight: scaleSize(20),
+                      fontSize: scaleSize(12),
+                      lineHeight: scaleSize(16),
                     }}>
                     {address.recipientName} {maskPhoneNumber(address.phone)}
                   </Text>
@@ -103,9 +105,9 @@ export function AddressManagementScreen() {
                   {address.isDefault ? (
                     <View
                       style={{
-                        marginLeft: scaleSize(8),
-                        paddingHorizontal: scaleSize(8),
-                        height: scaleSize(20),
+                        marginLeft: scaleSize(7),
+                        paddingHorizontal: scaleSize(7),
+                        height: scaleSize(17),
                         borderRadius: 999,
                         backgroundColor: '#F3F3F3',
                         alignItems: 'center',
@@ -114,8 +116,8 @@ export function AddressManagementScreen() {
                       <Text
                         style={{
                           color: '#222222',
-                          fontSize: scaleSize(10),
-                          lineHeight: scaleSize(12),
+                          fontSize: scaleSize(9),
+                          lineHeight: scaleSize(11),
                           fontWeight: '500',
                         }}>
                           默认
@@ -146,7 +148,7 @@ export function AddressManagementScreen() {
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
-                <MineEditIcon size={scaleSize(18)} />
+                <MineEditIcon size={scaleSize(16)} />
               </Pressable>
             </View>
           </MineCard>
@@ -157,7 +159,7 @@ export function AddressManagementScreen() {
             style={{
               paddingTop: scaleSize(24),
               paddingBottom: scaleSize(24),
-              borderRadius: scaleSize(20),
+              borderRadius: scaleSize(8),
               alignItems: 'center',
             }}>
             <Text

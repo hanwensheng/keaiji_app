@@ -25,6 +25,14 @@ const PERMISSION_ITEMS = [
 export function SystemPermissionsScreen() {
   const router = useRouter();
   const { showToast } = useTransientToast();
+  const permissionRowProps = {
+    minHeight: 68,
+    titleFontSize: 12,
+    subtitleFontSize: 11,
+    chevronSize: 13,
+    contentPaddingVertical: 12,
+    titleFontWeight: '400' as const,
+  };
 
   const handleOpenSettings = async () => {
     try {
@@ -48,6 +56,7 @@ export function SystemPermissionsScreen() {
               subtitle={item.description}
               onPress={() => void handleOpenSettings()}
               isLast={index === PERMISSION_ITEMS.length - 1}
+              {...permissionRowProps}
             />
           ))}
         </MineCard>

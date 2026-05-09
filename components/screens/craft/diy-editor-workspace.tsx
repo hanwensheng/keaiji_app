@@ -793,14 +793,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
   if (isLoading || !draft || !activeScene) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#F7F7F7', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ flex: 1, backgroundColor: '#F2F2F2', alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ color: '#222222', fontSize: scaleSize(14) }}>正在加载 DIY 编辑器...</Text>
       </View>
     );
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#F7F7F7' }}>
+    <View style={{ flex: 1, backgroundColor: '#F2F2F2' }}>
       {isDualMode ? (
         <DiyEditorHeader
           activeScene={draft.activeScene}
@@ -1066,7 +1066,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       {isDualMode && draft.activeScene === 'background' ? (
         <View
           style={{
-            backgroundColor: '#F7F7F7',
+            backgroundColor: '#F2F2F2',
             paddingTop: scaleSize(8),
             paddingBottom: bottomSafeSpacing,
           }}>

@@ -16,6 +16,14 @@ export function SettingsScreen() {
   const { profile, logout, setNotificationsEnabled, setPersonalizedRecommendationEnabled } = useAccountProfile();
   const [generalSetting, setGeneralSetting] = useState<GeneralSetting | null>(null);
   const versionLabel = `v${getCurrentAppVersionDisplay()}`;
+  const compactRowProps = {
+    minHeight: 52,
+    titleFontSize: 12,
+    rightFontSize: 12,
+    chevronSize: 13,
+    contentPaddingVertical: 12,
+    titleFontWeight: '400' as const,
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -59,45 +67,68 @@ export function SettingsScreen() {
         />
       }>
       <MineCard>
-        <MineListRow title="账号安全" onPress={() => router.push('/mine-account-security')} isLast />
+        <MineListRow
+          title="账号安全"
+          onPress={() => router.push('/mine-account-security')}
+          isLast
+          {...compactRowProps}
+        />
       </MineCard>
 
       <MineCard
         style={{
-          marginTop: scaleSize(16),
+          marginTop: scaleSize(12),
         }}>
         <MineListRow
           title="新消息通知与推送管理"
           rightSlot={
-            <MineSwitch value={Boolean(profile?.notificationsEnabled)} onValueChange={setNotificationsEnabled} />
+            <MineSwitch
+              compact
+              value={Boolean(profile?.notificationsEnabled)}
+              onValueChange={setNotificationsEnabled}
+            />
           }
           showChevron={false}
+          {...compactRowProps}
         />
         <MineListRow
           title="个性化推荐"
           rightSlot={
             <MineSwitch
+              compact
               value={Boolean(profile?.personalizedRecommendationEnabled)}
               onValueChange={setPersonalizedRecommendationEnabled}
             />
           }
           showChevron={false}
+          {...compactRowProps}
         />
-        <MineListRow title="系统授权管理" onPress={() => router.push('/mine-system-permissions')} isLast />
+        <MineListRow
+          title="系统授权管理"
+          onPress={() => router.push('/mine-system-permissions')}
+          isLast
+          {...compactRowProps}
+        />
       </MineCard>
 
       <MineCard
         style={{
-          marginTop: scaleSize(16),
+          marginTop: scaleSize(12),
         }}>
-        <MineListRow title="关于我们" rightText={versionLabel} onPress={() => router.push('/mine-about')} />
-        <MineListRow title="常见问题" onPress={() => router.push('/mine-faq')} />
-        <MineListRow title="帮助与反馈" onPress={() => router.push('/mine-help-feedback')} />
+        <MineListRow
+          title="关于我们"
+          rightText={versionLabel}
+          onPress={() => router.push('/mine-about')}
+          {...compactRowProps}
+        />
+        <MineListRow title="常见问题" onPress={() => router.push('/mine-faq')} {...compactRowProps} />
+        <MineListRow title="帮助与反馈" onPress={() => router.push('/mine-help-feedback')} {...compactRowProps} />
         <MineListRow
           title="客服热线"
           rightText={generalSetting?.servicePhone ?? '未配置'}
           showChevron={false}
           isLast
+          {...compactRowProps}
         />
       </MineCard>
     </MinePageShell>

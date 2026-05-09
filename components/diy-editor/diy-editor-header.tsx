@@ -36,7 +36,7 @@ export const DiyEditorHeader = memo(function DiyEditorHeader({
     <View
       style={{
         paddingTop: insets.top,
-        backgroundColor: '#F7F7F7',
+        backgroundColor: '#F2F2F2',
       }}>
       <View
         style={{

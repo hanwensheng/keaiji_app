@@ -27,7 +27,7 @@ export const DiyEditorFooter = memo(function DiyEditorFooter({
   return (
     <View
       style={{
-        backgroundColor: '#F7F7F7',
+        backgroundColor: '#F2F2F2',
         minHeight: scaleSize(76) + bottomInset,
         paddingTop: scaleSize(8),
         paddingBottom: bottomInset,

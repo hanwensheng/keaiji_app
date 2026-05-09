@@ -104,10 +104,10 @@ export function HelpFeedbackScreen() {
         <Text
           style={{
             color: '#222222',
-            fontSize: scaleSize(18),
-            lineHeight: scaleSize(26),
+            fontSize: scaleSize(14),
+            lineHeight: scaleSize(20),
             fontWeight: '700',
-            marginBottom: scaleSize(18),
+            marginBottom: scaleSize(14),
           }}>
           您所说的每一句话，我们都会认真聆听
         </Text>
@@ -124,8 +124,8 @@ export function HelpFeedbackScreen() {
               paddingTop: scaleSize(18),
               paddingBottom: scaleSize(18),
               color: '#222222',
-              fontSize: scaleSize(15),
-              lineHeight: scaleSize(22),
+              fontSize: scaleSize(13),
+              lineHeight: scaleSize(20),
               textAlignVertical: 'top',
             }}
             value={content}
@@ -154,8 +154,8 @@ export function HelpFeedbackScreen() {
             style={{
               height: scaleSize(58),
               color: '#222222',
-              fontSize: scaleSize(14),
-              lineHeight: scaleSize(20),
+              fontSize: scaleSize(13),
+              lineHeight: scaleSize(18),
             }}
             value={contact}
           />

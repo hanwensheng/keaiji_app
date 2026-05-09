@@ -124,7 +124,7 @@ export function HomeStartPanel({ onStartPress, disabled = false }: HomeStartPane
               fontWeight: '500',
               textAlign: 'center',
             }}>
-            马上开始
+            开始创作
           </Text>
         </View>
       </View>

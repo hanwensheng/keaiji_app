@@ -123,9 +123,20 @@ export function InviteFriendsScreen() {
 
   return (
     <>
-      <MinePageShell title="邀请好友拿津贴" onBack={() => router.back()} bodyPaddingTop={scaleSize(18)}>
+      <MinePageShell title="" onBack={() => router.back()} bodyPaddingTop={18}>
         <Text
           style={{
+            color: '#222222',
+            fontSize: scaleSize(20),
+            lineHeight: scaleSize(28),
+            fontWeight: '700',
+          }}>
+          邀请好友拿津贴
+        </Text>
+
+        <Text
+          style={{
+            marginTop: scaleSize(27),
             color: '#222222',
             fontSize: scaleSize(18),
             lineHeight: scaleSize(25),
@@ -313,7 +324,7 @@ export function InviteFriendsScreen() {
           }}>
           <View
             style={{
-              borderRadius: scaleSize(16),
+              borderRadius: scaleSize(8),
               borderWidth: 1,
               borderColor: '#E5E5E5',
               paddingVertical: scaleSize(18),

@@ -132,9 +132,9 @@ export function AboutScreen() {
             style={{
               marginTop: scaleSize(18),
               color: '#222222',
-              fontSize: scaleSize(32),
-              lineHeight: scaleSize(38),
-              fontWeight: '700',
+              fontSize: scaleSize(20),
+              lineHeight: scaleSize(24),
+              fontWeight: '500',
             }}>
             壳爱记
           </Text>
@@ -150,8 +150,8 @@ export function AboutScreen() {
             <Text
               style={{
                 color: '#666666',
-                fontSize: scaleSize(18),
-                lineHeight: scaleSize(24),
+                fontSize: scaleSize(12),
+                lineHeight: scaleSize(16),
               }}>
               v{version}
             </Text>

@@ -129,7 +129,7 @@ export function OrderReviewScreen() {
 
   if (!order) {
     return (
-      <MinePageShell title="评价" onBack={() => router.back()}>
+      <MinePageShell title="评价" onBack={() => router.back()} bodyPaddingHorizontal={14}>
         <OrderSectionCard
           style={{
             paddingTop: scaleSize(28),
@@ -154,6 +154,7 @@ export function OrderReviewScreen() {
       <MinePageShell
         title="评价"
         onBack={() => router.back()}
+        bodyPaddingHorizontal={14}
         footer={<MinePrimaryButton label="提交" onPress={() => void handleSubmit()} disabled={loading} />}>
         <ScrollView
           bounces={false}
@@ -243,7 +244,7 @@ export function OrderReviewScreen() {
             <View
               style={{
                 marginTop: scaleSize(12),
-                borderRadius: scaleSize(16),
+                borderRadius: scaleSize(8),
                 backgroundColor: '#F8F8F8',
                 minHeight: scaleSize(160),
                 paddingHorizontal: scaleSize(16),
@@ -301,7 +302,7 @@ export function OrderReviewScreen() {
                   style={{
                     width: scaleSize(94),
                     height: scaleSize(94),
-                    borderRadius: scaleSize(16),
+                    borderRadius: scaleSize(8),
                     backgroundColor: '#F8F8F8',
                   }}>
                   <Image
@@ -310,7 +311,7 @@ export function OrderReviewScreen() {
                     style={{
                       width: '100%',
                       height: '100%',
-                      borderRadius: scaleSize(16),
+                      borderRadius: scaleSize(8),
                     }}
                   />
                   <Pressable
@@ -347,7 +348,7 @@ export function OrderReviewScreen() {
                   style={{
                     width: scaleSize(94),
                     height: scaleSize(94),
-                    borderRadius: scaleSize(16),
+                    borderRadius: scaleSize(8),
                     backgroundColor: '#F8F8F8',
                     alignItems: 'center',
                     justifyContent: 'center',

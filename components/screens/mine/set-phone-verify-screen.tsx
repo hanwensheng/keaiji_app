@@ -69,8 +69,8 @@ export function SetPhoneVerifyScreen() {
           <Text
             style={{
               color: '#222222',
-              fontSize: scaleSize(17),
-              lineHeight: scaleSize(24),
+              fontSize: scaleSize(14),
+              lineHeight: scaleSize(20),
               fontWeight: '600',
             }}>
             当前手机号：{maskPhoneNumber(profile?.phone ?? '')}
@@ -79,7 +79,7 @@ export function SetPhoneVerifyScreen() {
           <View
             style={{
               marginTop: scaleSize(22),
-              borderRadius: scaleSize(16),
+              borderRadius: scaleSize(8),
               backgroundColor: '#FFFFFF',
               paddingHorizontal: scaleSize(18),
               flexDirection: 'row',
@@ -95,7 +95,7 @@ export function SetPhoneVerifyScreen() {
                 flex: 1,
                 height: scaleSize(56),
                 color: '#222222',
-                fontSize: scaleSize(15),
+                fontSize: scaleSize(13),
               }}
               value={code}
             />

@@ -51,7 +51,7 @@ export function CouponsScreen() {
               style={{
                 width: scaleSize(86),
                 height: scaleSize(62),
-                borderRadius: scaleSize(18),
+                borderRadius: scaleSize(8),
                 backgroundColor: '#F5F5F5',
                 alignItems: 'center',
                 justifyContent: 'center',

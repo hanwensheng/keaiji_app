@@ -75,7 +75,7 @@ export function OrderSheetContainer({
       <View
         style={{
           paddingTop: scaleSize(18),
-          paddingHorizontal: scaleSize(20),
+          paddingHorizontal: scaleSize(14),
           paddingBottom: bottomPadding,
         }}>
         <View

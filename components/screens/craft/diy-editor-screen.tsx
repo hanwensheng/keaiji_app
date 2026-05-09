@@ -22,7 +22,7 @@ export function DiyEditorScreen() {
 
   if (isLoading || !draft) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#F7F7F7', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ flex: 1, backgroundColor: '#F2F2F2', alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ color: '#222222', fontSize: 14 }}>正在加载 DIY 编辑器...</Text>
       </View>
     );

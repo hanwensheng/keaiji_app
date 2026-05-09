@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View, type ImageSourcePropType } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -15,19 +15,6 @@ import {
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { pickFirstParam } from '@/utils/route-params';
-
-const DEFAULT_MODEL_ICON = require('@/assets/images/phone-icon.png');
-
-/**
- * 统一提取机型图标，没有配置时回退到默认图标。
- */
-const getModelIconSource = (model: CatalogModel): ImageSourcePropType => {
-  if (!model.iconUri) {
-    return DEFAULT_MODEL_ICON;
-  }
-
-  return { uri: model.iconUri };
-};
 
 /**
  * 选择手机型号页面。
@@ -308,7 +295,6 @@ export function SelectDeviceModelScreen() {
 
             {models.map((model, index) => {
               const modelName = model.name;
-              const modelIconSource = getModelIconSource(model);
               const isSelected = selectedModel !== null && modelName === selectedModel;
 
               return (
@@ -343,20 +329,11 @@ export function SelectDeviceModelScreen() {
                       flexDirection: 'row',
                       alignItems: 'center',
                     }}>
-                    <Image
-                      source={modelIconSource}
-                      style={{
-                        width: scaleSize(20),
-                        height: scaleSize(42),
-                        marginRight: scaleSize(10),
-                      }}
-                      resizeMode="contain"
-                    />
                     <Text
                       style={{
                         color: '#222222',
-                        fontSize: scaleSize(12),
-                        lineHeight: scaleSize(14),
+                        fontSize: scaleSize(13),
+                        lineHeight: scaleSize(16),
                         fontWeight: '400',
                       }}>
                       {modelName}
