@@ -2,13 +2,15 @@
 
 const childProcess = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const ROOT = process.cwd();
 const LOG_DIR = path.join(ROOT, 'tmp', 'logs');
 const PID_FILE = path.join(LOG_DIR, 'android-logcat-listener.pid.json');
-const DEFAULT_SERIAL = process.env.ANDROID_SERIAL || 'E6EDU20519032287';
+const DEFAULT_SERIAL = process.env.ANDROID_SERIAL || '';
 const DEFAULT_PACKAGE = process.env.ANDROID_PACKAGE || 'com.jianxi.keaiji';
+const API_LOG_PATTERN = /\[API\]\[(REQ|RES|ERR)\]/;
 
 function parseArgs(argv) {
   const options = {
@@ -48,7 +50,7 @@ function parseArgs(argv) {
     }
   }
 
-  if (!['start', 'stop', 'restart'].includes(options.action)) {
+  if (!['start', 'stop', 'restart', 'tail-api'].includes(options.action)) {
     throw new Error(`Unsupported action: ${options.action}`);
   }
   if (!['app', 'js', 'all'].includes(options.scope)) {
@@ -73,7 +75,51 @@ Options:
   --scope <app|js|all>    Log scope (default: app)
   --no-clear              Do not clear logcat before start
   --no-launch             Do not relaunch app before start
+
+API logs:
+  node scripts/android-logcat-listen.js --action tail-api
 `);
+}
+
+function getAndroidSdkCandidates() {
+  return [
+    process.env.ANDROID_HOME,
+    process.env.ANDROID_SDK_ROOT,
+    path.join(os.homedir(), 'Library', 'Android', 'sdk'),
+    '/opt/homebrew/share/android-sdk',
+    '/usr/local/share/android-sdk',
+    'D:\\AndroidSdk',
+    path.join(os.homedir(), 'AppData', 'Local', 'Android', 'Sdk'),
+  ].filter(Boolean);
+}
+
+function findAndroidSdkDir() {
+  return getAndroidSdkCandidates().find((candidate) => fs.existsSync(candidate)) || '';
+}
+
+function commandExists(command) {
+  const checker = process.platform === 'win32' ? 'where' : 'which';
+  const result = childProcess.spawnSync(checker, [command], {
+    encoding: 'utf8',
+    shell: process.platform === 'win32',
+  });
+  return result.status === 0;
+}
+
+function findAndroidSdkTool(relativePath, fallbackCommand) {
+  const sdkDir = findAndroidSdkDir();
+  const extension = process.platform === 'win32' ? '.exe' : '';
+  const candidate = sdkDir ? path.join(sdkDir, relativePath + extension) : '';
+
+  if (candidate && fs.existsSync(candidate)) {
+    return candidate;
+  }
+
+  return commandExists(fallbackCommand) ? fallbackCommand : '';
+}
+
+function getAdb() {
+  return findAndroidSdkTool(path.join('platform-tools', 'adb'), 'adb');
 }
 
 function run(command, args, options = {}) {
@@ -125,6 +171,15 @@ function isProcessAlive(pid) {
     return false;
   }
 
+  if (process.platform !== 'win32') {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   const result = childProcess.spawnSync(
     'powershell',
     ['-NoProfile', '-Command', `if (Get-Process -Id ${pid} -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }`],
@@ -137,6 +192,20 @@ function isProcessAlive(pid) {
 function killPid(pid) {
   if (!isProcessAlive(pid)) {
     return false;
+  }
+
+  if (process.platform !== 'win32') {
+    try {
+      process.kill(-pid, 'SIGTERM');
+      return true;
+    } catch {
+      try {
+        process.kill(pid, 'SIGTERM');
+        return true;
+      } catch {
+        return false;
+      }
+    }
   }
 
   childProcess.spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], {
@@ -166,7 +235,12 @@ function stopListener() {
 }
 
 function assertDeviceReady(serial) {
-  const result = childProcess.spawnSync('adb', ['devices'], {
+  const adb = getAdb();
+  if (!adb) {
+    throw new Error('adb is not ready.');
+  }
+
+  const result = childProcess.spawnSync(adb, ['devices'], {
     encoding: 'utf8',
     shell: process.platform === 'win32',
   });
@@ -176,18 +250,30 @@ function assertDeviceReady(serial) {
   }
 
   const output = `${result.stdout || ''}\n${result.stderr || ''}`;
-  const deviceLine = output
+  const deviceLines = output
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .find((line) => line.startsWith(serial));
+    .filter((line) => /\bdevice\b/.test(line) && !line.startsWith('List of devices'));
 
-  if (!deviceLine || !/\bdevice\b/.test(deviceLine)) {
+  if (!serial) {
+    if (deviceLines.length === 0) {
+      throw new Error('No Android device is ready.');
+    }
+    if (deviceLines.length > 1) {
+      throw new Error('Multiple Android devices are ready. Pass --serial <adb-serial>.');
+    }
+    return;
+  }
+
+  const deviceLine = deviceLines.find((line) => line.startsWith(serial));
+  if (!deviceLine) {
     throw new Error(`Device not ready: ${serial}`);
   }
 }
 
 function getAppPid(serial, packageName) {
-  const direct = childProcess.spawnSync('adb', adbArgs(serial, ['shell', 'pidof', '-s', packageName]), {
+  const adb = getAdb();
+  const direct = childProcess.spawnSync(adb, adbArgs(serial, ['shell', 'pidof', '-s', packageName]), {
     encoding: 'utf8',
     shell: process.platform === 'win32',
   });
@@ -198,7 +284,7 @@ function getAppPid(serial, packageName) {
   }
 
   const fallback = childProcess.spawnSync(
-    'adb',
+    adb,
     adbArgs(serial, ['shell', `ps -A | grep ${packageName} | awk '{print $2}' | head -n 1`]),
     {
       encoding: 'utf8',
@@ -234,15 +320,16 @@ function startListener(options) {
   ensureLogDir();
   stopListener();
   assertDeviceReady(options.serial);
+  const adb = getAdb();
 
   if (options.clear) {
-    run('adb', adbArgs(options.serial, ['logcat', '-c']));
+    run(adb, adbArgs(options.serial, ['logcat', '-c']));
   }
 
   if (options.launch) {
-    run('adb', adbArgs(options.serial, ['shell', 'am', 'force-stop', options.packageName]));
+    run(adb, adbArgs(options.serial, ['shell', 'am', 'force-stop', options.packageName]));
     run(
-      'adb',
+      adb,
       adbArgs(options.serial, ['shell', 'monkey', '-p', options.packageName, '-c', 'android.intent.category.LAUNCHER', '1'])
     );
   }
@@ -251,7 +338,7 @@ function startListener(options) {
   const logPath = path.join(LOG_DIR, `device-live-${stamp}.log`);
   const errPath = path.join(LOG_DIR, `device-live-${stamp}.err.log`);
   const logcatArgs = resolveLogcatArgs(options.serial, options.packageName, options.scope);
-  const child = childProcess.spawn('adb', logcatArgs, {
+  const child = childProcess.spawn(adb, logcatArgs, {
     cwd: ROOT,
     detached: true,
     stdio: ['ignore', fs.openSync(logPath, 'a'), fs.openSync(errPath, 'a')],
@@ -274,8 +361,59 @@ function startListener(options) {
   return pidInfo;
 }
 
+function tailApiLogs() {
+  const info = readPidInfo();
+  const logPath = info?.logPath;
+  if (!logPath || !fs.existsSync(logPath)) {
+    throw new Error('No active log file found. Start the listener first.');
+  }
+
+  let offset = fs.statSync(logPath).size;
+  let remainder = '';
+  console.log(`[android-logcat] tail=${logPath}`);
+
+  const readNewContent = () => {
+    if (!fs.existsSync(logPath)) {
+      return;
+    }
+
+    const stat = fs.statSync(logPath);
+    if (stat.size < offset) {
+      offset = 0;
+    }
+    if (stat.size === offset) {
+      return;
+    }
+
+    const stream = fs.createReadStream(logPath, { start: offset, end: stat.size - 1, encoding: 'utf8' });
+    offset = stat.size;
+    stream.on('data', (chunk) => {
+      const lines = `${remainder}${chunk}`.split(/\r?\n/);
+      remainder = lines.pop() || '';
+      for (const line of lines) {
+        if (API_LOG_PATTERN.test(line)) {
+          console.log(line);
+        }
+      }
+    });
+  };
+
+  const timer = setInterval(readNewContent, 500);
+  const stop = () => {
+    clearInterval(timer);
+    process.exit(0);
+  };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+}
+
 function main() {
   const options = parseArgs(process.argv.slice(2));
+
+  if (options.action === 'tail-api') {
+    tailApiLogs();
+    return;
+  }
 
   if (options.action === 'stop') {
     const result = stopListener();

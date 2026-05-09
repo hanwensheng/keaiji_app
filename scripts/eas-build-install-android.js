@@ -226,6 +226,8 @@ function detectLocalProxy() {
 
 function createToolEnv() {
   const env = { ...process.env };
+  const sdkDir = findAndroidSdkDir();
+  const javaHome = findJavaHome();
   const proxy = normalizeProxyUrl(env.HTTPS_PROXY || env.HTTP_PROXY || env.https_proxy || env.http_proxy || env.ALL_PROXY || env.all_proxy) || detectLocalProxy();
 
   if (!hasProxyEnv(env) && proxy) {
@@ -250,6 +252,21 @@ function createToolEnv() {
   env.NO_PROXY = Array.from(noProxy).join(',');
   env.no_proxy = env.NO_PROXY;
 
+  if (sdkDir) {
+    env.ANDROID_HOME = env.ANDROID_HOME || sdkDir;
+    env.ANDROID_SDK_ROOT = env.ANDROID_SDK_ROOT || sdkDir;
+    appendPath(env, [
+      path.join(sdkDir, 'platform-tools'),
+      path.join(sdkDir, 'cmdline-tools', 'latest', 'bin'),
+      path.join(sdkDir, 'tools', 'bin'),
+    ]);
+  }
+
+  if (javaHome) {
+    env.JAVA_HOME = env.JAVA_HOME || javaHome;
+    appendPath(env, [path.join(javaHome, 'bin')]);
+  }
+
   return env;
 }
 
@@ -260,6 +277,39 @@ function commandExists(command) {
     shell: process.platform === 'win32',
   });
   return result.status === 0;
+}
+
+function getAndroidSdkCandidates() {
+  return [
+    process.env.ANDROID_HOME,
+    process.env.ANDROID_SDK_ROOT,
+    path.join(os.homedir(), 'Library', 'Android', 'sdk'),
+    '/opt/homebrew/share/android-sdk',
+    '/usr/local/share/android-sdk',
+    'D:\\AndroidSdk',
+    path.join(os.homedir(), 'AppData', 'Local', 'Android', 'Sdk'),
+  ].filter(Boolean);
+}
+
+function appendPath(env, entries) {
+  const currentPath = env.PATH || env.Path || '';
+  const nextEntries = entries.filter(Boolean).filter((entry) => fs.existsSync(entry));
+  env.PATH = [...nextEntries, currentPath].filter(Boolean).join(path.delimiter);
+  return env;
+}
+
+function getJavaHomeCandidates() {
+  return [
+    process.env.JAVA_HOME,
+    path.join(os.homedir(), '.local', 'jdks', 'microsoft-jdk-17.0.18', 'Library', 'Java', 'JavaVirtualMachines', 'microsoft-17.jdk', 'Contents', 'Home'),
+    '/Library/Java/JavaVirtualMachines/microsoft-17.jdk/Contents/Home',
+    '/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home',
+    '/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home',
+  ].filter(Boolean);
+}
+
+function findJavaHome() {
+  return getJavaHomeCandidates().find((candidate) => fs.existsSync(path.join(candidate, 'bin', process.platform === 'win32' ? 'java.exe' : 'java'))) || '';
 }
 
 function readPackageName() {
@@ -390,14 +440,19 @@ function downloadApk(url, outputPath) {
 }
 
 function findAndroidSdkDir() {
-  const candidates = [
-    process.env.ANDROID_HOME,
-    process.env.ANDROID_SDK_ROOT,
-    'D:\\AndroidSdk',
-    path.join(os.homedir(), 'AppData', 'Local', 'Android', 'Sdk'),
-  ].filter(Boolean);
+  return getAndroidSdkCandidates().find((candidate) => fs.existsSync(candidate)) || '';
+}
 
-  return candidates.find((candidate) => fs.existsSync(candidate)) || '';
+function findAndroidSdkTool(relativePath, fallbackCommand) {
+  const sdkDir = findAndroidSdkDir();
+  const extension = process.platform === 'win32' ? '.exe' : '';
+  const candidate = sdkDir ? path.join(sdkDir, relativePath + extension) : '';
+
+  if (candidate && fs.existsSync(candidate)) {
+    return candidate;
+  }
+
+  return commandExists(fallbackCommand) ? fallbackCommand : '';
 }
 
 function compareVersions(a, b) {
@@ -455,7 +510,7 @@ function verifySignature(apkPath, expectedMd5) {
     return;
   }
 
-  const result = run(apksigner, ['verify', '--print-certs', apkPath], { capture: true });
+  const result = run(apksigner, ['verify', '--print-certs', apkPath], { capture: true, env: createToolEnv() });
   const output = `${result.stdout || ''}\n${result.stderr || ''}`;
 
   if (expectedMd5 && !output.toLowerCase().includes(expectedMd5.toLowerCase())) {
@@ -470,12 +525,13 @@ function adbArgs(options, args) {
 }
 
 function installApk(apkPath, options) {
-  if (!commandExists('adb')) {
+  const adb = findAndroidSdkTool(path.join('platform-tools', 'adb'), 'adb');
+  if (!adb) {
     throw new Error('adb was not found in PATH.');
   }
 
-  run('adb', adbArgs(options, ['devices']));
-  run('adb', adbArgs(options, ['install', '-r', apkPath]));
+  run(adb, adbArgs(options, ['devices']));
+  run(adb, adbArgs(options, ['install', '-r', apkPath]));
 }
 
 function launchApp(packageName, options) {
@@ -484,8 +540,9 @@ function launchApp(packageName, options) {
     return;
   }
 
-  run('adb', adbArgs(options, ['shell', 'am', 'force-stop', packageName]));
-  run('adb', adbArgs(options, ['shell', 'monkey', '-p', packageName, '-c', 'android.intent.category.LAUNCHER', '1']));
+  const adb = findAndroidSdkTool(path.join('platform-tools', 'adb'), 'adb');
+  run(adb, adbArgs(options, ['shell', 'am', 'force-stop', packageName]));
+  run(adb, adbArgs(options, ['shell', 'monkey', '-p', packageName, '-c', 'android.intent.category.LAUNCHER', '1']));
 }
 
 async function main() {

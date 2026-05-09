@@ -147,6 +147,39 @@ function commandExists(command) {
   return result.status === 0;
 }
 
+function getAndroidSdkCandidates() {
+  return [
+    process.env.ANDROID_HOME,
+    process.env.ANDROID_SDK_ROOT,
+    path.join(os.homedir(), 'Library', 'Android', 'sdk'),
+    '/opt/homebrew/share/android-sdk',
+    '/usr/local/share/android-sdk',
+    'D:\\AndroidSdk',
+    path.join(os.homedir(), 'AppData', 'Local', 'Android', 'Sdk'),
+  ].filter(Boolean);
+}
+
+function appendPath(env, entries) {
+  const currentPath = env.PATH || env.Path || '';
+  const nextEntries = entries.filter(Boolean).filter((entry) => fs.existsSync(entry));
+  env.PATH = [...nextEntries, currentPath].filter(Boolean).join(path.delimiter);
+  return env;
+}
+
+function getJavaHomeCandidates() {
+  return [
+    process.env.JAVA_HOME,
+    path.join(os.homedir(), '.local', 'jdks', 'microsoft-jdk-17.0.18', 'Library', 'Java', 'JavaVirtualMachines', 'microsoft-17.jdk', 'Contents', 'Home'),
+    '/Library/Java/JavaVirtualMachines/microsoft-17.jdk/Contents/Home',
+    '/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home',
+    '/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home',
+  ].filter(Boolean);
+}
+
+function findJavaHome() {
+  return getJavaHomeCandidates().find((candidate) => fs.existsSync(path.join(candidate, 'bin', process.platform === 'win32' ? 'java.exe' : 'java'))) || '';
+}
+
 function loadEnvFile(envFile) {
   const envPath = path.resolve(envFile);
   if (!fs.existsSync(envPath)) {
@@ -180,14 +213,19 @@ function loadEnvFile(envFile) {
 }
 
 function findAndroidSdkDir() {
-  const candidates = [
-    process.env.ANDROID_HOME,
-    process.env.ANDROID_SDK_ROOT,
-    'D:\\AndroidSdk',
-    path.join(os.homedir(), 'AppData', 'Local', 'Android', 'Sdk'),
-  ].filter(Boolean);
+  return getAndroidSdkCandidates().find((candidate) => fs.existsSync(candidate)) || '';
+}
 
-  return candidates.find((candidate) => fs.existsSync(candidate)) || '';
+function findAndroidSdkTool(relativePath, fallbackCommand) {
+  const sdkDir = findAndroidSdkDir();
+  const extension = process.platform === 'win32' ? '.exe' : '';
+  const candidate = sdkDir ? path.join(sdkDir, relativePath + extension) : '';
+
+  if (candidate && fs.existsSync(candidate)) {
+    return candidate;
+  }
+
+  return commandExists(fallbackCommand) ? fallbackCommand : '';
 }
 
 function compareVersions(a, b) {
@@ -303,6 +341,8 @@ function copyExistingGradleWrapperCache(gradleHome) {
 
 function createBuildEnv(options) {
   const fileEnv = loadEnvFile(options.envFile);
+  const sdkDir = findAndroidSdkDir();
+  const javaHome = findJavaHome();
   const env = {
     ...process.env,
     ...fileEnv,
@@ -312,7 +352,22 @@ function createBuildEnv(options) {
     TMP: options.tempDir,
   };
 
-  // Prefer direct JVM/Gradle access for SDK downloads on this Windows machine.
+  if (sdkDir) {
+    env.ANDROID_HOME = env.ANDROID_HOME || sdkDir;
+    env.ANDROID_SDK_ROOT = env.ANDROID_SDK_ROOT || sdkDir;
+    appendPath(env, [
+      path.join(sdkDir, 'platform-tools'),
+      path.join(sdkDir, 'cmdline-tools', 'latest', 'bin'),
+      path.join(sdkDir, 'tools', 'bin'),
+    ]);
+  }
+
+  if (javaHome) {
+    env.JAVA_HOME = env.JAVA_HOME || javaHome;
+    appendPath(env, [path.join(javaHome, 'bin')]);
+  }
+
+  // Prefer direct JVM/Gradle access for SDK downloads during native builds.
   delete env.HTTP_PROXY;
   delete env.HTTPS_PROXY;
   delete env.http_proxy;
@@ -383,11 +438,12 @@ function writeGradleVersionCode(versionCode) {
 }
 
 function getInstalledVersionCode(packageName, options) {
-  if (!options.install || !packageName || !commandExists('adb')) {
+  const adb = findAndroidSdkTool(path.join('platform-tools', 'adb'), 'adb');
+  if (!options.install || !packageName || !adb) {
     return null;
   }
 
-  const result = childProcess.spawnSync('adb', adbArgs(options, ['shell', 'dumpsys', 'package', packageName]), {
+  const result = childProcess.spawnSync(adb, adbArgs(options, ['shell', 'dumpsys', 'package', packageName]), {
     encoding: 'utf8',
     shell: process.platform === 'win32',
   });
@@ -429,14 +485,14 @@ function prepareVersionCode(options, packageName) {
   log(`Updated versionCode: ${currentVersionCode} -> ${targetVersionCode}`);
 }
 
-function verifySignature(apkPath, expectedMd5) {
+function verifySignature(apkPath, expectedMd5, env = process.env) {
   const apksigner = findBuildTool('apksigner');
   if (!apksigner) {
     log('apksigner not found; skipping signature verification.');
     return;
   }
 
-  const result = run(apksigner, ['verify', '--print-certs', apkPath], { capture: true });
+  const result = run(apksigner, ['verify', '--print-certs', apkPath], { capture: true, env });
   const output = `${result.stdout || ''}\n${result.stderr || ''}`;
 
   if (expectedMd5 && !output.toLowerCase().includes(expectedMd5.toLowerCase())) {
@@ -451,12 +507,13 @@ function adbArgs(options, args) {
 }
 
 function installApk(apkPath, options) {
-  if (!commandExists('adb')) {
+  const adb = findAndroidSdkTool(path.join('platform-tools', 'adb'), 'adb');
+  if (!adb) {
     throw new Error('adb was not found in PATH.');
   }
 
-  run('adb', adbArgs(options, ['devices']));
-  run('adb', adbArgs(options, ['install', '-r', apkPath]));
+  run(adb, adbArgs(options, ['devices']));
+  run(adb, adbArgs(options, ['install', '-r', apkPath]));
 }
 
 function launchApp(packageName, options) {
@@ -465,8 +522,9 @@ function launchApp(packageName, options) {
     return;
   }
 
-  run('adb', adbArgs(options, ['shell', 'am', 'force-stop', packageName]));
-  run('adb', adbArgs(options, ['shell', 'monkey', '-p', packageName, '-c', 'android.intent.category.LAUNCHER', '1']));
+  const adb = findAndroidSdkTool(path.join('platform-tools', 'adb'), 'adb');
+  run(adb, adbArgs(options, ['shell', 'am', 'force-stop', packageName]));
+  run(adb, adbArgs(options, ['shell', 'monkey', '-p', packageName, '-c', 'android.intent.category.LAUNCHER', '1']));
 }
 
 function copyApk(apkPath, options) {
@@ -505,7 +563,7 @@ function main() {
   log(`APK: ${copiedApk}`);
 
   if (options.verifySignature) {
-    verifySignature(copiedApk, options.expectedMd5);
+    verifySignature(copiedApk, options.expectedMd5, env);
   }
 
   if (options.install) {
