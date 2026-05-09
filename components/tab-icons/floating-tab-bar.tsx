@@ -60,11 +60,6 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
           backgroundColor: '#FFFFFF',
           flexDirection: 'row',
           paddingHorizontal: scaleSize(8),
-          shadowColor: '#000000',
-          shadowOffset: { width: 0, height: scaleSize(2) },
-          shadowOpacity: 0.035,
-          shadowRadius: scaleSize(8),
-          elevation: 2,
         }}>
         {state.routes.map((route, index) => {
           if (!isSupportedTabName(route.name)) {
@@ -116,15 +111,15 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
               }}>
               <View
                 style={{
-                  width: scaleSize(24),
-                  height: scaleSize(24),
+                  width: scaleSize(28),
+                  height: scaleSize(28),
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
                 <TabBarIcon
                   name={route.name}
                   focused={isFocused}
-                  size={scaleSize(22)}
+                  size={scaleSize(28)}
                   activeColor="#333333"
                   inactiveColor="#8B8B8B"
                 />

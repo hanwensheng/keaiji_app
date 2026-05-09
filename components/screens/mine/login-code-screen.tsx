@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BackHandler, Pressable, Text, View } from 'react-native';
 
@@ -56,16 +56,18 @@ export function LoginCodeScreen() {
     extra: scaleSize(8),
   });
 
+  const replaceWithMine = useCallback(() => {
+    router.dismissAll();
+    router.replace('/mine');
+  }, [router]);
+
   useEffect(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      router.replace('/mine-login');
-      return true;
-    });
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
 
     return () => {
       subscription.remove();
     };
-  }, [router]);
+  }, []);
 
   const handleKeyPress = (key: string) => {
     if (loading) {
@@ -104,7 +106,7 @@ export function LoginCodeScreen() {
 
     void submitTask
       .then(() => {
-        router.replace('/mine');
+        replaceWithMine();
       })
       .catch((nextError) => {
         setError(nextError instanceof Error ? nextError.message : '验证码错误，请重新输入');

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BackHandler, Pressable, Text, TextInput, View } from 'react-native';
 
-import { MineChevronDownIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
+import { MinePageShell, MinePrimaryButton } from '@/components/mine';
 import { normalizePhoneNumber, useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
@@ -24,15 +24,12 @@ export function PhoneLoginScreen() {
   const normalizedPhone = normalizePhoneNumber(phone);
 
   useEffect(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      router.replace('/mine-login');
-      return true;
-    });
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
 
     return () => {
       subscription.remove();
     };
-  }, [router]);
+  }, []);
 
   const handleNext = async () => {
     if (submitting) {
@@ -70,7 +67,7 @@ export function PhoneLoginScreen() {
     <>
       <MinePageShell
         title=""
-        onBack={() => router.back()}
+        onBack={() => router.replace('/mine-login')}
         scrollable={false}
         backgroundColor="#FFFFFF"
         bodyPaddingHorizontal={28}>
@@ -123,12 +120,11 @@ export function PhoneLoginScreen() {
               }}>
               +86
             </Text>
-            <MineChevronDownIcon size={scaleSize(14)} color="#222222" />
             <View
               style={{
                 width: 1,
                 height: scaleSize(18),
-                marginLeft: scaleSize(10),
+                marginLeft: scaleSize(12),
                 backgroundColor: '#E2E2E2',
               }}
             />

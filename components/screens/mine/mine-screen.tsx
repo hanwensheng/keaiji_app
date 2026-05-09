@@ -29,24 +29,17 @@ const ORDER_STATUS_ITEMS = [
 ] as const;
 const CONTACT_SERVICE_PHONE = '400-xxx-xxxx';
 const CONTACT_SERVICE_EMAIL = 'service@xxx.com';
-const MINE_HOME_CARD_SURFACE = {
-  shadowColor: '#000000',
-  shadowOffset: { width: 0, height: 2 },
-  shadowOpacity: 0.04,
-  shadowRadius: 8,
-  elevation: 1,
-};
+const MINE_HOME_CARD_RADIUS = 16;
+const MINE_ORDER_STATUS_ICON_SIZE = 28;
 
 type ContactServiceAction = 'phone' | 'email';
 
 function MineHomeListRow({
   title,
   onPress,
-  isLast = false,
 }: {
   title: string;
   onPress: () => void;
-  isLast?: boolean;
 }) {
   const { scaleSize } = useDesignScale();
 
@@ -55,11 +48,9 @@ function MineHomeListRow({
       accessibilityRole="button"
       onPress={onPress}
       style={{
-        minHeight: scaleSize(54),
+        height: scaleSize(51),
         flexDirection: 'row',
         alignItems: 'center',
-        borderBottomWidth: isLast ? 0 : 1,
-        borderBottomColor: '#F0F0F0',
       }}>
       <Text
         style={{
@@ -67,7 +58,7 @@ function MineHomeListRow({
           color: '#222222',
           fontSize: scaleSize(13),
           lineHeight: scaleSize(18),
-          fontWeight: '500',
+          fontWeight: '400',
         }}>
         {title}
       </Text>
@@ -312,6 +303,10 @@ export function MineScreen() {
   const { profile, loading } = useAccountProfile();
   const { orders } = useOrders();
   const { showToast } = useTransientToast();
+  const mineHomeCardSurface = {
+    borderRadius: scaleSize(MINE_HOME_CARD_RADIUS),
+    overflow: 'hidden' as const,
+  };
   const loggedOutProfile = profile && !profile.isLoggedIn ? profile : null;
   const loggedInProfile = profile?.isLoggedIn ? profile : null;
   const showInitialPlaceholder = !profile && loading;
@@ -376,7 +371,7 @@ export function MineScreen() {
         title=""
         headerVariant="none"
         bodyPaddingHorizontal={20}
-        bodyPaddingTop={20}
+        bodyPaddingTop={40}
         showBack={false}
       >
         {showInitialPlaceholder ? (
@@ -440,76 +435,74 @@ export function MineScreen() {
 
         {showLoggedInState ? (
           <>
+            <View
+              style={{
+                height: scaleSize(72),
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}>
+              <MineAvatar size={scaleSize(72)} avatarUrl={loggedInProfile?.avatarUrl} />
+
+              <View
+                style={{
+                  flex: 1,
+                  marginLeft: scaleSize(20),
+                }}>
+                <Text
+                  style={{
+                    color: '#222222',
+                    fontSize: scaleSize(18),
+                    lineHeight: scaleSize(25),
+                    fontWeight: '700',
+                  }}>
+                  {loggedInProfile?.nickname}
+                </Text>
+
+                <Text
+                  style={{
+                    marginTop: scaleSize(4),
+                    color: '#666666',
+                    fontSize: scaleSize(12),
+                    lineHeight: scaleSize(17),
+                  }}>
+                  ID：{loggedInProfile?.userId}
+                </Text>
+              </View>
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push('/mine-settings')}
+                style={{
+                  width: scaleSize(32),
+                  height: scaleSize(32),
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <MineSettingsIcon size={scaleSize(20)} />
+              </Pressable>
+            </View>
+
             <MineCard
               style={{
-                paddingTop: scaleSize(8),
-                paddingBottom: scaleSize(16),
-                backgroundColor: 'transparent',
-                paddingHorizontal: 0,
-              }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <MineAvatar size={scaleSize(64)} avatarUrl={loggedInProfile?.avatarUrl} />
-
-                <View
-                  style={{
-                    flex: 1,
-                    marginLeft: scaleSize(14),
-                  }}>
-                  <Text
-                    style={{
-                      color: '#222222',
-                      fontSize: scaleSize(18),
-                      lineHeight: scaleSize(24),
-                      fontWeight: '700',
-                    }}>
-                    {loggedInProfile?.nickname}
-                  </Text>
-
-                  <Text
-                    style={{
-                      marginTop: scaleSize(4),
-                      color: '#8F8F8F',
-                      fontSize: scaleSize(12),
-                      lineHeight: scaleSize(16),
-                    }}>
-                    ID：{loggedInProfile?.userId}
-                  </Text>
-                </View>
-
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => router.push('/mine-settings')}
-                  style={{
-                    width: scaleSize(32),
-                    height: scaleSize(32),
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}>
-                  <MineSettingsIcon size={scaleSize(20)} />
-                </Pressable>
-              </View>
-            </MineCard>
-
-              <MineCard
-              style={{
-                marginTop: scaleSize(24),
-                paddingHorizontal: scaleSize(15),
-                paddingTop: scaleSize(14),
-                paddingBottom: scaleSize(8),
-                ...MINE_HOME_CARD_SURFACE,
+                height: scaleSize(112),
+                marginTop: scaleSize(40),
+                paddingHorizontal: scaleSize(28),
+                paddingTop: scaleSize(18),
+                paddingBottom: scaleSize(17),
+                ...mineHomeCardSurface,
               }}>
               <View
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  marginBottom: scaleSize(10),
+                  marginBottom: scaleSize(17),
                 }}>
                 <Text
                   style={{
                     color: '#222222',
-                    fontSize: scaleSize(13),
-                    lineHeight: scaleSize(18),
+                    fontSize: scaleSize(14),
+                    lineHeight: scaleSize(20),
                     fontWeight: '500',
                   }}>
                   我的订单
@@ -520,18 +513,18 @@ export function MineScreen() {
                   style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Text
                     style={{
-                      color: '#8D8D8D',
-                      fontSize: scaleSize(11),
-                      lineHeight: scaleSize(15),
+                      color: '#222222',
+                      fontSize: scaleSize(12),
+                      lineHeight: scaleSize(17),
                     }}>
                     全部 {orderCounts.all}
                   </Text>
                   <Text
                     style={{
                       marginLeft: scaleSize(2),
-                      color: '#B2B2B2',
+                      color: '#222222',
                       fontSize: scaleSize(12),
-                      lineHeight: scaleSize(15),
+                      lineHeight: scaleSize(17),
                     }}>
                     ›
                   </Text>
@@ -542,7 +535,6 @@ export function MineScreen() {
                 style={{
                   flexDirection: 'row',
                   justifyContent: 'space-between',
-                  paddingBottom: scaleSize(4),
                 }}>
                 {ORDER_STATUS_ITEMS.map((item) => (
                   <Pressable
@@ -552,10 +544,11 @@ export function MineScreen() {
                     style={{
                       flex: 1,
                       alignItems: 'center',
-                      paddingVertical: scaleSize(6),
+                      height: scaleSize(58),
+                      justifyContent: 'flex-start',
                     }}>
                     <View>
-                      <item.icon size={scaleSize(22)} />
+                      <item.icon size={scaleSize(MINE_ORDER_STATUS_ICON_SIZE)} />
                       {orderCounts[item.key] > 0 ? (
                         <View
                           style={{
@@ -585,10 +578,10 @@ export function MineScreen() {
 
                     <Text
                       style={{
-                        marginTop: scaleSize(7),
-                        color: '#4A4A4A',
+                        marginTop: scaleSize(6),
+                        color: '#222222',
                         fontSize: scaleSize(12),
-                        lineHeight: scaleSize(16),
+                        lineHeight: scaleSize(17),
                       }}>
                       {item.label}
                     </Text>
@@ -600,13 +593,16 @@ export function MineScreen() {
             <MineCard
               style={{
                 marginTop: scaleSize(12),
-                paddingHorizontal: scaleSize(15),
-                ...MINE_HOME_CARD_SURFACE,
+                height: scaleSize(225),
+                paddingHorizontal: scaleSize(17),
+                paddingTop: scaleSize(10),
+                paddingBottom: scaleSize(11),
+                ...mineHomeCardSurface,
               }}>
               <MineHomeListRow title="地址管理" onPress={() => router.push('/mine-addresses')} />
               <MineHomeListRow title="邀请好友" onPress={() => router.push('/mine-invite-friends')} />
               <MineHomeListRow title="联系客服" onPress={() => setContactSheetVisible(true)} />
-              <MineHomeListRow title="优惠券" onPress={() => router.push('/mine-coupons')} isLast />
+              <MineHomeListRow title="优惠券" onPress={() => router.push('/mine-coupons')} />
             </MineCard>
           </>
         ) : null}

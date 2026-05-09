@@ -31,6 +31,7 @@ function LoginAgreementSheet({
   onOpenCertification: () => void;
 }) {
   const { scaleSize } = useDesignScale();
+  const sheetHeight = scaleSize(236);
   const bottomPadding = scaleSize(16);
 
   return (
@@ -38,10 +39,10 @@ function LoginAgreementSheet({
       visible={visible}
       onClose={onClose}
       onAfterClose={onAfterClose}
-      sheetStyle={{ minHeight: scaleSize(236) }}>
+      sheetStyle={{ height: sheetHeight }}>
       <View
         style={{
-          minHeight: scaleSize(236),
+          height: sheetHeight,
           paddingTop: scaleSize(24),
           paddingHorizontal: scaleSize(20),
           paddingBottom: bottomPadding,
@@ -157,6 +158,11 @@ export function LoginScreen() {
     extra: scaleSize(16),
   });
 
+  const replaceWithMine = useCallback(() => {
+    router.dismissAll();
+    router.replace('/mine');
+  }, [router]);
+
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
 
@@ -179,7 +185,7 @@ export function LoginScreen() {
         try {
           setOneTapSubmitting(true);
           await loginByOneTap();
-          router.replace('/mine');
+          replaceWithMine();
         } catch (error) {
           if (error instanceof OneTapLoginError) {
             if (error.code === 'cancelled') {
@@ -222,7 +228,7 @@ export function LoginScreen() {
         setWechatSubmitting(true);
         const authPayload = await requestWechatLoginCode();
         await loginByWechat(authPayload.code);
-        router.replace('/mine');
+        replaceWithMine();
       } catch (error) {
         if (error instanceof WechatPhoneUnboundError) {
           showToast(error.message || '请先绑定手机号');
@@ -241,7 +247,7 @@ export function LoginScreen() {
         setWechatSubmitting(false);
       }
     },
-    [loginByOneTap, loginByWechat, oneTapSubmitting, router, showToast, wechatSubmitting]
+    [loginByOneTap, loginByWechat, oneTapSubmitting, replaceWithMine, router, showToast, wechatSubmitting]
   );
 
   const requestLoginAction = useCallback(

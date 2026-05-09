@@ -83,11 +83,9 @@ export default function RootLayout() {
           key={appResetVersion}
           screenOptions={{
             headerShown: false,
-            gestureEnabled: false,
-            fullScreenGestureEnabled: false,
           }}>
           <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="(tabs)" options={{ headerShown: false, gestureEnabled: false }} />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="select-device-model" options={{ headerShown: false }} />
           <Stack.Screen name="select-effect" options={{ headerShown: false }} />
           <Stack.Screen name="select-material" options={{ headerShown: false }} />

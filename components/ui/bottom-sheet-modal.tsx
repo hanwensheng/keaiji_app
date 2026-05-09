@@ -53,14 +53,17 @@ export function BottomSheetModal({
    * 用外部 visible 驱动 ActionSheet 的 show / hide。
    */
   useEffect(() => {
-    let frameId: number | undefined;
+    let firstFrameId: number | undefined;
+    let secondFrameId: number | undefined;
 
     if (visible) {
       closingByPropRef.current = false;
-      frameId = requestAnimationFrame(() => {
-        if (!actionSheetRef.current?.isOpen()) {
-          actionSheetRef.current?.show();
-        }
+      firstFrameId = requestAnimationFrame(() => {
+        secondFrameId = requestAnimationFrame(() => {
+          if (!actionSheetRef.current?.isOpen()) {
+            actionSheetRef.current?.show();
+          }
+        });
       });
     } else if (actionSheetRef.current?.isOpen()) {
       closingByPropRef.current = true;
@@ -68,8 +71,11 @@ export function BottomSheetModal({
     }
 
     return () => {
-      if (frameId !== undefined) {
-        cancelAnimationFrame(frameId);
+      if (firstFrameId !== undefined) {
+        cancelAnimationFrame(firstFrameId);
+      }
+      if (secondFrameId !== undefined) {
+        cancelAnimationFrame(secondFrameId);
       }
     };
   }, [visible]);
@@ -111,7 +117,7 @@ export function BottomSheetModal({
       springOffset={Math.max(24, Math.round(animationDuration / 5))}
       statusBarTranslucent
       useBottomSafeAreaPadding={false}>
-      {shouldRenderChildren ? children : null}
+      {visible || shouldRenderChildren ? children : null}
     </ActionSheet>
   );
 }
