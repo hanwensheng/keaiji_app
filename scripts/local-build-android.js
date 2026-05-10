@@ -393,6 +393,10 @@ function buildApk(options, env) {
   run(getGradleWrapper(), args, { cwd: path.join(process.cwd(), 'android'), env });
 }
 
+function applyNativePatches(env) {
+  run(process.execPath, [path.join('scripts', 'patch-ali-auth-modern.js'), '--strict'], { env });
+}
+
 function parsePositiveInteger(value, label) {
   if (value === undefined || value === null || value === '') {
     return null;
@@ -544,6 +548,7 @@ function main() {
 
   const env = createBuildEnv(options);
   ensureAndroidProject(options, env);
+  applyNativePatches(env);
 
   const packageName = options.packageName || readPackageName();
   log(`Package: ${packageName || '(auto-detect failed)'}`);

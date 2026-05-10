@@ -4,7 +4,7 @@ import { BackHandler, Image, Pressable, Text, View } from 'react-native';
 
 import { MineCheckbox, MinePageShell, MINE_LOGO_SOURCE, MineWechatIcon } from '@/components/mine';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
-import { OneTapLoginError } from '@/features/account/one-tap-client';
+import { OneTapLoginError, warmUpOneTapLoginPage } from '@/features/account/one-tap-client';
 import { maskPhoneNumber, useAccountProfile, WechatPhoneUnboundError } from '@/features/account';
 import { requestWechatLoginCode } from '@/features/wechat';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
@@ -165,6 +165,7 @@ export function LoginScreen() {
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+    void warmUpOneTapLoginPage();
 
     return () => {
       subscription.remove();
@@ -252,6 +253,11 @@ export function LoginScreen() {
 
   const requestLoginAction = useCallback(
     (action: LoginAction) => {
+      if (action === 'one-tap') {
+        void executeLoginAction(action);
+        return;
+      }
+
       if (agreed) {
         void executeLoginAction(action);
         return;

@@ -3,6 +3,7 @@ package com.aliauthmodern
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
+import android.view.Gravity
 import com.facebook.react.bridge.*
 import com.mobile.auth.gatewayauth.AuthUIConfig
 import com.mobile.auth.gatewayauth.TokenResultListener
@@ -179,8 +180,10 @@ class AliAuthModernModule(reactContext: ReactApplicationContext) : NativeAliAuth
                 Color.parseColor(config.getString("privacyColor"))
             )
         }
-        if (config.hasKey("privacyPreText")) {
-            uiBuilder.setPrivacyConectTexts(arrayOf(config.getString("privacyPreText")))
+        val privacyConnectTexts = readStringArray(config, "privacyConnectTexts")
+            ?: readStringArray(config, "privacyConectTexts")
+        if (privacyConnectTexts != null) {
+            uiBuilder.setPrivacyConectTexts(privacyConnectTexts)
         }
         if (config.hasKey("privacyBefore")) {
             uiBuilder.setPrivacyBefore(config.getString("privacyBefore"))
@@ -203,13 +206,35 @@ class AliAuthModernModule(reactContext: ReactApplicationContext) : NativeAliAuth
         if (config.hasKey("vendorPrivacySuffix")) {
             uiBuilder.setVendorPrivacySuffix(config.getString("vendorPrivacySuffix"))
         }
+        if (config.hasKey("privacyOperatorIndex")) {
+            uiBuilder.setPrivacyOperatorIndex(config.getInt("privacyOperatorIndex"))
+        }
         if (config.hasKey("privacyAlignment")) {
-            uiBuilder.setPrivacyAlertContentAlignment(config.getInt("privacyAlignment"))
+            uiBuilder.setProtocolGravity(resolveGravity(config.getInt("privacyAlignment")))
         }
 
         // 背景
         if (config.hasKey("backgroundColor")) {
-            val bgDrawable = android.graphics.drawable.ColorDrawable(Color.parseColor(config.getString("backgroundColor")))
+            val bgDrawable = GradientDrawable()
+            bgDrawable.setColor(Color.parseColor(config.getString("backgroundColor")))
+            val cornerRadius = dpToPx(readInt(config, "authPageCornerRadius", 0)).toFloat()
+            if (cornerRadius > 0) {
+                val centered = readBoolean(config, "dialogCenter", readBoolean(config, "authPageCenter", false))
+                bgDrawable.cornerRadii = if (centered) {
+                    floatArrayOf(
+                        cornerRadius,
+                        cornerRadius,
+                        cornerRadius,
+                        cornerRadius,
+                        cornerRadius,
+                        cornerRadius,
+                        cornerRadius,
+                        cornerRadius
+                    )
+                } else {
+                    floatArrayOf(cornerRadius, cornerRadius, cornerRadius, cornerRadius, 0f, 0f, 0f, 0f)
+                }
+            }
             uiBuilder.setPageBackgroundDrawable(bgDrawable)
         }
         if (config.hasKey("statusBarColor")) {
@@ -217,6 +242,26 @@ class AliAuthModernModule(reactContext: ReactApplicationContext) : NativeAliAuth
         }
         if (config.hasKey("lightStatusBar")) {
             uiBuilder.setLightColor(config.getBoolean("lightStatusBar"))
+        }
+        val dialogHeight = readInt(config, "authPageHeight", readInt(config, "dialogHeight", 0))
+        if (dialogHeight > 0) {
+            val screenWidthDp = pxToDp(reactApplicationContext.resources.displayMetrics.widthPixels)
+            uiBuilder.setDialogWidth(readInt(config, "authPageWidth", readInt(config, "dialogWidth", screenWidthDp)))
+            uiBuilder.setDialogHeight(dialogHeight)
+            uiBuilder.setDialogBottom(readBoolean(config, "dialogBottom", readBoolean(config, "authPageBottom", true)))
+            uiBuilder.setDialogCenterm(readBoolean(config, "dialogCenter", readBoolean(config, "authPageCenter", false)))
+        }
+        if (config.hasKey("dialogOffsetX")) {
+            uiBuilder.setDialogOffsetX(config.getInt("dialogOffsetX"))
+        }
+        if (config.hasKey("dialogOffsetY")) {
+            uiBuilder.setDialogOffsetY(config.getInt("dialogOffsetY"))
+        }
+        if (config.hasKey("authPageMaskAlpha") || config.hasKey("dialogAlpha")) {
+            uiBuilder.setDialogAlpha(readDouble(config, "authPageMaskAlpha", readDouble(config, "dialogAlpha", 0.2)).toFloat())
+        }
+        if (config.hasKey("tapAuthPageMaskClosePage")) {
+            uiBuilder.setTapAuthPageMaskClosePage(config.getBoolean("tapAuthPageMaskClosePage"))
         }
         if (config.hasKey("numberOffsetY")) {
             uiBuilder.setNumFieldOffsetY(config.getInt("numberOffsetY"))
@@ -311,12 +356,61 @@ class AliAuthModernModule(reactContext: ReactApplicationContext) : NativeAliAuth
         }
     }
 
+    private fun readDouble(config: ReadableMap, key: String, fallback: Double): Double {
+        if (!config.hasKey(key) || config.isNull(key)) {
+            return fallback
+        }
+
+        return try {
+            config.getDouble(key)
+        } catch (e: Exception) {
+            fallback
+        }
+    }
+
+    private fun readBoolean(config: ReadableMap, key: String, fallback: Boolean): Boolean {
+        if (!config.hasKey(key) || config.isNull(key)) {
+            return fallback
+        }
+
+        return try {
+            config.getBoolean(key)
+        } catch (e: Exception) {
+            fallback
+        }
+    }
+
+    private fun readStringArray(config: ReadableMap, key: String): Array<String>? {
+        if (!config.hasKey(key) || config.isNull(key)) {
+            return null
+        }
+
+        return try {
+            val array = config.getArray(key) ?: return null
+            Array(array.size()) { index -> array.getString(index) ?: "" }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     private fun dpToPx(value: Int): Int {
         return TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_DIP,
             value.toFloat(),
             reactApplicationContext.resources.displayMetrics
         ).toInt()
+    }
+
+    private fun pxToDp(value: Int): Int {
+        return (value / reactApplicationContext.resources.displayMetrics.density).toInt()
+    }
+
+    private fun resolveGravity(alignment: Int): Int {
+        return when (alignment) {
+            1 -> Gravity.CENTER
+            2 -> Gravity.RIGHT
+            else -> Gravity.LEFT
+        }
     }
 
     // 退出登录页

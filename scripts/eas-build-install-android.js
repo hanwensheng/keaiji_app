@@ -348,6 +348,10 @@ function normalizeBuildMessage(message, profile) {
   return text.trim().replace(/\s+/g, '-');
 }
 
+function applyNativePatches() {
+  run(process.execPath, [path.join('scripts', 'patch-ali-auth-modern.js'), '--strict'], { env: createToolEnv() });
+}
+
 function startBuild(options) {
   const args = [
     'eas-cli',
@@ -552,6 +556,8 @@ async function main() {
   log(`Profile: ${options.profile}`);
   log(`Install: ${options.install ? 'yes' : 'no'}`);
   log(`Package: ${packageName || '(auto-detect failed)'}`);
+
+  applyNativePatches();
 
   const buildId = startBuild(options);
   log(`Build created: ${buildId}`);

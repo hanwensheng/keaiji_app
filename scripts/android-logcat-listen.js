@@ -11,6 +11,8 @@ const PID_FILE = path.join(LOG_DIR, 'android-logcat-listener.pid.json');
 const DEFAULT_SERIAL = process.env.ANDROID_SERIAL || '';
 const DEFAULT_PACKAGE = process.env.ANDROID_PACKAGE || 'com.jianxi.keaiji';
 const API_LOG_PATTERN = /\[API\]\[(REQ|RES|ERR)\]/;
+const APP_PID_WAIT_MS = 10000;
+const APP_PID_POLL_MS = 500;
 
 function parseArgs(argv) {
   const options = {
@@ -20,6 +22,8 @@ function parseArgs(argv) {
     scope: 'app',
     clear: true,
     launch: true,
+    follow: false,
+    apiOnly: false,
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -42,6 +46,10 @@ function parseArgs(argv) {
       options.clear = false;
     } else if (arg === '--no-launch') {
       options.launch = false;
+    } else if (arg === '--follow' || arg === '-f') {
+      options.follow = true;
+    } else if (arg === '--api-only') {
+      options.apiOnly = true;
     } else if (arg === '--help' || arg === '-h') {
       printHelp();
       process.exit(0);
@@ -50,7 +58,7 @@ function parseArgs(argv) {
     }
   }
 
-  if (!['start', 'stop', 'restart', 'tail-api'].includes(options.action)) {
+  if (!['start', 'stop', 'restart', 'tail', 'tail-api'].includes(options.action)) {
     throw new Error(`Unsupported action: ${options.action}`);
   }
   if (!['app', 'js', 'all'].includes(options.scope)) {
@@ -68,6 +76,7 @@ Usage:
   node scripts/android-logcat-listen.js --action start
   node scripts/android-logcat-listen.js --action stop
   node scripts/android-logcat-listen.js --action restart
+  node scripts/android-logcat-listen.js --action restart --follow
 
 Options:
   --serial <adb-serial>   Device serial (default: ${DEFAULT_SERIAL})
@@ -75,9 +84,12 @@ Options:
   --scope <app|js|all>    Log scope (default: app)
   --no-clear              Do not clear logcat before start
   --no-launch             Do not relaunch app before start
+  --follow, -f            Stream the active log file in this terminal
+  --api-only              With --follow, print only [API] request/response/error lines
 
 API logs:
   node scripts/android-logcat-listen.js --action tail-api
+  node scripts/android-logcat-listen.js --action restart --scope js --follow --api-only
 `);
 }
 
@@ -148,6 +160,10 @@ function run(command, args, options = {}) {
 
 function adbArgs(serial, args) {
   return serial ? ['-s', serial, ...args] : args;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function ensureLogDir() {
@@ -221,6 +237,9 @@ function stopListener() {
 
   if (info?.pid) {
     killed = killPid(info.pid);
+  }
+  if (info?.controllerPid && info.controllerPid !== process.pid) {
+    killed = killPid(info.controllerPid) || killed;
   }
 
   if (fs.existsSync(PID_FILE)) {
@@ -299,7 +318,22 @@ function getAppPid(serial, packageName) {
   return '';
 }
 
-function resolveLogcatArgs(serial, packageName, scope) {
+async function waitForAppPid(serial, packageName, timeoutMs = APP_PID_WAIT_MS) {
+  const deadline = Date.now() + timeoutMs;
+
+  while (Date.now() <= deadline) {
+    const pid = getAppPid(serial, packageName);
+    if (pid) {
+      return pid;
+    }
+
+    await sleep(APP_PID_POLL_MS);
+  }
+
+  return '';
+}
+
+async function resolveLogcatArgs(serial, packageName, scope) {
   if (scope === 'all') {
     return adbArgs(serial, ['logcat', '-v', 'time']);
   }
@@ -308,7 +342,7 @@ function resolveLogcatArgs(serial, packageName, scope) {
     return adbArgs(serial, ['logcat', '-v', 'time', 'ReactNativeJS:I', 'ReactNative:W', '*:S']);
   }
 
-  const pid = getAppPid(serial, packageName);
+  const pid = await waitForAppPid(serial, packageName);
   if (!pid) {
     throw new Error(`Could not resolve app pid for package: ${packageName}`);
   }
@@ -316,7 +350,7 @@ function resolveLogcatArgs(serial, packageName, scope) {
   return adbArgs(serial, ['logcat', '--pid', pid, '-v', 'time']);
 }
 
-function startListener(options) {
+async function startListener(options) {
   ensureLogDir();
   stopListener();
   assertDeviceReady(options.serial);
@@ -337,18 +371,29 @@ function startListener(options) {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const logPath = path.join(LOG_DIR, `device-live-${stamp}.log`);
   const errPath = path.join(LOG_DIR, `device-live-${stamp}.err.log`);
-  const logcatArgs = resolveLogcatArgs(options.serial, options.packageName, options.scope);
+  const logcatArgs = await resolveLogcatArgs(options.serial, options.packageName, options.scope);
+  const logFd = fs.openSync(logPath, 'a');
+  const errFd = fs.openSync(errPath, 'a');
   const child = childProcess.spawn(adb, logcatArgs, {
     cwd: ROOT,
     detached: true,
-    stdio: ['ignore', fs.openSync(logPath, 'a'), fs.openSync(errPath, 'a')],
+    stdio: ['ignore', logFd, errFd],
     shell: process.platform === 'win32',
   });
 
   child.unref();
+  fs.closeSync(logFd);
+  fs.closeSync(errFd);
+
+  await sleep(500);
+  if (!isProcessAlive(child.pid)) {
+    const errorText = fs.existsSync(errPath) ? fs.readFileSync(errPath, 'utf8').trim() : '';
+    throw new Error(`logcat exited immediately.${errorText ? ` ${errorText}` : ''}`);
+  }
 
   const pidInfo = {
     pid: child.pid,
+    controllerPid: process.pid,
     serial: options.serial,
     packageName: options.packageName,
     scope: options.scope,
@@ -361,18 +406,23 @@ function startListener(options) {
   return pidInfo;
 }
 
-function tailApiLogs() {
+function tailActiveLog({ apiOnly = false, fromStart = false, stopListenerOnExit = false } = {}) {
   const info = readPidInfo();
   const logPath = info?.logPath;
   if (!logPath || !fs.existsSync(logPath)) {
     throw new Error('No active log file found. Start the listener first.');
   }
 
-  let offset = fs.statSync(logPath).size;
+  let offset = fromStart ? 0 : fs.statSync(logPath).size;
   let remainder = '';
-  console.log(`[android-logcat] tail=${logPath}`);
+  console.log(`[android-logcat] tail=${logPath}${apiOnly ? ' apiOnly=yes' : ''}`);
 
   const readNewContent = () => {
+    if (stopListenerOnExit && !fs.existsSync(PID_FILE)) {
+      clearInterval(timer);
+      process.exit(0);
+    }
+
     if (!fs.existsSync(logPath)) {
       return;
     }
@@ -391,7 +441,7 @@ function tailApiLogs() {
       const lines = `${remainder}${chunk}`.split(/\r?\n/);
       remainder = lines.pop() || '';
       for (const line of lines) {
-        if (API_LOG_PATTERN.test(line)) {
+        if (!apiOnly || API_LOG_PATTERN.test(line)) {
           console.log(line);
         }
       }
@@ -401,17 +451,21 @@ function tailApiLogs() {
   const timer = setInterval(readNewContent, 500);
   const stop = () => {
     clearInterval(timer);
+    if (stopListenerOnExit) {
+      stopListener();
+    }
     process.exit(0);
   };
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
+  readNewContent();
 }
 
-function main() {
+async function main() {
   const options = parseArgs(process.argv.slice(2));
 
-  if (options.action === 'tail-api') {
-    tailApiLogs();
+  if (options.action === 'tail' || options.action === 'tail-api') {
+    tailActiveLog({ apiOnly: options.action === 'tail-api' || options.apiOnly });
     return;
   }
 
@@ -425,10 +479,21 @@ function main() {
     stopListener();
   }
 
-  const started = startListener(options);
+  const started = await startListener(options);
   console.log(`[android-logcat] listening pid=${started.pid} serial=${started.serial} scope=${started.scope}`);
   console.log(`[android-logcat] log=${started.logPath}`);
   console.log(`[android-logcat] err=${started.errPath}`);
+
+  if (options.follow) {
+    tailActiveLog({
+      apiOnly: options.apiOnly,
+      fromStart: true,
+      stopListenerOnExit: true,
+    });
+  }
 }
 
-main();
+main().catch((error) => {
+  console.error(`[android-logcat] ${error instanceof Error ? error.message : String(error)}`);
+  process.exit(1);
+});

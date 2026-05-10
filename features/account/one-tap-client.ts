@@ -21,6 +21,9 @@ type OneTapTokenPayload = {
 const ONE_TAP_TIMEOUT_MS = 8000;
 const ONE_TAP_LOGIN_TIMEOUT_MS = 15000;
 const ONE_TAP_PREHEAT_TIMEOUT_SECONDS = 3;
+const ONE_TAP_AUTH_SHEET_HEIGHT = 344;
+const ONE_TAP_AUTH_SHEET_CORNER_RADIUS = 24;
+const ONE_TAP_AUTH_SHEET_HORIZONTAL_MARGIN = 20;
 const ONE_TAP_DEBUG_ACCESS_TOKEN = process.env.EXPO_PUBLIC_ONE_TAP_DEBUG_ACCESS_TOKEN?.trim();
 const ONE_TAP_ALI_AUTH_CODE = process.env.EXPO_PUBLIC_ALI_AUTH_CODE?.trim();
 const ONE_TAP_ALI_AUTH_CODE_IOS = process.env.EXPO_PUBLIC_ALI_AUTH_CODE_IOS?.trim();
@@ -29,7 +32,7 @@ const ONE_TAP_UI_PRIVACY_URL =
   process.env.EXPO_PUBLIC_ONE_TAP_PRIVACY_URL?.trim() || 'https://example.com/privacy-policy';
 const ONE_TAP_UI_PROTOCOL_URL =
   process.env.EXPO_PUBLIC_ONE_TAP_PROTOCOL_URL?.trim() || 'https://example.com/service-agreement';
-const ONE_TAP_UI_PRIVACY_TITLE = process.env.EXPO_PUBLIC_ONE_TAP_PRIVACY_NAME?.trim() || '隐私政策';
+const ONE_TAP_UI_PRIVACY_TITLE = process.env.EXPO_PUBLIC_ONE_TAP_PRIVACY_NAME?.trim() || '隐私保护政策';
 const ONE_TAP_UI_PROTOCOL_TITLE = process.env.EXPO_PUBLIC_ONE_TAP_PROTOCOL_NAME?.trim() || '用户协议';
 const ONE_TAP_BRAND_COLOR = '#222222';
 const ONE_TAP_TEXT_COLOR = '#222222';
@@ -181,6 +184,91 @@ function asBoolean(value: unknown) {
   return false;
 }
 
+async function ensureOneTapInitialized(module: OneTapNativeModule) {
+  const platformAliAuthCode = getPlatformAliAuthCode();
+
+  if (!oneTapInitAttempted && typeof module.init === 'function' && platformAliAuthCode) {
+    oneTapInitAttempted = true;
+
+    try {
+      await invokeMaybeAsync(module.init(platformAliAuthCode));
+    } catch {
+      // init 失败不立刻中断，后续仍尝试拉起登录拿明确错误码。
+    }
+  }
+}
+
+async function assertOneTapEnvAvailable(module: OneTapNativeModule) {
+  if (typeof module.checkEnvAvailable !== 'function') {
+    return;
+  }
+
+  try {
+    const envResult = await invokeMaybeAsync(module.checkEnvAvailable(2));
+    if (!asBoolean(envResult)) {
+      throw new OneTapLoginError('unsupported', '当前网络环境暂不支持一键登录，请改用短信验证码登录。');
+    }
+  } catch (error) {
+    const maybeCode = inferErrorCode(error);
+
+    if (isUnsupportedCode(maybeCode)) {
+      throw new OneTapLoginError('unsupported', '当前环境不支持一键登录，请改用短信验证码登录。');
+    }
+
+    if (error instanceof OneTapLoginError) {
+      throw error;
+    }
+  }
+}
+
+async function preheatOneTapLoginPage(module: OneTapNativeModule, throwUnsupported: boolean) {
+  if (typeof module.preLogin === 'function') {
+    try {
+      await invokeMaybeAsync(module.preLogin(ONE_TAP_TIMEOUT_MS));
+    } catch (error) {
+      const errorCode = inferErrorCode(error);
+
+      if (throwUnsupported && isUnsupportedCode(errorCode)) {
+        throw new OneTapLoginError('unsupported', '当前网络环境暂不支持本机号码一键登录，请使用短信验证码登录。');
+      }
+    }
+
+    return;
+  }
+
+  if (typeof module.accelerateLoginPage === 'function') {
+    try {
+      await invokeMaybeAsync(module.accelerateLoginPage(ONE_TAP_PREHEAT_TIMEOUT_SECONDS));
+    } catch (error) {
+      const errorCode = inferErrorCode(error);
+
+      if (throwUnsupported && isUnsupportedCode(errorCode)) {
+        throw new OneTapLoginError('unsupported', '当前网络环境暂不支持本机号码一键登录，请使用短信验证码登录。');
+      }
+    }
+  }
+}
+
+export async function warmUpOneTapLoginPage() {
+  if (ONE_TAP_DEBUG_ACCESS_TOKEN || Platform.OS === 'web') {
+    return;
+  }
+
+  const module = getOneTapNativeModule();
+
+  if (!module) {
+    return;
+  }
+
+  try {
+    await ensureOneTapInitialized(module);
+    await assertOneTapEnvAvailable(module);
+    await preheatOneTapLoginPage(module, false);
+  } catch {
+    // 预热只影响拉起速度，失败时仍保留用户点击后的正式取号流程。
+  }
+}
+
 export async function requestOneTapAccessToken() {
   if (ONE_TAP_DEBUG_ACCESS_TOKEN) {
     return {
@@ -201,62 +289,9 @@ export async function requestOneTapAccessToken() {
     );
   }
 
-  const platformAliAuthCode = getPlatformAliAuthCode();
-
-  if (!oneTapInitAttempted && typeof module.init === 'function' && platformAliAuthCode) {
-    oneTapInitAttempted = true;
-
-    try {
-      await invokeMaybeAsync(module.init(platformAliAuthCode));
-    } catch {
-      // init 失败不立刻中断，后续仍尝试拉起登录拿明确错误码。
-    }
-  }
-
-  if (typeof module.checkEnvAvailable === 'function') {
-    try {
-      const envResult = await invokeMaybeAsync(module.checkEnvAvailable(2));
-      if (!asBoolean(envResult)) {
-        throw new OneTapLoginError('unsupported', '当前网络环境暂不支持一键登录，请改用短信验证码登录。');
-      }
-    } catch (error) {
-      const maybeCode = inferErrorCode(error);
-
-      if (isUnsupportedCode(maybeCode)) {
-        throw new OneTapLoginError('unsupported', '当前环境不支持一键登录，请改用短信验证码登录。');
-      }
-
-      if (error instanceof OneTapLoginError) {
-        throw error;
-      }
-    }
-  }
-
-  if (typeof module.preLogin === 'function') {
-    try {
-      await invokeMaybeAsync(module.preLogin(ONE_TAP_TIMEOUT_MS));
-    } catch (error) {
-      const errorCode = inferErrorCode(error);
-
-      if (isUnsupportedCode(errorCode)) {
-        throw new OneTapLoginError('unsupported', '当前网络环境暂不支持本机号码一键登录，请使用短信验证码登录。');
-      }
-
-      // 预取号只用于加速授权页，运营商侧偶发超时不应阻断用户进入 SDK 授权页。
-    }
-  } else if (typeof module.accelerateLoginPage === 'function') {
-    try {
-      await invokeMaybeAsync(module.accelerateLoginPage(ONE_TAP_PREHEAT_TIMEOUT_SECONDS));
-    } catch (error) {
-      const errorCode = inferErrorCode(error);
-
-      if (isUnsupportedCode(errorCode)) {
-        throw new OneTapLoginError('unsupported', '当前网络环境暂不支持本机号码一键登录，请使用短信验证码登录。');
-      }
-
-      // 预热失败不代表一键登录不可用，继续交给 SDK 授权页完成正式取号。
-    }
-  }
+  await ensureOneTapInitialized(module);
+  await assertOneTapEnvAvailable(module);
+  await preheatOneTapLoginPage(module, true);
 
   if (typeof module.login === 'function') {
     let modernResult: unknown;
@@ -265,44 +300,58 @@ export async function requestOneTapAccessToken() {
       modernResult = await invokeMaybeAsync(
         module.login({
           loginTimeoutMs: ONE_TAP_LOGIN_TIMEOUT_MS,
+          authPageHeight: ONE_TAP_AUTH_SHEET_HEIGHT,
+          dialogHeight: ONE_TAP_AUTH_SHEET_HEIGHT,
+          dialogBottom: true,
+          authPageMaskAlpha: 0.2,
+          dialogAlpha: 0.2,
+          tapAuthPageMaskClosePage: true,
+          authPageCornerRadius: ONE_TAP_AUTH_SHEET_CORNER_RADIUS,
           navColor: '#FFFFFF',
           navTitle: '本机号码登录',
           navTitleColor: ONE_TAP_TEXT_COLOR,
           navTitleSize: 18,
+          navIsHidden: true,
+          hideNavBackItem: true,
           logoIsHidden: true,
           statusBarColor: '#FFFFFF',
           lightStatusBar: true,
           backgroundColor: '#FFFFFF',
           numberColor: ONE_TAP_TEXT_COLOR,
-          numberSize: 28,
+          numberSize: 23,
+          numberOffsetY: 50,
           sloganText: '运营商提供本机号码认证服务',
           sloganTextColor: ONE_TAP_MUTED_TEXT_COLOR,
           sloganTextSize: 13,
+          sloganOffsetY: 88,
           mainColor: ONE_TAP_BRAND_COLOR,
           loginBtnText: '本机号码一键登录',
           loginBtnTextColor: '#FFFFFF',
           loginBtnTextSize: 16,
-          loginBtnHeight: 48,
-          loginBtnMarginHorizontal: 28,
-          loginBtnCornerRadius: 24,
+          loginBtnHeight: 50,
+          loginBtnMarginHorizontal: ONE_TAP_AUTH_SHEET_HORIZONTAL_MARGIN,
+          loginBtnCornerRadius: 25,
+          loginBtnOffsetY: 146,
           changeBtnIsHidden: true,
-          privacyName: ONE_TAP_UI_PRIVACY_TITLE,
-          privacyUrl: ONE_TAP_UI_PRIVACY_URL,
-          privacyTwoName: ONE_TAP_UI_PROTOCOL_TITLE,
-          privacyTwoUrl: ONE_TAP_UI_PROTOCOL_URL,
+          privacyName: ONE_TAP_UI_PROTOCOL_TITLE,
+          privacyUrl: ONE_TAP_UI_PROTOCOL_URL,
+          privacyTwoName: ONE_TAP_UI_PRIVACY_TITLE,
+          privacyTwoUrl: ONE_TAP_UI_PRIVACY_URL,
+          privacyOperatorIndex: 2,
           checkBoxIsChecked: true,
           checkBoxIsHidden: true,
           privacyBaseColor: ONE_TAP_MUTED_TEXT_COLOR,
           privacyColor: ONE_TAP_LINK_COLOR,
-          privacyPreText: '已阅读并同意',
           privacyBefore: '我已阅读并同意',
+          privacyConnectTexts: ['、', '以及', '、'],
           privacyEnd: '',
           privacyTextSize: 11,
-          privacyMargin: 24,
+          privacyMargin: ONE_TAP_AUTH_SHEET_HORIZONTAL_MARGIN,
+          privacyOffsetY: 238,
           vendorPrivacyPrefix: '《',
           vendorPrivacySuffix: '》',
           privacyAlignment: 1,
-          privacyAlertIsNeedShow: true,
+          privacyAlertIsNeedShow: false,
           privacyAlertIsNeedAutoLogin: true,
           privacyAlertTitleContent: '服务协议及隐私保护',
           privacyAlertBtnContent: '同意并继续',
