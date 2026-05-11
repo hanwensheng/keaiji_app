@@ -113,13 +113,15 @@ function log(message) {
 
 function run(command, args, options = {}) {
   const printable = [command, ...args].join(' ');
+  const useShell =
+    process.platform === 'win32' && (!path.isAbsolute(command) || /\.(bat|cmd)$/i.test(command));
   log(`$ ${printable}`);
   const result = childProcess.spawnSync(command, args, {
     cwd: options.cwd || process.cwd(),
     env: options.env || process.env,
     encoding: 'utf8',
     stdio: options.capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
-    shell: process.platform === 'win32',
+    shell: useShell,
   });
 
   if (options.capture) {
