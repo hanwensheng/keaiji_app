@@ -4,6 +4,7 @@ import type { ImagePickerAsset } from 'expo-image-picker';
 
 import { getAccessToken, unwrapApiResult } from '@/api';
 import { userCutoutApi } from '@/api/modules';
+import { getCurrentAccountStorageScope } from '@/features/account/repository';
 import { extractRemoteArray, readRemoteNumber, readRemoteString } from '@/utils/remote-data';
 
 import {
@@ -119,7 +120,8 @@ function ensureDraftDirectories(draftId: string) {
  * 这里只做反序列化，不做任何有效性修复。
  */
 async function readStoredDiyDraftIndex() {
-  const raw = await AsyncStorage.getItem(DIY_DRAFT_INDEX_STORAGE_KEY);
+  const storageKey = await getScopedDiyStorageKey(DIY_DRAFT_INDEX_STORAGE_KEY);
+  const raw = await AsyncStorage.getItem(storageKey);
 
   if (!raw) {
     return [] as DiyDraftIndexItem[];
@@ -204,9 +206,13 @@ function clearDraftRenderedImages(draft: DiyDraft) {
   draft.printImg2RemoteUri = undefined;
 }
 
+async function getScopedDiyStorageKey(baseKey: string) {
+  const scope = await getCurrentAccountStorageScope();
+  return `${baseKey}:${scope}`;
+}
+
 /**
- * 读取可用草稿索引，并顺手清掉不符合当前 schema 的旧数据。
- * 新项目不再保留旧结构兼容，因此发现无效草稿时会直接移除。
+ * 读取当前账号可用草稿索引，发现无效草稿时直接移除。
  */
 export async function readDiyDraftIndex() {
   const storedItems = await readStoredDiyDraftIndex();
@@ -225,7 +231,7 @@ export async function readDiyDraftIndex() {
 
     seenDraftIds.add(item.draftId);
 
-    const draft = await loadDiyDraft(item.draftId);
+    const draft = await loadDiyDraftFile(item.draftId);
 
     if (!draft) {
       deleteDraftDirectory(item.draftId);
@@ -256,6 +262,10 @@ export async function readDiyDraftIndex() {
  * 删除指定草稿，并同步清理索引和当前激活态。
  */
 export async function deleteDiyDraft(draftId: string) {
+  if (!(await isDraftIdInCurrentScope(draftId))) {
+    return;
+  }
+
   deleteDraftDirectory(draftId);
 
   const items = await readDiyDraftIndex();
@@ -397,14 +407,16 @@ export async function duplicateDiyDraft(draftId: string) {
  * 写回草稿索引。
  */
 async function writeDiyDraftIndex(items: DiyDraftIndexItem[]) {
-  await AsyncStorage.setItem(DIY_DRAFT_INDEX_STORAGE_KEY, JSON.stringify(items));
+  const storageKey = await getScopedDiyStorageKey(DIY_DRAFT_INDEX_STORAGE_KEY);
+  await AsyncStorage.setItem(storageKey, JSON.stringify(items));
 }
 
 /**
  * 读取当前激活中的 DIY 草稿 ID。
  */
 export async function getActiveDiyDraftId() {
-  const draftId = await AsyncStorage.getItem(DIY_ACTIVE_DRAFT_STORAGE_KEY);
+  const storageKey = await getScopedDiyStorageKey(DIY_ACTIVE_DRAFT_STORAGE_KEY);
+  const draftId = await AsyncStorage.getItem(storageKey);
   return draftId?.trim() ? draftId.trim() : null;
 }
 
@@ -412,7 +424,8 @@ export async function getActiveDiyDraftId() {
  * 设置当前激活中的 DIY 草稿 ID。
  */
 export async function setActiveDiyDraftId(draftId: string) {
-  await AsyncStorage.setItem(DIY_ACTIVE_DRAFT_STORAGE_KEY, draftId);
+  const storageKey = await getScopedDiyStorageKey(DIY_ACTIVE_DRAFT_STORAGE_KEY);
+  await AsyncStorage.setItem(storageKey, draftId);
   return draftId;
 }
 
@@ -420,7 +433,8 @@ export async function setActiveDiyDraftId(draftId: string) {
  * 清空当前激活中的 DIY 草稿 ID。
  */
 export async function clearActiveDiyDraftId() {
-  await AsyncStorage.removeItem(DIY_ACTIVE_DRAFT_STORAGE_KEY);
+  const storageKey = await getScopedDiyStorageKey(DIY_ACTIVE_DRAFT_STORAGE_KEY);
+  await AsyncStorage.removeItem(storageKey);
 }
 
 /**
@@ -475,7 +489,7 @@ export async function saveDiyDraft(draft: DiyDraft) {
 /**
  * 读取本地草稿。
  */
-export async function loadDiyDraft(draftId: string) {
+async function loadDiyDraftFile(draftId: string) {
   const file = getDraftFile(draftId);
 
   if (!file.exists) {
@@ -507,6 +521,22 @@ export async function loadDiyDraft(draftId: string) {
 }
 
 /**
+ * 读取当前账号命名空间下的本地草稿。
+ */
+export async function loadDiyDraft(draftId: string) {
+  if (!(await isDraftIdInCurrentScope(draftId))) {
+    return null;
+  }
+
+  return loadDiyDraftFile(draftId);
+}
+
+async function isDraftIdInCurrentScope(draftId: string) {
+  const scopedDraftItems = await readStoredDiyDraftIndex();
+  return scopedDraftItems.some((item) => item.draftId === draftId);
+}
+
+/**
  * 创建新的 DIY 草稿并立即保存。
  */
 export async function createDiyDraft(params: {
@@ -516,7 +546,13 @@ export async function createDiyDraft(params: {
   caseBaseImageUri?: string;
   craftMode?: DiyCraftMode;
 }) {
-  const draft = createEmptyDraft(params);
+  if (params.draftId && !(await isDraftIdInCurrentScope(params.draftId))) {
+    throw new Error('draftId does not belong to current account scope');
+  }
+
+  const draft = createEmptyDraft({
+    ...params,
+  });
   return saveDiyDraft(draft);
 }
 
@@ -538,13 +574,16 @@ export async function loadOrCreateDiyDraft(params: {
     }
   }
 
-  return createDiyDraft(params);
+  return createDiyDraft({
+    ...params,
+    draftId: undefined,
+  });
 }
 
 /**
  * 解析当前会话应当使用的 DIY 草稿。
  * 优先顺序为：显式 draftId -> 当前 activeDraftId -> 按机型新建草稿。
- * 若提供了机型信息，会优先确保当前草稿与该机型一致，避免误用旧草稿。
+ * 若提供了机型信息，会优先确保当前草稿与该机型一致，避免误用其他草稿。
  */
 export async function resolveDiyDraftSession(params: {
   draftId?: string;

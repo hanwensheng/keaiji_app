@@ -95,6 +95,10 @@ function debugSms(label: string, payload?: unknown) {
   debugLog('sms', label, payload);
 }
 
+function sanitizeAccountStorageToken(value: string) {
+  return value.trim().replace(/[^0-9A-Za-z_-]/g, '_').slice(0, 80);
+}
+
 const readString = readRemoteString;
 const readId = readRemoteId;
 
@@ -285,9 +289,6 @@ export function normalizeInviteCode(code: string) {
   return code.replace(/\s+/g, '').replace(/[^0-9A-Za-z]/g, '').slice(0, 12);
 }
 
-/**
- * 合并单条地址，兼容历史数据。
- */
 function mergeAccountAddress(input?: Partial<AccountAddress> | null): AccountAddress {
   return {
     id: input?.id ?? createAccountId('address'),
@@ -582,7 +583,7 @@ export async function requestSmsLoginCode(phone: string) {
   return normalized;
 }
 
-async function syncProfileAfterLogin(loginData?: LoginVO) {
+async function syncProfileAfterLogin(loginData?: LoginVO, seedProfile?: Partial<AccountProfile>) {
   const accessToken = loginData?.token?.trim() ?? '';
 
   if (!accessToken) {
@@ -594,11 +595,12 @@ async function syncProfileAfterLogin(loginData?: LoginVO) {
     refreshToken: loginData?.refreshToken ?? null,
   });
 
-  const localProfile = await readStoredAccountProfile();
   let nextProfile = mergeAccountProfile({
-    ...localProfile,
-    ...mapRemoteProfile((loginData ?? {}) as RemoteUserPayload, localProfile),
+    ...DEFAULT_PROFILE,
+    ...seedProfile,
+    ...mapRemoteProfile((loginData ?? {}) as RemoteUserPayload),
   });
+  await saveAccountProfile(nextProfile);
 
   try {
     const userInfoResult = await authApi.getUserInfo({
@@ -666,7 +668,9 @@ export async function loginWithSmsCode(phone: string, smsCode: string) {
     fallbackMessage: '登录失败。',
   });
 
-  return syncProfileAfterLogin(loginData);
+  return syncProfileAfterLogin(loginData, {
+    phone: normalizedPhone,
+  });
 }
 
 /**
@@ -724,7 +728,9 @@ export async function loginWithOneTap() {
     fallbackMessage: '一键登录失败。',
   });
 
-  return syncProfileAfterLogin(loginData);
+  return syncProfileAfterLogin(loginData, {
+    phone: normalizePhoneNumber(tokenPayload.maskedPhone ?? ''),
+  });
 }
 
 /**
@@ -763,7 +769,9 @@ export async function bindWechatPhoneAndLogin(openId: string, phone: string, sms
     fallbackMessage: '绑定手机号失败。',
   });
 
-  return syncProfileAfterLogin(loginData);
+  return syncProfileAfterLogin(loginData, {
+    phone: normalizedPhone,
+  });
 }
 
 /**
@@ -1072,6 +1080,27 @@ export async function addAccountAddress(input: AccountAddressInput) {
 
     throw error;
   }
+}
+
+/**
+ * 返回当前账号专属的本地存储命名空间。
+ * DIY 草稿等用户数据必须使用该 scope，避免多个账号共用同一份本地数据。
+ */
+export async function getCurrentAccountStorageScope() {
+  const accessToken = getAccessToken();
+
+  if (!accessToken) {
+    return 'guest';
+  }
+
+  const profile = await readStoredAccountProfile();
+  const stableAccountId = profile.userId || profile.phone;
+
+  if (stableAccountId) {
+    return `user-${sanitizeAccountStorageToken(stableAccountId)}`;
+  }
+
+  throw new Error('当前账号缺少 userId 或手机号，无法访问账号本地数据。');
 }
 
 /**

@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import { debugLog, getAccessToken, unwrapApiResult } from '@/api';
 import { orderApi, orderReviewApi, userRefundApplyApi } from '@/api/modules';
 import type { OrdOrderBean, OrdOrderBeanAO } from '@/api/modules/openapi-types';
-import { loadAccountProfile, normalizePhoneNumber } from '@/features/account';
+import { getCurrentAccountStorageScope, loadAccountProfile, normalizePhoneNumber } from '@/features/account/repository';
 import { loadDiyDraft, saveDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyCraftMode, DiyDraft } from '@/features/diy-editor/types';
 import { uploadImageToRemote } from '@/features/app-cache/upload-repository';
@@ -37,6 +37,11 @@ const ORDER_PAY_STATUS_POLL_INTERVAL_MS = 1500;
 
 function debugOrder(label: string, payload?: unknown) {
   debugLog('order', label, payload);
+}
+
+async function getScopedOrderStorageKey() {
+  const scope = await getCurrentAccountStorageScope();
+  return `${ORDER_RECORDS_STORAGE_KEY}:${scope}`;
 }
 
 function toSafeNumber(value: unknown, fallback = 0) {
@@ -385,7 +390,8 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
 }
 
 async function readStoredOrderRecords() {
-  const raw = await AsyncStorage.getItem(ORDER_RECORDS_STORAGE_KEY);
+  const storageKey = await getScopedOrderStorageKey();
+  const raw = await AsyncStorage.getItem(storageKey);
 
   if (!raw) {
     return [] as OrderRecord[];
@@ -405,7 +411,8 @@ async function readStoredOrderRecords() {
 }
 
 export async function saveOrderRecords(orders: OrderRecord[]) {
-  await AsyncStorage.setItem(ORDER_RECORDS_STORAGE_KEY, JSON.stringify(orders));
+  const storageKey = await getScopedOrderStorageKey();
+  await AsyncStorage.setItem(storageKey, JSON.stringify(orders));
   return orders;
 }
 
