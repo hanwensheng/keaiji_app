@@ -106,6 +106,7 @@ ${viewerBundleSource}
     const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     const textureLoader = new THREE.TextureLoader();
+    let currentModel = null;
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setClearColor(0x101010, 1);
@@ -138,6 +139,9 @@ ${viewerBundleSource}
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height, false);
+      if (currentModel) {
+        frameObject(currentModel);
+      }
     }
 
     window.addEventListener('resize', resize);
@@ -224,6 +228,7 @@ ${viewerBundleSource}
         config.modelUrl,
         (gltf) => {
           const model = gltf.scene;
+          currentModel = model;
           const meshNames = [];
           let appliedBase = false;
           let appliedBackground = false;

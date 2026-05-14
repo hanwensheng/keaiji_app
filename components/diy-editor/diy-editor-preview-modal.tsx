@@ -1,4 +1,5 @@
-import { Modal, Pressable, Text, View } from 'react-native';
+import { InteractionManager, Modal, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PhoneCaseDesignPreview } from '@/components/phone-case';
@@ -43,6 +44,31 @@ export function DiyEditorPreviewModal({
 }: DiyEditorPreviewModalProps) {
   const { scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const [contentReady, setContentReady] = useState(false);
+  const stageAspectRatio = 295 / 590;
+  const availableWidth = Math.max(windowWidth - scaleSize(20), scaleSize(220));
+  const availableHeight = Math.max(
+    windowHeight - insets.top - Math.max(insets.bottom, scaleSize(8)) - scaleSize(88),
+    scaleSize(320)
+  );
+  const stageWidth = Math.min(availableWidth, availableHeight * stageAspectRatio);
+  const stageHeight = Math.min(availableHeight, stageWidth / stageAspectRatio);
+
+  useEffect(() => {
+    if (!visible) {
+      setContentReady(false);
+      return;
+    }
+
+    const task = InteractionManager.runAfterInteractions(() => {
+      setContentReady(true);
+    });
+
+    return () => {
+      task.cancel();
+    };
+  }, [visible]);
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen">
@@ -108,34 +134,46 @@ export function DiyEditorPreviewModal({
             paddingHorizontal: scaleSize(10),
             paddingTop: scaleSize(10),
             paddingBottom: Math.max(insets.bottom, scaleSize(8)),
+            alignItems: 'center',
+            justifyContent: 'center',
           }}>
           <View
             style={{
-              flex: 1,
+              width: stageWidth,
+              height: stageHeight,
+              maxWidth: '100%',
+              maxHeight: '100%',
               borderRadius: scaleSize(18),
               backgroundColor: '#101010',
               alignItems: 'center',
               justifyContent: 'center',
               overflow: 'hidden',
             }}>
-            <PhoneCaseDesignPreview
-              modelUrl={modelUrl}
-              baseTextureUri={baseTextureUri}
-              backgroundTextureUri={backgroundTextureUri}
-              foregroundTextureUri={foregroundTextureUri}
-              maskTextureUri={maskTextureUri}
-              fallbackImageUri={imageUri}
-              allowZRotation={allowZRotation}
-              style={{
-                width: '100%',
-                height: '100%',
-                backgroundColor: '#101010',
-              }}
-              imageStyle={{
-                width: '94%',
-                height: '94%',
-              }}
-            />
+            {contentReady ? (
+              <PhoneCaseDesignPreview
+                modelUrl={modelUrl}
+                baseTextureUri={baseTextureUri}
+                backgroundTextureUri={backgroundTextureUri}
+                foregroundTextureUri={foregroundTextureUri}
+                maskTextureUri={maskTextureUri}
+                fallbackImageUri={imageUri}
+                allowZRotation={allowZRotation}
+                deferModelMount
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  backgroundColor: '#101010',
+                }}
+                imageStyle={{
+                  width: '96%',
+                  height: '96%',
+                }}
+              />
+            ) : (
+              <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: scaleSize(13) }}>
+                预览准备中...
+              </Text>
+            )}
           </View>
         </View>
       </View>
