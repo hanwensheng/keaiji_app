@@ -1,17 +1,16 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { PhoneCaseDesignPreview } from '@/components/phone-case';
 import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
 import { showGlobalToast } from '@/components/ui/toast-service';
 import { AppleLogo } from '@/components/select/selection-page-shell';
 import { duplicateDiyDraft, loadDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyDraft } from '@/features/diy-editor/types';
 import { useDesignScale } from '@/hooks/use-design-scale';
-
-const DETAIL_PLACEHOLDER_IMAGE = require('@/assets/images/default-phone.png');
 
 /**
  * 返回按钮图标。
@@ -231,16 +230,16 @@ export function MyDesignDetailScreen() {
     }
   }, [draftId, duplicateSubmitting, showToast]);
 
-  const previewSource = useMemo(() => {
+  const previewUri = useMemo(() => {
     if (draft?.renderedPreviewUri) {
-      return { uri: draft.renderedPreviewUri };
+      return draft.renderedPreviewUri;
     }
 
     if (draft?.summary.coverPreviewUri) {
-      return { uri: draft.summary.coverPreviewUri };
+      return draft.summary.coverPreviewUri;
     }
 
-    return DETAIL_PLACEHOLDER_IMAGE;
+    return undefined;
   }, [draft?.renderedPreviewUri, draft?.summary.coverPreviewUri]);
 
   const metaText = useMemo(() => {
@@ -303,15 +302,21 @@ export function MyDesignDetailScreen() {
         contentContainerStyle={{
           paddingBottom: scaleSize(32),
         }}>
-        <Image
-          source={previewSource}
-          resizeMode="contain"
+        <PhoneCaseDesignPreview
+          modelUrl={draft.product.caseModelGlbUri}
+          baseTextureUri={draft.product.caseBackImageUri ?? draft.product.caseBaseImageUri}
+          backgroundTextureUri={draft.product.craftMode === 'dual' ? draft.summary.printImg1Uri : undefined}
+          foregroundTextureUri={draft.product.craftMode === 'dual' ? draft.summary.printImg2Uri : draft.summary.printImg1Uri}
+          fallbackImageUri={previewUri}
+          allowZRotation
           style={{
             width: scaleSize(295),
             height: scaleSize(590),
             alignSelf: 'center',
             marginTop: scaleSize(10),
+            backgroundColor: '#FFFFFF',
           }}
+          imageStyle={{ width: '100%', height: '100%' }}
         />
 
         <View

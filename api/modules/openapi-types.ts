@@ -246,7 +246,10 @@ export type BizModelBeanVO = {
   brandName?: string;
   isRing?: number;
   isShow?: number;
+  modelDrawImg?: string;
+  modelEditImg?: string;
   modelImg?: string;
+  modelLink3d?: string;
   modelName?: string;
   pkId?: ApiId;
   sortNum?: number;

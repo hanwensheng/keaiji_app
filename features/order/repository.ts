@@ -315,6 +315,10 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
   const completedAt = readIsoTime(raw, ['completedAt', 'completeTime', 'finishTime']);
   const logisticsSigned = readBoolean(raw, ['logisticsSigned', 'isSigned', 'signStatus']) ?? status === 'completed';
   const isReview = readBoolean(raw, ['isReview']) ?? false;
+  const backgroundTextureUri = readString(raw, ['backgroundTexture', 'backgroundTextureUri', 'backgroundImg']);
+  const foregroundTextureUri = readString(raw, ['foregroundTexture', 'foregroundTextureUri', 'foregroundImg']);
+  const printImg1Uri = readString(raw, ['printImg1']) || undefined;
+  const printImg2Uri = readString(raw, ['printImg2']) || undefined;
 
   const review =
     isReview
@@ -338,6 +342,11 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
     quantity,
     product: {
       previewUri: readString(raw, ['showImg', 'printImg', 'printImg1', 'printImg2']),
+      caseBackImageUri: readString(raw, ['caseBackImage', 'caseBackImageUri', 'caseBackImg', 'phoneBackImage', 'phoneBackImg', 'baseImg', 'baseImage']),
+      caseMaskImageUri: readString(raw, ['caseMaskImage', 'caseMaskImageUri', 'caseMaskImg', 'phoneMaskImage', 'phoneMaskImg', 'maskImg', 'maskImage']),
+      caseModelGlbUri: readString(raw, ['caseModelGlb', 'caseModelGlbUri', 'caseGlb', 'caseGlbUri', 'modelGlb', 'modelGlbUri', 'modelLink3d', 'phoneCaseLink3d', 'caseLink3d', 'link3d']),
+      backgroundTextureUri: backgroundTextureUri || (printImg2Uri ? printImg1Uri : undefined),
+      foregroundTextureUri: foregroundTextureUri || printImg2Uri || printImg1Uri,
       modelName: readString(raw, ['modelName']) || '未命名机型',
       effectLabel: readString(raw, ['printEffectName']),
       materialLabel: readString(raw, ['phoneCaseName']),

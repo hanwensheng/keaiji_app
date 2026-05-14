@@ -206,6 +206,62 @@ function clearDraftRenderedImages(draft: DiyDraft) {
   draft.printImg2RemoteUri = undefined;
 }
 
+type DiyDraftModelAssetPatch = Pick<
+  DiyDraftProduct,
+  'caseBaseImageUri' | 'caseBackImageUri' | 'caseLineImageUri' | 'caseMaskImageUri' | 'caseModelGlbUri'
+>;
+
+function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftModelAssetPatch>) {
+  let changed = false;
+  let shouldInvalidateRenderedImages = false;
+  const updateAsset = <Key extends keyof DiyDraftModelAssetPatch>(
+    key: Key,
+    affectsRenderedImages: boolean
+  ) => {
+    const nextValue = patch[key];
+
+    if (nextValue === undefined || nextValue === draft.product[key]) {
+      return;
+    }
+
+    draft.product[key] = nextValue;
+    changed = true;
+
+    if (affectsRenderedImages) {
+      shouldInvalidateRenderedImages = true;
+    }
+  };
+
+  updateAsset('caseBaseImageUri', true);
+  updateAsset('caseBackImageUri', true);
+  updateAsset('caseLineImageUri', false);
+  updateAsset('caseMaskImageUri', true);
+  updateAsset('caseModelGlbUri', true);
+
+  if (!changed) {
+    return false;
+  }
+
+  if (shouldInvalidateRenderedImages) {
+    clearDraftRenderedImages(draft);
+    draft.status = 'editing';
+  }
+
+  draft.updatedAt = createNowIsoString();
+  return true;
+}
+
+async function refreshDraftModelAssets(
+  draft: DiyDraft,
+  patch: Partial<DiyDraftModelAssetPatch>
+) {
+  if (!applyLatestDraftModelAssets(draft, patch)) {
+    return draft;
+  }
+
+  return saveDiyDraft(draft);
+}
+
 async function getScopedDiyStorageKey(baseKey: string) {
   const scope = await getCurrentAccountStorageScope();
   return `${baseKey}:${scope}`;
@@ -544,6 +600,10 @@ export async function createDiyDraft(params: {
   modelName: string;
   brandName?: string;
   caseBaseImageUri?: string;
+  caseBackImageUri?: string;
+  caseLineImageUri?: string;
+  caseMaskImageUri?: string;
+  caseModelGlbUri?: string;
   craftMode?: DiyCraftMode;
 }) {
   if (params.draftId && !(await isDraftIdInCurrentScope(params.draftId))) {
@@ -564,13 +624,17 @@ export async function loadOrCreateDiyDraft(params: {
   modelName: string;
   brandName?: string;
   caseBaseImageUri?: string;
+  caseBackImageUri?: string;
+  caseLineImageUri?: string;
+  caseMaskImageUri?: string;
+  caseModelGlbUri?: string;
   craftMode?: DiyCraftMode;
 }) {
   if (params.draftId) {
     const existingDraft = await loadDiyDraft(params.draftId);
 
     if (existingDraft) {
-      return existingDraft;
+      return refreshDraftModelAssets(existingDraft, params);
     }
   }
 
@@ -590,6 +654,10 @@ export async function resolveDiyDraftSession(params: {
   modelName?: string;
   brandName?: string;
   caseBaseImageUri?: string;
+  caseBackImageUri?: string;
+  caseLineImageUri?: string;
+  caseMaskImageUri?: string;
+  caseModelGlbUri?: string;
   createIfMissing?: boolean;
   craftMode?: DiyCraftMode;
 }) {
@@ -600,8 +668,9 @@ export async function resolveDiyDraftSession(params: {
     const explicitDraft = await loadDiyDraft(params.draftId);
 
     if (explicitDraft) {
+      const nextDraft = await refreshDraftModelAssets(explicitDraft, params);
       await setActiveDiyDraftId(explicitDraft.draftId);
-      return explicitDraft;
+      return nextDraft;
     }
   }
 
@@ -617,8 +686,9 @@ export async function resolveDiyDraftSession(params: {
         !normalizedBrandName || activeDraft.product.brandName === normalizedBrandName;
 
       if (modelMatches && brandMatches) {
+        const nextDraft = await refreshDraftModelAssets(activeDraft, params);
         await setActiveDiyDraftId(activeDraft.draftId);
-        return activeDraft;
+        return nextDraft;
       }
     } else {
       await clearActiveDiyDraftId();
@@ -640,8 +710,9 @@ export async function resolveDiyDraftSession(params: {
       const matchedDraft = await loadDiyDraft(matchedDraftId);
 
       if (matchedDraft) {
+        const nextDraft = await refreshDraftModelAssets(matchedDraft, params);
         await setActiveDiyDraftId(matchedDraft.draftId);
-        return matchedDraft;
+        return nextDraft;
       }
     }
 
@@ -650,6 +721,10 @@ export async function resolveDiyDraftSession(params: {
         modelName: normalizedModelName,
         brandName: normalizedBrandName,
         caseBaseImageUri: params.caseBaseImageUri,
+        caseBackImageUri: params.caseBackImageUri,
+        caseLineImageUri: params.caseLineImageUri,
+        caseMaskImageUri: params.caseMaskImageUri,
+        caseModelGlbUri: params.caseModelGlbUri,
         craftMode: params.craftMode,
       });
       await setActiveDiyDraftId(createdDraft.draftId);
@@ -691,6 +766,10 @@ export async function updateDraftProductSelection(
     ...patch,
   };
   const shouldInvalidateRenderedPreview =
+    (patch.caseBaseImageUri !== undefined && patch.caseBaseImageUri !== draft.product.caseBaseImageUri) ||
+    (patch.caseBackImageUri !== undefined && patch.caseBackImageUri !== draft.product.caseBackImageUri) ||
+    (patch.caseMaskImageUri !== undefined && patch.caseMaskImageUri !== draft.product.caseMaskImageUri) ||
+    (patch.caseModelGlbUri !== undefined && patch.caseModelGlbUri !== draft.product.caseModelGlbUri) ||
     (patch.effectKey !== undefined && patch.effectKey !== draft.product.effectKey) ||
     (patch.materialKey !== undefined && patch.materialKey !== draft.product.materialKey) ||
     (patch.craftMode !== undefined && patch.craftMode !== draft.product.craftMode) ||
@@ -791,6 +870,10 @@ export async function replaceDraftDevice(
   params: {
     brandId?: string;
     caseBaseImageUri?: string;
+    caseBackImageUri?: string;
+    caseLineImageUri?: string;
+    caseMaskImageUri?: string;
+    caseModelGlbUri?: string;
     modelId?: string;
     modelName: string;
     brandName?: string;
@@ -807,6 +890,10 @@ export async function replaceDraftDevice(
   draft.product.modelId = params.modelId;
   draft.product.modelName = params.modelName;
   draft.product.caseBaseImageUri = params.caseBaseImageUri;
+  draft.product.caseBackImageUri = params.caseBackImageUri;
+  draft.product.caseLineImageUri = params.caseLineImageUri;
+  draft.product.caseMaskImageUri = params.caseMaskImageUri;
+  draft.product.caseModelGlbUri = params.caseModelGlbUri;
   draft.product.effectKey = undefined;
   draft.product.effectId = undefined;
   draft.product.effectLabel = undefined;

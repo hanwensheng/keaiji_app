@@ -10,9 +10,6 @@
       "name": "登录处理"
     },
     {
-      "name": "basic-error-controller"
-    },
-    {
       "name": "app版本管理"
     },
     {
@@ -767,373 +764,6 @@
           },
           "404": {
             "description": "Not Found",
-            "headers": {}
-          }
-        },
-        "security": []
-      }
-    },
-    "/error": {
-      "get": {
-        "summary": "error",
-        "deprecated": false,
-        "description": "",
-        "operationId": "errorUsingGET",
-        "tags": [
-          "basic-error-controller"
-        ],
-        "parameters": [
-          {
-            "name": "Authorization",
-            "in": "header",
-            "description": "token",
-            "required": false,
-            "example": "",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  },
-                  "properties": {}
-                }
-              }
-            },
-            "headers": {}
-          },
-          "401": {
-            "description": "Unauthorized",
-            "headers": {}
-          },
-          "403": {
-            "description": "Forbidden",
-            "headers": {}
-          },
-          "404": {
-            "description": "Not Found",
-            "headers": {}
-          }
-        },
-        "security": []
-      },
-      "head": {
-        "summary": "error",
-        "deprecated": false,
-        "description": "",
-        "operationId": "errorUsingHEAD",
-        "tags": [
-          "basic-error-controller"
-        ],
-        "parameters": [
-          {
-            "name": "Authorization",
-            "in": "header",
-            "description": "token",
-            "required": false,
-            "example": "",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  },
-                  "properties": {}
-                }
-              }
-            },
-            "headers": {}
-          },
-          "204": {
-            "description": "No Content",
-            "headers": {}
-          },
-          "401": {
-            "description": "Unauthorized",
-            "headers": {}
-          },
-          "403": {
-            "description": "Forbidden",
-            "headers": {}
-          }
-        },
-        "security": []
-      },
-      "post": {
-        "summary": "error",
-        "deprecated": false,
-        "description": "",
-        "operationId": "errorUsingPOST",
-        "tags": [
-          "basic-error-controller"
-        ],
-        "parameters": [
-          {
-            "name": "Authorization",
-            "in": "header",
-            "description": "token",
-            "required": false,
-            "example": "",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  },
-                  "properties": {}
-                }
-              }
-            },
-            "headers": {}
-          },
-          "201": {
-            "description": "Created",
-            "headers": {}
-          },
-          "401": {
-            "description": "Unauthorized",
-            "headers": {}
-          },
-          "403": {
-            "description": "Forbidden",
-            "headers": {}
-          },
-          "404": {
-            "description": "Not Found",
-            "headers": {}
-          }
-        },
-        "security": []
-      },
-      "put": {
-        "summary": "error",
-        "deprecated": false,
-        "description": "",
-        "operationId": "errorUsingPUT",
-        "tags": [
-          "basic-error-controller"
-        ],
-        "parameters": [
-          {
-            "name": "Authorization",
-            "in": "header",
-            "description": "token",
-            "required": false,
-            "example": "",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  },
-                  "properties": {}
-                }
-              }
-            },
-            "headers": {}
-          },
-          "201": {
-            "description": "Created",
-            "headers": {}
-          },
-          "401": {
-            "description": "Unauthorized",
-            "headers": {}
-          },
-          "403": {
-            "description": "Forbidden",
-            "headers": {}
-          },
-          "404": {
-            "description": "Not Found",
-            "headers": {}
-          }
-        },
-        "security": []
-      },
-      "delete": {
-        "summary": "error",
-        "deprecated": false,
-        "description": "",
-        "operationId": "errorUsingDELETE",
-        "tags": [
-          "basic-error-controller"
-        ],
-        "parameters": [
-          {
-            "name": "Authorization",
-            "in": "header",
-            "description": "token",
-            "required": false,
-            "example": "",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  },
-                  "properties": {}
-                }
-              }
-            },
-            "headers": {}
-          },
-          "204": {
-            "description": "No Content",
-            "headers": {}
-          },
-          "401": {
-            "description": "Unauthorized",
-            "headers": {}
-          },
-          "403": {
-            "description": "Forbidden",
-            "headers": {}
-          }
-        },
-        "security": []
-      },
-      "options": {
-        "summary": "error",
-        "deprecated": false,
-        "description": "",
-        "operationId": "errorUsingOPTIONS",
-        "tags": [
-          "basic-error-controller"
-        ],
-        "parameters": [
-          {
-            "name": "Authorization",
-            "in": "header",
-            "description": "token",
-            "required": false,
-            "example": "",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  },
-                  "properties": {}
-                }
-              }
-            },
-            "headers": {}
-          },
-          "204": {
-            "description": "No Content",
-            "headers": {}
-          },
-          "401": {
-            "description": "Unauthorized",
-            "headers": {}
-          },
-          "403": {
-            "description": "Forbidden",
-            "headers": {}
-          }
-        },
-        "security": []
-      },
-      "patch": {
-        "summary": "error",
-        "deprecated": false,
-        "description": "",
-        "operationId": "errorUsingPATCH",
-        "tags": [
-          "basic-error-controller"
-        ],
-        "parameters": [
-          {
-            "name": "Authorization",
-            "in": "header",
-            "description": "token",
-            "required": false,
-            "example": "",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  },
-                  "properties": {}
-                }
-              }
-            },
-            "headers": {}
-          },
-          "204": {
-            "description": "No Content",
-            "headers": {}
-          },
-          "401": {
-            "description": "Unauthorized",
-            "headers": {}
-          },
-          "403": {
-            "description": "Forbidden",
             "headers": {}
           }
         },
@@ -5017,6 +4647,172 @@
   },
   "components": {
     "schemas": {
+      "AddressCitiesBeanAO": {
+        "type": "object",
+        "properties": {
+          "pageNum": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "provinceCode": {
+            "type": "string",
+            "description": "所属省份编码",
+            "example": "所属省份编码"
+          }
+        },
+        "title": "AddressCitiesBeanAO"
+      },
+      "AddressCitiesBeanVO": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string",
+            "description": "城市名称",
+            "example": "城市名称"
+          },
+          "cityCode": {
+            "type": "string",
+            "description": "城市编码",
+            "example": "城市编码"
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
+          },
+          "provinceCode": {
+            "type": "string",
+            "description": "所属省份编码",
+            "example": "所属省份编码"
+          }
+        },
+        "title": "AddressCitiesBeanVO"
+      },
+      "AddressDistrictBeanAO": {
+        "type": "object",
+        "properties": {
+          "cityCode": {
+            "type": "string",
+            "description": "所属城市编码",
+            "example": "所属城市编码"
+          },
+          "pageNum": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "title": "AddressDistrictBeanAO"
+      },
+      "AddressDistrictBeanVO": {
+        "type": "object",
+        "properties": {
+          "area": {
+            "type": "string",
+            "description": "区县名称",
+            "example": "区县名称"
+          },
+          "areaCode": {
+            "type": "string",
+            "description": "区县编码",
+            "example": "区县编码"
+          },
+          "cityCode": {
+            "type": "string",
+            "description": "所属城市编码",
+            "example": "所属城市编码"
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
+          }
+        },
+        "title": "AddressDistrictBeanVO"
+      },
+      "AddressParseBeanAO": {
+        "type": "object",
+        "properties": {
+          "addressText": {
+            "type": "string",
+            "description": "地址字符串",
+            "example": "地址字符串"
+          }
+        },
+        "title": "AddressParseBeanAO"
+      },
+      "AddressProvincesBeanAO": {
+        "type": "object",
+        "properties": {
+          "pageNum": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "title": "AddressProvincesBeanAO"
+      },
+      "AddressProvincesBeanVO": {
+        "type": "object",
+        "properties": {
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
+          },
+          "province": {
+            "type": "string",
+            "description": "省份名称",
+            "example": "省份名称"
+          },
+          "provinceCode": {
+            "type": "string",
+            "description": "省份编码",
+            "example": "省份编码"
+          }
+        },
+        "title": "AddressProvincesBeanVO"
+      },
       "AppUserAddressBean": {
         "type": "object",
         "properties": {
@@ -5084,25 +4880,6 @@
         },
         "title": "AppUserAddressBean"
       },
-      "AddressCitiesBeanAO": {
-        "type": "object",
-        "properties": {
-          "pageNum": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "pageSize": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "provinceCode": {
-            "type": "string",
-            "description": "所属省份编码",
-            "example": "所属省份编码"
-          }
-        },
-        "title": "AddressCitiesBeanAO"
-      },
       "AppUserAddressBeanAO": {
         "type": "object",
         "properties": {
@@ -5122,42 +4899,6 @@
           }
         },
         "title": "AppUserAddressBeanAO"
-      },
-      "AddressCitiesBeanVO": {
-        "type": "object",
-        "properties": {
-          "city": {
-            "type": "string",
-            "description": "城市名称",
-            "example": "城市名称"
-          },
-          "cityCode": {
-            "type": "string",
-            "description": "城市编码",
-            "example": "城市编码"
-          },
-          "gmtCreate": {
-            "type": "string",
-            "format": "date-time",
-            "description": "创建时间"
-          },
-          "gmtModified": {
-            "type": "string",
-            "format": "date-time",
-            "description": "修改时间"
-          },
-          "pkId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "主键"
-          },
-          "provinceCode": {
-            "type": "string",
-            "description": "所属省份编码",
-            "example": "所属省份编码"
-          }
-        },
-        "title": "AddressCitiesBeanVO"
       },
       "AppUserAddressBeanVO": {
         "type": "object",
@@ -5225,67 +4966,6 @@
           }
         },
         "title": "AppUserAddressBeanVO"
-      },
-      "AddressDistrictBeanAO": {
-        "type": "object",
-        "properties": {
-          "cityCode": {
-            "type": "string",
-            "description": "所属城市编码",
-            "example": "所属城市编码"
-          },
-          "pageNum": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "pageSize": {
-            "type": "integer",
-            "format": "int32"
-          }
-        },
-        "title": "AddressDistrictBeanAO"
-      },
-      "AppUserCutoutImgBean": {
-        "type": "object",
-        "properties": {
-          "cutoutImg": {
-            "type": "string",
-            "description": "已抠图图片",
-            "example": "已抠图图片"
-          },
-          "gmtCreate": {
-            "type": "string",
-            "format": "date-time",
-            "description": "创建时间"
-          },
-          "gmtModified": {
-            "type": "string",
-            "format": "date-time",
-            "description": "修改时间"
-          },
-          "pkId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "主键"
-          },
-          "userId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "用户id(保存时无需传递)",
-            "example": 112839127473
-          },
-          "userImg": {
-            "type": "string",
-            "description": "用户头像(保存时无需传递)",
-            "example": "http://touxiang.com"
-          },
-          "userName": {
-            "type": "string",
-            "description": "用户昵称(保存时无需传递)",
-            "example": "哈喽world"
-          }
-        },
-        "title": "AppUserCutoutImgBean"
       },
       "AppUserBean": {
         "type": "object",
@@ -5372,23 +5052,13 @@
         },
         "title": "AppUserBean"
       },
-      "AddressDistrictBeanVO": {
+      "AppUserCutoutImgBean": {
         "type": "object",
         "properties": {
-          "area": {
+          "cutoutImg": {
             "type": "string",
-            "description": "区县名称",
-            "example": "区县名称"
-          },
-          "areaCode": {
-            "type": "string",
-            "description": "区县编码",
-            "example": "区县编码"
-          },
-          "cityCode": {
-            "type": "string",
-            "description": "所属城市编码",
-            "example": "所属城市编码"
+            "description": "已抠图图片",
+            "example": "已抠图图片"
           },
           "gmtCreate": {
             "type": "string",
@@ -5404,9 +5074,25 @@
             "type": "integer",
             "format": "int64",
             "description": "主键"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "用户id(保存时无需传递)",
+            "example": 112839127473
+          },
+          "userImg": {
+            "type": "string",
+            "description": "用户头像(保存时无需传递)",
+            "example": "http://touxiang.com"
+          },
+          "userName": {
+            "type": "string",
+            "description": "用户昵称(保存时无需传递)",
+            "example": "哈喽world"
           }
         },
-        "title": "AddressDistrictBeanVO"
+        "title": "AppUserCutoutImgBean"
       },
       "AppUserCutoutImgBeanAO": {
         "type": "object",
@@ -5427,17 +5113,6 @@
           }
         },
         "title": "AppUserCutoutImgBeanAO"
-      },
-      "AddressParseBeanAO": {
-        "type": "object",
-        "properties": {
-          "addressText": {
-            "type": "string",
-            "description": "地址字符串",
-            "example": "地址字符串"
-          }
-        },
-        "title": "AddressParseBeanAO"
       },
       "AppUserCutoutImgBeanVO": {
         "type": "object",
@@ -5480,63 +5155,6 @@
           }
         },
         "title": "AppUserCutoutImgBeanVO"
-      },
-      "AddressProvincesBeanAO": {
-        "type": "object",
-        "properties": {
-          "pageNum": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "pageSize": {
-            "type": "integer",
-            "format": "int32"
-          }
-        },
-        "title": "AddressProvincesBeanAO"
-      },
-      "AppUserMinBean": {
-        "type": "object",
-        "properties": {
-          "countryId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "国家id",
-            "example": "国家id"
-          },
-          "gmtCreate": {
-            "type": "string",
-            "format": "date-time",
-            "description": "创建时间"
-          },
-          "gmtModified": {
-            "type": "string",
-            "format": "date-time",
-            "description": "修改时间"
-          },
-          "passportExpiration": {
-            "type": "string",
-            "format": "date",
-            "description": "护照到期时间",
-            "example": "护照到期时间"
-          },
-          "pkId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "主键"
-          },
-          "userImg": {
-            "type": "string",
-            "description": "头像链接",
-            "example": "头像链接"
-          },
-          "userName": {
-            "type": "string",
-            "description": "昵称",
-            "example": "昵称"
-          }
-        },
-        "title": "AppUserMinBean"
       },
       "AppUserDesignBean": {
         "type": "object",
@@ -5639,94 +5257,6 @@
         },
         "title": "AppUserDesignBean"
       },
-      "AddressProvincesBeanVO": {
-        "type": "object",
-        "properties": {
-          "gmtCreate": {
-            "type": "string",
-            "format": "date-time",
-            "description": "创建时间"
-          },
-          "gmtModified": {
-            "type": "string",
-            "format": "date-time",
-            "description": "修改时间"
-          },
-          "pkId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "主键"
-          },
-          "province": {
-            "type": "string",
-            "description": "省份名称",
-            "example": "省份名称"
-          },
-          "provinceCode": {
-            "type": "string",
-            "description": "省份编码",
-            "example": "省份编码"
-          }
-        },
-        "title": "AddressProvincesBeanVO"
-      },
-      "AppUserPhoneModelBean": {
-        "type": "object",
-        "required": [
-          "phoneBrand",
-          "phoneModel"
-        ],
-        "properties": {
-          "gmtCreate": {
-            "type": "string",
-            "format": "date-time",
-            "description": "创建时间"
-          },
-          "gmtModified": {
-            "type": "string",
-            "format": "date-time",
-            "description": "修改时间"
-          },
-          "isNotice": {
-            "type": "integer",
-            "format": "int32",
-            "description": "是否通知（0未通知 1已通知）",
-            "example": 0
-          },
-          "phoneBrand": {
-            "type": "string",
-            "description": "手机品牌",
-            "example": "华为"
-          },
-          "phoneModel": {
-            "type": "string",
-            "description": "手机型号",
-            "example": 13466668888
-          },
-          "pkId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "主键"
-          },
-          "userId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "用户id(保存时无需传递)",
-            "example": 112839127473
-          },
-          "userImg": {
-            "type": "string",
-            "description": "用户头像(保存时无需传递)",
-            "example": "http://touxiang.com"
-          },
-          "userName": {
-            "type": "string",
-            "description": "用户昵称(保存时无需传递)",
-            "example": "哈喽world"
-          }
-        },
-        "title": "AppUserPhoneModelBean"
-      },
       "AppUserDesignBeanAO": {
         "type": "object",
         "properties": {
@@ -5746,57 +5276,6 @@
           }
         },
         "title": "AppUserDesignBeanAO"
-      },
-      "AppUserRefundApplyBean": {
-        "type": "object",
-        "required": [
-          "orderId"
-        ],
-        "properties": {
-          "gmtCreate": {
-            "type": "string",
-            "format": "date-time",
-            "description": "创建时间"
-          },
-          "gmtModified": {
-            "type": "string",
-            "format": "date-time",
-            "description": "修改时间"
-          },
-          "orderId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "订单id",
-            "example": 12335431645
-          },
-          "pkId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "主键"
-          },
-          "refundReason": {
-            "type": "string",
-            "description": "退款原因",
-            "example": "退款原因"
-          },
-          "userId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "用户id(保存时无需传递)",
-            "example": 112839127473
-          },
-          "userImg": {
-            "type": "string",
-            "description": "用户头像(保存时无需传递)",
-            "example": "http://touxiang.com"
-          },
-          "userName": {
-            "type": "string",
-            "description": "用户昵称(保存时无需传递)",
-            "example": "哈喽world"
-          }
-        },
-        "title": "AppUserRefundApplyBean"
       },
       "AppUserDesignBeanVO": {
         "type": "object",
@@ -5899,42 +5378,6 @@
         },
         "title": "AppUserDesignBeanVO"
       },
-      "AppVersionVO": {
-        "type": "object",
-        "properties": {
-          "content": {
-            "type": "string",
-            "description": "更新内容"
-          },
-          "downloadUrl": {
-            "type": "string",
-            "description": "安装下载链接"
-          },
-          "platform": {
-            "type": "integer",
-            "format": "int32",
-            "description": "平台"
-          },
-          "qrCodeUrl": {
-            "type": "string",
-            "description": "二维码路径"
-          },
-          "title": {
-            "type": "string",
-            "description": "标题"
-          },
-          "updateType": {
-            "type": "integer",
-            "format": "int32",
-            "description": "更新类型 1可选更新, 2强制更新"
-          },
-          "versionCode": {
-            "type": "string",
-            "description": "版本"
-          }
-        },
-        "title": "AppVersionVO"
-      },
       "AppUserFeedbackBean": {
         "type": "object",
         "required": [
@@ -5990,6 +5433,193 @@
           }
         },
         "title": "AppUserFeedbackBean"
+      },
+      "AppUserMinBean": {
+        "type": "object",
+        "properties": {
+          "countryId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "国家id",
+            "example": "国家id"
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
+          "passportExpiration": {
+            "type": "string",
+            "format": "date",
+            "description": "护照到期时间",
+            "example": "护照到期时间"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
+          },
+          "userImg": {
+            "type": "string",
+            "description": "头像链接",
+            "example": "头像链接"
+          },
+          "userName": {
+            "type": "string",
+            "description": "昵称",
+            "example": "昵称"
+          }
+        },
+        "title": "AppUserMinBean"
+      },
+      "AppUserPhoneModelBean": {
+        "type": "object",
+        "required": [
+          "phoneBrand",
+          "phoneModel"
+        ],
+        "properties": {
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
+          "isNotice": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否通知（0未通知 1已通知）",
+            "example": 0
+          },
+          "phoneBrand": {
+            "type": "string",
+            "description": "手机品牌",
+            "example": "华为"
+          },
+          "phoneModel": {
+            "type": "string",
+            "description": "手机型号",
+            "example": 13466668888
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "用户id(保存时无需传递)",
+            "example": 112839127473
+          },
+          "userImg": {
+            "type": "string",
+            "description": "用户头像(保存时无需传递)",
+            "example": "http://touxiang.com"
+          },
+          "userName": {
+            "type": "string",
+            "description": "用户昵称(保存时无需传递)",
+            "example": "哈喽world"
+          }
+        },
+        "title": "AppUserPhoneModelBean"
+      },
+      "AppUserRefundApplyBean": {
+        "type": "object",
+        "required": [
+          "orderId"
+        ],
+        "properties": {
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
+          "orderId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "订单id",
+            "example": 12335431645
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
+          },
+          "refundReason": {
+            "type": "string",
+            "description": "退款原因",
+            "example": "退款原因"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "用户id(保存时无需传递)",
+            "example": 112839127473
+          },
+          "userImg": {
+            "type": "string",
+            "description": "用户头像(保存时无需传递)",
+            "example": "http://touxiang.com"
+          },
+          "userName": {
+            "type": "string",
+            "description": "用户昵称(保存时无需传递)",
+            "example": "哈喽world"
+          }
+        },
+        "title": "AppUserRefundApplyBean"
+      },
+      "AppVersionVO": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "更新内容"
+          },
+          "downloadUrl": {
+            "type": "string",
+            "description": "安装下载链接"
+          },
+          "platform": {
+            "type": "integer",
+            "format": "int32",
+            "description": "平台"
+          },
+          "qrCodeUrl": {
+            "type": "string",
+            "description": "二维码路径"
+          },
+          "title": {
+            "type": "string",
+            "description": "标题"
+          },
+          "updateType": {
+            "type": "integer",
+            "format": "int32",
+            "description": "更新类型 1可选更新, 2强制更新"
+          },
+          "versionCode": {
+            "type": "string",
+            "description": "版本"
+          }
+        },
+        "title": "AppVersionVO"
       },
       "BizBrandBeanAO": {
         "type": "object",
@@ -6101,9 +5731,24 @@
             "description": "是否上架(0未上架 1已上架)",
             "example": 1
           },
+          "modelDrawImg": {
+            "type": "string",
+            "description": "线稿图",
+            "example": "http://ditu.com"
+          },
+          "modelEditImg": {
+            "type": "string",
+            "description": "遮罩图（不可编辑）",
+            "example": "http://ditu.com"
+          },
           "modelImg": {
             "type": "string",
             "description": "手机壳底图",
+            "example": "http://ditu.com"
+          },
+          "modelLink3d": {
+            "type": "string",
+            "description": "3d模型文件",
             "example": "http://ditu.com"
           },
           "modelName": {
@@ -6354,6 +5999,38 @@
         },
         "title": "BizPictureTypeBeanAO"
       },
+      "OrdCouponBeanAO": {
+        "type": "object",
+        "properties": {
+          "couponType": {
+            "type": "integer",
+            "format": "int32",
+            "description": "优惠卷类型，邀请注册，好有下单",
+            "example": "优惠卷类型，邀请注册，好有下单"
+          },
+          "pageNum": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "useType": {
+            "type": "integer",
+            "format": "int32",
+            "description": "使用类型",
+            "example": "使用类型"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "用户id",
+            "example": "用户id"
+          }
+        },
+        "title": "OrdCouponBeanAO"
+      },
       "BizPictureTypeBeanVO": {
         "type": "object",
         "properties": {
@@ -6390,6 +6067,370 @@
           }
         },
         "title": "BizPictureTypeBeanVO"
+      },
+      "OrdCouponBeanVO": {
+        "type": "object",
+        "properties": {
+          "couponPrice": {
+            "type": "number",
+            "description": "优惠卷金额",
+            "example": "优惠卷金额"
+          },
+          "couponType": {
+            "type": "integer",
+            "format": "int32",
+            "description": "优惠卷类型，邀请注册，好有下单",
+            "example": "优惠卷类型，邀请注册，好有下单"
+          },
+          "expirationTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "inviteeId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "被邀请人id",
+            "example": "被邀请人id"
+          },
+          "inviteeImg": {
+            "type": "string",
+            "description": "被邀请人头像",
+            "example": "被邀请人头像"
+          },
+          "inviteeName": {
+            "type": "string",
+            "description": "被邀请人昵称",
+            "example": "被邀请人昵称"
+          },
+          "useType": {
+            "type": "integer",
+            "format": "int32",
+            "description": "使用状态",
+            "example": "使用状态"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "用户id",
+            "example": "用户id"
+          },
+          "userImg": {
+            "type": "string",
+            "description": "用户头像",
+            "example": "用户头像"
+          },
+          "userName": {
+            "type": "string",
+            "description": "用户昵称",
+            "example": "用户昵称"
+          }
+        },
+        "title": "OrdCouponBeanVO"
+      },
+      "BizPopularDesignBean": {
+        "type": "object",
+        "properties": {
+          "brandId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "品牌id",
+            "example": 123123123
+          },
+          "brandName": {
+            "type": "string",
+            "description": "品牌名称",
+            "example": "华为"
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
+          "isShow": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否显示（0不显示 1显示）",
+            "example": 1
+          },
+          "modelId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "型号id",
+            "example": 12341243423
+          },
+          "modelName": {
+            "type": "string",
+            "description": "型号名称",
+            "example": "x100"
+          },
+          "phoneCaseId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "材质id",
+            "example": 12123123123
+          },
+          "phoneCaseLink3d": {
+            "type": "string",
+            "description": "模型链接",
+            "example": "http://moxing.com"
+          },
+          "phoneCaseName": {
+            "type": "string",
+            "description": "材质名称",
+            "example": "哑光壳"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
+          },
+          "printEffectId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "工艺id",
+            "example": 2353462423234
+          },
+          "printEffectName": {
+            "type": "string",
+            "description": "工艺名称",
+            "example": "云悬浮"
+          },
+          "printImg1": {
+            "type": "string",
+            "description": "打印用图",
+            "example": "http://dayin1.com"
+          },
+          "printImg2": {
+            "type": "string",
+            "description": "打印用图",
+            "example": "http://dayin2.com"
+          },
+          "showImg": {
+            "type": "string",
+            "description": "显示用图",
+            "example": "http://xianshi.com"
+          },
+          "tagId": {
+            "type": "string",
+            "description": "作品标签id",
+            "example": 1243653456456
+          },
+          "tagName": {
+            "type": "string",
+            "description": "作品标签",
+            "example": "美观大气,宠物"
+          }
+        },
+        "title": "BizPopularDesignBean"
+      },
+      "BizPopularDesignBeanAO": {
+        "type": "object",
+        "properties": {
+          "pageNum": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tagId": {
+            "type": "string",
+            "description": "作品标签id",
+            "example": "作品标签id"
+          }
+        },
+        "title": "BizPopularDesignBeanAO"
+      },
+      "BizPopularDesignBeanVO": {
+        "type": "object",
+        "properties": {
+          "brandId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "品牌id",
+            "example": 123123123
+          },
+          "brandName": {
+            "type": "string",
+            "description": "品牌名称",
+            "example": "华为"
+          },
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
+          "isShow": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否显示（0不显示 1显示）",
+            "example": 1
+          },
+          "modelId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "型号id",
+            "example": 12341243423
+          },
+          "modelName": {
+            "type": "string",
+            "description": "型号名称",
+            "example": "x100"
+          },
+          "phoneCaseId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "材质id",
+            "example": 12123123123
+          },
+          "phoneCaseLink3d": {
+            "type": "string",
+            "description": "模型链接",
+            "example": "http://moxing.com"
+          },
+          "phoneCaseName": {
+            "type": "string",
+            "description": "材质名称",
+            "example": "哑光壳"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
+          },
+          "printEffectId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "工艺id",
+            "example": 2353462423234
+          },
+          "printEffectName": {
+            "type": "string",
+            "description": "工艺名称",
+            "example": "云悬浮"
+          },
+          "printImg1": {
+            "type": "string",
+            "description": "打印用图",
+            "example": "http://dayin1.com"
+          },
+          "printImg2": {
+            "type": "string",
+            "description": "打印用图",
+            "example": "http://dayin2.com"
+          },
+          "showImg": {
+            "type": "string",
+            "description": "显示用图",
+            "example": "http://xianshi.com"
+          },
+          "tagId": {
+            "type": "string",
+            "description": "作品标签id",
+            "example": 1243653456456
+          },
+          "tagName": {
+            "type": "string",
+            "description": "作品标签",
+            "example": "美观大气,宠物"
+          }
+        },
+        "title": "BizPopularDesignBeanVO"
+      },
+      "BizPopularDesignTagBean": {
+        "type": "object",
+        "properties": {
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
+          "isShow": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否显示（0不显示 1显示）",
+            "example": 1
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
+          },
+          "tagName": {
+            "type": "string",
+            "description": "作品标签名称",
+            "example": "情侣"
+          }
+        },
+        "title": "BizPopularDesignTagBean"
+      },
+      "BizPopularDesignTagBeanAO": {
+        "type": "object",
+        "properties": {
+          "isShow": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否显示",
+            "example": "是否显示"
+          },
+          "pageNum": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "title": "BizPopularDesignTagBeanAO"
+      },
+      "BizPopularDesignTagBeanVO": {
+        "type": "object",
+        "properties": {
+          "gmtCreate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "创建时间"
+          },
+          "gmtModified": {
+            "type": "string",
+            "format": "date-time",
+            "description": "修改时间"
+          },
+          "isShow": {
+            "type": "integer",
+            "format": "int32",
+            "description": "是否显示（0不显示 1显示）",
+            "example": 1
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "主键"
+          },
+          "tagName": {
+            "type": "string",
+            "description": "作品标签名称",
+            "example": "情侣"
+          }
+        },
+        "title": "BizPopularDesignTagBeanVO"
       },
       "BizPrintEffectBean": {
         "type": "object",
@@ -6608,107 +6649,6 @@
         },
         "title": "BizStickerBeanVO"
       },
-      "BizPopularDesignBean": {
-        "type": "object",
-        "properties": {
-          "brandId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "品牌id",
-            "example": 123123123
-          },
-          "brandName": {
-            "type": "string",
-            "description": "品牌名称",
-            "example": "华为"
-          },
-          "gmtCreate": {
-            "type": "string",
-            "format": "date-time",
-            "description": "创建时间"
-          },
-          "gmtModified": {
-            "type": "string",
-            "format": "date-time",
-            "description": "修改时间"
-          },
-          "isShow": {
-            "type": "integer",
-            "format": "int32",
-            "description": "是否显示（0不显示 1显示）",
-            "example": 1
-          },
-          "modelId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "型号id",
-            "example": 12341243423
-          },
-          "modelName": {
-            "type": "string",
-            "description": "型号名称",
-            "example": "x100"
-          },
-          "phoneCaseId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "材质id",
-            "example": 12123123123
-          },
-          "phoneCaseLink3d": {
-            "type": "string",
-            "description": "模型链接",
-            "example": "http://moxing.com"
-          },
-          "phoneCaseName": {
-            "type": "string",
-            "description": "材质名称",
-            "example": "哑光壳"
-          },
-          "pkId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "主键"
-          },
-          "printEffectId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "工艺id",
-            "example": 2353462423234
-          },
-          "printEffectName": {
-            "type": "string",
-            "description": "工艺名称",
-            "example": "云悬浮"
-          },
-          "printImg1": {
-            "type": "string",
-            "description": "打印用图",
-            "example": "http://dayin1.com"
-          },
-          "printImg2": {
-            "type": "string",
-            "description": "打印用图",
-            "example": "http://dayin2.com"
-          },
-          "showImg": {
-            "type": "string",
-            "description": "显示用图",
-            "example": "http://xianshi.com"
-          },
-          "tagId": {
-            "type": "string",
-            "description": "作品标签id",
-            "example": 1243653456456
-          },
-          "tagName": {
-            "type": "string",
-            "description": "作品标签",
-            "example": "美观大气,宠物"
-          }
-        },
-        "title": "BizPopularDesignBean"
-      },
       "BizStickerTypeBeanAO": {
         "type": "object",
         "properties": {
@@ -6722,25 +6662,6 @@
           }
         },
         "title": "BizStickerTypeBeanAO"
-      },
-      "BizPopularDesignBeanAO": {
-        "type": "object",
-        "properties": {
-          "pageNum": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "pageSize": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "tagId": {
-            "type": "string",
-            "description": "作品标签id",
-            "example": "作品标签id"
-          }
-        },
-        "title": "BizPopularDesignBeanAO"
       },
       "BizStickerTypeBeanVO": {
         "type": "object",
@@ -6778,139 +6699,6 @@
           }
         },
         "title": "BizStickerTypeBeanVO"
-      },
-      "BizPopularDesignBeanVO": {
-        "type": "object",
-        "properties": {
-          "brandId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "品牌id",
-            "example": 123123123
-          },
-          "brandName": {
-            "type": "string",
-            "description": "品牌名称",
-            "example": "华为"
-          },
-          "gmtCreate": {
-            "type": "string",
-            "format": "date-time",
-            "description": "创建时间"
-          },
-          "gmtModified": {
-            "type": "string",
-            "format": "date-time",
-            "description": "修改时间"
-          },
-          "isShow": {
-            "type": "integer",
-            "format": "int32",
-            "description": "是否显示（0不显示 1显示）",
-            "example": 1
-          },
-          "modelId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "型号id",
-            "example": 12341243423
-          },
-          "modelName": {
-            "type": "string",
-            "description": "型号名称",
-            "example": "x100"
-          },
-          "phoneCaseId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "材质id",
-            "example": 12123123123
-          },
-          "phoneCaseLink3d": {
-            "type": "string",
-            "description": "模型链接",
-            "example": "http://moxing.com"
-          },
-          "phoneCaseName": {
-            "type": "string",
-            "description": "材质名称",
-            "example": "哑光壳"
-          },
-          "pkId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "主键"
-          },
-          "printEffectId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "工艺id",
-            "example": 2353462423234
-          },
-          "printEffectName": {
-            "type": "string",
-            "description": "工艺名称",
-            "example": "云悬浮"
-          },
-          "printImg1": {
-            "type": "string",
-            "description": "打印用图",
-            "example": "http://dayin1.com"
-          },
-          "printImg2": {
-            "type": "string",
-            "description": "打印用图",
-            "example": "http://dayin2.com"
-          },
-          "showImg": {
-            "type": "string",
-            "description": "显示用图",
-            "example": "http://xianshi.com"
-          },
-          "tagId": {
-            "type": "string",
-            "description": "作品标签id",
-            "example": 1243653456456
-          },
-          "tagName": {
-            "type": "string",
-            "description": "作品标签",
-            "example": "美观大气,宠物"
-          }
-        },
-        "title": "BizPopularDesignBeanVO"
-      },
-      "BizPopularDesignTagBean": {
-        "type": "object",
-        "properties": {
-          "gmtCreate": {
-            "type": "string",
-            "format": "date-time",
-            "description": "创建时间"
-          },
-          "gmtModified": {
-            "type": "string",
-            "format": "date-time",
-            "description": "修改时间"
-          },
-          "isShow": {
-            "type": "integer",
-            "format": "int32",
-            "description": "是否显示（0不显示 1显示）",
-            "example": 1
-          },
-          "pkId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "主键"
-          },
-          "tagName": {
-            "type": "string",
-            "description": "作品标签名称",
-            "example": "情侣"
-          }
-        },
-        "title": "BizPopularDesignTagBean"
       },
       "LoginVO": {
         "type": "object",
@@ -7003,148 +6791,19 @@
         },
         "title": "LoginVO"
       },
-      "BizPopularDesignTagBeanAO": {
+      "OneClickAO": {
         "type": "object",
+        "required": [
+          "accessToken"
+        ],
         "properties": {
-          "isShow": {
-            "type": "integer",
-            "format": "int32",
-            "description": "是否显示",
-            "example": "是否显示"
-          },
-          "pageNum": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "pageSize": {
-            "type": "integer",
-            "format": "int32"
+          "accessToken": {
+            "type": "string",
+            "description": "客户端sdk获取的accessToken",
+            "example": 123123123
           }
         },
-        "title": "BizPopularDesignTagBeanAO"
-      },
-      "BizPopularDesignTagBeanVO": {
-        "type": "object",
-        "properties": {
-          "gmtCreate": {
-            "type": "string",
-            "format": "date-time",
-            "description": "创建时间"
-          },
-          "gmtModified": {
-            "type": "string",
-            "format": "date-time",
-            "description": "修改时间"
-          },
-          "isShow": {
-            "type": "integer",
-            "format": "int32",
-            "description": "是否显示（0不显示 1显示）",
-            "example": 1
-          },
-          "pkId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "主键"
-          },
-          "tagName": {
-            "type": "string",
-            "description": "作品标签名称",
-            "example": "情侣"
-          }
-        },
-        "title": "BizPopularDesignTagBeanVO"
-      },
-      "OrdCouponBeanAO": {
-        "type": "object",
-        "properties": {
-          "couponType": {
-            "type": "integer",
-            "format": "int32",
-            "description": "优惠卷类型，邀请注册，好有下单",
-            "example": "优惠卷类型，邀请注册，好有下单"
-          },
-          "pageNum": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "pageSize": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "useType": {
-            "type": "integer",
-            "format": "int32",
-            "description": "使用类型",
-            "example": "使用类型"
-          },
-          "userId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "用户id",
-            "example": "用户id"
-          }
-        },
-        "title": "OrdCouponBeanAO"
-      },
-      "OrdCouponBeanVO": {
-        "type": "object",
-        "properties": {
-          "couponPrice": {
-            "type": "number",
-            "description": "优惠卷金额",
-            "example": "优惠卷金额"
-          },
-          "couponType": {
-            "type": "integer",
-            "format": "int32",
-            "description": "优惠卷类型，邀请注册，好有下单",
-            "example": "优惠卷类型，邀请注册，好有下单"
-          },
-          "expirationTime": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "inviteeId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "被邀请人id",
-            "example": "被邀请人id"
-          },
-          "inviteeImg": {
-            "type": "string",
-            "description": "被邀请人头像",
-            "example": "被邀请人头像"
-          },
-          "inviteeName": {
-            "type": "string",
-            "description": "被邀请人昵称",
-            "example": "被邀请人昵称"
-          },
-          "useType": {
-            "type": "integer",
-            "format": "int32",
-            "description": "使用状态",
-            "example": "使用状态"
-          },
-          "userId": {
-            "type": "integer",
-            "format": "int64",
-            "description": "用户id",
-            "example": "用户id"
-          },
-          "userImg": {
-            "type": "string",
-            "description": "用户头像",
-            "example": "用户头像"
-          },
-          "userName": {
-            "type": "string",
-            "description": "用户昵称",
-            "example": "用户昵称"
-          }
-        },
-        "title": "OrdCouponBeanVO"
+        "title": "OneClickAO"
       },
       "OrdOrderBean": {
         "type": "object",
@@ -7852,6 +7511,27 @@
         },
         "title": "OrdOrderReviewBeanVO"
       },
+      "Result«List«OrdCouponBeanVO»»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrdCouponBeanVO"
+            }
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«List«OrdCouponBeanVO»»"
+      },
       "Result": {
         "type": "object",
         "properties": {
@@ -7889,6 +7569,42 @@
         },
         "title": "Result«AppUserAddressBean»"
       },
+      "Result«AppUserBean»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AppUserBean"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«AppUserBean»"
+      },
+      "Result«AppUserDesignBean»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AppUserDesignBean"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«AppUserDesignBean»"
+      },
       "Result«AppVersionVO»": {
         "type": "object",
         "properties": {
@@ -7906,6 +7622,24 @@
           }
         },
         "title": "Result«AppVersionVO»"
+      },
+      "Result«OrdOrderReviewBean»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/OrdOrderReviewBean"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«OrdOrderReviewBean»"
       },
       "Result«BizPhoneCaseBean»": {
         "type": "object",
@@ -7925,6 +7659,42 @@
         },
         "title": "Result«BizPhoneCaseBean»"
       },
+      "Result«BizPopularDesignBean»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/BizPopularDesignBean"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«BizPopularDesignBean»"
+      },
+      "Result«BizPopularDesignTagBean»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/BizPopularDesignTagBean"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«BizPopularDesignTagBean»"
+      },
       "Result«BizPrintEffectBean»": {
         "type": "object",
         "properties": {
@@ -7942,6 +7712,69 @@
           }
         },
         "title": "Result«BizPrintEffectBean»"
+      },
+      "Result«List«AddressCitiesBeanVO»»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddressCitiesBeanVO"
+            }
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«List«AddressCitiesBeanVO»»"
+      },
+      "Result«List«AddressDistrictBeanVO»»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddressDistrictBeanVO"
+            }
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«List«AddressDistrictBeanVO»»"
+      },
+      "Result«List«AddressProvincesBeanVO»»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddressProvincesBeanVO"
+            }
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«List«AddressProvincesBeanVO»»"
       },
       "Result«List«AppUserAddressBeanVO»»": {
         "type": "object",
@@ -7984,6 +7817,27 @@
           }
         },
         "title": "Result«List«AppUserCutoutImgBeanVO»»"
+      },
+      "Result«List«AppUserDesignBeanVO»»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppUserDesignBeanVO"
+            }
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«List«AppUserDesignBeanVO»»"
       },
       "Result«List«BizBrandBeanVO»»": {
         "type": "object",
@@ -8048,20 +7902,6 @@
         },
         "title": "Result«List«BizPhoneCaseBeanVO»»"
       },
-      "OneClickAO": {
-        "type": "object",
-        "required": [
-          "accessToken"
-        ],
-        "properties": {
-          "accessToken": {
-            "type": "string",
-            "description": "客户端sdk获取的accessToken",
-            "example": 123123123
-          }
-        },
-        "title": "OneClickAO"
-      },
       "Result«List«BizPictureBeanVO»»": {
         "type": "object",
         "properties": {
@@ -8104,14 +7944,17 @@
         },
         "title": "Result«List«BizPictureTypeBeanVO»»"
       },
-      "Result«AppUserBean»": {
+      "Result«List«BizPopularDesignBeanVO»»": {
         "type": "object",
         "properties": {
           "code": {
             "type": "string"
           },
           "data": {
-            "$ref": "#/components/schemas/AppUserBean"
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BizPopularDesignBeanVO"
+            }
           },
           "msg": {
             "type": "string"
@@ -8120,7 +7963,28 @@
             "type": "boolean"
           }
         },
-        "title": "Result«AppUserBean»"
+        "title": "Result«List«BizPopularDesignBeanVO»»"
+      },
+      "Result«List«BizPopularDesignTagBeanVO»»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BizPopularDesignTagBeanVO"
+            }
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«List«BizPopularDesignTagBeanVO»»"
       },
       "Result«List«BizPrintEffectBeanVO»»": {
         "type": "object",
@@ -8142,24 +8006,6 @@
           }
         },
         "title": "Result«List«BizPrintEffectBeanVO»»"
-      },
-      "Result«AppUserDesignBean»": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/AppUserDesignBean"
-          },
-          "msg": {
-            "type": "string"
-          },
-          "status": {
-            "type": "boolean"
-          }
-        },
-        "title": "Result«AppUserDesignBean»"
       },
       "Result«List«BizStickerBeanVO»»": {
         "type": "object",
@@ -8203,45 +8049,6 @@
         },
         "title": "Result«List«BizStickerTypeBeanVO»»"
       },
-      "Result«List«OrdCouponBeanVO»»": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OrdCouponBeanVO"
-            }
-          },
-          "msg": {
-            "type": "string"
-          },
-          "status": {
-            "type": "boolean"
-          }
-        },
-        "title": "Result«List«OrdCouponBeanVO»»"
-      },
-      "Result«BizPopularDesignBean»": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/BizPopularDesignBean"
-          },
-          "msg": {
-            "type": "string"
-          },
-          "status": {
-            "type": "boolean"
-          }
-        },
-        "title": "Result«BizPopularDesignBean»"
-      },
       "Result«List«OrdOrderBeanVO»»": {
         "type": "object",
         "properties": {
@@ -8262,24 +8069,6 @@
           }
         },
         "title": "Result«List«OrdOrderBeanVO»»"
-      },
-      "Result«BizPopularDesignTagBean»": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/BizPopularDesignTagBean"
-          },
-          "msg": {
-            "type": "string"
-          },
-          "status": {
-            "type": "boolean"
-          }
-        },
-        "title": "Result«BizPopularDesignTagBean»"
       },
       "Result«List«OrdOrderReviewBeanVO»»": {
         "type": "object",
@@ -8338,186 +8127,6 @@
         },
         "title": "Result«OrdOrderBean»"
       },
-      "Result«OrdOrderReviewBean»": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/OrdOrderReviewBean"
-          },
-          "msg": {
-            "type": "string"
-          },
-          "status": {
-            "type": "boolean"
-          }
-        },
-        "title": "Result«OrdOrderReviewBean»"
-      },
-      "Result«List«AppUserDesignBeanVO»»": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AppUserDesignBeanVO"
-            }
-          },
-          "msg": {
-            "type": "string"
-          },
-          "status": {
-            "type": "boolean"
-          }
-        },
-        "title": "Result«List«AppUserDesignBeanVO»»"
-      },
-      "Result«Void»": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "msg": {
-            "type": "string"
-          },
-          "status": {
-            "type": "boolean"
-          }
-        },
-        "title": "Result«Void»"
-      },
-      "UploadAO": {
-        "type": "object",
-        "properties": {
-          "contentType": {
-            "type": "array",
-            "description": "文件类型",
-            "items": {
-              "type": "string"
-            }
-          },
-          "objectName": {
-            "type": "array",
-            "description": "路径",
-            "items": {
-              "type": "string"
-            },
-            "example": "/app/img/abc.jpg"
-          }
-        },
-        "title": "UploadAO"
-      },
-      "Result«List«AddressCitiesBeanVO»»": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AddressCitiesBeanVO"
-            }
-          },
-          "msg": {
-            "type": "string"
-          },
-          "status": {
-            "type": "boolean"
-          }
-        },
-        "title": "Result«List«AddressCitiesBeanVO»»"
-      },
-      "Result«List«BizPopularDesignBeanVO»»": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BizPopularDesignBeanVO"
-            }
-          },
-          "msg": {
-            "type": "string"
-          },
-          "status": {
-            "type": "boolean"
-          }
-        },
-        "title": "Result«List«BizPopularDesignBeanVO»»"
-      },
-      "Result«List«AddressDistrictBeanVO»»": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AddressDistrictBeanVO"
-            }
-          },
-          "msg": {
-            "type": "string"
-          },
-          "status": {
-            "type": "boolean"
-          }
-        },
-        "title": "Result«List«AddressDistrictBeanVO»»"
-      },
-      "Result«List«BizPopularDesignTagBeanVO»»": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BizPopularDesignTagBeanVO"
-            }
-          },
-          "msg": {
-            "type": "string"
-          },
-          "status": {
-            "type": "boolean"
-          }
-        },
-        "title": "Result«List«BizPopularDesignTagBeanVO»»"
-      },
-      "Result«List«AddressProvincesBeanVO»»": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AddressProvincesBeanVO"
-            }
-          },
-          "msg": {
-            "type": "string"
-          },
-          "status": {
-            "type": "boolean"
-          }
-        },
-        "title": "Result«List«AddressProvincesBeanVO»»"
-      },
       "Result«SetGeneralSettingBean»": {
         "type": "object",
         "properties": {
@@ -8535,6 +8144,21 @@
           }
         },
         "title": "Result«SetGeneralSettingBean»"
+      },
+      "Result«Void»": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "msg": {
+            "type": "string"
+          },
+          "status": {
+            "type": "boolean"
+          }
+        },
+        "title": "Result«Void»"
       },
       "SMSLoginAO": {
         "type": "object",
@@ -8555,6 +8179,20 @@
           }
         },
         "title": "SMSLoginAO"
+      },
+      "SendSMSLoginAO": {
+        "type": "object",
+        "required": [
+          "phone"
+        ],
+        "properties": {
+          "phone": {
+            "type": "string",
+            "description": "手机号",
+            "example": "phone"
+          }
+        },
+        "title": "SendSMSLoginAO"
       },
       "SetGeneralSettingBean": {
         "type": "object",
@@ -8602,6 +8240,27 @@
         },
         "title": "SetGeneralSettingBean"
       },
+      "UploadAO": {
+        "type": "object",
+        "properties": {
+          "contentType": {
+            "type": "array",
+            "description": "文件类型",
+            "items": {
+              "type": "string"
+            }
+          },
+          "objectName": {
+            "type": "array",
+            "description": "路径",
+            "items": {
+              "type": "string"
+            },
+            "example": "/app/img/abc.jpg"
+          }
+        },
+        "title": "UploadAO"
+      },
       "WXBindAO": {
         "type": "object",
         "required": [
@@ -8641,20 +8300,6 @@
           }
         },
         "title": "WXBindPhoneAO"
-      },
-      "SendSMSLoginAO": {
-        "type": "object",
-        "required": [
-          "phone"
-        ],
-        "properties": {
-          "phone": {
-            "type": "string",
-            "description": "手机号",
-            "example": "phone"
-          }
-        },
-        "title": "SendSMSLoginAO"
       }
     },
     "responses": {},

@@ -29,6 +29,7 @@
     "android:cloud:install": "node scripts/eas-build-install-android.js",
     "api:flow:check": "node scripts/api-page-flow-connectivity-check.js",
     "api:pressure:readonly": "node scripts/api-readonly-pressure-check.js",
+    "viewer:build": "node scripts/build-phone-case-viewer.js",
     "lint": "expo lint"
   },
   "dependencies": {
@@ -61,10 +62,14 @@
     "react-native-svg": "15.12.1",
     "react-native-view-shot": "4.0.3",
     "react-native-web": "~0.21.0",
-    "react-native-worklets": "0.5.1"
+    "react-native-webview": "13.15.0",
+    "react-native-worklets": "0.5.1",
+    "three": "^0.184.0"
   },
   "devDependencies": {
     "@types/react": "~19.1.0",
+    "@types/three": "^0.184.1",
+    "esbuild": "^0.28.0",
     "eslint": "^9.25.0",
     "eslint-config-expo": "~10.0.0",
     "typescript": "~5.9.2"

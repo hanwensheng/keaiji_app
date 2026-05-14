@@ -48,6 +48,12 @@ type DiyEditorCanvasProps = {
   showCaseOverlay?: boolean;
   /** 手机壳模板底图，优先取机型接口配置，没有时使用默认图。 */
   caseBaseImageUri?: string;
+  /** 手机真图/背图，显示在用户图层下方。 */
+  caseBackImageUri?: string;
+  /** 手机壳遮罩透明图，显示在最顶层。 */
+  caseMaskImageUri?: string;
+  /** 是否使用透明画布背景，导出 3D 贴图时启用。 */
+  transparentBackground?: boolean;
 };
 
 /**
@@ -75,6 +81,9 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     showForegroundLayer = true,
     showCaseOverlay = true,
     caseBaseImageUri,
+    caseBackImageUri,
+    caseMaskImageUri,
+    transparentBackground = false,
   },
   ref
 ) {
@@ -88,7 +97,11 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const innerRadius = scaleCanvasValue(38);
   const cameraBlockWidth = scaleCanvasValue(198);
   const cameraBlockHeight = scaleCanvasValue(112);
-  const caseImageSource = caseBaseImageUri ? { uri: caseBaseImageUri } : PHONE_CASE_IMAGE;
+  const hasCaseArtwork = Boolean(caseBackImageUri || caseBaseImageUri || caseMaskImageUri);
+  const caseBackSource = caseBackImageUri || caseBaseImageUri
+    ? { uri: caseBackImageUri ?? caseBaseImageUri ?? '' }
+    : PHONE_CASE_IMAGE;
+  const caseMaskSource = caseMaskImageUri ? { uri: caseMaskImageUri } : undefined;
   /**
    * 渲染单个画布元素。
    */
@@ -241,7 +254,6 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const foregroundElements = foregroundScene.elements
     .filter((item) => item.visible)
     .sort((left, right) => left.zIndex - right.zIndex);
-
   return (
     <View
       ref={ref}
@@ -249,28 +261,47 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         width: canvasWidth,
         height: canvasHeight,
         borderRadius: outerRadius,
-        backgroundColor: '#DDDDDD',
-        borderWidth: 1,
+        backgroundColor: transparentBackground ? 'transparent' : '#DDDDDD',
+        borderWidth: transparentBackground ? 0 : 1,
         borderColor: '#CCCCCC',
         overflow: 'hidden',
       }}>
-      <View
-        style={{
-          position: 'absolute',
-          inset: scaleCanvasValue(1),
-          borderRadius: innerRadius,
-          backgroundColor: 'rgba(255,255,255,0.6)',
-        }}
-      />
+      {!transparentBackground ? (
+        <View
+          style={{
+            position: 'absolute',
+            inset: scaleCanvasValue(1),
+            borderRadius: innerRadius,
+            backgroundColor: 'rgba(255,255,255,0.6)',
+          }}
+        />
+      ) : null}
 
-      <View
-        style={{
-          position: 'absolute',
-          inset: 0,
-          borderRadius: innerRadius,
-          backgroundColor: '#FFFFFF',
-        }}
-      />
+      {!transparentBackground ? (
+        <View
+          style={{
+            position: 'absolute',
+            inset: 0,
+            borderRadius: innerRadius,
+            backgroundColor: '#FFFFFF',
+          }}
+        />
+      ) : null}
+
+      {showCaseOverlay ? (
+        <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
+          <Image
+            source={caseBackSource}
+            resizeMode="cover"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: canvasWidth,
+              height: canvasHeight,
+            }}
+          />
+        </View>
+      ) : null}
 
       <Pressable
         onPress={onPressEmpty}
@@ -281,87 +312,92 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         }}
       />
 
-      <View
-        style={{
-          position: 'absolute',
-          left: scaleCanvasValue(10),
-          top: scaleCanvasValue(10),
-          width: cameraBlockWidth,
-          height: cameraBlockHeight,
-          borderRadius: scaleCanvasValue(28),
-          backgroundColor: '#DDDDDD',
-          borderWidth: 1,
-          borderColor: '#CCCCCC',
-        }}
-      />
+      {!hasCaseArtwork ? (
+        <>
+          <View
+            style={{
+              position: 'absolute',
+              left: scaleCanvasValue(10),
+              top: scaleCanvasValue(10),
+              width: cameraBlockWidth,
+              height: cameraBlockHeight,
+              borderRadius: scaleCanvasValue(28),
+              backgroundColor: '#DDDDDD',
+              borderWidth: 1,
+              borderColor: '#CCCCCC',
+            }}
+          />
+
+          <View
+            style={{
+              position: 'absolute',
+              left: scaleCanvasValue(18),
+              top: scaleCanvasValue(18),
+              width: scaleCanvasValue(44),
+              height: scaleCanvasValue(44),
+              borderRadius: scaleCanvasValue(22),
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: '#D0D0D0',
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              left: scaleCanvasValue(18),
+              top: scaleCanvasValue(66),
+              width: scaleCanvasValue(44),
+              height: scaleCanvasValue(44),
+              borderRadius: scaleCanvasValue(22),
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: '#D0D0D0',
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              left: scaleCanvasValue(74),
+              top: scaleCanvasValue(38),
+              width: scaleCanvasValue(44),
+              height: scaleCanvasValue(44),
+              borderRadius: scaleCanvasValue(22),
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: '#D0D0D0',
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              right: scaleCanvasValue(20),
+              top: scaleCanvasValue(20),
+              width: scaleCanvasValue(18),
+              height: scaleCanvasValue(18),
+              borderRadius: scaleCanvasValue(9),
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: '#D0D0D0',
+            }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              right: scaleCanvasValue(20),
+              top: scaleCanvasValue(80),
+              width: scaleCanvasValue(18),
+              height: scaleCanvasValue(18),
+              borderRadius: scaleCanvasValue(9),
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: '#D0D0D0',
+            }}
+          />
+        </>
+      ) : null}
 
       <View
-        style={{
-          position: 'absolute',
-          left: scaleCanvasValue(18),
-          top: scaleCanvasValue(18),
-          width: scaleCanvasValue(44),
-          height: scaleCanvasValue(44),
-          borderRadius: scaleCanvasValue(22),
-          backgroundColor: '#FFFFFF',
-          borderWidth: 1,
-          borderColor: '#D0D0D0',
-        }}
-      />
-      <View
-        style={{
-          position: 'absolute',
-          left: scaleCanvasValue(18),
-          top: scaleCanvasValue(66),
-          width: scaleCanvasValue(44),
-          height: scaleCanvasValue(44),
-          borderRadius: scaleCanvasValue(22),
-          backgroundColor: '#FFFFFF',
-          borderWidth: 1,
-          borderColor: '#D0D0D0',
-        }}
-      />
-      <View
-        style={{
-          position: 'absolute',
-          left: scaleCanvasValue(74),
-          top: scaleCanvasValue(38),
-          width: scaleCanvasValue(44),
-          height: scaleCanvasValue(44),
-          borderRadius: scaleCanvasValue(22),
-          backgroundColor: '#FFFFFF',
-          borderWidth: 1,
-          borderColor: '#D0D0D0',
-        }}
-      />
-      <View
-        style={{
-          position: 'absolute',
-          right: scaleCanvasValue(20),
-          top: scaleCanvasValue(20),
-          width: scaleCanvasValue(18),
-          height: scaleCanvasValue(18),
-          borderRadius: scaleCanvasValue(9),
-          backgroundColor: '#FFFFFF',
-          borderWidth: 1,
-          borderColor: '#D0D0D0',
-        }}
-      />
-      <View
-        style={{
-          position: 'absolute',
-          right: scaleCanvasValue(20),
-          top: scaleCanvasValue(80),
-          width: scaleCanvasValue(18),
-          height: scaleCanvasValue(18),
-          borderRadius: scaleCanvasValue(9),
-          backgroundColor: '#FFFFFF',
-          borderWidth: 1,
-          borderColor: '#D0D0D0',
-        }}>
-      </View>
-
-      <View
+        pointerEvents="box-none"
         style={{
           position: 'absolute',
           inset: 0,
@@ -372,12 +408,28 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       </View>
 
       <View
+        pointerEvents="box-none"
         style={{
           position: 'absolute',
           inset: 0,
         }}>
         {showForegroundLayer ? foregroundElements.map((element) => renderElement(element, 1)) : null}
       </View>
+
+      {showCaseOverlay && caseMaskSource ? (
+        <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
+          <Image
+            source={caseMaskSource}
+            resizeMode="cover"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: canvasWidth,
+              height: canvasHeight,
+            }}
+          />
+        </View>
+      ) : null}
 
       {selectedElement && selectedElement.visible ? (
         <DiyEditorSelectionOverlay
@@ -396,22 +448,6 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
             selectedElement.type === 'text' ? onDoubleTapSelectedText : undefined
           }
         />
-      ) : null}
-
-      {showCaseOverlay ? (
-        <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
-          <Image
-            source={caseImageSource}
-            resizeMode="cover"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: canvasWidth,
-              height: canvasHeight,
-              opacity: 0.12,
-            }}
-          />
-        </View>
       ) : null}
     </View>
   );

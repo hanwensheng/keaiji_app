@@ -12,8 +12,16 @@ export type CatalogModel = {
   brandName?: string;
   name: string;
   iconUri?: string;
-  /** DIY 编辑器手机壳底图，没有时回退默认底图。 */
+  /** 旧版 DIY 编辑器手机壳底图，没有时回退默认图。 */
   caseBaseImageUri?: string;
+  /** 手机真图/背图，用于编辑器底层和 3D 模型 base 贴图。 */
+  caseBackImageUri?: string;
+  /** 手机壳线稿透明图，用于标识可编辑区域，显示在底图和用户图层之间。 */
+  caseLineImageUri?: string;
+  /** 手机壳遮罩透明图，用于遮挡镜头等不可编辑区域，显示在最顶层。 */
+  caseMaskImageUri?: string;
+  /** 手机壳 GLB 模型地址，用于预览和详情。 */
+  caseModelGlbUri?: string;
   isRing?: number;
   isShow?: number;
   sort?: number;

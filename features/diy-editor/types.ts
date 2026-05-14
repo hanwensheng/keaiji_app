@@ -208,8 +208,16 @@ export type DiyDraftProduct = {
   modelId?: string;
   /** 手机型号。 */
   modelName: string;
-  /** 手机壳底图，优先取机型接口配置，没有时回退默认底图。 */
+  /** 旧版手机壳底图，保留兼容。 */
   caseBaseImageUri?: string;
+  /** 手机真图/背图，用于编辑器底层和 3D 模型 base 贴图。 */
+  caseBackImageUri?: string;
+  /** 手机壳线稿透明图，用于标识可编辑区域，显示在底图和用户图层之间。 */
+  caseLineImageUri?: string;
+  /** 手机壳遮罩透明图，用于遮挡镜头等不可编辑区域，显示在最顶层。 */
+  caseMaskImageUri?: string;
+  /** 手机壳 GLB 模型地址，用于预览和详情。 */
+  caseModelGlbUri?: string;
   /** 工艺模式。 */
   craftMode: DiyCraftMode;
   /** 效果 key。 */

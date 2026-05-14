@@ -1,4 +1,4 @@
-import { unwrapApiResult } from '@/api';
+import { debugLog, unwrapApiResult } from '@/api';
 import { brandApi, modelApi, phoneCaseApi, printEffectApi } from '@/api/modules';
 import {
   extractRemoteArray,
@@ -59,18 +59,85 @@ function mapRemoteModel(input: RemoteModelPayload): CatalogModel | null {
     return null;
   }
 
-  return {
+  const caseBaseImageUri =
+    readRemoteString(input, ['modelImg', 'caseImg', 'phoneCaseImg', 'phoneCaseImage', 'img']) || undefined;
+  const caseBackImageUri =
+    readRemoteString(input, [
+      'modelImg',
+      'caseBackImage',
+      'caseBackImageUri',
+      'caseBackImg',
+      'phoneBackImage',
+      'phoneBackImg',
+      'baseImg',
+      'baseImage',
+      'modelBackImg',
+    ]) || caseBaseImageUri;
+
+  const mapped = {
     id: readRemoteId(input, ['pkId', 'modelId', 'id']) || undefined,
     brandId: readRemoteId(input, ['brandId']) || undefined,
     brandName: readRemoteString(input, ['brandName']) || undefined,
     name,
     iconUri: readRemoteString(input, ['modelImg', 'icon', 'img']) || undefined,
-    caseBaseImageUri:
-      readRemoteString(input, ['modelImg', 'caseImg', 'phoneCaseImg', 'phoneCaseImage', 'img']) || undefined,
+    caseBaseImageUri,
+    caseBackImageUri,
+    caseLineImageUri:
+      readRemoteString(input, [
+        'modelDrawImg',
+        'modelDrawing',
+        'caseLineImage',
+        'caseLineImageUri',
+        'caseLineImg',
+        'lineImg',
+        'lineImage',
+        'outlineImg',
+        'outlineImage',
+        'phoneCaseLineImg',
+        'phoneCaseSketchImg',
+      ]) || undefined,
+    caseMaskImageUri:
+      readRemoteString(input, [
+        'modelEditImg',
+        'caseMaskImage',
+        'caseMaskImageUri',
+        'caseMaskImg',
+        'maskImg',
+        'maskImage',
+        'phoneCaseMaskImg',
+      ]) || undefined,
+    caseModelGlbUri:
+      readRemoteString(input, [
+        'modelLink3d',
+        'caseModelGlb',
+        'caseModelGlbUri',
+        'caseGlb',
+        'caseGlbUri',
+        'modelGlb',
+        'modelGlbUri',
+        'phoneCaseLink3d',
+        'caseLink3d',
+        'link3d',
+      ]) || undefined,
     isRing: readRemoteNumber(input, ['isRing']),
     isShow: readRemoteNumber(input, ['isShow']),
     sort: readRemoteNumber(input, ['sortNum', 'sort']),
   };
+
+  debugLog('catalog', 'model assets mapped', {
+    id: mapped.id,
+    name: mapped.name,
+    rawModelImg: readRemoteString(input, ['modelImg']) || undefined,
+    rawModelEditImg: readRemoteString(input, ['modelEditImg']) || undefined,
+    rawModelDrawImg: readRemoteString(input, ['modelDrawImg']) || undefined,
+    rawModelLink3d: readRemoteString(input, ['modelLink3d']) || undefined,
+    caseBaseImageUri: mapped.caseBaseImageUri,
+    caseBackImageUri: mapped.caseBackImageUri,
+    caseMaskImageUri: mapped.caseMaskImageUri,
+    caseModelGlbUri: mapped.caseModelGlbUri,
+  });
+
+  return mapped;
 }
 
 function mapRemoteEffect(input: RemoteEffectPayload, index: number): CatalogEffect | null {

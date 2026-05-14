@@ -469,6 +469,13 @@ export function SelectCraftScreen() {
     getSingleParam(params.model)?.trim() || '选择手机型号'
   );
   const [diySummary, setDiySummary] = useState<DiyDraftSummary | null>(null);
+  const [previewModelAssets, setPreviewModelAssets] = useState<{
+    caseBackImageUri?: string;
+    caseBaseImageUri?: string;
+    caseMaskImageUri?: string;
+    caseModelGlbUri?: string;
+    craftMode?: 'single' | 'dual';
+  }>({});
   const [effectOptions, setEffectOptions] = useState<CatalogEffect[]>([]);
   const [materialOptions, setMaterialOptions] = useState<CatalogMaterial[]>([]);
   const [draftTabs, setDraftTabs] = useState<DiyDraftIndexItem[]>([]);
@@ -610,6 +617,7 @@ export function SelectCraftScreen() {
       setSelectedMaterialLabel(null);
       setSelectedVariantKey(null);
       setDiySummary(null);
+      setPreviewModelAssets({});
       setActiveHomePrimaryTab('my-designs');
       await hydrateDraftTabs();
       setHasResolvedDraftOnce(true);
@@ -624,6 +632,13 @@ export function SelectCraftScreen() {
     setSelectedMaterialLabel(nextDraft.product.materialLabel ?? null);
     setSelectedVariantKey(nextDraft.product.materialVariantKey ?? null);
     setDiySummary(nextDraft.summary);
+    setPreviewModelAssets({
+      caseBackImageUri: nextDraft.product.caseBackImageUri,
+      caseBaseImageUri: nextDraft.product.caseBaseImageUri,
+      caseMaskImageUri: nextDraft.product.caseMaskImageUri,
+      caseModelGlbUri: nextDraft.product.caseModelGlbUri,
+      craftMode: nextDraft.product.craftMode,
+    });
     if (!hasResolvedDraftOnce) {
       setActiveHomePrimaryTab(routeTab === 'my-designs' ? 'my-designs' : 'craft');
     }
@@ -682,6 +697,9 @@ export function SelectCraftScreen() {
   );
   const hasCompletedEditorStep = Boolean(
     diySummary?.hasEditorContent || latestDesignPreviewUri || designPreviewSource
+  );
+  const hasGeneratedPrintImages = Boolean(
+    diySummary?.printImg1Uri && (previewModelAssets.craftMode !== 'dual' || diySummary.printImg2Uri)
   );
   const hasCompletedCraftSteps = hasCompletedEffectStep && hasCompletedMaterialStep && hasCompletedEditorStep;
   const craftTabActive = activeHomePrimaryTab === 'craft' && Boolean(currentDraftId);
@@ -751,6 +769,11 @@ export function SelectCraftScreen() {
       const nextDraft = await createDiyDraft({
         modelName: nextModelName,
         brandName: nextBrandName,
+        caseBaseImageUri: currentDraft?.product.caseBaseImageUri,
+        caseBackImageUri: currentDraft?.product.caseBackImageUri,
+        caseLineImageUri: currentDraft?.product.caseLineImageUri,
+        caseMaskImageUri: currentDraft?.product.caseMaskImageUri,
+        caseModelGlbUri: currentDraft?.product.caseModelGlbUri,
         craftMode: 'single',
       });
 
@@ -763,6 +786,13 @@ export function SelectCraftScreen() {
       setSelectedMaterialLabel(nextDraft.product.materialLabel ?? null);
       setSelectedVariantKey(nextDraft.product.materialVariantKey ?? null);
       setDiySummary(nextDraft.summary);
+      setPreviewModelAssets({
+        caseBackImageUri: nextDraft.product.caseBackImageUri,
+        caseBaseImageUri: nextDraft.product.caseBaseImageUri,
+        caseMaskImageUri: nextDraft.product.caseMaskImageUri,
+        caseModelGlbUri: nextDraft.product.caseModelGlbUri,
+        craftMode: nextDraft.product.craftMode,
+      });
       setActiveHomePrimaryTab('craft');
       await hydrateDraftTabs();
     } catch {
@@ -787,8 +817,13 @@ export function SelectCraftScreen() {
       return;
     }
 
+    if (!hasGeneratedPrintImages) {
+      showToast('请先进入编辑器点击提交设计，生成下单图');
+      return;
+    }
+
     setSubmitConfirmVisible(true);
-  }, [requireLogin]);
+  }, [hasGeneratedPrintImages, requireLogin, showToast]);
 
   /**
    * 将当前草稿标记为已完成，供后续下单链路使用。
@@ -814,6 +849,13 @@ export function SelectCraftScreen() {
 
       const savedDraft = await saveDiyDraft(currentDraft);
       setDiySummary(savedDraft.summary);
+      setPreviewModelAssets({
+        caseBackImageUri: savedDraft.product.caseBackImageUri,
+        caseBaseImageUri: savedDraft.product.caseBaseImageUri,
+        caseMaskImageUri: savedDraft.product.caseMaskImageUri,
+        caseModelGlbUri: savedDraft.product.caseModelGlbUri,
+        craftMode: savedDraft.product.craftMode,
+      });
       await hydrateDraftTabs();
       setSubmitConfirmVisible(false);
       router.push({
@@ -857,6 +899,7 @@ export function SelectCraftScreen() {
     setSelectedMaterialLabel(null);
     setSelectedVariantKey(null);
     setDiySummary(null);
+    setPreviewModelAssets({});
   };
 
   /**
@@ -1031,6 +1074,12 @@ export function SelectCraftScreen() {
       <DiyEditorPreviewModal
         visible={previewVisible}
         imageUri={latestDesignPreviewUri}
+        modelUrl={previewModelAssets.caseModelGlbUri}
+        baseTextureUri={previewModelAssets.caseBackImageUri ?? previewModelAssets.caseBaseImageUri}
+        maskTextureUri={previewModelAssets.caseMaskImageUri}
+        backgroundTextureUri={previewModelAssets.craftMode === 'dual' ? diySummary?.printImg1Uri : undefined}
+        foregroundTextureUri={previewModelAssets.craftMode === 'dual' ? diySummary?.printImg2Uri : diySummary?.printImg1Uri}
+        allowZRotation={false}
         onClose={() => setPreviewVisible(false)}
       />
       <ConfirmActionSheet

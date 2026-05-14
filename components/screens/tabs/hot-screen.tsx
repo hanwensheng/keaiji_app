@@ -160,6 +160,10 @@ export function HotWorksScreen() {
                     materialLabel: item.materialLabel,
                     heatLabel: item.heatLabel,
                     previewUri: item.previewUri ?? '',
+                    caseBackImageUri: item.caseBackImageUri ?? '',
+                    caseModelGlbUri: item.caseModelGlbUri ?? '',
+                    backgroundTextureUri: item.backgroundTextureUri ?? '',
+                    foregroundTextureUri: item.foregroundTextureUri ?? '',
                   },
                 })
               }

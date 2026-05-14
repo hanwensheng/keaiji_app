@@ -364,6 +364,10 @@ export function createEmptyDraft(params: {
   modelName: string;
   brandName?: string;
   caseBaseImageUri?: string;
+  caseBackImageUri?: string;
+  caseLineImageUri?: string;
+  caseMaskImageUri?: string;
+  caseModelGlbUri?: string;
   craftMode?: DiyCraftMode;
 }): DiyDraft {
   const now = createNowIsoString();
@@ -379,6 +383,10 @@ export function createEmptyDraft(params: {
       brandName: params.brandName,
       modelName: params.modelName,
       caseBaseImageUri: params.caseBaseImageUri,
+      caseBackImageUri: params.caseBackImageUri,
+      caseLineImageUri: params.caseLineImageUri,
+      caseMaskImageUri: params.caseMaskImageUri,
+      caseModelGlbUri: params.caseModelGlbUri,
       craftMode,
     },
     activeScene,

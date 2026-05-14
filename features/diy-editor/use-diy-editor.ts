@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 
+import { listCatalogBrands, listCatalogModelsByBrand } from '@/features/catalog';
+
 import {
   DIY_CANVAS_HEIGHT,
   DIY_CANVAS_WIDTH,
@@ -102,6 +104,60 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   const gestureSnapshotRef = useRef<GestureSnapshot | null>(null);
   const hasHydratedRef = useRef(false);
 
+  const normalizeModelName = useCallback((value?: string) => {
+    if (!value) {
+      return '';
+    }
+
+    return value.toLowerCase().replace(/\s+/g, '');
+  }, []);
+
+  const tryBackfillDraftModelAssets = useCallback(
+    async (sourceDraft: DiyDraft) => {
+      if (sourceDraft.product.caseModelGlbUri) {
+        return sourceDraft;
+      }
+
+      const brandNameText = sourceDraft.product.brandName?.trim();
+      const modelNameText = sourceDraft.product.modelName?.trim();
+
+      if (!brandNameText || !modelNameText) {
+        return sourceDraft;
+      }
+
+      try {
+        const brands = await listCatalogBrands();
+        const targetBrand = brands.find((item) => item.label.trim() === brandNameText);
+
+        if (!targetBrand) {
+          return sourceDraft;
+        }
+
+        const models = await listCatalogModelsByBrand(targetBrand);
+        const targetModel = models.find((item) => normalizeModelName(item.name) === normalizeModelName(modelNameText));
+
+        if (!targetModel || !targetModel.caseModelGlbUri) {
+          return sourceDraft;
+        }
+
+        const patchedDraft = await updateDraftProductSelection(sourceDraft.draftId, {
+          brandId: targetBrand.id,
+          modelId: targetModel.id,
+          caseBaseImageUri: targetModel.caseBaseImageUri ?? targetModel.caseBackImageUri ?? targetModel.iconUri,
+          caseBackImageUri: targetModel.caseBackImageUri ?? targetModel.caseBaseImageUri ?? targetModel.iconUri,
+          caseLineImageUri: targetModel.caseLineImageUri,
+          caseMaskImageUri: targetModel.caseMaskImageUri,
+          caseModelGlbUri: targetModel.caseModelGlbUri,
+        });
+
+        return patchedDraft ?? sourceDraft;
+      } catch {
+        return sourceDraft;
+      }
+    },
+    [normalizeModelName]
+  );
+
   /**
    * 同步更新 state 与 ref，避免异步保存时读取到旧草稿快照。
    */
@@ -142,8 +198,9 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
           return;
         }
 
-        const nextDraftWithRemoteCutouts = await syncRemoteCutoutLibrary(nextDraft.draftId);
-        commitDraftState(nextDraftWithRemoteCutouts ?? nextDraft);
+        const nextDraftWithLatestAssets = await tryBackfillDraftModelAssets(nextDraft);
+        const nextDraftWithRemoteCutouts = await syncRemoteCutoutLibrary(nextDraftWithLatestAssets.draftId);
+        commitDraftState(nextDraftWithRemoteCutouts ?? nextDraftWithLatestAssets);
         setTextDraft('');
         setHistoryPast([]);
         setHistoryFuture([]);
@@ -166,7 +223,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     return () => {
       isMounted = false;
     };
-  }, [brandName, commitDraftState, draftId, modelName]);
+  }, [brandName, commitDraftState, draftId, modelName, tryBackfillDraftModelAssets]);
 
   useEffect(() => {
     let mounted = true;
@@ -824,8 +881,16 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         zIndex: getNextZIndex(scene),
         transform: {
           ...selectedElement.transform,
-          x: clamp(selectedElement.transform.x + 12, 0, DIY_CANVAS_WIDTH - selectedElement.transform.width),
-          y: clamp(selectedElement.transform.y + 12, 0, DIY_CANVAS_HEIGHT - selectedElement.transform.height),
+          x: clamp(
+            selectedElement.transform.x + 12,
+            -selectedElement.transform.width + Math.min(DIY_MIN_VISIBLE_EDGE, selectedElement.transform.width),
+            DIY_CANVAS_WIDTH - Math.min(DIY_MIN_VISIBLE_EDGE, selectedElement.transform.width)
+          ),
+          y: clamp(
+            selectedElement.transform.y + 12,
+            -selectedElement.transform.height + Math.min(DIY_MIN_VISIBLE_EDGE, selectedElement.transform.height),
+            DIY_CANVAS_HEIGHT - Math.min(DIY_MIN_VISIBLE_EDGE, selectedElement.transform.height)
+          ),
         },
         createdAt: createNowIsoString(),
         updatedAt: createNowIsoString(),

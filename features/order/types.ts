@@ -29,6 +29,11 @@ export type OrderCouponSnapshot = {
 export type OrderProductSnapshot = {
   draftId?: string;
   previewUri?: string;
+  caseBackImageUri?: string;
+  caseMaskImageUri?: string;
+  caseModelGlbUri?: string;
+  backgroundTextureUri?: string;
+  foregroundTextureUri?: string;
   modelName: string;
   effectLabel?: string;
   effectPrice?: number;

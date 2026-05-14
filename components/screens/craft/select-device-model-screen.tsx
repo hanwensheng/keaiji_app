@@ -37,6 +37,14 @@ export function SelectDeviceModelScreen() {
   const routeMode = pickFirstParam(params.mode);
   const routeDraftId = pickFirstParam(params.draftId);
 
+  const buildModelAssets = (model: CatalogModel) => ({
+    caseBaseImageUri: model.caseBaseImageUri ?? model.caseBackImageUri ?? model.iconUri,
+    caseBackImageUri: model.caseBackImageUri ?? model.caseBaseImageUri ?? model.iconUri,
+    caseLineImageUri: model.caseLineImageUri,
+    caseMaskImageUri: model.caseMaskImageUri,
+    caseModelGlbUri: model.caseModelGlbUri,
+  });
+
   const currentBrand = useMemo(
     () => brands.find((item) => item.key === selectedBrand) ?? brands[0] ?? null,
     [brands, selectedBrand]
@@ -130,12 +138,13 @@ export function SelectDeviceModelScreen() {
     }
 
     setSelectedModel(model.name);
+    const modelAssets = buildModelAssets(model);
 
     const nextDraft =
       routeMode === 'replace' && routeDraftId
         ? await replaceDraftDevice(routeDraftId, {
             brandId: currentBrand.id,
-            caseBaseImageUri: model.caseBaseImageUri ?? model.iconUri,
+            ...modelAssets,
             modelId: model.id,
             modelName: model.name,
             brandName: currentBrand.label,
@@ -143,7 +152,7 @@ export function SelectDeviceModelScreen() {
         : await createDiyDraft({
             modelName: model.name,
             brandName: currentBrand.label,
-            caseBaseImageUri: model.caseBaseImageUri ?? model.iconUri,
+            ...modelAssets,
           });
 
     if (!nextDraft) {
@@ -152,7 +161,7 @@ export function SelectDeviceModelScreen() {
 
     await updateDraftProductSelection(nextDraft.draftId, {
       brandId: currentBrand.id,
-      caseBaseImageUri: model.caseBaseImageUri ?? model.iconUri,
+      ...modelAssets,
       modelId: model.id,
     });
 

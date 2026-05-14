@@ -60,6 +60,8 @@ type CanvasViewport = {
   translateY: number;
 };
 
+type ExportLayerMode = 'composite' | 'foreground' | 'background';
+
 type TextStyleDraft = Pick<
   DiyTextElement,
   'color' | 'fontPresetKey' | 'fontFamily' | 'fontWeight' | 'fontSize'
@@ -120,6 +122,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     translateX: 0,
     translateY: 0,
   });
+  const exportLayerModeRef = useRef<ExportLayerMode>('composite');
   const selectedElementRef = useRef<DiyElement | undefined>(undefined);
   const canvasViewportGestureRef = useRef<{
     activeCount: number;
@@ -130,10 +133,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     panX: number;
     panY: number;
   } | null>(null);
+  const previewRequestTokenRef = useRef(0);
   const [previewUri, setPreviewUri] = useState<string>();
-  const [exportLayerMode, setExportLayerMode] = useState<'composite' | 'foreground' | 'background'>(
-    'composite'
-  );
+  const [previewTextures, setPreviewTextures] = useState<{
+    backgroundTextureUri?: string;
+    foregroundTextureUri?: string;
+  }>({});
+  const [exportLayerMode, setExportLayerMode] = useState<ExportLayerMode>('composite');
   const [submitting, setSubmitting] = useState(false);
   const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
   const [cutoutPanelVisible, setCutoutPanelVisible] = useState(false);
@@ -207,7 +213,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     redo,
     saveNow,
     submitDraft,
-    updateRenderedPreviewUri,
     reloadDraft,
   } = useDiyEditor({
     draftId: routeDraftId,
@@ -230,6 +235,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   useEffect(() => {
     selectedElementRef.current = selectedElement;
   }, [selectedElement]);
+
+  useEffect(() => {
+    exportLayerModeRef.current = exportLayerMode;
+  }, [exportLayerMode]);
 
   useEffect(() => {
     if (!draft || isDualMode) {
@@ -441,41 +450,20 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     }
   }, [selectedTextElement, uiState.activeTool]);
 
-  /**
-   * 捕获当前画布生成预览图。
-   */
-  const captureCurrentPreview = useCallback(async (options?: { persist?: boolean }) => {
-    if (!canvasRef.current) {
-      return undefined;
-    }
-
-    const previousSelectedElementId = uiState.selectedElementId;
-    setUiState((current) => ({ ...current, selectedElementId: undefined }));
-    await new Promise((resolve) => setTimeout(resolve, 60));
-
-    const uri = await captureRef(canvasRef, {
-      format: 'png',
-      quality: 1,
-      result: 'tmpfile',
-    });
-    setUiState((current) => ({ ...current, selectedElementId: previousSelectedElementId }));
-    setPreviewUri(uri);
-
-    if (options?.persist !== false) {
-      await updateRenderedPreviewUri(uri);
-    }
-
-    return uri;
-  }, [setUiState, uiState.selectedElementId, updateRenderedPreviewUri]);
-
   const captureCanvasForExport = useCallback(
-    async (mode: 'composite' | 'foreground' | 'background') => {
+    async (mode: ExportLayerMode) => {
       if (!canvasRef.current) {
         return undefined;
       }
 
       setExportLayerMode(mode);
-      await waitForNextFrame();
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        await waitForNextFrame();
+
+        if (exportLayerModeRef.current === mode) {
+          break;
+        }
+      }
 
       return captureRef(canvasRef, {
         format: 'png',
@@ -521,12 +509,32 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    * 打开预览。
    */
   const handleOpenPreview = useCallback(async () => {
-    const uri = await captureCurrentPreview({ persist: false });
+    const requestToken = previewRequestTokenRef.current + 1;
+    previewRequestTokenRef.current = requestToken;
+    setUiState((current) => ({ ...current, previewVisible: true }));
 
-    if (uri) {
-      setUiState((current) => ({ ...current, previewVisible: true }));
-    }
-  }, [captureCurrentPreview, setUiState]);
+    InteractionManager.runAfterInteractions(() => {
+      void (async () => {
+        const exportImages = await captureOrderPrintImages();
+        const uri = exportImages?.renderedPreviewUri;
+
+        if (!uri || previewRequestTokenRef.current !== requestToken) {
+          return;
+        }
+
+        setPreviewUri(uri);
+        setPreviewTextures({
+          backgroundTextureUri: isDualMode ? exportImages?.printImg1Uri : undefined,
+          foregroundTextureUri: isDualMode ? exportImages?.printImg2Uri : exportImages?.printImg1Uri,
+        });
+      })();
+    });
+  }, [captureOrderPrintImages, isDualMode, setUiState]);
+
+  const handleClosePreview = useCallback(() => {
+    previewRequestTokenRef.current += 1;
+    setUiState((current) => ({ ...current, previewVisible: false }));
+  }, [setUiState]);
 
   /**
    * 立即保存。
@@ -957,6 +965,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                     }
                     showCaseOverlay={exportLayerMode === 'composite'}
                     caseBaseImageUri={draft.product.caseBaseImageUri}
+                    caseBackImageUri={draft.product.caseBackImageUri}
+                    caseMaskImageUri={draft.product.caseMaskImageUri}
+                    transparentBackground={exportLayerMode !== 'composite'}
                   />
                 </View>
               </View>
@@ -1161,7 +1172,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       <DiyEditorPreviewModal
         visible={uiState.previewVisible}
         imageUri={previewUri ?? draft.summary.renderedPreviewUri}
-        onClose={() => setUiState((current) => ({ ...current, previewVisible: false }))}
+        modelUrl={draft.product.caseModelGlbUri}
+        baseTextureUri={draft.product.caseBackImageUri ?? draft.product.caseBaseImageUri}
+        maskTextureUri={draft.product.caseMaskImageUri}
+        backgroundTextureUri={previewTextures.backgroundTextureUri ?? draft.summary.printImg1Uri}
+        foregroundTextureUri={previewTextures.foregroundTextureUri ?? (isDualMode ? draft.summary.printImg2Uri : draft.summary.printImg1Uri)}
+        allowZRotation={false}
+        onClose={handleClosePreview}
       />
 
       <DiyEditorSubmitConfirmModal

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { DiyEditorPreviewModal } from '@/components/diy-editor/diy-editor-preview-modal';
 import { MineChevronDownIcon, MineChevronIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
 import {
   OrderAddressSummary,
@@ -63,6 +64,12 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
       draft.renderedPreviewRemoteUri ??
       draft.summary.renderedPreviewUri ??
       draft.summary.coverPreviewUri,
+    caseBackImageUri: draft.product.caseBackImageUri ?? draft.product.caseBaseImageUri,
+    caseMaskImageUri: draft.product.caseMaskImageUri,
+    caseModelGlbUri: draft.product.caseModelGlbUri,
+    backgroundTextureUri: draft.product.craftMode === 'dual' ? draft.summary.printImg1Uri : undefined,
+    foregroundTextureUri:
+      draft.product.craftMode === 'dual' ? draft.summary.printImg2Uri : draft.summary.printImg1Uri,
     modelName: draft.product.modelName,
     effectLabel: draft.product.effectLabel,
     effectPrice,
@@ -91,6 +98,7 @@ export function OrderConfirmScreen() {
   const { orders, createOrder, loading } = useOrders();
   const { showToast } = useTransientToast();
   const [product, setProduct] = useState<OrderProductSnapshot | null>(null);
+  const [previewVisible, setPreviewVisible] = useState(false);
   const [couponSheetVisible, setCouponSheetVisible] = useState(false);
   const [couponSheetTab, setCouponSheetTab] = useState<CouponSheetTab>('available');
   const [selectedCouponId, setSelectedCouponId] = useState<string | undefined>(undefined);
@@ -283,7 +291,9 @@ export function OrderConfirmScreen() {
               paddingBottom: scaleSize(18),
             }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-              <OrderProductPreview previewUri={product?.previewUri} />
+              <Pressable onPress={() => setPreviewVisible(true)}>
+                <OrderProductPreview previewUri={product?.previewUri} />
+              </Pressable>
 
               <View style={{ flex: 1, marginLeft: scaleSize(14) }}>
                 <Text
@@ -447,6 +457,17 @@ export function OrderConfirmScreen() {
           setSelectedCouponId(couponId);
           setCouponSheetVisible(false);
         }}
+      />
+      <DiyEditorPreviewModal
+        visible={previewVisible}
+        imageUri={product?.previewUri}
+        modelUrl={product?.caseModelGlbUri}
+        baseTextureUri={product?.caseBackImageUri}
+        maskTextureUri={product?.caseMaskImageUri}
+        backgroundTextureUri={product?.backgroundTextureUri}
+        foregroundTextureUri={product?.foregroundTextureUri}
+        allowZRotation={false}
+        onClose={() => setPreviewVisible(false)}
       />
     </>
   );

@@ -1,6 +1,8 @@
-import { Modal, Image, Pressable, Text, View } from 'react-native';
+import { InteractionManager, Modal, Pressable, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PhoneCaseDesignPreview } from '@/components/phone-case';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
@@ -11,6 +13,18 @@ type DiyEditorPreviewModalProps = {
   visible: boolean;
   /** 预览图 URI。 */
   imageUri?: string;
+  /** 3D 模型地址。 */
+  modelUrl?: string;
+  /** 3D base Mesh 手机背图贴图。 */
+  baseTextureUri?: string;
+  /** 3D background Mesh 贴图。 */
+  backgroundTextureUri?: string;
+  /** 3D foreground Mesh 贴图。 */
+  foregroundTextureUri?: string;
+  /** 遮罩图。 */
+  maskTextureUri?: string;
+  /** 是否允许模型 Z 轴旋转。 */
+  allowZRotation?: boolean;
   /** 关闭时触发。 */
   onClose: () => void;
 };
@@ -21,15 +35,37 @@ type DiyEditorPreviewModalProps = {
 export function DiyEditorPreviewModal({
   visible,
   imageUri,
+  modelUrl,
+  baseTextureUri,
+  backgroundTextureUri,
+  foregroundTextureUri,
+  maskTextureUri,
+  allowZRotation = false,
   onClose,
 }: DiyEditorPreviewModalProps) {
   const { scaleSize, height } = useDesignScale();
   const insets = useSafeAreaInsets();
   const bottomSafeSpacing = useBottomSafeSpacing({ minimum: scaleSize(24) });
+  const [contentReady, setContentReady] = useState(false);
   const previewStageHeight = Math.max(
     scaleSize(320),
     height - insets.top - bottomSafeSpacing - scaleSize(210)
   );
+
+  useEffect(() => {
+    if (!visible) {
+      setContentReady(false);
+      return;
+    }
+
+    const task = InteractionManager.runAfterInteractions(() => {
+      setContentReady(true);
+    });
+
+    return () => {
+      task.cancel();
+    };
+  }, [visible]);
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen">
@@ -120,34 +156,30 @@ export function DiyEditorPreviewModal({
                 justifyContent: 'center',
                 overflow: 'hidden',
               }}>
-              {imageUri ? (
-                <Image
-                  source={{ uri: imageUri }}
-                  resizeMode="contain"
+              {contentReady ? (
+                <PhoneCaseDesignPreview
+                  modelUrl={modelUrl}
+                  baseTextureUri={baseTextureUri}
+                  backgroundTextureUri={backgroundTextureUri}
+                  foregroundTextureUri={foregroundTextureUri}
+                  maskTextureUri={maskTextureUri}
+                  fallbackImageUri={imageUri}
+                  allowZRotation={allowZRotation}
+                  deferModelMount
                   style={{
+                    width: '100%',
+                    height: '100%',
+                    backgroundColor: '#101010',
+                  }}
+                  imageStyle={{
                     width: '88%',
                     height: '88%',
                   }}
                 />
               ) : (
-                <View
-                  style={{
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: scaleSize(8),
-                  }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '500' }}>
-                    暂无可预览内容
-                  </Text>
-                  <Text
-                    style={{
-                      color: 'rgba(255,255,255,0.62)',
-                      fontSize: scaleSize(12),
-                      lineHeight: scaleSize(16),
-                    }}>
-                    请先返回编辑器完成图案设计
-                  </Text>
-                </View>
+                <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: scaleSize(13) }}>
+                  预览加载中...
+                </Text>
               )}
             </View>
           </View>

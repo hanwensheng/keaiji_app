@@ -1,9 +1,10 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Image, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { PhoneCaseDesignPreview } from '@/components/phone-case';
 import { getHotWorkDetailById, type HotWorkItem } from '@/features/hot-works/data';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { pickFirstParam } from '@/utils/route-params';
@@ -46,6 +47,10 @@ export function HotWorkDetailScreen() {
     materialLabel?: string | string[];
     heatLabel?: string | string[];
     previewUri?: string | string[];
+    caseBackImageUri?: string | string[];
+    caseModelGlbUri?: string | string[];
+    backgroundTextureUri?: string | string[];
+    foregroundTextureUri?: string | string[];
     id?: string | string[];
   }>();
 
@@ -57,6 +62,10 @@ export function HotWorkDetailScreen() {
   const materialLabel = pickFirstParam(params.materialLabel) || '';
   const heatLabel = pickFirstParam(params.heatLabel) || '';
   const previewUri = pickFirstParam(params.previewUri) || '';
+  const caseBackImageUri = pickFirstParam(params.caseBackImageUri) || '';
+  const caseModelGlbUri = pickFirstParam(params.caseModelGlbUri) || '';
+  const backgroundTextureUri = pickFirstParam(params.backgroundTextureUri) || '';
+  const foregroundTextureUri = pickFirstParam(params.foregroundTextureUri) || '';
   const fallbackDetail = useMemo<HotWorkItem | undefined>(() => {
     if (!id) {
       return undefined;
@@ -72,8 +81,12 @@ export function HotWorkDetailScreen() {
       materialLabel,
       heatLabel,
       previewUri: previewUri || undefined,
+      caseBackImageUri: caseBackImageUri || undefined,
+      caseModelGlbUri: caseModelGlbUri || undefined,
+      backgroundTextureUri: backgroundTextureUri || undefined,
+      foregroundTextureUri: foregroundTextureUri || undefined,
     };
-  }, [brandName, craftLabel, heatLabel, id, materialLabel, modelLabel, previewUri, title]);
+  }, [backgroundTextureUri, brandName, caseBackImageUri, caseModelGlbUri, craftLabel, foregroundTextureUri, heatLabel, id, materialLabel, modelLabel, previewUri, title]);
   const [detail, setDetail] = useState<HotWorkItem | undefined>(fallbackDetail);
 
   useEffect(() => {
@@ -151,14 +164,21 @@ export function HotWorkDetailScreen() {
       </View>
 
       <View style={{ flex: 1, paddingHorizontal: scaleSize(19), alignItems: 'center' }}>
-        {detail?.previewUri ? (
-          <Image
-            source={{ uri: detail.previewUri }}
+        {detail?.previewUri || detail?.caseModelGlbUri ? (
+          <PhoneCaseDesignPreview
+            modelUrl={detail.caseModelGlbUri}
+            baseTextureUri={detail.caseBackImageUri}
+            backgroundTextureUri={detail.backgroundTextureUri}
+            foregroundTextureUri={detail.foregroundTextureUri}
+            fallbackImageUri={detail.previewUri}
+            allowZRotation
+            deferModelMount
             style={{
               width: imageWidth,
               height: imageHeight,
+              backgroundColor: '#FFFFFF',
             }}
-            resizeMode="contain"
+            imageStyle={{ width: '100%', height: '100%' }}
           />
         ) : (
           <View

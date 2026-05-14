@@ -24,6 +24,10 @@ export type HotWorkItem = {
   materialLabel: string;
   heatLabel: string;
   previewUri?: string;
+  caseBackImageUri?: string;
+  caseModelGlbUri?: string;
+  backgroundTextureUri?: string;
+  foregroundTextureUri?: string;
 };
 
 type RemotePopularDesignPayload = Partial<BizPopularDesignBeanVO> & Record<string, unknown>;
@@ -43,6 +47,10 @@ function mapRemotePopularDesign(input: RemotePopularDesignPayload): HotWorkItem 
   const craftLabel = readRemoteString(input, ['printEffectName']);
   const materialLabel = readRemoteString(input, ['phoneCaseName']);
   const heatLabel = heatRaw !== undefined ? String(heatRaw) : '';
+  const backgroundTextureUri = readRemoteString(input, ['backgroundTexture', 'backgroundTextureUri', 'backgroundImg']);
+  const foregroundTextureUri = readRemoteString(input, ['foregroundTexture', 'foregroundTextureUri', 'foregroundImg']);
+  const printImg1Uri = readRemoteString(input, ['printImg1']) || undefined;
+  const printImg2Uri = readRemoteString(input, ['printImg2']) || undefined;
 
   return {
     id,
@@ -53,7 +61,32 @@ function mapRemotePopularDesign(input: RemotePopularDesignPayload): HotWorkItem 
     craftLabel,
     materialLabel,
     heatLabel,
-    previewUri: readRemoteString(input, ['showImg', 'printImg1', 'printImg2', 'phoneCaseLink3d']) || undefined,
+    previewUri: readRemoteString(input, ['showImg', 'printImg', 'printImg1', 'printImg2']) || undefined,
+    caseBackImageUri:
+      readRemoteString(input, [
+        'caseBackImage',
+        'caseBackImageUri',
+        'caseBackImg',
+        'phoneBackImage',
+        'phoneBackImg',
+        'baseImg',
+        'baseImage',
+      ]) || undefined,
+    caseModelGlbUri:
+      readRemoteString(input, [
+        'caseModelGlb',
+        'caseModelGlbUri',
+        'caseGlb',
+        'caseGlbUri',
+        'modelGlb',
+        'modelGlbUri',
+        'modelLink3d',
+        'phoneCaseLink3d',
+        'caseLink3d',
+        'link3d',
+      ]) || undefined,
+    backgroundTextureUri: backgroundTextureUri || (printImg2Uri ? printImg1Uri : undefined),
+    foregroundTextureUri: foregroundTextureUri || printImg2Uri || printImg1Uri,
   };
 }
 
