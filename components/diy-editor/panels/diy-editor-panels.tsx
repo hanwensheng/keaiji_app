@@ -760,29 +760,36 @@ export function DiyStickerPanel({
             width: '100%',
             flexDirection: 'row',
             flexWrap: 'wrap',
-            gap: scaleSize(12),
+            marginHorizontal: -scaleSize(4),
           }}>
           {filteredPresets.map((preset) => (
             <Pressable
               key={preset.key}
               onPress={() => onSelectSticker(preset)}
               style={{
-                width: scaleSize(64),
-                height: scaleSize(64),
-                borderRadius: scaleSize(18),
-                backgroundColor: '#F7F7F7',
-                alignItems: 'center',
-                justifyContent: 'center',
-                overflow: 'hidden',
+                width: '20%',
+                aspectRatio: 1,
+                paddingHorizontal: scaleSize(4),
+                paddingBottom: scaleSize(8),
               }}>
-              <Image
-                source={{ uri: preset.imageUri }}
-                resizeMode="contain"
+              <View
                 style={{
-                  width: '78%',
-                  height: '78%',
-                }}
-              />
+                  flex: 1,
+                  borderRadius: scaleSize(14),
+                  backgroundColor: '#F7F7F7',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                }}>
+                <Image
+                  source={{ uri: preset.imageUri }}
+                  resizeMode="contain"
+                  style={{
+                    width: '68%',
+                    height: '68%',
+                  }}
+                />
+              </View>
             </Pressable>
           ))}
           {filteredPresets.length === 0 ? (

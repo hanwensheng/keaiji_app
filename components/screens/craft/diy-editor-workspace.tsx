@@ -61,6 +61,7 @@ type CanvasViewport = {
 };
 
 type ExportLayerMode = 'composite' | 'foreground' | 'background';
+type ExportCaptureResult = 'tmpfile' | 'data-uri';
 
 type TextStyleDraft = Pick<
   DiyTextElement,
@@ -117,6 +118,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     brand?: string | string[];
   }>();
   const canvasRef = useRef<View>(null);
+  const exportCanvasRef = useRef<View>(null);
   const canvasViewportRef = useRef<CanvasViewport>({
     scale: 1,
     translateX: 0,
@@ -451,8 +453,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   }, [selectedTextElement, uiState.activeTool]);
 
   const captureCanvasForExport = useCallback(
-    async (mode: ExportLayerMode) => {
-      if (!canvasRef.current) {
+    async (mode: ExportLayerMode, result: ExportCaptureResult = 'tmpfile') => {
+      if (!exportCanvasRef.current) {
         return undefined;
       }
 
@@ -465,25 +467,24 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         }
       }
 
-      return captureRef(canvasRef, {
+      return captureRef(exportCanvasRef, {
         format: 'png',
         quality: 1,
-        result: 'tmpfile',
+        result,
       });
     },
     []
   );
 
-  const captureOrderPrintImages = useCallback(async () => {
-    const previousSelectedElementId = uiState.selectedElementId;
-    setUiState((current) => ({ ...current, selectedElementId: undefined }));
+  const captureOrderPrintImages = useCallback(async (options?: { textureResult?: ExportCaptureResult }) => {
+    const textureResult = options?.textureResult ?? 'tmpfile';
 
     try {
       await waitForNextFrame(80);
       const compositeUri = await captureCanvasForExport('composite');
 
       if (!isDualMode) {
-        const foregroundUri = await captureCanvasForExport('foreground');
+        const foregroundUri = await captureCanvasForExport('foreground', textureResult);
         return {
           renderedPreviewUri: compositeUri,
           printImg1Uri: foregroundUri,
@@ -491,8 +492,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         };
       }
 
-      const backgroundUri = await captureCanvasForExport('background');
-      const foregroundUri = await captureCanvasForExport('foreground');
+      const backgroundUri = await captureCanvasForExport('background', textureResult);
+      const foregroundUri = await captureCanvasForExport('foreground', textureResult);
 
       return {
         renderedPreviewUri: compositeUri,
@@ -501,9 +502,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       };
     } finally {
       setExportLayerMode('composite');
-      setUiState((current) => ({ ...current, selectedElementId: previousSelectedElementId }));
     }
-  }, [captureCanvasForExport, isDualMode, setUiState, uiState.selectedElementId]);
+  }, [captureCanvasForExport, isDualMode]);
 
   /**
    * 打开预览。
@@ -541,7 +541,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    */
   const handleSave = useCallback(async () => {
     try {
-      const exportImages = await captureOrderPrintImages();
+        const exportImages = await captureOrderPrintImages({ textureResult: 'data-uri' });
       const savedDraft = await saveNow({
         ...exportImages,
       });
@@ -950,28 +950,65 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                     viewportScale={canvasViewport.scale}
                     displayScale={canvasDisplayScale}
                     interactiveSceneKey={draft.activeScene}
-                    showBackgroundLayer={
-                      exportLayerMode === 'background' ||
-                      (exportLayerMode === 'composite' && isDualMode)
-                    }
-                    showForegroundLayer={
-                      exportLayerMode === 'foreground' ||
-                      (exportLayerMode === 'composite' && (!isDualMode || draft.activeScene === 'foreground'))
-                    }
+                    showBackgroundLayer={isDualMode}
+                    showForegroundLayer={!isDualMode || draft.activeScene === 'foreground'}
                     backgroundLayerOpacity={
-                      exportLayerMode === 'composite' && isDualMode && draft.activeScene === 'foreground'
+                      isDualMode && draft.activeScene === 'foreground'
                         ? draft.scenes.foreground.backgroundOpacity
                         : 1
                     }
-                    showCaseOverlay={exportLayerMode === 'composite'}
+                    showCaseOverlay
                     caseBaseImageUri={draft.product.caseBaseImageUri}
                     caseBackImageUri={draft.product.caseBackImageUri}
                     caseMaskImageUri={draft.product.caseMaskImageUri}
-                    transparentBackground={exportLayerMode !== 'composite'}
+                    transparentBackground={false}
                   />
                 </View>
               </View>
             </GestureDetector>
+          </View>
+
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: -canvasRenderWidth - scaleSize(200),
+              top: scaleEditorSize(DIY_CANVAS_FRAME_TOP),
+              opacity: 0,
+            }}>
+            <DiyEditorCanvas
+              ref={exportCanvasRef}
+              backgroundScene={draft.scenes.background}
+              foregroundScene={draft.scenes.foreground}
+              selectedElement={undefined}
+              assetUriMap={assetUriMap}
+              onPressElement={() => {}}
+              onPressEmpty={() => {}}
+              onBeginGesture={() => {}}
+              onUpdateTransform={() => {}}
+              onFinishGesture={() => {}}
+              viewportScale={1}
+              displayScale={canvasDisplayScale}
+              interactiveSceneKey={undefined}
+              showBackgroundLayer={
+                exportLayerMode === 'background' ||
+                (exportLayerMode === 'composite' && isDualMode)
+              }
+              showForegroundLayer={
+                exportLayerMode === 'foreground' ||
+                (exportLayerMode === 'composite' && (!isDualMode || draft.activeScene === 'foreground'))
+              }
+              backgroundLayerOpacity={
+                exportLayerMode === 'composite' && isDualMode && draft.activeScene === 'foreground'
+                  ? draft.scenes.foreground.backgroundOpacity
+                  : 1
+              }
+              showCaseOverlay={exportLayerMode === 'composite'}
+              caseBaseImageUri={draft.product.caseBaseImageUri}
+              caseBackImageUri={draft.product.caseBackImageUri}
+              caseMaskImageUri={draft.product.caseMaskImageUri}
+              transparentBackground={exportLayerMode !== 'composite'}
+            />
           </View>
 
           <View

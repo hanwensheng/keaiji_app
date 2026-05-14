@@ -208,13 +208,12 @@ ${viewerBundleSource}
     function frameObject(object) {
       const box = new THREE.Box3().setFromObject(object);
       const size = box.getSize(new THREE.Vector3());
-      const center = box.getCenter(new THREE.Vector3());
       const verticalFov = (camera.fov * Math.PI) / 180;
       const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * Math.max(camera.aspect, 0.01));
       const fitHeightDistance = size.y / (2 * Math.tan(verticalFov / 2));
       const fitWidthDistance = size.x / (2 * Math.tan(horizontalFov / 2));
       const fitDepthDistance = size.z * 1.8;
-      const distance = Math.max(fitHeightDistance, fitWidthDistance, fitDepthDistance, 1) * 1.75;
+      const distance = Math.max(fitHeightDistance, fitWidthDistance, fitDepthDistance, 1) * 1.35;
 
       camera.position.set(0, 0, distance * 1.55);
       camera.near = Math.max(distance / 100, 0.01);
