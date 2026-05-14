@@ -63,14 +63,14 @@ function buildModelHtml(params: {
       height: 100%;
       margin: 0;
       overflow: hidden;
-      background: transparent;
+      background: #101010;
       touch-action: none;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     #status {
       position: absolute;
       inset: 0;
-      display: flex;
+      display: none;
       align-items: center;
       justify-content: center;
       color: rgba(255,255,255,0.72);
@@ -84,7 +84,7 @@ function buildModelHtml(params: {
 </head>
 <body>
   <div id="root"></div>
-  <div id="status">模型加载中...</div>
+  <div id="status"></div>
   <script>
 ${viewerBundleSource}
   </script>
@@ -104,10 +104,11 @@ ${viewerBundleSource}
     const status = document.getElementById('status');
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     const textureLoader = new THREE.TextureLoader();
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setClearColor(0x101010, 1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
@@ -126,8 +127,8 @@ ${viewerBundleSource}
     controls.enablePan = false;
     controls.enableZoom = true;
     controls.rotateSpeed = 0.8;
-    controls.minDistance = 2.4;
-    controls.maxDistance = 8;
+    controls.minDistance = 0.1;
+    controls.maxDistance = 100;
     controls.minPolarAngle = config.allowZRotation ? 0.1 : Math.PI / 2;
     controls.maxPolarAngle = config.allowZRotation ? Math.PI - 0.1 : Math.PI / 2;
 
@@ -191,15 +192,22 @@ ${viewerBundleSource}
       const box = new THREE.Box3().setFromObject(object);
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
-      const maxDim = Math.max(size.x, size.y, size.z, 1);
-      const distance = maxDim / (2 * Math.tan((camera.fov * Math.PI) / 360));
+      const verticalFov = (camera.fov * Math.PI) / 180;
+      const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * Math.max(camera.aspect, 0.01));
+      const fitHeightDistance = size.y / (2 * Math.tan(verticalFov / 2));
+      const fitWidthDistance = size.x / (2 * Math.tan(horizontalFov / 2));
+      const fitDepthDistance = size.z * 1.8;
+      const distance = Math.max(fitHeightDistance, fitWidthDistance, fitDepthDistance, 1) * 1.75;
 
       camera.position.set(center.x, center.y, center.z + distance * 1.55);
       camera.near = Math.max(distance / 100, 0.01);
       camera.far = distance * 100;
       camera.updateProjectionMatrix();
       controls.target.copy(center);
+      controls.minDistance = Math.max(distance * 0.45, 0.1);
+      controls.maxDistance = distance * 4;
       controls.update();
+      controls.saveState();
     }
 
     async function init() {
@@ -455,7 +463,8 @@ function PhoneCaseModelViewerBase({
         }}
         scrollEnabled={false}
         bounces={false}
-        style={{ flex: 1, backgroundColor: 'transparent' }}
+        containerStyle={{ backgroundColor: '#101010' }}
+        style={{ flex: 1, backgroundColor: '#101010' }}
       />
       {!modelReady ? (
         <View
