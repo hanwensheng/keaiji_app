@@ -119,6 +119,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   }>();
   const canvasRef = useRef<View>(null);
   const exportCanvasRef = useRef<View>(null);
+  const exportTextureAtlasRef = useRef<View>(null);
   const canvasViewportRef = useRef<CanvasViewport>({
     scale: 1,
     translateX: 0,
@@ -454,7 +455,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
   const captureCanvasForExport = useCallback(
     async (mode: ExportLayerMode, result: ExportCaptureResult = 'tmpfile') => {
-      if (!exportCanvasRef.current) {
+      const captureTargetRef =
+        result === 'data-uri' && mode !== 'composite' ? exportTextureAtlasRef.current : exportCanvasRef.current;
+
+      if (!captureTargetRef) {
         return undefined;
       }
 
@@ -467,7 +471,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         }
       }
 
-      return captureRef(exportCanvasRef, {
+      return captureRef(captureTargetRef, {
         format: 'png',
         quality: 1,
         result,
@@ -972,43 +976,54 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             pointerEvents="none"
             style={{
               position: 'absolute',
-              left: -canvasRenderWidth - scaleSize(200),
+              left: -canvasRenderHeight - scaleSize(240),
               top: scaleEditorSize(DIY_CANVAS_FRAME_TOP),
               opacity: 0,
             }}>
-            <DiyEditorCanvas
-              ref={exportCanvasRef}
-              backgroundScene={draft.scenes.background}
-              foregroundScene={draft.scenes.foreground}
-              selectedElement={undefined}
-              assetUriMap={assetUriMap}
-              onPressElement={() => {}}
-              onPressEmpty={() => {}}
-              onBeginGesture={() => {}}
-              onUpdateTransform={() => {}}
-              onFinishGesture={() => {}}
-              viewportScale={1}
-              displayScale={canvasDisplayScale}
-              interactiveSceneKey={undefined}
-              showBackgroundLayer={
-                exportLayerMode === 'background' ||
-                (exportLayerMode === 'composite' && isDualMode)
-              }
-              showForegroundLayer={
-                exportLayerMode === 'foreground' ||
-                (exportLayerMode === 'composite' && (!isDualMode || draft.activeScene === 'foreground'))
-              }
-              backgroundLayerOpacity={
-                exportLayerMode === 'composite' && isDualMode && draft.activeScene === 'foreground'
-                  ? draft.scenes.foreground.backgroundOpacity
-                  : 1
-              }
-              showCaseOverlay={exportLayerMode === 'composite'}
-              caseBaseImageUri={draft.product.caseBaseImageUri}
-              caseBackImageUri={draft.product.caseBackImageUri}
-              caseMaskImageUri={draft.product.caseMaskImageUri}
-              transparentBackground={exportLayerMode !== 'composite'}
-            />
+            <View
+              ref={exportTextureAtlasRef}
+              style={{
+                width: canvasRenderHeight,
+                height: canvasRenderHeight,
+                backgroundColor: 'transparent',
+                overflow: 'hidden',
+                alignItems: 'flex-start',
+                justifyContent: 'flex-start',
+              }}>
+              <DiyEditorCanvas
+                ref={exportCanvasRef}
+                backgroundScene={draft.scenes.background}
+                foregroundScene={draft.scenes.foreground}
+                selectedElement={undefined}
+                assetUriMap={assetUriMap}
+                onPressElement={() => {}}
+                onPressEmpty={() => {}}
+                onBeginGesture={() => {}}
+                onUpdateTransform={() => {}}
+                onFinishGesture={() => {}}
+                viewportScale={1}
+                displayScale={canvasDisplayScale}
+                interactiveSceneKey={undefined}
+                showBackgroundLayer={
+                  exportLayerMode === 'background' ||
+                  (exportLayerMode === 'composite' && isDualMode)
+                }
+                showForegroundLayer={
+                  exportLayerMode === 'foreground' ||
+                  (exportLayerMode === 'composite' && (!isDualMode || draft.activeScene === 'foreground'))
+                }
+                backgroundLayerOpacity={
+                  exportLayerMode === 'composite' && isDualMode && draft.activeScene === 'foreground'
+                    ? draft.scenes.foreground.backgroundOpacity
+                    : 1
+                }
+                showCaseOverlay={exportLayerMode === 'composite'}
+                caseBaseImageUri={draft.product.caseBaseImageUri}
+                caseBackImageUri={draft.product.caseBackImageUri}
+                caseMaskImageUri={draft.product.caseMaskImageUri}
+                transparentBackground={exportLayerMode !== 'composite'}
+              />
+            </View>
           </View>
 
           <View
