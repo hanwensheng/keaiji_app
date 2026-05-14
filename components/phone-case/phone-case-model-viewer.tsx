@@ -67,6 +67,9 @@ function buildModelHtml(params: {
       touch-action: none;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
+    #root {
+      position: relative;
+    }
     #status {
       position: absolute;
       inset: 0;
@@ -107,12 +110,16 @@ ${viewerBundleSource}
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     const textureLoader = new THREE.TextureLoader();
     let currentModel = null;
+    let resizeObserver = null;
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setClearColor(0x101010, 1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.display = 'block';
     root.appendChild(renderer.domElement);
 
     scene.add(new THREE.HemisphereLight(0xffffff, 0xdedede, 2.4));
@@ -145,6 +152,12 @@ ${viewerBundleSource}
     }
 
     window.addEventListener('resize', resize);
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        resize();
+      });
+      resizeObserver.observe(root);
+    }
     resize();
 
     function loadTexture(uri) {
@@ -203,11 +216,11 @@ ${viewerBundleSource}
       const fitDepthDistance = size.z * 1.8;
       const distance = Math.max(fitHeightDistance, fitWidthDistance, fitDepthDistance, 1) * 1.75;
 
-      camera.position.set(center.x, center.y, center.z + distance * 1.55);
+      camera.position.set(0, 0, distance * 1.55);
       camera.near = Math.max(distance / 100, 0.01);
       camera.far = distance * 100;
       camera.updateProjectionMatrix();
-      controls.target.copy(center);
+      controls.target.set(0, 0, 0);
       controls.minDistance = Math.max(distance * 0.45, 0.1);
       controls.maxDistance = distance * 4;
       controls.update();
@@ -229,6 +242,9 @@ ${viewerBundleSource}
         (gltf) => {
           const model = gltf.scene;
           currentModel = model;
+          const modelBox = new THREE.Box3().setFromObject(model);
+          const modelCenter = modelBox.getCenter(new THREE.Vector3());
+          model.position.sub(modelCenter);
           const meshNames = [];
           let appliedBase = false;
           let appliedBackground = false;
@@ -284,6 +300,11 @@ ${viewerBundleSource}
 
     init();
     animate();
+    window.addEventListener('beforeunload', () => {
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+      }
+    });
   </script>
 </body>
 </html>`;
