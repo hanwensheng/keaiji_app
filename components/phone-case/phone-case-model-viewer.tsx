@@ -322,11 +322,6 @@ ${viewerBundleSource}
         return sourceTexture;
       }
 
-      const isSquareAtlas = Math.abs(width - height) <= 2;
-      if (isSquareAtlas) {
-        return sourceTexture;
-      }
-
       const size = Math.max(width, height);
       const canvas = document.createElement('canvas');
       canvas.width = size;
@@ -337,7 +332,8 @@ ${viewerBundleSource}
         return sourceTexture;
       }
 
-      const modelUvContentWidth = size * 0.481;
+      const isSquareAtlas = Math.abs(width - height) <= 2;
+      const modelUvContentWidth = isSquareAtlas ? size : size * 0.481;
       context.clearRect(0, 0, size, size);
       context.save();
       context.translate(0, size);
@@ -354,6 +350,7 @@ ${viewerBundleSource}
 
       postViewerMessage('texture:atlas', {
         type,
+        isSquareAtlas,
         sourceWidth: width,
         sourceHeight: height,
         atlasWidth: size,
