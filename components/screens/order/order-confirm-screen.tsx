@@ -65,6 +65,7 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
       draft.summary.renderedPreviewUri ??
       draft.summary.coverPreviewUri,
     caseBackImageUri: draft.product.caseBackImageUri ?? draft.product.caseBaseImageUri,
+    caseMaterialImageUri: draft.product.caseMaterialImageUri,
     caseMaskImageUri: draft.product.caseMaskImageUri,
     caseModelGlbUri: draft.product.caseModelGlbUri,
     backgroundTextureUri: draft.product.craftMode === 'dual' ? draft.summary.printImg1Uri : undefined,
@@ -463,6 +464,7 @@ export function OrderConfirmScreen() {
         imageUri={product?.previewUri}
         modelUrl={product?.caseModelGlbUri}
         baseTextureUri={product?.caseBackImageUri}
+        caseMaterialTextureUri={product?.caseMaterialImageUri}
         maskTextureUri={product?.caseMaskImageUri}
         backgroundTextureUri={product?.backgroundTextureUri}
         foregroundTextureUri={product?.foregroundTextureUri}

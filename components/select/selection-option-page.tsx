@@ -33,6 +33,13 @@ export type SelectionSecondaryOption = {
   title: string;
 };
 
+export type SelectionConfirmPayload = {
+  /** 当前确认的选项 key。 */
+  selectedKey: string;
+  /** 当前顶部素材切换图下标。 */
+  previewIndex: number;
+};
+
 /**
  * 通用选择页组件属性。
  */
@@ -50,7 +57,7 @@ type SelectionOptionPageProps = {
   /** 点击返回时触发。 */
   onBack: () => void;
   /** 点击确认按钮时触发。 */
-  onConfirm: () => void;
+  onConfirm: (payload?: SelectionConfirmPayload) => void;
   /** 是否为 tab 页面，tab 页面不额外叠加底部安全区。 */
   hasTabBar?: boolean;
   /** 底部二级规格列表。 */
@@ -626,7 +633,12 @@ export function SelectionOptionPage({
 
           <Pressable
             accessibilityRole="button"
-            onPress={onConfirm}
+            onPress={() => {
+              onConfirm({
+                selectedKey,
+                previewIndex,
+              });
+            }}
             style={{
               marginTop: scaleSize(14),
               height: scaleSize(48),

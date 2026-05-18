@@ -197,19 +197,18 @@ export function HotWorkDetailScreen() {
         <View
           style={{
             width: '100%',
-            flexDirection: 'row',
             alignItems: 'center',
-            justifyContent: 'space-between',
+            justifyContent: 'center',
             marginTop: scaleSize(10),
             paddingBottom: Math.max(insets.bottom, scaleSize(18)),
           }}>
           <Text
             numberOfLines={1}
             style={{
-              flex: 1,
               color: '#2D2D2D',
               fontSize: scaleSize(12),
               lineHeight: scaleSize(17),
+              textAlign: 'center',
             }}>
              {detail?.modelLabel}    {detail?.craftLabel} {detail?.materialLabel}
           </Text>

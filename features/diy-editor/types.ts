@@ -212,6 +212,8 @@ export type DiyDraftProduct = {
   caseBaseImageUri?: string;
   /** 手机真图/背图，用于编辑器底层和 3D 模型 base 贴图。 */
   caseBackImageUri?: string;
+  /** 手机壳材质图，来自壳材质接口 caseImg，固定覆盖在机型图上方。 */
+  caseMaterialImageUri?: string;
   /** 手机壳线稿透明图，用于标识可编辑区域，显示在底图和用户图层之间。 */
   caseLineImageUri?: string;
   /** 手机壳遮罩透明图，用于遮挡镜头等不可编辑区域，显示在最顶层。 */

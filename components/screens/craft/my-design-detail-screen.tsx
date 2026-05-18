@@ -305,6 +305,7 @@ export function MyDesignDetailScreen() {
         <PhoneCaseDesignPreview
           modelUrl={draft.product.caseModelGlbUri}
           baseTextureUri={draft.product.caseBackImageUri ?? draft.product.caseBaseImageUri}
+          caseMaterialTextureUri={draft.product.caseMaterialImageUri}
           backgroundTextureUri={draft.product.craftMode === 'dual' ? draft.summary.printImg1Uri : undefined}
           foregroundTextureUri={draft.product.craftMode === 'dual' ? draft.summary.printImg2Uri : draft.summary.printImg1Uri}
           fallbackImageUri={previewUri}
@@ -325,7 +326,13 @@ export function MyDesignDetailScreen() {
             alignItems: 'center',
             gap: scaleSize(10),
           }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(4) }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: scaleSize(4),
+            }}>
             <BrandDetailMark brandName={draft.product.brandName} size={scaleSize(12)} />
             <Text
               style={{
@@ -333,6 +340,7 @@ export function MyDesignDetailScreen() {
                 fontSize: scaleSize(12),
                 lineHeight: scaleSize(12),
                 fontWeight: '400',
+                textAlign: 'center',
               }}>
               {buildCompactLabel(draft.product.modelName)}
             </Text>

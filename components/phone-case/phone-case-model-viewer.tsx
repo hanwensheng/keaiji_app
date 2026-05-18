@@ -1,10 +1,11 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
 import type { ViewStyle } from 'react-native';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
+import Svg, { Path } from 'react-native-svg';
 
 import { debugLog } from '@/api';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -12,6 +13,7 @@ import { useDesignScale } from '@/hooks/use-design-scale';
 type PhoneCaseModelViewerProps = {
   modelUrl: string;
   baseTextureUri?: string;
+  caseMaterialTextureUri?: string;
   backgroundTextureUri?: string;
   foregroundTextureUri?: string;
   allowZRotation?: boolean;
@@ -19,10 +21,83 @@ type PhoneCaseModelViewerProps = {
   onModelStateChange?: (state: 'loading' | 'loaded' | 'failed') => void;
 };
 
+type ViewerCommand = 'reset' | 'rotate-left' | 'rotate-right' | 'zoom-in' | 'zoom-out';
+type ViewerControlIconProps = {
+  command: ViewerCommand;
+  size: number;
+  color?: string;
+};
+
 // Metro assets are still loaded through require in React Native.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const VIEWER_BUNDLE_ASSET = require('@/assets/phone-case-viewer/phone-case-viewer.bundle');
 let viewerBundleSourcePromise: Promise<string> | null = null;
+const textureDataUriCache = new Map<string, Promise<string | undefined>>();
+
+function ViewerControlIcon({ command, size, color = '#222222' }: ViewerControlIconProps) {
+  if (command === 'reset') {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+        <Path
+          d="M6.2 8.4C7.5 5.9 10.2 4.5 13 5C16.9 5.7 19.2 9.6 17.9 13.3C16.8 16.4 13.5 18.1 10.4 17.2C8.9 16.8 7.7 15.9 6.9 14.7"
+          stroke={color}
+          strokeWidth={2}
+          strokeLinecap="round"
+        />
+        <Path
+          d="M6.1 5.3V8.6H9.4"
+          stroke={color}
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    );
+  }
+
+  if (command === 'rotate-left' || command === 'rotate-right') {
+    const scaleX = command === 'rotate-left' ? 1 : -1;
+
+    return (
+      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+        <Path
+          d="M8 8.2C9.1 7.4 10.5 7 12 7C15.9 7 19 9.2 19 12C19 14.8 15.9 17 12 17C8.1 17 5 14.8 5 12C5 10.8 5.6 9.7 6.6 8.9"
+          stroke={color}
+          strokeWidth={2}
+          strokeLinecap="round"
+          transform={`translate(12 0) scale(${scaleX} 1) translate(-12 0)`}
+        />
+        <Path
+          d="M8.1 5.8V8.9H5"
+          stroke={color}
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          transform={`translate(12 0) scale(${scaleX} 1) translate(-12 0)`}
+        />
+      </Svg>
+    );
+  }
+
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M6 12H18"
+        stroke={color}
+        strokeWidth={2.2}
+        strokeLinecap="round"
+      />
+      {command === 'zoom-in' ? (
+        <Path
+          d="M12 6V18"
+          stroke={color}
+          strokeWidth={2.2}
+          strokeLinecap="round"
+        />
+      ) : null}
+    </Svg>
+  );
+}
 
 async function loadViewerBundleSource() {
   if (!viewerBundleSourcePromise) {
@@ -41,9 +116,50 @@ function serialize(value: unknown) {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
+function resolveTextureMimeType(uri: string) {
+  const normalized = uri.split('?')[0]?.split('#')[0]?.toLowerCase() ?? '';
+
+  if (normalized.endsWith('.jpg') || normalized.endsWith('.jpeg')) {
+    return 'image/jpeg';
+  }
+
+  if (normalized.endsWith('.webp')) {
+    return 'image/webp';
+  }
+
+  return 'image/png';
+}
+
+async function fetchTextureAsDataUri(uri: string) {
+  const response = await fetch(uri);
+
+  if (!response.ok) {
+    throw new Error(`texture request failed: ${response.status}`);
+  }
+
+  const blob = await response.blob();
+
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+        return;
+      }
+
+      reject(new Error('texture blob read failed'));
+    };
+    reader.onerror = () => {
+      reject(new Error('texture blob read failed'));
+    };
+    reader.readAsDataURL(blob);
+  });
+}
+
 function buildModelHtml(params: {
   modelUrl: string;
   baseTextureUri?: string;
+  caseMaterialTextureUri?: string;
   backgroundTextureUri?: string;
   foregroundTextureUri?: string;
   allowZRotation: boolean;
@@ -63,7 +179,7 @@ function buildModelHtml(params: {
       height: 100%;
       margin: 0;
       overflow: hidden;
-      background: #101010;
+      background: #FFFFFF;
       touch-action: none;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
@@ -76,8 +192,9 @@ function buildModelHtml(params: {
       display: none;
       align-items: center;
       justify-content: center;
-      color: rgba(255,255,255,0.72);
+      color: rgba(34,34,34,0.72);
       font-size: 13px;
+      text-align: center;
       pointer-events: none;
     }
     canvas {
@@ -113,7 +230,7 @@ ${viewerBundleSource}
     let resizeObserver = null;
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setClearColor(0x101010, 1);
+    renderer.setClearColor(0xffffff, 1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
@@ -132,9 +249,11 @@ ${viewerBundleSource}
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
+    controls.dampingFactor = 0.18;
     controls.enablePan = false;
     controls.enableZoom = true;
-    controls.rotateSpeed = 0.8;
+    controls.rotateSpeed = 1.45;
+    controls.zoomSpeed = 1.65;
     controls.minDistance = 0.1;
     controls.maxDistance = 100;
     controls.minPolarAngle = config.allowZRotation ? 0.1 : Math.PI / 2;
@@ -174,7 +293,11 @@ ${viewerBundleSource}
             texture.flipY = false;
             texture.wrapS = THREE.ClampToEdgeWrapping;
             texture.wrapT = THREE.ClampToEdgeWrapping;
-            postViewerMessage('texture:loaded', { uri });
+            postViewerMessage('texture:loaded', {
+              uri,
+              width: texture.image && texture.image.width,
+              height: texture.image && texture.image.height
+            });
             resolve(texture);
           },
           undefined,
@@ -186,14 +309,74 @@ ${viewerBundleSource}
       });
     }
 
+    function createUvAtlasTexture(sourceTexture, type) {
+      if (!sourceTexture || !sourceTexture.image) {
+        return sourceTexture;
+      }
+
+      const image = sourceTexture.image;
+      const width = image.naturalWidth || image.videoWidth || image.width || 0;
+      const height = image.naturalHeight || image.videoHeight || image.height || 0;
+
+      if (!width || !height) {
+        return sourceTexture;
+      }
+
+      const isSquareAtlas = Math.abs(width - height) <= 2;
+      if (isSquareAtlas) {
+        return sourceTexture;
+      }
+
+      const size = Math.max(width, height);
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const context = canvas.getContext('2d');
+
+      if (!context) {
+        return sourceTexture;
+      }
+
+      const modelUvContentWidth = size * 0.481;
+      context.clearRect(0, 0, size, size);
+      context.save();
+      context.translate(0, size);
+      context.scale(1, -1);
+      context.drawImage(image, 0, 0, modelUvContentWidth, size);
+      context.restore();
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.flipY = false;
+      texture.wrapS = THREE.ClampToEdgeWrapping;
+      texture.wrapT = THREE.ClampToEdgeWrapping;
+      texture.needsUpdate = true;
+
+      postViewerMessage('texture:atlas', {
+        type,
+        sourceWidth: width,
+        sourceHeight: height,
+        atlasWidth: size,
+        atlasHeight: size,
+        contentWidth: modelUvContentWidth
+      });
+
+      return texture;
+    }
+
     function applyTexture(node, texture, transparent) {
       if (!node.isMesh || !texture || !node.material) {
         return;
       }
 
-      const material = Array.isArray(node.material) ? node.material[0] : node.material;
-      const nextMaterial = material.clone();
-      nextMaterial.map = texture;
+      const nextMaterial = new THREE.MeshBasicMaterial({
+        map: texture,
+        transparent,
+        alphaTest: transparent ? 0.01 : 0,
+        depthWrite: !transparent,
+        side: transparent ? THREE.DoubleSide : THREE.FrontSide,
+        toneMapped: false
+      });
       nextMaterial.needsUpdate = true;
 
       if (transparent) {
@@ -213,7 +396,7 @@ ${viewerBundleSource}
       const fitHeightDistance = size.y / (2 * Math.tan(verticalFov / 2));
       const fitWidthDistance = size.x / (2 * Math.tan(horizontalFov / 2));
       const fitDepthDistance = size.z * 1.8;
-      const distance = Math.max(fitHeightDistance, fitWidthDistance, fitDepthDistance, 1) * 1.35;
+      const distance = Math.max(fitHeightDistance, fitWidthDistance, fitDepthDistance, 1) * 1.04;
 
       camera.position.set(0, 0, distance * 1.55);
       camera.near = Math.max(distance / 100, 0.01);
@@ -226,13 +409,77 @@ ${viewerBundleSource}
       controls.saveState();
     }
 
-    async function init() {
+    function rotateCamera(delta) {
+      const offset = camera.position.clone().sub(controls.target);
+      offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), delta);
+      camera.position.copy(controls.target).add(offset);
+      camera.updateProjectionMatrix();
+      controls.update();
+    }
+
+    function zoomCamera(scale) {
+      const offset = camera.position.clone().sub(controls.target);
+      const nextDistance = Math.min(
+        Math.max(offset.length() * scale, controls.minDistance),
+        controls.maxDistance
+      );
+      offset.setLength(nextDistance);
+      camera.position.copy(controls.target).add(offset);
+      camera.updateProjectionMatrix();
+      controls.update();
+    }
+
+    function runViewerCommand(command) {
+      if (!currentModel) {
+        return;
+      }
+
+      if (command === 'reset') {
+        controls.reset();
+        return;
+      }
+
+      if (command === 'rotate-left') {
+        rotateCamera(-Math.PI / 8);
+        return;
+      }
+
+      if (command === 'rotate-right') {
+        rotateCamera(Math.PI / 8);
+        return;
+      }
+
+      if (command === 'zoom-in') {
+        zoomCamera(0.82);
+        return;
+      }
+
+      if (command === 'zoom-out') {
+        zoomCamera(1.18);
+      }
+    }
+
+    function handleNativeMessage(event) {
+      try {
+        const message = JSON.parse(event.data || '{}');
+        if (message.type === 'viewer:command') {
+          runViewerCommand(message.command);
+        }
+      } catch (error) {}
+    }
+
+    document.addEventListener('message', handleNativeMessage);
+    window.addEventListener('message', handleNativeMessage);
+
+async function init() {
       setStatus('贴图加载中...');
-      const [baseTexture, backgroundTexture, foregroundTexture] = await Promise.all([
-        loadTexture(config.baseTextureUri),
+      const [baseTexture, rawBackgroundTexture, rawForegroundTexture] = await Promise.all([
+        loadTexture(config.caseMaterialTextureUri || config.baseTextureUri),
         loadTexture(config.backgroundTextureUri),
         loadTexture(config.foregroundTextureUri),
       ]);
+      const backgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background');
+      const foregroundTexture = createUvAtlasTexture(rawForegroundTexture, 'foreground');
 
       setStatus('模型加载中...');
       const loader = new GLTFLoader();
@@ -280,7 +527,16 @@ ${viewerBundleSource}
             appliedForeground,
             hasBaseTexture: Boolean(baseTexture),
             hasBackgroundTexture: Boolean(backgroundTexture),
-            hasForegroundTexture: Boolean(foregroundTexture)
+            hasForegroundTexture: Boolean(foregroundTexture),
+            baseTextureSize: baseTexture && baseTexture.image
+              ? { width: baseTexture.image.width, height: baseTexture.image.height }
+              : null,
+            backgroundTextureSize: backgroundTexture && backgroundTexture.image
+              ? { width: backgroundTexture.image.width, height: backgroundTexture.image.height }
+              : null,
+            foregroundTextureSize: foregroundTexture && foregroundTexture.image
+              ? { width: foregroundTexture.image.width, height: foregroundTexture.image.height }
+              : null
           });
         },
         undefined,
@@ -303,6 +559,8 @@ ${viewerBundleSource}
       if (resizeObserver) {
         resizeObserver.disconnect();
       }
+      document.removeEventListener('message', handleNativeMessage);
+      window.removeEventListener('message', handleNativeMessage);
     });
   </script>
 </body>
@@ -312,6 +570,7 @@ ${viewerBundleSource}
 function PhoneCaseModelViewerBase({
   modelUrl,
   baseTextureUri,
+  caseMaterialTextureUri,
   backgroundTextureUri,
   foregroundTextureUri,
   allowZRotation = false,
@@ -319,27 +578,123 @@ function PhoneCaseModelViewerBase({
   onModelStateChange,
 }: PhoneCaseModelViewerProps) {
   const { scaleSize } = useDesignScale();
+  const webViewRef = useRef<WebView>(null);
   const [viewerBundleSource, setViewerBundleSource] = useState<string>();
   const [modelReady, setModelReady] = useState(false);
   const [modelFailed, setModelFailed] = useState(false);
   const [loadingText, setLoadingText] = useState('模型加载中...');
+  const [texturesReady, setTexturesReady] = useState(false);
+  const [resolvedTextures, setResolvedTextures] = useState<{
+    baseTextureUri?: string;
+    caseMaterialTextureUri?: string;
+    backgroundTextureUri?: string;
+    foregroundTextureUri?: string;
+  }>({});
+
+  const resolveTextureForWebView = (uri?: string) => {
+    if (!uri || uri.startsWith('data:')) {
+      return uri;
+    }
+
+    if (!textureDataUriCache.has(uri)) {
+      textureDataUriCache.set(
+        uri,
+        (async () => {
+          if (/^https?:\/\//i.test(uri)) {
+            return fetchTextureAsDataUri(uri);
+          }
+
+          const file = new File(uri);
+          const base64 = await file.base64();
+
+          return `data:${resolveTextureMimeType(uri)};base64,${base64}`;
+        })()
+      );
+    }
+
+    return textureDataUriCache.get(uri);
+  };
 
   useEffect(() => {
     debugLog('phone-case-viewer', 'props', {
       modelUrl,
       baseTextureUri,
+      caseMaterialTextureUri,
       backgroundTextureUri,
       foregroundTextureUri,
       allowZRotation,
     });
-  }, [allowZRotation, backgroundTextureUri, baseTextureUri, foregroundTextureUri, modelUrl]);
+  }, [
+    allowZRotation,
+    backgroundTextureUri,
+    baseTextureUri,
+    caseMaterialTextureUri,
+    foregroundTextureUri,
+    modelUrl,
+  ]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setTexturesReady(false);
+
+    Promise.all([
+      resolveTextureForWebView(baseTextureUri),
+      resolveTextureForWebView(caseMaterialTextureUri),
+      resolveTextureForWebView(backgroundTextureUri),
+      resolveTextureForWebView(foregroundTextureUri),
+    ])
+      .then(([nextBaseTextureUri, nextCaseMaterialTextureUri, nextBackgroundTextureUri, nextForegroundTextureUri]) => {
+        if (cancelled) {
+          return;
+        }
+
+        setResolvedTextures({
+          baseTextureUri: nextBaseTextureUri,
+          caseMaterialTextureUri: nextCaseMaterialTextureUri,
+          backgroundTextureUri: nextBackgroundTextureUri,
+          foregroundTextureUri: nextForegroundTextureUri,
+        });
+        setTexturesReady(true);
+      })
+      .catch((error) => {
+        if (cancelled) {
+          return;
+        }
+
+        debugLog(
+          'phone-case-viewer',
+          'texture uri resolve failed',
+          { message: error instanceof Error ? error.message : String(error) },
+          'error'
+        );
+        setResolvedTextures({
+          baseTextureUri,
+          caseMaterialTextureUri,
+          backgroundTextureUri,
+          foregroundTextureUri,
+        });
+        setTexturesReady(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [baseTextureUri, caseMaterialTextureUri, backgroundTextureUri, foregroundTextureUri]);
 
   useEffect(() => {
     setModelReady(false);
     setModelFailed(false);
     setLoadingText('模型加载中...');
     onModelStateChange?.('loading');
-  }, [allowZRotation, backgroundTextureUri, baseTextureUri, foregroundTextureUri, modelUrl, onModelStateChange]);
+  }, [
+    allowZRotation,
+    backgroundTextureUri,
+    baseTextureUri,
+    caseMaterialTextureUri,
+    foregroundTextureUri,
+    modelUrl,
+    onModelStateChange,
+  ]);
 
   useEffect(() => {
     let mounted = true;
@@ -372,15 +727,24 @@ function PhoneCaseModelViewerBase({
     () => ({
       html: buildModelHtml({
         modelUrl,
-        baseTextureUri,
-        backgroundTextureUri,
-        foregroundTextureUri,
+        baseTextureUri: resolvedTextures.baseTextureUri,
+        caseMaterialTextureUri: resolvedTextures.caseMaterialTextureUri,
+        backgroundTextureUri: resolvedTextures.backgroundTextureUri,
+        foregroundTextureUri: resolvedTextures.foregroundTextureUri,
         allowZRotation,
         viewerBundleSource: viewerBundleSource ?? '',
       }),
       baseUrl: '',
     }),
-    [allowZRotation, backgroundTextureUri, baseTextureUri, foregroundTextureUri, modelUrl, viewerBundleSource]
+    [
+      allowZRotation,
+      modelUrl,
+      resolvedTextures.backgroundTextureUri,
+      resolvedTextures.baseTextureUri,
+      resolvedTextures.caseMaterialTextureUri,
+      resolvedTextures.foregroundTextureUri,
+      viewerBundleSource,
+    ]
   );
 
   const handleMessage = (event: WebViewMessageEvent) => {
@@ -412,6 +776,18 @@ function PhoneCaseModelViewerBase({
     }
   };
 
+  const sendViewerCommand = useCallback((command: ViewerCommand) => {
+    webViewRef.current?.postMessage(JSON.stringify({ type: 'viewer:command', command }));
+  }, []);
+
+  const controlButtons: Array<{ label: string; command: ViewerCommand }> = [
+    { label: '复位', command: 'reset' },
+    { label: '左转', command: 'rotate-left' },
+    { label: '右转', command: 'rotate-right' },
+    { label: '放大', command: 'zoom-in' },
+    { label: '缩小', command: 'zoom-out' },
+  ];
+
   if (!modelUrl) {
     return (
       <View
@@ -419,27 +795,29 @@ function PhoneCaseModelViewerBase({
           {
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: '#101010',
+            backgroundColor: '#FFFFFF',
           },
           style,
         ]}>
-        <Text style={{ color: '#FFFFFF', fontSize: scaleSize(13) }}>暂无模型</Text>
+        <Text style={{ color: '#222222', fontSize: scaleSize(13), textAlign: 'center' }}>暂无模型</Text>
       </View>
     );
   }
 
-  if (viewerBundleSource === undefined) {
+  if (viewerBundleSource === undefined || !texturesReady) {
     return (
       <View
         style={[
           {
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: '#101010',
+            backgroundColor: '#FFFFFF',
           },
           style,
         ]}>
-        <Text style={{ color: '#FFFFFF', fontSize: scaleSize(13) }}>渲染器加载中...</Text>
+        <Text style={{ color: '#222222', fontSize: scaleSize(13), textAlign: 'center' }}>
+          {!texturesReady ? '贴图准备中...' : '渲染器加载中...'}
+        </Text>
       </View>
     );
   }
@@ -451,18 +829,21 @@ function PhoneCaseModelViewerBase({
           {
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: '#101010',
+            backgroundColor: '#FFFFFF',
           },
           style,
         ]}>
-        <Text style={{ color: '#FFFFFF', fontSize: scaleSize(13) }}>渲染器加载失败</Text>
+        <Text style={{ color: '#222222', fontSize: scaleSize(13), textAlign: 'center' }}>
+          渲染器加载失败
+        </Text>
       </View>
     );
   }
 
   return (
-    <View style={[{ overflow: 'hidden', backgroundColor: '#101010' }, style]}>
+    <View style={[{ overflow: 'hidden', backgroundColor: '#FFFFFF' }, style]}>
       <WebView
+        ref={webViewRef}
         originWhitelist={['*']}
         source={source}
         javaScriptEnabled
@@ -480,17 +861,61 @@ function PhoneCaseModelViewerBase({
           debugLog('phone-case-viewer', 'webview error', event.nativeEvent, 'error');
         }}
         onHttpError={(event) => {
-          setModelFailed(true);
-          setModelReady(false);
-          setLoadingText('模型加载失败');
-          onModelStateChange?.('failed');
           debugLog('phone-case-viewer', 'webview http error', event.nativeEvent, 'error');
         }}
         scrollEnabled={false}
         bounces={false}
-        containerStyle={{ backgroundColor: '#101010' }}
-        style={{ flex: 1, backgroundColor: '#101010' }}
+        containerStyle={{ backgroundColor: '#FFFFFF' }}
+        style={{ flex: 1, backgroundColor: '#FFFFFF' }}
       />
+      {modelReady ? (
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: scaleSize(12),
+            alignItems: 'center',
+            paddingHorizontal: scaleSize(12),
+          }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              columnGap: scaleSize(8),
+              paddingHorizontal: scaleSize(10),
+              paddingVertical: scaleSize(8),
+              borderRadius: scaleSize(24),
+              backgroundColor: 'rgba(255,255,255,0.92)',
+              shadowColor: '#000000',
+              shadowOffset: { width: 0, height: scaleSize(4) },
+              shadowOpacity: 0.12,
+              shadowRadius: scaleSize(12),
+              elevation: 6,
+            }}>
+            {controlButtons.map((item) => (
+              <Pressable
+                key={item.command}
+                accessibilityRole="button"
+                accessibilityLabel={item.label}
+                onPress={() => sendViewerCommand(item.command)}
+                hitSlop={scaleSize(8)}
+                style={({ pressed }) => ({
+                  width: scaleSize(34),
+                  height: scaleSize(34),
+                  borderRadius: scaleSize(17),
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: pressed ? '#EDEDED' : '#F7F7F7',
+                })}>
+                <ViewerControlIcon command={item.command} size={scaleSize(20)} />
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : null}
       {!modelReady ? (
         <View
           pointerEvents="none"
@@ -499,14 +924,14 @@ function PhoneCaseModelViewerBase({
             inset: 0,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: 'rgba(16,16,16,0.72)',
+            backgroundColor: 'rgba(255,255,255,0.72)',
             paddingHorizontal: scaleSize(20),
           }}>
-          {!modelFailed ? <ActivityIndicator size="small" color="#FFFFFF" /> : null}
+          {!modelFailed ? <ActivityIndicator size="small" color="#222222" /> : null}
           <Text
             style={{
               marginTop: scaleSize(10),
-              color: '#FFFFFF',
+              color: '#222222',
               fontSize: scaleSize(13),
               textAlign: 'center',
             }}>

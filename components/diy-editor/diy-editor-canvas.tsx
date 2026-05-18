@@ -8,6 +8,7 @@ import { useDesignScale } from '@/hooks/use-design-scale';
 import { DiyEditorSelectionOverlay } from './diy-editor-selection-overlay';
 
 const PHONE_CASE_IMAGE = require('@/assets/images/default-phone.png');
+const MAGSAFE_RING_IMAGE = require('@/assets/images/magsafe-ring.png');
 
 type DiyEditorCanvasProps = {
   /** 背景场景。 */
@@ -50,8 +51,12 @@ type DiyEditorCanvasProps = {
   caseBaseImageUri?: string;
   /** 手机真图/背图，显示在用户图层下方。 */
   caseBackImageUri?: string;
+  /** 手机壳材质图，固定覆盖在机型图上方，不参与编辑。 */
+  caseMaterialImageUri?: string;
   /** 手机壳遮罩透明图，显示在最顶层。 */
   caseMaskImageUri?: string;
+  /** 是否显示磁吸环覆盖层。 */
+  showMagSafeRing?: boolean;
   /** 是否使用透明画布背景，导出 3D 贴图时启用。 */
   transparentBackground?: boolean;
 };
@@ -82,7 +87,9 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     showCaseOverlay = true,
     caseBaseImageUri,
     caseBackImageUri,
+    caseMaterialImageUri,
     caseMaskImageUri,
+    showMagSafeRing = false,
     transparentBackground = false,
   },
   ref
@@ -97,11 +104,18 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const innerRadius = scaleCanvasValue(38);
   const cameraBlockWidth = scaleCanvasValue(198);
   const cameraBlockHeight = scaleCanvasValue(112);
-  const hasCaseArtwork = Boolean(caseBackImageUri || caseBaseImageUri || caseMaskImageUri);
+  const hasCaseArtwork = Boolean(
+    caseBackImageUri || caseBaseImageUri || caseMaterialImageUri || caseMaskImageUri
+  );
   const caseBackSource = caseBackImageUri || caseBaseImageUri
     ? { uri: caseBackImageUri ?? caseBaseImageUri ?? '' }
     : PHONE_CASE_IMAGE;
+  const caseMaterialSource = caseMaterialImageUri ? { uri: caseMaterialImageUri } : undefined;
   const caseMaskSource = caseMaskImageUri ? { uri: caseMaskImageUri } : undefined;
+  const magSafeRingWidth = canvasWidth * 0.42;
+  const magSafeRingHeight = magSafeRingWidth * (394 / 288);
+  const magSafeRingLeft = (canvasWidth - magSafeRingWidth) / 2;
+  const magSafeRingTop = canvasHeight * 0.47;
   /**
    * 渲染单个画布元素。
    */
@@ -300,6 +314,18 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               height: canvasHeight,
             }}
           />
+          {caseMaterialSource ? (
+            <Image
+              source={caseMaterialSource}
+              resizeMode="cover"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: canvasWidth,
+                height: canvasHeight,
+              }}
+            />
+          ) : null}
         </View>
       ) : null}
 
@@ -426,6 +452,22 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               inset: 0,
               width: canvasWidth,
               height: canvasHeight,
+            }}
+          />
+        </View>
+      ) : null}
+
+      {showMagSafeRing ? (
+        <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
+          <Image
+            source={MAGSAFE_RING_IMAGE}
+            resizeMode="contain"
+            style={{
+              position: 'absolute',
+              left: magSafeRingLeft,
+              top: magSafeRingTop,
+              width: magSafeRingWidth,
+              height: magSafeRingHeight,
             }}
           />
         </View>

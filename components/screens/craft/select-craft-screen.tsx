@@ -472,6 +472,7 @@ export function SelectCraftScreen() {
   const [previewModelAssets, setPreviewModelAssets] = useState<{
     caseBackImageUri?: string;
     caseBaseImageUri?: string;
+    caseMaterialImageUri?: string;
     caseMaskImageUri?: string;
     caseModelGlbUri?: string;
     craftMode?: 'single' | 'dual';
@@ -635,6 +636,7 @@ export function SelectCraftScreen() {
     setPreviewModelAssets({
       caseBackImageUri: nextDraft.product.caseBackImageUri,
       caseBaseImageUri: nextDraft.product.caseBaseImageUri,
+      caseMaterialImageUri: nextDraft.product.caseMaterialImageUri,
       caseMaskImageUri: nextDraft.product.caseMaskImageUri,
       caseModelGlbUri: nextDraft.product.caseModelGlbUri,
       craftMode: nextDraft.product.craftMode,
@@ -771,6 +773,7 @@ export function SelectCraftScreen() {
         brandName: nextBrandName,
         caseBaseImageUri: currentDraft?.product.caseBaseImageUri,
         caseBackImageUri: currentDraft?.product.caseBackImageUri,
+        caseMaterialImageUri: currentDraft?.product.caseMaterialImageUri,
         caseLineImageUri: currentDraft?.product.caseLineImageUri,
         caseMaskImageUri: currentDraft?.product.caseMaskImageUri,
         caseModelGlbUri: currentDraft?.product.caseModelGlbUri,
@@ -789,6 +792,7 @@ export function SelectCraftScreen() {
       setPreviewModelAssets({
         caseBackImageUri: nextDraft.product.caseBackImageUri,
         caseBaseImageUri: nextDraft.product.caseBaseImageUri,
+        caseMaterialImageUri: nextDraft.product.caseMaterialImageUri,
         caseMaskImageUri: nextDraft.product.caseMaskImageUri,
         caseModelGlbUri: nextDraft.product.caseModelGlbUri,
         craftMode: nextDraft.product.craftMode,
@@ -852,6 +856,7 @@ export function SelectCraftScreen() {
       setPreviewModelAssets({
         caseBackImageUri: savedDraft.product.caseBackImageUri,
         caseBaseImageUri: savedDraft.product.caseBaseImageUri,
+        caseMaterialImageUri: savedDraft.product.caseMaterialImageUri,
         caseMaskImageUri: savedDraft.product.caseMaskImageUri,
         caseModelGlbUri: savedDraft.product.caseModelGlbUri,
         craftMode: savedDraft.product.craftMode,
@@ -1076,6 +1081,7 @@ export function SelectCraftScreen() {
         imageUri={latestDesignPreviewUri}
         modelUrl={previewModelAssets.caseModelGlbUri}
         baseTextureUri={previewModelAssets.caseBackImageUri ?? previewModelAssets.caseBaseImageUri}
+        caseMaterialTextureUri={previewModelAssets.caseMaterialImageUri}
         maskTextureUri={previewModelAssets.caseMaskImageUri}
         backgroundTextureUri={previewModelAssets.craftMode === 'dual' ? diySummary?.printImg1Uri : undefined}
         foregroundTextureUri={previewModelAssets.craftMode === 'dual' ? diySummary?.printImg2Uri : diySummary?.printImg1Uri}

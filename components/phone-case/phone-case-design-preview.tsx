@@ -12,6 +12,7 @@ const FALLBACK_PHONE_SOURCE = require('@/assets/images/default-phone.png');
 type PhoneCaseDesignPreviewProps = {
   modelUrl?: string;
   baseTextureUri?: string;
+  caseMaterialTextureUri?: string;
   backgroundTextureUri?: string;
   foregroundTextureUri?: string;
   maskTextureUri?: string;
@@ -27,6 +28,7 @@ type PhoneCaseDesignPreviewProps = {
 export function PhoneCaseDesignPreview({
   modelUrl,
   baseTextureUri,
+  caseMaterialTextureUri,
   backgroundTextureUri,
   foregroundTextureUri,
   maskTextureUri,
@@ -71,13 +73,23 @@ export function PhoneCaseDesignPreview({
       }
       task.cancel();
     };
-  }, [deferModelMount, shouldUseModel, modelUrl, backgroundTextureUri, foregroundTextureUri, baseTextureUri, maskTextureUri]);
+  }, [
+    deferModelMount,
+    shouldUseModel,
+    modelUrl,
+    backgroundTextureUri,
+    foregroundTextureUri,
+    baseTextureUri,
+    caseMaterialTextureUri,
+    maskTextureUri,
+  ]);
 
   if (shouldUseModel && modelUrl && modelMountReady && !modelFailed) {
     return (
       <PhoneCaseModelViewer
         modelUrl={modelUrl}
         baseTextureUri={baseTextureUri}
+        caseMaterialTextureUri={caseMaterialTextureUri}
         backgroundTextureUri={backgroundTextureUri}
         foregroundTextureUri={foregroundTextureUri}
         allowZRotation={allowZRotation}
@@ -90,7 +102,11 @@ export function PhoneCaseDesignPreview({
   }
 
   const hasCompositeLayers = Boolean(
-    baseTextureUri || backgroundTextureUri || foregroundTextureUri || maskTextureUri
+    baseTextureUri ||
+      caseMaterialTextureUri ||
+      backgroundTextureUri ||
+      foregroundTextureUri ||
+      maskTextureUri
   );
   const baseSource: ImageSourcePropType | undefined =
     baseTextureUri
@@ -101,12 +117,64 @@ export function PhoneCaseDesignPreview({
   const backgroundLayerSource: ImageSourcePropType | undefined = backgroundTextureUri
     ? { uri: backgroundTextureUri }
     : undefined;
+  const caseMaterialLayerSource: ImageSourcePropType | undefined = caseMaterialTextureUri
+    ? { uri: caseMaterialTextureUri }
+    : undefined;
   const foregroundLayerSource: ImageSourcePropType | undefined = foregroundTextureUri
     ? { uri: foregroundTextureUri }
     : undefined;
   const maskLayerSource: ImageSourcePropType | undefined = maskTextureUri
     ? { uri: maskTextureUri }
     : undefined;
+  const fullFallbackSource: ImageSourcePropType | undefined = fallbackImageUri
+    ? { uri: fallbackImageUri }
+    : undefined;
+
+  if (modelFailed && fullFallbackSource) {
+    return (
+      <View
+        style={[
+          {
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: '#FFFFFF',
+            overflow: 'hidden',
+          },
+          style,
+        ]}>
+        <Image
+          source={fullFallbackSource}
+          resizeMode="contain"
+          style={[
+            {
+              width: '88%',
+              height: '88%',
+            },
+            imageStyle,
+          ]}
+        />
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            paddingBottom: scaleSize(14),
+          }}>
+          <Text
+            style={{
+              color: 'rgba(34,34,34,0.72)',
+              fontSize: scaleSize(11),
+              textAlign: 'center',
+            }}>
+            模型加载失败，已切换平面合成预览
+          </Text>
+        </View>
+        {children}
+      </View>
+    );
+  }
 
   if (modelFailed && hasCompositeLayers) {
     return (
@@ -115,7 +183,7 @@ export function PhoneCaseDesignPreview({
           {
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: '#101010',
+            backgroundColor: '#FFFFFF',
             overflow: 'hidden',
           },
           style,
@@ -126,6 +194,20 @@ export function PhoneCaseDesignPreview({
             resizeMode="contain"
             style={[
               {
+                width: '88%',
+                height: '88%',
+              },
+              imageStyle,
+            ]}
+          />
+        ) : null}
+        {caseMaterialLayerSource ? (
+          <Image
+            source={caseMaterialLayerSource}
+            resizeMode="contain"
+            style={[
+              {
+                position: 'absolute',
                 width: '88%',
                 height: '88%',
               },
@@ -184,7 +266,12 @@ export function PhoneCaseDesignPreview({
             justifyContent: 'flex-end',
             paddingBottom: scaleSize(14),
           }}>
-          <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: scaleSize(11) }}>
+          <Text
+            style={{
+              color: 'rgba(34,34,34,0.72)',
+              fontSize: scaleSize(11),
+              textAlign: 'center',
+            }}>
             模型加载失败，已切换平面合成预览
           </Text>
         </View>
@@ -203,7 +290,7 @@ export function PhoneCaseDesignPreview({
         {
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: '#101010',
+          backgroundColor: '#FFFFFF',
           overflow: 'hidden',
         },
         style,
@@ -221,7 +308,9 @@ export function PhoneCaseDesignPreview({
           ]}
         />
       ) : (
-        <Text style={{ color: '#FFFFFF', fontSize: scaleSize(13) }}>{emptyText}</Text>
+        <Text style={{ color: '#222222', fontSize: scaleSize(13), textAlign: 'center' }}>
+          {emptyText}
+        </Text>
       )}
       {shouldUseModel && !modelMountReady ? (
         <View
@@ -231,10 +320,16 @@ export function PhoneCaseDesignPreview({
             inset: 0,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: 'rgba(16,16,16,0.4)',
+            backgroundColor: 'rgba(255,255,255,0.4)',
           }}>
-          <ActivityIndicator size="small" color="#FFFFFF" />
-          <Text style={{ marginTop: scaleSize(8), color: '#FFFFFF', fontSize: scaleSize(12) }}>
+          <ActivityIndicator size="small" color="#222222" />
+          <Text
+            style={{
+              marginTop: scaleSize(8),
+              color: '#222222',
+              fontSize: scaleSize(12),
+              textAlign: 'center',
+            }}>
             模型准备中...
           </Text>
         </View>

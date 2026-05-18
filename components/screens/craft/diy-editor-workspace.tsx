@@ -141,7 +141,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const [previewTextures, setPreviewTextures] = useState<{
     backgroundTextureUri?: string;
     foregroundTextureUri?: string;
-  }>({});
+  } | null>(null);
   const [exportLayerMode, setExportLayerMode] = useState<ExportLayerMode>('composite');
   const [submitting, setSubmitting] = useState(false);
   const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
@@ -230,6 +230,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     return Object.fromEntries((draft?.assets ?? []).map((item) => [item.id, item.uri]));
   }, [draft?.assets]);
   const selectedTextElement = selectedElement?.type === 'text' ? selectedElement : undefined;
+  const showMagSafeRing = draft?.product.materialVariantKey === 'mag-safe';
 
   useEffect(() => {
     canvasViewportRef.current = canvasViewport;
@@ -515,11 +516,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const handleOpenPreview = useCallback(async () => {
     const requestToken = previewRequestTokenRef.current + 1;
     previewRequestTokenRef.current = requestToken;
+    setPreviewUri(undefined);
+    setPreviewTextures(null);
     setUiState((current) => ({ ...current, previewVisible: true }));
 
     InteractionManager.runAfterInteractions(() => {
       void (async () => {
-        const exportImages = await captureOrderPrintImages();
+        const exportImages = await captureOrderPrintImages({ textureResult: 'data-uri' });
         const uri = exportImages?.renderedPreviewUri;
 
         if (!uri || previewRequestTokenRef.current !== requestToken) {
@@ -964,7 +967,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                     showCaseOverlay
                     caseBaseImageUri={draft.product.caseBaseImageUri}
                     caseBackImageUri={draft.product.caseBackImageUri}
+                    caseMaterialImageUri={draft.product.caseMaterialImageUri}
                     caseMaskImageUri={draft.product.caseMaskImageUri}
+                    showMagSafeRing={showMagSafeRing}
                     transparentBackground={false}
                   />
                 </View>
@@ -1020,7 +1025,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                 showCaseOverlay={exportLayerMode === 'composite'}
                 caseBaseImageUri={draft.product.caseBaseImageUri}
                 caseBackImageUri={draft.product.caseBackImageUri}
+                caseMaterialImageUri={draft.product.caseMaterialImageUri}
                 caseMaskImageUri={draft.product.caseMaskImageUri}
+                showMagSafeRing={showMagSafeRing}
                 transparentBackground={exportLayerMode !== 'composite'}
               />
             </View>
@@ -1223,12 +1230,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
       <DiyEditorPreviewModal
         visible={uiState.previewVisible}
-        imageUri={previewUri ?? draft.summary.renderedPreviewUri}
+        imageUri={previewUri}
         modelUrl={draft.product.caseModelGlbUri}
         baseTextureUri={draft.product.caseBackImageUri ?? draft.product.caseBaseImageUri}
+        caseMaterialTextureUri={draft.product.caseMaterialImageUri}
         maskTextureUri={draft.product.caseMaskImageUri}
-        backgroundTextureUri={previewTextures.backgroundTextureUri ?? draft.summary.printImg1Uri}
-        foregroundTextureUri={previewTextures.foregroundTextureUri ?? (isDualMode ? draft.summary.printImg2Uri : draft.summary.printImg1Uri)}
+        backgroundTextureUri={previewTextures?.backgroundTextureUri}
+        foregroundTextureUri={previewTextures?.foregroundTextureUri}
+        texturesReady={Boolean(previewUri)}
         allowZRotation={false}
         onClose={handleClosePreview}
       />

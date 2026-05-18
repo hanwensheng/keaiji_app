@@ -343,6 +343,7 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
     product: {
       previewUri: readString(raw, ['showImg', 'printImg', 'printImg1', 'printImg2']),
       caseBackImageUri: readString(raw, ['caseBackImage', 'caseBackImageUri', 'caseBackImg', 'phoneBackImage', 'phoneBackImg', 'baseImg', 'baseImage']),
+      caseMaterialImageUri: readString(raw, ['caseMaterialImage', 'caseMaterialImageUri', 'caseImg']),
       caseMaskImageUri: readString(raw, ['caseMaskImage', 'caseMaskImageUri', 'caseMaskImg', 'phoneMaskImage', 'phoneMaskImg', 'maskImg', 'maskImage']),
       caseModelGlbUri: readString(raw, ['caseModelGlb', 'caseModelGlbUri', 'caseGlb', 'caseGlbUri', 'modelGlb', 'modelGlbUri', 'modelLink3d', 'phoneCaseLink3d', 'caseLink3d', 'link3d']),
       backgroundTextureUri: backgroundTextureUri || (printImg2Uri ? printImg1Uri : undefined),

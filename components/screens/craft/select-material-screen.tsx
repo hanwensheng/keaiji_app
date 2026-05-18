@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
 
-import type { SelectionOption } from '@/components/select/selection-option-page';
+import type {
+  SelectionConfirmPayload,
+  SelectionOption,
+} from '@/components/select/selection-option-page';
 import { SelectionOptionPage } from '@/components/select/selection-option-page';
 import { MATERIAL_VARIANTS } from '@/components/select/select-options';
 import { getCatalogMaterialById, listCatalogMaterials, type CatalogMaterial } from '@/features/catalog';
@@ -23,6 +26,20 @@ function resolveMaterialTotalPrice(material?: CatalogMaterial, variantKey?: stri
   }
 
   return casePrice;
+}
+
+function resolveMaterialImageUris(material?: CatalogMaterial | null) {
+  if (!material) {
+    return [] as string[];
+  }
+
+  return Array.from(
+    new Set(
+      [material.imageUri, ...material.previewImageUris]
+        .map((uri) => uri?.trim())
+        .filter((uri): uri is string => Boolean(uri))
+    )
+  );
 }
 
 /**
@@ -47,12 +64,9 @@ export function SelectMaterialScreen() {
     () =>
       materialOptions
         .reduce<SelectionOption[]>((options, item) => {
-          const primaryImage = item.imageUri ? { uri: item.imageUri } : undefined;
-          const previewImages = [
-            ...(primaryImage ? [primaryImage] : []),
-            ...item.previewImageUris.map((uri) => ({ uri })),
-          ];
-          const image = primaryImage ?? previewImages[0];
+          const materialImageUris = resolveMaterialImageUris(item);
+          const previewImages = materialImageUris.map((uri) => ({ uri }));
+          const image = previewImages[0];
 
           if (!image) {
             return options;
@@ -164,17 +178,22 @@ export function SelectMaterialScreen() {
   /**
    * 确认材质选择并持久化到本地草稿。
    */
-  const handleConfirm = async () => {
+  const handleConfirm = async (payload?: SelectionConfirmPayload) => {
     if (draftId) {
       const materialDetail = selectedMaterial?.id
         ? await getCatalogMaterialById(selectedMaterial.id, selectedMaterial)
         : selectedMaterial;
       const selectedVariant = MATERIAL_VARIANTS.find((item) => item.key === selectedVariantKey);
+      const materialImageUris = resolveMaterialImageUris(materialDetail ?? selectedMaterial);
+      const selectedPreviewIndex = Math.max(0, payload?.previewIndex ?? 0);
+      const selectedCaseMaterialImageUri =
+        materialImageUris[selectedPreviewIndex] ?? materialImageUris[0];
 
       await updateDraftProductSelection(draftId, {
         materialKey: materialDetail?.key ?? selectedMaterial?.key ?? selectedOption?.key,
         materialId: materialDetail?.id ?? selectedMaterial?.id,
         materialLabel: materialDetail?.label ?? selectedMaterial?.label ?? selectedOption?.title,
+        caseMaterialImageUri: selectedCaseMaterialImageUri,
         materialCasePrice: materialDetail?.casePrice ?? selectedMaterial?.casePrice,
         materialRingPrice: materialDetail?.ringPrice ?? selectedMaterial?.ringPrice,
         materialPrice: resolveMaterialTotalPrice(materialDetail ?? selectedMaterial, selectedVariantKey),
@@ -212,8 +231,8 @@ export function SelectMaterialScreen() {
         selectedSecondaryKey={selectedVariantKey}
         onSelectSecondary={setSelectedVariantKey}
         onBack={goBackToCraft}
-        onConfirm={() => {
-          void handleConfirm();
+        onConfirm={(payload) => {
+          void handleConfirm(payload);
         }}
       />
   );

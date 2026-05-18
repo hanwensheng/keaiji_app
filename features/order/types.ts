@@ -30,6 +30,7 @@ export type OrderProductSnapshot = {
   draftId?: string;
   previewUri?: string;
   caseBackImageUri?: string;
+  caseMaterialImageUri?: string;
   caseMaskImageUri?: string;
   caseModelGlbUri?: string;
   backgroundTextureUri?: string;

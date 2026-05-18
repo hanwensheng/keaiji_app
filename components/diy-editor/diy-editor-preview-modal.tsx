@@ -14,12 +14,18 @@ type DiyEditorPreviewModalProps = {
   imageUri?: string;
   /** 3D 模型地址。 */
   modelUrl?: string;
+  /** 是否启用 3D 模型预览。 */
+  useModelPreview?: boolean;
   /** 3D base Mesh 手机背图贴图。 */
   baseTextureUri?: string;
+  /** 手机壳材质图，模型失败时用于平面兜底合成。 */
+  caseMaterialTextureUri?: string;
   /** 3D background Mesh 贴图。 */
   backgroundTextureUri?: string;
   /** 3D foreground Mesh 贴图。 */
   foregroundTextureUri?: string;
+  /** 是否已有最新导出的 3D 贴图。 */
+  texturesReady?: boolean;
   /** 遮罩图。 */
   maskTextureUri?: string;
   /** 是否允许模型 Z 轴旋转。 */
@@ -35,9 +41,12 @@ export function DiyEditorPreviewModal({
   visible,
   imageUri,
   modelUrl,
+  useModelPreview = true,
   baseTextureUri,
+  caseMaterialTextureUri,
   backgroundTextureUri,
   foregroundTextureUri,
+  texturesReady = true,
   maskTextureUri,
   allowZRotation = false,
   onClose,
@@ -72,12 +81,12 @@ export function DiyEditorPreviewModal({
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen">
-      <View style={{ flex: 1, backgroundColor: '#111111' }}>
+      <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
         <View
           style={{
             paddingTop: insets.top,
             paddingHorizontal: scaleSize(16),
-            backgroundColor: '#111111',
+            backgroundColor: '#FFFFFF',
           }}>
           <View
             style={{
@@ -96,31 +105,20 @@ export function DiyEditorPreviewModal({
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
-              <DiyBackIcon size={scaleSize(24)} color="#FFFFFF" />
+              <DiyBackIcon size={scaleSize(24)} color="#222222" />
             </Pressable>
 
             <View style={{ flex: 1, paddingHorizontal: scaleSize(12) }}>
               <Text
                 numberOfLines={1}
                 style={{
-                  color: '#FFFFFF',
+                  color: '#222222',
                   fontSize: scaleSize(16),
                   lineHeight: scaleSize(20),
                   fontWeight: '600',
                   textAlign: 'center',
                 }}>
                 成图预览
-              </Text>
-              <Text
-                numberOfLines={1}
-                style={{
-                  marginTop: scaleSize(2),
-                  color: 'rgba(255,255,255,0.64)',
-                  fontSize: scaleSize(11),
-                  lineHeight: scaleSize(14),
-                  textAlign: 'center',
-                }}>
-                检查位置、清晰度和边缘效果
               </Text>
             </View>
 
@@ -144,15 +142,16 @@ export function DiyEditorPreviewModal({
               maxWidth: '100%',
               maxHeight: '100%',
               borderRadius: scaleSize(18),
-              backgroundColor: '#101010',
+              backgroundColor: '#FFFFFF',
               alignItems: 'center',
               justifyContent: 'center',
               overflow: 'hidden',
             }}>
-            {contentReady ? (
+            {contentReady && texturesReady ? (
               <PhoneCaseDesignPreview
-                modelUrl={modelUrl}
+                modelUrl={useModelPreview ? modelUrl : undefined}
                 baseTextureUri={baseTextureUri}
+                caseMaterialTextureUri={caseMaterialTextureUri}
                 backgroundTextureUri={backgroundTextureUri}
                 foregroundTextureUri={foregroundTextureUri}
                 maskTextureUri={maskTextureUri}
@@ -162,7 +161,7 @@ export function DiyEditorPreviewModal({
                 style={{
                   width: '100%',
                   height: '100%',
-                  backgroundColor: '#101010',
+                  backgroundColor: '#FFFFFF',
                 }}
                 imageStyle={{
                   width: '96%',
@@ -170,7 +169,12 @@ export function DiyEditorPreviewModal({
                 }}
               />
             ) : (
-              <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: scaleSize(13) }}>
+              <Text
+                style={{
+                  color: 'rgba(34,34,34,0.72)',
+                  fontSize: scaleSize(13),
+                  textAlign: 'center',
+                }}>
                 预览准备中...
               </Text>
             )}

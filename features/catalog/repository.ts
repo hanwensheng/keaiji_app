@@ -60,7 +60,7 @@ function mapRemoteModel(input: RemoteModelPayload): CatalogModel | null {
   }
 
   const caseBaseImageUri =
-    readRemoteString(input, ['modelImg', 'caseImg', 'phoneCaseImg', 'phoneCaseImage', 'img']) || undefined;
+    readRemoteString(input, ['modelImg', 'phoneCaseImg', 'phoneCaseImage', 'img']) || undefined;
   const caseBackImageUri =
     readRemoteString(input, [
       'modelImg',

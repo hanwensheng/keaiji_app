@@ -208,7 +208,12 @@ function clearDraftRenderedImages(draft: DiyDraft) {
 
 type DiyDraftModelAssetPatch = Pick<
   DiyDraftProduct,
-  'caseBaseImageUri' | 'caseBackImageUri' | 'caseLineImageUri' | 'caseMaskImageUri' | 'caseModelGlbUri'
+  | 'caseBaseImageUri'
+  | 'caseBackImageUri'
+  | 'caseMaterialImageUri'
+  | 'caseLineImageUri'
+  | 'caseMaskImageUri'
+  | 'caseModelGlbUri'
 >;
 
 function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftModelAssetPatch>) {
@@ -234,6 +239,7 @@ function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftMod
 
   updateAsset('caseBaseImageUri', true);
   updateAsset('caseBackImageUri', true);
+  updateAsset('caseMaterialImageUri', true);
   updateAsset('caseLineImageUri', false);
   updateAsset('caseMaskImageUri', true);
   updateAsset('caseModelGlbUri', true);
@@ -601,6 +607,7 @@ export async function createDiyDraft(params: {
   brandName?: string;
   caseBaseImageUri?: string;
   caseBackImageUri?: string;
+  caseMaterialImageUri?: string;
   caseLineImageUri?: string;
   caseMaskImageUri?: string;
   caseModelGlbUri?: string;
@@ -625,6 +632,7 @@ export async function loadOrCreateDiyDraft(params: {
   brandName?: string;
   caseBaseImageUri?: string;
   caseBackImageUri?: string;
+  caseMaterialImageUri?: string;
   caseLineImageUri?: string;
   caseMaskImageUri?: string;
   caseModelGlbUri?: string;
@@ -655,6 +663,7 @@ export async function resolveDiyDraftSession(params: {
   brandName?: string;
   caseBaseImageUri?: string;
   caseBackImageUri?: string;
+  caseMaterialImageUri?: string;
   caseLineImageUri?: string;
   caseMaskImageUri?: string;
   caseModelGlbUri?: string;
@@ -722,6 +731,7 @@ export async function resolveDiyDraftSession(params: {
         brandName: normalizedBrandName,
         caseBaseImageUri: params.caseBaseImageUri,
         caseBackImageUri: params.caseBackImageUri,
+        caseMaterialImageUri: params.caseMaterialImageUri,
         caseLineImageUri: params.caseLineImageUri,
         caseMaskImageUri: params.caseMaskImageUri,
         caseModelGlbUri: params.caseModelGlbUri,
@@ -768,6 +778,8 @@ export async function updateDraftProductSelection(
   const shouldInvalidateRenderedPreview =
     (patch.caseBaseImageUri !== undefined && patch.caseBaseImageUri !== draft.product.caseBaseImageUri) ||
     (patch.caseBackImageUri !== undefined && patch.caseBackImageUri !== draft.product.caseBackImageUri) ||
+    (patch.caseMaterialImageUri !== undefined &&
+      patch.caseMaterialImageUri !== draft.product.caseMaterialImageUri) ||
     (patch.caseMaskImageUri !== undefined && patch.caseMaskImageUri !== draft.product.caseMaskImageUri) ||
     (patch.caseModelGlbUri !== undefined && patch.caseModelGlbUri !== draft.product.caseModelGlbUri) ||
     (patch.effectKey !== undefined && patch.effectKey !== draft.product.effectKey) ||
@@ -815,6 +827,7 @@ export async function clearDraftDesign(draftId: string) {
   draft.product.materialPrice = undefined;
   draft.product.materialVariantKey = undefined;
   draft.product.materialVariantLabel = undefined;
+  draft.product.caseMaterialImageUri = undefined;
   draft.activeScene = draft.product.craftMode === 'dual' ? 'background' : 'foreground';
   draft.status = 'editing';
   const assetsDirectory = getDraftAssetsDirectory(draftId);
@@ -871,6 +884,7 @@ export async function replaceDraftDevice(
     brandId?: string;
     caseBaseImageUri?: string;
     caseBackImageUri?: string;
+    caseMaterialImageUri?: string;
     caseLineImageUri?: string;
     caseMaskImageUri?: string;
     caseModelGlbUri?: string;
@@ -891,6 +905,7 @@ export async function replaceDraftDevice(
   draft.product.modelName = params.modelName;
   draft.product.caseBaseImageUri = params.caseBaseImageUri;
   draft.product.caseBackImageUri = params.caseBackImageUri;
+  draft.product.caseMaterialImageUri = params.caseMaterialImageUri;
   draft.product.caseLineImageUri = params.caseLineImageUri;
   draft.product.caseMaskImageUri = params.caseMaskImageUri;
   draft.product.caseModelGlbUri = params.caseModelGlbUri;
@@ -906,6 +921,7 @@ export async function replaceDraftDevice(
   draft.product.materialPrice = undefined;
   draft.product.materialVariantKey = undefined;
   draft.product.materialVariantLabel = undefined;
+  draft.product.caseMaterialImageUri = undefined;
   draft.scenes.background.elements = [];
   draft.scenes.background.backgroundOpacity = 1;
   draft.scenes.foreground.elements = [];
