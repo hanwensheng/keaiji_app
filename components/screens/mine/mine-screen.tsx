@@ -19,6 +19,7 @@ import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { useAccountProfile } from '@/features/account';
 import { useOrders, type OrderTabKey } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
 const ORDER_STATUS_ITEMS = [
@@ -27,8 +28,8 @@ const ORDER_STATUS_ITEMS = [
   { key: 'pending-receive', label: '待收货', icon: MinePendingReceiveIcon },
   { key: 'completed', label: '已完成', icon: MineCompletedOrderIcon },
 ] as const;
-const CONTACT_SERVICE_PHONE = '400-xxx-xxxx';
-const CONTACT_SERVICE_EMAIL = 'service@xxx.com';
+const CONTACT_SERVICE_PHONE = '4001686171';
+const CONTACT_SERVICE_EMAIL = 'keaiji-service@nailflower.com';
 const MINE_HOME_CARD_RADIUS = 16;
 const MINE_ORDER_STATUS_ICON_SIZE = 28;
 
@@ -208,7 +209,10 @@ function ContactServiceSheet({
   onSelectAction: (action: ContactServiceAction) => void;
 }) {
   const { scaleSize } = useDesignScale();
-  const bottomPadding = scaleSize(18);
+  const bottomPadding = useBottomSafeSpacing({
+    minimum: scaleSize(20),
+    extra: scaleSize(20),
+  });
 
   return (
     <BottomSheetModal
@@ -517,7 +521,7 @@ export function MineScreen() {
                       fontSize: scaleSize(12),
                       lineHeight: scaleSize(17),
                     }}>
-                    全部 {orderCounts.all}
+                    {orderCounts.all > 0 ? `全部 ${orderCounts.all}` : '全部'}
                   </Text>
                   <Text
                     style={{
@@ -534,7 +538,7 @@ export function MineScreen() {
               <View
                 style={{
                   flexDirection: 'row',
-                  justifyContent: 'space-between',
+                  justifyContent: 'space-around',
                 }}>
                 {ORDER_STATUS_ITEMS.map((item) => (
                   <Pressable

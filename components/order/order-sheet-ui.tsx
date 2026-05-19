@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, View, useWindowDimensions, type ViewStyle 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 type OrderSheetContainerProps = {
@@ -57,7 +58,10 @@ export function OrderSheetContainer({
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const topSpacing = bodyTopSpacing ?? scaleSize(title ? 18 : 12);
-  const bottomPadding = scaleSize(16);
+  const bottomPadding = useBottomSafeSpacing({
+    minimum: scaleSize(20),
+    extra: scaleSize(20),
+  });
   const maxSheetHeight = Math.max(scaleSize(240), height - insets.top - scaleSize(24));
   const bodyMaxHeight = Math.max(scaleSize(180), maxSheetHeight - scaleSize(98) - bottomPadding);
 

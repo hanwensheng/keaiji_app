@@ -1,7 +1,8 @@
 import { type ReactNode } from 'react';
-import { Text, View, type DimensionValue } from 'react-native';
+import { Pressable, Text, View, type DimensionValue } from 'react-native';
 
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 
 import { BottomSheetModal } from './bottom-sheet-modal';
 
@@ -17,6 +18,7 @@ type StandardBottomSheetProps = {
   contentAlign?: 'left' | 'center';
   keyboardAvoiding?: boolean;
   bottomPadding?: number;
+  showCloseIcon?: boolean;
 };
 
 /**
@@ -35,10 +37,15 @@ export function StandardBottomSheet({
   contentAlign = 'left',
   keyboardAvoiding = false,
   bottomPadding,
+  showCloseIcon = false,
 }: StandardBottomSheetProps) {
   const { scaleSize } = useDesignScale();
   const isCentered = contentAlign === 'center';
-  const resolvedBottomPadding = bottomPadding ?? scaleSize(16);
+  const safeBottomPadding = useBottomSafeSpacing({
+    minimum: scaleSize(20),
+    extra: scaleSize(20),
+  });
+  const resolvedBottomPadding = bottomPadding !== undefined ? Math.max(bottomPadding, safeBottomPadding) : safeBottomPadding;
 
   return (
     <BottomSheetModal
@@ -75,6 +82,31 @@ export function StandardBottomSheet({
           }}>
           {title}
         </Text>
+
+        {showCloseIcon ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onClose}
+            style={{
+              position: 'absolute',
+              right: scaleSize(16),
+              top: scaleSize(28),
+              width: scaleSize(32),
+              height: scaleSize(32),
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Text
+              style={{
+                color: '#9B9B9B',
+                fontSize: scaleSize(24),
+                lineHeight: scaleSize(28),
+                fontWeight: '300',
+              }}>
+              ×
+            </Text>
+          </Pressable>
+        ) : null}
 
         {description ? (
           <Text

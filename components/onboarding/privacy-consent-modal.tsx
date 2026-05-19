@@ -23,7 +23,10 @@ export function PrivacyConsentModal({
   onOpenPrivacy,
 }: PrivacyConsentModalProps) {
   const { scaleSize } = useDesignScale();
-  const bottomPadding = useBottomSafeSpacing({ minimum: scaleSize(14) });
+  const bottomPadding = useBottomSafeSpacing({
+    minimum: scaleSize(20),
+    extra: scaleSize(20),
+  });
 
   if (!visible) {
     return null;

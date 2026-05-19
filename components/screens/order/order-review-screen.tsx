@@ -510,7 +510,7 @@ function ReviewSuccessSheet({
           fontSize: scaleSize(14),
           lineHeight: scaleSize(20),
         }}>
-        电话：400-XXXX-XXX（工作日 9:00-18:00）
+        电话：4001686171（工作日 9:00-18:00）
       </Text>
       <Text
         style={{
@@ -520,7 +520,7 @@ function ReviewSuccessSheet({
           fontSize: scaleSize(14),
           lineHeight: scaleSize(20),
         }}>
-        邮箱：service@xxx.com
+        邮箱：keaiji-service@nailflower.com
       </Text>
 
       <OrderSheetButton label="我知道了" onPress={onClose} variant="outline" style={{ marginTop: scaleSize(28) }} />

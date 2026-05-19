@@ -132,7 +132,7 @@ export function SetPhoneVerifyScreen() {
                 fontSize: scaleSize(12),
                 lineHeight: scaleSize(18),
               }}>
-              2、若有疑问，请联系 400-xxx-xxxx
+              2、若有疑问，请联系 4001686171
             </Text>
           </View>
         </View>

@@ -84,7 +84,7 @@ export function MissingDeviceModelScreen() {
     const nextBrand = brand.trim();
     const nextModel = model.trim();
 
-    if (!requireLogin()) {
+    if (!requireLogin('/missing-device-model')) {
       return;
     }
 

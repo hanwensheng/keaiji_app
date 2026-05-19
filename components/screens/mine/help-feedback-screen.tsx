@@ -22,7 +22,7 @@ export function HelpFeedbackScreen() {
   const [content, setContent] = useState('');
   const [contact, setContact] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [servicePhone, setServicePhone] = useState('400-xxx-xxxx');
+  const [servicePhone, setServicePhone] = useState('4001686171');
   const [serviceWechat, setServiceWechat] = useState('');
 
   useEffect(() => {

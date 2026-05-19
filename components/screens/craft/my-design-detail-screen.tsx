@@ -222,7 +222,7 @@ export function MyDesignDetailScreen() {
       }
 
       setDuplicateConfirmVisible(false);
-      showToast('已复制设计，可返回“我的设计”查看');
+      showToast('已复制设计，可返回待提交继续编辑');
     } catch {
       showToast('复制失败，请稍后重试');
     } finally {

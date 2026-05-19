@@ -12,7 +12,11 @@ import { useTransientToast } from '@/hooks/use-transient-toast';
  */
 export function PhoneLoginScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ mode?: string | string[]; openId?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    mode?: string | string[];
+    openId?: string | string[];
+    returnTo?: string | string[];
+  }>();
   const { scaleSize } = useDesignScale();
   const { requestSmsCode } = useAccountProfile();
   const { showToast } = useTransientToast();
@@ -20,6 +24,8 @@ export function PhoneLoginScreen() {
   const [submitting, setSubmitting] = useState(false);
   const rawMode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
   const rawOpenId = Array.isArray(params.openId) ? params.openId[0] : params.openId;
+  const rawReturnTo = Array.isArray(params.returnTo) ? params.returnTo[0] : params.returnTo;
+  const returnTo = rawReturnTo?.trim();
   const isWechatBindMode = rawMode === 'wechat-bind' && Boolean(rawOpenId?.trim());
   const normalizedPhone = normalizePhoneNumber(phone);
 
@@ -54,6 +60,7 @@ export function PhoneLoginScreen() {
                 openId: rawOpenId?.trim(),
               }
             : null),
+          ...(returnTo ? { returnTo } : null),
         },
       });
     } catch (error) {

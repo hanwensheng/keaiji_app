@@ -1,5 +1,7 @@
+import { useCallback } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { BackHandler, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -85,6 +87,22 @@ export function MissingDeviceModelSuccessScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
+  const goHome = useCallback(() => {
+    router.replace('/home');
+  }, [router]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        goHome();
+        return true;
+      });
+
+      return () => {
+        subscription.remove();
+      };
+    }, [goHome])
+  );
 
   return (
     <View
@@ -103,7 +121,7 @@ export function MissingDeviceModelSuccessScreen() {
           }}>
           <Pressable
             accessibilityRole="button"
-            onPress={() => router.back()}
+            onPress={goHome}
             style={{
               width: scaleSize(24),
               height: scaleSize(24),
@@ -162,7 +180,7 @@ export function MissingDeviceModelSuccessScreen() {
           </View>
 
           <Pressable
-            onPress={() => router.replace('/home')}
+            onPress={goHome}
             style={{
               width: '100%',
               minHeight: scaleSize(50),

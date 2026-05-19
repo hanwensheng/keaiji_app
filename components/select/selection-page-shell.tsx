@@ -6,6 +6,7 @@ import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 
 type SelectionShellTabItem = {
   draftId: string;
@@ -33,6 +34,8 @@ type SelectionPageShellProps = {
   onSelectTab?: (draftId: string) => void;
   /** 是否显示右上角三点更多操作。 */
   showMoreActions?: boolean;
+  /** 没有本地工作区但存在远端设计时，显示“我的设计”入口。 */
+  showMyDesignsShortcut?: boolean;
 };
 
 const SELECT_SHELL_TOP_GAP = 8;
@@ -514,12 +517,17 @@ export function SelectionPageShell({
   activeDraftId,
   onSelectTab,
   showMoreActions = true,
+  showMyDesignsShortcut = false,
 }: SelectionPageShellProps) {
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
-  const addDesignSheetHeight = scaleSize(178);
-  const addDesignSheetBottomPadding = Math.max(insets.bottom + scaleSize(12), scaleSize(22));
+  const addDesignSheetHeight = scaleSize(198);
+  const addDesignSheetBottomPadding = useBottomSafeSpacing({
+    minimum: scaleSize(20),
+    extra: scaleSize(20),
+  });
   const hasDraftTabs = Boolean(tabs && tabs.length > 0);
+  const showSingleMyDesignsTab = !hasDraftTabs && showMyDesignsShortcut;
   const shellTopBase = insets.top + scaleSize(SELECT_SHELL_TOP_GAP);
   const topPanelHeight = shellTopBase + scaleSize(SELECT_SHELL_TAB_HEIGHT);
   const modelCapsuleTop = shellTopBase;
@@ -604,6 +612,53 @@ export function SelectionPageShell({
           scaleSize={scaleSize}
           top={multiTabsTop}
         />
+      ) : showSingleMyDesignsTab ? (
+        <>
+          <View
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: modelCapsuleTop,
+              width: scaleSize(118),
+              height: scaleSize(48),
+              backgroundColor: '#FFFFFF',
+              borderTopLeftRadius: scaleSize(20),
+              borderTopRightRadius: scaleSize(20),
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingLeft: scaleSize(20),
+              paddingRight: scaleSize(10),
+              gap: scaleSize(4),
+            }}>
+            <FavoriteStarIcon size={scaleSize(16)} />
+            <Text
+              numberOfLines={1}
+              style={{
+                flex: 1,
+                color: '#222222',
+                fontSize: scaleSize(14),
+                lineHeight: scaleSize(16),
+                fontWeight: '500',
+              }}>
+              我的设计
+            </Text>
+          </View>
+
+          <Svg
+            width={scaleSize(18)}
+            height={scaleSize(24)}
+            viewBox="110 84 18 24"
+            style={{
+              position: 'absolute',
+              left: scaleSize(118),
+              top: modelCurveTop,
+            }}>
+            <Path
+              d="M110 84C110 84 111.059 108 128 108C123.5 108 110 108 110 108V84Z"
+              fill="#FFFFFF"
+            />
+          </Svg>
+        </>
       ) : (
         <>
           <View
@@ -777,6 +832,7 @@ export function SelectionPageShell({
               void onDeleteDesign?.();
             }
           }}
+          showCloseIcon
         />
       ) : null}
 

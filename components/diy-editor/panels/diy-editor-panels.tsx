@@ -3,6 +3,7 @@ import type { ImageSourcePropType } from 'react-native';
 import { useEffect, useState } from 'react';
 
 import type { DiyDraftAsset, DiyElement, DiyStickerPreset } from '@/features/diy-editor/types';
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
@@ -414,7 +415,10 @@ export function DiyCutoutGuideSheet({
   onAcknowledge: () => void;
 }) {
   const { scaleSize } = useDesignScale();
-  const bottomPadding = scaleSize(16);
+  const bottomPadding = useBottomSafeSpacing({
+    minimum: scaleSize(20),
+    extra: scaleSize(20),
+  });
 
   return (
     <BottomSheetModal
@@ -510,7 +514,10 @@ export function DiyCutoutResultSheet({
   onConfirm: () => void;
 }) {
   const { scaleSize } = useDesignScale();
-  const bottomPadding = scaleSize(16);
+  const bottomPadding = useBottomSafeSpacing({
+    minimum: scaleSize(20),
+    extra: scaleSize(20),
+  });
 
   return (
     <BottomSheetModal
@@ -831,7 +838,10 @@ export function DiyLayersPanel({
   onDeleteLayer,
 }: LayersPanelProps) {
   const { scaleSize } = useDesignScale();
-  const bottomPadding = scaleSize(16);
+  const bottomPadding = useBottomSafeSpacing({
+    minimum: scaleSize(20),
+    extra: scaleSize(20),
+  });
 
   return (
     <BottomSheetModal

@@ -9,12 +9,15 @@ import { getAccessToken } from '@/api';
 export function useRequireLogin() {
   const router = useRouter();
 
-  return useCallback(() => {
+  return useCallback((returnTo?: string) => {
     if (getAccessToken()) {
       return true;
     }
 
-    router.push('/mine-login');
+    router.push({
+      pathname: '/mine-login',
+      params: returnTo ? { returnTo } : {},
+    });
     return false;
   }, [router]);
 }

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { BackHandler, Image, Pressable, Text, View } from 'react-native';
 
 import { MineCheckbox, MinePageShell, MINE_LOGO_SOURCE, MineWechatIcon } from '@/components/mine';
@@ -31,8 +31,11 @@ function LoginAgreementSheet({
   onOpenCertification: () => void;
 }) {
   const { scaleSize } = useDesignScale();
-  const sheetHeight = scaleSize(236);
-  const bottomPadding = scaleSize(16);
+  const bottomPadding = useBottomSafeSpacing({
+    minimum: scaleSize(20),
+    extra: scaleSize(20),
+  });
+  const sheetHeight = scaleSize(240) + bottomPadding;
 
   return (
     <BottomSheetModal
@@ -143,6 +146,7 @@ function LoginAgreementSheet({
  */
 export function LoginScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ returnTo?: string | string[] }>();
   const { scaleSize } = useDesignScale();
   const { profile, loginByWechat, loginByOneTap } = useAccountProfile();
   const { showToast } = useTransientToast();
@@ -157,11 +161,14 @@ export function LoginScreen() {
     minimum: scaleSize(24),
     extra: scaleSize(16),
   });
+  const rawReturnTo = Array.isArray(params.returnTo) ? params.returnTo[0] : params.returnTo;
+  const returnTo = rawReturnTo?.trim();
+  const phoneLoginParams = useMemo(() => (returnTo ? { returnTo } : {}), [returnTo]);
 
-  const replaceWithMine = useCallback(() => {
+  const replaceAfterLogin = useCallback(() => {
     router.dismissAll();
-    router.replace('/mine');
-  }, [router]);
+    router.replace((returnTo || '/mine') as Href);
+  }, [returnTo, router]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
@@ -175,7 +182,10 @@ export function LoginScreen() {
   const executeLoginAction = useCallback(
     async (action: LoginAction) => {
       if (action === 'phone-login') {
-        router.push('/mine-phone-login');
+        router.push({
+          pathname: '/mine-phone-login',
+          params: phoneLoginParams,
+        });
         return;
       }
       if (action === 'one-tap') {
@@ -186,7 +196,7 @@ export function LoginScreen() {
         try {
           setOneTapSubmitting(true);
           await loginByOneTap();
-          replaceWithMine();
+          replaceAfterLogin();
         } catch (error) {
           if (error instanceof OneTapLoginError) {
             if (error.code === 'cancelled') {
@@ -196,19 +206,28 @@ export function LoginScreen() {
 
             if (error.code === 'unsupported') {
               showToast('当前网络环境暂不支持本机号码一键登录，请使用短信验证码登录');
-              router.push('/mine-phone-login');
+              router.push({
+                pathname: '/mine-phone-login',
+                params: phoneLoginParams,
+              });
               return;
             }
 
             if (error.code === 'timeout') {
               showToast('运营商认证服务响应超时，请使用短信验证码登录');
-              router.push('/mine-phone-login');
+              router.push({
+                pathname: '/mine-phone-login',
+                params: phoneLoginParams,
+              });
               return;
             }
 
             if (error.code === 'failed') {
               showToast(error.message || '运营商认证服务暂不可用，请使用短信验证码登录');
-              router.push('/mine-phone-login');
+              router.push({
+                pathname: '/mine-phone-login',
+                params: phoneLoginParams,
+              });
               return;
             }
           }
@@ -229,7 +248,7 @@ export function LoginScreen() {
         setWechatSubmitting(true);
         const authPayload = await requestWechatLoginCode();
         await loginByWechat(authPayload.code);
-        replaceWithMine();
+        replaceAfterLogin();
       } catch (error) {
         if (error instanceof WechatPhoneUnboundError) {
           showToast(error.message || '请先绑定手机号');
@@ -238,6 +257,7 @@ export function LoginScreen() {
             params: {
               mode: 'wechat-bind',
               openId: error.openId,
+              ...(returnTo ? { returnTo } : null),
             },
           });
           return;
@@ -248,7 +268,7 @@ export function LoginScreen() {
         setWechatSubmitting(false);
       }
     },
-    [loginByOneTap, loginByWechat, oneTapSubmitting, replaceWithMine, router, showToast, wechatSubmitting]
+    [loginByOneTap, loginByWechat, oneTapSubmitting, phoneLoginParams, replaceAfterLogin, returnTo, router, showToast, wechatSubmitting]
   );
 
   const requestLoginAction = useCallback(

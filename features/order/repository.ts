@@ -152,6 +152,24 @@ function normalizeOrderRecord(input: OrderRecord): OrderRecord {
   };
 }
 
+function attachDraftIdToOrder(order: OrderRecord, draftId?: string): OrderRecord {
+  if (!draftId || order.product.draftId) {
+    return order;
+  }
+
+  return {
+    ...order,
+    product: {
+      ...order.product,
+      draftId,
+    },
+  };
+}
+
+function resolveCachedDraftId(order: OrderRecord, cache: Map<string, OrderRecord>) {
+  return cache.get(order.orderId)?.product.draftId ?? cache.get(order.orderNo)?.product.draftId;
+}
+
 const readString = readRemoteString;
 const readNumber = readRemoteNumber;
 const readBoolean = readRemoteBoolean;
@@ -341,6 +359,7 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
     status,
     quantity,
     product: {
+      draftId: readId(raw, ['draftId', 'sourceDraftId', 'diyDraftId']),
       previewUri: readString(raw, ['showImg', 'printImg', 'printImg1', 'printImg2']),
       caseBackImageUri: readString(raw, ['caseBackImage', 'caseBackImageUri', 'caseBackImg', 'phoneBackImage', 'phoneBackImg', 'baseImg', 'baseImage']),
       caseMaterialImageUri: readString(raw, ['caseMaterialImage', 'caseMaterialImageUri', 'caseImg']),
@@ -460,11 +479,19 @@ async function mergeOrdersIntoCache(nextOrders: OrderRecord[]) {
   }
 
   for (const order of nextOrders) {
-    byIdentity.set(order.orderId, order);
-    byIdentity.set(order.orderNo, order);
+    const mergedOrder = attachDraftIdToOrder(order, resolveCachedDraftId(order, byIdentity));
+    byIdentity.set(mergedOrder.orderId, mergedOrder);
+    byIdentity.set(mergedOrder.orderNo, mergedOrder);
   }
 
-  const merged = Array.from(new Map(nextOrders.map((order) => [order.orderId, order])).values());
+  const merged = Array.from(
+    new Map(
+      nextOrders.map((order) => {
+        const mergedOrder = attachDraftIdToOrder(order, resolveCachedDraftId(order, byIdentity));
+        return [mergedOrder.orderId, mergedOrder];
+      })
+    ).values()
+  );
 
   for (const order of currentOrders) {
     if (!merged.some((item) => item.orderId === order.orderId || item.orderNo === order.orderNo)) {
@@ -812,9 +839,18 @@ export async function loadOrderRecords() {
     return [] as OrderRecord[];
   }
 
+  const currentOrders = await readStoredOrderRecords();
+  const cache = new Map<string, OrderRecord>();
+
+  currentOrders.forEach((order) => {
+    cache.set(order.orderId, order);
+    cache.set(order.orderNo, order);
+  });
+
   const remoteOrders = await fetchRemoteOrders();
-  await saveOrderRecords(remoteOrders);
-  return remoteOrders;
+  const ordersWithDraftIds = remoteOrders.map((order) => attachDraftIdToOrder(order, resolveCachedDraftId(order, cache)));
+  await saveOrderRecords(ordersWithDraftIds);
+  return ordersWithDraftIds;
 }
 
 export async function createPaidOrder(input: CreateOrderInput) {
@@ -839,10 +875,13 @@ export async function createPaidOrder(input: CreateOrderInput) {
     fallbackMessage: '创建订单失败。',
   });
 
-  const savedOrder =
+  const savedOrderRaw =
     savedRemotePayload && typeof savedRemotePayload === 'object'
       ? mapRemoteOrder(savedRemotePayload as Record<string, unknown>)
       : null;
+  const savedOrder = savedOrderRaw
+    ? attachDraftIdToOrder(savedOrderRaw, phaseOneInput.sourceDraftId)
+    : null;
 
   if (!savedOrder) {
     throw new Error('订单创建失败：后端未返回完整订单详情（缺少支付所需主键）。');
@@ -870,8 +909,10 @@ export async function createPaidOrder(input: CreateOrderInput) {
   await handleWechatPay(payPayload);
 
   const paidOrder = await pollPaidOrderStatus(savedOrder);
-  debugOrder('create order refreshed paid order', paidOrder);
-  return paidOrder ?? savedOrder;
+  const finalOrder = attachDraftIdToOrder(paidOrder ?? savedOrder, phaseOneInput.sourceDraftId);
+  await mergeOrdersIntoCache([finalOrder]);
+  debugOrder('create order refreshed paid order', finalOrder);
+  return finalOrder;
 }
 
 export async function payOrder(orderId: string) {
@@ -907,8 +948,10 @@ export async function payOrder(orderId: string) {
   await handleWechatPay(payPayload);
 
   const refreshedOrder = await pollPaidOrderStatus(currentOrder);
-  debugOrder('pay order refreshed order', refreshedOrder);
-  return refreshedOrder ?? currentOrder;
+  const finalOrder = attachDraftIdToOrder(refreshedOrder ?? currentOrder, currentOrder.product.draftId);
+  await mergeOrdersIntoCache([finalOrder]);
+  debugOrder('pay order refreshed order', finalOrder);
+  return finalOrder;
 }
 
 export async function updateOrderAddress(orderId: string, address: OrderAddressSnapshot) {

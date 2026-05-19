@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { BackHandler, Pressable, Text, View } from 'react-native';
 
 import { MinePageShell } from '@/components/mine';
@@ -40,6 +40,7 @@ export function LoginCodeScreen() {
     mode?: string | string[];
     openId?: string | string[];
     phone?: string | string[];
+    returnTo?: string | string[];
   }>();
   const { scaleSize } = useDesignScale();
   const { bindWechatPhone, loading, loginBySmsCode } = useAccountProfile();
@@ -48,18 +49,20 @@ export function LoginCodeScreen() {
   const rawPhone = Array.isArray(params.phone) ? params.phone[0] : params.phone;
   const rawMode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
   const rawOpenId = Array.isArray(params.openId) ? params.openId[0] : params.openId;
+  const rawReturnTo = Array.isArray(params.returnTo) ? params.returnTo[0] : params.returnTo;
   const phone = normalizePhoneNumber(rawPhone ?? '');
   const openId = rawOpenId?.trim() ?? '';
+  const returnTo = rawReturnTo?.trim();
   const isWechatBindMode = rawMode === 'wechat-bind' && Boolean(openId);
   const keypadBottomPadding = useBottomSafeSpacing({
     minimum: scaleSize(18),
     extra: scaleSize(8),
   });
 
-  const replaceWithMine = useCallback(() => {
+  const replaceAfterLogin = useCallback(() => {
     router.dismissAll();
-    router.replace('/mine');
-  }, [router]);
+    router.replace((returnTo || '/mine') as Href);
+  }, [returnTo, router]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
@@ -106,7 +109,7 @@ export function LoginCodeScreen() {
 
     void submitTask
       .then(() => {
-        replaceWithMine();
+        replaceAfterLogin();
       })
       .catch((nextError) => {
         setError(nextError instanceof Error ? nextError.message : '验证码错误，请重新输入');

@@ -742,7 +742,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    * 抠图工具点击上传时，先切到说明视图。
    */
   const handleOpenCutoutGuide = useCallback(() => {
-    if (!requireLogin()) {
+    if (!requireLogin('/diy-editor')) {
       return;
     }
 

@@ -25,6 +25,8 @@ type ConfirmActionSheetProps = {
   loadingLabel?: string;
   /** 是否允许点击遮罩关闭。 */
   dismissible?: boolean;
+  /** 是否展示右上角关闭入口。 */
+  showCloseIcon?: boolean;
 };
 
 /**
@@ -42,6 +44,7 @@ export function ConfirmActionSheet({
   loading = false,
   loadingLabel,
   dismissible = true,
+  showCloseIcon = false,
 }: ConfirmActionSheetProps) {
   const { scaleSize } = useDesignScale();
   const confirmText = loading ? loadingLabel ?? confirmLabel : confirmLabel;
@@ -54,7 +57,9 @@ export function ConfirmActionSheet({
       title={title}
       description={description}
       contentAlign="center"
-      closeOnOverlayPress={dismissible && !loading}>
+      closeOnOverlayPress={dismissible && !loading}
+      bottomPadding={scaleSize(20)}
+      showCloseIcon={showCloseIcon && !loading}>
       <View
         style={{
           width: '100%',

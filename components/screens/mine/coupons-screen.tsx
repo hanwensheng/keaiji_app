@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { MineCard, MinePageShell } from '@/components/mine';
+import { EmptyData } from '@/components/ui/empty-data';
 import { useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
@@ -40,53 +41,11 @@ export function CouponsScreen() {
         ) : null}
 
         {!loading && coupons.length === 0 ? (
-          <View
-            style={{
-              minHeight: scaleSize(360),
-              alignItems: 'center',
-              justifyContent: 'center',
-              paddingHorizontal: scaleSize(32),
-            }}>
-            <View
-              style={{
-                width: scaleSize(86),
-                height: scaleSize(62),
-                borderRadius: scaleSize(8),
-                backgroundColor: '#F5F5F5',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Text
-                style={{
-                  color: '#222222',
-                  fontSize: scaleSize(22),
-                  lineHeight: scaleSize(28),
-                  fontWeight: '700',
-                }}>
-                ¥
-              </Text>
-            </View>
-            <Text
-              style={{
-                marginTop: scaleSize(20),
-                color: '#222222',
-                fontSize: scaleSize(16),
-                lineHeight: scaleSize(22),
-                fontWeight: '600',
-              }}>
-              暂无优惠券
-            </Text>
-            <Text
-              style={{
-                marginTop: scaleSize(8),
-                color: '#8A8A8A',
-                fontSize: scaleSize(13),
-                lineHeight: scaleSize(20),
-                textAlign: 'center',
-              }}>
-              有可用优惠时会展示在这里，下单时也会自动帮你匹配。
-            </Text>
-          </View>
+          <EmptyData
+            title="暂无优惠券"
+            description="有可用优惠时会展示在这里，下单时也会自动帮你匹配。"
+            minHeight={scaleSize(360)}
+          />
         ) : null}
 
         {coupons.map((coupon) => (

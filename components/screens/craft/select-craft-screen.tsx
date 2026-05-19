@@ -35,6 +35,7 @@ import {
   setActiveDiyDraftId,
 } from '@/features/diy-editor/repository';
 import type { DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy-editor/types';
+import { loadOrderRecords, type OrderRecord } from '@/features/order';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useRequireLogin } from '@/hooks/use-require-login';
@@ -350,6 +351,28 @@ function StepCard({
   );
 }
 
+function buildCompactLabel(modelName: string) {
+  return (
+    modelName
+      .trim()
+      .toLowerCase()
+      .replace(/^iphone\s*/i, '')
+      .replace(/^galaxy\s*/i, '')
+      .replace(/\s+/g, '')
+      .replace(/promax/g, 'pro')
+      .replace(/plus/g, '+') || modelName
+  );
+}
+
+function isPaidDesignOrder(order: OrderRecord) {
+  return (
+    Boolean(order.paidAt) ||
+    order.status === 'pending-shipment' ||
+    order.status === 'pending-receive' ||
+    order.status === 'completed'
+  );
+}
+
 /**
  * 工艺页三步完成后的底部操作区。
  */
@@ -463,7 +486,7 @@ export function SelectCraftScreen() {
     getSingleParam(params.draftId) ?? null
   );
   const [activeHomePrimaryTab, setActiveHomePrimaryTab] = useState<HomePrimaryTabKey>(
-    routeTab === 'my-designs' ? 'my-designs' : getSingleParam(params.draftId) ? 'craft' : 'my-designs'
+    getSingleParam(params.draftId) ? 'craft' : 'my-designs'
   );
   const [currentModel, setCurrentModel] = useState(
     getSingleParam(params.model)?.trim() || '选择手机型号'
@@ -491,18 +514,22 @@ export function SelectCraftScreen() {
   const draftHeaderTabs = useMemo(() => buildDraftTabLabels(draftTabs), [draftTabs]);
   const headerTabs = useMemo(
     () => [
-      {
-        draftId: MY_DESIGNS_TAB_ID,
-        label: '我的设计',
-        fullLabel: '我的设计',
-        type: 'my-designs' as const,
-      },
+      ...(myDesignItems.length > 0
+        ? [
+            {
+              draftId: MY_DESIGNS_TAB_ID,
+              label: '我的设计',
+              fullLabel: '我的设计',
+              type: 'my-designs' as const,
+            },
+          ]
+        : []),
       ...draftHeaderTabs.map((item) => ({
         ...item,
         type: 'draft' as const,
       })),
     ],
-    [draftHeaderTabs]
+    [draftHeaderTabs, myDesignItems.length]
   );
 
   const selectedEffectPreviewSource = useMemo(() => {
@@ -549,44 +576,56 @@ export function SelectCraftScreen() {
   }, []);
 
   /**
-   * 同步顶部多手机壳 tab 数据。
+   * 同步本地草稿集合：未支付草稿留在顶部待提交，已支付订单关联草稿进入“我的设计”。
    */
   const hydrateDraftTabs = useCallback(async () => {
     const indexItems = await readDiyDraftIndex();
-    setDraftTabs(indexItems);
+    let orders: OrderRecord[] = [];
 
-    const compactLabelMap = new Map(
-      buildDraftTabLabels(indexItems).map((item) => [item.draftId, item.label])
+    try {
+      orders = await loadOrderRecords();
+    } catch {
+      orders = [];
+    }
+
+    const paidDraftIds = new Set(
+      orders
+        .filter(isPaidDesignOrder)
+        .map((order) => order.product.draftId)
+        .filter((draftId): draftId is string => Boolean(draftId))
     );
+    const pendingDraftItems = indexItems.filter((item) => !paidDraftIds.has(item.draftId));
+    const paidDraftItems = indexItems.filter((item) => paidDraftIds.has(item.draftId));
+    const paidDesignItems = (
+      await Promise.all(
+        paidDraftItems.map(async (item): Promise<MyDesignCardItem | null> => {
+          const draft = await loadDiyDraft(item.draftId);
 
-    const localDesignItems = await Promise.all(
-      indexItems.map(async (item) => {
-        const draft = await loadDiyDraft(item.draftId);
+          if (!draft) {
+            return null;
+          }
 
-        return {
-          draftId: item.draftId,
-          brandName: item.brandName,
-          modelName: item.modelName,
-          compactLabel: compactLabelMap.get(item.draftId) ?? item.modelName,
-          effectLabel:
-            draft?.product.effectLabel ??
-            getOptionTitleByKey(EFFECT_OPTIONS, draft?.product.effectKey),
-          materialLabel:
-            draft?.product.materialLabel ??
-            getOptionTitleByKey(MATERIAL_OPTIONS, draft?.product.materialKey),
-          materialVariantLabel:
-            draft?.product.materialVariantLabel ??
-            getSecondaryTitleByKey(MATERIAL_VARIANTS, draft?.product.materialVariantKey),
-          updatedAt: draft?.updatedAt ?? item.updatedAt,
-          previewUri:
-            draft?.renderedPreviewUri ??
-            draft?.summary.renderedPreviewUri ??
-            draft?.summary.coverPreviewUri ??
-            item.coverPreviewUri,
-        } satisfies MyDesignCardItem;
-      })
-    );
-    setMyDesignItems(localDesignItems);
+          return {
+            draftId: draft.draftId,
+            brandName: draft.product.brandName,
+            modelName: draft.product.modelName,
+            compactLabel: buildCompactLabel(draft.product.modelName),
+            effectLabel: draft.product.effectLabel,
+            materialLabel: draft.product.materialLabel,
+            updatedAt: draft.updatedAt,
+            previewUri:
+              draft.renderedPreviewUri ??
+              draft.summary.renderedPreviewUri ??
+              draft.summary.coverPreviewUri ??
+              item.coverPreviewUri,
+          };
+        })
+      )
+    ).filter((item): item is MyDesignCardItem => item !== null);
+
+    setDraftTabs(pendingDraftItems);
+    setMyDesignItems(paidDesignItems);
+    return paidDraftIds;
   }, []);
 
   /**
@@ -625,6 +664,24 @@ export function SelectCraftScreen() {
       return;
     }
 
+    const paidDraftIds = await hydrateDraftTabs();
+
+    if (paidDraftIds.has(nextDraft.draftId)) {
+      await clearActiveDiyDraftId();
+      setCurrentDraftId(null);
+      setCurrentModel('选择手机型号');
+      setSelectedEffectKey(null);
+      setSelectedEffectLabel(null);
+      setSelectedMaterialKey(null);
+      setSelectedMaterialLabel(null);
+      setSelectedVariantKey(null);
+      setDiySummary(null);
+      setPreviewModelAssets({});
+      setActiveHomePrimaryTab('my-designs');
+      setHasResolvedDraftOnce(true);
+      return;
+    }
+
     setCurrentDraftId(nextDraft.draftId);
     setCurrentModel(nextDraft.product.modelName);
     setSelectedEffectKey(nextDraft.product.effectKey ?? null);
@@ -644,7 +701,6 @@ export function SelectCraftScreen() {
     if (!hasResolvedDraftOnce) {
       setActiveHomePrimaryTab(routeTab === 'my-designs' ? 'my-designs' : 'craft');
     }
-    await hydrateDraftTabs();
     setHasResolvedDraftOnce(true);
   }, [
     currentDraftId,
@@ -664,6 +720,12 @@ export function SelectCraftScreen() {
   useEffect(() => {
     void hydrateCatalogOptions();
   }, [hydrateCatalogOptions]);
+
+  useEffect(() => {
+    if (hasResolvedDraftOnce && activeHomePrimaryTab === 'my-designs' && myDesignItems.length === 0 && currentDraftId) {
+      setActiveHomePrimaryTab('craft');
+    }
+  }, [activeHomePrimaryTab, currentDraftId, hasResolvedDraftOnce, myDesignItems.length]);
 
   useFocusEffect(
     useCallback(() => {
@@ -705,7 +767,7 @@ export function SelectCraftScreen() {
   );
   const hasCompletedCraftSteps = hasCompletedEffectStep && hasCompletedMaterialStep && hasCompletedEditorStep;
   const craftTabActive = activeHomePrimaryTab === 'craft' && Boolean(currentDraftId);
-  const showHomeOverlay = hasResolvedDraftOnce && !currentDraftId && draftTabs.length === 0;
+  const showHomeOverlay = hasResolvedDraftOnce && !currentDraftId && draftTabs.length === 0 && myDesignItems.length === 0;
   const myDesignActionSheetConfig = useMemo(() => {
     if (myDesignPendingAction?.type === 'delete') {
       return {
@@ -817,7 +879,7 @@ export function SelectCraftScreen() {
   }, [latestDesignPreviewUri, showToast]);
 
   const handleOpenSubmitConfirm = useCallback(() => {
-    if (!requireLogin()) {
+    if (!requireLogin(currentDraftId ? `/order-confirm?draftId=${encodeURIComponent(currentDraftId)}` : '/home')) {
       return;
     }
 
@@ -827,7 +889,7 @@ export function SelectCraftScreen() {
     }
 
     setSubmitConfirmVisible(true);
-  }, [hasGeneratedPrintImages, requireLogin, showToast]);
+  }, [currentDraftId, hasGeneratedPrintImages, requireLogin, showToast]);
 
   /**
    * 将当前草稿标记为已完成，供后续下单链路使用。
@@ -885,7 +947,8 @@ export function SelectCraftScreen() {
     }
 
     await deleteDiyDraft(currentDraftId);
-    const remainingDrafts = await readDiyDraftIndex();
+    const paidDraftIds = await hydrateDraftTabs();
+    const remainingDrafts = (await readDiyDraftIndex()).filter((item) => !paidDraftIds.has(item.draftId));
     setDraftTabs(remainingDrafts);
 
     if (remainingDrafts[0]?.draftId) {
@@ -954,7 +1017,8 @@ export function SelectCraftScreen() {
         tabs={headerTabs}
         activeDraftId={activeHomePrimaryTab === 'my-designs' ? MY_DESIGNS_TAB_ID : currentDraftId}
         onSelectTab={handleSelectDraftTab}
-        showMoreActions={craftTabActive}>
+        showMoreActions={craftTabActive}
+        showMyDesignsShortcut={myDesignItems.length > 0}>
         <View style={{ flex: 1, position: 'relative' }}>
           {activeHomePrimaryTab === 'my-designs' ? (
             <MyDesignsPanel
