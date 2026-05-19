@@ -271,11 +271,14 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   return (
     <View
       ref={ref}
+      collapsable={false}
+      renderToHardwareTextureAndroid={transparentBackground}
+      needsOffscreenAlphaCompositing={transparentBackground}
       style={{
         width: canvasWidth,
         height: canvasHeight,
         borderRadius: outerRadius,
-        backgroundColor: transparentBackground ? 'transparent' : '#DDDDDD',
+        backgroundColor: transparentBackground ? 'rgba(0,0,0,0)' : '#DDDDDD',
         borderWidth: transparentBackground ? 0 : 1,
         borderColor: '#CCCCCC',
         overflow: 'hidden',

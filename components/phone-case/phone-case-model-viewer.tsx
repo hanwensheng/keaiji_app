@@ -15,6 +15,7 @@ type PhoneCaseModelViewerProps = {
   baseTextureUri?: string;
   caseMaterialTextureUri?: string;
   backgroundTextureUri?: string;
+  backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
   allowZRotation?: boolean;
   style?: ViewStyle;
@@ -161,6 +162,7 @@ function buildModelHtml(params: {
   baseTextureUri?: string;
   caseMaterialTextureUri?: string;
   backgroundTextureUri?: string;
+  backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
   allowZRotation: boolean;
   viewerBundleSource: string;
@@ -309,9 +311,9 @@ ${viewerBundleSource}
       });
     }
 
-    function createUvAtlasTexture(sourceTexture, type) {
+    function getTextureImageSize(sourceTexture) {
       if (!sourceTexture || !sourceTexture.image) {
-        return sourceTexture;
+        return null;
       }
 
       const image = sourceTexture.image;
@@ -319,9 +321,68 @@ ${viewerBundleSource}
       const height = image.naturalHeight || image.videoHeight || image.height || 0;
 
       if (!width || !height) {
+        return null;
+      }
+
+      return { image, width, height };
+    }
+
+    function drawTextureIntoAtlas(context, sourceTexture, size, modelUvContentWidth) {
+      const source = getTextureImageSize(sourceTexture);
+
+      if (!source) {
+        return null;
+      }
+
+      const { image, width, height } = source;
+      const isSquareAtlas = Math.abs(width - height) <= 2;
+      const sourceContentWidth = isSquareAtlas ? size * 0.5 : width;
+
+      context.save();
+      // The GLB's editable UV area is horizontally opposite to the editor canvas.
+      // Flip only the phone-case content region and keep it inside the model UV island.
+      context.translate(modelUvContentWidth, size);
+      context.scale(-1, -1);
+      context.drawImage(
+        image,
+        0,
+        0,
+        sourceContentWidth,
+        height,
+        0,
+        0,
+        modelUvContentWidth,
+        size
+      );
+      context.restore();
+
+      return {
+        isSquareAtlas,
+        sourceWidth: width,
+        sourceHeight: height,
+        sourceContentWidth,
+      };
+    }
+
+    function createCanvasTexture(canvas) {
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.flipY = false;
+      texture.wrapS = THREE.ClampToEdgeWrapping;
+      texture.wrapT = THREE.ClampToEdgeWrapping;
+      texture.needsUpdate = true;
+
+      return texture;
+    }
+
+    function createUvAtlasTexture(sourceTexture, type) {
+      const source = getTextureImageSize(sourceTexture);
+
+      if (!source) {
         return sourceTexture;
       }
 
+      const { width, height } = source;
       const size = Math.max(width, height);
       const canvas = document.createElement('canvas');
       canvas.width = size;
@@ -333,20 +394,10 @@ ${viewerBundleSource}
       }
 
       const isSquareAtlas = Math.abs(width - height) <= 2;
-      const modelUvContentWidth = isSquareAtlas ? size : size * 0.481;
+      const modelUvContentWidth = size * 0.481;
       context.clearRect(0, 0, size, size);
-      context.save();
-      context.translate(0, size);
-      context.scale(1, -1);
-      context.drawImage(image, 0, 0, modelUvContentWidth, size);
-      context.restore();
-
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.flipY = false;
-      texture.wrapS = THREE.ClampToEdgeWrapping;
-      texture.wrapT = THREE.ClampToEdgeWrapping;
-      texture.needsUpdate = true;
+      const atlasInfo = drawTextureIntoAtlas(context, sourceTexture, size, modelUvContentWidth);
+      const texture = createCanvasTexture(canvas);
 
       postViewerMessage('texture:atlas', {
         type,
@@ -355,13 +406,52 @@ ${viewerBundleSource}
         sourceHeight: height,
         atlasWidth: size,
         atlasHeight: size,
-        contentWidth: modelUvContentWidth
+        contentWidth: modelUvContentWidth,
+        sourceContentWidth: atlasInfo && atlasInfo.sourceContentWidth
       });
 
       return texture;
     }
 
-    function applyTexture(node, texture, transparent) {
+    function createCombinedDesignTexture(backgroundSourceTexture, foregroundSourceTexture, backgroundOpacity) {
+      const backgroundSource = getTextureImageSize(backgroundSourceTexture);
+      const foregroundSource = getTextureImageSize(foregroundSourceTexture);
+      const primarySource = foregroundSource || backgroundSource;
+
+      if (!primarySource) {
+        return null;
+      }
+
+      const size = Math.max(primarySource.width, primarySource.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const context = canvas.getContext('2d');
+
+      if (!context) {
+        return null;
+      }
+
+      const modelUvContentWidth = size * 0.481;
+      context.clearRect(0, 0, size, size);
+      context.globalAlpha = Math.min(Math.max(Number(backgroundOpacity ?? 1), 0), 1);
+      drawTextureIntoAtlas(context, backgroundSourceTexture, size, modelUvContentWidth);
+      context.globalAlpha = 1;
+      drawTextureIntoAtlas(context, foregroundSourceTexture, size, modelUvContentWidth);
+
+      postViewerMessage('texture:combined-design', {
+        atlasWidth: size,
+        atlasHeight: size,
+        contentWidth: modelUvContentWidth,
+        hasBackground: Boolean(backgroundSource),
+        hasForeground: Boolean(foregroundSource),
+        backgroundOpacity: Math.min(Math.max(Number(backgroundOpacity ?? 1), 0), 1)
+      });
+
+      return createCanvasTexture(canvas);
+    }
+
+    function applyTexture(node, texture, transparent, renderOrder, side) {
       if (!node.isMesh || !texture || !node.material) {
         return;
       }
@@ -371,7 +461,11 @@ ${viewerBundleSource}
         transparent,
         alphaTest: transparent ? 0.01 : 0,
         depthWrite: !transparent,
-        side: transparent ? THREE.DoubleSide : THREE.FrontSide,
+        depthTest: true,
+        side,
+        polygonOffset: transparent,
+        polygonOffsetFactor: transparent ? -2 : 0,
+        polygonOffsetUnits: transparent ? -2 : 0,
         toneMapped: false
       });
       nextMaterial.needsUpdate = true;
@@ -380,8 +474,10 @@ ${viewerBundleSource}
         nextMaterial.transparent = true;
         nextMaterial.alphaTest = 0.01;
         nextMaterial.depthWrite = false;
+        nextMaterial.depthTest = true;
       }
 
+      node.renderOrder = renderOrder;
       node.material = nextMaterial;
     }
 
@@ -477,6 +573,14 @@ async function init() {
       ]);
       const backgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background');
       const foregroundTexture = createUvAtlasTexture(rawForegroundTexture, 'foreground');
+      const designTexture =
+        createCombinedDesignTexture(
+          rawBackgroundTexture,
+          rawForegroundTexture,
+          config.backgroundLayerOpacity
+        ) ||
+        foregroundTexture ||
+        backgroundTexture;
 
       setStatus('模型加载中...');
       const loader = new GLTFLoader();
@@ -499,18 +603,21 @@ async function init() {
             }
 
             if (name === 'base') {
-              applyTexture(node, baseTexture, false);
+              applyTexture(node, baseTexture, false, 10, THREE.FrontSide);
               appliedBase = Boolean(baseTexture);
             }
 
             if (name === 'background') {
-              applyTexture(node, backgroundTexture, true);
+              node.visible = !designTexture;
+              if (!designTexture) {
+                applyTexture(node, backgroundTexture, true, 20, THREE.FrontSide);
+              }
               appliedBackground = Boolean(backgroundTexture);
             }
 
             if (name === 'foreground') {
-              applyTexture(node, foregroundTexture, true);
-              appliedForeground = Boolean(foregroundTexture);
+              applyTexture(node, designTexture, true, 30, THREE.FrontSide);
+              appliedForeground = Boolean(designTexture);
             }
           });
 
@@ -569,6 +676,7 @@ function PhoneCaseModelViewerBase({
   baseTextureUri,
   caseMaterialTextureUri,
   backgroundTextureUri,
+  backgroundLayerOpacity = 1,
   foregroundTextureUri,
   allowZRotation = false,
   style,
@@ -585,6 +693,7 @@ function PhoneCaseModelViewerBase({
     baseTextureUri?: string;
     caseMaterialTextureUri?: string;
     backgroundTextureUri?: string;
+    backgroundLayerOpacity?: number;
     foregroundTextureUri?: string;
   }>({});
 
@@ -618,12 +727,14 @@ function PhoneCaseModelViewerBase({
       baseTextureUri,
       caseMaterialTextureUri,
       backgroundTextureUri,
+      backgroundLayerOpacity,
       foregroundTextureUri,
       allowZRotation,
     });
   }, [
     allowZRotation,
     backgroundTextureUri,
+    backgroundLayerOpacity,
     baseTextureUri,
     caseMaterialTextureUri,
     foregroundTextureUri,
@@ -649,6 +760,7 @@ function PhoneCaseModelViewerBase({
           baseTextureUri: nextBaseTextureUri,
           caseMaterialTextureUri: nextCaseMaterialTextureUri,
           backgroundTextureUri: nextBackgroundTextureUri,
+          backgroundLayerOpacity,
           foregroundTextureUri: nextForegroundTextureUri,
         });
         setTexturesReady(true);
@@ -668,6 +780,7 @@ function PhoneCaseModelViewerBase({
           baseTextureUri,
           caseMaterialTextureUri,
           backgroundTextureUri,
+          backgroundLayerOpacity,
           foregroundTextureUri,
         });
         setTexturesReady(true);
@@ -676,7 +789,7 @@ function PhoneCaseModelViewerBase({
     return () => {
       cancelled = true;
     };
-  }, [baseTextureUri, caseMaterialTextureUri, backgroundTextureUri, foregroundTextureUri]);
+  }, [baseTextureUri, caseMaterialTextureUri, backgroundTextureUri, backgroundLayerOpacity, foregroundTextureUri]);
 
   useEffect(() => {
     setModelReady(false);
@@ -727,6 +840,7 @@ function PhoneCaseModelViewerBase({
         baseTextureUri: resolvedTextures.baseTextureUri,
         caseMaterialTextureUri: resolvedTextures.caseMaterialTextureUri,
         backgroundTextureUri: resolvedTextures.backgroundTextureUri,
+        backgroundLayerOpacity: resolvedTextures.backgroundLayerOpacity,
         foregroundTextureUri: resolvedTextures.foregroundTextureUri,
         allowZRotation,
         viewerBundleSource: viewerBundleSource ?? '',
@@ -737,6 +851,7 @@ function PhoneCaseModelViewerBase({
       allowZRotation,
       modelUrl,
       resolvedTextures.backgroundTextureUri,
+      resolvedTextures.backgroundLayerOpacity,
       resolvedTextures.baseTextureUri,
       resolvedTextures.caseMaterialTextureUri,
       resolvedTextures.foregroundTextureUri,

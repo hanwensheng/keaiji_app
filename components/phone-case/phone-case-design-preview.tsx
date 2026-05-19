@@ -14,6 +14,7 @@ type PhoneCaseDesignPreviewProps = {
   baseTextureUri?: string;
   caseMaterialTextureUri?: string;
   backgroundTextureUri?: string;
+  backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
   maskTextureUri?: string;
   fallbackImageUri?: string;
@@ -30,6 +31,7 @@ export function PhoneCaseDesignPreview({
   baseTextureUri,
   caseMaterialTextureUri,
   backgroundTextureUri,
+  backgroundLayerOpacity = 1,
   foregroundTextureUri,
   maskTextureUri,
   fallbackImageUri,
@@ -91,6 +93,7 @@ export function PhoneCaseDesignPreview({
         baseTextureUri={baseTextureUri}
         caseMaterialTextureUri={caseMaterialTextureUri}
         backgroundTextureUri={backgroundTextureUri}
+        backgroundLayerOpacity={backgroundLayerOpacity}
         foregroundTextureUri={foregroundTextureUri}
         allowZRotation={allowZRotation}
         style={style}
@@ -210,6 +213,7 @@ export function PhoneCaseDesignPreview({
                 position: 'absolute',
                 width: '88%',
                 height: '88%',
+                opacity: backgroundLayerOpacity,
               },
               imageStyle,
             ]}

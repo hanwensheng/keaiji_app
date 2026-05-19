@@ -264,6 +264,8 @@ export type DiyDraftSummary = {
   hasForegroundContent: boolean;
   /** 最近编辑场景。 */
   lastEditedScene: DiySceneKey;
+  /** 双层设计在预览中使用的背景层透明度。 */
+  backgroundLayerOpacity?: number;
   /** 工艺页第三步预览图。 */
   coverPreviewUri?: string;
   /** 最终导出的合成图 URI。 */

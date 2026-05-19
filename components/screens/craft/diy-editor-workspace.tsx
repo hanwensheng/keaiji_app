@@ -987,10 +987,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             }}>
             <View
               ref={exportTextureAtlasRef}
+              collapsable={false}
+              renderToHardwareTextureAndroid
+              needsOffscreenAlphaCompositing
               style={{
                 width: canvasRenderHeight,
                 height: canvasRenderHeight,
-                backgroundColor: 'transparent',
+                backgroundColor: 'rgba(0,0,0,0)',
                 overflow: 'hidden',
                 alignItems: 'flex-start',
                 justifyContent: 'flex-start',
@@ -1236,6 +1239,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         caseMaterialTextureUri={draft.product.caseMaterialImageUri}
         maskTextureUri={draft.product.caseMaskImageUri}
         backgroundTextureUri={previewTextures?.backgroundTextureUri}
+        backgroundLayerOpacity={isDualMode ? draft.scenes.foreground.backgroundOpacity : 1}
         foregroundTextureUri={previewTextures?.foregroundTextureUri}
         texturesReady={Boolean(previewUri)}
         allowZRotation={false}

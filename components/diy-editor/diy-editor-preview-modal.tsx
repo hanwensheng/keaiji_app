@@ -22,6 +22,8 @@ type DiyEditorPreviewModalProps = {
   caseMaterialTextureUri?: string;
   /** 3D background Mesh 贴图。 */
   backgroundTextureUri?: string;
+  /** 双层设计背景图透明度。 */
+  backgroundLayerOpacity?: number;
   /** 3D foreground Mesh 贴图。 */
   foregroundTextureUri?: string;
   /** 是否已有最新导出的 3D 贴图。 */
@@ -45,6 +47,7 @@ export function DiyEditorPreviewModal({
   baseTextureUri,
   caseMaterialTextureUri,
   backgroundTextureUri,
+  backgroundLayerOpacity = 1,
   foregroundTextureUri,
   texturesReady = true,
   maskTextureUri,
@@ -153,6 +156,7 @@ export function DiyEditorPreviewModal({
                 baseTextureUri={baseTextureUri}
                 caseMaterialTextureUri={caseMaterialTextureUri}
                 backgroundTextureUri={backgroundTextureUri}
+                backgroundLayerOpacity={backgroundLayerOpacity}
                 foregroundTextureUri={foregroundTextureUri}
                 maskTextureUri={maskTextureUri}
                 fallbackImageUri={imageUri}

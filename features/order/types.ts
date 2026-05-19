@@ -34,6 +34,7 @@ export type OrderProductSnapshot = {
   caseMaskImageUri?: string;
   caseModelGlbUri?: string;
   backgroundTextureUri?: string;
+  backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
   modelName: string;
   effectLabel?: string;

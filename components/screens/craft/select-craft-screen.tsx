@@ -1020,7 +1020,7 @@ export function SelectCraftScreen() {
         showMoreActions={craftTabActive}
         showMyDesignsShortcut={myDesignItems.length > 0}>
         <View style={{ flex: 1, position: 'relative' }}>
-          {activeHomePrimaryTab === 'my-designs' ? (
+          {activeHomePrimaryTab === 'my-designs' && !showHomeOverlay ? (
             <MyDesignsPanel
               items={myDesignItems}
               onPressItem={(draftId) => {
@@ -1148,6 +1148,7 @@ export function SelectCraftScreen() {
         caseMaterialTextureUri={previewModelAssets.caseMaterialImageUri}
         maskTextureUri={previewModelAssets.caseMaskImageUri}
         backgroundTextureUri={previewModelAssets.craftMode === 'dual' ? diySummary?.printImg1Uri : undefined}
+        backgroundLayerOpacity={previewModelAssets.craftMode === 'dual' ? diySummary?.backgroundLayerOpacity ?? 1 : 1}
         foregroundTextureUri={previewModelAssets.craftMode === 'dual' ? diySummary?.printImg2Uri : diySummary?.printImg1Uri}
         allowZRotation={false}
         onClose={() => setPreviewVisible(false)}
