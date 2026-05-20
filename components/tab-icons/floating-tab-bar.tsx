@@ -29,7 +29,7 @@ function isSupportedTabName(value: string): value is SupportedTabName {
 export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const { scaleSize } = useDesignScale();
   const { width: windowWidth } = useWindowDimensions();
-  const bottomInset = useBottomSafeSpacing({ minimum: scaleSize(26) });
+  const bottomInset = useBottomSafeSpacing({ minimum: scaleSize(30) });
   const tabBarWidth = Math.min(scaleSize(345), windowWidth - scaleSize(24));
   const focusedRouteName = state.routes[state.index]?.name;
   const tabBackgroundColor = isSupportedTabName(focusedRouteName)
@@ -44,7 +44,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
         left: 0,
         right: 0,
         bottom: 0,
-        paddingTop: scaleSize(6),
+        paddingTop: scaleSize(8),
         paddingBottom: bottomInset,
         backgroundColor: tabBackgroundColor,
       }}>
@@ -53,13 +53,15 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
         style={{
           alignSelf: 'center',
           width: tabBarWidth,
-          height: scaleSize(56),
-          borderRadius: scaleSize(28),
+          height: scaleSize(60),
+          borderRadius: scaleSize(30),
           borderWidth: 0.5,
           borderColor: '#E5E5E5',
           backgroundColor: '#FFFFFF',
           flexDirection: 'row',
           paddingHorizontal: scaleSize(8),
+          paddingTop: scaleSize(3),
+          paddingBottom: scaleSize(5),
         }}>
         {state.routes.map((route, index) => {
           if (!isSupportedTabName(route.name)) {
@@ -107,7 +109,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
                 flex: 1,
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: scaleSize(5),
+                gap: scaleSize(6),
               }}>
               <View
                 style={{

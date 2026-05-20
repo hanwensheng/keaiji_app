@@ -162,6 +162,13 @@ ${viewerBundleSource}
     let currentModel = null;
     let resizeObserver = null;
     let autoRotateTimer = null;
+    const glowMaterials = [];
+    let isInteracting = false;
+    let glowBoost = 0;
+    let glowBoostTarget = 0;
+    let lastControlSampleTime = performance.now();
+    let lastAzimuthAngle = 0;
+    let lastPolarAngle = 0;
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setClearColor(0xffffff, 1);
@@ -192,6 +199,8 @@ ${viewerBundleSource}
     controls.maxDistance = 100;
     controls.minPolarAngle = config.allowZRotation ? 0.1 : Math.PI / 2;
     controls.maxPolarAngle = config.allowZRotation ? Math.PI - 0.1 : Math.PI / 2;
+    lastAzimuthAngle = controls.getAzimuthalAngle();
+    lastPolarAngle = controls.getPolarAngle();
 
     function resize() {
       const width = root.clientWidth || 1;
@@ -413,6 +422,78 @@ ${viewerBundleSource}
       node.material = nextMaterial;
     }
 
+    function createGlowMaterial() {
+      const material = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        depthTest: true,
+        side: THREE.FrontSide,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+        uniforms: {
+          uTime: { value: 0 },
+          uGlowBoost: { value: 0 },
+          uGlowColor: { value: new THREE.Color(0xf6fbff) },
+        },
+        vertexShader:
+          [
+            'varying vec3 vWorldNormal;',
+            'varying vec3 vWorldPosition;',
+            '',
+            'void main() {',
+            '  vec4 worldPosition = modelMatrix * vec4(position, 1.0);',
+            '  vWorldPosition = worldPosition.xyz;',
+            '  vWorldNormal = normalize(mat3(modelMatrix) * normal);',
+            '  gl_Position = projectionMatrix * viewMatrix * worldPosition;',
+            '}',
+          ].join('\\n'),
+        fragmentShader:
+          [
+            'uniform float uTime;',
+            'uniform float uGlowBoost;',
+            'uniform vec3 uGlowColor;',
+            'varying vec3 vWorldNormal;',
+            'varying vec3 vWorldPosition;',
+            '',
+            'void main() {',
+            '  vec3 viewDirection = normalize(cameraPosition - vWorldPosition);',
+            '  float fresnel = pow(1.0 - max(dot(normalize(vWorldNormal), viewDirection), 0.0), 1.9);',
+            '  float sweep = 0.5 + 0.5 * sin((vWorldPosition.y * 18.0) + (vWorldPosition.x * 9.0) + (uTime * 1.7));',
+            '  float edgeMask = smoothstep(0.08, 0.78, fresnel);',
+            '  float glow = edgeMask * (0.15 + (uGlowBoost * 0.34)) * (0.78 + sweep * 0.34);',
+            '',
+            '  if (glow <= 0.001) {',
+            '    discard;',
+            '  }',
+            '',
+            '  gl_FragColor = vec4(uGlowColor, glow);',
+            '}',
+          ].join('\\n'),
+      });
+      material.polygonOffset = true;
+      material.polygonOffsetFactor = -4;
+      material.polygonOffsetUnits = -4;
+
+      return material;
+    }
+
+    function attachGlowOverlay(node, renderOrder) {
+      if (!node.isMesh || !node.geometry) {
+        return;
+      }
+
+      const glowMesh = new THREE.Mesh(node.geometry, createGlowMaterial());
+      glowMesh.renderOrder = renderOrder + 2;
+      glowMesh.position.copy(node.position);
+      glowMesh.rotation.copy(node.rotation);
+      glowMesh.scale.copy(node.scale);
+      glowMesh.frustumCulled = node.frustumCulled;
+      glowMesh.raycast = () => null;
+      glowMesh.name = (node.name || 'mesh') + '__glow';
+      node.add(glowMesh);
+      glowMaterials.push(glowMesh.material);
+    }
+
     function frameObject(object) {
       const box = new THREE.Box3().setFromObject(object);
       const size = box.getSize(new THREE.Vector3());
@@ -453,6 +534,35 @@ ${viewerBundleSource}
       camera.updateProjectionMatrix();
       controls.update();
     }
+
+    function updateGlowTargetFromControls() {
+      const now = performance.now();
+      const azimuth = controls.getAzimuthalAngle();
+      const polar = controls.getPolarAngle();
+      const deltaTime = Math.max(now - lastControlSampleTime, 16);
+      const deltaAngle =
+        Math.abs(azimuth - lastAzimuthAngle) +
+        Math.abs(polar - lastPolarAngle);
+      const normalizedVelocity = Math.min((deltaAngle / deltaTime) * 72, 1);
+      const nextTarget = Math.max(0.14, normalizedVelocity);
+
+      glowBoostTarget = Math.max(glowBoostTarget, nextTarget);
+      lastControlSampleTime = now;
+      lastAzimuthAngle = azimuth;
+      lastPolarAngle = polar;
+    }
+
+    controls.addEventListener('start', () => {
+      isInteracting = true;
+      glowBoostTarget = Math.max(glowBoostTarget, 0.28);
+      updateGlowTargetFromControls();
+    });
+    controls.addEventListener('change', () => {
+      updateGlowTargetFromControls();
+    });
+    controls.addEventListener('end', () => {
+      isInteracting = false;
+    });
 
     function animateCameraRotation(delta, duration, done) {
       const startTime = performance.now();
@@ -584,12 +694,14 @@ async function init() {
               node.visible = !designTexture;
               if (!designTexture) {
                 applyTexture(node, backgroundTexture, true, 20, THREE.FrontSide);
+                attachGlowOverlay(node, 20);
               }
               appliedBackground = Boolean(backgroundTexture);
             }
 
             if (name === 'foreground') {
               applyTexture(node, designTexture, true, 30, THREE.FrontSide);
+              attachGlowOverlay(node, 30);
               appliedForeground = Boolean(designTexture);
             }
           });
@@ -623,6 +735,16 @@ async function init() {
     function animate() {
       requestAnimationFrame(animate);
       controls.update();
+      glowBoostTarget *= isInteracting ? 0.96 : 0.92;
+      glowBoost += (glowBoostTarget - glowBoost) * (isInteracting ? 0.22 : 0.1);
+      const elapsed = performance.now() * 0.001;
+      for (const material of glowMaterials) {
+        if (!material || !material.uniforms) {
+          continue;
+        }
+        material.uniforms.uTime.value = elapsed;
+        material.uniforms.uGlowBoost.value = Math.min(1, Math.max(0.12, glowBoost));
+      }
       renderer.render(scene, camera);
     }
 

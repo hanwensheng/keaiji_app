@@ -224,7 +224,7 @@ function StepCard({
   onPress,
   scaleSize,
 }: StepCardProps) {
-  const titleColor = '#2A2A2A';
+  const titleColor = active ? '#2A2A2A' : '#8E8E8E';
   const detailText = value ?? selectedDescription ?? subtitle;
   const shouldShowPreview = showPreview && Boolean(previewSource);
   const hasCompletedValue = Boolean(value);
@@ -306,7 +306,7 @@ function StepCard({
               alignItems: 'center',
               gap: scaleSize(8),
             }}>
-            <CheckBadge scaleSize={scaleSize} dark />
+            <CheckBadge scaleSize={scaleSize} dark={active} />
 
             <Svg width={scaleSize(10)} height={scaleSize(10)} viewBox="0 0 12 12" fill="none">
               <Path
@@ -724,19 +724,9 @@ export function SelectCraftScreen() {
       : selectedMaterialTitle || undefined;
   const latestDesignPreviewUri = diySummary?.renderedPreviewUri ?? diySummary?.coverPreviewUri;
   const designPreviewSource = latestDesignPreviewUri ? { uri: latestDesignPreviewUri } : undefined;
-  const hasCompletedEffectStep = Boolean(
-    selectedEffectKey ||
-      selectedEffectLabel ||
-      selectedEffectTitle ||
-      selectedEffectPreviewSource ||
-      diySummary?.hasEffectSelection
-  );
+  const hasCompletedEffectStep = Boolean(selectedEffectKey || selectedEffectLabel || diySummary?.hasEffectSelection);
   const hasCompletedMaterialStep = Boolean(
-    selectedMaterialKey ||
-      selectedMaterialLabel ||
-      materialValue ||
-      selectedMaterialPreviewSource ||
-      diySummary?.hasMaterialSelection
+    selectedMaterialKey || selectedMaterialLabel || selectedVariantKey || diySummary?.hasMaterialSelection
   );
   const hasCompletedEditorStep = Boolean(
     diySummary?.hasEditorContent || latestDesignPreviewUri || designPreviewSource

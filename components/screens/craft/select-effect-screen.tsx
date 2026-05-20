@@ -169,7 +169,6 @@ export function SelectEffectScreen() {
         effectId: effectDetail?.id ?? selectedEffect?.id,
         effectLabel: effectDetail?.label ?? selectedEffect?.label ?? selectedOption?.title,
         effectPrice: effectDetail?.price ?? selectedEffect?.price,
-        ...(effectDetail?.caseModelGlbUri ? { caseModelGlbUri: effectDetail.caseModelGlbUri } : null),
       });
     }
 

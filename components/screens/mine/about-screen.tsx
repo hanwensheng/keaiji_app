@@ -195,7 +195,7 @@ export function AboutScreen() {
             />
           </View>
 
-          {aboutUs ? (
+          {/* {aboutUs ? (
             <Text
               selectable
               style={{
@@ -208,7 +208,7 @@ export function AboutScreen() {
               }}>
               {aboutUs}
             </Text>
-          ) : null}
+          ) : null} */}
 
           <View
             style={{
