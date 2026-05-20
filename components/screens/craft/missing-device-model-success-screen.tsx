@@ -5,79 +5,14 @@ import { BackHandler, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { Group330Illustration } from '@/components/ui/app-illustrations';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 /**
  * 登记成功页面中的成功图标。
  */
 function SuccessIcon({ scaleSize }: { scaleSize: (value: number) => number }) {
-  return (
-    <View
-      style={{
-        width: scaleSize(60),
-        height: scaleSize(60),
-        borderRadius: 999,
-        backgroundColor: '#222222',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-      <View
-        style={{
-          width: scaleSize(42),
-          height: scaleSize(50),
-          borderRadius: scaleSize(8),
-          backgroundColor: '#FFFFFF',
-          paddingTop: scaleSize(9),
-          paddingHorizontal: scaleSize(8),
-          position: 'relative',
-          overflow: 'hidden',
-        }}>
-        <View
-          style={{
-            width: scaleSize(22),
-            height: scaleSize(4),
-            borderRadius: 999,
-            backgroundColor: '#2D2F34',
-          }}
-        />
-        <View
-          style={{
-            width: scaleSize(22),
-            height: scaleSize(4),
-            borderRadius: 999,
-            backgroundColor: '#2D2F34',
-            marginTop: scaleSize(4),
-          }}
-        />
-        <View
-          style={{
-            width: scaleSize(14),
-            height: scaleSize(4),
-            borderRadius: 999,
-            backgroundColor: '#2D2F34',
-            marginTop: scaleSize(4),
-          }}
-        />
-
-        <View
-          style={{
-            position: 'absolute',
-            right: scaleSize(5),
-            bottom: scaleSize(6),
-          }}>
-          <Svg width={scaleSize(18)} height={scaleSize(14)} viewBox="0 0 18 14" fill="none">
-            <Path
-              d="M1.5 7.4L6.5 12.4L16.5 2.4"
-              stroke="#222222"
-              strokeWidth={2.8}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </Svg>
-        </View>
-      </View>
-    </View>
-  );
+  return <Group330Illustration size={scaleSize(60)} />;
 }
 
 /**
@@ -88,6 +23,7 @@ export function MissingDeviceModelSuccessScreen() {
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
   const goHome = useCallback(() => {
+    router.dismissAll();
     router.replace('/home');
   }, [router]);
 

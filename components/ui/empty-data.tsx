@@ -1,12 +1,16 @@
+import type { ReactNode } from 'react';
 import { Text, View, type ViewStyle } from 'react-native';
 
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { EmptyStateIllustration, NetworkErrorIllustration } from './app-illustrations';
 
 type EmptyDataProps = {
   title?: string;
   description?: string;
   minHeight?: number;
   style?: ViewStyle;
+  mode?: 'empty' | 'network';
+  actionSlot?: ReactNode;
 };
 
 export function EmptyData({
@@ -14,6 +18,8 @@ export function EmptyData({
   description,
   minHeight,
   style,
+  mode = 'empty',
+  actionSlot,
 }: EmptyDataProps) {
   const { scaleSize } = useDesignScale();
 
@@ -28,41 +34,19 @@ export function EmptyData({
         },
         style,
       ]}>
-      <View
-        style={{
-          width: scaleSize(92),
-          height: scaleSize(68),
-          borderRadius: scaleSize(18),
-          backgroundColor: '#F5F5F5',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}>
-        <View
-          style={{
-            width: scaleSize(46),
-            height: scaleSize(8),
-            borderRadius: 999,
-            backgroundColor: '#D9D9D9',
-          }}
-        />
-        <View
-          style={{
-            width: scaleSize(30),
-            height: scaleSize(8),
-            marginTop: scaleSize(8),
-            borderRadius: 999,
-            backgroundColor: '#E3E3E3',
-          }}
-        />
-      </View>
+      {mode === 'network' ? (
+        <NetworkErrorIllustration size={scaleSize(66)} />
+      ) : (
+        <EmptyStateIllustration size={scaleSize(100)} />
+      )}
 
       <Text
         style={{
-          marginTop: scaleSize(18),
+          marginTop: scaleSize(mode === 'network' ? 26 : 20),
           color: '#222222',
           fontSize: scaleSize(16),
           lineHeight: scaleSize(22),
-          fontWeight: '600',
+          fontWeight: '500',
           textAlign: 'center',
         }}>
         {title}
@@ -80,6 +64,8 @@ export function EmptyData({
           {description}
         </Text>
       ) : null}
+
+      {actionSlot ? <View style={{ marginTop: scaleSize(28) }}>{actionSlot}</View> : null}
     </View>
   );
 }

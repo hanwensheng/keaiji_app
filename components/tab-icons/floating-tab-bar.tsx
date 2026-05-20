@@ -15,7 +15,7 @@ const TAB_LABELS: Record<SupportedTabName, string> = {
 };
 const TAB_BACKGROUND_COLORS: Record<SupportedTabName, string> = {
   home: '#FFFFFF',
-  hot: '#F2F2F2',
+  hot: '#ffffff',
   mine: '#F2F2F2',
 };
 
@@ -29,7 +29,7 @@ function isSupportedTabName(value: string): value is SupportedTabName {
 export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const { scaleSize } = useDesignScale();
   const { width: windowWidth } = useWindowDimensions();
-  const bottomInset = useBottomSafeSpacing({ minimum: scaleSize(10) });
+  const bottomInset = useBottomSafeSpacing({ minimum: scaleSize(26) });
   const tabBarWidth = Math.min(scaleSize(345), windowWidth - scaleSize(24));
   const focusedRouteName = state.routes[state.index]?.name;
   const tabBackgroundColor = isSupportedTabName(focusedRouteName)

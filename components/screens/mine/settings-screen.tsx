@@ -1,10 +1,22 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 
-import { MineCard, MineListRow, MinePageShell, MineSecondaryButton, MineSwitch } from '@/components/mine';
+import {
+  ContactServiceSheet,
+  MineCard,
+  MineListRow,
+  MinePageShell,
+  MineSecondaryButton,
+  MineSwitch,
+} from '@/components/mine';
 import { useAccountProfile } from '@/features/account';
 import { getCurrentAppVersionDisplay } from '@/features/app-version';
-import { loadGeneralSetting, type GeneralSetting } from '@/features/general-setting';
+import {
+  DEFAULT_SERVICE_EMAIL,
+  DEFAULT_SERVICE_PHONE,
+  loadGeneralSetting,
+  type GeneralSetting,
+} from '@/features/general-setting';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 /**
@@ -15,6 +27,7 @@ export function SettingsScreen() {
   const { scaleSize } = useDesignScale();
   const { profile, logout, setNotificationsEnabled, setPersonalizedRecommendationEnabled } = useAccountProfile();
   const [generalSetting, setGeneralSetting] = useState<GeneralSetting | null>(null);
+  const [contactSheetVisible, setContactSheetVisible] = useState(false);
   const versionLabel = `v${getCurrentAppVersionDisplay()}`;
   const compactRowProps = {
     minHeight: 52,
@@ -53,6 +66,7 @@ export function SettingsScreen() {
     <MinePageShell
       title="设置"
       onBack={() => router.back()}
+      footerBottomMinimum={30}
       footer={
         <MineSecondaryButton
           label="退出登录"
@@ -125,12 +139,19 @@ export function SettingsScreen() {
         <MineListRow title="帮助与反馈" onPress={() => router.push('/mine-help-feedback')} {...compactRowProps} />
         <MineListRow
           title="客服热线"
-          rightText={generalSetting?.servicePhone ?? '未配置'}
-          showChevron={false}
+          rightText={generalSetting?.servicePhone ?? DEFAULT_SERVICE_PHONE}
+          onPress={() => setContactSheetVisible(true)}
           isLast
           {...compactRowProps}
         />
       </MineCard>
+
+      <ContactServiceSheet
+        visible={contactSheetVisible}
+        servicePhone={generalSetting?.servicePhone ?? DEFAULT_SERVICE_PHONE}
+        serviceEmail={DEFAULT_SERVICE_EMAIL}
+        onClose={() => setContactSheetVisible(false)}
+      />
     </MinePageShell>
   );
 }

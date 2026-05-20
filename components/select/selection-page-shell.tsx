@@ -574,6 +574,12 @@ export function SelectionPageShell({
   }, [menuVisible, showMoreActions]);
 
   useEffect(() => {
+    if (menuVisible) {
+      setMenuVisible(false);
+    }
+  }, [activeDraftId]);
+
+  useEffect(() => {
     if (!showAddDesignEntry && addDesignSheetVisible) {
       setAddDesignSheetVisible(false);
     }
@@ -843,15 +849,41 @@ export function SelectionPageShell({
         <View
           style={{
             height: addDesignSheetHeight,
-            paddingTop: scaleSize(22),
+            paddingTop: scaleSize(28),
             paddingBottom: addDesignSheetBottomPadding,
             paddingHorizontal: scaleSize(20),
           }}>
           <View
             style={{
-              position: 'relative',
-              alignItems: 'center',
+              height: scaleSize(28),
+              alignItems: 'flex-end',
               justifyContent: 'center',
+            }}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setAddDesignSheetVisible(false)}
+              style={{
+                width: scaleSize(28),
+                height: scaleSize(28),
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text
+                style={{
+                  color: '#222222',
+                  fontSize: scaleSize(20),
+                  lineHeight: scaleSize(20),
+                  fontWeight: '300',
+                }}>
+                ×
+              </Text>
+            </Pressable>
+          </View>
+
+          <View
+            style={{
+              marginTop: scaleSize(12),
+              alignItems: 'center',
             }}>
             <Text
               style={{
@@ -862,34 +894,11 @@ export function SelectionPageShell({
               }}>
               添加新设计
             </Text>
-
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setAddDesignSheetVisible(false)}
-              style={{
-                position: 'absolute',
-                right: 0,
-                top: -scaleSize(2),
-                width: scaleSize(28),
-                height: scaleSize(28),
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Text
-                style={{
-                  color: '#222222',
-                  fontSize: scaleSize(22),
-                  lineHeight: scaleSize(24),
-                  fontWeight: '300',
-                }}>
-                ×
-              </Text>
-            </Pressable>
           </View>
 
           <View
             style={{
-              marginTop: scaleSize(40),
+              marginTop: scaleSize(46),
               flexDirection: 'row',
               justifyContent: 'space-between',
               gap: scaleSize(15),

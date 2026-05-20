@@ -107,6 +107,7 @@ export function OrderConfirmScreen() {
   const draftId = pickFirstParam(params.draftId);
   const orderId = pickFirstParam(params.orderId);
   const activeAddress = getDefaultAddress(profile ?? null);
+  const hasAddress = Boolean(activeAddress);
   const quantity = 1;
 
   useEffect(() => {
@@ -251,7 +252,7 @@ export function OrderConfirmScreen() {
           <MinePrimaryButton
             label={`立即支付 ¥${formatPrice(payableAmount)}`}
             onPress={() => void handlePayNow()}
-            disabled={loading}
+            disabled={loading || !hasAddress}
           />
         }>
         <ScrollView
@@ -291,9 +292,10 @@ export function OrderConfirmScreen() {
             style={{
               paddingTop: scaleSize(18),
               paddingBottom: scaleSize(18),
+              opacity: hasAddress ? 1 : 0.42,
             }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-              <Pressable onPress={() => setPreviewVisible(true)}>
+              <Pressable disabled={!hasAddress} onPress={() => setPreviewVisible(true)}>
                 <OrderProductPreview previewUri={product?.previewUri} />
               </Pressable>
 
@@ -358,10 +360,12 @@ export function OrderConfirmScreen() {
             style={{
               paddingTop: scaleSize(12),
               paddingBottom: scaleSize(12),
+              opacity: hasAddress ? 1 : 0.42,
             }}>
             <SummaryRow label="商品金额" value={`¥ ${formatPrice(goodsAmount)}`} />
             <SummaryRow label="运费" value="免配送费" />
             <Pressable
+              disabled={!hasAddress}
               onPress={() => setCouponSheetVisible(true)}
               style={{
                 minHeight: scaleSize(40),
@@ -421,10 +425,12 @@ export function OrderConfirmScreen() {
             style={{
               paddingTop: scaleSize(12),
               paddingBottom: scaleSize(12),
+              opacity: hasAddress ? 1 : 0.42,
             }}>
-            <OrderPaymentRow selected />
+            <OrderPaymentRow selected onPress={hasAddress ? () => undefined : undefined} />
 
             <Pressable
+              disabled={!hasAddress}
               onPress={() => showToast('暂无更多支付方式')}
               style={{
                 height: scaleSize(34),
@@ -464,6 +470,9 @@ export function OrderConfirmScreen() {
         visible={previewVisible}
         imageUri={product?.previewUri}
         modelUrl={product?.caseModelGlbUri}
+        modelName={product?.modelName}
+        effectLabel={product?.effectLabel}
+        materialLabel={product?.materialLabel}
         baseTextureUri={product?.caseBackImageUri}
         caseMaterialTextureUri={product?.caseMaterialImageUri}
         maskTextureUri={product?.caseMaskImageUri}

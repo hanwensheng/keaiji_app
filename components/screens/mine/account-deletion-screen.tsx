@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
@@ -16,6 +16,30 @@ export function AccountDeletionScreen() {
   const { deleteAccount, loading } = useAccountProfile();
   const [agreed, setAgreed] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
+  const [countdown, setCountdown] = useState(60);
+
+  useEffect(() => {
+    if (!confirmVisible) {
+      setCountdown(60);
+      return;
+    }
+
+    setCountdown(60);
+    const timer = setInterval(() => {
+      setCountdown((current) => {
+        if (current <= 1) {
+          clearInterval(timer);
+          return 0;
+        }
+
+        return current - 1;
+      });
+    }, 1000);
+
+    return () => {
+      clearInterval(timer);
+    };
+  }, [confirmVisible]);
 
   const handleDelete = async () => {
     await deleteAccount();
@@ -28,6 +52,7 @@ export function AccountDeletionScreen() {
       <MinePageShell
         title="账号注销"
         onBack={() => router.back()}
+        footerBottomMinimum={30}
         footer={
           <View>
             <MinePrimaryButton label="确认注销" onPress={() => setConfirmVisible(true)} disabled={!agreed} />
@@ -148,14 +173,16 @@ export function AccountDeletionScreen() {
 
       <ConfirmDialogModal
         visible={confirmVisible}
-        title="确认注销账号？"
-        message="注销后当前账号的本地原型数据将不可恢复，是否继续？"
-        cancelLabel="我再想想"
-        confirmLabel="确认注销"
+        title="注销后账号将无法找回！"
+        message=""
+        cancelLabel="取消"
+        confirmLabel={countdown > 0 ? `${countdown}s 确定注销` : '确定注销'}
         onCancel={() => setConfirmVisible(false)}
         onConfirm={() => void handleDelete()}
         loading={loading}
         loadingLabel="注销中..."
+        dismissible={!loading}
+        confirmDisabled={countdown > 0}
       />
     </>
   );

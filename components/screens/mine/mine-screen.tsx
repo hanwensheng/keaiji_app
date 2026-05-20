@@ -1,9 +1,9 @@
-import { type ReactNode, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Image, Pressable, Text, View } from 'react-native';
-import Svg, { Path, Rect } from 'react-native-svg';
 
 import {
+  ContactServiceSheet,
   MINE_AVATAR_SOURCE,
   MineChevronIcon,
   MineCompletedOrderIcon,
@@ -15,12 +15,14 @@ import {
   MinePageShell,
   MinePrimaryButton,
 } from '@/components/mine';
-import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { useAccountProfile } from '@/features/account';
+import {
+  DEFAULT_SERVICE_EMAIL,
+  DEFAULT_SERVICE_PHONE,
+  loadGeneralSetting,
+} from '@/features/general-setting';
 import { useOrders, type OrderTabKey } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
-import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
-import { useTransientToast } from '@/hooks/use-transient-toast';
 
 const ORDER_STATUS_ITEMS = [
   { key: 'pending-payment', label: '待付款', icon: MinePendingPaymentIcon },
@@ -28,12 +30,14 @@ const ORDER_STATUS_ITEMS = [
   { key: 'pending-receive', label: '待收货', icon: MinePendingReceiveIcon },
   { key: 'completed', label: '已完成', icon: MineCompletedOrderIcon },
 ] as const;
-const CONTACT_SERVICE_PHONE = '4001686171';
-const CONTACT_SERVICE_EMAIL = 'keaiji-service@nailflower.com';
 const MINE_HOME_CARD_RADIUS = 16;
 const MINE_ORDER_STATUS_ICON_SIZE = 28;
-
-type ContactServiceAction = 'phone' | 'email';
+const MINE_ORDER_CARD_HORIZONTAL_PADDING = 20;
+const MINE_ORDER_CARD_TOP_PADDING = 18;
+const MINE_ORDER_CARD_BOTTOM_PADDING = 14;
+const MINE_ORDER_CARD_HEADER_GAP = 14;
+const MINE_ORDER_STATUS_LABEL_GAP = 8;
+const MINE_ORDER_STATUS_TOUCH_HEIGHT = 64;
 
 function MineHomeListRow({
   title,
@@ -102,202 +106,6 @@ function MineAvatar({
   );
 }
 
-function ContactSheetCloseIcon({ size }: { size: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
-      <Path d="M5 5L15 15" stroke="#9B9B9B" strokeWidth={1.8} strokeLinecap="round" />
-      <Path d="M15 5L5 15" stroke="#9B9B9B" strokeWidth={1.8} strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-function ContactPhoneIcon({ size }: { size: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 18 18" fill="none">
-      <Path
-        d="M5.26 3.57L6.74 5.95C6.95 6.29 6.9 6.72 6.62 7L5.55 8.06C5.86 9.16 6.43 10.2 7.27 11.16C8.11 12.1 9.04 12.76 10.09 13.12L11.14 12.07C11.43 11.79 11.86 11.73 12.2 11.95L14.43 13.39C14.84 13.66 14.98 14.19 14.76 14.62C14.34 15.45 13.62 15.88 12.6 15.88C10.95 15.88 9.26 14.95 7.53 13.1C5.8 11.25 4.94 9.48 4.94 7.79C4.94 6.8 5.33 6.07 6.1 5.62C6.5 5.39 5.99 5.14 5.26 3.57Z"
-        stroke="#222222"
-        strokeWidth={1.4}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-function ContactMailIcon({ size }: { size: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 18 18" fill="none">
-      <Rect
-        x="2.5"
-        y="4"
-        width="13"
-        height="10"
-        rx="2"
-        stroke="#222222"
-        strokeWidth={1.4}
-      />
-      <Path
-        d="M4 6L9 10L14 6"
-        stroke="#222222"
-        strokeWidth={1.4}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-function ContactServiceActionRow({
-  icon,
-  label,
-  onPress,
-  isLast = false,
-}: {
-  icon: ReactNode;
-  label: string;
-  onPress: () => void;
-  isLast?: boolean;
-}) {
-  const { scaleSize } = useDesignScale();
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={{
-        minHeight: scaleSize(58),
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderBottomWidth: isLast ? 0 : 1,
-        borderBottomColor: '#F0F0F0',
-      }}>
-      <View
-        style={{
-          width: scaleSize(24),
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}>
-        {icon}
-      </View>
-
-      <Text
-        style={{
-          flex: 1,
-          marginLeft: scaleSize(12),
-          color: '#1A1A1A',
-          fontSize: scaleSize(15),
-          lineHeight: scaleSize(21),
-        }}>
-        {label}
-      </Text>
-
-      <MineChevronIcon size={scaleSize(16)} color="#B0B0B0" />
-    </Pressable>
-  );
-}
-
-function ContactServiceSheet({
-  visible,
-  onClose,
-  onAfterClose,
-  onSelectAction,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  onAfterClose: () => void;
-  onSelectAction: (action: ContactServiceAction) => void;
-}) {
-  const { scaleSize } = useDesignScale();
-  const bottomPadding = useBottomSafeSpacing({
-    minimum: scaleSize(20),
-    extra: scaleSize(20),
-  });
-
-  return (
-    <BottomSheetModal
-      visible={visible}
-      onClose={onClose}
-      onAfterClose={onAfterClose}
-      sheetStyle={{
-        minHeight: scaleSize(252),
-        borderTopLeftRadius: scaleSize(20),
-        borderTopRightRadius: scaleSize(20),
-      }}>
-      <View
-        style={{
-          minHeight: scaleSize(252),
-          paddingTop: scaleSize(26),
-          paddingHorizontal: scaleSize(24),
-          paddingBottom: bottomPadding,
-        }}>
-        <View
-          style={{
-            position: 'relative',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-          <Text
-            style={{
-              color: '#222222',
-              fontSize: scaleSize(18),
-              lineHeight: scaleSize(25),
-              fontWeight: '600',
-            }}>
-            联系客服
-          </Text>
-
-          <Pressable
-            accessibilityRole="button"
-            onPress={onClose}
-            style={{
-              position: 'absolute',
-              right: -scaleSize(4),
-              top: -scaleSize(3),
-              width: scaleSize(28),
-              height: scaleSize(28),
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <ContactSheetCloseIcon size={scaleSize(18)} />
-          </Pressable>
-        </View>
-
-        <Text
-          style={{
-            marginTop: scaleSize(14),
-            textAlign: 'center',
-            color: '#666666',
-            fontSize: scaleSize(14),
-            lineHeight: scaleSize(20),
-          }}>
-          工作日 9:00-18:00
-        </Text>
-
-        <View
-          style={{
-            marginTop: scaleSize(22),
-            borderTopWidth: 1,
-            borderTopColor: '#F0F0F0',
-          }}>
-          <ContactServiceActionRow
-            icon={<ContactPhoneIcon size={scaleSize(18)} />}
-            label={`拨打 ${CONTACT_SERVICE_PHONE} 咨询`}
-            onPress={() => onSelectAction('phone')}
-          />
-
-          <ContactServiceActionRow
-            icon={<ContactMailIcon size={scaleSize(18)} />}
-            label={`发送邮件：${CONTACT_SERVICE_EMAIL}`}
-            onPress={() => onSelectAction('email')}
-            isLast
-          />
-        </View>
-      </View>
-    </BottomSheetModal>
-  );
-}
-
 /**
  * “我的”首页。
  */
@@ -306,7 +114,6 @@ export function MineScreen() {
   const { scaleSize } = useDesignScale();
   const { profile, loading } = useAccountProfile();
   const { orders } = useOrders();
-  const { showToast } = useTransientToast();
   const mineHomeCardSurface = {
     borderRadius: scaleSize(MINE_HOME_CARD_RADIUS),
     overflow: 'hidden' as const,
@@ -317,7 +124,7 @@ export function MineScreen() {
   const showLoggedOutState = Boolean(loggedOutProfile);
   const showLoggedInState = Boolean(loggedInProfile);
   const [contactSheetVisible, setContactSheetVisible] = useState(false);
-  const pendingContactActionRef = useRef<ContactServiceAction | null>(null);
+  const [servicePhone, setServicePhone] = useState(DEFAULT_SERVICE_PHONE);
   const orderCounts: Record<OrderTabKey, number> = {
     all: orders.length,
     'pending-payment': orders.filter((order) => order.status === 'pending-payment').length,
@@ -345,29 +152,29 @@ export function MineScreen() {
     });
   };
 
-  const handleCloseContactSheet = () => {
-    pendingContactActionRef.current = null;
-    setContactSheetVisible(false);
-  };
+  useEffect(() => {
+    let cancelled = false;
 
-  const handleSelectContactAction = (action: ContactServiceAction) => {
-    pendingContactActionRef.current = action;
-    setContactSheetVisible(false);
-  };
+    const hydrateGeneralSetting = async () => {
+      try {
+        const setting = await loadGeneralSetting();
 
-  const handleContactSheetAfterClose = () => {
-    const nextAction = pendingContactActionRef.current;
-    pendingContactActionRef.current = null;
+        if (!cancelled && setting.servicePhone) {
+          setServicePhone(setting.servicePhone);
+        }
+      } catch {
+        if (!cancelled) {
+          setServicePhone(DEFAULT_SERVICE_PHONE);
+        }
+      }
+    };
 
-    if (nextAction === 'phone') {
-      showToast(`客服电话：${CONTACT_SERVICE_PHONE}`);
-      return;
-    }
+    void hydrateGeneralSetting();
 
-    if (nextAction === 'email') {
-      showToast(`客服邮箱：${CONTACT_SERVICE_EMAIL}`);
-    }
-  };
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <>
@@ -488,11 +295,10 @@ export function MineScreen() {
 
             <MineCard
               style={{
-                height: scaleSize(112),
                 marginTop: scaleSize(40),
-                paddingHorizontal: scaleSize(28),
-                paddingTop: scaleSize(18),
-                paddingBottom: scaleSize(17),
+                paddingHorizontal: scaleSize(MINE_ORDER_CARD_HORIZONTAL_PADDING),
+                paddingTop: scaleSize(MINE_ORDER_CARD_TOP_PADDING),
+                paddingBottom: scaleSize(MINE_ORDER_CARD_BOTTOM_PADDING),
                 ...mineHomeCardSurface,
               }}>
               <View
@@ -500,38 +306,42 @@ export function MineScreen() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  marginBottom: scaleSize(17),
+                  marginBottom: scaleSize(MINE_ORDER_CARD_HEADER_GAP),
                 }}>
                 <Text
                   style={{
                     color: '#222222',
-                    fontSize: scaleSize(14),
-                    lineHeight: scaleSize(20),
-                    fontWeight: '500',
+                    fontSize: scaleSize(15),
+                    lineHeight: scaleSize(21),
+                    fontWeight: '600',
                   }}>
                   我的订单
                 </Text>
 
                 <Pressable
                   onPress={() => handleOpenOrders('all')}
-                  style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    paddingLeft: scaleSize(8),
+                    marginRight: scaleSize(-1),
+                  }}>
                   <Text
                     style={{
-                      color: '#222222',
-                      fontSize: scaleSize(12),
-                      lineHeight: scaleSize(17),
+                      color: '#666666',
+                      fontSize: scaleSize(13),
+                      lineHeight: scaleSize(18),
                     }}>
                     {orderCounts.all > 0 ? `全部 ${orderCounts.all}` : '全部'}
                   </Text>
-                  <Text
+                  <View
                     style={{
-                      marginLeft: scaleSize(2),
-                      color: '#222222',
-                      fontSize: scaleSize(12),
-                      lineHeight: scaleSize(17),
+                      marginLeft: scaleSize(4),
+                      height: scaleSize(18),
+                      justifyContent: 'center',
                     }}>
-                    ›
-                  </Text>
+                    <MineChevronIcon size={scaleSize(14)} color="#666666" />
+                  </View>
                 </Pressable>
               </View>
 
@@ -548,8 +358,9 @@ export function MineScreen() {
                     style={{
                       flex: 1,
                       alignItems: 'center',
-                      height: scaleSize(58),
+                      minHeight: scaleSize(MINE_ORDER_STATUS_TOUCH_HEIGHT),
                       justifyContent: 'flex-start',
+                      paddingTop: scaleSize(2),
                     }}>
                     <View>
                       <item.icon size={scaleSize(MINE_ORDER_STATUS_ICON_SIZE)} />
@@ -582,7 +393,7 @@ export function MineScreen() {
 
                     <Text
                       style={{
-                        marginTop: scaleSize(6),
+                        marginTop: scaleSize(MINE_ORDER_STATUS_LABEL_GAP),
                         color: '#222222',
                         fontSize: scaleSize(12),
                         lineHeight: scaleSize(17),
@@ -614,9 +425,9 @@ export function MineScreen() {
 
       <ContactServiceSheet
         visible={contactSheetVisible}
-        onClose={handleCloseContactSheet}
-        onAfterClose={handleContactSheetAfterClose}
-        onSelectAction={handleSelectContactAction}
+        servicePhone={servicePhone}
+        serviceEmail={DEFAULT_SERVICE_EMAIL}
+        onClose={() => setContactSheetVisible(false)}
       />
     </>
   );

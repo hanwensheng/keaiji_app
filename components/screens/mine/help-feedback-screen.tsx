@@ -6,7 +6,7 @@ import { unwrapApiResult } from '@/api';
 import { userFeedbackApi } from '@/api/modules';
 import { MineCard, MinePageShell, MinePrimaryButton } from '@/components/mine';
 import { loadAccountProfile } from '@/features/account';
-import { loadGeneralSetting } from '@/features/general-setting';
+import { DEFAULT_SERVICE_PHONE, loadGeneralSetting } from '@/features/general-setting';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -22,7 +22,7 @@ export function HelpFeedbackScreen() {
   const [content, setContent] = useState('');
   const [contact, setContact] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [servicePhone, setServicePhone] = useState('4001686171');
+  const [servicePhone, setServicePhone] = useState(DEFAULT_SERVICE_PHONE);
   const [serviceWechat, setServiceWechat] = useState('');
 
   useEffect(() => {
@@ -94,6 +94,7 @@ export function HelpFeedbackScreen() {
       <MinePageShell
         title="帮助与反馈"
         onBack={() => router.back()}
+        footerBottomMinimum={30}
         footer={
           <MinePrimaryButton
             label={submitting ? '提交中...' : '提交'}

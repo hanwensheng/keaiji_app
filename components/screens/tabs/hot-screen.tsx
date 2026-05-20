@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { EmptyData } from '@/components/ui/empty-data';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { listHotWorkCategories, listHotWorkItems, type HotWorkCategory, type HotWorkItem } from '@/features/hot-works/data';
 
@@ -96,8 +97,8 @@ export function HotWorksScreen() {
   const cardWidth = Math.max(120, (screenWidth - horizontalPadding * 2 - columnGap) / 2);
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#F2F2F2' }}>
-      <View style={{ paddingTop: shellTopBase, paddingHorizontal: scaleSize(20), backgroundColor: '#F2F2F2' }}>
+    <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
+      <View style={{ paddingTop: shellTopBase, paddingHorizontal: scaleSize(20) }}>
         <ScrollView
           horizontal
           bounces={false}
@@ -155,6 +156,7 @@ export function HotWorksScreen() {
                     id: item.id,
                     title: item.title,
                     brandName: item.brandName ?? '',
+                    brandLogo: item.brandLogo ?? '',
                     modelLabel: item.modelLabel,
                     craftLabel: item.craftLabel,
                     materialLabel: item.materialLabel,
@@ -170,7 +172,7 @@ export function HotWorksScreen() {
               style={{
                 width: cardWidth,
                 borderRadius: scaleSize(18),
-                backgroundColor: '#EAEAEA',
+                backgroundColor: '#f7f7f7',
                 overflow: 'hidden',
                 paddingHorizontal: scaleSize(10),
                 paddingTop: scaleSize(12),
@@ -204,15 +206,29 @@ export function HotWorksScreen() {
                   alignItems: 'center',
                   justifyContent: 'space-between',
                 }}>
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    color: '#303030',
-                    fontSize: scaleSize(12),
-                    lineHeight: scaleSize(17),
-                  }}>
-                   {item.modelLabel}
-                </Text>
+                <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' }}>
+                  {item.brandLogo ? (
+                    <Image
+                      source={{ uri: item.brandLogo }}
+                      resizeMode="contain"
+                      style={{
+                        width: scaleSize(14),
+                        height: scaleSize(14),
+                        marginRight: scaleSize(4),
+                      }}
+                    />
+                  ) : null}
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      flex: 1,
+                      color: '#303030',
+                      fontSize: scaleSize(12),
+                      lineHeight: scaleSize(17),
+                    }}>
+                    {item.modelLabel}
+                  </Text>
+                </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <EyeIcon size={scaleSize(12)} />
                   <Text
@@ -234,6 +250,7 @@ export function HotWorksScreen() {
                   color: '#3C3C3C',
                   fontSize: scaleSize(12),
                   lineHeight: scaleSize(16),
+                  textAlign: 'center',
                 }}>
                 {item.craftLabel}
               </Text>
@@ -244,6 +261,7 @@ export function HotWorksScreen() {
                   color: '#3C3C3C',
                   fontSize: scaleSize(12),
                   lineHeight: scaleSize(16),
+                  textAlign: 'center',
                 }}>
                 {item.materialLabel}
               </Text>
@@ -252,9 +270,7 @@ export function HotWorksScreen() {
         </View>
 
         {!loading && !isSwitchingTab && visibleItems.length === 0 ? (
-          <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: scaleSize(40) }}>
-            <Text style={{ color: '#999999', fontSize: scaleSize(14), lineHeight: scaleSize(20) }}>暂无作品数据</Text>
-          </View>
+          <EmptyData title="暂无数据" mode="empty" minHeight={scaleSize(420)} />
         ) : null}
       </ScrollView>
       {(loading || isSwitchingTab) ? (

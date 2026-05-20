@@ -5,6 +5,7 @@ import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
 import { Text, TextInput } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { initializeAuthSession, registerAuthInterceptorHandlers } from '@/api';
 import { GlobalToastHost } from '@/components/ui/global-toast-host';
@@ -78,53 +79,55 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <Stack
-          key={appResetVersion}
-          screenOptions={{
-            headerShown: false,
-          }}>
-          <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="select-device-model" options={{ headerShown: false }} />
-          <Stack.Screen name="select-effect" options={{ headerShown: false }} />
-          <Stack.Screen name="select-material" options={{ headerShown: false }} />
-          <Stack.Screen name="my-design-detail" options={{ headerShown: false }} />
-          <Stack.Screen name="hot-work-detail" options={{ headerShown: false }} />
-          <Stack.Screen name="diy-editor" options={{ headerShown: false }} />
-          <Stack.Screen name="diy-image-crop" options={{ headerShown: false }} />
-          <Stack.Screen name="missing-device-model" options={{ headerShown: false }} />
-          <Stack.Screen name="missing-device-model-success" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-login" options={{ headerShown: false, gestureEnabled: false }} />
-          <Stack.Screen name="mine-phone-login" options={{ headerShown: false, gestureEnabled: false }} />
-          <Stack.Screen name="mine-login-code" options={{ headerShown: false, gestureEnabled: false }} />
-          <Stack.Screen name="mine-settings" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-account-security" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-system-permissions" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-about" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-faq" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-help-feedback" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-invite-friends" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-service-allowance" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-coupons" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-addresses" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-address-create" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-address-edit" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-orders" options={{ headerShown: false }} />
-          <Stack.Screen name="order-confirm" options={{ headerShown: false }} />
-          <Stack.Screen name="order-detail" options={{ headerShown: false }} />
-          <Stack.Screen name="order-review" options={{ headerShown: false }} />
-          <Stack.Screen name="order-success" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-set-phone-verify" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-set-phone" options={{ headerShown: false }} />
-          <Stack.Screen name="mine-account-deletion" options={{ headerShown: false }} />
-          <Stack.Screen name="service-agreement" options={{ headerShown: false }} />
-          <Stack.Screen name="privacy-policy" options={{ headerShown: false }} />
-          <Stack.Screen name="welcome-gift" options={{ headerShown: false }} />
-        </Stack>
-        <StatusBar style="auto" />
-        <GlobalToastHost />
-      </ThemeProvider>
+      <SafeAreaProvider>
+        <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+          <Stack
+            key={appResetVersion}
+            screenOptions={{
+              headerShown: false,
+            }}>
+            <Stack.Screen name="index" options={{ headerShown: false }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="select-device-model" options={{ headerShown: false }} />
+            <Stack.Screen name="select-effect" options={{ headerShown: false }} />
+            <Stack.Screen name="select-material" options={{ headerShown: false }} />
+            <Stack.Screen name="my-design-detail" options={{ headerShown: false }} />
+            <Stack.Screen name="hot-work-detail" options={{ headerShown: false }} />
+            <Stack.Screen name="diy-editor" options={{ headerShown: false }} />
+            <Stack.Screen name="diy-image-crop" options={{ headerShown: false }} />
+            <Stack.Screen name="missing-device-model" options={{ headerShown: false }} />
+            <Stack.Screen name="missing-device-model-success" options={{ headerShown: false }} />
+            <Stack.Screen name="mine-login" options={{ headerShown: false, gestureEnabled: false }} />
+            <Stack.Screen name="mine-phone-login" options={{ headerShown: false, gestureEnabled: false }} />
+            <Stack.Screen name="mine-login-code" options={{ headerShown: false, gestureEnabled: false }} />
+            <Stack.Screen name="mine-settings" options={{ headerShown: false }} />
+            <Stack.Screen name="mine-account-security" options={{ headerShown: false }} />
+            <Stack.Screen name="mine-system-permissions" options={{ headerShown: false }} />
+            <Stack.Screen name="mine-about" options={{ headerShown: false }} />
+            <Stack.Screen name="mine-faq" options={{ headerShown: false }} />
+            <Stack.Screen name="mine-help-feedback" options={{ headerShown: false }} />
+            <Stack.Screen name="mine-invite-friends" options={{ headerShown: false }} />
+            <Stack.Screen name="mine-service-allowance" options={{ headerShown: false }} />
+            <Stack.Screen name="mine-coupons" options={{ headerShown: false }} />
+            <Stack.Screen name="mine-addresses" options={{ headerShown: false }} />
+            <Stack.Screen name="mine-address-create" options={{ headerShown: false }} />
+            <Stack.Screen name="mine-address-edit" options={{ headerShown: false }} />
+            <Stack.Screen name="mine-orders" options={{ headerShown: false }} />
+            <Stack.Screen name="order-confirm" options={{ headerShown: false }} />
+            <Stack.Screen name="order-detail" options={{ headerShown: false }} />
+            <Stack.Screen name="order-review" options={{ headerShown: false }} />
+            <Stack.Screen name="order-success" options={{ headerShown: false }} />
+            <Stack.Screen name="mine-set-phone-verify" options={{ headerShown: false }} />
+            <Stack.Screen name="mine-set-phone" options={{ headerShown: false }} />
+            <Stack.Screen name="mine-account-deletion" options={{ headerShown: false }} />
+            <Stack.Screen name="service-agreement" options={{ headerShown: false }} />
+            <Stack.Screen name="privacy-policy" options={{ headerShown: false }} />
+            <Stack.Screen name="welcome-gift" options={{ headerShown: false }} />
+          </Stack>
+          <StatusBar style="auto" />
+          <GlobalToastHost />
+        </ThemeProvider>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }

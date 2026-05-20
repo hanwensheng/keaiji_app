@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PhoneCaseDesignPreview } from '@/components/phone-case';
+import { AppleLogo } from '@/components/select/selection-page-shell';
+import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import { DiyBackIcon } from './diy-editor-icons';
@@ -14,6 +16,12 @@ type DiyEditorPreviewModalProps = {
   imageUri?: string;
   /** 3D 模型地址。 */
   modelUrl?: string;
+  /** 机型名称。 */
+  modelName?: string;
+  /** 效果名称。 */
+  effectLabel?: string;
+  /** 材质名称。 */
+  materialLabel?: string;
   /** 是否启用 3D 模型预览。 */
   useModelPreview?: boolean;
   /** 3D base Mesh 手机背图贴图。 */
@@ -43,6 +51,9 @@ export function DiyEditorPreviewModal({
   visible,
   imageUri,
   modelUrl,
+  modelName,
+  effectLabel,
+  materialLabel,
   useModelPreview = true,
   baseTextureUri,
   caseMaterialTextureUri,
@@ -58,10 +69,11 @@ export function DiyEditorPreviewModal({
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const [contentReady, setContentReady] = useState(false);
+  const summaryLabel = [modelName, effectLabel, materialLabel].filter(Boolean).join('   ');
   const stageAspectRatio = 295 / 590;
   const availableWidth = Math.max(windowWidth - scaleSize(20), scaleSize(220));
   const availableHeight = Math.max(
-    windowHeight - insets.top - Math.max(insets.bottom, scaleSize(8)) - scaleSize(88),
+    windowHeight - insets.top - Math.max(insets.bottom, scaleSize(20)) - scaleSize(168),
     scaleSize(320)
   );
   const stageWidth = Math.min(availableWidth, availableHeight * stageAspectRatio);
@@ -134,7 +146,7 @@ export function DiyEditorPreviewModal({
             flex: 1,
             paddingHorizontal: scaleSize(10),
             paddingTop: scaleSize(10),
-            paddingBottom: Math.max(insets.bottom, scaleSize(8)),
+            paddingBottom: scaleSize(12),
             alignItems: 'center',
             justifyContent: 'center',
           }}>
@@ -161,6 +173,7 @@ export function DiyEditorPreviewModal({
                 maskTextureUri={maskTextureUri}
                 fallbackImageUri={imageUri}
                 allowZRotation={allowZRotation}
+                autoRotateOnReady
                 deferModelMount
                 style={{
                   width: '100%',
@@ -182,6 +195,44 @@ export function DiyEditorPreviewModal({
                 预览准备中...
               </Text>
             )}
+          </View>
+
+          <View
+            style={{
+              width: stageWidth,
+              marginTop: scaleSize(14),
+              minHeight: scaleSize(72),
+              borderRadius: scaleSize(18),
+              backgroundColor: '#FFFFFF',
+              paddingHorizontal: scaleSize(18),
+              paddingVertical: scaleSize(16),
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}>
+            <View
+              style={{
+                flex: 1,
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}>
+              <AppleLogo size={scaleSize(16)} color="#222222" />
+              <Text
+                numberOfLines={1}
+                style={{
+                  flex: 1,
+                  marginLeft: scaleSize(8),
+                  color: '#3D3D3D',
+                  fontSize: scaleSize(12),
+                  lineHeight: scaleSize(17),
+                }}>
+                {summaryLabel || '当前预览'}
+              </Text>
+            </View>
+
+            <View style={{ marginLeft: scaleSize(12) }}>
+              <RotateIndicatorIcon size={scaleSize(20)} color="#222222" />
+            </View>
           </View>
         </View>
       </View>

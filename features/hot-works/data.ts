@@ -19,6 +19,7 @@ export type HotWorkItem = {
   title: string;
   categories: HotWorkTopic[];
   brandName?: string;
+  brandLogo?: string;
   modelLabel: string;
   craftLabel: string;
   materialLabel: string;
@@ -43,6 +44,7 @@ function mapRemotePopularDesign(input: RemotePopularDesignPayload): HotWorkItem 
   }
 
   const brandName = readRemoteString(input, ['brandName']) || undefined;
+  const brandLogo = readRemoteString(input, ['brandLogo', 'logo', 'logoUrl']) || undefined;
   const modelName = readRemoteString(input, ['modelName']);
   const craftLabel = readRemoteString(input, ['printEffectName']);
   const materialLabel = readRemoteString(input, ['phoneCaseName']);
@@ -57,6 +59,7 @@ function mapRemotePopularDesign(input: RemotePopularDesignPayload): HotWorkItem 
     title,
     categories: [heatLabel],
     brandName,
+    brandLogo,
     modelLabel: modelName,
     craftLabel,
     materialLabel,

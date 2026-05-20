@@ -50,6 +50,7 @@ function InputCard({ label, placeholder, value, onChangeText, scaleSize }: Input
       <TextInput
         value={value}
         onChangeText={onChangeText}
+        maxLength={50}
         placeholder={placeholder}
         placeholderTextColor="#999999"
         style={{

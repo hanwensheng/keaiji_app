@@ -169,6 +169,7 @@ export function SelectEffectScreen() {
         effectId: effectDetail?.id ?? selectedEffect?.id,
         effectLabel: effectDetail?.label ?? selectedEffect?.label ?? selectedOption?.title,
         effectPrice: effectDetail?.price ?? selectedEffect?.price,
+        ...(effectDetail?.caseModelGlbUri ? { caseModelGlbUri: effectDetail.caseModelGlbUri } : null),
       });
     }
 
@@ -193,7 +194,7 @@ export function SelectEffectScreen() {
 
   return (
     <SelectionOptionPage
-      title="选择效果"
+      title="选择呈现效果"
       options={selectionOptions}
       selectedKey={selectedOption?.key ?? selectionOptions[0].key}
       onSelect={setSelectedKey}

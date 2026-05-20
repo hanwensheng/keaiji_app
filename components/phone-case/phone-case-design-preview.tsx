@@ -19,6 +19,7 @@ type PhoneCaseDesignPreviewProps = {
   maskTextureUri?: string;
   fallbackImageUri?: string;
   allowZRotation?: boolean;
+  autoRotateOnReady?: boolean;
   deferModelMount?: boolean;
   emptyText?: string;
   style?: ViewStyle;
@@ -36,6 +37,7 @@ export function PhoneCaseDesignPreview({
   maskTextureUri,
   fallbackImageUri,
   allowZRotation = false,
+  autoRotateOnReady = false,
   deferModelMount = false,
   emptyText = '暂无可预览内容',
   style,
@@ -96,6 +98,7 @@ export function PhoneCaseDesignPreview({
         backgroundLayerOpacity={backgroundLayerOpacity}
         foregroundTextureUri={foregroundTextureUri}
         allowZRotation={allowZRotation}
+        autoRotateOnReady={autoRotateOnReady}
         style={style}
         onModelStateChange={(state) => {
           setModelFailed(state === 'failed');

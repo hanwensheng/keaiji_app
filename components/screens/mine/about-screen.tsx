@@ -6,6 +6,7 @@ import { MinePageShell, MinePrimaryButton, MineSecondaryButton, MINE_LOGO_SOURCE
 import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
 import { clearAllAppCaches, triggerAppReset } from '@/features/app-cache';
 import { checkAppVersion, getCurrentAppVersionDisplay } from '@/features/app-version';
+import { loadGeneralSetting } from '@/features/general-setting';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -26,10 +27,26 @@ export function AboutScreen() {
   const [latestVersionTitle, setLatestVersionTitle] = useState('');
   const [latestVersionContent, setLatestVersionContent] = useState('');
   const [latestVersionDownloadUrl, setLatestVersionDownloadUrl] = useState<string | null>(null);
+  const [aboutUs, setAboutUs] = useState('');
   const hiddenTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+
+    void loadGeneralSetting()
+      .then((setting) => {
+        if (!cancelled) {
+          setAboutUs(setting.aboutUs ?? '');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAboutUs('');
+        }
+      });
+
     return () => {
+      cancelled = true;
       if (hiddenTapTimerRef.current) {
         clearTimeout(hiddenTapTimerRef.current);
       }
@@ -177,6 +194,21 @@ export function AboutScreen() {
               style={{ width: scaleSize(204), height: scaleSize(42) }}
             />
           </View>
+
+          {aboutUs ? (
+            <Text
+              selectable
+              style={{
+                marginTop: scaleSize(22),
+                paddingHorizontal: scaleSize(12),
+                color: '#8A8A8A',
+                fontSize: scaleSize(12),
+                lineHeight: scaleSize(18),
+                textAlign: 'center',
+              }}>
+              {aboutUs}
+            </Text>
+          ) : null}
 
           <View
             style={{

@@ -13,6 +13,7 @@ type ConfirmDialogModalProps = {
   loading?: boolean;
   loadingLabel?: string;
   dismissible?: boolean;
+  confirmDisabled?: boolean;
 };
 
 /**
@@ -29,9 +30,11 @@ export function ConfirmDialogModal({
   loading = false,
   loadingLabel,
   dismissible = true,
+  confirmDisabled = false,
 }: ConfirmDialogModalProps) {
   const { scaleSize } = useDesignScale();
   const confirmText = loading ? loadingLabel ?? confirmLabel : confirmLabel;
+  const isConfirmDisabled = loading || confirmDisabled;
 
   return (
     <Modal
@@ -125,7 +128,7 @@ export function ConfirmDialogModal({
             </Pressable>
 
             <Pressable
-              disabled={loading}
+              disabled={isConfirmDisabled}
               onPress={onConfirm}
               style={{
                 flex: 1,
@@ -134,7 +137,7 @@ export function ConfirmDialogModal({
                 backgroundColor: '#222222',
                 alignItems: 'center',
                 justifyContent: 'center',
-                opacity: loading ? 0.7 : 1,
+                opacity: isConfirmDisabled ? 0.7 : 1,
               }}>
               <Text
                 style={{

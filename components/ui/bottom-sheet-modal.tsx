@@ -2,6 +2,8 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type StyleProp, type ViewStyle } from 'react-native';
 import ActionSheet, { type ActionSheetRef } from 'react-native-actions-sheet';
 
+const BOTTOM_SHEET_BASE_BOTTOM_PADDING = 20;
+
 type BottomSheetModalProps = {
   visible: boolean;
   children: ReactNode;
@@ -53,17 +55,14 @@ export function BottomSheetModal({
    * 用外部 visible 驱动 ActionSheet 的 show / hide。
    */
   useEffect(() => {
-    let firstFrameId: number | undefined;
-    let secondFrameId: number | undefined;
+    let frameId: number | undefined;
 
-    if (visible) {
+    if (visible && shouldRenderChildren) {
       closingByPropRef.current = false;
-      firstFrameId = requestAnimationFrame(() => {
-        secondFrameId = requestAnimationFrame(() => {
-          if (!actionSheetRef.current?.isOpen()) {
-            actionSheetRef.current?.show();
-          }
-        });
+      frameId = requestAnimationFrame(() => {
+        if (!actionSheetRef.current?.isOpen()) {
+          actionSheetRef.current?.show();
+        }
       });
     } else if (actionSheetRef.current?.isOpen()) {
       closingByPropRef.current = true;
@@ -71,14 +70,11 @@ export function BottomSheetModal({
     }
 
     return () => {
-      if (firstFrameId !== undefined) {
-        cancelAnimationFrame(firstFrameId);
-      }
-      if (secondFrameId !== undefined) {
-        cancelAnimationFrame(secondFrameId);
+      if (frameId !== undefined) {
+        cancelAnimationFrame(frameId);
       }
     };
-  }, [visible]);
+  }, [shouldRenderChildren, visible]);
 
   return (
     <ActionSheet
@@ -94,6 +90,7 @@ export function BottomSheetModal({
           borderTopLeftRadius: 24,
           borderTopRightRadius: 24,
           overflow: 'hidden',
+          paddingBottom: BOTTOM_SHEET_BASE_BOTTOM_PADDING,
         },
         sheetStyle,
       ]}

@@ -49,6 +49,7 @@ export function AddressManagementScreen() {
         onBack={() => router.back()}
         bodyPaddingHorizontal={20}
         bodyPaddingTop={12}
+        footerBottomMinimum={30}
         footer={<MinePrimaryButton label="新增收货地址" onPress={() => router.push('/mine-address-create')} />}>
         {profile?.addresses.map((address) => (
           <MineCard

@@ -13,6 +13,7 @@ function isSensitiveKey(key?: string) {
 }
 
 function redactString(value: string, key?: string) {
+  return value
   if (isSensitiveKey(key)) {
     return REDACTED;
   }

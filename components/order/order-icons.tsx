@@ -1,6 +1,8 @@
 import type { SvgProps } from 'react-native-svg';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
+import { AddLocationIcon as SharedAddLocationIcon } from '@/components/ui/app-illustrations';
+
 type IconProps = SvgProps & {
   size?: number;
   color?: string;
@@ -19,17 +21,7 @@ export function OrderWechatIcon({ size = 18, color = '#27C33A', secondaryColor =
 }
 
 export function OrderAddressAddIcon({ size = 18, color = '#555555', ...rest }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 18 18" fill="none" {...rest}>
-      <Path
-        d="M9 15.4C11.6 12.2 12.9 9.9 12.9 7.8C12.9 5.7 11.2 4.1 9 4.1C6.8 4.1 5.1 5.7 5.1 7.8C5.1 9.9 6.4 12.2 9 15.4Z"
-        stroke={color}
-        strokeWidth={1.4}
-      />
-      <Circle cx="9" cy="7.7" r="1.3" stroke={color} strokeWidth={1.2} />
-      <Path d="M13.2 4.6V8M14.9 6.3H11.5" stroke={color} strokeWidth={1.3} strokeLinecap="round" />
-    </Svg>
-  );
+  return <SharedAddLocationIcon size={size} {...rest} />;
 }
 
 export function OrderCustomizingIcon({ size = 14, color = '#6C6C6C', ...rest }: IconProps) {

@@ -15,6 +15,7 @@ export function useBottomSafeSpacing(options?: {
   minimum?: number;
   extra?: number;
   maxNavigationBarHeight?: number;
+  fallbackAndroidInset?: number;
 }) {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
@@ -22,6 +23,7 @@ export function useBottomSafeSpacing(options?: {
   const minimum = options?.minimum ?? 0;
   const extra = options?.extra ?? 0;
   const maxNavigationBarHeight = options?.maxNavigationBarHeight ?? 96;
+  const fallbackAndroidInset = options?.fallbackAndroidInset ?? 20;
 
   if (Platform.OS !== 'android') {
     return Math.max(insets.bottom + extra, minimum);
@@ -29,7 +31,10 @@ export function useBottomSafeSpacing(options?: {
 
   const systemBarsHeight = Math.max(0, screenHeight - windowHeight);
   const estimatedNavigationBarHeight = clamp(systemBarsHeight - insets.top, 0, maxNavigationBarHeight);
-  const bottomInset = Math.max(insets.bottom, estimatedNavigationBarHeight);
+  const hasSystemInset = insets.bottom > 0 || estimatedNavigationBarHeight > 0;
+  const bottomInset = hasSystemInset
+    ? Math.max(insets.bottom, estimatedNavigationBarHeight)
+    : fallbackAndroidInset;
 
   return Math.max(bottomInset + extra, minimum);
 }

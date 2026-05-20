@@ -2,10 +2,9 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
 import type { ViewStyle } from 'react-native';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
-import Svg, { Path } from 'react-native-svg';
 
 import { debugLog } from '@/api';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -18,87 +17,18 @@ type PhoneCaseModelViewerProps = {
   backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
   allowZRotation?: boolean;
+  autoRotateOnReady?: boolean;
   style?: ViewStyle;
   onModelStateChange?: (state: 'loading' | 'loaded' | 'failed') => void;
 };
 
 type ViewerCommand = 'reset' | 'rotate-left' | 'rotate-right' | 'zoom-in' | 'zoom-out';
-type ViewerControlIconProps = {
-  command: ViewerCommand;
-  size: number;
-  color?: string;
-};
 
 // Metro assets are still loaded through require in React Native.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const VIEWER_BUNDLE_ASSET = require('@/assets/phone-case-viewer/phone-case-viewer.bundle');
 let viewerBundleSourcePromise: Promise<string> | null = null;
 const textureDataUriCache = new Map<string, Promise<string | undefined>>();
-
-function ViewerControlIcon({ command, size, color = '#222222' }: ViewerControlIconProps) {
-  if (command === 'reset') {
-    return (
-      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <Path
-          d="M6.2 8.4C7.5 5.9 10.2 4.5 13 5C16.9 5.7 19.2 9.6 17.9 13.3C16.8 16.4 13.5 18.1 10.4 17.2C8.9 16.8 7.7 15.9 6.9 14.7"
-          stroke={color}
-          strokeWidth={2}
-          strokeLinecap="round"
-        />
-        <Path
-          d="M6.1 5.3V8.6H9.4"
-          stroke={color}
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
-    );
-  }
-
-  if (command === 'rotate-left' || command === 'rotate-right') {
-    const scaleX = command === 'rotate-left' ? 1 : -1;
-
-    return (
-      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <Path
-          d="M8 8.2C9.1 7.4 10.5 7 12 7C15.9 7 19 9.2 19 12C19 14.8 15.9 17 12 17C8.1 17 5 14.8 5 12C5 10.8 5.6 9.7 6.6 8.9"
-          stroke={color}
-          strokeWidth={2}
-          strokeLinecap="round"
-          transform={`translate(12 0) scale(${scaleX} 1) translate(-12 0)`}
-        />
-        <Path
-          d="M8.1 5.8V8.9H5"
-          stroke={color}
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          transform={`translate(12 0) scale(${scaleX} 1) translate(-12 0)`}
-        />
-      </Svg>
-    );
-  }
-
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M6 12H18"
-        stroke={color}
-        strokeWidth={2.2}
-        strokeLinecap="round"
-      />
-      {command === 'zoom-in' ? (
-        <Path
-          d="M12 6V18"
-          stroke={color}
-          strokeWidth={2.2}
-          strokeLinecap="round"
-        />
-      ) : null}
-    </Svg>
-  );
-}
 
 async function loadViewerBundleSource() {
   if (!viewerBundleSourcePromise) {
@@ -165,6 +95,7 @@ function buildModelHtml(params: {
   backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
   allowZRotation: boolean;
+  autoRotateOnReady: boolean;
   viewerBundleSource: string;
 }) {
   const { viewerBundleSource, ...viewerConfig } = params;
@@ -230,6 +161,7 @@ ${viewerBundleSource}
     const textureLoader = new THREE.TextureLoader();
     let currentModel = null;
     let resizeObserver = null;
+    let autoRotateTimer = null;
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setClearColor(0xffffff, 1);
@@ -522,6 +454,54 @@ ${viewerBundleSource}
       controls.update();
     }
 
+    function animateCameraRotation(delta, duration, done) {
+      const startTime = performance.now();
+      let previousAngle = 0;
+
+      function step(now) {
+        const progress = Math.min((now - startTime) / duration, 1);
+        const easedProgress = 1 - Math.pow(1 - progress, 3);
+        const nextAngle = delta * easedProgress;
+        rotateCamera(nextAngle - previousAngle);
+        previousAngle = nextAngle;
+
+        if (progress < 1) {
+          requestAnimationFrame(step);
+          return;
+        }
+
+        if (done) {
+          done();
+        }
+      }
+
+      requestAnimationFrame(step);
+    }
+
+    function runReadyAnimation() {
+      if (!config.autoRotateOnReady || !currentModel) {
+        return;
+      }
+
+      if (autoRotateTimer) {
+        clearTimeout(autoRotateTimer);
+      }
+
+      autoRotateTimer = setTimeout(() => {
+        animateCameraRotation(-Math.PI / 16, 720, () => {
+          autoRotateTimer = setTimeout(() => {
+            animateCameraRotation(Math.PI / 8, 820, () => {
+              autoRotateTimer = setTimeout(() => {
+                animateCameraRotation(-Math.PI / 16, 460, () => {
+                  autoRotateTimer = null;
+                });
+              }, 60);
+            });
+          }, 40);
+        });
+      }, 120);
+    }
+
     function runViewerCommand(command) {
       if (!currentModel) {
         return;
@@ -566,8 +546,7 @@ ${viewerBundleSource}
 
 async function init() {
       setStatus('贴图加载中...');
-      const [baseTexture, rawBackgroundTexture, rawForegroundTexture] = await Promise.all([
-        loadTexture(config.caseMaterialTextureUri || config.baseTextureUri),
+      const [rawBackgroundTexture, rawForegroundTexture] = await Promise.all([
         loadTexture(config.backgroundTextureUri),
         loadTexture(config.foregroundTextureUri),
       ]);
@@ -593,18 +572,12 @@ async function init() {
           const modelCenter = modelBox.getCenter(new THREE.Vector3());
           model.position.sub(modelCenter);
           const meshNames = [];
-          let appliedBase = false;
           let appliedBackground = false;
           let appliedForeground = false;
           model.traverse((node) => {
             const name = String(node.name || '').trim().toLowerCase();
             if (node.isMesh) {
               meshNames.push(node.name || '');
-            }
-
-            if (name === 'base') {
-              applyTexture(node, baseTexture, false, 10, THREE.FrontSide);
-              appliedBase = Boolean(baseTexture);
             }
 
             if (name === 'background') {
@@ -623,18 +596,14 @@ async function init() {
 
           scene.add(model);
           frameObject(model);
+          runReadyAnimation();
           status.style.display = 'none';
           postViewerMessage('model:loaded', {
             meshNames,
-            appliedBase,
             appliedBackground,
             appliedForeground,
-            hasBaseTexture: Boolean(baseTexture),
             hasBackgroundTexture: Boolean(backgroundTexture),
             hasForegroundTexture: Boolean(foregroundTexture),
-            baseTextureSize: baseTexture && baseTexture.image
-              ? { width: baseTexture.image.width, height: baseTexture.image.height }
-              : null,
             backgroundTextureSize: backgroundTexture && backgroundTexture.image
               ? { width: backgroundTexture.image.width, height: backgroundTexture.image.height }
               : null,
@@ -660,6 +629,9 @@ async function init() {
     init();
     animate();
     window.addEventListener('beforeunload', () => {
+      if (autoRotateTimer) {
+        clearTimeout(autoRotateTimer);
+      }
       if (resizeObserver) {
         resizeObserver.disconnect();
       }
@@ -679,6 +651,7 @@ function PhoneCaseModelViewerBase({
   backgroundLayerOpacity = 1,
   foregroundTextureUri,
   allowZRotation = false,
+  autoRotateOnReady = false,
   style,
   onModelStateChange,
 }: PhoneCaseModelViewerProps) {
@@ -730,9 +703,11 @@ function PhoneCaseModelViewerBase({
       backgroundLayerOpacity,
       foregroundTextureUri,
       allowZRotation,
+      autoRotateOnReady,
     });
   }, [
     allowZRotation,
+    autoRotateOnReady,
     backgroundTextureUri,
     backgroundLayerOpacity,
     baseTextureUri,
@@ -843,12 +818,14 @@ function PhoneCaseModelViewerBase({
         backgroundLayerOpacity: resolvedTextures.backgroundLayerOpacity,
         foregroundTextureUri: resolvedTextures.foregroundTextureUri,
         allowZRotation,
+        autoRotateOnReady,
         viewerBundleSource: viewerBundleSource ?? '',
       }),
       baseUrl: '',
     }),
     [
       allowZRotation,
+      autoRotateOnReady,
       modelUrl,
       resolvedTextures.backgroundTextureUri,
       resolvedTextures.backgroundLayerOpacity,
@@ -887,18 +864,6 @@ function PhoneCaseModelViewerBase({
       debugLog('phone-case-viewer', 'webview message', event.nativeEvent.data);
     }
   };
-
-  const sendViewerCommand = useCallback((command: ViewerCommand) => {
-    webViewRef.current?.postMessage(JSON.stringify({ type: 'viewer:command', command }));
-  }, []);
-
-  const controlButtons: Array<{ label: string; command: ViewerCommand }> = [
-    { label: '复位', command: 'reset' },
-    { label: '左转', command: 'rotate-left' },
-    { label: '右转', command: 'rotate-right' },
-    { label: '放大', command: 'zoom-in' },
-    { label: '缩小', command: 'zoom-out' },
-  ];
 
   if (!modelUrl) {
     return (
@@ -980,54 +945,6 @@ function PhoneCaseModelViewerBase({
         containerStyle={{ backgroundColor: '#FFFFFF' }}
         style={{ flex: 1, backgroundColor: '#FFFFFF' }}
       />
-      {modelReady ? (
-        <View
-          pointerEvents="box-none"
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: scaleSize(12),
-            alignItems: 'center',
-            paddingHorizontal: scaleSize(12),
-          }}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              columnGap: scaleSize(8),
-              paddingHorizontal: scaleSize(10),
-              paddingVertical: scaleSize(8),
-              borderRadius: scaleSize(24),
-              backgroundColor: 'rgba(255,255,255,0.92)',
-              shadowColor: '#000000',
-              shadowOffset: { width: 0, height: scaleSize(4) },
-              shadowOpacity: 0.12,
-              shadowRadius: scaleSize(12),
-              elevation: 6,
-            }}>
-            {controlButtons.map((item) => (
-              <Pressable
-                key={item.command}
-                accessibilityRole="button"
-                accessibilityLabel={item.label}
-                onPress={() => sendViewerCommand(item.command)}
-                hitSlop={scaleSize(8)}
-                style={({ pressed }) => ({
-                  width: scaleSize(34),
-                  height: scaleSize(34),
-                  borderRadius: scaleSize(17),
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: pressed ? '#EDEDED' : '#F7F7F7',
-                })}>
-                <ViewerControlIcon command={item.command} size={scaleSize(20)} />
-              </Pressable>
-            ))}
-          </View>
-        </View>
-      ) : null}
       {!modelReady ? (
         <View
           pointerEvents="none"

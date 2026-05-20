@@ -188,7 +188,6 @@ export function SelectMaterialScreen() {
       const selectedPreviewIndex = Math.max(0, payload?.previewIndex ?? 0);
       const selectedCaseMaterialImageUri =
         materialImageUris[selectedPreviewIndex] ?? materialImageUris[0];
-
       await updateDraftProductSelection(draftId, {
         materialKey: materialDetail?.key ?? selectedMaterial?.key ?? selectedOption?.key,
         materialId: materialDetail?.id ?? selectedMaterial?.id,

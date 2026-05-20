@@ -31,6 +31,7 @@ type MinePageShellProps = PropsWithChildren<{
   headerVariant?: 'default' | 'minimal' | 'none';
   bodyPaddingHorizontal?: number;
   bodyPaddingTop?: number;
+  footerBottomMinimum?: number;
   contentContainerStyle?: ViewStyle;
 }>;
 
@@ -49,13 +50,14 @@ export function MinePageShell({
   headerVariant = 'default',
   bodyPaddingHorizontal = 20,
   bodyPaddingTop = 16,
+  footerBottomMinimum = 16,
   contentContainerStyle,
   children,
 }: MinePageShellProps) {
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
   const sideSlotWidth = scaleSize(rightSlotWidth);
-  const footerBottomPadding = useBottomSafeSpacing({ minimum: scaleSize(16) });
+  const footerBottomPadding = useBottomSafeSpacing({ minimum: scaleSize(footerBottomMinimum) });
 
   const body = scrollable ? (
     <ScrollView

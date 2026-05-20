@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { PhoneCaseDesignPreview } from '@/components/phone-case';
 import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
+import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
 import { showGlobalToast } from '@/components/ui/toast-service';
 import { AppleLogo } from '@/components/select/selection-page-shell';
 import { duplicateDiyDraft, loadDiyDraft } from '@/features/diy-editor/repository';
@@ -325,7 +326,7 @@ export function MyDesignDetailScreen() {
           style={{
             marginTop: scaleSize(8),
             alignItems: 'center',
-            gap: scaleSize(10),
+            gap: scaleSize(12),
           }}>
           <View
             style={{
@@ -356,16 +357,35 @@ export function MyDesignDetailScreen() {
             </Pressable>
           </View>
 
-          <Text
+          <View
             style={{
-              color: '#4B4B4B',
-              fontSize: scaleSize(12),
-              lineHeight: scaleSize(16),
-              fontWeight: '400',
-              textAlign: 'center',
+              width: scaleSize(295),
+              minHeight: scaleSize(72),
+              borderRadius: scaleSize(18),
+              backgroundColor: '#FFFFFF',
+              paddingHorizontal: scaleSize(18),
+              paddingTop: scaleSize(15),
+              paddingBottom: Math.max(insets.bottom, scaleSize(18)),
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
             }}>
-            {metaText}
-          </Text>
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+              <BrandDetailMark brandName={draft.product.brandName} size={scaleSize(16)} />
+              <Text
+                numberOfLines={2}
+                style={{
+                  flex: 1,
+                  marginLeft: scaleSize(8),
+                  color: '#2D2D2D',
+                  fontSize: scaleSize(12),
+                  lineHeight: scaleSize(17),
+                }}>
+                {metaText}
+              </Text>
+            </View>
+            <RotateIndicatorIcon size={scaleSize(20)} color="#222222" />
+          </View>
         </View>
       </ScrollView>
 

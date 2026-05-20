@@ -4,6 +4,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { MinePageShell, MinePrimaryButton } from '@/components/mine';
 import { normalizePhoneNumber, useAccountProfile } from '@/features/account';
+import { DEFAULT_SERVICE_PHONE, loadGeneralSetting } from '@/features/general-setting';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -20,6 +21,7 @@ export function SetPhoneScreen() {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [countdown, setCountdown] = useState(0);
+  const [servicePhone, setServicePhone] = useState(DEFAULT_SERVICE_PHONE);
   const normalizedPhone = normalizePhoneNumber(phone);
 
   useEffect(() => {
@@ -30,6 +32,30 @@ export function SetPhoneScreen() {
     const timer = setTimeout(() => setCountdown((current) => current - 1), 1000);
     return () => clearTimeout(timer);
   }, [countdown]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const hydrateGeneralSetting = async () => {
+      try {
+        const setting = await loadGeneralSetting();
+
+        if (!cancelled && setting.servicePhone) {
+          setServicePhone(setting.servicePhone);
+        }
+      } catch {
+        if (!cancelled) {
+          setServicePhone(DEFAULT_SERVICE_PHONE);
+        }
+      }
+    };
+
+    void hydrateGeneralSetting();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleSendCode = async () => {
     if (normalizedPhone.length !== 11) {
@@ -67,6 +93,7 @@ export function SetPhoneScreen() {
         title="设置手机号"
         onBack={() => router.back()}
         scrollable={false}
+        footerBottomMinimum={30}
         footer={
           <MinePrimaryButton
             label="提交"
@@ -163,7 +190,7 @@ export function SetPhoneScreen() {
                 fontSize: scaleSize(12),
                 lineHeight: scaleSize(18),
               }}>
-              2、若有疑问，请联系 4001686171
+              2、若有疑问，请联系 {servicePhone}
             </Text>
           </View>
         </View>

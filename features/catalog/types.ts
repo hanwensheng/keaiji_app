@@ -34,6 +34,8 @@ export type CatalogEffect = {
   intro?: string;
   imageUri?: string;
   previewImageUris: string[];
+  /** 效果接口返回的 3D 模型地址，优先用于预览和详情。 */
+  caseModelGlbUri?: string;
   price?: number;
   craftMode: 'single' | 'dual';
   sort?: number;
@@ -46,6 +48,8 @@ export type CatalogMaterial = {
   intro?: string;
   imageUri?: string;
   previewImageUris: string[];
+  /** 材质自身携带的 3D 模型地址，优先级高于机型接口返回值。 */
+  caseModelGlbUri?: string;
   casePrice?: number;
   ringPrice?: number;
   sort?: number;

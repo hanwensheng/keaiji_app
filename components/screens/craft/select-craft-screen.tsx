@@ -60,6 +60,8 @@ type StepCardProps = {
   previewSource?: ImageSourcePropType;
   /** 选中后展示在预览态下的补充说明。 */
   selectedDescription?: string;
+  /** 第二行说明。 */
+  secondaryValue?: string;
   /** 点击卡片时触发。 */
   onPress: () => void;
   /** 设计稿缩放函数。 */
@@ -147,8 +149,8 @@ function StepPreview({
   scaleSize: (value: number) => number;
   source?: ImageSourcePropType;
 }) {
-  const width = scaleSize(48);
-  const height = scaleSize(100);
+  const width = scaleSize(56);
+  const height = scaleSize(94);
   const radius = scaleSize(12);
 
   return (
@@ -158,60 +160,11 @@ function StepPreview({
         height,
         borderRadius: radius,
         overflow: 'hidden',
-        borderWidth: 1,
-        borderColor: '#E2E2E2',
-        backgroundColor: '#F8F8F8',
+        backgroundColor: '#F2F2F4',
       }}>
       {source ? (
-        <Image source={source} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+        <Image source={source} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
       ) : null}
-
-      <View
-        style={{
-          position: 'absolute',
-          top: scaleSize(4),
-          left: scaleSize(4),
-          width: scaleSize(24),
-          height: scaleSize(24),
-          borderRadius: scaleSize(8),
-          borderWidth: 1,
-          borderColor: '#E2E2E2',
-          backgroundColor: source ? 'rgba(255,255,255,0.72)' : '#FFFFFF',
-          justifyContent: 'center',
-          alignItems: 'center',
-        }}>
-        <View
-          style={{
-            width: scaleSize(18),
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            gap: scaleSize(2),
-          }}>
-          {[0, 1, 2].map((dot) => (
-            <View
-              key={dot}
-              style={{
-                width: scaleSize(7),
-                height: scaleSize(7),
-                borderRadius: 999,
-                borderWidth: 1,
-                borderColor: '#E2E2E2',
-                backgroundColor: '#FFFFFF',
-              }}
-            />
-          ))}
-          <View
-            style={{
-              width: scaleSize(4),
-              height: scaleSize(4),
-              borderRadius: 999,
-              backgroundColor: '#D8D8D8',
-              marginLeft: scaleSize(1),
-              marginTop: scaleSize(1),
-            }}
-          />
-        </View>
-      </View>
     </View>
   );
 }
@@ -267,86 +220,111 @@ function StepCard({
   showPreview = false,
   previewSource,
   selectedDescription,
+  secondaryValue,
   onPress,
   scaleSize,
 }: StepCardProps) {
-  const titleColor = active ? '#222222' : '#999999';
+  const titleColor = '#2A2A2A';
   const detailText = value ?? selectedDescription ?? subtitle;
   const shouldShowPreview = showPreview && Boolean(previewSource);
+  const hasCompletedValue = Boolean(value);
 
   return (
     <Pressable
       onPress={onPress}
       style={{
         width: '100%',
-        minHeight: scaleSize(144),
+        minHeight: scaleSize(138),
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingLeft: scaleSize(20),
-        paddingRight: scaleSize(22),
-        paddingVertical: scaleSize(22),
+        paddingLeft: scaleSize(18),
+        paddingRight: scaleSize(18),
+        paddingTop: scaleSize(16),
+        paddingBottom: scaleSize(16),
       }}>
-      <View style={{ flex: 1, paddingRight: scaleSize(18) }}>
+      <View style={{ flex: 1, minWidth: 0, paddingRight: scaleSize(16), justifyContent: 'flex-start' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Text
             style={{
               color: titleColor,
-              fontSize: scaleSize(14),
-              lineHeight: scaleSize(14),
+              fontSize: scaleSize(12),
+              lineHeight: scaleSize(12),
               fontStyle: 'italic',
-              fontWeight: active ? '700' : '500',
+              fontWeight: '600',
             }}>
             {index}
           </Text>
           <Text
             style={{
-              marginLeft: scaleSize(14),
+              marginLeft: scaleSize(8),
               color: titleColor,
-              fontSize: scaleSize(14),
+              fontSize: scaleSize(13),
               lineHeight: scaleSize(18),
-              fontWeight: active ? '600' : '400',
+              fontWeight: '600',
             }}>
-            {title}
+              {title}
           </Text>
         </View>
 
-        <Text
-          numberOfLines={1}
+        <View
           style={{
-            marginTop: scaleSize(26),
-            color: '#9E9E9E',
-            fontSize: scaleSize(12),
-            lineHeight: scaleSize(17),
-            fontWeight: '400',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginTop: scaleSize(18),
           }}>
-          {detailText}
-        </Text>
+          <View style={{ flex: 1, minWidth: 0, paddingRight: scaleSize(12) }}>
+            <Text
+              numberOfLines={2}
+              style={{
+                color: hasCompletedValue ? '#3A3A3A' : '#8E8E8E',
+                fontSize: scaleSize(12),
+                lineHeight: scaleSize(18),
+                fontWeight: hasCompletedValue ? '500' : '400',
+              }}>
+              {detailText}
+            </Text>
+
+            {secondaryValue ? (
+              <Text
+                numberOfLines={1}
+                style={{
+                  marginTop: scaleSize(4),
+                  color: '#3A3A3A',
+                  fontSize: scaleSize(12),
+                  lineHeight: scaleSize(18),
+                }}>
+                {secondaryValue}
+              </Text>
+            ) : null}
+          </View>
+
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: scaleSize(8),
+            }}>
+            <CheckBadge scaleSize={scaleSize} dark />
+
+            <Svg width={scaleSize(10)} height={scaleSize(10)} viewBox="0 0 12 12" fill="none">
+              <Path
+                d="M3.2 2L7.3 6L3.2 10"
+                stroke="#6F6F6F"
+                strokeWidth={1.4}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Svg>
+          </View>
+        </View>
       </View>
 
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: scaleSize(10),
-        }}>
-        <CheckBadge scaleSize={scaleSize} dark={active} />
-
-        <Svg width={scaleSize(12)} height={scaleSize(12)} viewBox="0 0 12 12" fill="none">
-          <Path
-            d="M3.2 2L7.3 6L3.2 10"
-            stroke="#B3B3B3"
-            strokeWidth={1.4}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </Svg>
-
-        <StepPreview
-          scaleSize={scaleSize}
-          source={shouldShowPreview ? previewSource : undefined}
-        />
-      </View>
+      <StepPreview
+        scaleSize={scaleSize}
+        source={shouldShowPreview ? previewSource : undefined}
+      />
     </Pressable>
   );
 }
@@ -398,7 +376,7 @@ function CraftBottomActions({
         bottom: bottomOffset,
         zIndex: 40,
         backgroundColor: '#FFFFFF',
-        paddingTop: scaleSize(10),
+        paddingTop: scaleSize(8),
         paddingBottom: bottomPadding,
       }}>
       <View
@@ -406,16 +384,17 @@ function CraftBottomActions({
           width: scaleSize(335),
           alignSelf: 'center',
           flexDirection: 'row',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-start',
           alignItems: 'center',
+          gap: scaleSize(12),
         }}>
         <Pressable
           onPress={onPreview}
           style={{
-            width: scaleSize(100),
+            width: scaleSize(132),
             height: scaleSize(50),
             borderRadius: 999,
-            borderWidth: 1,
+            borderWidth: scaleSize(1.4),
             borderColor: '#15171E',
             backgroundColor: '#FFFFFF',
             alignItems: 'center',
@@ -424,9 +403,9 @@ function CraftBottomActions({
           <Text
             style={{
               color: '#15171E',
-              fontSize: scaleSize(16),
+              fontSize: scaleSize(15),
               lineHeight: scaleSize(20),
-              fontWeight: '500',
+              fontWeight: '600',
               textDecorationLine: 'none',
             }}>
             预览
@@ -436,7 +415,7 @@ function CraftBottomActions({
         <Pressable
           onPress={onSubmit}
           style={{
-            width: scaleSize(220),
+            width: scaleSize(191),
             height: scaleSize(50),
             borderRadius: 999,
             backgroundColor: '#15171E',
@@ -446,12 +425,12 @@ function CraftBottomActions({
           <Text
             style={{
               color: '#FFFFFF',
-              fontSize: scaleSize(16),
+              fontSize: scaleSize(15),
               lineHeight: scaleSize(20),
-              fontWeight: '500',
+              fontWeight: '600',
               textDecorationLine: 'none',
             }}>
-            {submitting ? '提交中...' : '发起订单'}
+            {submitting ? '提交中...' : '提交设计'}
           </Text>
         </Pressable>
       </View>
@@ -741,7 +720,7 @@ export function SelectCraftScreen() {
   const selectedVariantTitle = getSecondaryTitleByKey(MATERIAL_VARIANTS, selectedVariantKey);
   const materialValue =
     selectedMaterialTitle && selectedVariantTitle
-      ? `${selectedMaterialTitle} · ${selectedVariantTitle}`
+      ? selectedMaterialTitle
       : selectedMaterialTitle || undefined;
   const latestDesignPreviewUri = diySummary?.renderedPreviewUri ?? diySummary?.coverPreviewUri;
   const designPreviewSource = latestDesignPreviewUri ? { uri: latestDesignPreviewUri } : undefined;
@@ -1046,8 +1025,8 @@ export function SelectCraftScreen() {
                 flex: 1,
               }}
               contentContainerStyle={{
-                paddingTop: scaleSize(SELECT_CRAFT_CONTENT_TOP_PADDING + 5),
-                paddingHorizontal: scaleSize(17),
+                paddingTop: scaleSize(SELECT_CRAFT_CONTENT_TOP_PADDING),
+                paddingHorizontal: scaleSize(16),
                 paddingBottom: hasCompletedCraftSteps
                   ? scaleSize(92) + craftActionBottomPadding + craftActionBottomOffset
                   : scaleSize(28),
@@ -1055,8 +1034,8 @@ export function SelectCraftScreen() {
               <View
                 style={{
                   width: '100%',
-                  borderRadius: scaleSize(24),
-                  backgroundColor: '#F5F5F7',
+                  borderRadius: scaleSize(22),
+                  backgroundColor: '#F7F7F8',
                   overflow: 'hidden',
                 }}>
                 <StepCard
@@ -1075,8 +1054,8 @@ export function SelectCraftScreen() {
                 <View
                   style={{
                     height: 1,
-                    marginHorizontal: scaleSize(40),
-                    backgroundColor: '#D9D9D9',
+                    marginHorizontal: scaleSize(24),
+                    backgroundColor: '#DEDEDE',
                   }}
                 />
 
@@ -1085,6 +1064,7 @@ export function SelectCraftScreen() {
                   title="选择手机壳材质"
                   subtitle="素肌壳质感高级/晶透壳简约"
                   value={materialValue}
+                  secondaryValue={selectedVariantTitle || undefined}
                   active={hasCompletedMaterialStep}
                   showPreview
                   previewSource={selectedMaterialPreviewSource}
@@ -1096,8 +1076,8 @@ export function SelectCraftScreen() {
                 <View
                   style={{
                     height: 1,
-                    marginHorizontal: scaleSize(40),
-                    backgroundColor: '#D9D9D9',
+                    marginHorizontal: scaleSize(24),
+                    backgroundColor: '#DEDEDE',
                   }}
                 />
 
@@ -1105,7 +1085,7 @@ export function SelectCraftScreen() {
                   index="3."
                   title="上传图片DIY"
                   subtitle="轻松DIY，随心如意"
-                  value={hasCompletedEditorStep ? '已完成图案设计' : undefined}
+                  value={hasCompletedEditorStep ? '已完成设计' : undefined}
                   active={hasCompletedEditorStep}
                   showPreview
                   previewSource={designPreviewSource}
@@ -1144,6 +1124,9 @@ export function SelectCraftScreen() {
         visible={previewVisible}
         imageUri={latestDesignPreviewUri}
         modelUrl={previewModelAssets.caseModelGlbUri}
+        modelName={currentModel}
+        effectLabel={selectedEffectTitle}
+        materialLabel={materialValue}
         baseTextureUri={previewModelAssets.caseBackImageUri ?? previewModelAssets.caseBaseImageUri}
         caseMaterialTextureUri={previewModelAssets.caseMaterialImageUri}
         maskTextureUri={previewModelAssets.caseMaskImageUri}

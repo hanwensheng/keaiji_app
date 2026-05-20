@@ -43,7 +43,7 @@ export function CouponsScreen() {
         {!loading && coupons.length === 0 ? (
           <EmptyData
             title="暂无优惠券"
-            description="有可用优惠时会展示在这里，下单时也会自动帮你匹配。"
+            mode="empty"
             minHeight={scaleSize(360)}
           />
         ) : null}

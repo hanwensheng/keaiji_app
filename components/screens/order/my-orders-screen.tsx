@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
 
 import { MinePageShell } from '@/components/mine';
+import { EmptyData } from '@/components/ui/empty-data';
 import {
   getOrderStatusLabel,
   OrderActionButton,
@@ -347,21 +348,7 @@ export function MyOrdersScreen() {
           ))}
 
           {!visibleOrders.length && !loading ? (
-            <OrderSectionCard
-              style={{
-                paddingTop: scaleSize(28),
-                paddingBottom: scaleSize(28),
-                alignItems: 'center',
-              }}>
-              <Text
-                style={{
-                  color: '#A0A0A0',
-                  fontSize: scaleSize(14),
-                  lineHeight: scaleSize(20),
-                }}>
-                当前状态下还没有订单
-              </Text>
-            </OrderSectionCard>
+            <EmptyData title="暂无数据" mode="empty" minHeight={scaleSize(420)} />
           ) : null}
         </ScrollView>
       </MinePageShell>

@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { MineCheckCircleIcon, MineCircleIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
 import { OrderProductPreview, OrderRatingStars, OrderSectionCard, OrderSheetButton, OrderSheetContainer, OrderSuccessIcon } from '@/components/order';
+import { DEFAULT_SERVICE_EMAIL, DEFAULT_SERVICE_PHONE, loadGeneralSetting } from '@/features/general-setting';
 import type { OrderRecord } from '@/features/order';
 import { useOrders } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -486,6 +487,31 @@ function ReviewSuccessSheet({
   onAfterClose?: () => void;
 }) {
   const { scaleSize } = useDesignScale();
+  const [servicePhone, setServicePhone] = useState(DEFAULT_SERVICE_PHONE);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const hydrateGeneralSetting = async () => {
+      try {
+        const setting = await loadGeneralSetting();
+
+        if (!cancelled && setting.servicePhone) {
+          setServicePhone(setting.servicePhone);
+        }
+      } catch {
+        if (!cancelled) {
+          setServicePhone(DEFAULT_SERVICE_PHONE);
+        }
+      }
+    };
+
+    void hydrateGeneralSetting();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <OrderSheetContainer visible={visible} onClose={onClose} onAfterClose={onAfterClose} title="评价成功">
@@ -510,7 +536,7 @@ function ReviewSuccessSheet({
           fontSize: scaleSize(14),
           lineHeight: scaleSize(20),
         }}>
-        电话：4001686171（工作日 9:00-18:00）
+        电话：{servicePhone}（工作日 9:00-18:00）
       </Text>
       <Text
         style={{
@@ -520,7 +546,7 @@ function ReviewSuccessSheet({
           fontSize: scaleSize(14),
           lineHeight: scaleSize(20),
         }}>
-        邮箱：keaiji-service@nailflower.com
+        邮箱：{DEFAULT_SERVICE_EMAIL}
       </Text>
 
       <OrderSheetButton label="我知道了" onPress={onClose} variant="outline" style={{ marginTop: scaleSize(28) }} />

@@ -44,7 +44,6 @@ import {
 import { DiyEditorOpacitySlider } from '@/components/diy-editor/diy-editor-opacity-slider';
 import { DiyEditorPreviewModal } from '@/components/diy-editor/diy-editor-preview-modal';
 import { DiyEditorSelectionActions } from '@/components/diy-editor/diy-editor-selection-actions';
-import { DiyEditorSubmitConfirmModal } from '@/components/diy-editor/diy-editor-submit-confirm-modal';
 import { DiyEditorToolbar } from '@/components/diy-editor/diy-editor-toolbar';
 import {
   DiyCutoutPanel,
@@ -61,6 +60,10 @@ type CanvasViewport = {
 };
 
 type ExportLayerMode = 'composite' | 'foreground' | 'background';
+
+function hasVisibleSceneContent(elements: { visible: boolean }[]) {
+  return elements.some((item) => item.visible);
+}
 type ExportCaptureResult = 'tmpfile' | 'data-uri';
 
 type TextStyleDraft = Pick<
@@ -144,7 +147,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   } | null>(null);
   const [exportLayerMode, setExportLayerMode] = useState<ExportLayerMode>('composite');
   const [submitting, setSubmitting] = useState(false);
-  const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
   const [cutoutPanelVisible, setCutoutPanelVisible] = useState(false);
   const [cutoutPanelMode, setCutoutPanelMode] = useState<'library' | 'guide'>('library');
   const [textStyleDraft, setTextStyleDraft] = useState<TextStyleDraft>(DEFAULT_TEXT_STYLE_DRAFT);
@@ -516,8 +518,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const handleOpenPreview = useCallback(async () => {
     const requestToken = previewRequestTokenRef.current + 1;
     previewRequestTokenRef.current = requestToken;
-    setPreviewUri(undefined);
-    setPreviewTextures(null);
+    setPreviewUri(draft?.summary.renderedPreviewUri ?? draft?.renderedPreviewUri);
+    setPreviewTextures({
+      backgroundTextureUri:
+        draft?.product.craftMode === 'dual' ? draft.summary.printImg1Uri : undefined,
+      foregroundTextureUri:
+        draft?.product.craftMode === 'dual' ? draft.summary.printImg2Uri : draft?.summary.printImg1Uri,
+    });
     setUiState((current) => ({ ...current, previewVisible: true }));
 
     InteractionManager.runAfterInteractions(() => {
@@ -536,26 +543,24 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         });
       })();
     });
-  }, [captureOrderPrintImages, isDualMode, setUiState]);
+  }, [captureOrderPrintImages, draft, isDualMode, setUiState]);
 
   const handleClosePreview = useCallback(() => {
     previewRequestTokenRef.current += 1;
     setUiState((current) => ({ ...current, previewVisible: false }));
   }, [setUiState]);
 
+  const canAdvanceToForeground = !isDualMode || (draft ? hasVisibleSceneContent(draft.scenes.background.elements) : false);
+
   /**
    * 立即保存。
    */
   const handleSave = useCallback(async () => {
     try {
-        const exportImages = await captureOrderPrintImages({ textureResult: 'data-uri' });
-      const savedDraft = await saveNow({
+      const exportImages = await captureOrderPrintImages({ textureResult: 'data-uri' });
+      await saveNow({
         ...exportImages,
       });
-
-      if (savedDraft) {
-        Alert.alert('已保存', '当前 DIY 草稿已保存到本地，可随时回来继续编辑。');
-      }
     } catch {
       Alert.alert('保存失败', '当前 DIY 草稿保存失败，请稍后重试。');
     }
@@ -593,10 +598,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       if (!savedDraft) {
         throw new Error('submit draft failed');
       }
-      setSubmitConfirmVisible(false);
       router.replace('/home');
     } catch {
-      setSubmitConfirmVisible(false);
       Alert.alert('生成失败', '当前成图生成失败，请稍后重试。');
     } finally {
       setSubmitting(false);
@@ -1144,8 +1147,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             paddingBottom: bottomSafeSpacing,
           }}>
           <Pressable
+            disabled={!canAdvanceToForeground}
             onPress={() => {
-              if (!draft.summary.hasBackgroundContent) {
+              if (!canAdvanceToForeground) {
                 Alert.alert('请先完成背景图设计', '先添加背景图内容后再进入下一步。');
                 return;
               }
@@ -1158,7 +1162,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               width: scaleSize(335),
               height: scaleSize(50),
               borderRadius: scaleSize(25),
-              backgroundColor: '#222222',
+              backgroundColor: canAdvanceToForeground ? '#222222' : '#C8C8C8',
               alignSelf: 'center',
               alignItems: 'center',
               justifyContent: 'center',
@@ -1169,7 +1173,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       ) : (
         <DiyEditorFooter
           onPreview={handleOpenPreview}
-          onSubmit={() => setSubmitConfirmVisible(true)}
+          onSubmit={() => {
+            void handleSubmit();
+          }}
           submitting={submitting}
         />
       )}
@@ -1233,26 +1239,28 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
       <DiyEditorPreviewModal
         visible={uiState.previewVisible}
-        imageUri={previewUri}
+        imageUri={previewUri ?? draft?.summary.coverPreviewUri}
         modelUrl={draft.product.caseModelGlbUri}
+        modelName={draft.product.modelName}
+        effectLabel={draft.product.effectLabel}
+        materialLabel={draft.product.materialLabel}
         baseTextureUri={draft.product.caseBackImageUri ?? draft.product.caseBaseImageUri}
         caseMaterialTextureUri={draft.product.caseMaterialImageUri}
         maskTextureUri={draft.product.caseMaskImageUri}
-        backgroundTextureUri={previewTextures?.backgroundTextureUri}
-        backgroundLayerOpacity={isDualMode ? draft.scenes.foreground.backgroundOpacity : 1}
-        foregroundTextureUri={previewTextures?.foregroundTextureUri}
-        texturesReady={Boolean(previewUri)}
+        backgroundTextureUri={
+          draft.product.craftMode === 'dual'
+            ? previewTextures?.backgroundTextureUri ?? draft.summary.printImg1Uri
+            : undefined
+        }
+        backgroundLayerOpacity={draft.summary.backgroundLayerOpacity ?? 1}
+        foregroundTextureUri={
+          draft.product.craftMode === 'dual'
+            ? previewTextures?.foregroundTextureUri ?? draft.summary.printImg2Uri
+            : previewTextures?.foregroundTextureUri ?? draft.summary.printImg1Uri
+        }
+        texturesReady={Boolean(previewUri ?? draft.summary.coverPreviewUri)}
         allowZRotation={false}
         onClose={handleClosePreview}
-      />
-
-      <DiyEditorSubmitConfirmModal
-        visible={submitConfirmVisible}
-        submitting={submitting}
-        onCancel={() => setSubmitConfirmVisible(false)}
-        onConfirm={() => {
-          void handleSubmit();
-        }}
       />
     </View>
   );

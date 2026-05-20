@@ -1,10 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { PhoneCaseDesignPreview } from '@/components/phone-case';
+import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
 import { getHotWorkDetailById, type HotWorkItem } from '@/features/hot-works/data';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { pickFirstParam } from '@/utils/route-params';
@@ -42,6 +43,7 @@ export function HotWorkDetailScreen() {
   const params = useLocalSearchParams<{
     title?: string | string[];
     brandName?: string | string[];
+    brandLogo?: string | string[];
     modelLabel?: string | string[];
     craftLabel?: string | string[];
     materialLabel?: string | string[];
@@ -57,6 +59,7 @@ export function HotWorkDetailScreen() {
   const id = pickFirstParam(params.id);
   const title = pickFirstParam(params.title) || '';
   const brandName = pickFirstParam(params.brandName) || '';
+  const brandLogo = pickFirstParam(params.brandLogo) || '';
   const modelLabel = pickFirstParam(params.modelLabel) || '';
   const craftLabel = pickFirstParam(params.craftLabel) || '';
   const materialLabel = pickFirstParam(params.materialLabel) || '';
@@ -76,6 +79,7 @@ export function HotWorkDetailScreen() {
       title,
       categories: heatLabel ? [heatLabel] : [],
       brandName: brandName || undefined,
+      brandLogo: brandLogo || undefined,
       modelLabel,
       craftLabel,
       materialLabel,
@@ -86,7 +90,7 @@ export function HotWorkDetailScreen() {
       backgroundTextureUri: backgroundTextureUri || undefined,
       foregroundTextureUri: foregroundTextureUri || undefined,
     };
-  }, [backgroundTextureUri, brandName, caseBackImageUri, caseModelGlbUri, craftLabel, foregroundTextureUri, heatLabel, id, materialLabel, modelLabel, previewUri, title]);
+  }, [backgroundTextureUri, brandLogo, brandName, caseBackImageUri, caseModelGlbUri, craftLabel, foregroundTextureUri, heatLabel, id, materialLabel, modelLabel, previewUri, title]);
   const [detail, setDetail] = useState<HotWorkItem | undefined>(fallbackDetail);
 
   useEffect(() => {
@@ -196,22 +200,42 @@ export function HotWorkDetailScreen() {
 
         <View
           style={{
-            width: '100%',
+            width: imageWidth,
+            marginTop: scaleSize(14),
+            minHeight: scaleSize(72),
+            borderRadius: scaleSize(18),
+            backgroundColor: '#FFFFFF',
+            paddingHorizontal: scaleSize(18),
+            paddingVertical: scaleSize(16),
+            flexDirection: 'row',
             alignItems: 'center',
-            justifyContent: 'center',
-            marginTop: scaleSize(10),
+            justifyContent: 'space-between',
             paddingBottom: Math.max(insets.bottom, scaleSize(18)),
           }}>
-          <Text
-            numberOfLines={1}
-            style={{
-              color: '#2D2D2D',
-              fontSize: scaleSize(12),
-              lineHeight: scaleSize(17),
-              textAlign: 'center',
-            }}>
-             {detail?.modelLabel}    {detail?.craftLabel} {detail?.materialLabel}
-          </Text>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+            {detail?.brandLogo ? (
+              <Image
+                source={{ uri: detail.brandLogo }}
+                resizeMode="contain"
+                style={{
+                  width: scaleSize(16),
+                  height: scaleSize(16),
+                }}
+              />
+            ) : null}
+            <Text
+              numberOfLines={1}
+              style={{
+                flex: 1,
+                marginLeft: detail?.brandLogo ? scaleSize(8) : 0,
+                color: '#2D2D2D',
+                fontSize: scaleSize(12),
+                lineHeight: scaleSize(17),
+              }}>
+              {[detail?.modelLabel, detail?.craftLabel, detail?.materialLabel].filter(Boolean).join('   ')}
+            </Text>
+          </View>
+          <RotateIndicatorIcon size={scaleSize(20)} color="#222222" />
         </View>
       </View>
     </View>

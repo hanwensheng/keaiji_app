@@ -57,61 +57,70 @@ export function StandardBottomSheet({
       sheetStyle={minHeight !== undefined ? { minHeight } : undefined}>
       <View
         style={{
-          paddingTop: scaleSize(12),
+          paddingTop: scaleSize(20),
           paddingHorizontal: scaleSize(20),
           paddingBottom: resolvedBottomPadding,
         }}>
-        <View
-          style={{
-            alignSelf: 'center',
-            width: scaleSize(48),
-            height: scaleSize(4),
-            borderRadius: 999,
-            backgroundColor: '#D8D8D8',
-          }}
-        />
-
-        <Text
-          style={{
-            marginTop: scaleSize(16),
-            color: '#222222',
-            fontSize: scaleSize(16),
-            lineHeight: scaleSize(20),
-            fontWeight: '600',
-            textAlign: isCentered ? 'center' : 'left',
-          }}>
-          {title}
-        </Text>
-
         {showCloseIcon ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={onClose}
+          <View
             style={{
-              position: 'absolute',
-              right: scaleSize(16),
-              top: scaleSize(28),
-              width: scaleSize(32),
-              height: scaleSize(32),
-              alignItems: 'center',
+              height: scaleSize(28),
+              alignItems: 'flex-end',
               justifyContent: 'center',
             }}>
-            <Text
+            <Pressable
+              accessibilityRole="button"
+              onPress={onClose}
               style={{
-                color: '#9B9B9B',
-                fontSize: scaleSize(24),
-                lineHeight: scaleSize(28),
-                fontWeight: '300',
+                width: scaleSize(28),
+                height: scaleSize(28),
+                alignItems: 'center',
+                justifyContent: 'center',
               }}>
-              ×
-            </Text>
+              <Text
+                style={{
+                  color: '#9B9B9B',
+                  fontSize: scaleSize(20),
+                  lineHeight: scaleSize(20),
+                  fontWeight: '300',
+                }}>
+                ×
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <Pressable
+            style={{
+              height: scaleSize(28),
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: 0,
+            }}>
+            <View />
           </Pressable>
-        ) : null}
+        )}
+
+        <View
+          style={{
+            marginTop: scaleSize(12),
+            alignItems: isCentered ? 'center' : 'stretch',
+          }}>
+          <Text
+            style={{
+              color: '#222222',
+              fontSize: scaleSize(16),
+              lineHeight: scaleSize(20),
+              fontWeight: '600',
+              textAlign: isCentered ? 'center' : 'left',
+            }}>
+            {title}
+          </Text>
+        </View>
 
         {description ? (
           <Text
             style={{
-              marginTop: scaleSize(8),
+              marginTop: scaleSize(12),
               color: '#999999',
               fontSize: scaleSize(12),
               lineHeight: scaleSize(18),
