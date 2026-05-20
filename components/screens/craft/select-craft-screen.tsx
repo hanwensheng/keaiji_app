@@ -961,6 +961,7 @@ export function SelectCraftScreen() {
   return (
     <>
       <SelectionPageShell
+        hidden={showHomeOverlay}
         model={currentModel}
         onAddOtherModel={() => {
           setActiveHomePrimaryTab('craft');

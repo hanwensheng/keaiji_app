@@ -88,6 +88,33 @@ export function PhoneCaseDesignPreview({
     maskTextureUri,
   ]);
 
+  if (shouldUseModel && !modelFailed && !modelMountReady) {
+    return (
+      <View
+        style={[
+          {
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: '#FFFFFF',
+            overflow: 'hidden',
+          },
+          style,
+        ]}>
+        <ActivityIndicator size="small" color="#222222" />
+        <Text
+          style={{
+            marginTop: scaleSize(8),
+            color: '#222222',
+            fontSize: scaleSize(12),
+            textAlign: 'center',
+          }}>
+          模型加载中...
+        </Text>
+        {children}
+      </View>
+    );
+  }
+
   if (shouldUseModel && modelUrl && modelMountReady && !modelFailed) {
     return (
       <PhoneCaseModelViewer
@@ -319,28 +346,6 @@ export function PhoneCaseDesignPreview({
           {emptyText}
         </Text>
       )}
-      {shouldUseModel && !modelMountReady ? (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: 'rgba(255,255,255,0.4)',
-          }}>
-          <ActivityIndicator size="small" color="#222222" />
-          <Text
-            style={{
-              marginTop: scaleSize(8),
-              color: '#222222',
-              fontSize: scaleSize(12),
-              textAlign: 'center',
-            }}>
-            模型准备中...
-          </Text>
-        </View>
-      ) : null}
       {children}
     </View>
   );

@@ -5,6 +5,7 @@ import { Text, TextInput } from 'react-native';
 import { unwrapApiResult } from '@/api';
 import { userFeedbackApi } from '@/api/modules';
 import { MineCard, MinePageShell, MinePrimaryButton } from '@/components/mine';
+import { AlignedTextInput } from '@/components/ui/aligned-text-input';
 import { loadAccountProfile } from '@/features/account';
 import { DEFAULT_SERVICE_PHONE, loadGeneralSetting } from '@/features/general-setting';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -148,7 +149,7 @@ export function HelpFeedbackScreen() {
           style={{
             marginTop: scaleSize(16),
           }}>
-          <TextInput
+          <AlignedTextInput
             onChangeText={setContact}
             placeholder="留下您的邮箱或电话以获得回复"
             placeholderTextColor="#C2C2C2"
@@ -156,8 +157,8 @@ export function HelpFeedbackScreen() {
               height: scaleSize(58),
               color: '#222222',
               fontSize: scaleSize(13),
-              lineHeight: scaleSize(18),
             }}
+            lineHeight={18}
             value={contact}
           />
         </MineCard>

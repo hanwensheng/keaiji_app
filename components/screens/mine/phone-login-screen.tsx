@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { BackHandler, Pressable, Text, TextInput, View } from 'react-native';
+import { BackHandler, Pressable, Text, View } from 'react-native';
 
 import { MinePageShell, MinePrimaryButton } from '@/components/mine';
+import { AlignedTextInput } from '@/components/ui/aligned-text-input';
 import { normalizePhoneNumber, useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
@@ -135,7 +136,7 @@ export function PhoneLoginScreen() {
                 backgroundColor: '#E2E2E2',
               }}
             />
-            <TextInput
+            <AlignedTextInput
               keyboardType="number-pad"
               maxLength={11}
               onChangeText={setPhone}
@@ -147,8 +148,8 @@ export function PhoneLoginScreen() {
                 marginLeft: scaleSize(18),
                 color: '#222222',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(20),
               }}
+              lineHeight={20}
               value={phone}
             />
           </View>

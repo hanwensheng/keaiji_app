@@ -242,11 +242,25 @@ export function OrderConfirmScreen() {
     }
   };
 
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
+    if (draftId) {
+      router.replace('/home');
+      return;
+    }
+
+    router.replace('/mine-orders');
+  };
+
   return (
     <>
       <MinePageShell
         title="订单确认"
-        onBack={() => router.back()}
+        onBack={handleBack}
         bodyPaddingHorizontal={14}
         footer={
           <MinePrimaryButton

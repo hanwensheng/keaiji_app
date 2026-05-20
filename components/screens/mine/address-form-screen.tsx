@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 
 import { ApiError } from '@/api';
@@ -14,6 +14,7 @@ import {
   MinePrimaryButton,
 } from '@/components/mine';
 import { ChinaRegionField } from '@/components/ui/china-region-field';
+import { AlignedTextInput } from '@/components/ui/aligned-text-input';
 import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
 import { normalizePhoneNumber, type AccountAddressInput, useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -28,6 +29,14 @@ const EMPTY_ADDRESS_FORM: AccountAddressInput = {
   addressLine: '',
   clipboardText: '',
   isDefault: false,
+};
+
+type AddressInlineInputProps = {
+  value: string;
+  onChangeText: (value: string) => void;
+  placeholder: string;
+  keyboardType?: KeyboardTypeOptions;
+  maxLength?: number;
 };
 
 function pickFirstParam(value?: string | string[]) {
@@ -344,16 +353,9 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
             paddingBottom: scaleSize(8),
           }}>
           <AddressFieldRow label="收货人">
-            <TextInput
-              onChangeText={(value) => updateField('recipientName', value)}
+            <AddressInlineInput
+              onChangeText={(nextValue) => updateField('recipientName', nextValue)}
               placeholder="请填写收货人姓名"
-              placeholderTextColor="#C5C5C5"
-              style={{
-                height: scaleSize(56),
-                color: '#222222',
-                fontSize: scaleSize(13),
-                lineHeight: scaleSize(18),
-              }}
               value={form.recipientName}
             />
           </AddressFieldRow>
@@ -373,22 +375,15 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                 +86
               </Text>
               <MineChevronDownIcon size={scaleSize(12)} />
-              <TextInput
-                keyboardType="number-pad"
-                maxLength={11}
-                onChangeText={(value) => updateField('phone', value)}
-                placeholder="请填写收货人手机号"
-                placeholderTextColor="#C5C5C5"
-                style={{
-                  flex: 1,
-                  height: scaleSize(56),
-                  marginLeft: scaleSize(8),
-                  color: '#222222',
-                  fontSize: scaleSize(13),
-                  lineHeight: scaleSize(18),
-                }}
-                value={form.phone}
-              />
+              <View style={{ flex: 1, marginLeft: scaleSize(8) }}>
+                <AddressInlineInput
+                  keyboardType="number-pad"
+                  maxLength={11}
+                  onChangeText={(nextValue) => updateField('phone', nextValue)}
+                  placeholder="请填写收货人手机号"
+                  value={form.phone}
+                />
+              </View>
             </View>
           </AddressFieldRow>
 
@@ -403,16 +398,9 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
           </AddressFieldRow>
 
           <AddressFieldRow label="详细地址" isLast>
-            <TextInput
-              onChangeText={(value) => updateField('addressLine', value)}
+            <AddressInlineInput
+              onChangeText={(nextValue) => updateField('addressLine', nextValue)}
               placeholder="小区、门牌号"
-              placeholderTextColor="#C5C5C5"
-              style={{
-                height: scaleSize(56),
-                color: '#222222',
-                fontSize: scaleSize(13),
-                lineHeight: scaleSize(18),
-              }}
               value={form.addressLine}
             />
           </AddressFieldRow>
@@ -606,6 +594,33 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
       />
 
     </>
+  );
+}
+
+function AddressInlineInput({
+  value,
+  onChangeText,
+  placeholder,
+  keyboardType,
+  maxLength,
+}: AddressInlineInputProps) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <AlignedTextInput
+      value={value}
+      onChangeText={onChangeText}
+      keyboardType={keyboardType}
+      maxLength={maxLength}
+      placeholder={placeholder}
+      placeholderTextColor="#C5C5C5"
+      style={{
+        height: scaleSize(56),
+        color: '#222222',
+        fontSize: scaleSize(13),
+      }}
+      lineHeight={18}
+    />
   );
 }
 

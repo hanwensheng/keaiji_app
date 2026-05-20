@@ -3,7 +3,7 @@ import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { BackHandler, Image, Pressable, Text, View } from 'react-native';
 
 import { MineCheckbox, MinePageShell, MINE_LOGO_SOURCE, MineWechatIcon } from '@/components/mine';
-import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
+import { StandardBottomSheet } from '@/components/ui/standard-bottom-sheet';
 import { OneTapLoginError, warmUpOneTapLoginPage } from '@/features/account/one-tap-client';
 import { maskPhoneNumber, useAccountProfile, WechatPhoneUnboundError } from '@/features/account';
 import { requestWechatLoginCode } from '@/features/wechat';
@@ -31,39 +31,21 @@ function LoginAgreementSheet({
   onOpenCertification: () => void;
 }) {
   const { scaleSize } = useDesignScale();
-  const bottomPadding = useBottomSafeSpacing({
-    minimum: scaleSize(20),
-    extra: scaleSize(20),
-  });
-  const sheetHeight = scaleSize(240) + bottomPadding;
 
   return (
-    <BottomSheetModal
+    <StandardBottomSheet
       visible={visible}
       onClose={onClose}
       onAfterClose={onAfterClose}
-      sheetStyle={{ height: sheetHeight }}>
+      title="服务协议及隐私保护"
+      contentAlign="center"
+      minHeight={scaleSize(240)}>
       <View
         style={{
-          height: sheetHeight,
-          paddingTop: scaleSize(24),
-          paddingHorizontal: scaleSize(20),
-          paddingBottom: bottomPadding,
+          width: '100%',
         }}>
         <Text
           style={{
-            textAlign: 'center',
-            color: '#222222',
-            fontSize: scaleSize(18),
-            lineHeight: scaleSize(25),
-            fontWeight: '700',
-          }}>
-          服务协议及隐私保护
-        </Text>
-
-        <Text
-          style={{
-            marginTop: scaleSize(16),
             textAlign: 'center',
             color: '#8E8E93',
             fontSize: scaleSize(14),
@@ -131,13 +113,13 @@ function LoginAgreementSheet({
                 fontSize: scaleSize(16),
                 lineHeight: scaleSize(22),
                 fontWeight: '600',
-              }}>
+            }}>
               同意
             </Text>
           </Pressable>
         </View>
       </View>
-    </BottomSheetModal>
+    </StandardBottomSheet>
   );
 }
 

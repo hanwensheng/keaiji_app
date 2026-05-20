@@ -3,10 +3,9 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
-import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
+import { StandardBottomSheet } from '@/components/ui/standard-bottom-sheet';
 import { useDesignScale } from '@/hooks/use-design-scale';
-import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 
 type SelectionShellTabItem = {
   draftId: string;
@@ -36,6 +35,8 @@ type SelectionPageShellProps = {
   showMoreActions?: boolean;
   /** 没有本地工作区但存在远端设计时，显示“我的设计”入口。 */
   showMyDesignsShortcut?: boolean;
+  /** 首页空态时隐藏当前壳层，让开始创作面板独占。 */
+  hidden?: boolean;
 };
 
 const SELECT_SHELL_TOP_GAP = 8;
@@ -518,14 +519,11 @@ export function SelectionPageShell({
   onSelectTab,
   showMoreActions = true,
   showMyDesignsShortcut = false,
+  hidden = false,
 }: SelectionPageShellProps) {
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
   const addDesignSheetHeight = scaleSize(198);
-  const addDesignSheetBottomPadding = useBottomSafeSpacing({
-    minimum: scaleSize(20),
-    extra: scaleSize(20),
-  });
   const hasDraftTabs = Boolean(tabs && tabs.length > 0);
   const showSingleMyDesignsTab = !hasDraftTabs && showMyDesignsShortcut;
   const shellTopBase = insets.top + scaleSize(SELECT_SHELL_TOP_GAP);
@@ -596,6 +594,10 @@ export function SelectionPageShell({
       void action();
     });
   };
+
+  if (hidden) {
+    return null;
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
@@ -842,119 +844,72 @@ export function SelectionPageShell({
         />
       ) : null}
 
-      <BottomSheetModal
+      <StandardBottomSheet
         visible={addDesignSheetVisible}
         onClose={() => setAddDesignSheetVisible(false)}
-        sheetStyle={{ height: addDesignSheetHeight }}>
+        title="添加新设计"
+        showCloseIcon
+        contentAlign="center"
+        minHeight={addDesignSheetHeight}>
         <View
           style={{
-            height: addDesignSheetHeight,
-            paddingTop: scaleSize(28),
-            paddingBottom: addDesignSheetBottomPadding,
-            paddingHorizontal: scaleSize(20),
+            width: '100%',
+            marginTop: scaleSize(14),
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            gap: scaleSize(15),
           }}>
-          <View
+          <Pressable
+            accessibilityRole="button"
+            disabled={!onAddOtherModel}
+            onPress={() => handleSelectAddDesignOption(onAddOtherModel)}
             style={{
-              height: scaleSize(28),
-              alignItems: 'flex-end',
-              justifyContent: 'center',
-            }}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setAddDesignSheetVisible(false)}
-              style={{
-                width: scaleSize(28),
-                height: scaleSize(28),
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Text
-                style={{
-                  color: '#222222',
-                  fontSize: scaleSize(20),
-                  lineHeight: scaleSize(20),
-                  fontWeight: '300',
-                }}>
-                ×
-              </Text>
-            </Pressable>
-          </View>
-
-          <View
-            style={{
-              marginTop: scaleSize(12),
+              flex: 1,
+              height: scaleSize(50),
+              borderRadius: scaleSize(25),
+              borderWidth: 1,
+              borderColor: '#222222',
               alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: '#FFFFFF',
+              opacity: onAddOtherModel ? 1 : 0.35,
             }}>
             <Text
               style={{
                 color: '#222222',
-                fontSize: scaleSize(18),
-                lineHeight: scaleSize(25),
-                fontWeight: '600',
+                fontSize: scaleSize(14),
+                lineHeight: scaleSize(20),
+                fontWeight: '500',
               }}>
-              添加新设计
+              选择其他手机型号
             </Text>
-          </View>
+          </Pressable>
 
-          <View
+          <Pressable
+            accessibilityRole="button"
+            disabled={!onAddCurrentModel}
+            onPress={() => handleSelectAddDesignOption(onAddCurrentModel)}
             style={{
-              marginTop: scaleSize(46),
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              gap: scaleSize(15),
+              flex: 1,
+              height: scaleSize(50),
+              borderRadius: scaleSize(25),
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: '#222222',
+              opacity: onAddCurrentModel ? 1 : 0.35,
             }}>
-            <Pressable
-              accessibilityRole="button"
-              disabled={!onAddOtherModel}
-              onPress={() => handleSelectAddDesignOption(onAddOtherModel)}
+            <Text
               style={{
-                flex: 1,
-                height: scaleSize(50),
-                borderRadius: scaleSize(25),
-                borderWidth: 1,
-                borderColor: '#222222',
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: '#FFFFFF',
-                opacity: onAddOtherModel ? 1 : 0.35,
+                color: '#FFFFFF',
+                fontSize: scaleSize(14),
+                lineHeight: scaleSize(20),
+                fontWeight: '500',
               }}>
-              <Text
-                style={{
-                  color: '#222222',
-                  fontSize: scaleSize(14),
-                  lineHeight: scaleSize(20),
-                  fontWeight: '500',
-                }}>
-                选择其他手机型号
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              disabled={!onAddCurrentModel}
-              onPress={() => handleSelectAddDesignOption(onAddCurrentModel)}
-              style={{
-                flex: 1,
-                height: scaleSize(50),
-                borderRadius: scaleSize(25),
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: '#222222',
-                opacity: onAddCurrentModel ? 1 : 0.35,
-              }}>
-              <Text
-                style={{
-                  color: '#FFFFFF',
-                  fontSize: scaleSize(14),
-                  lineHeight: scaleSize(20),
-                  fontWeight: '500',
-                }}>
-                选择当前手机型号
-              </Text>
-            </Pressable>
-          </View>
+              选择当前手机型号
+            </Text>
+          </Pressable>
         </View>
-      </BottomSheetModal>
+      </StandardBottomSheet>
     </View>
   );
 }

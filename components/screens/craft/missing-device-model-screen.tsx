@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { unwrapApiResult } from '@/api';
 import { userPhoneModelApi } from '@/api/modules';
+import { AlignedTextInput } from '@/components/ui/aligned-text-input';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useRequireLogin } from '@/hooks/use-require-login';
@@ -47,7 +48,7 @@ function InputCard({ label, placeholder, value, onChangeText, scaleSize }: Input
         {label}
       </Text>
 
-      <TextInput
+      <AlignedTextInput
         value={value}
         onChangeText={onChangeText}
         maxLength={50}
@@ -55,13 +56,13 @@ function InputCard({ label, placeholder, value, onChangeText, scaleSize }: Input
         placeholderTextColor="#999999"
         style={{
           flex: 1,
+          height: scaleSize(56),
           textAlign: 'right',
           marginLeft: scaleSize(12),
           color: '#222222',
           fontSize: scaleSize(12),
-          lineHeight: scaleSize(14),
-          paddingVertical: 0,
         }}
+        lineHeight={14}
       />
     </View>
   );

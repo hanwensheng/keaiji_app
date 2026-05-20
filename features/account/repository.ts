@@ -236,7 +236,7 @@ function toRemoteAddressPayload(
     district: district || undefined,
     detailAddress: normalizedInput.addressLine,
     isDefault: normalizedInput.isDefault ? 1 : 0,
-    country: countryId,
+    country: countryId || '中国',
     userId,
     recipient: normalizedInput.recipientName,
     recipientName: normalizedInput.recipientName,

@@ -21,6 +21,8 @@ const API_SUCCESS_CODE = '10000';
 const API_SUCCESS_CODE_NUMBER = 10000;
 const AUTH_EXPIRED_BUSINESS_CODES = new Set(['3003', '3004', '3005']);
 const BUSINESS_ERROR_TOAST_DEDUPE_MS = 1200;
+const AUTH_EXPIRED_TOAST_MESSAGE = '请先登录后再继续';
+const AUTH_EXPIRED_TOAST_DEDUPE_MS = 1200;
 
 let lastBusinessErrorToast:
   | {
@@ -78,6 +80,7 @@ function toBusinessError(response: AxiosResponse) {
 async function handleAuthExpired() {
   const handlers = getAuthInterceptorHandlers();
 
+  showGlobalToast(AUTH_EXPIRED_TOAST_MESSAGE, { dedupeMs: AUTH_EXPIRED_TOAST_DEDUPE_MS });
   await clearAuthTokens();
   await handlers.onAuthExpired?.();
 }
@@ -283,7 +286,6 @@ export function applyHttpInterceptors(instance: AxiosInstance) {
         const businessError = toBusinessError(response);
 
         if (isAuthExpiredBusinessCode(payload.code)) {
-          showBusinessErrorToast(businessError.message);
           await handleAuthExpired();
           throw businessError;
         }
@@ -298,15 +300,13 @@ export function applyHttpInterceptors(instance: AxiosInstance) {
     async (error) => {
       logApiError(error);
       const requestConfig = error.config as RetryableRequestConfig | undefined;
-      const handlers = getAuthInterceptorHandlers();
 
       if (
         error.response?.status === 401 &&
         requestConfig &&
         !requestConfig.skipAuth &&
         !requestConfig.skipAuthRefresh &&
-        !requestConfig._retry &&
-        handlers.refreshAccessToken
+        !requestConfig._retry
       ) {
         requestConfig._retry = true;
 
@@ -323,9 +323,12 @@ export function applyHttpInterceptors(instance: AxiosInstance) {
             return instance.request(requestConfig);
           }
         } catch {
-          await handlers.onAuthExpired?.();
+          await handleAuthExpired();
           return Promise.reject(normalizeApiError(error));
         }
+
+        await handleAuthExpired();
+        return Promise.reject(normalizeApiError(error));
       }
 
       return Promise.reject(normalizeApiError(error));

@@ -197,8 +197,10 @@ ${viewerBundleSource}
     controls.zoomSpeed = 1.65;
     controls.minDistance = 0.1;
     controls.maxDistance = 100;
-    controls.minPolarAngle = config.allowZRotation ? 0.1 : Math.PI / 2;
-    controls.maxPolarAngle = config.allowZRotation ? Math.PI - 0.1 : Math.PI / 2;
+    controls.minPolarAngle = Math.PI / 2 - Math.PI / 4;
+    controls.maxPolarAngle = Math.PI / 2 + Math.PI / 4;
+    controls.minAzimuthAngle = -Math.PI / 2;
+    controls.maxAzimuthAngle = Math.PI / 2;
     lastAzimuthAngle = controls.getAzimuthalAngle();
     lastPolarAngle = controls.getPolarAngle();
 
@@ -457,10 +459,10 @@ ${viewerBundleSource}
             '',
             'void main() {',
             '  vec3 viewDirection = normalize(cameraPosition - vWorldPosition);',
-            '  float fresnel = pow(1.0 - max(dot(normalize(vWorldNormal), viewDirection), 0.0), 1.9);',
-            '  float sweep = 0.5 + 0.5 * sin((vWorldPosition.y * 18.0) + (vWorldPosition.x * 9.0) + (uTime * 1.7));',
-            '  float edgeMask = smoothstep(0.08, 0.78, fresnel);',
-            '  float glow = edgeMask * (0.15 + (uGlowBoost * 0.34)) * (0.78 + sweep * 0.34);',
+            '  float fresnel = pow(1.0 - max(dot(normalize(vWorldNormal), viewDirection), 0.0), 1.45);',
+            '  float sweep = 0.5 + 0.5 * sin((vWorldPosition.y * 22.0) + (vWorldPosition.x * 12.0) + (uTime * 2.2));',
+            '  float edgeMask = smoothstep(0.03, 0.72, fresnel);',
+            '  float glow = edgeMask * (0.22 + (uGlowBoost * 0.48)) * (0.84 + sweep * 0.4);',
             '',
             '  if (glow <= 0.001) {',
             '    discard;',
@@ -543,8 +545,8 @@ ${viewerBundleSource}
       const deltaAngle =
         Math.abs(azimuth - lastAzimuthAngle) +
         Math.abs(polar - lastPolarAngle);
-      const normalizedVelocity = Math.min((deltaAngle / deltaTime) * 72, 1);
-      const nextTarget = Math.max(0.14, normalizedVelocity);
+      const normalizedVelocity = Math.min((deltaAngle / deltaTime) * 108, 1);
+      const nextTarget = Math.max(0.2, normalizedVelocity);
 
       glowBoostTarget = Math.max(glowBoostTarget, nextTarget);
       lastControlSampleTime = now;
@@ -554,7 +556,7 @@ ${viewerBundleSource}
 
     controls.addEventListener('start', () => {
       isInteracting = true;
-      glowBoostTarget = Math.max(glowBoostTarget, 0.28);
+      glowBoostTarget = Math.max(glowBoostTarget, 0.42);
       updateGlowTargetFromControls();
     });
     controls.addEventListener('change', () => {
@@ -735,15 +737,15 @@ async function init() {
     function animate() {
       requestAnimationFrame(animate);
       controls.update();
-      glowBoostTarget *= isInteracting ? 0.96 : 0.92;
-      glowBoost += (glowBoostTarget - glowBoost) * (isInteracting ? 0.22 : 0.1);
+      glowBoostTarget *= isInteracting ? 0.97 : 0.94;
+      glowBoost += (glowBoostTarget - glowBoost) * (isInteracting ? 0.26 : 0.12);
       const elapsed = performance.now() * 0.001;
       for (const material of glowMaterials) {
         if (!material || !material.uniforms) {
           continue;
         }
         material.uniforms.uTime.value = elapsed;
-        material.uniforms.uGlowBoost.value = Math.min(1, Math.max(0.12, glowBoost));
+        material.uniforms.uGlowBoost.value = Math.min(1, Math.max(0.18, glowBoost));
       }
       renderer.render(scene, camera);
     }

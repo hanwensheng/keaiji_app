@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { MinePageShell, MinePrimaryButton } from '@/components/mine';
+import { AlignedTextInput } from '@/components/ui/aligned-text-input';
 import { normalizePhoneNumber, useAccountProfile } from '@/features/account';
 import { DEFAULT_SERVICE_PHONE, loadGeneralSetting } from '@/features/general-setting';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -119,7 +120,7 @@ export function SetPhoneScreen() {
               backgroundColor: '#FFFFFF',
               paddingHorizontal: scaleSize(18),
             }}>
-            <TextInput
+            <AlignedTextInput
               keyboardType="number-pad"
               maxLength={11}
               onChangeText={setPhone}
@@ -130,6 +131,7 @@ export function SetPhoneScreen() {
                 color: '#222222',
                 fontSize: scaleSize(13),
               }}
+              lineHeight={18}
               value={phone}
             />
           </View>
@@ -143,7 +145,7 @@ export function SetPhoneScreen() {
               flexDirection: 'row',
               alignItems: 'center',
             }}>
-            <TextInput
+            <AlignedTextInput
               keyboardType="number-pad"
               maxLength={6}
               onChangeText={setCode}
@@ -155,6 +157,7 @@ export function SetPhoneScreen() {
                 color: '#222222',
                 fontSize: scaleSize(13),
               }}
+              lineHeight={18}
               value={code}
             />
 

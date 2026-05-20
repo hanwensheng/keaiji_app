@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { MineCard, MinePageShell } from '@/components/mine';
+import { AlignedTextInput } from '@/components/ui/aligned-text-input';
 import { normalizeInviteCode, useAccountProfile, type AccountInviteRecord } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
@@ -265,7 +266,7 @@ export function InviteFriendsScreen() {
                 backgroundColor: '#F5F5F7',
                 paddingHorizontal: scaleSize(14),
               }}>
-              <TextInput
+              <AlignedTextInput
                 value={friendInviteCode}
                 onChangeText={setFriendInviteCode}
                 autoCapitalize="characters"
@@ -275,8 +276,8 @@ export function InviteFriendsScreen() {
                   height: scaleSize(40),
                   color: '#222222',
                   fontSize: scaleSize(15),
-                  lineHeight: scaleSize(20),
                 }}
+                lineHeight={20}
               />
             </View>
 
