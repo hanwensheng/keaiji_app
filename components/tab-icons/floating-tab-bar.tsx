@@ -57,7 +57,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
           borderRadius: scaleSize(30),
           borderWidth: 0.5,
           borderColor: '#E5E5E5',
-          backgroundColor: '#FFFFFF',
+          // backgroundColor: '#FFFFFF',
           flexDirection: 'row',
           paddingHorizontal: scaleSize(8),
           paddingTop: scaleSize(3),

@@ -598,6 +598,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       if (!savedDraft) {
         throw new Error('submit draft failed');
       }
+      if (router.canGoBack()) {
+        router.back();
+        return;
+      }
+
       router.replace('/home');
     } catch {
       Alert.alert('生成失败', '当前成图生成失败，请稍后重试。');

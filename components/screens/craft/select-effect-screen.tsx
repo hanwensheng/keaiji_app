@@ -146,6 +146,11 @@ export function SelectEffectScreen() {
    * 回到手机工艺页。
    */
   const goBackToCraft = () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
     router.replace('/home');
   };
 

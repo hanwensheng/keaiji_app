@@ -70,7 +70,8 @@ type StepCardProps = {
 
 const SELECT_CRAFT_CONTENT_TOP_PADDING = 16;
 const MY_DESIGNS_TAB_ID = '__my_designs__';
-const HOME_TAB_BAR_FLOATING_HEIGHT = 63;
+const HOME_TAB_BAR_FLOATING_HEIGHT = 60;
+const HOME_TAB_BAR_TOP_PADDING = 8;
 const CRAFT_ACTION_TAB_BAR_GAP = 10;
 
 type CraftBottomActionsProps = {
@@ -446,8 +447,10 @@ export function SelectCraftScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const craftActionBottomPadding = useBottomSafeSpacing({ minimum: scaleSize(12) });
+  const tabBarBottomInset = useBottomSafeSpacing({ minimum: scaleSize(30) });
   const craftActionBottomOffset =
-    scaleSize(HOME_TAB_BAR_FLOATING_HEIGHT + CRAFT_ACTION_TAB_BAR_GAP);
+    scaleSize(HOME_TAB_BAR_FLOATING_HEIGHT + HOME_TAB_BAR_TOP_PADDING + CRAFT_ACTION_TAB_BAR_GAP) +
+    tabBarBottomInset;
   const requireLogin = useRequireLogin();
   const params = useLocalSearchParams<{
     model?: string | string[];

@@ -221,90 +221,90 @@ function MyDesignCard({
  */
 function MyDesignsEmptyState() {
   const { scaleSize } = useDesignScale();
+  return null;
+  // return (
+  //   <View
+  //     style={{
+  //       flex: 1,
+  //       alignItems: 'center',
+  //       justifyContent: 'center',
+  //       paddingHorizontal: scaleSize(40),
+  //     }}>
+  //     <View
+  //       style={{
+  //         width: scaleSize(132),
+  //         height: scaleSize(132),
+  //         borderRadius: scaleSize(36),
+  //         backgroundColor: '#F7F7F7',
+  //         alignItems: 'center',
+  //         justifyContent: 'center',
+  //       }}>
+  //       <View
+  //         style={{
+  //           width: scaleSize(66),
+  //           height: scaleSize(108),
+  //           borderRadius: scaleSize(20),
+  //           borderWidth: scaleSize(2),
+  //           borderColor: '#D6D6D6',
+  //           alignItems: 'center',
+  //           justifyContent: 'center',
+  //         }}>
+  //         <View
+  //           style={{
+  //             width: scaleSize(38),
+  //             height: scaleSize(38),
+  //             borderRadius: scaleSize(12),
+  //             borderWidth: scaleSize(1.5),
+  //             borderColor: '#D6D6D6',
+  //             alignItems: 'center',
+  //             justifyContent: 'center',
+  //           }}>
+  //           <View
+  //             style={{
+  //               width: scaleSize(16),
+  //               height: scaleSize(2),
+  //               borderRadius: 999,
+  //               backgroundColor: '#B8B8B8',
+  //             }}
+  //           />
+  //           <View
+  //             style={{
+  //               position: 'absolute',
+  //               width: scaleSize(16),
+  //               height: scaleSize(2),
+  //               borderRadius: 999,
+  //               backgroundColor: '#B8B8B8',
+  //               transform: [{ rotate: '90deg' }],
+  //             }}
+  //           />
+  //         </View>
+  //       </View>
+  //     </View>
 
-  return (
-    <View
-      style={{
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: scaleSize(40),
-      }}>
-      <View
-        style={{
-          width: scaleSize(132),
-          height: scaleSize(132),
-          borderRadius: scaleSize(36),
-          backgroundColor: '#F7F7F7',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}>
-        <View
-          style={{
-            width: scaleSize(66),
-            height: scaleSize(108),
-            borderRadius: scaleSize(20),
-            borderWidth: scaleSize(2),
-            borderColor: '#D6D6D6',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-          <View
-            style={{
-              width: scaleSize(38),
-              height: scaleSize(38),
-              borderRadius: scaleSize(12),
-              borderWidth: scaleSize(1.5),
-              borderColor: '#D6D6D6',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <View
-              style={{
-                width: scaleSize(16),
-                height: scaleSize(2),
-                borderRadius: 999,
-                backgroundColor: '#B8B8B8',
-              }}
-            />
-            <View
-              style={{
-                position: 'absolute',
-                width: scaleSize(16),
-                height: scaleSize(2),
-                borderRadius: 999,
-                backgroundColor: '#B8B8B8',
-                transform: [{ rotate: '90deg' }],
-              }}
-            />
-          </View>
-        </View>
-      </View>
+  //     <Text
+  //       style={{
+  //         marginTop: scaleSize(22),
+  //         color: '#222222',
+  //         fontSize: scaleSize(16),
+  //         lineHeight: scaleSize(20),
+  //         fontWeight: '500',
+  //       }}>
+  //       还没有设计作品
+  //     </Text>
 
-      <Text
-        style={{
-          marginTop: scaleSize(22),
-          color: '#222222',
-          fontSize: scaleSize(16),
-          lineHeight: scaleSize(20),
-          fontWeight: '500',
-        }}>
-        还没有设计作品
-      </Text>
-
-      <Text
-        style={{
-          marginTop: scaleSize(8),
-          color: '#999999',
-          fontSize: scaleSize(13),
-          lineHeight: scaleSize(20),
-          fontWeight: '400',
-          textAlign: 'center',
-        }}>
-        先去挑一款手机型号，开始你的第一张手机壳设计吧
-      </Text>
-    </View>
-  );
+  //     <Text
+  //       style={{
+  //         marginTop: scaleSize(8),
+  //         color: '#999999',
+  //         fontSize: scaleSize(13),
+  //         lineHeight: scaleSize(20),
+  //         fontWeight: '400',
+  //         textAlign: 'center',
+  //       }}>
+  //       先去挑一款手机型号，开始你的第一张手机壳设计吧
+  //     </Text>
+  //   </View>
+  // );
 }
 
 /**
