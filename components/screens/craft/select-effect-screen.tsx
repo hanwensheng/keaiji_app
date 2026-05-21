@@ -202,6 +202,15 @@ export function SelectEffectScreen() {
       options={selectionOptions}
       selectedKey={selectedOption?.key ?? selectionOptions[0].key}
       onSelect={setSelectedKey}
+      onPressPreviewImage={() => {
+        router.push({
+          pathname: '/effect-model-preview',
+          params: {
+            ...(draftId ? { draftId } : null),
+            ...(selectedEffect?.key ? { selectedKey: selectedEffect.key } : null),
+          },
+        });
+      }}
       onBack={goBackToCraft}
       onConfirm={() => {
         void handleConfirm();

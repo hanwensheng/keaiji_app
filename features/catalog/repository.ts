@@ -158,6 +158,8 @@ function mapRemoteEffect(input: RemoteEffectPayload, index: number): CatalogEffe
     label,
     intro: readRemoteString(input, ['effectIntro', 'intro']) || undefined,
     imageUri: readRemoteString(input, ['effectImg', 'img']) || undefined,
+    effectModelGlbUri:
+      readRemoteString(input, ['effectLink3d', 'effectModelGlb', 'effectModelGlbUri', 'link3d']) || undefined,
     previewImageUris,
     price: readRemoteNumber(input, ['effectPrice', 'price']),
     craftMode: inferCraftModeFromEffectLabel(label),

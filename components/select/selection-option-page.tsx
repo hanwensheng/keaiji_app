@@ -58,6 +58,8 @@ type SelectionOptionPageProps = {
   onBack: () => void;
   /** 点击确认按钮时触发。 */
   onConfirm: (payload?: SelectionConfirmPayload) => void;
+  /** 点击中间主预览图时触发。 */
+  onPressPreviewImage?: (payload: SelectionConfirmPayload) => void;
   /** 是否为 tab 页面，tab 页面不额外叠加底部安全区。 */
   hasTabBar?: boolean;
   /** 底部二级规格列表。 */
@@ -347,6 +349,7 @@ export function SelectionOptionPage({
   onSelect,
   onBack,
   onConfirm,
+  onPressPreviewImage,
   hasTabBar = false,
   secondaryOptions,
   selectedSecondaryKey,
@@ -465,7 +468,14 @@ export function SelectionOptionPage({
             alignItems: 'center',
             justifyContent: 'flex-start',
           }}>
-          <View
+          <Pressable
+            disabled={!onPressPreviewImage}
+            onPress={() =>
+              onPressPreviewImage?.({
+                selectedKey: selectedOption.key,
+                previewIndex,
+              })
+            }
             style={{
               width: '100%',
               height: previewStageHeight,
@@ -481,7 +491,7 @@ export function SelectionOptionPage({
                 height: previewImageHeight,
               }}
             />
-          </View>
+          </Pressable>
 
           <View
             style={{

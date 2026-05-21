@@ -851,7 +851,7 @@ export function SelectCraftScreen() {
   }, [latestDesignPreviewUri, showToast]);
 
   const handleOpenSubmitConfirm = useCallback(() => {
-    if (!requireLogin(currentDraftId ? `/order-confirm?draftId=${encodeURIComponent(currentDraftId)}` : '/home')) {
+    if (!requireLogin(currentDraftId ? `/home?draftId=${encodeURIComponent(currentDraftId)}` : '/home')) {
       return;
     }
 
