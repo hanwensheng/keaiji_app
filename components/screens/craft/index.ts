@@ -1,3 +1,4 @@
+export { DesignPreviewScreen } from './design-preview-screen';
 export { DualLayerDiyEditorScreen } from './dual-layer-diy-editor-screen';
 export { DiyEditorScreen } from './diy-editor-screen';
 export { DiyImageCropScreen } from './diy-image-crop-screen';

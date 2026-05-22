@@ -152,7 +152,7 @@ ${viewerBundleSource}
       status.textContent = text;
       postViewerMessage('status', { text });
     }
-    const { THREE, GLTFLoader, OrbitControls } = window.PhoneCaseViewerRuntime;
+    const { THREE, FBXLoader, GLTFLoader, OBJLoader, OrbitControls, STLLoader } = window.PhoneCaseViewerRuntime;
     const root = document.getElementById('root');
     const status = document.getElementById('status');
     const scene = new THREE.Scene();
@@ -656,6 +656,76 @@ ${viewerBundleSource}
     document.addEventListener('message', handleNativeMessage);
     window.addEventListener('message', handleNativeMessage);
 
+    function normalizeModelUrlExtension(url) {
+      const normalized = String(url || '')
+        .split('?')[0]
+        .split('#')[0]
+        .toLowerCase();
+
+      if (normalized.endsWith('.glb')) {
+        return 'glb';
+      }
+
+      if (normalized.endsWith('.gltf')) {
+        return 'gltf';
+      }
+
+      if (normalized.endsWith('.fbx')) {
+        return 'fbx';
+      }
+
+      if (normalized.endsWith('.obj')) {
+        return 'obj';
+      }
+
+      if (normalized.endsWith('.stl')) {
+        return 'stl';
+      }
+
+      return 'gltf';
+    }
+
+    function normalizeLoadedModel(extension, loaded) {
+      if (!loaded) {
+        return null;
+      }
+
+      if (extension === 'glb' || extension === 'gltf') {
+        return loaded.scene || loaded;
+      }
+
+      if (extension === 'fbx' || extension === 'obj') {
+        return loaded;
+      }
+
+      if (extension === 'stl') {
+        const material = new THREE.MeshStandardMaterial({
+          color: 0xf3f3f3,
+          metalness: 0.08,
+          roughness: 0.78,
+        });
+        return new THREE.Mesh(loaded, material);
+      }
+
+      return loaded.scene || loaded;
+    }
+
+    function createModelLoader(extension) {
+      if (extension === 'fbx') {
+        return new FBXLoader();
+      }
+
+      if (extension === 'obj') {
+        return new OBJLoader();
+      }
+
+      if (extension === 'stl') {
+        return new STLLoader();
+      }
+
+      return new GLTFLoader();
+    }
+
 async function init() {
       setStatus('贴图加载中...');
       const [rawBackgroundTexture, rawForegroundTexture] = await Promise.all([
@@ -674,57 +744,71 @@ async function init() {
         backgroundTexture;
 
       setStatus('模型加载中...');
-      const loader = new GLTFLoader();
+      const modelExtension = normalizeModelUrlExtension(config.modelUrl);
+      const loader = createModelLoader(modelExtension);
       loader.load(
         config.modelUrl,
-        (gltf) => {
-          const model = gltf.scene;
-          currentModel = model;
-          const modelBox = new THREE.Box3().setFromObject(model);
-          const modelCenter = modelBox.getCenter(new THREE.Vector3());
-          model.position.sub(modelCenter);
-          const meshNames = [];
-          let appliedBackground = false;
-          let appliedForeground = false;
-          model.traverse((node) => {
-            const name = String(node.name || '').trim().toLowerCase();
-            if (node.isMesh) {
-              meshNames.push(node.name || '');
+        (loadedModel) => {
+          try {
+            const model = normalizeLoadedModel(modelExtension, loadedModel);
+
+            if (!model) {
+              throw new Error('model normalize failed');
             }
 
-            if (name === 'background') {
-              node.visible = !designTexture;
-              if (!designTexture) {
-                applyTexture(node, backgroundTexture, true, 20, THREE.FrontSide);
-                attachGlowOverlay(node, 20);
+            currentModel = model;
+            const modelBox = new THREE.Box3().setFromObject(model);
+            const modelCenter = modelBox.getCenter(new THREE.Vector3());
+            model.position.sub(modelCenter);
+            const meshNames = [];
+            let appliedBackground = false;
+            let appliedForeground = false;
+            model.traverse((node) => {
+              const name = String(node.name || '').trim().toLowerCase();
+              if (node.isMesh) {
+                meshNames.push(node.name || '');
               }
-              appliedBackground = Boolean(backgroundTexture);
-            }
 
-            if (name === 'foreground') {
-              applyTexture(node, designTexture, true, 30, THREE.FrontSide);
-              attachGlowOverlay(node, 30);
-              appliedForeground = Boolean(designTexture);
-            }
-          });
+              if (name === 'background') {
+                node.visible = !designTexture;
+                if (!designTexture) {
+                  applyTexture(node, backgroundTexture, true, 20, THREE.FrontSide);
+                  attachGlowOverlay(node, 20);
+                }
+                appliedBackground = Boolean(backgroundTexture);
+              }
 
-          scene.add(model);
-          frameObject(model);
-          runReadyAnimation();
-          status.style.display = 'none';
-          postViewerMessage('model:loaded', {
-            meshNames,
-            appliedBackground,
-            appliedForeground,
-            hasBackgroundTexture: Boolean(backgroundTexture),
-            hasForegroundTexture: Boolean(foregroundTexture),
-            backgroundTextureSize: backgroundTexture && backgroundTexture.image
-              ? { width: backgroundTexture.image.width, height: backgroundTexture.image.height }
-              : null,
-            foregroundTextureSize: foregroundTexture && foregroundTexture.image
-              ? { width: foregroundTexture.image.width, height: foregroundTexture.image.height }
-              : null
-          });
+              if (name === 'foreground') {
+                applyTexture(node, designTexture, true, 30, THREE.FrontSide);
+                attachGlowOverlay(node, 30);
+                appliedForeground = Boolean(designTexture);
+              }
+            });
+
+            scene.add(model);
+            frameObject(model);
+            runReadyAnimation();
+            status.style.display = 'none';
+            postViewerMessage('model:loaded', {
+              extension: modelExtension,
+              meshNames,
+              appliedBackground,
+              appliedForeground,
+              hasBackgroundTexture: Boolean(backgroundTexture),
+              hasForegroundTexture: Boolean(foregroundTexture),
+              backgroundTextureSize: backgroundTexture && backgroundTexture.image
+                ? { width: backgroundTexture.image.width, height: backgroundTexture.image.height }
+                : null,
+              foregroundTextureSize: foregroundTexture && foregroundTexture.image
+                ? { width: foregroundTexture.image.width, height: foregroundTexture.image.height }
+                : null
+            });
+          } catch (error) {
+            setStatus('模型加载失败');
+            postViewerMessage('model:error', {
+              message: String(error && error.message ? error.message : error || 'model normalize failed'),
+            });
+          }
         },
         undefined,
         (error) => {

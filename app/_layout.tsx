@@ -90,6 +90,7 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="select-device-model" options={{ headerShown: false }} />
             <Stack.Screen name="select-effect" options={{ headerShown: false }} />
+            <Stack.Screen name="design-preview" options={{ headerShown: false }} />
             <Stack.Screen name="effect-model-preview" options={{ headerShown: false }} />
             <Stack.Screen name="select-material" options={{ headerShown: false }} />
             <Stack.Screen name="my-design-detail" options={{ headerShown: false }} />

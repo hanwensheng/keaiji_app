@@ -42,7 +42,7 @@ export default function TabLayout() {
             }
 
             event.preventDefault();
-            router.push('/mine-login');
+            router.replace('/mine-login');
           },
         }}
         options={{

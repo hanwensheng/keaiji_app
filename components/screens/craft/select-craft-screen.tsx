@@ -5,7 +5,7 @@ import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { DiyEditorPreviewModal } from '@/components/diy-editor/diy-editor-preview-modal';
+import { getAccessToken } from '@/api';
 import { HomeEntryOverlay } from '@/components/home/home-entry-overlay';
 import { MyDesignsPanel, type MyDesignCardItem } from '@/components/home/my-designs-panel';
 import { SelectionPageShell } from '@/components/select/selection-page-shell';
@@ -34,6 +34,7 @@ import {
   saveDiyDraft,
   setActiveDiyDraftId,
 } from '@/features/diy-editor/repository';
+import { createPreviewSession } from '@/features/diy-editor/preview-session';
 import type { DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy-editor/types';
 import { loadOrderRecords, type OrderRecord } from '@/features/order';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
@@ -458,6 +459,7 @@ export function SelectCraftScreen() {
     draftId?: string | string[];
     tab?: string | string[];
   }>();
+  const routeBrand = getSingleParam(params.brand)?.trim() || undefined;
   const routeTab = getSingleParam(params.tab);
   const [selectedEffectKey, setSelectedEffectKey] = useState<string | null>(null);
   const [selectedEffectLabel, setSelectedEffectLabel] = useState<string | null>(null);
@@ -487,7 +489,6 @@ export function SelectCraftScreen() {
   const [draftTabs, setDraftTabs] = useState<DiyDraftIndexItem[]>([]);
   const [myDesignItems, setMyDesignItems] = useState<MyDesignCardItem[]>([]);
   const [hasResolvedDraftOnce, setHasResolvedDraftOnce] = useState(false);
-  const [previewVisible, setPreviewVisible] = useState(false);
   const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [myDesignPendingAction, setMyDesignPendingAction] = useState<MyDesignPendingAction | null>(
@@ -618,7 +619,6 @@ export function SelectCraftScreen() {
   const hydrateDraft = useCallback(async () => {
     const routeDraftId = getSingleParam(params.draftId) ?? undefined;
     const routeModel = getSingleParam(params.model)?.trim() || undefined;
-    const routeBrand = getSingleParam(params.brand)?.trim() || undefined;
     const nextDraft = await resolveDiyDraftSession({
       draftId: currentDraftId ?? routeDraftId,
       modelName: routeModel,
@@ -847,8 +847,46 @@ export function SelectCraftScreen() {
       return;
     }
 
-    setPreviewVisible(true);
-  }, [latestDesignPreviewUri, showToast]);
+    const sessionId = createPreviewSession({
+      source: 'craft',
+      title: '预览',
+      imageUri: latestDesignPreviewUri,
+      modelUrl: previewModelAssets.caseModelGlbUri,
+      modelName: currentModel,
+      brandName: routeBrand ?? undefined,
+      effectLabel: selectedEffectTitle ?? undefined,
+      materialLabel: materialValue ?? undefined,
+      baseTextureUri: previewModelAssets.caseBackImageUri ?? previewModelAssets.caseBaseImageUri,
+      caseMaterialTextureUri: previewModelAssets.caseMaterialImageUri,
+      maskTextureUri: previewModelAssets.caseMaskImageUri,
+      backgroundTextureUri: previewModelAssets.craftMode === 'dual' ? diySummary?.printImg1Uri : undefined,
+      backgroundLayerOpacity: previewModelAssets.craftMode === 'dual' ? diySummary?.backgroundLayerOpacity ?? 1 : 1,
+      foregroundTextureUri: previewModelAssets.craftMode === 'dual' ? diySummary?.printImg2Uri : diySummary?.printImg1Uri,
+      allowZRotation: false,
+    });
+
+    router.push({
+      pathname: '/design-preview',
+      params: { sessionId },
+    });
+  }, [
+    currentModel,
+    diySummary?.backgroundLayerOpacity,
+    diySummary?.printImg1Uri,
+    diySummary?.printImg2Uri,
+    latestDesignPreviewUri,
+    materialValue,
+    previewModelAssets.caseBackImageUri,
+    previewModelAssets.caseBaseImageUri,
+    previewModelAssets.caseMaskImageUri,
+    previewModelAssets.caseMaterialImageUri,
+    previewModelAssets.caseModelGlbUri,
+    previewModelAssets.craftMode,
+    routeBrand,
+    router,
+    selectedEffectTitle,
+    showToast,
+  ]);
 
   const handleOpenSubmitConfirm = useCallback(() => {
     if (!requireLogin(currentDraftId ? `/home?draftId=${encodeURIComponent(currentDraftId)}` : '/home')) {
@@ -868,6 +906,17 @@ export function SelectCraftScreen() {
    */
   const handleSubmitOrder = useCallback(async () => {
     if (!currentDraftId) {
+      return;
+    }
+
+    if (!getAccessToken()) {
+      setSubmitConfirmVisible(false);
+      router.replace({
+        pathname: '/mine-login',
+        params: {
+          returnTo: `/home?draftId=${encodeURIComponent(currentDraftId)}`,
+        },
+      });
       return;
     }
 
@@ -1114,22 +1163,6 @@ export function SelectCraftScreen() {
         </View>
       </SelectionPageShell>
       <HomeEntryOverlay showStartPanel={showHomeOverlay} />
-      <DiyEditorPreviewModal
-        visible={previewVisible}
-        imageUri={latestDesignPreviewUri}
-        modelUrl={previewModelAssets.caseModelGlbUri}
-        modelName={currentModel}
-        effectLabel={selectedEffectTitle}
-        materialLabel={materialValue}
-        baseTextureUri={previewModelAssets.caseBackImageUri ?? previewModelAssets.caseBaseImageUri}
-        caseMaterialTextureUri={previewModelAssets.caseMaterialImageUri}
-        maskTextureUri={previewModelAssets.caseMaskImageUri}
-        backgroundTextureUri={previewModelAssets.craftMode === 'dual' ? diySummary?.printImg1Uri : undefined}
-        backgroundLayerOpacity={previewModelAssets.craftMode === 'dual' ? diySummary?.backgroundLayerOpacity ?? 1 : 1}
-        foregroundTextureUri={previewModelAssets.craftMode === 'dual' ? diySummary?.printImg2Uri : diySummary?.printImg1Uri}
-        allowZRotation={false}
-        onClose={() => setPreviewVisible(false)}
-      />
       <ConfirmActionSheet
         visible={submitConfirmVisible}
         title="提交确认"

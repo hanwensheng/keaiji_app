@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import { DiyEditorPreviewModal } from '@/components/diy-editor/diy-editor-preview-modal';
+import { getAccessToken } from '@/api';
 import { MineChevronDownIcon, MineChevronIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
 import {
   OrderAddressSummary,
@@ -15,6 +15,7 @@ import {
 } from '@/components/order';
 import type { AccountCoupon, AccountProfile } from '@/features/account';
 import { useAccountProfile } from '@/features/account';
+import { createPreviewSession } from '@/features/diy-editor/preview-session';
 import { loadDiyDraft } from '@/features/diy-editor/repository';
 import type { OrderCouponSnapshot, OrderProductSnapshot } from '@/features/order';
 import { useOrders } from '@/features/order';
@@ -100,7 +101,6 @@ export function OrderConfirmScreen() {
   const { orders, createOrder, loading } = useOrders();
   const { showToast } = useTransientToast();
   const [product, setProduct] = useState<OrderProductSnapshot | null>(null);
-  const [previewVisible, setPreviewVisible] = useState(false);
   const [couponSheetVisible, setCouponSheetVisible] = useState(false);
   const [couponSheetTab, setCouponSheetTab] = useState<CouponSheetTab>('available');
   const [selectedCouponId, setSelectedCouponId] = useState<string | undefined>(undefined);
@@ -111,6 +111,24 @@ export function OrderConfirmScreen() {
   const quantity = 1;
 
   useEffect(() => {
+    if (getAccessToken()) {
+      return;
+    }
+
+    const fallbackReturnTo = draftId ? `/home?draftId=${encodeURIComponent(draftId)}` : '/home';
+    router.replace({
+      pathname: '/mine-login',
+      params: {
+        returnTo: fallbackReturnTo,
+      },
+    });
+  }, [draftId, router]);
+
+  useEffect(() => {
+    if (!getAccessToken()) {
+      return;
+    }
+
     let disposed = false;
 
     if (draftId) {
@@ -256,6 +274,34 @@ export function OrderConfirmScreen() {
     router.replace('/mine-orders');
   };
 
+  const handleOpenPreview = () => {
+    if (!product || !hasAddress) {
+      return;
+    }
+
+    const sessionId = createPreviewSession({
+      source: 'order',
+      title: '预览',
+      imageUri: product.previewUri,
+      modelUrl: product.caseModelGlbUri,
+      modelName: product.modelName,
+      effectLabel: product.effectLabel,
+      materialLabel: product.materialLabel,
+      baseTextureUri: product.caseBackImageUri,
+      caseMaterialTextureUri: product.caseMaterialImageUri,
+      maskTextureUri: product.caseMaskImageUri,
+      backgroundTextureUri: product.backgroundTextureUri,
+      backgroundLayerOpacity: product.backgroundLayerOpacity ?? 1,
+      foregroundTextureUri: product.foregroundTextureUri,
+      allowZRotation: false,
+    });
+
+    router.push({
+      pathname: '/design-preview',
+      params: { sessionId },
+    });
+  };
+
   return (
     <>
       <MinePageShell
@@ -309,7 +355,7 @@ export function OrderConfirmScreen() {
               opacity: hasAddress ? 1 : 0.42,
             }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-              <Pressable disabled={!hasAddress} onPress={() => setPreviewVisible(true)}>
+              <Pressable disabled={!hasAddress} onPress={handleOpenPreview}>
                 <OrderProductPreview previewUri={product?.previewUri} />
               </Pressable>
 
@@ -479,22 +525,6 @@ export function OrderConfirmScreen() {
           setSelectedCouponId(couponId);
           setCouponSheetVisible(false);
         }}
-      />
-      <DiyEditorPreviewModal
-        visible={previewVisible}
-        imageUri={product?.previewUri}
-        modelUrl={product?.caseModelGlbUri}
-        modelName={product?.modelName}
-        effectLabel={product?.effectLabel}
-        materialLabel={product?.materialLabel}
-        baseTextureUri={product?.caseBackImageUri}
-        caseMaterialTextureUri={product?.caseMaterialImageUri}
-        maskTextureUri={product?.caseMaskImageUri}
-        backgroundTextureUri={product?.backgroundTextureUri}
-        backgroundLayerOpacity={product?.backgroundLayerOpacity ?? 1}
-        foregroundTextureUri={product?.foregroundTextureUri}
-        allowZRotation={false}
-        onClose={() => setPreviewVisible(false)}
       />
     </>
   );

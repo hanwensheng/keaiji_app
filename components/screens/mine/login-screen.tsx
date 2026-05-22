@@ -164,7 +164,7 @@ export function LoginScreen() {
   const executeLoginAction = useCallback(
     async (action: LoginAction) => {
       if (action === 'phone-login') {
-        router.push({
+        router.replace({
           pathname: '/mine-phone-login',
           params: phoneLoginParams,
         });
@@ -188,7 +188,7 @@ export function LoginScreen() {
 
             if (error.code === 'unsupported') {
               showToast('当前网络环境暂不支持本机号码一键登录，请使用短信验证码登录');
-              router.push({
+              router.replace({
                 pathname: '/mine-phone-login',
                 params: phoneLoginParams,
               });
@@ -197,7 +197,7 @@ export function LoginScreen() {
 
             if (error.code === 'timeout') {
               showToast('运营商认证服务响应超时，请使用短信验证码登录');
-              router.push({
+              router.replace({
                 pathname: '/mine-phone-login',
                 params: phoneLoginParams,
               });
@@ -206,7 +206,7 @@ export function LoginScreen() {
 
             if (error.code === 'failed') {
               showToast(error.message || '运营商认证服务暂不可用，请使用短信验证码登录');
-              router.push({
+              router.replace({
                 pathname: '/mine-phone-login',
                 params: phoneLoginParams,
               });
@@ -234,7 +234,7 @@ export function LoginScreen() {
       } catch (error) {
         if (error instanceof WechatPhoneUnboundError) {
           showToast(error.message || '请先绑定手机号');
-          router.push({
+          router.replace({
             pathname: '/mine-phone-login',
             params: {
               mode: 'wechat-bind',

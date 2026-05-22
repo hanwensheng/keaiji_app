@@ -25,6 +25,7 @@ import {
   DIY_VIEWPORT_MAX_SCALE,
   DIY_VIEWPORT_MIN_SCALE,
 } from '@/features/diy-editor/constants';
+import { createPreviewSession } from '@/features/diy-editor/preview-session';
 import { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
 import type { DiyElement, DiyTextElement, DiyToolKey } from '@/features/diy-editor/types';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
@@ -42,7 +43,6 @@ import {
   DiyUndoIcon,
 } from '@/components/diy-editor/diy-editor-icons';
 import { DiyEditorOpacitySlider } from '@/components/diy-editor/diy-editor-opacity-slider';
-import { DiyEditorPreviewModal } from '@/components/diy-editor/diy-editor-preview-modal';
 import { DiyEditorSelectionActions } from '@/components/diy-editor/diy-editor-selection-actions';
 import { DiyEditorToolbar } from '@/components/diy-editor/diy-editor-toolbar';
 import {
@@ -525,8 +525,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       foregroundTextureUri:
         draft?.product.craftMode === 'dual' ? draft.summary.printImg2Uri : draft?.summary.printImg1Uri,
     });
-    setUiState((current) => ({ ...current, previewVisible: true }));
-
     InteractionManager.runAfterInteractions(() => {
       void (async () => {
         const exportImages = await captureOrderPrintImages({ textureResult: 'data-uri' });
@@ -541,14 +539,32 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           backgroundTextureUri: isDualMode ? exportImages?.printImg1Uri : undefined,
           foregroundTextureUri: isDualMode ? exportImages?.printImg2Uri : exportImages?.printImg1Uri,
         });
+
+        const sessionId = createPreviewSession({
+          source: 'editor',
+          title: '预览',
+          imageUri: uri,
+          modelUrl: draft?.product.caseModelGlbUri,
+          modelName: draft?.product.modelName,
+          brandName: draft?.product.brandName,
+          effectLabel: draft?.product.effectLabel,
+          materialLabel: draft?.product.materialLabel,
+          baseTextureUri: draft?.product.caseBackImageUri ?? draft?.product.caseBaseImageUri,
+          caseMaterialTextureUri: draft?.product.caseMaterialImageUri,
+          maskTextureUri: draft?.product.caseMaskImageUri,
+          backgroundTextureUri: isDualMode ? exportImages?.printImg1Uri : undefined,
+          backgroundLayerOpacity: draft?.summary.backgroundLayerOpacity ?? 1,
+          foregroundTextureUri: isDualMode ? exportImages?.printImg2Uri : exportImages?.printImg1Uri,
+          texturesReady: true,
+          allowZRotation: false,
+        });
+        router.push({
+          pathname: '/design-preview',
+          params: { sessionId },
+        });
       })();
     });
-  }, [captureOrderPrintImages, draft, isDualMode, setUiState]);
-
-  const handleClosePreview = useCallback(() => {
-    previewRequestTokenRef.current += 1;
-    setUiState((current) => ({ ...current, previewVisible: false }));
-  }, [setUiState]);
+  }, [captureOrderPrintImages, draft, isDualMode, router]);
 
   const canAdvanceToForeground = !isDualMode || (draft ? hasVisibleSceneContent(draft.scenes.background.elements) : false);
 
@@ -1241,32 +1257,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           onDeleteLayer={deleteElementById}
         />
       ) : null}
-
-      <DiyEditorPreviewModal
-        visible={uiState.previewVisible}
-        imageUri={previewUri ?? draft?.summary.coverPreviewUri}
-        modelUrl={draft.product.caseModelGlbUri}
-        modelName={draft.product.modelName}
-        effectLabel={draft.product.effectLabel}
-        materialLabel={draft.product.materialLabel}
-        baseTextureUri={draft.product.caseBackImageUri ?? draft.product.caseBaseImageUri}
-        caseMaterialTextureUri={draft.product.caseMaterialImageUri}
-        maskTextureUri={draft.product.caseMaskImageUri}
-        backgroundTextureUri={
-          draft.product.craftMode === 'dual'
-            ? previewTextures?.backgroundTextureUri ?? draft.summary.printImg1Uri
-            : undefined
-        }
-        backgroundLayerOpacity={draft.summary.backgroundLayerOpacity ?? 1}
-        foregroundTextureUri={
-          draft.product.craftMode === 'dual'
-            ? previewTextures?.foregroundTextureUri ?? draft.summary.printImg2Uri
-            : previewTextures?.foregroundTextureUri ?? draft.summary.printImg1Uri
-        }
-        texturesReady={Boolean(previewUri ?? draft.summary.coverPreviewUri)}
-        allowZRotation={false}
-        onClose={handleClosePreview}
-      />
     </View>
   );
 }

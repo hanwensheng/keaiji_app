@@ -135,7 +135,7 @@ export function MineScreen() {
 
   const handleOpenOrders = (tab?: (typeof ORDER_STATUS_ITEMS)[number]['key'] | 'all') => {
     if (!loggedInProfile) {
-      router.push('/mine-login');
+      router.replace('/mine-login');
       return;
     }
 
@@ -239,7 +239,7 @@ export function MineScreen() {
                 width: '100%',
                 marginTop: scaleSize(24),
               }}>
-              <MinePrimaryButton label="去登录" onPress={() => router.push('/mine-login')} />
+              <MinePrimaryButton label="去登录" onPress={() => router.replace('/mine-login')} />
             </View>
           </MineCard>
         ) : null}

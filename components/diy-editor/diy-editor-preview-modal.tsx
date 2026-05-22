@@ -108,7 +108,6 @@ export function DiyEditorPreviewModal({
               height: scaleSize(44),
               flexDirection: 'row',
               alignItems: 'center',
-              justifyContent: 'space-between',
             }}>
             <Pressable
               accessibilityRole="button"
@@ -119,25 +118,21 @@ export function DiyEditorPreviewModal({
                 height: scaleSize(36),
                 alignItems: 'center',
                 justifyContent: 'center',
-              }}>
+            }}>
               <DiyBackIcon size={scaleSize(24)} color="#222222" />
             </Pressable>
 
-            <View style={{ flex: 1, paddingHorizontal: scaleSize(12) }}>
-              <Text
-                numberOfLines={1}
-                style={{
-                  color: '#222222',
-                  fontSize: scaleSize(16),
-                  lineHeight: scaleSize(20),
-                  fontWeight: '600',
-                  textAlign: 'center',
-                }}>
-                成图预览
-              </Text>
-            </View>
-
-            <View style={{ width: scaleSize(36), height: scaleSize(36) }} />
+            <Text
+              numberOfLines={1}
+              style={{
+                marginLeft: scaleSize(8),
+                color: '#222222',
+                fontSize: scaleSize(16),
+                lineHeight: scaleSize(22),
+                fontWeight: '500',
+              }}>
+              预览
+            </Text>
           </View>
         </View>
 
