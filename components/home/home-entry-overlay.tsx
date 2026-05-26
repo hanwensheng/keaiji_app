@@ -1,12 +1,10 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, Platform, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, View } from 'react-native';
 
 import { DeviceNotDetectedSheet } from '@/components/home/device-not-detected-sheet';
 import { HomeStartPanel } from '@/components/home/home-start-panel';
 import { UnsupportedDeviceSheet } from '@/components/home/unsupported-device-sheet';
-import { PrivacyConsentModal } from '@/components/onboarding/privacy-consent-modal';
-import { useLaunchGates } from '@/hooks/use-launch-gates';
 
 type HomeEntryOverlayProps = {
   /** 是否显示首页空态开始面板。 */
@@ -15,76 +13,18 @@ type HomeEntryOverlayProps = {
 
 /**
  * 首页入口覆盖层。
- * 承接首页空态开始面板、启动协议弹窗与设备识别弹层，
+ * 承接首页空态开始面板与设备识别弹层，
  * 现在作为 `home` 页面的覆盖层使用，而不再单独充当一个页面。
  */
 export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   const router = useRouter();
-  const {
-    isReady,
-    privacyAccepted,
-    acceptPrivacy,
-  } = useLaunchGates();
-  const [activeGate, setActiveGate] = useState<'privacy' | null>(null);
-  const [isTransitioning, setIsTransitioning] = useState(false);
   const [shouldRenderStartPanel, setShouldRenderStartPanel] = useState(showStartPanel);
   const [activeDeviceSheet, setActiveDeviceSheet] = useState<
     'unsupported' | 'not-detected' | null
   >(null);
   const [currentDeviceModel, setCurrentDeviceModel] = useState<string | null>(null);
-  const gateRevealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const gateTransitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startPanelOpacity = useRef(new Animated.Value(showStartPanel ? 1 : 0)).current;
   const startPanelTranslateY = useRef(new Animated.Value(showStartPanel ? 0 : 10)).current;
-
-  /**
-   * 根据启动阶段持久化状态推导当前应该出现的门禁弹层。
-   */
-  const nextGate = useMemo(() => {
-    if (!isReady) {
-      return null;
-    }
-
-    if (!privacyAccepted) {
-      return 'privacy';
-    }
-
-    return null;
-  }, [isReady, privacyAccepted]);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!nextGate || isTransitioning) {
-        return undefined;
-      }
-
-      gateRevealTimerRef.current = setTimeout(() => {
-        setActiveGate((current) => current ?? nextGate);
-      }, 120);
-
-      return () => {
-        if (gateRevealTimerRef.current) {
-          clearTimeout(gateRevealTimerRef.current);
-          gateRevealTimerRef.current = null;
-        }
-      };
-    }, [isTransitioning, nextGate])
-  );
-
-  /**
-   * 组件卸载时清理定时器，避免切页后残留门禁回调。
-   */
-  useEffect(() => {
-    return () => {
-      if (gateRevealTimerRef.current) {
-        clearTimeout(gateRevealTimerRef.current);
-      }
-
-      if (gateTransitionTimerRef.current) {
-        clearTimeout(gateTransitionTimerRef.current);
-      }
-    };
-  }, []);
 
   /**
    * 首页空态层显隐过渡。
@@ -144,65 +84,9 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   }, [showStartPanel, shouldRenderStartPanel, startPanelOpacity, startPanelTranslateY]);
 
   /**
-   * 关闭当前启动门禁，并在过渡动画期间阻止下一层立即出现。
-   */
-  const closeCurrentGate = useCallback((delay = 260) => {
-    setActiveGate(null);
-    setIsTransitioning(true);
-
-    if (gateTransitionTimerRef.current) {
-      clearTimeout(gateTransitionTimerRef.current);
-    }
-
-    gateTransitionTimerRef.current = setTimeout(() => {
-      setIsTransitioning(false);
-      gateTransitionTimerRef.current = null;
-    }, delay);
-  }, []);
-
-  /**
-   * 拒绝隐私协议时关闭弹层，并在 Android 上退出应用。
-   */
-  const handleRejectPrivacy = () => {
-    closeCurrentGate();
-
-    if (Platform.OS === 'android') {
-      BackHandler.exitApp();
-    }
-  };
-
-  /**
-   * 同意隐私协议并写入本地状态。
-   */
-  const handleAcceptPrivacy = async () => {
-    closeCurrentGate();
-    await acceptPrivacy();
-  };
-
-  /**
-   * 打开服务协议页面。
-   */
-  const handleOpenAgreement = () => {
-    closeCurrentGate();
-    router.push('/service-agreement');
-  };
-
-  /**
-   * 打开隐私政策页面。
-   */
-  const handleOpenPrivacy = () => {
-    closeCurrentGate();
-    router.push('/privacy-policy');
-  };
-
-  /**
    * 根据系统机型识别结果打开对应的设备提示弹层。
    */
   const handleOpenUnsupportedDeviceSheet = (deviceModel: string | null) => {
-    if (!isReady || nextGate || activeGate || isTransitioning) {
-      return;
-    }
-
     setCurrentDeviceModel(deviceModel);
     setActiveDeviceSheet(deviceModel ? 'unsupported' : 'not-detected');
   };
@@ -261,7 +145,6 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
               justifyContent: 'center',
             }}>
             <HomeStartPanel
-              disabled={!isReady || Boolean(nextGate) || Boolean(activeGate) || isTransitioning}
               onStartPress={handleOpenUnsupportedDeviceSheet}
             />
           </View>
@@ -279,13 +162,6 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
         visible={activeDeviceSheet === 'not-detected'}
         onClose={handleCloseDeviceSheet}
         onSelectModel={handleSelectDeviceModel}
-      />
-      <PrivacyConsentModal
-        visible={activeGate === 'privacy'}
-        onReject={handleRejectPrivacy}
-        onAccept={handleAcceptPrivacy}
-        onOpenAgreement={handleOpenAgreement}
-        onOpenPrivacy={handleOpenPrivacy}
       />
     </>
   );

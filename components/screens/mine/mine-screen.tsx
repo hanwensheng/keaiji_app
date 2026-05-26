@@ -21,7 +21,7 @@ import {
   DEFAULT_SERVICE_PHONE,
   loadGeneralSetting,
 } from '@/features/general-setting';
-import { useOrders, type OrderTabKey } from '@/features/order';
+import { getDisplayOrderStatus, useOrderStatusClock, useOrders, type OrderTabKey } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 const ORDER_STATUS_ITEMS = [
@@ -114,6 +114,7 @@ export function MineScreen() {
   const { scaleSize } = useDesignScale();
   const { profile, loading } = useAccountProfile();
   const { orders } = useOrders();
+  useOrderStatusClock(orders.some((order) => order.status === 'pending-payment'));
   const mineHomeCardSurface = {
     borderRadius: scaleSize(MINE_HOME_CARD_RADIUS),
     overflow: 'hidden' as const,
@@ -127,10 +128,10 @@ export function MineScreen() {
   const [servicePhone, setServicePhone] = useState(DEFAULT_SERVICE_PHONE);
   const orderCounts: Record<OrderTabKey, number> = {
     all: orders.length,
-    'pending-payment': orders.filter((order) => order.status === 'pending-payment').length,
-    'pending-shipment': orders.filter((order) => order.status === 'pending-shipment').length,
-    'pending-receive': orders.filter((order) => order.status === 'pending-receive').length,
-    completed: orders.filter((order) => order.status === 'completed').length,
+    'pending-payment': orders.filter((order) => getDisplayOrderStatus(order) === 'pending-payment').length,
+    'pending-shipment': orders.filter((order) => getDisplayOrderStatus(order) === 'pending-shipment').length,
+    'pending-receive': orders.filter((order) => getDisplayOrderStatus(order) === 'pending-receive').length,
+    completed: orders.filter((order) => getDisplayOrderStatus(order) === 'completed').length,
   };
 
   const handleOpenOrders = (tab?: (typeof ORDER_STATUS_ITEMS)[number]['key'] | 'all') => {

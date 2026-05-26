@@ -58,6 +58,8 @@ type SelectionOptionPageProps = {
   onBack: () => void;
   /** 点击确认按钮时触发。 */
   onConfirm: (payload?: SelectionConfirmPayload) => void;
+  /** 进入页面时默认展示的顶部素材图下标。 */
+  initialPreviewIndex?: number;
   /** 点击中间主预览图时触发。 */
   onPressPreviewImage?: (payload: SelectionConfirmPayload) => void;
   /** 是否为 tab 页面，tab 页面不额外叠加底部安全区。 */
@@ -349,6 +351,7 @@ export function SelectionOptionPage({
   onSelect,
   onBack,
   onConfirm,
+  initialPreviewIndex = 0,
   onPressPreviewImage,
   hasTabBar = false,
   secondaryOptions,
@@ -374,7 +377,7 @@ export function SelectionOptionPage({
   const previewImageHeight = Math.min(scaleSize(408), previewStageHeight - scaleSize(28));
   const arrowCenterTop = scaleSize(24) + previewImageHeight / 2;
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
-  const [previewIndex, setPreviewIndex] = useState(0);
+  const [previewIndex, setPreviewIndex] = useState(initialPreviewIndex);
   const currentPreviewImage = previewImages[previewIndex] ?? selectedOption.image;
 
   /**
@@ -382,8 +385,8 @@ export function SelectionOptionPage({
    */
   useEffect(() => {
     setDescriptionExpanded(false);
-    setPreviewIndex(0);
-  }, [selectedKey]);
+    setPreviewIndex(Math.min(Math.max(0, initialPreviewIndex), Math.max(previewImages.length - 1, 0)));
+  }, [initialPreviewIndex, previewImages.length, selectedKey]);
 
   return (
     <View style={{ flex: 1, backgroundColor: '#F2F2F2' }}>

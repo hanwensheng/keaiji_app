@@ -1,10 +1,8 @@
-import { Redirect, type Href } from 'expo-router';
-
-const HOME_ROUTE = '/home' as Href;
+import { LaunchScreen } from '@/components/onboarding/launch-screen';
 
 /**
- * 根路径入口，直接重定向到首页。
+ * 根路径入口，负责展示启动页和首次启动隐私协议确认。
  */
 export default function IndexScreen() {
-  return <Redirect href={HOME_ROUTE} />;
+  return <LaunchScreen />;
 }

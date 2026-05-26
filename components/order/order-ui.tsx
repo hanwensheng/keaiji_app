@@ -138,8 +138,8 @@ export function OrderStatusTabs({
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: scaleSize(4),
+        justifyContent: 'flex-start',
+        gap: scaleSize(26),
       }}>
       {ORDER_TAB_ITEMS.map((item) => {
         const isActive = item.key === activeTab;
@@ -150,8 +150,6 @@ export function OrderStatusTabs({
             key={item.key}
             onPress={() => onChange(item.key)}
             style={{
-              flex: 1,
-              minWidth: 0,
               paddingVertical: scaleSize(12),
               alignItems: 'center',
             }}>
@@ -263,6 +261,7 @@ export function OrderProductHeader({
             fontSize: scaleSize(compact ? 13 : 15),
             lineHeight: scaleSize(compact ? 18 : 20),
             fontWeight: '500',
+            marginBottom: scaleSize(compact ? 8 : 10),
           }}>
           {rightTopLabel}
         </Text>
@@ -310,7 +309,13 @@ export function OrderProductHeader({
           </Text>
         </View>
 
-        <View style={{ alignItems: 'flex-end', marginLeft: scaleSize(8) }}>
+        <View
+          style={{
+            alignItems: 'flex-end',
+            marginLeft: scaleSize(8),
+            minWidth: scaleSize(compact ? 56 : 72),
+            paddingTop: compact ? scaleSize(14) : 0,
+          }}>
           <Text
             style={{
               color: '#222222',
@@ -338,6 +343,8 @@ export function OrderProductHeader({
           style={{
             marginTop: scaleSize(compact ? 10 : 14),
             height: scaleSize(compact ? 22 : 26),
+            alignSelf: compact ? 'flex-end' : 'stretch',
+            width: compact ? scaleSize(214) : undefined,
             borderRadius: scaleSize(4),
             backgroundColor: '#F6F6F6',
             flexDirection: 'row',
@@ -397,7 +404,7 @@ export function OrderProductHeader({
       {bottomActions ? (
         <View
           style={{
-            marginTop: scaleSize(14),
+            marginTop: scaleSize(12),
             flexDirection: 'row',
             justifyContent: 'flex-end',
             gap: scaleSize(12),
@@ -435,15 +442,15 @@ export function OrderActionButton({
     <Pressable
       onPress={onPress}
       style={{
-        minWidth: scaleSize(78),
-        height: scaleSize(30),
+        minWidth: scaleSize(88),
+        height: scaleSize(32),
         borderRadius: 999,
         backgroundColor: isFilled ? '#222222' : '#FFFFFF',
         borderWidth: isFilled ? 0 : 1,
         borderColor: variant === 'ghost-red' ? '#FF6E78' : '#D6D6D6',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: scaleSize(13),
+        paddingHorizontal: scaleSize(17),
       }}>
       <Text
         style={{

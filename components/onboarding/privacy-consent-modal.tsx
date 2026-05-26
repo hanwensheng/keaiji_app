@@ -24,7 +24,7 @@ export function PrivacyConsentModal({
 }: PrivacyConsentModalProps) {
   const { scaleSize } = useDesignScale();
   const bottomPadding = useBottomSafeSpacing({
-    minimum: scaleSize(20),
+    minimum: scaleSize(54),
     extra: scaleSize(20),
   });
 
@@ -50,17 +50,17 @@ export function PrivacyConsentModal({
         <View
           style={{
             backgroundColor: '#FFFFFF',
-            borderTopLeftRadius: scaleSize(32),
-            borderTopRightRadius: scaleSize(32),
-            paddingTop: scaleSize(24),
+            borderTopLeftRadius: scaleSize(28),
+            borderTopRightRadius: scaleSize(28),
+            paddingTop: scaleSize(36),
             paddingBottom: bottomPadding,
             paddingHorizontal: scaleSize(20),
           }}>
           <Text
             style={{
               color: '#222222',
-              fontSize: scaleSize(18),
-              lineHeight: scaleSize(25),
+              fontSize: scaleSize(20),
+              lineHeight: scaleSize(28),
               fontWeight: '700',
             }}>
             壳爱记用户服务协议及隐私政策提示
@@ -71,7 +71,7 @@ export function PrivacyConsentModal({
               marginTop: scaleSize(18),
               color: '#222222',
               fontSize: scaleSize(14),
-              lineHeight: scaleSize(22),
+              lineHeight: scaleSize(24),
             }}>
             感谢你对壳爱记的信任！{'\n'}
             依据监管要求特向你说明如下：{'\n'}
@@ -82,29 +82,29 @@ export function PrivacyConsentModal({
 
           <Text
             style={{
-              marginTop: scaleSize(18),
-              color: '#8A8A8A',
+              marginTop: scaleSize(20),
+              color: '#9A9A9A',
               fontSize: scaleSize(14),
-              lineHeight: scaleSize(22),
+              lineHeight: scaleSize(24),
             }}>
             阅读完整版
             <Text
               style={{ color: '#1206F3' }}
               onPress={onOpenAgreement}>
-              《服务协议》
+              《服务政策》
             </Text>
             和
             <Text
               style={{ color: '#1307FF' }}
               onPress={onOpenPrivacy}>
-              《隐私政策》
+              《隐私协议》
             </Text>
             了解全部条款内容
           </Text>
 
           <View
             style={{
-              marginTop: scaleSize(28),
+              marginTop: scaleSize(32),
               flexDirection: 'row',
               justifyContent: 'space-between',
               gap: scaleSize(14),
@@ -113,19 +113,20 @@ export function PrivacyConsentModal({
               onPress={onReject}
               style={{
                 flex: 1,
-                height: scaleSize(48),
+                height: scaleSize(49),
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderRadius: scaleSize(999),
                 borderWidth: 1,
-                borderColor: '#222222',
+                borderColor: '#A8A8A8',
                 backgroundColor: '#FFFFFF',
               }}>
               <Text
                 style={{
                   color: '#222222',
-                  fontSize: scaleSize(16),
-                  fontWeight: '600',
+                  fontSize: scaleSize(14),
+                  lineHeight: scaleSize(20),
+                  fontWeight: '500',
                 }}>
                 不同意
               </Text>
@@ -135,7 +136,7 @@ export function PrivacyConsentModal({
               onPress={onAccept}
               style={{
                 flex: 1,
-                height: scaleSize(48),
+                height: scaleSize(49),
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderRadius: scaleSize(999),
@@ -144,8 +145,9 @@ export function PrivacyConsentModal({
               <Text
                 style={{
                   color: '#FFFFFF',
-                  fontSize: scaleSize(16),
-                  fontWeight: '600',
+                  fontSize: scaleSize(14),
+                  lineHeight: scaleSize(20),
+                  fontWeight: '500',
                 }}>
                 同意
               </Text>

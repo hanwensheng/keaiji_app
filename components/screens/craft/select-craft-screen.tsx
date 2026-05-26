@@ -538,10 +538,13 @@ export function SelectCraftScreen() {
         item.label === selectedMaterialLabel
       );
     });
-    const previewUri = selectedMaterial?.imageUri ?? selectedMaterial?.previewImageUris[0];
+    const previewUri =
+      previewModelAssets.caseMaterialImageUri ??
+      selectedMaterial?.imageUri ??
+      selectedMaterial?.previewImageUris[0];
 
     return previewUri ? { uri: previewUri } : undefined;
-  }, [materialOptions, selectedMaterialKey, selectedMaterialLabel]);
+  }, [materialOptions, previewModelAssets.caseMaterialImageUri, selectedMaterialKey, selectedMaterialLabel]);
 
   const hydrateCatalogOptions = useCallback(async () => {
     try {

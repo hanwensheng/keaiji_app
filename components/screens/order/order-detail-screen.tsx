@@ -20,7 +20,7 @@ import {
   useCountdownLabel,
 } from '@/components/order';
 import type { OrderRecord } from '@/features/order';
-import { useOrders } from '@/features/order';
+import { getDisplayOrderStatus, useOrders } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -34,37 +34,6 @@ function formatPrice(amount: number) {
 
 function isWechatPayCanceled(error: unknown) {
   return error instanceof Error && error.message.includes('用户已取消操作');
-}
-
-function resolveOrderPaymentDeadlineTimestamp(order: OrderRecord) {
-  if (order.paymentDeadlineAt) {
-    const deadlineTimestamp = Date.parse(order.paymentDeadlineAt);
-
-    if (!Number.isNaN(deadlineTimestamp)) {
-      return deadlineTimestamp;
-    }
-  }
-
-  const createdAtTimestamp = Date.parse(order.createdAt);
-
-  if (Number.isNaN(createdAtTimestamp)) {
-    return null;
-  }
-
-  return createdAtTimestamp + 15 * 60 * 1000;
-}
-
-function getDisplayOrderStatus(order: OrderRecord) {
-  if (order.status !== 'pending-payment') {
-    return order.status;
-  }
-
-  const deadlineTimestamp = resolveOrderPaymentDeadlineTimestamp(order);
-  if (deadlineTimestamp !== null && deadlineTimestamp <= Date.now()) {
-    return 'closed' as const;
-  }
-
-  return order.status;
 }
 
 function buildLogisticsTitle(order: OrderRecord) {

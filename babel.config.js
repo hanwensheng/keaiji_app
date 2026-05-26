@@ -3,6 +3,6 @@ module.exports = function (api) {
 
   return {
     presets: ['babel-preset-expo'],
-    plugins: ['react-native-reanimated/plugin'],
+    plugins: ['./scripts/babel-disable-font-scaling.js', 'react-native-reanimated/plugin'],
   };
 };

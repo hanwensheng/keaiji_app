@@ -56,6 +56,7 @@ export function SelectMaterialScreen() {
   const [materialOptions, setMaterialOptions] = useState<CatalogMaterial[]>([]);
   const [selectedKey, setSelectedKey] = useState('');
   const [selectedVariantKey, setSelectedVariantKey] = useState('bare-shell');
+  const [selectedCaseMaterialImageUri, setSelectedCaseMaterialImageUri] = useState<string | null>(null);
   const [draftId, setDraftId] = useState<string | null>(pickFirstParam(params.draftId) ?? null);
   const [isHydratingDraft, setIsHydratingDraft] = useState(true);
   const [isLoadingMaterials, setIsLoadingMaterials] = useState(true);
@@ -92,6 +93,16 @@ export function SelectMaterialScreen() {
     () => materialOptions.find((item) => item.key === selectedKey) ?? materialOptions[0],
     [materialOptions, selectedKey]
   );
+  const initialPreviewIndex = useMemo(() => {
+    if (!selectedCaseMaterialImageUri) {
+      return 0;
+    }
+
+    const materialImageUris = resolveMaterialImageUris(selectedMaterial);
+    const matchedIndex = materialImageUris.findIndex((uri) => uri === selectedCaseMaterialImageUri);
+
+    return matchedIndex >= 0 ? matchedIndex : 0;
+  }, [selectedCaseMaterialImageUri, selectedMaterial]);
 
   useEffect(() => {
     let isMounted = true;
@@ -152,6 +163,7 @@ export function SelectMaterialScreen() {
       setDraftId(nextDraft.draftId);
       setSelectedKey(nextDraft.product.materialKey ?? '');
       setSelectedVariantKey(nextDraft.product.materialVariantKey ?? 'bare-shell');
+      setSelectedCaseMaterialImageUri(nextDraft.product.caseMaterialImageUri ?? null);
       setIsHydratingDraft(false);
     }
 
@@ -231,6 +243,7 @@ export function SelectMaterialScreen() {
         options={selectionOptions}
         selectedKey={selectedOption?.key ?? selectionOptions[0].key}
         onSelect={setSelectedKey}
+        initialPreviewIndex={initialPreviewIndex}
         secondaryOptions={MATERIAL_VARIANTS}
         selectedSecondaryKey={selectedVariantKey}
         onSelectSecondary={setSelectedVariantKey}

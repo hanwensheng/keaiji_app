@@ -19,7 +19,7 @@ import {
   useCountdownLabel,
 } from '@/components/order';
 import type { OrderRecord, OrderTabKey } from '@/features/order';
-import { useOrders } from '@/features/order';
+import { getDisplayOrderStatus, useOrderStatusClock, useOrders } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -49,37 +49,6 @@ function isWechatPayCanceled(error: unknown) {
   return error instanceof Error && error.message.includes('用户已取消操作');
 }
 
-function resolveOrderPaymentDeadlineTimestamp(order: OrderRecord) {
-  if (order.paymentDeadlineAt) {
-    const deadlineTimestamp = Date.parse(order.paymentDeadlineAt);
-
-    if (!Number.isNaN(deadlineTimestamp)) {
-      return deadlineTimestamp;
-    }
-  }
-
-  const createdAtTimestamp = Date.parse(order.createdAt);
-
-  if (Number.isNaN(createdAtTimestamp)) {
-    return null;
-  }
-
-  return createdAtTimestamp + 15 * 60 * 1000;
-}
-
-function isOrderPaymentExpired(order: OrderRecord) {
-  if (order.status !== 'pending-payment') {
-    return false;
-  }
-
-  const deadlineTimestamp = resolveOrderPaymentDeadlineTimestamp(order);
-  return deadlineTimestamp !== null && deadlineTimestamp <= Date.now();
-}
-
-function getDisplayOrderStatus(order: OrderRecord) {
-  return isOrderPaymentExpired(order) ? 'closed' : order.status;
-}
-
 function getTabOrders(orders: OrderRecord[], tab: OrderTabKey) {
   const sortedOrders = [...orders].sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt));
 
@@ -104,6 +73,7 @@ export function MyOrdersScreen() {
   const { scaleSize } = useDesignScale();
   const { orders, loading, errorMessage, payOrder, cancelOrder, requestRefund, confirmReceived, deleteOrder } = useOrders();
   const { showToast } = useTransientToast();
+  useOrderStatusClock(orders.some((order) => order.status === 'pending-payment'));
   const initialTab = pickFirstParam(params.tab) as OrderTabKey | undefined;
   const [activeTab, setActiveTab] = useState<OrderTabKey>(initialTab ?? 'all');
   const [paymentOrder, setPaymentOrder] = useState<OrderRecord | null>(null);
@@ -170,7 +140,9 @@ export function MyOrdersScreen() {
   };
 
   const handleOpenDetail = (order: OrderRecord) => {
-    if (order.status === 'cancelled' || order.status === 'closed' || isOrderPaymentExpired(order)) {
+    const displayStatus = getDisplayOrderStatus(order);
+
+    if (displayStatus === 'cancelled' || displayStatus === 'closed') {
       return;
     }
 
@@ -304,7 +276,7 @@ export function MyOrdersScreen() {
         bodyPaddingHorizontal={0}
         bodyPaddingTop={0}
         scrollable={false}>
-        <View style={{ backgroundColor: '#FFFFFF', paddingHorizontal: scaleSize(16) }}>
+        <View style={{ backgroundColor: '#FFFFFF', paddingHorizontal: scaleSize(20) }}>
           <OrderStatusTabs activeTab={activeTab} counts={counts} onChange={setActiveTab} />
         </View>
 
