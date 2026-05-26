@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-05-06T00:47:25.046Z",
+  "startedAt": "2026-05-26T04:47:35.971Z",
   "mode": "page-flow-connectivity",
   "baseUrl": "http://8.141.81.252:8098",
   "account": {
@@ -18,7 +18,7 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 165,
+      "ms": 162.8,
       "count": 0,
       "reachable": true,
       "businessSuccess": true,
@@ -34,7 +34,10 @@
           "phone",
           "smsCode"
         ],
-        "requiredFields": [],
+        "requiredFields": [
+          "phone",
+          "smsCode"
+        ],
         "actualFields": [
           "phone",
           "smsCode"
@@ -56,7 +59,7 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 120.6,
+      "ms": 103.6,
       "count": 0,
       "reachable": true,
       "businessSuccess": true,
@@ -85,7 +88,7 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 53.7,
+      "ms": 60.8,
       "count": 0,
       "reachable": true,
       "businessSuccess": true,
@@ -114,7 +117,7 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 63.7,
+      "ms": 60.2,
       "count": 0,
       "reachable": true,
       "businessSuccess": true,
@@ -143,7 +146,7 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 49,
+      "ms": 53.3,
       "count": 5,
       "reachable": true,
       "businessSuccess": true,
@@ -177,8 +180,8 @@
         "detailAddress": "app联调1777456539793朝阳路88号",
         "district": "朝阳区",
         "gmtCreate": "2026-04-29 17:55:40",
-        "gmtModified": "2026-05-05 20:40:49",
-        "isDefault": "0",
+        "gmtModified": "2026-05-06 14:24:41",
+        "isDefault": "1",
         "pkId": "306999364895174658",
         "province": "北京市",
         "recipient": "联调测试",
@@ -198,7 +201,7 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "保存成功",
-      "ms": 66.8,
+      "ms": 77.1,
       "count": 0,
       "reachable": true,
       "businessSuccess": true,
@@ -211,7 +214,7 @@
         "province": "北京市",
         "city": "北京市",
         "district": "海淀区",
-        "detailAddress": "flow-1778028445046测试路1号",
+        "detailAddress": "flow-1779770855972测试路1号",
         "recipient": "自动化测试",
         "recipientPhone": "<redacted>",
         "isDefault": 0
@@ -264,7 +267,7 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 48.4,
+      "ms": 52.6,
       "count": 6,
       "reachable": true,
       "businessSuccess": true,
@@ -298,8 +301,8 @@
         "detailAddress": "app联调1777456539793朝阳路88号",
         "district": "朝阳区",
         "gmtCreate": "2026-04-29 17:55:40",
-        "gmtModified": "2026-05-05 20:40:49",
-        "isDefault": "0",
+        "gmtModified": "2026-05-06 14:24:41",
+        "isDefault": "1",
         "pkId": "306999364895174658",
         "province": "北京市",
         "recipient": "联调测试",
@@ -313,13 +316,13 @@
       "name": "地址详情",
       "method": "GET",
       "pathTemplate": "/v1/appUserAddress/findById/{pkId}",
-      "path": "/v1/appUserAddress/findById/309398109528051714",
+      "path": "/v1/appUserAddress/findById/316706308660764674",
       "skipped": false,
       "skipReason": "",
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 60.3,
+      "ms": 50.2,
       "count": 0,
       "reachable": true,
       "businessSuccess": true,
@@ -348,21 +351,21 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "修改成功",
-      "ms": 54.8,
+      "ms": 65.5,
       "count": 0,
       "reachable": true,
       "businessSuccess": true,
       "expectBusinessSuccess": true,
       "ok": true,
       "requestBody": {
-        "pkId": "309398109528051714",
+        "pkId": "316706308660764674",
         "addressType": "home",
         "country": "235978759406665730",
         "userId": "2",
         "province": "北京市",
         "city": "北京市",
         "district": "海淀区",
-        "detailAddress": "flow-1778028445046测试路2号",
+        "detailAddress": "flow-1779770855972测试路2号",
         "recipient": "自动化测试改",
         "recipientPhone": "<redacted>",
         "isDefault": 0
@@ -410,13 +413,13 @@
       "name": "删除地址(回滚)",
       "method": "POST",
       "pathTemplate": "/v1/appUserAddress/deleteById/{pkId}",
-      "path": "/v1/appUserAddress/deleteById/309398109528051714",
+      "path": "/v1/appUserAddress/deleteById/316706308660764674",
       "skipped": false,
       "skipReason": "",
       "httpStatus": 200,
       "code": "10000",
       "msg": "删除成功",
-      "ms": 67.3,
+      "ms": 55.8,
       "count": 0,
       "reachable": true,
       "businessSuccess": true,
@@ -445,7 +448,7 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 47.8,
+      "ms": 54,
       "count": 2,
       "reachable": true,
       "businessSuccess": true,
@@ -470,11 +473,11 @@
         "extraFields": []
       },
       "responseDataPreview": {
-        "brandLogo": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772699884545_测试图片.jpg",
-        "brandName": "测试品牌11",
-        "gmtCreate": "2026-03-05 16:38:06",
-        "gmtModified": "2026-03-05 16:38:36",
-        "pkId": "287048513764241410",
+        "brandLogo": "https://keaiji.oss-cn-beijing.aliyuncs.com/test/brand/1778049606498_苹果.png",
+        "brandName": "苹果",
+        "gmtCreate": "2026-05-06 14:40:09",
+        "gmtModified": "2026-05-06 14:40:09",
+        "pkId": "309486876016279553",
         "sortNum": "0"
       }
     },
@@ -490,8 +493,8 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 61.5,
-      "count": 1,
+      "ms": 52.1,
+      "count": 4,
       "reachable": true,
       "businessSuccess": true,
       "expectBusinessSuccess": true,
@@ -499,7 +502,7 @@
       "requestBody": {
         "pageNum": 1,
         "pageSize": 300,
-        "brandId": "287048513764241410"
+        "brandId": "309486876016279553"
       },
       "requestCheck": {
         "documented": true,
@@ -520,16 +523,19 @@
         "extraFields": []
       },
       "responseDataPreview": {
-        "brandId": "287048513764241410",
-        "brandName": "测试品牌11",
-        "gmtCreate": "2026-03-27 09:22:03",
-        "gmtModified": "2026-05-03 22:12:11",
-        "isRing": "0",
+        "brandId": "309486876016279553",
+        "brandName": "苹果",
+        "gmtCreate": "2026-05-06 15:53:43",
+        "gmtModified": "2026-05-14 18:17:37",
+        "isRing": "1",
         "isShow": "1",
-        "modelImg": null,
-        "modelName": "111",
-        "pkId": "294911310921551873",
-        "sortNum": "1"
+        "modelDrawImg": "",
+        "modelEditImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/test/model/1778743870128_Subtract.png",
+        "modelImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/test/model/1778743865451_2a757541cfb9c0280cc38d951b7f03af132cd58c2cb0f1-saQ3XF 2.png",
+        "modelLink3d": "https://keaiji.oss-cn-beijing.aliyuncs.com/files/1778753807219_ipmax.glb",
+        "modelName": "iPhone17ProMax",
+        "pkId": "309505389997096961",
+        "sortNum": "0"
       }
     },
     {
@@ -544,8 +550,8 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 51,
-      "count": 4,
+      "ms": 53.9,
+      "count": 2,
       "reachable": true,
       "businessSuccess": true,
       "expectBusinessSuccess": true,
@@ -573,19 +579,18 @@
         ]
       },
       "responseDataPreview": {
-        "effectImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774577853517_202603171051405302730933B91DC9705A-1470-0~tplv-vuqhorh59i-image-v1.png",
-        "effectIntro": "111",
-        "effectLink3d": "https://keaiji.oss-cn-beijing.aliyuncs.com/files/1774520094796_model.glb",
-        "effectName": "测试效果11",
-        "effectPrice": 66,
+        "effectImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1778221704584_jimeng-2025-09-18-2366-以敦煌为原型，设计手机壳。图片背景为纯色.png",
+        "effectIntro": "采用双层复合工艺，将设计分层嵌入壳身，光影流转间呈现出富有层次的立体浮雕质感。图案不直接暴露于表面，不仅耐磨抗刮，更自带深邃的视觉纵深感，让每一款设计都拥有触手可及的高级质感。",
+        "effectLink3d": "https://keaiji.oss-cn-beijing.aliyuncs.com/files/1779411683642_1778753903498_ipmax.glb",
+        "effectName": "双层图立体高级",
+        "effectPrice": 0.01,
         "gmtCreate": "2026-03-05 16:48:48",
-        "gmtModified": "2026-04-29 23:42:34",
+        "gmtModified": "2026-05-22 09:01:33",
         "imgLinks": [
-          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774577984540_202603171051405302730933B91DC9705A-1470-0~tplv-vuqhorh59i-image-v1.png",
-          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774577990415_downloaded-image.jpg",
-          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774577997278_hou.jpg"
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1778221709734_jimeng-2026-02-27-8810-生成这个手机壳的宣传照片.png",
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1778221712527_jimeng-2024-11-23-4274-一个手机壳产品设计，白色背景 手机壳生成信息_Q版画风，萌系，简约风，高级感， ....png"
         ],
-        "imgNum": "1",
+        "imgNum": "2",
         "isShow": "1",
         "pkId": "287051206910062594"
       }
@@ -602,7 +607,7 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 60.7,
+      "ms": 54.5,
       "count": 0,
       "reachable": true,
       "businessSuccess": true,
@@ -632,7 +637,7 @@
       "code": "10000",
       "msg": "操作成功",
       "ms": 52.5,
-      "count": 3,
+      "count": 2,
       "reachable": true,
       "businessSuccess": true,
       "expectBusinessSuccess": true,
@@ -660,21 +665,20 @@
         ]
       },
       "responseDataPreview": {
-        "caseImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772765305023_测试图片.jpg",
-        "caseIntro": "11",
+        "caseImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1779188128580_base_texture_sample_ipmax_transparent.png",
+        "caseIntro": "采用微米级雾面工艺，还原肌肤般细腻触感，一上手就懂的温润丝滑。哑光不沾指纹，久握也清爽不腻，自带低调高级的雾面质感，让裸机手感与优雅格调兼得",
         "caseLink3d": "https://keaiji.oss-cn-beijing.aliyuncs.com/files/1774519822812_model.glb",
-        "caseName": "111",
-        "casePrice": 10,
+        "caseName": "素肌壳质感高级",
+        "casePrice": 0.01,
         "gmtCreate": "2026-03-06 10:48:36",
-        "gmtModified": "2026-04-29 23:42:30",
+        "gmtModified": "2026-05-19 18:55:30",
         "imgLinks": [
-          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774602676822_202603171051405302730933B91DC9705A-1470-0~tplv-vuqhorh59i-image-v1.png",
-          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774602684169_hou.jpg",
-          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1774602691919_downloaded-image.jpg"
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1778221435310_jimeng-2025-03-08-5482-卡通平面风，这是一款手机壳，主体为白色，上面有可爱风格的卡通图案，一只可爱的Q版....png",
+          "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1778221435310_jimeng-2026-02-27-7756-生成这个手机壳的宣传照片.png"
         ],
         "isShow": "1",
         "pkId": "287322944013144066",
-        "ringPrice": null
+        "ringPrice": 0
       }
     },
     {
@@ -689,7 +693,7 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 60.9,
+      "ms": 49.3,
       "count": 0,
       "reachable": true,
       "businessSuccess": true,
@@ -718,8 +722,8 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 49.1,
-      "count": 4,
+      "ms": 51.2,
+      "count": 0,
       "reachable": true,
       "businessSuccess": true,
       "expectBusinessSuccess": true,
@@ -742,14 +746,7 @@
         "missingRequiredFields": [],
         "extraFields": []
       },
-      "responseDataPreview": {
-        "gmtCreate": "2026-03-05 16:34:16",
-        "gmtModified": "2026-03-05 16:34:23",
-        "num": "1",
-        "pkId": "287047547933470721",
-        "typeImg": "",
-        "typeName": "测试分类11"
-      }
+      "responseDataPreview": null
     },
     {
       "flow": "DIY编辑器素材",
@@ -761,18 +758,17 @@
       "skipped": false,
       "skipReason": "",
       "httpStatus": 200,
-      "code": "10000",
-      "msg": "操作成功",
-      "ms": 60,
-      "count": 1,
+      "code": "1501",
+      "msg": "参数错误",
+      "ms": 96.1,
+      "count": 0,
       "reachable": true,
-      "businessSuccess": true,
+      "businessSuccess": false,
       "expectBusinessSuccess": true,
-      "ok": true,
+      "ok": false,
       "requestBody": {
         "pageNum": 1,
-        "pageSize": 20,
-        "pictureTypeId": "287047547933470721"
+        "pageSize": 20
       },
       "requestCheck": {
         "documented": true,
@@ -792,16 +788,7 @@
         "missingRequiredFields": [],
         "extraFields": []
       },
-      "responseDataPreview": {
-        "gmtCreate": "2026-03-26 17:09:02",
-        "gmtModified": "2026-03-26 17:09:02",
-        "pictureImage": "https://keaiji.oss-cn-beijing.aliyuncs.com/test/picture/1774516140671_test.jpg",
-        "pictureIntro": "11",
-        "pictureName": "11",
-        "pictureTypeId": "287047547933470721",
-        "pkId": "294666441691054081",
-        "useNum": "0"
-      }
+      "responseDataPreview": null
     },
     {
       "flow": "DIY编辑器素材",
@@ -815,8 +802,8 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 49.2,
-      "count": 5,
+      "ms": 51.1,
+      "count": 2,
       "reachable": true,
       "businessSuccess": true,
       "expectBusinessSuccess": true,
@@ -841,11 +828,11 @@
       },
       "responseDataPreview": {
         "gmtCreate": "2026-03-05 16:34:16",
-        "gmtModified": "2026-03-26 16:38:49",
-        "num": "1",
+        "gmtModified": "2026-05-08 14:07:45",
+        "num": "22",
         "pkId": "287047547933470721",
-        "typeImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/test/sticker/1774514327929_wai.png",
-        "typeName": "测试分类11"
+        "typeImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/test/sticker/1778220459195_image 41-1.png",
+        "typeName": "像素"
       }
     },
     {
@@ -860,8 +847,8 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 61.3,
-      "count": 1,
+      "ms": 63.6,
+      "count": 20,
       "reachable": true,
       "businessSuccess": true,
       "expectBusinessSuccess": true,
@@ -890,12 +877,12 @@
         "extraFields": []
       },
       "responseDataPreview": {
-        "gmtCreate": "2026-03-05 16:45:53",
-        "gmtModified": "2026-03-05 16:45:53",
-        "pkId": "287050472818782210",
-        "stickerImage": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1772700349054_测试图片.jpg",
-        "stickerIntro": "11",
-        "stickerName": "测试图案1",
+        "gmtCreate": "2026-05-08 14:08:06",
+        "gmtModified": "2026-05-08 14:08:06",
+        "pkId": "310203588961402881",
+        "stickerImage": "https://keaiji.oss-cn-beijing.aliyuncs.com/test/sticker/1778220482142_image 39.png",
+        "stickerIntro": "",
+        "stickerName": "1",
         "stickerTypeId": "287047547933470721",
         "useNum": "0"
       }
@@ -912,7 +899,7 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 58.6,
+      "ms": 68.4,
       "count": 0,
       "reachable": true,
       "businessSuccess": true,
@@ -920,7 +907,7 @@
       "ok": true,
       "requestBody": {
         "objectName": [
-          "debug/flow-1778028445046.png"
+          "debug/flow-1779770855972.png"
         ],
         "contentType": [
           "image/png"
@@ -954,7 +941,7 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 60,
+      "ms": 54.6,
       "count": 0,
       "reachable": true,
       "businessSuccess": true,
@@ -997,8 +984,8 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 52.8,
-      "count": 3,
+      "ms": 62.4,
+      "count": 4,
       "reachable": true,
       "businessSuccess": true,
       "expectBusinessSuccess": true,
@@ -1086,7 +1073,7 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 63.9,
+      "ms": 52.1,
       "count": 0,
       "reachable": true,
       "businessSuccess": true,
@@ -1115,7 +1102,7 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 50,
+      "ms": 62.7,
       "count": 0,
       "reachable": true,
       "businessSuccess": true,
@@ -1156,7 +1143,7 @@
       "httpStatus": 404,
       "code": "RAW",
       "msg": "",
-      "ms": 91,
+      "ms": 102.8,
       "count": 0,
       "reachable": true,
       "businessSuccess": false,
@@ -1199,7 +1186,7 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 50.5,
+      "ms": 51.5,
       "count": 0,
       "reachable": true,
       "businessSuccess": true,
@@ -1236,14 +1223,14 @@
       "skipped": false,
       "skipReason": "",
       "httpStatus": 200,
-      "code": "9001",
-      "msg": "数据库错误",
-      "ms": 60.5,
-      "count": 0,
+      "code": "10000",
+      "msg": "操作成功",
+      "ms": 51.3,
+      "count": 4,
       "reachable": true,
-      "businessSuccess": false,
+      "businessSuccess": true,
       "expectBusinessSuccess": true,
-      "ok": false,
+      "ok": true,
       "requestBody": {
         "pageNum": 1,
         "pageSize": 20
@@ -1263,7 +1250,26 @@
         "missingRequiredFields": [],
         "extraFields": []
       },
-      "responseDataPreview": null
+      "responseDataPreview": {
+        "brandId": "309486876016279553",
+        "brandName": "苹果",
+        "gmtCreate": "2026-05-06 18:05:14",
+        "gmtModified": "2026-05-08 14:37:56",
+        "isShow": "1",
+        "modelId": "309505389997096961",
+        "modelName": "iPhone17ProMax",
+        "phoneCaseId": "287322944013144066",
+        "phoneCaseLink3d": "https://keaiji.oss-cn-beijing.aliyuncs.com/files/1774519822812_model.glb",
+        "phoneCaseName": "素肌壳质感高级",
+        "pkId": "309538486994108417",
+        "printEffectId": "287051206910062594",
+        "printEffectName": "双层图立体高级",
+        "printImg1": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1778061901258_ScreenShot_2026-05-06_165516_829.png",
+        "printImg2": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1778061904295_ScreenShot_2026-05-06_165516_829.png",
+        "showImg": "https://keaiji.oss-cn-beijing.aliyuncs.com/images/1778061889018_ScreenShot_2026-05-06_165516_829.png",
+        "tagId": "306984126246326273",
+        "tagName": "热门"
+      }
     },
     {
       "flow": "热门作品",
@@ -1277,8 +1283,8 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "操作成功",
-      "ms": 51.3,
-      "count": 1,
+      "ms": 50.6,
+      "count": 3,
       "reachable": true,
       "businessSuccess": true,
       "expectBusinessSuccess": true,
@@ -1304,10 +1310,10 @@
       },
       "responseDataPreview": {
         "gmtCreate": "2026-04-29 16:55:07",
-        "gmtModified": "2026-04-29 16:55:07",
+        "gmtModified": "2026-05-06 16:53:12",
         "isShow": "1",
         "pkId": "306984126246326273",
-        "tagName": "联调标签-联调1777452901436"
+        "tagName": "热门"
       }
     },
     {
@@ -1322,7 +1328,7 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "保存成功",
-      "ms": 74.3,
+      "ms": 65.5,
       "count": 0,
       "reachable": true,
       "businessSuccess": true,
@@ -1372,14 +1378,14 @@
       "httpStatus": 200,
       "code": "10000",
       "msg": "保存成功",
-      "ms": 60.8,
+      "ms": 67.6,
       "count": 0,
       "reachable": true,
       "businessSuccess": true,
       "expectBusinessSuccess": true,
       "ok": true,
       "requestBody": {
-        "feedback": "自动化连通性检查-flow-1778028445046",
+        "feedback": "自动化连通性检查-flow-1779770855972",
         "contact": "13100000001"
       },
       "requestCheck": {
@@ -1490,9 +1496,13 @@
         "expectedFields": [
           "code"
         ],
-        "requiredFields": [],
+        "requiredFields": [
+          "code"
+        ],
         "actualFields": [],
-        "missingRequiredFields": [],
+        "missingRequiredFields": [
+          "code"
+        ],
         "extraFields": []
       },
       "responseDataPreview": null
@@ -1501,15 +1511,15 @@
   "issues": [
     {
       "type": "backend",
-      "case": "优惠券分页",
-      "endpoint": "POST /v1/ordCoupon/findPageBySearch",
-      "detail": "code=RAW, msg=-"
+      "case": "图片分页",
+      "endpoint": "POST /v1/bizPicture/findPageBySearch",
+      "detail": "code=1501, msg=参数错误"
     },
     {
       "type": "backend",
-      "case": "热门作品分页",
-      "endpoint": "POST /v1/bizPopularDesign/findPageBySearch",
-      "detail": "code=9001, msg=数据库错误"
+      "case": "优惠券分页",
+      "endpoint": "POST /v1/ordCoupon/findPageBySearch",
+      "detail": "code=RAW, msg=-"
     }
   ],
   "notes": [
@@ -1526,5 +1536,5 @@
       "detail": "需要真实微信授权 code，脚本侧无法无损自动化。"
     }
   ],
-  "finishedAt": "2026-05-06T00:47:27.028Z"
+  "finishedAt": "2026-05-26T04:47:37.987Z"
 }

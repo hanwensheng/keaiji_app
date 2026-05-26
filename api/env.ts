@@ -2,8 +2,8 @@ import type { AppEnv } from './types';
 
 const DEFAULT_API_TIMEOUT = 15000;
 const DEFAULT_APP_ENV: AppEnv = __DEV__ ? 'development' : 'production';
-const DEFAULT_API_BASE_URL = 'http://8.141.81.252:8098';
-const DEFAULT_WS_BASE_URL = 'ws://8.141.81.252:3000/ws';
+const DEFAULT_API_BASE_URL = 'https://api.zhonghantong.vip/api';
+const DEFAULT_WS_BASE_URL = 'wss://api.zhonghantong.vip/ws';
 
 /**
  * 规范化应用环境变量值。
