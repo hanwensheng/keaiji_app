@@ -1243,7 +1243,6 @@ export async function storePendingCutoutAsset(params: {
   savedAsset.fileName = params.name || savedAsset.fileName;
   draft.assets = [savedAsset, ...draft.assets.filter((item) => item.id !== savedAsset.id)];
   draft.pendingCutoutAssetId = savedAsset.id;
-  draft.activeScene = 'foreground';
   clearDraftRenderedImages(draft);
   draft.status = 'editing';
   draft.updatedAt = createNowIsoString();

@@ -766,12 +766,19 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    * 抠图工具点击上传时，先切到说明视图。
    */
   const handleOpenCutoutGuide = useCallback(() => {
-    if (!requireLogin('/diy-editor')) {
+    const returnTo =
+      routeDraftId
+        ? `/diy-editor?draftId=${encodeURIComponent(routeDraftId)}`
+        : modelName
+          ? `/diy-editor?model=${encodeURIComponent(modelName)}${brandName ? `&brand=${encodeURIComponent(brandName)}` : ''}`
+          : '/diy-editor';
+
+    if (!requireLogin(returnTo)) {
       return;
     }
 
     setCutoutPanelMode('guide');
-  }, [requireLogin]);
+  }, [brandName, modelName, requireLogin, routeDraftId]);
 
   /**
    * 关闭抠图面板。

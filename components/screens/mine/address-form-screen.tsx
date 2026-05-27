@@ -420,7 +420,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                 placeholder="试试粘贴收件人姓名、手机号、收货地址，可快速识别您的收货信息"
                 placeholderTextColor="#C5C5C5"
                 style={{
-                  minHeight: scaleSize(82),
+                  minHeight: scaleSize(150),
                   color: '#555555',
                   fontSize: scaleSize(13),
                   lineHeight: scaleSize(20),
@@ -480,7 +480,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                       lineHeight: scaleSize(16),
                       fontWeight: '500',
                     }}>
-                    解析当前文本
+                    解析
                   </Text>
                 </Pressable>
               </View>

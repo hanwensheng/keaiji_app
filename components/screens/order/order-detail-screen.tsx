@@ -304,8 +304,9 @@ export function OrderDetailScreen() {
   return (
     <>
       <MinePageShell
-        title={displayStatus === 'closed' ? '交易关闭' : getDetailTitle(order)}
+        title={displayStatus === 'completed' ? '' : displayStatus === 'closed' ? '交易关闭' : getDetailTitle(order)}
         onBack={() => router.back()}
+        backgroundColor={displayStatus === 'completed' ? '#F2F2F2' : undefined}
         bodyPaddingHorizontal={14}
         rightSlotWidth={displayStatus === 'pending-payment' ? 138 : 36}
         right={
@@ -386,19 +387,21 @@ export function OrderDetailScreen() {
             />
           )
         }>
-        <ScrollView
+          <ScrollView
           bounces={false}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{
             gap: scaleSize(14),
             paddingBottom: scaleSize(16),
           }}>
-          <OrderStatusHero
-            order={order}
-            displayStatus={displayStatus ?? order.status}
-            paymentCountdown={paymentCountdown}
-            refundCountdown={refundCountdown}
-          />
+          {displayStatus !== 'completed' ? (
+            <OrderStatusHero
+              order={order}
+              displayStatus={displayStatus ?? order.status}
+              paymentCountdown={paymentCountdown}
+              refundCountdown={refundCountdown}
+            />
+          ) : null}
 
           {displayStatus === 'pending-payment' ? (
             <OrderSectionCard
@@ -452,6 +455,7 @@ export function OrderDetailScreen() {
                 displayStatus === 'pending-shipment' || displayStatus === 'pending-receive' || displayStatus === 'completed' ? (
                   <OrderActionButton
                     label="再买一单"
+                    size="large"
                     onPress={() =>
                       router.push({
                         pathname: '/order-confirm',
@@ -500,7 +504,15 @@ export function OrderDetailScreen() {
                   <OrderInfoRow label="实付款" value={`¥${formatPrice(order.payableAmount)}`} valueColor="#222222" />
                   {expanded ? <OrderInfoRow label="订单运费" value="¥0" /> : null}
                   {expanded ? <OrderInfoRow label="优惠金额" value={`-¥${formatPrice(order.couponDiscount)}`} /> : null}
-                  {expanded ? <OrderInfoRow label="商品总价" value={`¥${formatPrice(order.goodsAmount)}`} /> : null}
+                  <OrderInfoRow label="商品金额" value={`¥${formatPrice(order.goodsAmount)}`} />
+                  <View
+                    style={{
+                      marginTop: scaleSize(6),
+                      marginBottom: scaleSize(6),
+                      borderTopWidth: 1,
+                      borderTopColor: '#F0F0F0',
+                    }}
+                  />
                   <OrderInfoRow
                     label="订单编号"
                     rightSlot={
@@ -831,7 +843,15 @@ function TripleFooter({
   const { scaleSize } = useDesignScale();
 
   return (
-    <View style={{ flexDirection: 'row', gap: scaleSize(10) }}>
+    <View
+      style={{
+        flexDirection: 'row',
+        gap: scaleSize(12),
+        paddingHorizontal: scaleSize(10),
+        paddingVertical: scaleSize(10),
+        borderRadius: scaleSize(26),
+        backgroundColor: '#F2F2F2',
+      }}>
       {labels
         .filter((item): item is NonNullable<typeof item> => Boolean(item))
         .map((item) => (
@@ -846,12 +866,18 @@ function TripleFooter({
                 backgroundColor: '#FFFFFF',
                 alignItems: 'center',
                 justifyContent: 'center',
+                shadowColor: '#000000',
+                shadowOffset: { width: 0, height: scaleSize(2) },
+                shadowOpacity: 0.05,
+                shadowRadius: scaleSize(6),
+                elevation: 1,
               }}>
               <Text
                 style={{
                   color: item.variant === 'ghost-red' ? '#FF6E78' : '#4A4A4A',
-                  fontSize: scaleSize(14),
-                  lineHeight: scaleSize(18),
+                  fontSize: scaleSize(item.variant === 'ghost-red' ? 13 : 12),
+                  lineHeight: scaleSize(item.variant === 'ghost-red' ? 18 : 17),
+                  fontWeight: item.variant === 'ghost-red' ? '500' : '400',
                 }}>
                 {item.text}
               </Text>
