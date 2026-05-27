@@ -1,10 +1,11 @@
-import { forwardRef, memo } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { forwardRef, memo, useCallback } from 'react';
+import { Image, Pressable, View } from 'react-native';
 
 import type { DiyElement, DiyScene } from '@/features/diy-editor/types';
 import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy-editor/constants';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
+import { DiyCanvasElement } from './diy-canvas-element';
 import { DiyEditorSelectionOverlay } from './diy-editor-selection-overlay';
 
 const PHONE_CASE_IMAGE = require('@/assets/images/default-phone.png');
@@ -116,151 +117,50 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const magSafeRingHeight = magSafeRingWidth * (394 / 288);
   const magSafeRingLeft = (canvasWidth - magSafeRingWidth) / 2;
   const magSafeRingTop = canvasHeight * 0.47;
+
   /**
-   * 渲染单个画布元素。
+   * 使用 useCallback 稳定化 scaleCanvasValue 函数引用。
    */
-  const renderElement = (element: DiyElement, layerOpacity = 1) => {
-    const isSelected = selectedElement?.id === element.id;
-    const isInteractive = !interactiveSceneKey || element.scene === interactiveSceneKey;
-    const baseStyle = {
-      position: 'absolute' as const,
-      left: element.transform.x * renderScale,
-      top: element.transform.y * renderScale,
-      width: element.transform.width * renderScale,
-      height: element.transform.height * renderScale,
-      opacity: element.visible ? element.opacity : 0,
-      transform: [
-        { scaleX: element.transform.flipX ? -1 : 1 },
-        { scaleY: element.transform.flipY ? -1 : 1 },
-        { rotate: `${element.transform.rotation}deg` },
-      ],
-      alignItems: 'center' as const,
-      justifyContent: 'center' as const,
-    };
+  const stableScaleCanvasValue = useCallback(
+    (value: number) => scaleSize(value) * displayScale,
+    [scaleSize, displayScale]
+  );
 
-    if (element.type === 'image' || element.type === 'cutout') {
-      const assetUri = assetUriMap[element.assetId];
-      const imageSource = assetUri ? { uri: assetUri } : undefined;
+  /**
+   * 渲染单个画布元素，使用优化的 memo 组件。
+   */
+  const renderElement = useCallback(
+    (element: DiyElement, layerOpacity = 1) => {
+      const isSelected = selectedElement?.id === element.id;
+      const isInteractive = !interactiveSceneKey || element.scene === interactiveSceneKey;
+      const assetUri =
+        element.type === 'image' || element.type === 'cutout'
+          ? assetUriMap[element.assetId]
+          : undefined;
 
       return (
-        <Pressable
+        <DiyCanvasElement
           key={element.id}
-          disabled={!element.visible || isSelected || !isInteractive}
-          onPress={isSelected ? undefined : () => onPressElement(element)}
-          style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
-          {imageSource ? (
-            <Image
-              source={imageSource}
-              style={{
-                width: '100%',
-                height: '100%',
-                borderRadius: scaleCanvasValue(10),
-              }}
-              resizeMode={element.contentMode}
-            />
-          ) : null}
-        </Pressable>
-      );
-    }
-
-    if (element.type === 'text') {
-      if (isSelected) {
-        return (
-          <View key={element.id} style={baseStyle}>
-            <Text
-              style={{
-                width: '100%',
-                fontSize: element.fontSize * renderScale,
-                lineHeight: element.fontSize * renderScale * 1.25,
-                color: element.color,
-                textAlign: element.align,
-                fontFamily: element.fontFamily,
-                fontWeight: element.fontWeight,
-              }}>
-              {element.text}
-            </Text>
-          </View>
-        );
-      }
-
-      return (
-        <Pressable
-          key={element.id}
-          disabled={!element.visible || !isInteractive}
+          element={element}
+          isSelected={isSelected}
+          isInteractive={isInteractive}
+          renderScale={renderScale}
+          layerOpacity={layerOpacity}
+          assetUri={assetUri}
+          scaleCanvasValue={stableScaleCanvasValue}
           onPress={() => onPressElement(element)}
-          style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
-          <Text
-            style={{
-              width: '100%',
-              fontSize: element.fontSize * renderScale,
-              lineHeight: element.fontSize * renderScale * 1.25,
-              color: element.color,
-              textAlign: element.align,
-              fontFamily: element.fontFamily,
-              fontWeight: element.fontWeight,
-            }}>
-            {element.text}
-          </Text>
-        </Pressable>
+        />
       );
-    }
-
-    if (element.type === 'sticker') {
-      if (!element.imageUri) {
-        return null;
-      }
-
-      if (isSelected) {
-        return (
-          <View key={element.id} style={baseStyle}>
-            <Image
-              source={{ uri: element.imageUri }}
-              resizeMode="contain"
-              style={{
-                width: '100%',
-                height: '100%',
-              }}
-            />
-          </View>
-        );
-      }
-
-      return (
-        <Pressable
-          key={element.id}
-          disabled={!element.visible || !isInteractive}
-          onPress={() => onPressElement(element)}
-          style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
-          <Image
-            source={{ uri: element.imageUri }}
-            resizeMode="contain"
-            style={{
-              width: '100%',
-              height: '100%',
-            }}
-          />
-        </Pressable>
-      );
-    }
-
-    if (isSelected) {
-      return (
-        <View key={element.id} style={baseStyle}>
-          <View />
-        </View>
-      );
-    }
-
-    return (
-      <Pressable
-        key={element.id}
-        disabled={!element.visible}
-        onPress={() => onPressElement(element)}
-        style={baseStyle}>
-        <View />
-      </Pressable>
-    );
-  };
+    },
+    [
+      selectedElement?.id,
+      interactiveSceneKey,
+      assetUriMap,
+      renderScale,
+      stableScaleCanvasValue,
+      onPressElement,
+    ]
+  );
 
   const backgroundElements = backgroundScene.elements
     .filter((item) => item.visible)

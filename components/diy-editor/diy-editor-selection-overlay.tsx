@@ -80,6 +80,10 @@ export function DiyEditorSelectionOverlay({
     rotationDelta: 0,
   });
 
+  // 节流控制：每 16ms (约 60fps) 最多更新一次
+  const lastUpdateTimeRef = useRef(0);
+  const pendingUpdateRef = useRef<Partial<DiyElement['transform']> | null>(null);
+
   useEffect(() => {
     currentTransformRef.current = element.transform;
   }, [element.transform]);
@@ -94,6 +98,34 @@ export function DiyEditorSelectionOverlay({
       onDoubleTap,
     };
   }, [disabled, gestureScale, onBeginGesture, onFinishGesture, onUpdateTransform, onDoubleTap]);
+
+  /**
+   * 节流更新函数：限制更新频率到 60fps。
+   */
+  const throttledUpdateTransform = (patch: Partial<DiyElement['transform']>) => {
+    const now = Date.now();
+    const timeSinceLastUpdate = now - lastUpdateTimeRef.current;
+
+    if (timeSinceLastUpdate >= 16) {
+      // 距离上次更新超过 16ms，立即更新
+      lastUpdateTimeRef.current = now;
+      callbacksRef.current.onUpdateTransform(patch);
+      pendingUpdateRef.current = null;
+    } else {
+      // 保存待更新的值，等待下次时机
+      pendingUpdateRef.current = patch;
+    }
+  };
+
+  /**
+   * 强制应用待更新的值（手势结束时调用）。
+   */
+  const flushPendingUpdate = () => {
+    if (pendingUpdateRef.current) {
+      callbacksRef.current.onUpdateTransform(pendingUpdateRef.current);
+      pendingUpdateRef.current = null;
+    }
+  };
 
   /**
    * 以当前元素变换作为多指手势快照起点。
@@ -228,16 +260,18 @@ export function DiyEditorSelectionOverlay({
         .runOnJS(true)
         .onStart(() => {
           dragSnapshotRef.current = currentTransformRef.current;
+          lastUpdateTimeRef.current = 0; // 重置节流计时器
           callbacksRef.current.onBeginGesture();
         })
         .onUpdate((event) => {
           const scaleValue = Math.max(callbacksRef.current.gestureScale, 0.0001);
-          callbacksRef.current.onUpdateTransform({
+          throttledUpdateTransform({
             x: dragSnapshotRef.current.x + event.translationX / scaleValue,
             y: dragSnapshotRef.current.y + event.translationY / scaleValue,
           });
         })
         .onFinalize(() => {
+          flushPendingUpdate(); // 确保最后一次更新被应用
           callbacksRef.current.onFinishGesture();
         }),
     [disabled]

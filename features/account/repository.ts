@@ -204,15 +204,16 @@ function mapRemoteAddress(input: RemoteAddressPayload): AccountAddress {
   const province = readString(input, ['province']);
   const city = readString(input, ['city']);
   const district = readString(input, ['district']);
-  const region = readString(input, ['region']) || [province, city, district].filter(Boolean).join(' ');
+  const street = readString(input, ['street']);
+  const region = readString(input, ['region']) || [province, city, district, street].filter(Boolean).join(' ');
 
   return mergeAccountAddress({
     id: readId(input, ['pkId', 'id', 'addressId']),
     region,
-    addressLine: readString(input, ['detailAddress', 'addressLine', 'address']),
-    recipientName: readString(input, ['recipient', 'recipientName', 'receiver', 'consignee', 'userName']),
-    phone: normalizePhoneNumber(readString(input, ['recipientPhone', 'phone', 'receiverPhone', 'mobile'])),
-    clipboardText: readString(input, ['clipboardText']),
+    addressLine: readString(input, ['detail', 'detailAddress', 'addressLine', 'address']),
+    recipientName: readString(input, ['name', 'recipient', 'recipientName', 'receiver', 'consignee', 'userName']),
+    phone: normalizePhoneNumber(readString(input, ['phone', 'recipientPhone', 'receiverPhone', 'mobile'])),
+    clipboardText: readString(input, ['clipboardText', 'raw_address']),
     isDefault: readBoolean(input, ['isDefault', 'defaultAddress']),
   });
 }
