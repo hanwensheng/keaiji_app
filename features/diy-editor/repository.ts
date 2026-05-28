@@ -4,7 +4,6 @@ import type { ImagePickerAsset } from 'expo-image-picker';
 
 import { getAccessToken, unwrapApiResult } from '@/api';
 import { userCutoutApi } from '@/api/modules';
-import { getCurrentAccountStorageScope } from '@/features/account/repository';
 import { normalizeDeviceModelForMatch } from '@/utils/normalize-device-model';
 import { extractRemoteArray, readRemoteNumber, readRemoteString } from '@/utils/remote-data';
 
@@ -116,13 +115,115 @@ function ensureDraftDirectories(draftId: string) {
   };
 }
 
+function sanitizeAccountStorageToken(value: string) {
+  return value.trim().replace(/[^0-9A-Za-z_-]/g, '_').slice(0, 80);
+}
+
+async function readLegacyScopedDiyStorageKeys() {
+  const keys = new Set<string>([
+    `${DIY_DRAFT_INDEX_STORAGE_KEY}:guest`,
+    `${DIY_ACTIVE_DRAFT_STORAGE_KEY}:guest`,
+  ]);
+
+  if (!getAccessToken()) {
+    return Array.from(keys);
+  }
+
+  const accountProfileRaw = await AsyncStorage.getItem('account.profile.v1');
+
+  if (!accountProfileRaw) {
+    return Array.from(keys);
+  }
+
+  try {
+    const accountProfile = JSON.parse(accountProfileRaw) as {
+      userId?: string;
+      phone?: string;
+    };
+    const stableAccountId = accountProfile.userId || accountProfile.phone;
+
+    if (typeof stableAccountId === 'string' && stableAccountId.trim()) {
+      const scope = `user-${sanitizeAccountStorageToken(stableAccountId)}`;
+      keys.add(`${DIY_DRAFT_INDEX_STORAGE_KEY}:${scope}`);
+      keys.add(`${DIY_ACTIVE_DRAFT_STORAGE_KEY}:${scope}`);
+    }
+  } catch {
+    // ignore invalid legacy profile payload
+  }
+
+  return Array.from(keys);
+}
+
+async function migrateLegacyScopedDiyStorageIfNeeded() {
+  const [currentIndexRaw, currentActiveDraftId] = await AsyncStorage.multiGet([
+    DIY_DRAFT_INDEX_STORAGE_KEY,
+    DIY_ACTIVE_DRAFT_STORAGE_KEY,
+  ]);
+
+  if (currentIndexRaw?.[1] || currentActiveDraftId?.[1]) {
+    return;
+  }
+
+  const legacyKeys = await readLegacyScopedDiyStorageKeys();
+  const legacyEntries = await AsyncStorage.multiGet(legacyKeys);
+  const mergedIndexItems = new Map<string, DiyDraftIndexItem>();
+  let migratedActiveDraftId: string | null = null;
+
+  legacyEntries.forEach(([key, value]) => {
+    if (!value) {
+      return;
+    }
+
+    if (key.startsWith(DIY_DRAFT_INDEX_STORAGE_KEY)) {
+      try {
+        const parsedItems = JSON.parse(value) as DiyDraftIndexItem[];
+
+        if (!Array.isArray(parsedItems)) {
+          return;
+        }
+
+        parsedItems.forEach((item) => {
+          if (!item?.draftId || mergedIndexItems.has(item.draftId)) {
+            return;
+          }
+
+          mergedIndexItems.set(item.draftId, item);
+        });
+      } catch {
+        // ignore invalid legacy payload
+      }
+
+      return;
+    }
+
+    if (!migratedActiveDraftId) {
+      const normalizedDraftId = value.trim();
+
+      if (normalizedDraftId) {
+        migratedActiveDraftId = normalizedDraftId;
+      }
+    }
+  });
+
+  if (mergedIndexItems.size > 0) {
+    await AsyncStorage.setItem(
+      DIY_DRAFT_INDEX_STORAGE_KEY,
+      JSON.stringify(Array.from(mergedIndexItems.values()))
+    );
+  }
+
+  if (migratedActiveDraftId) {
+    await AsyncStorage.setItem(DIY_ACTIVE_DRAFT_STORAGE_KEY, migratedActiveDraftId);
+  }
+}
+
 /**
  * 从持久化存储中读取原始草稿索引。
  * 这里只做反序列化，不做任何有效性修复。
  */
 async function readStoredDiyDraftIndex() {
-  const storageKey = await getScopedDiyStorageKey(DIY_DRAFT_INDEX_STORAGE_KEY);
-  const raw = await AsyncStorage.getItem(storageKey);
+  await migrateLegacyScopedDiyStorageIfNeeded();
+  const raw = await AsyncStorage.getItem(DIY_DRAFT_INDEX_STORAGE_KEY);
 
   if (!raw) {
     return [] as DiyDraftIndexItem[];
@@ -267,11 +368,6 @@ async function refreshDraftModelAssets(
   }
 
   return saveDiyDraft(draft);
-}
-
-async function getScopedDiyStorageKey(baseKey: string) {
-  const scope = await getCurrentAccountStorageScope();
-  return `${baseKey}:${scope}`;
 }
 
 /**
@@ -470,16 +566,14 @@ export async function duplicateDiyDraft(draftId: string) {
  * 写回草稿索引。
  */
 async function writeDiyDraftIndex(items: DiyDraftIndexItem[]) {
-  const storageKey = await getScopedDiyStorageKey(DIY_DRAFT_INDEX_STORAGE_KEY);
-  await AsyncStorage.setItem(storageKey, JSON.stringify(items));
+  await AsyncStorage.setItem(DIY_DRAFT_INDEX_STORAGE_KEY, JSON.stringify(items));
 }
 
 /**
  * 读取当前激活中的 DIY 草稿 ID。
  */
 export async function getActiveDiyDraftId() {
-  const storageKey = await getScopedDiyStorageKey(DIY_ACTIVE_DRAFT_STORAGE_KEY);
-  const draftId = await AsyncStorage.getItem(storageKey);
+  const draftId = await AsyncStorage.getItem(DIY_ACTIVE_DRAFT_STORAGE_KEY);
   return draftId?.trim() ? draftId.trim() : null;
 }
 
@@ -487,8 +581,7 @@ export async function getActiveDiyDraftId() {
  * 设置当前激活中的 DIY 草稿 ID。
  */
 export async function setActiveDiyDraftId(draftId: string) {
-  const storageKey = await getScopedDiyStorageKey(DIY_ACTIVE_DRAFT_STORAGE_KEY);
-  await AsyncStorage.setItem(storageKey, draftId);
+  await AsyncStorage.setItem(DIY_ACTIVE_DRAFT_STORAGE_KEY, draftId);
   return draftId;
 }
 
@@ -496,8 +589,7 @@ export async function setActiveDiyDraftId(draftId: string) {
  * 清空当前激活中的 DIY 草稿 ID。
  */
 export async function clearActiveDiyDraftId() {
-  const storageKey = await getScopedDiyStorageKey(DIY_ACTIVE_DRAFT_STORAGE_KEY);
-  await AsyncStorage.removeItem(storageKey);
+  await AsyncStorage.removeItem(DIY_ACTIVE_DRAFT_STORAGE_KEY);
 }
 
 /**
@@ -615,7 +707,7 @@ export async function createDiyDraft(params: {
   craftMode?: DiyCraftMode;
 }) {
   if (params.draftId && !(await isDraftIdInCurrentScope(params.draftId))) {
-    throw new Error('draftId does not belong to current account scope');
+    throw new Error('draftId does not exist in local drafts');
   }
 
   const draft = createEmptyDraft({

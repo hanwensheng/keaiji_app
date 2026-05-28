@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
+import { Pressable, Text, View, type KeyboardTypeOptions } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 
 import { ApiError } from '@/api';
@@ -16,9 +16,9 @@ import {
 import { ChinaRegionField } from '@/components/ui/china-region-field';
 import { AlignedTextInput } from '@/components/ui/aligned-text-input';
 import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
+import { showGlobalToast } from '@/components/ui/toast-service';
 import { normalizePhoneNumber, type AccountAddressInput, useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
-import { useTransientToast } from '@/hooks/use-transient-toast';
 
 type AddressFormMode = 'create' | 'edit';
 
@@ -127,7 +127,6 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
   const router = useRouter();
   const params = useLocalSearchParams<{ addressId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
-  const { showToast } = useTransientToast();
   const { profile, loading, addAddress, updateAddress, deleteAddress, parseAddressText } = useAccountProfile();
   const [form, setForm] = useState<AccountAddressInput>(EMPTY_ADDRESS_FORM);
   const [clipboardExpanded, setClipboardExpanded] = useState(true);
@@ -188,6 +187,8 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
     }));
   };
 
+  const clipboardTextPreview = (form.clipboardText ?? '').trim();
+
   const applyClipboardText = async (rawClipboardText?: string) => {
     if (parsingClipboard) {
       return;
@@ -197,7 +198,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
     const localParsed = parseClipboardAddress(rawText);
 
     if (!localParsed) {
-      showToast('识别失败，请检查粘贴内容');
+      showGlobalToast('识别失败，请检查粘贴内容');
       return;
     }
 
@@ -211,7 +212,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
     }));
 
     if (!profile?.isLoggedIn) {
-      showToast('识别成功，已填入地址信息。');
+      showGlobalToast('识别成功，已填入地址信息。');
       return;
     }
 
@@ -220,7 +221,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
       const remoteParsed = await parseAddressText(rawText);
 
       if (!remoteParsed) {
-        showToast('识别成功，已填入地址信息。');
+        showGlobalToast('识别成功，已填入地址信息。');
         return;
       }
 
@@ -232,19 +233,19 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
         addressLine: remoteParsed.addressLine || localParsed.addressLine,
       }));
 
-      showToast('识别成功，已填入地址信息。');
+      showGlobalToast('识别成功，已填入地址信息。');
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.isNetworkError || error.isTimeout) {
-          showToast('识别成功，已填入地址信息。');
+          showGlobalToast('识别成功，已填入地址信息。');
           return;
         }
 
-        showToast('识别成功，已填入地址信息。');
+        showGlobalToast('识别成功，已填入地址信息。');
         return;
       }
 
-      showToast('识别成功，已填入地址信息。');
+      showGlobalToast('识别成功，已填入地址信息。');
     } finally {
       setParsingClipboard(false);
     }
@@ -254,7 +255,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
     const clipboardValue = await Clipboard.getStringAsync();
 
     if (!clipboardValue.trim()) {
-      showToast('识别失败，请检查粘贴内容');
+      showGlobalToast('识别失败，请检查粘贴内容');
       return;
     }
 
@@ -266,23 +267,8 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
   };
 
   const handleSubmit = async () => {
-    if (!form.recipientName.trim()) {
-      showToast('请填写收货人姓名');
-      return;
-    }
-
-    if (normalizedPhone.length !== 11) {
-      showToast('请填写正确的手机号');
-      return;
-    }
-
     if (!form.region.trim()) {
-      showToast('请选择所在地区');
-      return;
-    }
-
-    if (!form.addressLine.trim()) {
-      showToast('请填写详细地址');
+      showGlobalToast('请选择所在地区');
       return;
     }
 
@@ -347,10 +333,10 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
         }>
         <MineCard
           style={{
-            borderRadius: scaleSize(8),
+            borderRadius: scaleSize(20),
             paddingHorizontal: scaleSize(16),
-            paddingTop: scaleSize(8),
-            paddingBottom: scaleSize(8),
+            paddingTop: scaleSize(10),
+            paddingBottom: scaleSize(4),
           }}>
           <AddressFieldRow label="收货人">
             <AddressInlineInput
@@ -411,55 +397,131 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
             <View
               style={{
                 marginTop: scaleSize(12),
-                borderRadius: scaleSize(8),
-                backgroundColor: '#F2F2F2',
+                borderRadius: scaleSize(14),
+                backgroundColor: '#F7F7F7',
                 paddingHorizontal: scaleSize(16),
                 paddingVertical: scaleSize(14),
               }}>
-              {(form.clipboardText ?? '').trim() ? (
-                <TextInput
-                  multiline
-                  onChangeText={(value) => updateField('clipboardText', value)}
-                  placeholder="试试粘贴收件人姓名、手机号、收货地址，可快速识别您的收货信息"
-                  placeholderTextColor="#C5C5C5"
-                  style={{
-                    minHeight: scaleSize(150),
-                    color: '#555555',
-                    fontSize: scaleSize(13),
-                    lineHeight: scaleSize(20),
-                    textAlignVertical: 'top',
-                  }}
-                  value={form.clipboardText}
-                />
-              ) : null}
-              <View
-                style={{
-                  marginTop: scaleSize(10),
-                }}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    void handlePasteAndParse();
-                  }}
-                  disabled={parsingClipboard}
-                  style={{
-                    height: scaleSize(36),
-                    borderRadius: scaleSize(12),
-                    backgroundColor: parsingClipboard ? '#BDBDBD' : '#222222',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}>
+              {!clipboardTextPreview ? (
+                <>
                   <Text
                     style={{
-                      color: '#FFFFFF',
+                      color: '#B4B4B4',
                       fontSize: scaleSize(13),
-                      lineHeight: scaleSize(16),
-                      fontWeight: '600',
+                      lineHeight: scaleSize(20),
                     }}>
-                    {parsingClipboard ? '识别中...' : '粘贴并识别'}
+                    试试粘贴收件人姓名、手机号、收货地址，可快速识别您的收货信息
                   </Text>
-                </Pressable>
-              </View>
+                  <View
+                    style={{
+                      marginTop: scaleSize(16),
+                      alignItems: 'flex-end',
+                    }}>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        void handlePasteAndParse();
+                      }}
+                      disabled={parsingClipboard}
+                      style={{
+                        minWidth: scaleSize(104),
+                        height: scaleSize(32),
+                        borderRadius: scaleSize(16),
+                        borderWidth: 1,
+                        borderColor: '#1F1F1F',
+                        backgroundColor: '#FFFFFF',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingHorizontal: scaleSize(14),
+                      }}>
+                      <Text
+                        style={{
+                          color: '#1F1F1F',
+                          fontSize: scaleSize(13),
+                          lineHeight: scaleSize(16),
+                          fontWeight: '500',
+                        }}>
+                        {parsingClipboard ? '识别中...' : '粘贴并识别'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </>
+              ) : null}
+
+              {clipboardTextPreview ? (
+                <>
+                  <Text
+                    style={{
+                      color: '#555555',
+                      fontSize: scaleSize(13),
+                      lineHeight: scaleSize(21),
+                    }}>
+                    {clipboardTextPreview}
+                  </Text>
+
+                  <View
+                    style={{
+                      marginTop: scaleSize(16),
+                      flexDirection: 'row',
+                      justifyContent: 'flex-end',
+                      gap: scaleSize(10),
+                    }}>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => updateField('clipboardText', '')}
+                      style={{
+                        minWidth: scaleSize(56),
+                        height: scaleSize(30),
+                        borderRadius: scaleSize(15),
+                        borderWidth: 1,
+                        borderColor: '#1F1F1F',
+                        backgroundColor: '#FFFFFF',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingHorizontal: scaleSize(14),
+                      }}>
+                      <Text
+                        style={{
+                          color: '#1F1F1F',
+                          fontSize: scaleSize(13),
+                          lineHeight: scaleSize(16),
+                          fontWeight: '500',
+                        }}>
+                        重置
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        void applyClipboardText();
+                      }}
+                      disabled={parsingClipboard}
+                      style={{
+                        minWidth: scaleSize(56),
+                        height: scaleSize(30),
+                        borderRadius: scaleSize(15),
+                        borderWidth: 1,
+                        borderColor: '#1F1F1F',
+                        backgroundColor: '#FFFFFF',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingHorizontal: scaleSize(14),
+                        opacity: parsingClipboard ? 0.6 : 1,
+                      }}>
+                      <Text
+                        style={{
+                          color: '#1F1F1F',
+                          fontSize: scaleSize(13),
+                          lineHeight: scaleSize(16),
+                          fontWeight: '500',
+                        }}>
+                        {parsingClipboard ? '识别中' : '识别'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </>
+              ) : null}
             </View>
           ) : null}
 
@@ -494,7 +556,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
         <MineCard
           style={{
             marginTop: scaleSize(14),
-            borderRadius: scaleSize(8),
+            borderRadius: scaleSize(20),
             paddingHorizontal: scaleSize(16),
             paddingTop: scaleSize(15),
             paddingBottom: scaleSize(15),

@@ -226,7 +226,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     return Object.fromEntries((draft?.assets ?? []).map((item) => [item.id, item.uri]));
   }, [draft?.assets]);
   const selectedTextElement = selectedElement?.type === 'text' ? selectedElement : undefined;
-  const showMagSafeRing = draft?.product.materialVariantKey === 'mag-safe';
   const currentDraftId = draft?.draftId ?? routeDraftId;
   const hasEditableContent = useMemo(
     () =>
@@ -994,9 +993,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                     showCaseOverlay
                     caseBaseImageUri={draft.product.caseBaseImageUri}
                     caseBackImageUri={draft.product.caseBackImageUri}
-                    caseMaterialImageUri={draft.product.caseMaterialImageUri}
                     caseMaskImageUri={draft.product.caseMaskImageUri}
-                    showMagSafeRing={showMagSafeRing}
                     transparentBackground={false}
                   />
                 </View>
@@ -1055,9 +1052,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                 showCaseOverlay={exportLayerMode === 'composite'}
                 caseBaseImageUri={draft.product.caseBaseImageUri}
                 caseBackImageUri={draft.product.caseBackImageUri}
-                caseMaterialImageUri={draft.product.caseMaterialImageUri}
                 caseMaskImageUri={draft.product.caseMaskImageUri}
-                showMagSafeRing={showMagSafeRing}
                 transparentBackground={exportLayerMode !== 'composite'}
               />
             </View>
