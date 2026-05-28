@@ -392,7 +392,7 @@ export function DiyCutoutPanel({
               lineHeight: scaleSize(16),
               textAlign: 'center',
             }}>
-            上传照片后自动抠图
+            上传一张照片，我们将自动为您抠图
           </Text>
         </View>
       )}
@@ -699,7 +699,7 @@ export function DiyStickerPanel({
     [presets]
   );
   const allStyleGroups = useMemo(
-    () => (styleGroups.length > 1 ? [{ key: 'all', label: '全部' }, ...styleGroups] : styleGroups),
+    () => styleGroups,
     [styleGroups]
   );
   const [activeStyleKey, setActiveStyleKey] = useState(allStyleGroups[0]?.key ?? 'default');
@@ -720,10 +720,6 @@ export function DiyStickerPanel({
   }, [activeStyleKey, allStyleGroups, visible]);
 
   const filteredPresets = presets.filter((preset) => {
-    if (activeStyleKey === 'all') {
-      return true;
-    }
-
     const presetStyleKey = preset.styleKey ?? 'default';
     return presetStyleKey === activeStyleKey;
   });

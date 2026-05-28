@@ -103,7 +103,7 @@ export function MinePageShell({
         <View
           style={{
             paddingTop: insets.top,
-            backgroundColor: '#FFFFFF',
+            backgroundColor,
           }}>
           <View
             style={{

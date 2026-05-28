@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ImageSourcePropType } from 'react-native';
+import type { ImageLoadEventData, ImageSourcePropType, NativeSyntheticEvent } from 'react-native';
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -359,7 +359,7 @@ export function SelectionOptionPage({
   onSelectSecondary,
   confirmLabel = '确认选择',
 }: SelectionOptionPageProps) {
-  const { height, scaleSize } = useDesignScale();
+  const { width, height, scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
   const detectedBottomInset = useBottomSafeSpacing();
   const selectedOption = getSelectedOption(options, selectedKey);
@@ -373,14 +373,16 @@ export function SelectionOptionPage({
     scaleSize(452),
     Math.max(scaleSize(300), height - topHeaderHeight - bottomBarHeight - previewSectionTopPadding)
   );
-  const previewImageWidth = '100%';
-  const previewImageHeight = Math.min(scaleSize(408), previewStageHeight - scaleSize(28));
-  const arrowCenterTop = scaleSize(24) + previewImageHeight / 2;
-  const arrowSize = scaleSize(32);
+  const previewImageMaxHeight = Math.max(scaleSize(220), previewStageHeight - scaleSize(28));
+  const arrowSize = scaleSize(28);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [previewIndex, setPreviewIndex] = useState(initialPreviewIndex);
   const [previewImageLoading, setPreviewImageLoading] = useState(true);
+  const [previewImageAspectRatio, setPreviewImageAspectRatio] = useState(1);
   const currentPreviewImage = previewImages[previewIndex] ?? selectedOption.image;
+  const previewImageWidth = width;
+  const previewImageHeight = Math.min(previewImageWidth / Math.max(previewImageAspectRatio, 0.01), previewImageMaxHeight);
+  const arrowCenterTop = scaleSize(24) + previewImageHeight / 2;
 
   /**
    * 当选项变化时重置文案展开状态，避免切换后保持旧状态。
@@ -393,6 +395,17 @@ export function SelectionOptionPage({
   useEffect(() => {
     setPreviewImageLoading(true);
   }, [currentPreviewImage]);
+
+  const handlePreviewImageLoad = (event: NativeSyntheticEvent<ImageLoadEventData>) => {
+    const nextWidth = event.nativeEvent.source?.width ?? 0;
+    const nextHeight = event.nativeEvent.source?.height ?? 0;
+
+    if (nextWidth > 0 && nextHeight > 0) {
+      setPreviewImageAspectRatio(nextWidth / nextHeight);
+    }
+
+    setPreviewImageLoading(false);
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: '#F2F2F2' }}>
@@ -467,7 +480,6 @@ export function SelectionOptionPage({
       <View
         style={{
           flex: 1,
-          paddingHorizontal: scaleSize(20),
           paddingTop: previewSectionTopPadding,
           paddingBottom: scaleSize(12),
         }}>
@@ -486,7 +498,7 @@ export function SelectionOptionPage({
               })
             }
             style={{
-              width: '100%',
+              width,
               height: previewStageHeight,
               alignItems: 'center',
               justifyContent: 'flex-start',
@@ -510,6 +522,7 @@ export function SelectionOptionPage({
               source={currentPreviewImage}
               resizeMode="contain"
               fadeDuration={120}
+              onLoad={handlePreviewImageLoad}
               onLoadEnd={() => setPreviewImageLoading(false)}
               style={{
                 width: previewImageWidth,
@@ -522,7 +535,7 @@ export function SelectionOptionPage({
           <View
             style={{
               position: 'absolute',
-              left: scaleSize(12),
+              left: scaleSize(18),
               top: arrowCenterTop,
               marginTop: -arrowSize / 2,
             }}>
@@ -542,7 +555,7 @@ export function SelectionOptionPage({
           <View
             style={{
               position: 'absolute',
-              right: scaleSize(12),
+              right: scaleSize(18),
               top: arrowCenterTop,
               marginTop: -arrowSize / 2,
             }}>

@@ -138,8 +138,7 @@ export function OrderStatusTabs({
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'flex-start',
-        gap: scaleSize(26),
+        justifyContent: 'space-between',
       }}>
       {ORDER_TAB_ITEMS.map((item) => {
         const isActive = item.key === activeTab;
@@ -150,44 +149,46 @@ export function OrderStatusTabs({
             key={item.key}
             onPress={() => onChange(item.key)}
             style={{
+              position: 'relative',
+              flex: 1,
               paddingVertical: scaleSize(12),
               alignItems: 'center',
             }}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-              <Text
-                style={{
-                  color: isActive ? '#222222' : '#8E8E8E',
-                  fontSize: scaleSize(15),
-                  lineHeight: scaleSize(20),
-                  fontWeight: isActive ? '600' : '400',
-                }}>
-                {item.label}
-              </Text>
+            <Text
+              style={{
+                color: isActive ? '#222222' : '#8E8E8E',
+                fontSize: scaleSize(15),
+                lineHeight: scaleSize(20),
+                fontWeight: isActive ? '600' : '400',
+              }}>
+              {item.label}
+            </Text>
 
-              {badgeCount > 0 ? (
-                <View
+            {badgeCount > 0 ? (
+              <View
+                style={{
+                  position: 'absolute',
+                  top: scaleSize(8),
+                  right: scaleSize(-8),
+                  minWidth: scaleSize(14),
+                  height: scaleSize(14),
+                  borderRadius: 999,
+                  backgroundColor: '#FF4343',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingHorizontal: scaleSize(3),
+                }}>
+                <Text
                   style={{
-                    minWidth: scaleSize(14),
-                    height: scaleSize(14),
-                    marginLeft: scaleSize(2),
-                    borderRadius: 999,
-                    backgroundColor: '#FF4343',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    paddingHorizontal: scaleSize(3),
+                    color: '#FFFFFF',
+                    fontSize: scaleSize(9),
+                    lineHeight: scaleSize(10),
+                    fontWeight: '600',
                   }}>
-                  <Text
-                    style={{
-                      color: '#FFFFFF',
-                      fontSize: scaleSize(9),
-                      lineHeight: scaleSize(10),
-                      fontWeight: '600',
-                    }}>
-                    {badgeCount}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
+                  {badgeCount}
+                </Text>
+              </View>
+            ) : null}
 
             <View
               style={{

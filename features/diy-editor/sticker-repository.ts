@@ -14,13 +14,13 @@ type RemoteStickerPayload = Partial<BizStickerBeanVO> & Record<string, unknown>;
 type RemoteStickerTypePayload = Partial<BizStickerTypeBeanVO> & Record<string, unknown>;
 
 function normalizeStyleKey(value: string) {
-  return (
-    value
-      .trim()
-      .toLowerCase()
-      .replace(/\s+/g, '-')
-      .replace(/[^a-z0-9\-_]/g, '') || 'default'
-  );
+  const normalized = value
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9\-_]/g, '');
+
+  return normalized || '';
 }
 
 export async function listRemoteStickerPresets() {
@@ -43,9 +43,9 @@ export async function listRemoteStickerPresets() {
         return null;
       }
 
-      return { id, label };
+      return { id, label, key: normalizeStyleKey(label) || `type-${id}` };
     })
-    .filter((item): item is { id: string; label: string } => Boolean(item));
+    .filter((item): item is { id: string; label: string; key: string } => Boolean(item));
 
   const mapped: DiyStickerPreset[] = [];
 
@@ -60,7 +60,7 @@ export async function listRemoteStickerPresets() {
       fallbackMessage: '加载贴纸失败。',
     });
     const styleLabel = typeEntry.label;
-    const styleKey = normalizeStyleKey(styleLabel);
+    const styleKey = typeEntry.key;
     const stickerItems = extractRemoteArray<RemoteStickerPayload>(stickerPayload)
       .reduce<DiyStickerPreset[]>((items, item, index) => {
         const imageUri = normalizeRemoteHttpUrl(

@@ -3,8 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
-import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
-import { StandardBottomSheet } from '@/components/ui/standard-bottom-sheet';
+import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 type SelectionShellTabItem = {
@@ -47,6 +46,13 @@ const SELECT_SHELL_MORE_ROW_HORIZONTAL_PADDING = 20;
 const SELECT_SHELL_MORE_MENU_TOP = 28;
 
 type PendingConfirmAction = 'change-model' | 'delete-design';
+
+type SelectionSheetAction = {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  variant?: 'outline' | 'solid';
+};
 
 /**
  * 顶部机型胶囊中使用的苹果 Logo。
@@ -504,6 +510,148 @@ function MoreMenu({
   );
 }
 
+function SelectionSheetActionButton({
+  action,
+  scaleSize,
+}: {
+  action: SelectionSheetAction;
+  scaleSize: (value: number) => number;
+}) {
+  const solid = action.variant === 'solid';
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={action.disabled}
+      onPress={action.onPress}
+      style={{
+        flex: 1,
+        height: scaleSize(50),
+        borderRadius: 999,
+        borderWidth: solid ? 0 : 1,
+        borderColor: solid ? 'transparent' : '#222222',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: solid ? '#222222' : '#FFFFFF',
+        opacity: action.disabled ? 0.35 : 1,
+      }}>
+      <Text
+        style={{
+          color: solid ? '#FFFFFF' : '#222222',
+          fontSize: scaleSize(14),
+          lineHeight: scaleSize(20),
+          fontWeight: '500',
+        }}>
+        {action.label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function SelectionActionSheet({
+  visible,
+  title,
+  description,
+  onClose,
+  leftAction,
+  rightAction,
+}: {
+  visible: boolean;
+  title: string;
+  description?: string;
+  onClose: () => void;
+  leftAction: SelectionSheetAction;
+  rightAction: SelectionSheetAction;
+}) {
+  const { scaleSize } = useDesignScale();
+  const sheetHeight = scaleSize(264);
+
+  return (
+    <BottomSheetModal
+      visible={visible}
+      onClose={onClose}
+      closeOnOverlayPress
+      sheetStyle={{ minHeight: sheetHeight }}>
+      <View
+        style={{
+          minHeight: sheetHeight - scaleSize(20),
+          paddingTop: scaleSize(18),
+          paddingHorizontal: scaleSize(20),
+          paddingBottom: scaleSize(14),
+        }}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onClose}
+          style={{
+            position: 'absolute',
+            top: scaleSize(14),
+            right: scaleSize(18),
+            width: scaleSize(28),
+            height: scaleSize(28),
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          <Text
+            style={{
+              color: '#A3A3A3',
+              fontSize: scaleSize(20),
+              lineHeight: scaleSize(20),
+              fontWeight: '300',
+            }}>
+            ×
+          </Text>
+        </Pressable>
+
+        <Text
+          style={{
+            marginTop: scaleSize(18),
+            color: '#222222',
+            fontSize: scaleSize(17),
+            lineHeight: scaleSize(24),
+            fontWeight: '600',
+            textAlign: 'center',
+          }}>
+          {title}
+        </Text>
+
+        <View
+          style={{
+            flex: 1,
+            width: '100%',
+            justifyContent: 'flex-end',
+          }}>
+          {description ? (
+            <Text
+              style={{
+                marginTop: scaleSize(30),
+                paddingHorizontal: scaleSize(8),
+                color: '#444444',
+                fontSize: scaleSize(14),
+                lineHeight: scaleSize(20),
+                fontWeight: '400',
+                textAlign: 'center',
+              }}>
+              {description}
+            </Text>
+          ) : (
+            <View style={{ height: scaleSize(50) }} />
+          )}
+
+          <View
+            style={{
+              marginTop: description ? scaleSize(56) : scaleSize(70),
+              flexDirection: 'row',
+              gap: scaleSize(15),
+            }}>
+            <SelectionSheetActionButton action={leftAction} scaleSize={scaleSize} />
+            <SelectionSheetActionButton action={rightAction} scaleSize={scaleSize} />
+          </View>
+        </View>
+      </View>
+    </BottomSheetModal>
+  );
+}
+
 /**
  * 选择类页面的统一外层骨架。
  * 负责渲染顶部机型信息、右上角切换入口和页面主体容器。
@@ -524,7 +672,6 @@ export function SelectionPageShell({
 }: SelectionPageShellProps) {
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
-  const addDesignSheetHeight = scaleSize(198);
   const hasDraftTabs = Boolean(tabs && tabs.length > 0);
   const showSingleMyDesignsTab = !hasDraftTabs && showMyDesignsShortcut;
   const shellTopBase = insets.top + scaleSize(SELECT_SHELL_TOP_GAP);
@@ -827,96 +974,53 @@ export function SelectionPageShell({
       </View>
 
       {confirmDialogConfig ? (
-        <ConfirmActionSheet
+        <SelectionActionSheet
           visible
           title={confirmDialogConfig.title}
           description={confirmDialogConfig.message}
-          cancelLabel="我再想想"
-          confirmLabel={confirmDialogConfig.confirmLabel}
-          onCancel={() => setPendingConfirmAction(null)}
-          onConfirm={() => {
-            const nextAction = pendingConfirmAction;
-            setPendingConfirmAction(null);
-
-            if (nextAction === 'change-model') {
-              void onChangeModel?.();
-              return;
-            }
-
-            if (nextAction === 'delete-design') {
-              void onDeleteDesign?.();
-            }
+          onClose={() => setPendingConfirmAction(null)}
+          leftAction={{
+            label: '我再想想',
+            onPress: () => setPendingConfirmAction(null),
+            variant: 'outline',
           }}
-          showCloseIcon
+          rightAction={{
+            label: confirmDialogConfig.confirmLabel,
+            onPress: () => {
+              const nextAction = pendingConfirmAction;
+              setPendingConfirmAction(null);
+
+              if (nextAction === 'change-model') {
+                void onChangeModel?.();
+                return;
+              }
+
+              if (nextAction === 'delete-design') {
+                void onDeleteDesign?.();
+              }
+            },
+            variant: 'solid',
+          }}
         />
       ) : null}
 
-      <StandardBottomSheet
+      <SelectionActionSheet
         visible={addDesignSheetVisible}
-        onClose={() => setAddDesignSheetVisible(false)}
         title="添加新设计"
-        showCloseIcon
-        contentAlign="center"
-        minHeight={addDesignSheetHeight}>
-        <View
-          style={{
-            width: '100%',
-            marginTop: scaleSize(14),
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            gap: scaleSize(15),
-          }}>
-          <Pressable
-            accessibilityRole="button"
-            disabled={!onAddOtherModel}
-            onPress={() => handleSelectAddDesignOption(onAddOtherModel)}
-            style={{
-              flex: 1,
-              height: scaleSize(50),
-              borderRadius: scaleSize(25),
-              borderWidth: 1,
-              borderColor: '#222222',
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: '#FFFFFF',
-              opacity: onAddOtherModel ? 1 : 0.35,
-            }}>
-            <Text
-              style={{
-                color: '#222222',
-                fontSize: scaleSize(14),
-                lineHeight: scaleSize(20),
-                fontWeight: '500',
-              }}>
-              选择其他手机型号
-            </Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            disabled={!onAddCurrentModel}
-            onPress={() => handleSelectAddDesignOption(onAddCurrentModel)}
-            style={{
-              flex: 1,
-              height: scaleSize(50),
-              borderRadius: scaleSize(25),
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: '#222222',
-              opacity: onAddCurrentModel ? 1 : 0.35,
-            }}>
-            <Text
-              style={{
-                color: '#FFFFFF',
-                fontSize: scaleSize(14),
-                lineHeight: scaleSize(20),
-                fontWeight: '500',
-              }}>
-              选择当前手机型号
-            </Text>
-          </Pressable>
-        </View>
-      </StandardBottomSheet>
+        onClose={() => setAddDesignSheetVisible(false)}
+        leftAction={{
+          label: '选择其他手机型号',
+          onPress: () => handleSelectAddDesignOption(onAddOtherModel),
+          disabled: !onAddOtherModel,
+          variant: 'outline',
+        }}
+        rightAction={{
+          label: '选择当前手机型号',
+          onPress: () => handleSelectAddDesignOption(onAddCurrentModel),
+          disabled: !onAddCurrentModel,
+          variant: 'solid',
+        }}
+      />
     </View>
   );
 }

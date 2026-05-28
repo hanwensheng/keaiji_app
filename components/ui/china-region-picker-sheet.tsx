@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { ScrollView } from 'react-native-actions-sheet';
 
 import { CHINA_REGION_DATA } from '@/features/account/china-region-data';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -145,7 +146,12 @@ function RegionColumn({
           backgroundColor: '#F8F8F8',
           paddingVertical: scaleSize(6),
         }}>
-        <ScrollView showsVerticalScrollIndicator={false}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: scaleSize(6) }}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          nestedScrollEnabled>
           {data.map((item) => {
             const selected = item.code === selectedCode;
 
