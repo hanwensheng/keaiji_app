@@ -1,5 +1,5 @@
 import { memo, type ReactNode, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import {
   DIY_TEXT_COLOR_PRESETS,
@@ -54,10 +54,9 @@ function ActionItem({ label, active = false, onPress, children }: ActionItemProp
       onPress={onPress}
       style={{
         width: scaleSize(74),
-        height: scaleSize(60),
+        height: '100%',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingTop: scaleSize(3),
         backgroundColor: active ? '#F7F7F7' : 'transparent',
         borderRadius: scaleSize(16),
       }}>
@@ -73,10 +72,10 @@ function ActionItem({ label, active = false, onPress, children }: ActionItemProp
       <Text
         numberOfLines={1}
         style={{
-          marginTop: scaleSize(4),
+          marginTop: scaleSize(5),
           color,
           fontSize: scaleSize(12),
-          lineHeight: scaleSize(12),
+          lineHeight: scaleSize(16),
           fontWeight: active ? '500' : '400',
           textAlign: 'center',
           width: '100%',
@@ -105,8 +104,10 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
   onIncreaseTextFontSize,
 }: DiyEditorSelectionActionsProps) {
   const { scaleSize } = useDesignScale();
+  const { width: windowWidth } = useWindowDimensions();
   const [secondaryPanel, setSecondaryPanel] = useState<SecondaryPanelKey>(null);
   const isTextElement = selectedElement.type === 'text';
+  const toolbarWidth = Math.min(scaleSize(345), windowWidth - scaleSize(24));
   const normalFontPresets = useMemo(
     () => DIY_TEXT_FONT_PRESETS.filter((preset) => !preset.commercial),
     []
@@ -216,22 +217,35 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
   return (
     <View
       style={{
-        backgroundColor: '#FFFFFF',
-        borderTopWidth: 1,
-        borderTopColor: '#F1F1F1',
+        minHeight: scaleSize(72),
+        backgroundColor: '#F2F2F2',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingTop: scaleSize(6),
+        paddingBottom: scaleSize(10),
       }}>
       <View
         style={{
-          height: scaleSize(60),
+          width: toolbarWidth,
+          height: scaleSize(58),
+          borderRadius: scaleSize(29),
+          borderWidth: 0.5,
+          borderColor: '#ECECEC',
+          backgroundColor: '#FFFFFF',
           flexDirection: 'row',
           alignItems: 'center',
-          paddingHorizontal: 0,
+          paddingHorizontal: scaleSize(8),
+          shadowColor: '#000000',
+          shadowOffset: { width: 0, height: scaleSize(3) },
+          shadowOpacity: 0.04,
+          shadowRadius: scaleSize(10),
+          elevation: 2,
         }}>
         <Pressable
           onPress={onBack}
           style={{
-            width: scaleSize(50),
-            height: scaleSize(60),
+            width: scaleSize(42),
+            height: '100%',
             alignItems: 'center',
             justifyContent: 'center',
           }}>
@@ -241,7 +255,7 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
         <View
           style={{
             width: 1,
-            height: scaleSize(36),
+            height: scaleSize(32),
             backgroundColor: '#E9E9E9',
             marginRight: scaleSize(8),
           }}

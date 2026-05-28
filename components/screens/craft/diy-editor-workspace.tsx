@@ -113,7 +113,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
-  const bottomSafeSpacing = useBottomSafeSpacing({ minimum: scaleSize(12) });
+  const bottomSafeSpacing = useBottomSafeSpacing({ minimum: scaleSize(24) });
   const requireLogin = useRequireLogin();
   const params = useLocalSearchParams<{
     draftId?: string | string[];
@@ -140,11 +140,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     panY: number;
   } | null>(null);
   const previewRequestTokenRef = useRef(0);
-  const [previewUri, setPreviewUri] = useState<string>();
-  const [previewTextures, setPreviewTextures] = useState<{
-    backgroundTextureUri?: string;
-    foregroundTextureUri?: string;
-  } | null>(null);
   const [exportLayerMode, setExportLayerMode] = useState<ExportLayerMode>('composite');
   const [submitting, setSubmitting] = useState(false);
   const [cutoutPanelVisible, setCutoutPanelVisible] = useState(false);
@@ -183,7 +178,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     errorMessage,
     setErrorMessage,
     uiState,
-    setUiState,
     textDraft,
     setTextDraft,
     selectedElement,
@@ -233,6 +227,18 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   }, [draft?.assets]);
   const selectedTextElement = selectedElement?.type === 'text' ? selectedElement : undefined;
   const showMagSafeRing = draft?.product.materialVariantKey === 'mag-safe';
+  const currentDraftId = draft?.draftId ?? routeDraftId;
+  const hasEditableContent = useMemo(
+    () =>
+      Boolean(
+        draft &&
+          [
+            ...draft.scenes.background.elements,
+            ...draft.scenes.foreground.elements,
+          ].some((element) => element.visible)
+      ),
+    [draft]
+  );
 
   useEffect(() => {
     canvasViewportRef.current = canvasViewport;
@@ -518,27 +524,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const handleOpenPreview = useCallback(async () => {
     const requestToken = previewRequestTokenRef.current + 1;
     previewRequestTokenRef.current = requestToken;
-    setPreviewUri(draft?.summary.renderedPreviewUri ?? draft?.renderedPreviewUri);
-    setPreviewTextures({
-      backgroundTextureUri:
-        draft?.product.craftMode === 'dual' ? draft.summary.printImg1Uri : undefined,
-      foregroundTextureUri:
-        draft?.product.craftMode === 'dual' ? draft.summary.printImg2Uri : draft?.summary.printImg1Uri,
-    });
     InteractionManager.runAfterInteractions(() => {
       void (async () => {
-        const exportImages = await captureOrderPrintImages({ textureResult: 'data-uri' });
+        const exportImages = await captureOrderPrintImages({ textureResult: 'tmpfile' });
         const uri = exportImages?.renderedPreviewUri;
 
         if (!uri || previewRequestTokenRef.current !== requestToken) {
           return;
         }
-
-        setPreviewUri(uri);
-        setPreviewTextures({
-          backgroundTextureUri: isDualMode ? exportImages?.printImg1Uri : undefined,
-          foregroundTextureUri: isDualMode ? exportImages?.printImg2Uri : exportImages?.printImg1Uri,
-        });
 
         const sessionId = createPreviewSession({
           source: 'editor',
@@ -554,7 +547,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           maskTextureUri: draft?.product.caseMaskImageUri,
           backgroundTextureUri: isDualMode ? exportImages?.printImg1Uri : undefined,
           backgroundLayerOpacity: draft?.summary.backgroundLayerOpacity ?? 1,
-          foregroundTextureUri: isDualMode ? exportImages?.printImg2Uri : exportImages?.printImg1Uri,
+          foregroundTextureUri:
+            isDualMode
+              ? exportImages?.printImg2Uri ?? draft?.summary.printImg2Uri
+              : exportImages?.printImg1Uri,
           texturesReady: true,
           allowZRotation: false,
         });
@@ -767,8 +763,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    */
   const handleOpenCutoutGuide = useCallback(() => {
     const returnTo =
-      routeDraftId
-        ? `/diy-editor?draftId=${encodeURIComponent(routeDraftId)}`
+      currentDraftId
+        ? `/diy-editor?draftId=${encodeURIComponent(currentDraftId)}`
         : modelName
           ? `/diy-editor?model=${encodeURIComponent(modelName)}${brandName ? `&brand=${encodeURIComponent(brandName)}` : ''}`
           : '/diy-editor';
@@ -778,7 +774,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     }
 
     setCutoutPanelMode('guide');
-  }, [brandName, modelName, requireLogin, routeDraftId]);
+  }, [brandName, currentDraftId, modelName, requireLogin]);
 
   /**
    * 关闭抠图面板。
@@ -1116,12 +1112,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             </Pressable>
 
             <Pressable
+              disabled={!hasEditableContent || isSaving}
               onPress={handleSave}
               style={{
                 width: scaleEditorSize(70),
                 height: scaleEditorSize(32),
                 borderRadius: scaleEditorSize(16),
-                backgroundColor: '#FFFFFF',
+                backgroundColor: hasEditableContent ? '#FFFFFF' : '#E2E2E2',
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -1132,10 +1129,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                 shadowOffset: { width: 0, height: scaleEditorSize(6) },
                 elevation: 3,
               }}>
-              <DiySaveIcon size={scaleEditorSize(16)} />
+              <DiySaveIcon size={scaleEditorSize(16)} color={hasEditableContent ? '#222222' : '#A8A8A8'} />
               <Text
                 style={{
-                  color: '#222222',
+                  color: hasEditableContent ? '#222222' : '#A8A8A8',
                   fontSize: scaleEditorSize(14),
                   lineHeight: scaleEditorSize(14),
                   fontWeight: '400',

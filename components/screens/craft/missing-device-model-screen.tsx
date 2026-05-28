@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -11,6 +11,7 @@ import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useRequireLogin } from '@/hooks/use-require-login';
 import { useTransientToast } from '@/hooks/use-transient-toast';
+import { pickFirstParam } from '@/utils/route-params';
 
 const DESCRIPTION_TEXT =
   '新款手机我们会在其上市后上架到壳爱记供您选择;对于已经上市的机型若您有需要可列出，我们收到您的反馈会尽快增加请您保持关注';
@@ -73,20 +74,27 @@ function InputCard({ label, placeholder, value, onChangeText, scaleSize }: Input
  */
 export function MissingDeviceModelScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{
+    brand?: string | string[];
+    model?: string | string[];
+  }>();
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
   const bottomSafeSpacing = useBottomSafeSpacing({ minimum: scaleSize(24) });
   const requireLogin = useRequireLogin();
   const { showToast } = useTransientToast();
-  const [brand, setBrand] = useState('');
-  const [model, setModel] = useState('');
+  const [brand, setBrand] = useState(pickFirstParam(params.brand)?.trim() ?? '');
+  const [model, setModel] = useState(pickFirstParam(params.model)?.trim() ?? '');
   const [submitting, setSubmitting] = useState(false);
+  const canSubmit = brand.trim().length > 0 && model.trim().length > 0 && !submitting;
 
   const handleSubmit = useCallback(async () => {
     const nextBrand = brand.trim();
     const nextModel = model.trim();
 
-    if (!requireLogin('/missing-device-model')) {
+    const returnTo = `/missing-device-model?brand=${encodeURIComponent(nextBrand)}&model=${encodeURIComponent(nextModel)}`;
+
+    if (!requireLogin(returnTo)) {
       return;
     }
 
@@ -206,7 +214,7 @@ export function MissingDeviceModelScreen() {
           </Text>
 
           <Pressable
-            disabled={submitting}
+            disabled={!canSubmit}
             onPress={() => {
               void handleSubmit();
             }}
@@ -215,12 +223,12 @@ export function MissingDeviceModelScreen() {
               minHeight: scaleSize(50),
               marginTop: scaleSize(42),
               borderRadius: 999,
-              backgroundColor: '#222222',
+              backgroundColor: canSubmit ? '#222222' : '#D9D9D9',
               alignItems: 'center',
               justifyContent: 'center',
               paddingHorizontal: scaleSize(16),
               paddingVertical: scaleSize(12),
-              opacity: submitting ? 0.7 : 1,
+              opacity: canSubmit ? 1 : 0.9,
             }}>
             <Text
               style={{

@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { initializeAuthSession, registerAuthInterceptorHandlers } from '@/api';
 import { GlobalToastHost } from '@/components/ui/global-toast-host';
+import { getLatestLoginReturnTo } from '@/features/account/login-return-to';
 import { useAppResetSignal } from '@/features/app-cache';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -61,7 +62,12 @@ export default function RootLayout() {
       if (active) {
         registerAuthInterceptorHandlers({
           onAuthExpired() {
-            router.replace('/mine-login');
+            router.replace({
+              pathname: '/mine-login',
+              params: {
+                returnTo: getLatestLoginReturnTo(),
+              },
+            });
           },
         });
         setIsAuthSessionReady(true);

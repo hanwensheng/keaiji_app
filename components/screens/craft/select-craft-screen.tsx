@@ -36,6 +36,7 @@ import {
 } from '@/features/diy-editor/repository';
 import { createPreviewSession } from '@/features/diy-editor/preview-session';
 import type { DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy-editor/types';
+import { useCurrentRouteReturnTo } from '@/hooks/use-current-route-return-to';
 import { loadOrderRecords, type OrderRecord } from '@/features/order';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -446,6 +447,7 @@ function CraftBottomActions({
  */
 export function SelectCraftScreen() {
   const router = useRouter();
+  const currentReturnTo = useCurrentRouteReturnTo();
   const { scaleSize } = useDesignScale();
   const craftActionBottomPadding = useBottomSafeSpacing({ minimum: scaleSize(12) });
   const tabBarBottomInset = useBottomSafeSpacing({ minimum: scaleSize(30) });
@@ -609,9 +611,11 @@ export function SelectCraftScreen() {
       )
     ).filter((item): item is MyDesignCardItem => item !== null);
 
-    setDraftTabs(pendingDraftItems);
-    setMyDesignItems(paidDesignItems);
-    return paidDraftIds;
+    return {
+      paidDraftIds,
+      pendingDraftItems,
+      paidDesignItems,
+    };
   }, []);
 
   /**
@@ -634,6 +638,9 @@ export function SelectCraftScreen() {
         router.replace('/home');
       }
 
+      const nextDraftTabsResult = await hydrateDraftTabs();
+      setDraftTabs(nextDraftTabsResult.pendingDraftItems);
+      setMyDesignItems(nextDraftTabsResult.paidDesignItems);
       setCurrentDraftId(null);
       setCurrentModel('选择手机型号');
       setSelectedEffectKey(null);
@@ -644,12 +651,14 @@ export function SelectCraftScreen() {
       setDiySummary(null);
       setPreviewModelAssets({});
       setActiveHomePrimaryTab('my-designs');
-      await hydrateDraftTabs();
       setHasResolvedDraftOnce(true);
       return;
     }
 
-    const paidDraftIds = await hydrateDraftTabs();
+    const nextDraftTabsResult = await hydrateDraftTabs();
+    const paidDraftIds = nextDraftTabsResult.paidDraftIds;
+    setDraftTabs(nextDraftTabsResult.pendingDraftItems);
+    setMyDesignItems(nextDraftTabsResult.paidDesignItems);
 
     if (paidDraftIds.has(nextDraft.draftId)) {
       await clearActiveDiyDraftId();
@@ -691,10 +700,10 @@ export function SelectCraftScreen() {
     currentDraftId,
     hasResolvedDraftOnce,
     hydrateDraftTabs,
-    params.brand,
     params.draftId,
     params.model,
     router,
+    routeBrand,
     routeTab,
   ]);
 
@@ -892,7 +901,11 @@ export function SelectCraftScreen() {
   ]);
 
   const handleOpenSubmitConfirm = useCallback(() => {
-    if (!requireLogin(currentDraftId ? `/home?draftId=${encodeURIComponent(currentDraftId)}` : '/home')) {
+    if (
+      !requireLogin(
+        currentDraftId ? `/home?draftId=${encodeURIComponent(currentDraftId)}` : currentReturnTo || '/home'
+      )
+    ) {
       return;
     }
 
@@ -902,7 +915,7 @@ export function SelectCraftScreen() {
     }
 
     setSubmitConfirmVisible(true);
-  }, [currentDraftId, hasGeneratedPrintImages, requireLogin, showToast]);
+  }, [currentDraftId, currentReturnTo, hasGeneratedPrintImages, requireLogin, showToast]);
 
   /**
    * 将当前草稿标记为已完成，供后续下单链路使用。
@@ -971,9 +984,10 @@ export function SelectCraftScreen() {
     }
 
     await deleteDiyDraft(currentDraftId);
-    const paidDraftIds = await hydrateDraftTabs();
-    const remainingDrafts = (await readDiyDraftIndex()).filter((item) => !paidDraftIds.has(item.draftId));
-    setDraftTabs(remainingDrafts);
+    const nextDraftTabsResult = await hydrateDraftTabs();
+    const remainingDrafts = nextDraftTabsResult.pendingDraftItems;
+    setDraftTabs(nextDraftTabsResult.pendingDraftItems);
+    setMyDesignItems(nextDraftTabsResult.paidDesignItems);
 
     if (remainingDrafts[0]?.draftId) {
       await setActiveDiyDraftId(remainingDrafts[0].draftId);

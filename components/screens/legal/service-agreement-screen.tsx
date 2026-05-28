@@ -23,7 +23,7 @@ const SERVICE_AGREEMENT_SECTIONS = [
 
 export function ServiceAgreementScreen() {
   const router = useRouter();
-  const [serviceTerms, setServiceTerms] = useState('');
+  const [serviceTerms, setServiceTerms] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,6 +70,7 @@ export function LegalDocumentScreen({
   onBack: () => void;
 }) {
   const { scaleSize } = useDesignScale();
+  const isLoadingCustomContent = customContent === undefined;
 
   return (
     <MinePageShell title={title} onBack={onBack} bodyPaddingTop={14}>
@@ -85,10 +86,10 @@ export function LegalDocumentScreen({
             fontSize: scaleSize(13),
             lineHeight: scaleSize(20),
           }}>
-          {customContent || intro}
+          {isLoadingCustomContent ? '加载中...' : customContent || intro}
         </Text>
 
-        {!customContent ? (
+        {!isLoadingCustomContent && !customContent ? (
           <View style={{ marginTop: scaleSize(18), gap: scaleSize(16) }}>
             {sections.map((section) => (
               <View key={section.title}>

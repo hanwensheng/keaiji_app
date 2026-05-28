@@ -277,11 +277,12 @@ function MultiDraftTabs({
                   flexShrink: active ? 1 : 0,
                   width: active ? undefined : inactiveTextWidth,
                   maxWidth: active ? scaleSize(150) : inactiveTextWidth,
-                  marginLeft: scaleSize(5),
+                  marginLeft: scaleSize(6),
                   color: active ? '#222222' : '#A5A5A5',
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(12),
+                  lineHeight: scaleSize(16),
                   fontWeight: active ? '500' : '400',
+                  includeFontPadding: false,
                 }}>
                 {active ? activeLabel : item.label}
               </Text>
@@ -638,15 +639,18 @@ export function SelectionPageShell({
               paddingRight: scaleSize(10),
               gap: scaleSize(4),
             }}>
-            <FavoriteStarIcon size={scaleSize(16)} />
+            <View style={{ width: scaleSize(18), height: scaleSize(18), alignItems: 'center', justifyContent: 'center' }}>
+              <FavoriteStarIcon size={scaleSize(16)} />
+            </View>
             <Text
               numberOfLines={1}
               style={{
                 flex: 1,
                 color: '#222222',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(16),
+                lineHeight: scaleSize(18),
                 fontWeight: '500',
+                includeFontPadding: false,
               }}>
               我的设计
             </Text>
@@ -685,15 +689,18 @@ export function SelectionPageShell({
               paddingRight: scaleSize(10),
               gap: scaleSize(4),
             }}>
-            <AppleLogo size={scaleSize(16)} />
+            <View style={{ width: scaleSize(18), height: scaleSize(18), alignItems: 'center', justifyContent: 'center' }}>
+              <AppleLogo size={scaleSize(16)} />
+            </View>
             <Text
               numberOfLines={1}
               style={{
                 flex: 1,
                 color: '#222222',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(16),
+                lineHeight: scaleSize(18),
                 fontWeight: '500',
+                includeFontPadding: false,
               }}>
               {activeTab?.label ?? model}
             </Text>

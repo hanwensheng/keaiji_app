@@ -148,9 +148,17 @@ export function LoginScreen() {
   const phoneLoginParams = useMemo(() => (returnTo ? { returnTo } : {}), [returnTo]);
 
   const replaceAfterLogin = useCallback(() => {
-    router.dismissAll();
     router.replace((returnTo || '/mine') as Href);
   }, [returnTo, router]);
+
+  const handleBack = useCallback(() => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
+    router.replace('/home');
+  }, [router]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
@@ -300,7 +308,7 @@ export function LoginScreen() {
     <>
       <MinePageShell
         title=""
-        onBack={() => router.back()}
+        onBack={handleBack}
         scrollable={false}
         backgroundColor="#FFFFFF"
         headerVariant="minimal"

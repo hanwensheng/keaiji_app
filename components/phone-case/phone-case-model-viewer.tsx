@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
 import type { ViewStyle } from 'react-native';
@@ -21,8 +21,6 @@ type PhoneCaseModelViewerProps = {
   style?: ViewStyle;
   onModelStateChange?: (state: 'loading' | 'loaded' | 'failed') => void;
 };
-
-type ViewerCommand = 'reset' | 'rotate-left' | 'rotate-right' | 'zoom-in' | 'zoom-out';
 
 // Metro assets are still loaded through require in React Native.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -506,12 +504,12 @@ ${viewerBundleSource}
       const fitDepthDistance = size.z * 1.8;
       const distance = Math.max(fitHeightDistance, fitWidthDistance, fitDepthDistance, 1) * 1.04;
 
-      camera.position.set(0, 0, distance * 1.55);
+      camera.position.set(0, 0, distance * 1.08);
       camera.near = Math.max(distance / 100, 0.01);
       camera.far = distance * 100;
       camera.updateProjectionMatrix();
       controls.target.set(0, 0, 0);
-      controls.minDistance = Math.max(distance * 0.45, 0.1);
+      controls.minDistance = Math.max(distance * 0.36, 0.1);
       controls.maxDistance = distance * 4;
       controls.update();
       controls.saveState();

@@ -9,6 +9,7 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
+      "icon": "./assets/images/ios-icon.png",
       "supportsTablet": true,
       "infoPlist": {
         "NSAppTransportSecurity": {

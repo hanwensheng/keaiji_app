@@ -1,10 +1,22 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, View } from 'react-native';
+import * as Device from 'expo-device';
 
 import { DeviceNotDetectedSheet } from '@/components/home/device-not-detected-sheet';
 import { HomeStartPanel } from '@/components/home/home-start-panel';
 import { UnsupportedDeviceSheet } from '@/components/home/unsupported-device-sheet';
+import { listCatalogBrands, listCatalogModelsByBrand, type CatalogBrand, type CatalogModel } from '@/features/catalog';
+import {
+  createDiyDraft,
+  setActiveDiyDraftId,
+  updateDraftProductSelection,
+} from '@/features/diy-editor/repository';
+import {
+  getDeviceModelMatchKeys,
+  normalizeDeviceBrandForMatch,
+  normalizeDeviceModelForMatch,
+} from '@/utils/normalize-device-model';
 
 type HomeEntryOverlayProps = {
   /** 是否显示首页空态开始面板。 */
@@ -23,6 +35,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     'unsupported' | 'not-detected' | null
   >(null);
   const [currentDeviceModel, setCurrentDeviceModel] = useState<string | null>(null);
+  const [matchingDevice, setMatchingDevice] = useState(false);
   const startPanelOpacity = useRef(new Animated.Value(showStartPanel ? 1 : 0)).current;
   const startPanelTranslateY = useRef(new Animated.Value(showStartPanel ? 0 : 10)).current;
 
@@ -86,9 +99,83 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   /**
    * 根据系统机型识别结果打开对应的设备提示弹层。
    */
-  const handleOpenUnsupportedDeviceSheet = (deviceModel: string | null) => {
+  const createDraftFromMatchedModel = async (brand: CatalogBrand, model: CatalogModel) => {
+    const modelAssets = {
+      caseBaseImageUri: model.caseBaseImageUri ?? model.caseBackImageUri ?? model.iconUri,
+      caseBackImageUri: model.caseBackImageUri ?? model.caseBaseImageUri ?? model.iconUri,
+      caseLineImageUri: model.caseLineImageUri,
+      caseMaskImageUri: model.caseMaskImageUri,
+      caseModelGlbUri: model.caseModelGlbUri,
+    };
+    const nextDraft = await createDiyDraft({
+      modelName: model.name,
+      brandName: brand.label,
+      ...modelAssets,
+    });
+
+    await updateDraftProductSelection(nextDraft.draftId, {
+      brandId: brand.id,
+      modelId: model.id,
+      ...modelAssets,
+    });
+    await setActiveDiyDraftId(nextDraft.draftId);
+    router.push({
+      pathname: '/home',
+      params: {
+        draftId: nextDraft.draftId,
+        model: nextDraft.product.modelName,
+        brand: nextDraft.product.brandName,
+      },
+    });
+  };
+
+  const handleOpenUnsupportedDeviceSheet = async (deviceModel: string | null) => {
+    if (matchingDevice) {
+      return;
+    }
+
+    const normalizedDeviceBrand = normalizeDeviceBrandForMatch(Device.brand ?? Device.manufacturer);
+    const deviceModelMatchKeys = getDeviceModelMatchKeys(deviceModel, {
+      brand: normalizedDeviceBrand,
+    });
+
+    if (deviceModelMatchKeys.size === 0) {
+      setCurrentDeviceModel(null);
+      setActiveDeviceSheet('not-detected');
+      return;
+    }
+
+    setMatchingDevice(true);
+    try {
+      const nextBrands = await listCatalogBrands();
+
+      for (const brand of nextBrands) {
+        const normalizedCatalogBrand = normalizeDeviceBrandForMatch(brand.label);
+
+        if (
+          normalizedDeviceBrand &&
+          normalizedCatalogBrand &&
+          normalizedCatalogBrand !== normalizedDeviceBrand
+        ) {
+          continue;
+        }
+
+        const models = await listCatalogModelsByBrand(brand);
+        const matchedModel = models.find(
+          (model) => deviceModelMatchKeys.has(normalizeDeviceModelForMatch(model.name))
+        );
+
+        if (matchedModel) {
+          await createDraftFromMatchedModel(brand, matchedModel);
+          return;
+        }
+      }
+    } finally {
+      setMatchingDevice(false);
+    }
+
     setCurrentDeviceModel(deviceModel);
-    setActiveDeviceSheet(deviceModel ? 'unsupported' : 'not-detected');
+    setActiveDeviceSheet('unsupported');
   };
 
   /**

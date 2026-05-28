@@ -22,6 +22,7 @@ import {
   loadGeneralSetting,
 } from '@/features/general-setting';
 import { getDisplayOrderStatus, useOrderStatusClock, useOrders, type OrderTabKey } from '@/features/order';
+import { useCurrentRouteReturnTo } from '@/hooks/use-current-route-return-to';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 const ORDER_STATUS_ITEMS = [
@@ -111,6 +112,7 @@ function MineAvatar({
  */
 export function MineScreen() {
   const router = useRouter();
+  const currentReturnTo = useCurrentRouteReturnTo();
   const { scaleSize } = useDesignScale();
   const { profile, loading } = useAccountProfile();
   const { orders } = useOrders();
@@ -136,7 +138,12 @@ export function MineScreen() {
 
   const handleOpenOrders = (tab?: (typeof ORDER_STATUS_ITEMS)[number]['key'] | 'all') => {
     if (!loggedInProfile) {
-      router.replace('/mine-login');
+      router.replace({
+        pathname: '/mine-login',
+        params: {
+          returnTo: currentReturnTo || '/mine',
+        },
+      });
       return;
     }
 
@@ -240,7 +247,17 @@ export function MineScreen() {
                 width: '100%',
                 marginTop: scaleSize(24),
               }}>
-              <MinePrimaryButton label="去登录" onPress={() => router.replace('/mine-login')} />
+              <MinePrimaryButton
+                label="去登录"
+                onPress={() =>
+                  router.replace({
+                    pathname: '/mine-login',
+                    params: {
+                      returnTo: currentReturnTo || '/mine',
+                    },
+                  })
+                }
+              />
             </View>
           </MineCard>
         ) : null}

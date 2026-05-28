@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { InteractionManager, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, InteractionManager, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -117,14 +117,13 @@ export function DesignPreviewScreen() {
 
   const title = payload?.title?.trim() || '预览';
   const isViewMode = title === '查看';
-  const stageAspectRatio = 295 / 590;
   const availableWidth = Math.max(windowWidth - scaleSize(20), scaleSize(220));
   const availableHeight = Math.max(
-    windowHeight - insets.top - Math.max(insets.bottom, scaleSize(20)) - scaleSize(168),
+    windowHeight - insets.top - Math.max(insets.bottom, scaleSize(20)) - scaleSize(112),
     scaleSize(320)
   );
-  const stageWidth = Math.min(availableWidth, availableHeight * stageAspectRatio);
-  const stageHeight = Math.min(availableHeight, stageWidth / stageAspectRatio);
+  const stageWidth = availableWidth;
+  const stageHeight = availableHeight;
 
   const summaryText = useMemo(() => {
     if (isViewMode) {
@@ -245,14 +244,18 @@ export function DesignPreviewScreen() {
               }}
             />
           ) : (
-            <Text
-              style={{
-                color: 'rgba(34,34,34,0.72)',
-                fontSize: scaleSize(13),
-                textAlign: 'center',
-              }}>
-              预览准备中...
-            </Text>
+            <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+              <ActivityIndicator size="small" color="#222222" />
+              <Text
+                style={{
+                  marginTop: scaleSize(8),
+                  color: 'rgba(34,34,34,0.72)',
+                  fontSize: scaleSize(13),
+                  textAlign: 'center',
+                }}>
+                预览准备中...
+              </Text>
+            </View>
           )}
         </View>
 

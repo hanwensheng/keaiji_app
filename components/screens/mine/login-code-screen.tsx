@@ -60,7 +60,6 @@ export function LoginCodeScreen() {
   });
 
   const replaceAfterLogin = useCallback(() => {
-    router.dismissAll();
     router.replace((returnTo || '/mine') as Href);
   }, [returnTo, router]);
 

@@ -29,7 +29,7 @@ export type AuthHandlers = {
   refreshAccessToken?: (
     refreshToken: string | null
   ) => Promise<AuthTokens | string | null> | AuthTokens | string | null;
-  onAuthExpired?: () => Promise<void> | void;
+  onAuthExpired?: (returnTo?: string) => Promise<void> | void;
 };
 
 /**

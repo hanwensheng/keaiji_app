@@ -1,42 +1,25 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { getAccessToken } from '@/api';
-import { MineChevronDownIcon, MineChevronIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
+import { MinePageShell, MinePrimaryButton } from '@/components/mine';
 import {
   OrderAddressSummary,
-  OrderCouponOption,
-  OrderInfoHint,
   OrderPaymentRow,
   OrderProductPreview,
-  OrderSheetContainer,
   OrderSectionCard,
 } from '@/components/order';
-import type { AccountCoupon, AccountProfile } from '@/features/account';
+import type { AccountProfile } from '@/features/account';
 import { useAccountProfile } from '@/features/account';
 import { createPreviewSession } from '@/features/diy-editor/preview-session';
 import { loadDiyDraft } from '@/features/diy-editor/repository';
-import type { OrderCouponSnapshot, OrderProductSnapshot } from '@/features/order';
+import type { OrderProductSnapshot } from '@/features/order';
 import { useOrders } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 import { toSafeRemoteNumber } from '@/utils/remote-data';
 import { pickFirstParam } from '@/utils/route-params';
-
-type CouponSheetTab = 'available' | 'unavailable';
-const REMOTE_COUPON_SETTLEMENT_ENABLED = false;
-
-function mapAccountCoupon(coupon: AccountCoupon): OrderCouponSnapshot {
-  return {
-    id: coupon.id,
-    title: coupon.title,
-    amountLabel: coupon.amountLabel,
-    subtitle: coupon.subtitle,
-    expiryText: coupon.expiryText,
-    discountAmount: coupon.amount,
-  };
-}
 
 function getDefaultAddress(profile: AccountProfile | null) {
   return profile?.addresses.find((address) => address.isDefault) ?? profile?.addresses[0];
@@ -101,9 +84,6 @@ export function OrderConfirmScreen() {
   const { orders, createOrder, loading } = useOrders();
   const { showToast } = useTransientToast();
   const [product, setProduct] = useState<OrderProductSnapshot | null>(null);
-  const [couponSheetVisible, setCouponSheetVisible] = useState(false);
-  const [couponSheetTab, setCouponSheetTab] = useState<CouponSheetTab>('available');
-  const [selectedCouponId, setSelectedCouponId] = useState<string | undefined>(undefined);
   const draftId = pickFirstParam(params.draftId);
   const orderId = pickFirstParam(params.orderId);
   const activeAddress = getDefaultAddress(profile ?? null);
@@ -151,65 +131,9 @@ export function OrderConfirmScreen() {
     setProduct(targetOrder?.product ?? null);
   }, [draftId, orderId, orders]);
 
-  const goodsAmount = useMemo(
-    () => Number(((product?.unitSalePrice ?? 0) * quantity).toFixed(2)),
-    [product, quantity]
-  );
-  const availableCoupons = useMemo(
-    () => {
-      if (!REMOTE_COUPON_SETTLEMENT_ENABLED) {
-        return [] as OrderCouponSnapshot[];
-      }
-
-      return (profile?.coupons ?? [])
-        .filter((coupon) => {
-          const lowerSubtitle = coupon.subtitle.toLowerCase();
-
-          if (lowerSubtitle.includes('299')) {
-            return goodsAmount >= 299.99;
-          }
-
-          return true;
-        })
-        .map(mapAccountCoupon);
-    },
-    [goodsAmount, profile?.coupons]
-  );
-  const unavailableCoupons = useMemo(
-    () =>
-      (profile?.coupons ?? [])
-        .filter((coupon) => {
-          if (!REMOTE_COUPON_SETTLEMENT_ENABLED) {
-            return true;
-          }
-
-          const lowerSubtitle = coupon.subtitle.toLowerCase();
-          return lowerSubtitle.includes('299') && goodsAmount < 299.99;
-        })
-        .map(mapAccountCoupon),
-    [goodsAmount, profile?.coupons]
-  );
-  const selectedCoupon = REMOTE_COUPON_SETTLEMENT_ENABLED
-    ? availableCoupons.find((coupon) => coupon.id === selectedCouponId) ?? availableCoupons[0]
-    : undefined;
-  const couponDiscount = selectedCoupon?.discountAmount ?? 0;
+  const goodsAmount = Number(((product?.unitSalePrice ?? 0) * quantity).toFixed(2));
+  const couponDiscount = 0;
   const payableAmount = Number((goodsAmount - couponDiscount).toFixed(2));
-
-  useEffect(() => {
-    if (!REMOTE_COUPON_SETTLEMENT_ENABLED) {
-      setSelectedCouponId(undefined);
-      return;
-    }
-
-    if (!availableCoupons.length) {
-      setSelectedCouponId(undefined);
-      return;
-    }
-
-    if (!selectedCouponId || !availableCoupons.some((coupon) => coupon.id === selectedCouponId)) {
-      setSelectedCouponId(availableCoupons[0].id);
-    }
-  }, [availableCoupons, selectedCouponId]);
 
   const handlePayNow = async () => {
     if (!product) {
@@ -229,7 +153,7 @@ export function OrderConfirmScreen() {
         quantity,
         product,
         address: activeAddress,
-        coupon: REMOTE_COUPON_SETTLEMENT_ENABLED ? selectedCoupon : undefined,
+        coupon: undefined,
       });
 
       if (!nextOrder || Array.isArray(nextOrder)) {
@@ -424,9 +348,7 @@ export function OrderConfirmScreen() {
             }}>
             <SummaryRow label="商品金额" value={`¥ ${formatPrice(goodsAmount)}`} />
             <SummaryRow label="运费" value="免配送费" />
-            <Pressable
-              disabled={!hasAddress}
-              onPress={() => setCouponSheetVisible(true)}
+            <View
               style={{
                 minHeight: scaleSize(40),
                 flexDirection: 'row',
@@ -447,10 +369,9 @@ export function OrderConfirmScreen() {
                   fontSize: scaleSize(13),
                   lineHeight: scaleSize(18),
                 }}>
-                {REMOTE_COUPON_SETTLEMENT_ENABLED ? `-¥ ${formatPrice(couponDiscount)}` : '暂不可用'}
+                暂无优惠券
               </Text>
-              <MineChevronIcon size={scaleSize(18)} color="#B1B1B1" />
-            </Pressable>
+            </View>
             <View
               style={{
                 marginTop: scaleSize(8),
@@ -488,44 +409,9 @@ export function OrderConfirmScreen() {
               opacity: hasAddress ? 1 : 0.42,
             }}>
             <OrderPaymentRow selected onPress={hasAddress ? () => undefined : undefined} />
-
-            <Pressable
-              disabled={!hasAddress}
-              onPress={() => showToast('暂无更多支付方式')}
-              style={{
-                height: scaleSize(34),
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexDirection: 'row',
-              }}>
-              <Text
-                style={{
-                  color: '#B3B3B3',
-                  fontSize: scaleSize(13),
-                  lineHeight: scaleSize(18),
-                }}>
-                更多支付方式
-              </Text>
-              <MineChevronDownIcon size={scaleSize(14)} color="#B3B3B3" />
-            </Pressable>
           </OrderSectionCard>
         </ScrollView>
       </MinePageShell>
-
-      <CouponSheet
-        visible={couponSheetVisible}
-        availableCoupons={availableCoupons}
-        unavailableCoupons={unavailableCoupons}
-        activeTab={couponSheetTab}
-        selectedCouponId={selectedCouponId}
-        selectedDiscount={couponDiscount}
-        onClose={() => setCouponSheetVisible(false)}
-        onChangeTab={setCouponSheetTab}
-        onSelectCoupon={(couponId) => {
-          setSelectedCouponId(couponId);
-          setCouponSheetVisible(false);
-        }}
-      />
     </>
   );
 }
@@ -564,163 +450,5 @@ function SummaryRow({
         {value}
       </Text>
     </View>
-  );
-}
-
-function CouponSheet({
-  visible,
-  activeTab,
-  availableCoupons,
-  unavailableCoupons,
-  selectedCouponId,
-  selectedDiscount,
-  onClose,
-  onChangeTab,
-  onSelectCoupon,
-}: {
-  visible: boolean;
-  activeTab: CouponSheetTab;
-  availableCoupons: OrderCouponSnapshot[];
-  unavailableCoupons: OrderCouponSnapshot[];
-  selectedCouponId?: string;
-  selectedDiscount: number;
-  onClose: () => void;
-  onChangeTab: (tab: CouponSheetTab) => void;
-  onSelectCoupon: (couponId: string) => void;
-}) {
-  const { scaleSize } = useDesignScale();
-  const isAvailableTab = activeTab === 'available';
-  const currentCoupons = isAvailableTab ? availableCoupons : unavailableCoupons;
-
-  return (
-    <OrderSheetContainer visible={visible} onClose={onClose} title="优惠券" scrollable>
-      <View
-        style={{
-          alignSelf: 'center',
-          width: scaleSize(260),
-          height: scaleSize(36),
-          borderRadius: 999,
-          backgroundColor: '#F1F1F1',
-          flexDirection: 'row',
-          padding: scaleSize(2),
-        }}>
-        <CouponTabButton
-          active={isAvailableTab}
-          label={`可用券 ${availableCoupons.length}`}
-          onPress={() => onChangeTab('available')}
-        />
-        <CouponTabButton active={!isAvailableTab} label="不可用券" onPress={() => onChangeTab('unavailable')} />
-      </View>
-
-      {isAvailableTab ? (
-        <View
-          style={{
-            marginTop: scaleSize(18),
-            flexDirection: 'row',
-            alignItems: 'center',
-          }}>
-          <Text
-            style={{
-              color: '#888888',
-              fontSize: scaleSize(14),
-              lineHeight: scaleSize(20),
-            }}>
-            已推荐优惠共减
-          </Text>
-          <View style={{ flex: 1 }} />
-          <Text
-            style={{
-              color: '#555555',
-              fontSize: scaleSize(15),
-              lineHeight: scaleSize(20),
-              fontWeight: '600',
-            }}>
-            -¥ {formatPrice(selectedDiscount)}
-          </Text>
-        </View>
-      ) : null}
-
-      <View
-        style={{
-          marginTop: scaleSize(12),
-          paddingTop: scaleSize(12),
-          borderTopWidth: 1,
-          borderTopColor: '#F0F0F0',
-          flexDirection: 'row',
-          alignItems: 'center',
-        }}>
-        <Text
-          style={{
-            color: '#555555',
-            fontSize: scaleSize(14),
-            lineHeight: scaleSize(20),
-          }}>
-          全部 {currentCoupons.length}
-        </Text>
-        <View style={{ flex: 1 }} />
-        <Text
-          style={{
-            color: '#9A9A9A',
-            fontSize: scaleSize(13),
-            lineHeight: scaleSize(18),
-          }}>
-          使用说明
-        </Text>
-        <View style={{ marginLeft: scaleSize(4) }}>
-          <OrderInfoHint />
-        </View>
-      </View>
-
-      <View
-        style={{
-          marginTop: scaleSize(12),
-          gap: scaleSize(12),
-        }}>
-        {currentCoupons.map((coupon) => (
-          <OrderCouponOption
-            key={`${activeTab}_${coupon.id}`}
-            coupon={coupon}
-            disabled={!isAvailableTab}
-            selected={coupon.id === selectedCouponId}
-            description={!isAvailableTab ? '所结算商品中没有符合条件的商品' : undefined}
-            onPress={() => onSelectCoupon(coupon.id)}
-          />
-        ))}
-      </View>
-    </OrderSheetContainer>
-  );
-}
-
-function CouponTabButton({
-  active,
-  label,
-  onPress,
-}: {
-  active: boolean;
-  label: string;
-  onPress: () => void;
-}) {
-  const { scaleSize } = useDesignScale();
-
-  return (
-    <Pressable
-      onPress={onPress}
-      style={{
-        flex: 1,
-        borderRadius: 999,
-        backgroundColor: active ? '#222222' : 'transparent',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-      <Text
-        style={{
-          color: active ? '#FFFFFF' : '#9A9A9A',
-          fontSize: scaleSize(14),
-          lineHeight: scaleSize(18),
-          fontWeight: '600',
-        }}>
-        {label}
-      </Text>
-    </Pressable>
   );
 }

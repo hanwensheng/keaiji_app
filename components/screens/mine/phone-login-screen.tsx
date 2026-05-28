@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BackHandler, Pressable, Text, View } from 'react-native';
 
@@ -38,6 +38,13 @@ export function PhoneLoginScreen() {
     };
   }, []);
 
+  const handleBackToLogin = useCallback(() => {
+    router.replace({
+      pathname: '/mine-login',
+      params: returnTo ? { returnTo } : {},
+    });
+  }, [returnTo, router]);
+
   const handleNext = async () => {
     if (submitting) {
       return;
@@ -75,7 +82,7 @@ export function PhoneLoginScreen() {
     <>
       <MinePageShell
         title=""
-        onBack={() => router.replace('/mine-login')}
+        onBack={handleBackToLogin}
         scrollable={false}
         backgroundColor="#FFFFFF"
         bodyPaddingHorizontal={28}>
@@ -172,7 +179,7 @@ export function PhoneLoginScreen() {
           {!isWechatBindMode ? (
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.replace('/mine-login')}
+              onPress={handleBackToLogin}
               style={{
                 marginTop: scaleSize(18),
               }}>

@@ -75,8 +75,8 @@ export const DiyEditorToolbar = memo(function DiyEditorToolbar({
           elevation: 2,
         }}>
         {tools.map((tool) => {
-          const active = activeTool === tool || (activeTool === null && tool === 'image');
-          const color = active ? '#222222' : '#5D5D5D';
+          const active = activeTool === tool;
+          const color = '#222222';
 
           return (
             <Pressable

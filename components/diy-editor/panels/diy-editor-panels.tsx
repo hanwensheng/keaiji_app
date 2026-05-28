@@ -1,6 +1,6 @@
 import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import type { ImageSourcePropType } from 'react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { DiyDraftAsset, DiyElement, DiyStickerPreset } from '@/features/diy-editor/types';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
@@ -681,37 +681,49 @@ export function DiyStickerPanel({
   onSelectSticker,
 }: StickerPanelProps) {
   const { scaleSize } = useDesignScale();
-  const styleGroups = presets.reduce(
-    (groups, preset) => {
-      const key = preset.styleKey ?? 'default';
-      const label = preset.styleLabel ?? '全部';
+  const styleGroups = useMemo(
+    () =>
+      presets.reduce(
+        (groups, preset) => {
+          const key = preset.styleKey ?? 'default';
+          const label = preset.styleLabel ?? '全部';
 
-      if (!groups.some((item) => item.key === key)) {
-        groups.push({ key, label });
-      }
+          if (!groups.some((item) => item.key === key)) {
+            groups.push({ key, label });
+          }
 
-      return groups;
-    },
-    [] as { key: string; label: string }[]
+          return groups;
+        },
+        [] as { key: string; label: string }[]
+      ),
+    [presets]
   );
-  const [activeStyleKey, setActiveStyleKey] = useState(styleGroups[0]?.key ?? 'default');
+  const allStyleGroups = useMemo(
+    () => (styleGroups.length > 1 ? [{ key: 'all', label: '全部' }, ...styleGroups] : styleGroups),
+    [styleGroups]
+  );
+  const [activeStyleKey, setActiveStyleKey] = useState(allStyleGroups[0]?.key ?? 'default');
 
   useEffect(() => {
     if (!visible) {
       return;
     }
 
-    if (styleGroups.length === 0) {
+    if (allStyleGroups.length === 0) {
       setActiveStyleKey('default');
       return;
     }
 
-    if (!styleGroups.some((group) => group.key === activeStyleKey)) {
-      setActiveStyleKey(styleGroups[0].key);
+    if (!allStyleGroups.some((group) => group.key === activeStyleKey)) {
+      setActiveStyleKey(allStyleGroups[0].key);
     }
-  }, [activeStyleKey, styleGroups, visible]);
+  }, [activeStyleKey, allStyleGroups, visible]);
 
   const filteredPresets = presets.filter((preset) => {
+    if (activeStyleKey === 'all') {
+      return true;
+    }
+
     const presetStyleKey = preset.styleKey ?? 'default';
     return presetStyleKey === activeStyleKey;
   });
@@ -723,7 +735,7 @@ export function DiyStickerPanel({
       title="贴纸"
       description="">
       <View style={{ width: '100%' }}>
-        {styleGroups.length > 0 ? (
+        {allStyleGroups.length > 0 ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -731,7 +743,7 @@ export function DiyStickerPanel({
               paddingBottom: scaleSize(12),
               gap: scaleSize(8),
             }}>
-            {styleGroups.map((group) => {
+            {allStyleGroups.map((group) => {
               const active = group.key === activeStyleKey;
 
               return (

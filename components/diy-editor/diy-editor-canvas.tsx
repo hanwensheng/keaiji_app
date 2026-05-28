@@ -1,5 +1,6 @@
 import { forwardRef, memo, useCallback } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Image, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import type { DiyElement, DiyScene } from '@/features/diy-editor/types';
 import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy-editor/constants';
@@ -168,6 +169,15 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const foregroundElements = foregroundScene.elements
     .filter((item) => item.visible)
     .sort((left, right) => left.zIndex - right.zIndex);
+  const emptyTapGesture = Gesture.Tap()
+    .runOnJS(true)
+    .maxDuration(260)
+    .onEnd((_event, success) => {
+      if (success) {
+        onPressEmpty();
+      }
+    });
+
   return (
     <View
       ref={ref}
@@ -232,14 +242,15 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         </View>
       ) : null}
 
-      <Pressable
-        onPress={onPressEmpty}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          backgroundColor: 'transparent',
-        }}
-      />
+      <GestureDetector gesture={emptyTapGesture}>
+        <View
+          style={{
+            position: 'absolute',
+            inset: -scaleCanvasValue(220),
+            backgroundColor: 'transparent',
+          }}
+        />
+      </GestureDetector>
 
       {!hasCaseArtwork ? (
         <>

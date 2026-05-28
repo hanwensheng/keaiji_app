@@ -22,7 +22,7 @@ export const DiyEditorFooter = memo(function DiyEditorFooter({
   submitting = false,
 }: DiyEditorFooterProps) {
   const { scaleSize } = useDesignScale();
-  const bottomInset = useBottomSafeSpacing({ minimum: scaleSize(12) });
+  const bottomInset = useBottomSafeSpacing({ minimum: scaleSize(24) });
 
   return (
     <View

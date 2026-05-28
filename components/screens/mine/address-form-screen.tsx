@@ -130,7 +130,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
   const { showToast } = useTransientToast();
   const { profile, loading, addAddress, updateAddress, deleteAddress, parseAddressText } = useAccountProfile();
   const [form, setForm] = useState<AccountAddressInput>(EMPTY_ADDRESS_FORM);
-  const [clipboardExpanded, setClipboardExpanded] = useState(mode === 'edit');
+  const [clipboardExpanded, setClipboardExpanded] = useState(true);
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
   const [initialized, setInitialized] = useState(false);
   const [parsingClipboard, setParsingClipboard] = useState(false);
@@ -165,7 +165,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
         clipboardText: currentAddress.clipboardText ?? '',
         isDefault: currentAddress.isDefault,
       });
-      setClipboardExpanded(Boolean(currentAddress.clipboardText));
+      setClipboardExpanded(true);
       setInitialized(true);
       return;
     }
@@ -197,21 +197,21 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
     const localParsed = parseClipboardAddress(rawText);
 
     if (!localParsed) {
-      showToast('请先粘贴地址文本');
+      showToast('识别失败，请检查粘贴内容');
       return;
     }
 
     setForm((current) => ({
       ...current,
-      recipientName: localParsed.recipientName || current.recipientName,
-      phone: localParsed.phone || current.phone,
-      region: localParsed.region || current.region,
-      addressLine: localParsed.addressLine || current.addressLine,
+      recipientName: localParsed.recipientName,
+      phone: localParsed.phone,
+      region: localParsed.region,
+      addressLine: localParsed.addressLine,
       clipboardText: localParsed.clipboardText ?? current.clipboardText,
     }));
 
     if (!profile?.isLoggedIn) {
-      showToast('已完成本地解析，登录后可用智能解析补全');
+      showToast('识别成功，已填入地址信息。');
       return;
     }
 
@@ -220,31 +220,31 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
       const remoteParsed = await parseAddressText(rawText);
 
       if (!remoteParsed) {
-        showToast('已完成本地解析');
+        showToast('识别成功，已填入地址信息。');
         return;
       }
 
       setForm((current) => ({
         ...current,
-        recipientName: remoteParsed.recipientName || current.recipientName,
-        phone: remoteParsed.phone || current.phone,
-        region: remoteParsed.region || current.region,
-        addressLine: remoteParsed.addressLine || current.addressLine,
+        recipientName: remoteParsed.recipientName || localParsed.recipientName,
+        phone: remoteParsed.phone || localParsed.phone,
+        region: remoteParsed.region || localParsed.region,
+        addressLine: remoteParsed.addressLine || localParsed.addressLine,
       }));
 
-      showToast('已使用智能解析补全地址');
+      showToast('识别成功，已填入地址信息。');
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.isNetworkError || error.isTimeout) {
-          showToast('网络异常，已使用本地解析结果');
+          showToast('识别成功，已填入地址信息。');
           return;
         }
 
-        showToast(error.message || '智能解析失败，已使用本地解析结果');
+        showToast('识别成功，已填入地址信息。');
         return;
       }
 
-      showToast(error instanceof Error ? error.message : '智能解析失败，已使用本地解析结果');
+      showToast('识别成功，已填入地址信息。');
     } finally {
       setParsingClipboard(false);
     }
@@ -254,7 +254,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
     const clipboardValue = await Clipboard.getStringAsync();
 
     if (!clipboardValue.trim()) {
-      showToast('剪贴板暂无可识别内容');
+      showToast('识别失败，请检查粘贴内容');
       return;
     }
 
@@ -356,6 +356,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
             <AddressInlineInput
               onChangeText={(nextValue) => updateField('recipientName', nextValue)}
               placeholder="请填写收货人姓名"
+              maxLength={30}
               value={form.recipientName}
             />
           </AddressFieldRow>
@@ -401,6 +402,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
             <AddressInlineInput
               onChangeText={(nextValue) => updateField('addressLine', nextValue)}
               placeholder="小区、门牌号"
+              maxLength={100}
               value={form.addressLine}
             />
           </AddressFieldRow>
@@ -414,25 +416,25 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                 paddingHorizontal: scaleSize(16),
                 paddingVertical: scaleSize(14),
               }}>
-              <TextInput
-                multiline
-                onChangeText={(value) => updateField('clipboardText', value)}
-                placeholder="试试粘贴收件人姓名、手机号、收货地址，可快速识别您的收货信息"
-                placeholderTextColor="#C5C5C5"
-                style={{
-                  minHeight: scaleSize(150),
-                  color: '#555555',
-                  fontSize: scaleSize(13),
-                  lineHeight: scaleSize(20),
-                  textAlignVertical: 'top',
-                }}
-                value={form.clipboardText}
-              />
+              {(form.clipboardText ?? '').trim() ? (
+                <TextInput
+                  multiline
+                  onChangeText={(value) => updateField('clipboardText', value)}
+                  placeholder="试试粘贴收件人姓名、手机号、收货地址，可快速识别您的收货信息"
+                  placeholderTextColor="#C5C5C5"
+                  style={{
+                    minHeight: scaleSize(150),
+                    color: '#555555',
+                    fontSize: scaleSize(13),
+                    lineHeight: scaleSize(20),
+                    textAlignVertical: 'top',
+                  }}
+                  value={form.clipboardText}
+                />
+              ) : null}
               <View
                 style={{
                   marginTop: scaleSize(10),
-                  flexDirection: 'row',
-                  gap: scaleSize(10),
                 }}>
                 <Pressable
                   accessibilityRole="button"
@@ -441,7 +443,6 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                   }}
                   disabled={parsingClipboard}
                   style={{
-                    flex: 1,
                     height: scaleSize(36),
                     borderRadius: scaleSize(12),
                     backgroundColor: parsingClipboard ? '#BDBDBD' : '#222222',
@@ -455,32 +456,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                       lineHeight: scaleSize(16),
                       fontWeight: '600',
                     }}>
-                    {parsingClipboard ? '解析中...' : '一键粘贴并解析'}
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    void applyClipboardText();
-                  }}
-                  disabled={parsingClipboard}
-                  style={{
-                    flex: 1,
-                    height: scaleSize(36),
-                    borderRadius: scaleSize(12),
-                    backgroundColor: parsingClipboard ? '#F3F3F3' : '#ECECEC',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}>
-                  <Text
-                    style={{
-                      color: parsingClipboard ? '#AAAAAA' : '#333333',
-                      fontSize: scaleSize(13),
-                      lineHeight: scaleSize(16),
-                      fontWeight: '500',
-                    }}>
-                    解析
+                    {parsingClipboard ? '识别中...' : '粘贴并识别'}
                   </Text>
                 </Pressable>
               </View>

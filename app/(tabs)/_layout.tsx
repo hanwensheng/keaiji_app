@@ -2,12 +2,14 @@ import { Tabs, useRouter } from 'expo-router';
 
 import { getAccessToken } from '@/api';
 import { FloatingTabBar } from '@/components/tab-icons/floating-tab-bar';
+import { useCurrentRouteReturnTo } from '@/hooks/use-current-route-return-to';
 
 /**
  * 底部 tab 导航布局。
  */
 export default function TabLayout() {
   const router = useRouter();
+  const currentReturnTo = useCurrentRouteReturnTo();
 
   return (
     <Tabs
@@ -42,7 +44,12 @@ export default function TabLayout() {
             }
 
             event.preventDefault();
-            router.replace('/mine-login');
+            router.push({
+              pathname: '/mine-login',
+              params: {
+                returnTo: currentReturnTo || '/mine',
+              },
+            });
           },
         }}
         options={{

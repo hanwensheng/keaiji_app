@@ -5,6 +5,7 @@ import type { ImagePickerAsset } from 'expo-image-picker';
 import { getAccessToken, unwrapApiResult } from '@/api';
 import { userCutoutApi } from '@/api/modules';
 import { getCurrentAccountStorageScope } from '@/features/account/repository';
+import { normalizeDeviceModelForMatch } from '@/utils/normalize-device-model';
 import { extractRemoteArray, readRemoteNumber, readRemoteString } from '@/utils/remote-data';
 
 import {
@@ -671,7 +672,9 @@ export async function resolveDiyDraftSession(params: {
   craftMode?: DiyCraftMode;
 }) {
   const normalizedModelName = params.modelName?.trim();
+  const normalizedModelMatchName = normalizeDeviceModelForMatch(normalizedModelName);
   const normalizedBrandName = params.brandName?.trim() || undefined;
+  const normalizedBrandMatchName = normalizeDeviceModelForMatch(normalizedBrandName);
 
   if (params.draftId) {
     const explicitDraft = await loadDiyDraft(params.draftId);
@@ -690,9 +693,11 @@ export async function resolveDiyDraftSession(params: {
 
     if (activeDraft) {
       const modelMatches =
-        !normalizedModelName || activeDraft.product.modelName === normalizedModelName;
+        !normalizedModelMatchName ||
+        normalizeDeviceModelForMatch(activeDraft.product.modelName) === normalizedModelMatchName;
       const brandMatches =
-        !normalizedBrandName || activeDraft.product.brandName === normalizedBrandName;
+        !normalizedBrandMatchName ||
+        normalizeDeviceModelForMatch(activeDraft.product.brandName) === normalizedBrandMatchName;
 
       if (modelMatches && brandMatches) {
         const nextDraft = await refreshDraftModelAssets(activeDraft, params);
@@ -708,9 +713,10 @@ export async function resolveDiyDraftSession(params: {
 
   if (normalizedModelName) {
     const matchedDraftId = draftIndex.find((item) => {
-      const modelMatches = item.modelName === normalizedModelName;
+      const modelMatches = normalizeDeviceModelForMatch(item.modelName) === normalizedModelMatchName;
       const brandMatches =
-        !normalizedBrandName || item.brandName === normalizedBrandName;
+        !normalizedBrandMatchName ||
+        normalizeDeviceModelForMatch(item.brandName) === normalizedBrandMatchName;
 
       return modelMatches && brandMatches;
     })?.draftId;

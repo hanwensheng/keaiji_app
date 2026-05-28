@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ImageSourcePropType } from 'react-native';
-import { Image, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -373,11 +373,13 @@ export function SelectionOptionPage({
     scaleSize(452),
     Math.max(scaleSize(300), height - topHeaderHeight - bottomBarHeight - previewSectionTopPadding)
   );
-  const previewImageWidth = Math.min(scaleSize(218), previewStageHeight * 0.62);
+  const previewImageWidth = '100%';
   const previewImageHeight = Math.min(scaleSize(408), previewStageHeight - scaleSize(28));
   const arrowCenterTop = scaleSize(24) + previewImageHeight / 2;
+  const arrowSize = scaleSize(32);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [previewIndex, setPreviewIndex] = useState(initialPreviewIndex);
+  const [previewImageLoading, setPreviewImageLoading] = useState(true);
   const currentPreviewImage = previewImages[previewIndex] ?? selectedOption.image;
 
   /**
@@ -387,6 +389,10 @@ export function SelectionOptionPage({
     setDescriptionExpanded(false);
     setPreviewIndex(Math.min(Math.max(0, initialPreviewIndex), Math.max(previewImages.length - 1, 0)));
   }, [initialPreviewIndex, previewImages.length, selectedKey]);
+
+  useEffect(() => {
+    setPreviewImageLoading(true);
+  }, [currentPreviewImage]);
 
   return (
     <View style={{ flex: 1, backgroundColor: '#F2F2F2' }}>
@@ -486,12 +492,29 @@ export function SelectionOptionPage({
               justifyContent: 'flex-start',
               paddingTop: scaleSize(24),
             }}>
+            {previewImageLoading ? (
+              <View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  top: scaleSize(24),
+                  width: previewImageWidth,
+                  height: previewImageHeight,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <ActivityIndicator size="small" color="#222222" />
+              </View>
+            ) : null}
             <Image
               source={currentPreviewImage}
               resizeMode="contain"
+              fadeDuration={120}
+              onLoadEnd={() => setPreviewImageLoading(false)}
               style={{
                 width: previewImageWidth,
                 height: previewImageHeight,
+                opacity: previewImageLoading ? 0 : 1,
               }}
             />
           </Pressable>
@@ -499,13 +522,13 @@ export function SelectionOptionPage({
           <View
             style={{
               position: 'absolute',
-              left: scaleSize(14),
+              left: scaleSize(12),
               top: arrowCenterTop,
-              marginTop: scaleSize(-20),
+              marginTop: -arrowSize / 2,
             }}>
             <CarouselArrow
               direction="left"
-              size={scaleSize(40)}
+              size={arrowSize}
               onPress={() => {
                 if (previewImages.length <= 1) {
                   return;
@@ -519,13 +542,13 @@ export function SelectionOptionPage({
           <View
             style={{
               position: 'absolute',
-              right: scaleSize(14),
+              right: scaleSize(12),
               top: arrowCenterTop,
-              marginTop: scaleSize(-20),
+              marginTop: -arrowSize / 2,
             }}>
             <CarouselArrow
               direction="right"
-              size={scaleSize(40)}
+              size={arrowSize}
               onPress={() => {
                 if (previewImages.length <= 1) {
                   return;
@@ -584,8 +607,8 @@ export function SelectionOptionPage({
             onPress={() => setDescriptionExpanded((current) => !current)}
             style={{
               minHeight: scaleSize(38),
-              flexDirection: 'row',
-              alignItems: descriptionExpanded ? 'flex-start' : 'center',
+              flexDirection: descriptionExpanded ? 'column' : 'row',
+              alignItems: descriptionExpanded ? 'stretch' : 'center',
               borderBottomWidth: 1,
               borderBottomColor: '#F0F0F0',
               paddingBottom: scaleSize(11),
@@ -596,7 +619,8 @@ export function SelectionOptionPage({
                   flexDirection: 'row',
                   alignItems: 'center',
                   marginRight: scaleSize(12),
-                  marginTop: descriptionExpanded ? scaleSize(1) : 0,
+                  marginTop: 0,
+                  marginBottom: descriptionExpanded ? scaleSize(8) : 0,
                 }}>
                 {secondaryOptions.map((item, index) => (
                   <View
@@ -613,35 +637,43 @@ export function SelectionOptionPage({
               </View>
             ) : null}
 
-            <Text
-              numberOfLines={descriptionExpanded ? undefined : 1}
+            <View
               style={{
-                flex: 1,
-                fontSize: scaleSize(13),
-                lineHeight: scaleSize(19),
-                color: '#444444',
+                flex: descriptionExpanded ? undefined : 1,
+                minWidth: 0,
+                flexDirection: 'row',
+                alignItems: descriptionExpanded ? 'flex-start' : 'center',
               }}>
-              {selectedOption.subtitle}
-            </Text>
+              <Text
+                numberOfLines={descriptionExpanded ? undefined : 1}
+                style={{
+                  flex: 1,
+                  fontSize: scaleSize(13),
+                  lineHeight: scaleSize(19),
+                  color: '#444444',
+                }}>
+                {selectedOption.subtitle}
+              </Text>
 
-            <Svg
-              width={scaleSize(16)}
-              height={scaleSize(16)}
-              viewBox="0 0 16 16"
-              fill="none"
-              style={{
-                marginLeft: scaleSize(8),
-                marginTop: descriptionExpanded ? scaleSize(2) : 0,
-                transform: [{ rotate: descriptionExpanded ? '180deg' : '0deg' }],
-              }}>
-              <Path
-                d="M4 6L8 10L12 6"
-                stroke="#222222"
-                strokeWidth={1.6}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </Svg>
+              <Svg
+                width={scaleSize(16)}
+                height={scaleSize(16)}
+                viewBox="0 0 16 16"
+                fill="none"
+                style={{
+                  marginLeft: scaleSize(8),
+                  marginTop: descriptionExpanded ? scaleSize(2) : 0,
+                  transform: [{ rotate: descriptionExpanded ? '180deg' : '0deg' }],
+                }}>
+                <Path
+                  d="M4 6L8 10L12 6"
+                  stroke="#222222"
+                  strokeWidth={1.6}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            </View>
           </Pressable>
 
           <Pressable

@@ -3,6 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 
 import { listCatalogBrands, listCatalogModelsByBrand } from '@/features/catalog';
+import { normalizeDeviceModelForMatch } from '@/utils/normalize-device-model';
 
 import {
   DIY_CANVAS_HEIGHT,
@@ -100,6 +101,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   const [historyFuture, setHistoryFuture] = useState<DiyDraft[]>([]);
   const [stickerPresets, setStickerPresets] = useState<DiyStickerPreset[]>([]);
   const draftRef = useRef<DiyDraft | null>(null);
+  const lastKnownElementIdsRef = useRef<Set<string>>(new Set());
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gestureSnapshotRef = useRef<GestureSnapshot | null>(null);
   const hasHydratedRef = useRef(false);
@@ -109,7 +111,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       return '';
     }
 
-    return value.toLowerCase().replace(/\s+/g, '');
+    return normalizeDeviceModelForMatch(value);
   }, []);
 
   const tryBackfillDraftModelAssets = useCallback(
@@ -172,6 +174,31 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   useEffect(() => {
     draftRef.current = draft;
   }, [draft]);
+
+  useEffect(() => {
+    const currentElementIds = new Set(
+      [
+        ...(draft?.scenes.background.elements ?? []),
+        ...(draft?.scenes.foreground.elements ?? []),
+      ].map((element) => element.id)
+    );
+
+    if (lastKnownElementIdsRef.current.size > 0 && !uiState.selectedElementId) {
+      const insertedElementId = [...currentElementIds].find(
+        (elementId) => !lastKnownElementIdsRef.current.has(elementId)
+      );
+
+      if (insertedElementId) {
+        setUiState((current) => ({
+          ...current,
+          activeTool: null,
+          selectedElementId: insertedElementId,
+        }));
+      }
+    }
+
+    lastKnownElementIdsRef.current = currentElementIds;
+  }, [draft?.scenes.background.elements, draft?.scenes.foreground.elements, uiState.selectedElementId]);
 
   /**
    * 首次加载或创建本地草稿。

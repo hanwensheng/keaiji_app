@@ -14,7 +14,7 @@ export function useRequireLogin() {
       return true;
     }
 
-    router.replace({
+    router.push({
       pathname: '/mine-login',
       params: returnTo ? { returnTo } : {},
     });

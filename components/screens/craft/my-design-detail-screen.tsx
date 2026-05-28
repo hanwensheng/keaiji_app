@@ -5,11 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { PhoneCaseDesignPreview } from '@/components/phone-case';
-import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
 import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
-import { showGlobalToast } from '@/components/ui/toast-service';
 import { AppleLogo } from '@/components/select/selection-page-shell';
-import { duplicateDiyDraft, loadDiyDraft } from '@/features/diy-editor/repository';
+import { loadDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyDraft } from '@/features/diy-editor/types';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
@@ -24,29 +22,6 @@ function BackIcon({ size }: { size: number }) {
         stroke="#222222"
         strokeWidth={2.2}
         strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-/**
- * 详情页型号后的小辅助图标。
- */
-function DuplicateIcon({ size }: { size: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 12 12" fill="none">
-      <Path
-        d="M4.5 3H8.2C8.64 3 9 3.36 9 3.8V7.5"
-        stroke="#222222"
-        strokeWidth={1}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <Path
-        d="M3.8 4H7.2C7.64 4 8 4.36 8 4.8V8.2C8 8.64 7.64 9 7.2 9H3.8C3.36 9 3 8.64 3 8.2V4.8C3 4.36 3.36 4 3.8 4Z"
-        stroke="#222222"
-        strokeWidth={1}
         strokeLinejoin="round"
       />
     </Svg>
@@ -162,8 +137,6 @@ export function MyDesignDetailScreen() {
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
   const [draft, setDraft] = useState<DiyDraft | null>(null);
-  const [duplicateConfirmVisible, setDuplicateConfirmVisible] = useState(false);
-  const [duplicateSubmitting, setDuplicateSubmitting] = useState(false);
   const draftId = getSingleParam(params.draftId);
 
   useFocusEffect(
@@ -197,39 +170,6 @@ export function MyDesignDetailScreen() {
       };
     }, [draftId, router])
   );
-
-  /**
-   * 详情页里的弱提醒提示。
-   */
-  const showToast = useCallback((message: string) => {
-    showGlobalToast(message);
-  }, []);
-
-  /**
-   * 复制当前设计详情对应的草稿。
-   * 这里保持在详情页原地，仅给出完成提示，避免打断当前浏览。
-   */
-  const handleDuplicateDraft = useCallback(async () => {
-    if (!draftId || duplicateSubmitting) {
-      return;
-    }
-
-    try {
-      setDuplicateSubmitting(true);
-      const duplicatedDraft = await duplicateDiyDraft(draftId);
-
-      if (!duplicatedDraft) {
-        throw new Error('duplicate failed');
-      }
-
-      setDuplicateConfirmVisible(false);
-      showToast('已复制设计，可返回待提交继续编辑');
-    } catch {
-      showToast('复制失败，请稍后重试');
-    } finally {
-      setDuplicateSubmitting(false);
-    }
-  }, [draftId, duplicateSubmitting, showToast]);
 
   const previewUri = useMemo(() => {
     if (draft?.renderedPreviewUri) {
@@ -346,15 +286,6 @@ export function MyDesignDetailScreen() {
               }}>
               {buildCompactLabel(draft.product.modelName)}
             </Text>
-            <Pressable
-              hitSlop={8}
-              onPress={() => setDuplicateConfirmVisible(true)}
-              style={{
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <DuplicateIcon size={scaleSize(12)} />
-            </Pressable>
           </View>
 
           <View
@@ -389,25 +320,6 @@ export function MyDesignDetailScreen() {
         </View>
       </ScrollView>
 
-      <ConfirmActionSheet
-        visible={duplicateConfirmVisible}
-        title="复制设计"
-        description="将基于当前设计创建一个新的设计副本，是否继续？"
-        cancelLabel="取消"
-        confirmLabel="确认复制"
-        loading={duplicateSubmitting}
-        loadingLabel="复制中..."
-        onCancel={() => {
-          if (duplicateSubmitting) {
-            return;
-          }
-
-          setDuplicateConfirmVisible(false);
-        }}
-        onConfirm={() => {
-          void handleDuplicateDraft();
-        }}
-      />
     </View>
   );
 }
