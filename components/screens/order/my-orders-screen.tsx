@@ -320,7 +320,7 @@ export function MyOrdersScreen() {
         bodyPaddingHorizontal={0}
         bodyPaddingTop={0}
         scrollable={false}>
-        <View style={{ backgroundColor: '#FFFFFF', paddingHorizontal: scaleSize(20) }}>
+        <View style={{ backgroundColor: '#F2F2F2', paddingHorizontal: scaleSize(20) }}>
           <OrderStatusTabs activeTab={activeTab} counts={counts} onChange={setActiveTab} />
         </View>
 
@@ -330,7 +330,7 @@ export function MyOrdersScreen() {
           style={{ flex: 1 }}
           contentContainerStyle={{
             paddingHorizontal: scaleSize(20),
-            paddingTop: scaleSize(16),
+            paddingTop: scaleSize(8),
             paddingBottom: scaleSize(28),
           }}>
           {visibleOrders.map((order) => (
@@ -467,9 +467,9 @@ function OrderListCard({
   return (
     <OrderSectionCard
       style={{
-        marginBottom: scaleSize(14),
-        paddingTop: scaleSize(16),
-        paddingBottom: scaleSize(16),
+        marginBottom: scaleSize(12),
+        paddingTop: scaleSize(14),
+        paddingBottom: scaleSize(14),
         paddingHorizontal: scaleSize(16),
       }}>
       <OrderProductHeader

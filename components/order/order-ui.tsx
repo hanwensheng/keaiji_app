@@ -108,12 +108,12 @@ export function OrderSectionCard({
   return (
     <MineCard
       style={{
-        borderRadius: scaleSize(8),
+        borderRadius: scaleSize(18),
         paddingHorizontal: scaleSize(16),
         shadowColor: '#000000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.03,
-        shadowRadius: scaleSize(12),
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.025,
+        shadowRadius: scaleSize(18),
         elevation: 1,
         ...(style ?? {}),
       }}>
@@ -168,8 +168,8 @@ export function OrderStatusTabs({
               <View
                 style={{
                   position: 'absolute',
-                  top: scaleSize(8),
-                  right: scaleSize(-8),
+                  top: scaleSize(6),
+                  right: scaleSize(8),
                   minWidth: scaleSize(14),
                   height: scaleSize(14),
                   borderRadius: 999,
@@ -221,9 +221,9 @@ export function OrderProductPreview({
       source={source}
       resizeMode="cover"
       style={{
-        width: scaleSize(compact ? 38 : 46),
-        height: scaleSize(compact ? 70 : 82),
-        borderRadius: scaleSize(compact ? 6 : 12),
+        width: scaleSize(compact ? 40 : 46),
+        height: scaleSize(compact ? 74 : 82),
+        borderRadius: scaleSize(compact ? 8 : 12),
         backgroundColor: '#F3F3F3',
       }}
     />
@@ -258,11 +258,11 @@ export function OrderProductHeader({
         <Text
           style={{
             alignSelf: 'flex-end',
-            color: rightTopLabel === '待付款' ? '#4F8BF8' : '#7A7A7A',
+            color: rightTopLabel === '待付款' ? '#4F8BF8' : rightTopLabel === '已取消' || rightTopLabel === '交易关闭' ? '#B1B1B1' : '#2C2C2C',
             fontSize: scaleSize(compact ? 13 : 15),
             lineHeight: scaleSize(compact ? 18 : 20),
             fontWeight: '500',
-            marginBottom: scaleSize(compact ? 8 : 10),
+            marginBottom: scaleSize(compact ? 10 : 12),
           }}>
           {rightTopLabel}
         </Text>
@@ -275,22 +275,22 @@ export function OrderProductHeader({
           style={{
             flex: 1,
             marginLeft: scaleSize(compact ? 18 : 14),
-            paddingTop: scaleSize(compact ? 0 : 2),
+            paddingTop: scaleSize(compact ? 1 : 2),
           }}>
           <Text
             style={{
-              color: '#333333',
+              color: '#2D2D2D',
               fontSize: scaleSize(compact ? 13 : 17),
               lineHeight: scaleSize(compact ? 18 : 23),
-              fontWeight: '500',
+              fontWeight: '400',
             }}>
             {order.product.modelName}
           </Text>
 
           <Text
             style={{
-              marginTop: scaleSize(compact ? 10 : 8),
-              color: '#4F4F4F',
+              marginTop: scaleSize(compact ? 11 : 8),
+              color: '#4C4C4C',
               fontSize: scaleSize(compact ? 12 : 14),
               lineHeight: scaleSize(compact ? 17 : 20),
             }}>
@@ -301,7 +301,7 @@ export function OrderProductHeader({
           <Text
             style={{
               marginTop: scaleSize(2),
-              color: '#4F4F4F',
+              color: '#4C4C4C',
               fontSize: scaleSize(compact ? 12 : 14),
               lineHeight: scaleSize(compact ? 17 : 20),
             }}>
@@ -315,13 +315,13 @@ export function OrderProductHeader({
             alignItems: 'flex-end',
             marginLeft: scaleSize(8),
             minWidth: scaleSize(compact ? 56 : 72),
-            paddingTop: compact ? scaleSize(14) : 0,
+            paddingTop: compact ? scaleSize(8) : 0,
           }}>
           <Text
             style={{
               color: '#222222',
-              fontSize: scaleSize(17),
-              lineHeight: scaleSize(compact ? 22 : 23),
+              fontSize: scaleSize(compact ? 20 : 17),
+              lineHeight: scaleSize(compact ? 24 : 23),
               fontWeight: '700',
             }}>
             ¥{formatCurrencyAmount(order.product.unitSalePrice)}
@@ -329,8 +329,8 @@ export function OrderProductHeader({
 
           <Text
             style={{
-              marginTop: scaleSize(4),
-              color: '#B8B8B8',
+              marginTop: scaleSize(6),
+              color: '#BCBCBC',
               fontSize: scaleSize(compact ? 12 : 14),
               lineHeight: scaleSize(compact ? 16 : 18),
             }}>
@@ -343,29 +343,28 @@ export function OrderProductHeader({
         <View
           style={{
             marginTop: scaleSize(compact ? 10 : 14),
-            height: scaleSize(compact ? 22 : 26),
-            alignSelf: compact ? 'flex-end' : 'stretch',
-            width: compact ? scaleSize(214) : undefined,
+            height: scaleSize(compact ? 20 : 26),
+            marginLeft: compact ? scaleSize(58) : 0,
             borderRadius: scaleSize(4),
-            backgroundColor: '#F6F6F6',
+            backgroundColor: '#F5F5F5',
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
           }}>
           {bannerIcon === 'delivered' ? (
-            <OrderDeliveredIcon size={scaleSize(14)} />
+            <OrderDeliveredIcon size={scaleSize(13)} />
           ) : (
-            <OrderCustomizingIcon size={scaleSize(14)} />
+            <OrderCustomizingIcon size={scaleSize(13)} />
           )}
           <Text
             style={{
-              marginLeft: scaleSize(6),
-              color: '#8A8A8A',
+              marginLeft: scaleSize(5),
+              color: '#8D8D8D',
               fontSize: scaleSize(compact ? 11 : 13),
-              lineHeight: scaleSize(compact ? 15 : 18),
+              lineHeight: scaleSize(compact ? 14 : 18),
             }}>
-            {bannerText}
-          </Text>
+              {bannerText}
+            </Text>
         </View>
       ) : null}
 
@@ -373,9 +372,10 @@ export function OrderProductHeader({
         <View
           style={{
             marginTop: scaleSize(compact ? 10 : 12),
-            height: scaleSize(compact ? 22 : 24),
+            height: scaleSize(compact ? 20 : 24),
+            marginLeft: compact ? scaleSize(58) : 0,
             borderRadius: scaleSize(4),
-            backgroundColor: '#F6F6F6',
+            backgroundColor: '#F5F5F5',
             paddingHorizontal: scaleSize(compact ? 10 : 12),
             flexDirection: 'row',
             alignItems: 'center',
@@ -384,7 +384,7 @@ export function OrderProductHeader({
             style={{
               color: '#8A8A8A',
               fontSize: scaleSize(compact ? 11 : 13),
-              lineHeight: scaleSize(compact ? 15 : 18),
+              lineHeight: scaleSize(compact ? 14 : 18),
             }}>
             商品好不好，评价一下
           </Text>
@@ -392,7 +392,7 @@ export function OrderProductHeader({
             {Array.from({ length: 5 }).map((_, index) => (
               <OrderStarIcon
                 key={index}
-                size={scaleSize(compact ? 12 : 14)}
+                size={scaleSize(compact ? 11 : 14)}
                 filled={Boolean(order.review && index < order.review.rating)}
                 color={order.review ? '#FF5C68' : '#D7D7D7'}
                 secondaryColor="#FFFFFF"
@@ -405,10 +405,10 @@ export function OrderProductHeader({
       {bottomActions ? (
         <View
           style={{
-            marginTop: scaleSize(12),
+            marginTop: scaleSize(14),
             flexDirection: 'row',
             justifyContent: 'flex-end',
-            gap: scaleSize(12),
+            gap: scaleSize(14),
           }}>
           {bottomActions}
         </View>
@@ -446,22 +446,22 @@ export function OrderActionButton({
     <Pressable
       onPress={onPress}
       style={{
-        minWidth: scaleSize(isLarge ? 100 : 88),
-        height: scaleSize(isLarge ? 36 : 32),
+        minWidth: scaleSize(isLarge ? 100 : 90),
+        height: scaleSize(isLarge ? 36 : 34),
         borderRadius: 999,
         backgroundColor: isFilled ? '#222222' : '#FFFFFF',
         borderWidth: isFilled ? 0 : 1,
-        borderColor: variant === 'ghost-red' ? '#FF6E78' : '#D6D6D6',
+        borderColor: variant === 'ghost-red' ? '#FF6E78' : '#D0D0D0',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: scaleSize(isLarge ? 20 : 17),
+        paddingHorizontal: scaleSize(isLarge ? 20 : 18),
       }}>
       <Text
         style={{
           color: textColor ?? (isFilled ? '#FFFFFF' : variant === 'ghost-red' ? '#FF6E78' : '#4A4A4A'),
           fontSize: scaleSize(isLarge ? 13 : 12),
           lineHeight: scaleSize(isLarge ? 18 : 16),
-          fontWeight: '500',
+          fontWeight: '400',
         }}>
         {label}
       </Text>
