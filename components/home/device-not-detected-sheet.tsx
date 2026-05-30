@@ -24,16 +24,25 @@ export function DeviceNotDetectedSheet({
       visible={visible}
       onClose={onClose}
       title="抱歉！未识别出您的手机型号"
-      contentAlign="center">
+      contentAlign="center"
+      showCloseIcon
+      minHeight={scaleSize(230)}
+      titleStyle={{
+        marginTop: scaleSize(6),
+        color: '#222222',
+        fontSize: scaleSize(17),
+        lineHeight: scaleSize(24),
+        fontWeight: '600',
+      }}>
       <View
         style={{
           alignItems: 'center',
-          gap: scaleSize(36),
           width: '100%',
         }}>
         <Pressable
           onPress={onSelectModel}
           style={{
+            marginTop: scaleSize(30),
             width: '100%',
             minHeight: scaleSize(50),
             borderRadius: 999,
@@ -48,7 +57,7 @@ export function DeviceNotDetectedSheet({
               color: '#FFFFFF',
               fontSize: scaleSize(16),
               lineHeight: scaleSize(20),
-              fontWeight: '500',
+              fontWeight: '600',
             }}>
             选择手机型号
           </Text>

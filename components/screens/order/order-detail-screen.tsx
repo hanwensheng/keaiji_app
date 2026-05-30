@@ -22,6 +22,7 @@ import {
 import type { OrderRecord } from '@/features/order';
 import { getDisplayOrderStatus, useOrders } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
 function pickFirstParam(value?: string | string[]) {
@@ -74,6 +75,7 @@ function getDetailTitle(order?: OrderRecord | null) {
 
 export function OrderDetailScreen() {
   const router = useRouter();
+  const safeBack = useSafeRouterBack('/mine-orders');
   const params = useLocalSearchParams<{ orderId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
   const { orders, errorMessage, payOrder, cancelOrder, requestRefund, confirmReceived, refreshDetail } = useOrders();
@@ -281,7 +283,7 @@ export function OrderDetailScreen() {
 
   if (!order) {
     return (
-      <MinePageShell title="订单详情" onBack={() => router.back()} bodyPaddingHorizontal={14}>
+      <MinePageShell title="订单详情" onBack={safeBack} bodyPaddingHorizontal={14}>
         <OrderSectionCard
           style={{
             paddingTop: scaleSize(28),
@@ -305,7 +307,7 @@ export function OrderDetailScreen() {
     <>
       <MinePageShell
         title={displayStatus === 'completed' ? '' : displayStatus === 'closed' ? '交易关闭' : getDetailTitle(order)}
-        onBack={() => router.back()}
+        onBack={safeBack}
         backgroundColor={displayStatus === 'completed' ? '#F2F2F2' : undefined}
         bodyPaddingHorizontal={14}
         rightSlotWidth={displayStatus === 'pending-payment' ? 138 : 36}

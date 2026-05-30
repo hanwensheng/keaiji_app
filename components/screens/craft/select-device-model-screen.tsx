@@ -14,6 +14,7 @@ import {
 } from '@/features/diy-editor/repository';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
 import { pickFirstParam } from '@/utils/route-params';
 
 /**
@@ -21,6 +22,7 @@ import { pickFirstParam } from '@/utils/route-params';
  */
 export function SelectDeviceModelScreen() {
   const router = useRouter();
+  const safeBack = useSafeRouterBack('/home');
   const params = useLocalSearchParams<{
     mode?: string | string[];
     draftId?: string | string[];
@@ -194,7 +196,7 @@ export function SelectDeviceModelScreen() {
         }}>
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.back()}
+          onPress={safeBack}
           style={{
             width: scaleSize(24),
             height: scaleSize(24),

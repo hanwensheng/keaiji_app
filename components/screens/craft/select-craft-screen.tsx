@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { ImageSourcePropType } from 'react-native';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useFocusEffect } from '@react-navigation/native';
 
@@ -493,6 +493,8 @@ export function SelectCraftScreen() {
   const [hasResolvedDraftOnce, setHasResolvedDraftOnce] = useState(false);
   const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [creatingDraft, setCreatingDraft] = useState(false);
+  const [transitioningMessage, setTransitioningMessage] = useState<string | null>(null);
   const [myDesignPendingAction, setMyDesignPendingAction] = useState<MyDesignPendingAction | null>(
     null
   );
@@ -804,6 +806,7 @@ export function SelectCraftScreen() {
    */
   const handleAddCurrentModelDesign = useCallback(async () => {
     try {
+      setCreatingDraft(true);
       const currentDraft = currentDraftId ? await loadDiyDraft(currentDraftId) : null;
       const nextModelName = currentDraft?.product.modelName ?? currentModel;
       const nextBrandName = currentDraft?.product.brandName;
@@ -847,6 +850,8 @@ export function SelectCraftScreen() {
       await hydrateDraftTabs();
     } catch {
       showToast('添加失败，请稍后重试');
+    } finally {
+      setCreatingDraft(false);
     }
   }, [currentDraftId, currentModel, hydrateDraftTabs, router, showToast]);
 
@@ -983,29 +988,34 @@ export function SelectCraftScreen() {
       return;
     }
 
-    await deleteDiyDraft(currentDraftId);
-    const nextDraftTabsResult = await hydrateDraftTabs();
-    const remainingDrafts = nextDraftTabsResult.pendingDraftItems;
-    setDraftTabs(nextDraftTabsResult.pendingDraftItems);
-    setMyDesignItems(nextDraftTabsResult.paidDesignItems);
+    try {
+      setTransitioningMessage('正在整理设计内容');
+      await deleteDiyDraft(currentDraftId);
+      const nextDraftTabsResult = await hydrateDraftTabs();
+      const remainingDrafts = nextDraftTabsResult.pendingDraftItems;
+      setDraftTabs(nextDraftTabsResult.pendingDraftItems);
+      setMyDesignItems(nextDraftTabsResult.paidDesignItems);
 
-    if (remainingDrafts[0]?.draftId) {
-      await setActiveDiyDraftId(remainingDrafts[0].draftId);
-      setCurrentDraftId(remainingDrafts[0].draftId);
-      return;
+      if (remainingDrafts[0]?.draftId) {
+        await setActiveDiyDraftId(remainingDrafts[0].draftId);
+        setCurrentDraftId(remainingDrafts[0].draftId);
+        return;
+      }
+
+      await clearActiveDiyDraftId();
+      router.replace('/home');
+      setCurrentDraftId(null);
+      setCurrentModel('选择手机型号');
+      setSelectedEffectKey(null);
+      setSelectedEffectLabel(null);
+      setSelectedMaterialKey(null);
+      setSelectedMaterialLabel(null);
+      setSelectedVariantKey(null);
+      setDiySummary(null);
+      setPreviewModelAssets({});
+    } finally {
+      setTransitioningMessage(null);
     }
-
-    await clearActiveDiyDraftId();
-    router.replace('/home');
-    setCurrentDraftId(null);
-    setCurrentModel('选择手机型号');
-    setSelectedEffectKey(null);
-    setSelectedEffectLabel(null);
-    setSelectedMaterialKey(null);
-    setSelectedMaterialLabel(null);
-    setSelectedVariantKey(null);
-    setDiySummary(null);
-    setPreviewModelAssets({});
   };
 
   /**
@@ -1017,12 +1027,14 @@ export function SelectCraftScreen() {
     }
 
     try {
+      setTransitioningMessage('正在整理我的设计');
       await deleteDiyDraft(myDesignPendingAction.draftId);
       await hydrateDraft();
       showToast('已删除设计');
     } catch {
       showToast('删除失败，请稍后重试');
     } finally {
+      setTransitioningMessage(null);
       setMyDesignPendingAction(null);
     }
   }, [hydrateDraft, myDesignPendingAction, showToast]);
@@ -1180,6 +1192,38 @@ export function SelectCraftScreen() {
         </View>
       </SelectionPageShell>
       <HomeEntryOverlay showStartPanel={showHomeOverlay} />
+      {!hasResolvedDraftOnce || creatingDraft || Boolean(transitioningMessage) ? (
+        <View
+          pointerEvents="auto"
+          style={{
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+            backgroundColor: 'rgba(255,255,255,0.92)',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 120,
+          }}>
+          <View
+            style={{
+              width: scaleSize(76),
+              height: scaleSize(76),
+              borderRadius: scaleSize(18),
+              backgroundColor: '#FFFFFF',
+              alignItems: 'center',
+              justifyContent: 'center',
+              shadowColor: '#000000',
+              shadowOpacity: 0.06,
+              shadowRadius: scaleSize(20),
+              shadowOffset: { width: 0, height: scaleSize(8) },
+              elevation: 4,
+            }}>
+            <ActivityIndicator size="small" color="#222222" />
+          </View>
+        </View>
+      ) : null}
       <ConfirmActionSheet
         visible={submitConfirmVisible}
         title="提交确认"

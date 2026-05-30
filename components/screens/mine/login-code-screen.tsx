@@ -6,6 +6,7 @@ import { MinePageShell } from '@/components/mine';
 import { maskPhoneNumber, normalizePhoneNumber, useAccountProfile } from '@/features/account';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
 
 const KEYPAD_ROWS = [
   [
@@ -36,6 +37,7 @@ const SMS_CODE_LENGTH = 6;
  */
 export function LoginCodeScreen() {
   const router = useRouter();
+  const safeBack = useSafeRouterBack('/mine-login');
   const params = useLocalSearchParams<{
     mode?: string | string[];
     openId?: string | string[];
@@ -119,7 +121,7 @@ export function LoginCodeScreen() {
   return (
     <MinePageShell
       title=""
-      onBack={() => router.back()}
+      onBack={safeBack}
       scrollable={false}
       backgroundColor="#FFFFFF"
       headerVariant="minimal"

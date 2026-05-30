@@ -1,6 +1,5 @@
 import { Image, Platform, Pressable, Text, View } from 'react-native';
 
-import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 const PHONE_IMAGE_RATIO = 256 / 480;
@@ -17,14 +16,19 @@ type HomeStartPanelProps = {
   onStartPress?: (currentDeviceModel: string | null) => void;
   /** 首页启动门禁未完成时禁用开始按钮。 */
   disabled?: boolean;
+  /** 当前系统识别到的机型。 */
+  currentDeviceModel?: string | null;
 };
 
 /**
  * 首页中部的开始创作主面板。
  */
-export function HomeStartPanel({ onStartPress, disabled = false }: HomeStartPanelProps) {
+export function HomeStartPanel({
+  onStartPress,
+  disabled = false,
+  currentDeviceModel = null,
+}: HomeStartPanelProps) {
   const { height, scale, scaleSize } = useDesignScale();
-  const currentDeviceModel = useCurrentDeviceModel();
   const phoneWidth = DESIGN_PHONE_WIDTH * scale;
   const phoneHeight = phoneWidth / PHONE_IMAGE_RATIO;
   const panelMinHeight = Math.max(height - 96, 420);
@@ -74,10 +78,10 @@ export function HomeStartPanel({ onStartPress, disabled = false }: HomeStartPane
               width: buttonSize,
               height: buttonSize,
               borderRadius: buttonSize / 2,
-              backgroundColor: '#222222',
+              backgroundColor: disabled ? '#8B8B8B' : '#222222',
               alignItems: 'center',
               justifyContent: 'center',
-              opacity: disabled ? 0.72 : 1,
+              opacity: 1,
               shadowColor: '#000000',
               shadowOpacity: Platform.OS === 'ios' ? 0.12 : 0.18,
               shadowRadius: scaleSize(6),

@@ -6,6 +6,7 @@ import { MineCard, MineCheckCircleIcon, MineCircleIcon, MineEditIcon, MinePageSh
 import { maskPhoneNumber, useAccountProfile } from '@/features/account';
 import { updateOrderAddress } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
 const ADDRESS_EMPTY_STATE_SVG = `
@@ -50,6 +51,7 @@ const ADDRESS_EMPTY_STATE_SVG = `
  */
 export function AddressManagementScreen() {
   const router = useRouter();
+  const safeBack = useSafeRouterBack('/mine');
   const params = useLocalSearchParams<{ mode?: string | string[]; orderId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
   const { profile, setDefaultAddress } = useAccountProfile();
@@ -75,7 +77,7 @@ export function AddressManagementScreen() {
     }
 
     if (selectionMode) {
-      router.back();
+      safeBack();
       return;
     }
 
@@ -86,7 +88,7 @@ export function AddressManagementScreen() {
     <>
       <MinePageShell
         title="收货地址"
-        onBack={() => router.back()}
+        onBack={safeBack}
         bodyPaddingHorizontal={20}
         bodyPaddingTop={12}
         scrollable={hasAddresses}

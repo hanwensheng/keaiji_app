@@ -7,6 +7,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { Group330Illustration } from '@/components/ui/app-illustrations';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
 
 /**
  * 登记成功页面中的成功图标。
@@ -22,6 +23,7 @@ export function MissingDeviceModelSuccessScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
+  const safeBack = useSafeRouterBack('/home');
   const goHome = useCallback(() => {
     router.dismissAll();
     router.replace('/home');
@@ -57,7 +59,7 @@ export function MissingDeviceModelSuccessScreen() {
           }}>
           <Pressable
             accessibilityRole="button"
-            onPress={goHome}
+            onPress={safeBack}
             style={{
               width: scaleSize(24),
               height: scaleSize(24),

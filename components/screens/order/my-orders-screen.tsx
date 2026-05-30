@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { MinePageShell } from '@/components/mine';
@@ -21,6 +21,7 @@ import {
 import type { OrderRecord, OrderTabKey } from '@/features/order';
 import { getDisplayOrderStatus, useOrderStatusClock, useOrders } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
 const ORDER_EMPTY_STATE_SVG = `
@@ -113,9 +114,11 @@ function MyOrdersEmptyState() {
 
 export function MyOrdersScreen() {
   const router = useRouter();
+  const safeBack = useSafeRouterBack('/mine');
   const params = useLocalSearchParams<{ tab?: string | string[] }>();
   const { scaleSize } = useDesignScale();
-  const { orders, loading, errorMessage, payOrder, cancelOrder, requestRefund, confirmReceived, deleteOrder } = useOrders();
+  const { orders, loading, errorMessage, refresh, payOrder, cancelOrder, requestRefund, confirmReceived, deleteOrder } =
+    useOrders();
   const { showToast } = useTransientToast();
   useOrderStatusClock(orders.some((order) => order.status === 'pending-payment'));
   const initialTab = pickFirstParam(params.tab) as OrderTabKey | undefined;
@@ -129,7 +132,10 @@ export function MyOrdersScreen() {
   const [confirmReceiveTarget, setConfirmReceiveTarget] = useState<OrderRecord | null>(null);
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
   const [sheetSubmitting, setSheetSubmitting] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const pendingSheetActionRef = useRef<(() => void) | null>(null);
+  const loadMoreLockedRef = useRef(false);
 
   useEffect(() => {
     if (initialTab) {
@@ -154,6 +160,43 @@ export function MyOrdersScreen() {
     [orders]
   );
   const visibleOrders = useMemo(() => getTabOrders(orders, activeTab), [activeTab, orders]);
+
+  const handleRefresh = async () => {
+    if (refreshing) {
+      return;
+    }
+
+    try {
+      setRefreshing(true);
+      await refresh();
+    } catch {
+      // toast handled by hook error message effect
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleMaybeLoadMore = async (offsetY: number, contentHeight: number, layoutHeight: number) => {
+    const distanceToBottom = contentHeight - (offsetY + layoutHeight);
+
+    if (distanceToBottom > scaleSize(80) || loadMoreLockedRef.current || refreshing || loadingMore || loading) {
+      if (distanceToBottom > scaleSize(140)) {
+        loadMoreLockedRef.current = false;
+      }
+      return;
+    }
+
+    loadMoreLockedRef.current = true;
+
+    try {
+      setLoadingMore(true);
+      await refresh({ silent: true });
+    } catch {
+      // toast handled by hook error message effect
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const runPendingSheetAction = () => {
     const action = pendingSheetActionRef.current;
@@ -316,7 +359,7 @@ export function MyOrdersScreen() {
     <>
       <MinePageShell
         title="我的订单"
-        onBack={() => router.back()}
+        onBack={safeBack}
         bodyPaddingHorizontal={0}
         bodyPaddingTop={0}
         scrollable={false}>
@@ -328,6 +371,12 @@ export function MyOrdersScreen() {
           bounces={false}
           showsVerticalScrollIndicator={false}
           style={{ flex: 1 }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void handleRefresh()} tintColor="#222222" />}
+          scrollEventThrottle={16}
+          onScroll={(event) => {
+            const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+            void handleMaybeLoadMore(contentOffset.y, contentSize.height, layoutMeasurement.height);
+          }}
           contentContainerStyle={{
             paddingHorizontal: scaleSize(20),
             paddingTop: scaleSize(8),
@@ -364,6 +413,28 @@ export function MyOrdersScreen() {
           ))}
 
           {!visibleOrders.length && !loading ? <MyOrdersEmptyState /> : null}
+
+          {loadingMore && visibleOrders.length > 0 ? (
+            <View
+              style={{
+                paddingTop: scaleSize(4),
+                paddingBottom: scaleSize(6),
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: scaleSize(8),
+              }}>
+              <ActivityIndicator size="small" color="#222222" />
+              <Text
+                style={{
+                  color: '#8A8A8A',
+                  fontSize: scaleSize(12),
+                  lineHeight: scaleSize(16),
+                }}>
+                加载中...
+              </Text>
+            </View>
+          ) : null}
         </ScrollView>
       </MinePageShell>
 

@@ -10,6 +10,7 @@ import { DEFAULT_SERVICE_EMAIL, DEFAULT_SERVICE_PHONE, loadGeneralSetting } from
 import type { OrderRecord } from '@/features/order';
 import { useOrders } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
 const REVIEW_TAGS = ['包装外观', '产品质量', '手感', '图案清晰', '物流很快'];
@@ -30,8 +31,24 @@ function toggleTag(tags: string[], tag: string) {
   return tags.includes(tag) ? tags.filter((item) => item !== tag) : [...tags, tag];
 }
 
+function appendTagToContent(content: string, tag: string) {
+  const trimmedContent = content.trim();
+
+  if (!trimmedContent) {
+    return `${tag} `;
+  }
+
+  if (trimmedContent.includes(tag)) {
+    return content;
+  }
+
+  const needsSpacer = /[，,。.!！?？、\s]$/u.test(content) || content.length === 0;
+  return `${content}${needsSpacer ? '' : ' '}${tag} `;
+}
+
 export function OrderReviewScreen() {
   const router = useRouter();
+  const safeBack = useSafeRouterBack('/mine-orders');
   const params = useLocalSearchParams<{ orderId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
   const { orders, loading, submitReview } = useOrders();
@@ -131,7 +148,7 @@ export function OrderReviewScreen() {
 
   if (!order) {
     return (
-      <MinePageShell title="评价" onBack={() => router.back()} bodyPaddingHorizontal={14}>
+      <MinePageShell title="评价" onBack={safeBack} bodyPaddingHorizontal={14}>
         <OrderSectionCard
           style={{
             paddingTop: scaleSize(28),
@@ -155,7 +172,7 @@ export function OrderReviewScreen() {
     <>
       <MinePageShell
         title="评价"
-        onBack={() => router.back()}
+        onBack={safeBack}
         bodyPaddingHorizontal={20}
         bodyPaddingTop={12}
         footer={<MinePrimaryButton label="提交" onPress={() => void handleSubmit()} disabled={loading} style={{ height: scaleSize(50) }} />}>
@@ -215,45 +232,6 @@ export function OrderReviewScreen() {
 
             <View
               style={{
-                marginTop: scaleSize(12),
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                columnGap: scaleSize(8),
-                rowGap: scaleSize(8),
-              }}>
-              {REVIEW_TAGS.map((tag) => {
-                const selected = selectedTags.includes(tag);
-
-                return (
-                  <Pressable
-                  key={tag}
-                  onPress={() => setSelectedTags((current) => toggleTag(current, tag))}
-                  style={{
-                      height: scaleSize(24),
-                      borderRadius: 999,
-                      paddingHorizontal: scaleSize(12),
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: selected ? '#222222' : '#FFFFFF',
-                      borderWidth: 1,
-                      borderColor: selected ? '#222222' : '#E9E9E9',
-                    }}>
-                    <Text
-                      style={{
-                        color: selected ? '#FFFFFF' : '#8C8C8C',
-                        fontSize: scaleSize(12),
-                        lineHeight: scaleSize(16),
-                        fontWeight: '400',
-                      }}>
-                      {tag}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <View
-              style={{
                 marginTop: scaleSize(14),
                 borderRadius: scaleSize(16),
                 backgroundColor: '#F5F5F5',
@@ -262,13 +240,55 @@ export function OrderReviewScreen() {
                 paddingTop: scaleSize(12),
                 paddingBottom: scaleSize(12),
               }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  columnGap: scaleSize(8),
+                  rowGap: scaleSize(8),
+                }}>
+                {REVIEW_TAGS.map((tag) => {
+                  const selected = selectedTags.includes(tag);
+
+                  return (
+                    <Pressable
+                      key={`content-tag-${tag}`}
+                      onPress={() => {
+                        setSelectedTags((current) => toggleTag(current, tag));
+                        setContent((current) => appendTagToContent(current, tag));
+                      }}
+                      style={{
+                        height: scaleSize(24),
+                        borderRadius: 999,
+                        paddingHorizontal: scaleSize(12),
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: '#FFFFFF',
+                        borderWidth: 1,
+                        borderColor: selected ? '#222222' : '#E9E9E9',
+                      }}>
+                      <Text
+                        style={{
+                          color: selected ? '#222222' : '#8C8C8C',
+                          fontSize: scaleSize(12),
+                          lineHeight: scaleSize(16),
+                          fontWeight: '400',
+                        }}>
+                        {tag}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
               <TextInput
                 multiline
                 onChangeText={setContent}
                 placeholder="请详细描述..."
                 placeholderTextColor="#B8B8B8"
                 style={{
-                  minHeight: scaleSize(92),
+                  minHeight: scaleSize(102),
+                  marginTop: scaleSize(12),
                   color: '#555555',
                   fontSize: scaleSize(14),
                   lineHeight: scaleSize(20),
@@ -276,38 +296,54 @@ export function OrderReviewScreen() {
                 }}
                 value={content}
               />
-
-              <View
-                style={{
-                  alignSelf: 'flex-start',
-                  marginTop: scaleSize(8),
-                  height: scaleSize(22),
-                  borderRadius: 999,
-                  paddingHorizontal: scaleSize(10),
-                  backgroundColor: '#FF5757',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                <Text
-                  style={{
-                    color: '#FFFFFF',
-                    fontSize: scaleSize(11),
-                    lineHeight: scaleSize(14),
-                    fontWeight: '500',
-                  }}>
-                  实物怎么样？
-                </Text>
-              </View>
             </View>
 
             <View
               style={{
                 marginTop: scaleSize(14),
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                columnGap: scaleSize(8),
-                rowGap: scaleSize(8),
+                position: 'relative',
+                borderRadius: scaleSize(16),
+                backgroundColor: '#FFFFFF',
+                paddingTop: scaleSize(14),
+                // paddingHorizontal: scaleSize(14),
+                paddingBottom: scaleSize(14),
               }}>
+              {reviewImages.length === 0 ? (
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: scaleSize(0),
+                    left: scaleSize(60),
+                    zIndex: 2,
+                    height: scaleSize(22),
+                    borderTopLeftRadius: 100,
+                    borderTopRightRadius: 999,
+                    borderBottomRightRadius: 999,
+                    borderBottomLeftRadius: 0,
+                    paddingHorizontal: scaleSize(10),
+                    backgroundColor: '#FF5757',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Text
+                    style={{
+                      color: '#FFFFFF',
+                      fontSize: scaleSize(10),
+                      lineHeight: scaleSize(14),
+                      fontWeight: '500',
+                    }}>
+                    实物怎么样？
+                  </Text>
+                </View>
+              ) : null}
+
+              <View
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  columnGap: scaleSize(8),
+                  rowGap: scaleSize(8),
+                }}>
               {reviewImages.map((asset) => (
                 <View
                   key={asset.id}
@@ -356,76 +392,65 @@ export function OrderReviewScreen() {
               ))}
 
               {reviewImages.length < REVIEW_IMAGE_LIMIT ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => void handlePickImages()}
+                <View
                   style={{
-                    width: reviewImages.length > 0 ? scaleSize(94) : '100%',
-                    minHeight: reviewImages.length > 0 ? scaleSize(94) : scaleSize(92),
-                    borderRadius: scaleSize(16),
-                    backgroundColor: '#F7F7F7',
-                    alignItems: reviewImages.length > 0 ? 'center' : 'flex-start',
-                    justifyContent: 'center',
-                    paddingHorizontal: reviewImages.length > 0 ? 0 : scaleSize(36),
+                    width: '100%',
+                    flexDirection: 'row',
+                    alignItems: 'center',
                   }}>
-                  {reviewImages.length > 0 ? (
-                    <>
-                      <Text
-                        style={{
-                          color: '#222222',
-                          fontSize: scaleSize(34),
-                          lineHeight: scaleSize(34),
-                          fontWeight: '300',
-                        }}>
-                        +
-                      </Text>
-                      <Text
-                        style={{
-                          marginTop: scaleSize(8),
-                          color: '#A0A0A0',
-                          fontSize: scaleSize(12),
-                          lineHeight: scaleSize(16),
-                          fontWeight: '400',
-                        }}>
-                        上传图片
-                      </Text>
-                    </>
-                  ) : (
-                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                      <Text
-                        style={{
-                          color: '#222222',
-                          fontSize: scaleSize(34),
-                          lineHeight: scaleSize(34),
-                          fontWeight: '300',
-                        }}>
-                        +
-                      </Text>
-                      <View style={{ marginLeft: scaleSize(22) }}>
-                        <Text
-                          style={{
-                            color: '#A0A0A0',
-                            fontSize: scaleSize(16),
-                            lineHeight: scaleSize(22),
-                            fontWeight: '400',
-                          }}>
-                          上传图片/视频
-                        </Text>
-                        <Text
-                          style={{
-                            marginTop: scaleSize(3),
-                            color: '#A0A0A0',
-                            fontSize: scaleSize(12),
-                            lineHeight: scaleSize(17),
-                            fontWeight: '400',
-                          }}>
-                          能更有效帮助其他人哦～
-                        </Text>
-                      </View>
-                    </View>
-                  )}
-                </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => void handlePickImages()}
+                    style={{
+                      width: scaleSize(92),
+                      height: scaleSize(92),
+                      borderTopLeftRadius: scaleSize(16),
+                      borderTopRightRadius: scaleSize(16),
+                      borderBottomRightRadius: scaleSize(16),
+                      borderBottomLeftRadius: scaleSize(16),
+                      backgroundColor: '#F5F5F5',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <Text
+                      style={{
+                        color: '#222222',
+                        fontSize: scaleSize(34),
+                        lineHeight: scaleSize(34),
+                        fontWeight: '300',
+                      }}>
+                      +
+                    </Text>
+                  </Pressable>
+
+                  <View
+                    style={{
+                      marginLeft: scaleSize(20),
+                      flex: 1,
+                    }}>
+                    <Text
+                      style={{
+                        color: '#A0A0A0',
+                        fontSize: scaleSize(12),
+                        lineHeight: scaleSize(17),
+                        fontWeight: '400',
+                      }}>
+                      上传图片/视频
+                    </Text>
+                    <Text
+                      style={{
+                        marginTop: scaleSize(4),
+                        color: '#A0A0A0',
+                        fontSize: scaleSize(12),
+                        lineHeight: scaleSize(17),
+                        fontWeight: '400',
+                      }}>
+                      能更有效帮助其他人哦～
+                    </Text>
+                  </View>
+                </View>
               ) : null}
+              </View>
             </View>
           </OrderSectionCard>
 

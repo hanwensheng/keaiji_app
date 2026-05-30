@@ -29,18 +29,30 @@ export function UnsupportedDeviceSheet({
       onClose={onClose}
       title={`当前手机型号：${currentModel}`}
       description="抱歉，暂时不支持该机型"
-      contentAlign="center">
+      contentAlign="center"
+      showCloseIcon
+      titleStyle={{
+        fontSize: scaleSize(17),
+        lineHeight: scaleSize(24),
+        fontWeight: '600',
+      }}
+      descriptionStyle={{
+        marginTop: scaleSize(4),
+        color: '#222222',
+        fontSize: scaleSize(17),
+        lineHeight: scaleSize(24),
+        fontWeight: '600',
+      }}>
       <View
         style={{
           alignItems: 'center',
-          gap: scaleSize(12),
           width: '100%',
         }}>
         <View
           style={{
             flexDirection: 'row',
             gap: scaleSize(15),
-            marginTop: scaleSize(8),
+            marginTop: scaleSize(28),
           }}>
           <Pressable
             onPress={onRegisterModel}

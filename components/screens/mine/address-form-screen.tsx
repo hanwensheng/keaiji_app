@@ -19,6 +19,7 @@ import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
 import { showGlobalToast } from '@/components/ui/toast-service';
 import { normalizePhoneNumber, type AccountAddressInput, useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
 
 type AddressFormMode = 'create' | 'edit';
 
@@ -125,6 +126,7 @@ function AddressFieldRow({
 
 function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
   const router = useRouter();
+  const safeBack = useSafeRouterBack('/mine-addresses');
   const params = useLocalSearchParams<{ addressId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
   const { profile, loading, addAddress, updateAddress, deleteAddress, parseAddressText } = useAccountProfile();
@@ -283,12 +285,12 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
 
     if (mode === 'edit' && addressId) {
       await updateAddress(addressId, payload);
-      router.back();
+      safeBack();
       return;
     }
 
     await addAddress(payload);
-    router.back();
+    safeBack();
   };
 
   const handleDelete = async () => {
@@ -298,14 +300,14 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
 
     await deleteAddress(addressId);
     setDeleteDialogVisible(false);
-    router.back();
+    safeBack();
   };
 
   return (
     <>
       <MinePageShell
         title={mode === 'edit' ? '编辑收货地址' : '新增收货地址'}
-        onBack={() => router.back()}
+        onBack={safeBack}
         bodyPaddingHorizontal={20}
         bodyPaddingTop={12}
         rightSlotWidth={mode === 'edit' ? 52 : 36}
@@ -402,70 +404,61 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                 paddingHorizontal: scaleSize(16),
                 paddingVertical: scaleSize(14),
               }}>
-              {!clipboardTextPreview ? (
-                <>
-                  <Text
+              <AlignedTextInput
+                value={form.clipboardText ?? ''}
+                onChangeText={(nextValue) => updateField('clipboardText', nextValue)}
+                placeholder="试试粘贴收件人姓名、手机号、收货地址，可快速识别您的收货信息"
+                placeholderTextColor="#B4B4B4"
+                multiline
+                style={{
+                  minHeight: scaleSize(78),
+                  color: '#555555',
+                  fontSize: scaleSize(13),
+                  lineHeight: scaleSize(21),
+                  textAlignVertical: 'top',
+                  paddingTop: 0,
+                  paddingBottom: 0,
+                }}
+              />
+
+              <View
+                style={{
+                  marginTop: scaleSize(16),
+                  flexDirection: 'row',
+                  justifyContent: 'flex-end',
+                  gap: scaleSize(10),
+                }}>
+                {!clipboardTextPreview ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      void handlePasteAndParse();
+                    }}
+                    disabled={parsingClipboard}
                     style={{
-                      color: '#B4B4B4',
-                      fontSize: scaleSize(13),
-                      lineHeight: scaleSize(20),
+                      minWidth: scaleSize(104),
+                      height: scaleSize(32),
+                      borderRadius: scaleSize(16),
+                      borderWidth: 1,
+                      borderColor: '#1F1F1F',
+                      backgroundColor: '#FFFFFF',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      paddingHorizontal: scaleSize(14),
+                      opacity: parsingClipboard ? 0.6 : 1,
                     }}>
-                    试试粘贴收件人姓名、手机号、收货地址，可快速识别您的收货信息
-                  </Text>
-                  <View
-                    style={{
-                      marginTop: scaleSize(16),
-                      alignItems: 'flex-end',
-                    }}>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => {
-                        void handlePasteAndParse();
-                      }}
-                      disabled={parsingClipboard}
+                    <Text
                       style={{
-                        minWidth: scaleSize(104),
-                        height: scaleSize(32),
-                        borderRadius: scaleSize(16),
-                        borderWidth: 1,
-                        borderColor: '#1F1F1F',
-                        backgroundColor: '#FFFFFF',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        paddingHorizontal: scaleSize(14),
+                        color: '#1F1F1F',
+                        fontSize: scaleSize(13),
+                        lineHeight: scaleSize(16),
+                        fontWeight: '500',
                       }}>
-                      <Text
-                        style={{
-                          color: '#1F1F1F',
-                          fontSize: scaleSize(13),
-                          lineHeight: scaleSize(16),
-                          fontWeight: '500',
-                        }}>
-                        {parsingClipboard ? '识别中...' : '粘贴并识别'}
-                      </Text>
-                    </Pressable>
-                  </View>
-                </>
-              ) : null}
-
-              {clipboardTextPreview ? (
-                <>
-                  <Text
-                    style={{
-                      color: '#555555',
-                      fontSize: scaleSize(13),
-                      lineHeight: scaleSize(21),
-                    }}>
-                    {clipboardTextPreview}
-                  </Text>
-
-                  <View
-                    style={{
-                      marginTop: scaleSize(16),
-                      flexDirection: 'row',
-                      justifyContent: 'flex-end',
-                      gap: scaleSize(10),
-                    }}>
+                      {parsingClipboard ? '识别中...' : '粘贴并识别'}
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <>
                     <Pressable
                       accessibilityRole="button"
                       onPress={() => updateField('clipboardText', '')}
@@ -519,9 +512,9 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                         {parsingClipboard ? '识别中' : '识别'}
                       </Text>
                     </Pressable>
-                  </View>
-                </>
-              ) : null}
+                  </>
+                )}
+              </View>
             </View>
           ) : null}
 

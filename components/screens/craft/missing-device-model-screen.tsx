@@ -10,6 +10,7 @@ import { AlignedTextInput } from '@/components/ui/aligned-text-input';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useRequireLogin } from '@/hooks/use-require-login';
+import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 import { pickFirstParam } from '@/utils/route-params';
 
@@ -74,6 +75,7 @@ function InputCard({ label, placeholder, value, onChangeText, scaleSize }: Input
  */
 export function MissingDeviceModelScreen() {
   const router = useRouter();
+  const safeBack = useSafeRouterBack('/home');
   const params = useLocalSearchParams<{
     brand?: string | string[];
     model?: string | string[];
@@ -147,7 +149,7 @@ export function MissingDeviceModelScreen() {
           }}>
           <Pressable
             accessibilityRole="button"
-            onPress={() => router.back()}
+            onPress={safeBack}
             style={{
               width: scaleSize(24),
               height: scaleSize(24),

@@ -350,7 +350,7 @@ export function MineScreen() {
                       fontSize: scaleSize(13),
                       lineHeight: scaleSize(18),
                     }}>
-                    {orderCounts.all > 0 ? `全部 ${orderCounts.all}` : '全部'}
+                    全部
                   </Text>
                   <View
                     style={{

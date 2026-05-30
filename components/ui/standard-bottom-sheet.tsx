@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { Pressable, Text, View, type DimensionValue } from 'react-native';
+import { Pressable, Text, View, type DimensionValue, type TextStyle } from 'react-native';
 
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
@@ -19,6 +19,8 @@ type StandardBottomSheetProps = {
   keyboardAvoiding?: boolean;
   bottomPadding?: number;
   showCloseIcon?: boolean;
+  titleStyle?: TextStyle;
+  descriptionStyle?: TextStyle;
 };
 
 /**
@@ -38,6 +40,8 @@ export function StandardBottomSheet({
   keyboardAvoiding = false,
   bottomPadding,
   showCloseIcon = false,
+  titleStyle,
+  descriptionStyle,
 }: StandardBottomSheetProps) {
   const { scaleSize } = useDesignScale();
   const isCentered = contentAlign === 'center';
@@ -106,26 +110,32 @@ export function StandardBottomSheet({
             alignItems: isCentered ? 'center' : 'stretch',
           }}>
           <Text
-            style={{
-              color: '#222222',
-              fontSize: scaleSize(16),
-              lineHeight: scaleSize(20),
-              fontWeight: '600',
-              textAlign: isCentered ? 'center' : 'left',
-            }}>
+            style={[
+              {
+                color: '#222222',
+                fontSize: scaleSize(16),
+                lineHeight: scaleSize(20),
+                fontWeight: '600',
+                textAlign: isCentered ? 'center' : 'left',
+              },
+              titleStyle,
+            ]}>
             {title}
           </Text>
         </View>
 
         {description ? (
           <Text
-            style={{
-              marginTop: scaleSize(12),
-              color: '#999999',
-              fontSize: scaleSize(12),
-              lineHeight: scaleSize(18),
-              textAlign: isCentered ? 'center' : 'left',
-            }}>
+            style={[
+              {
+                marginTop: scaleSize(12),
+                color: '#999999',
+                fontSize: scaleSize(12),
+                lineHeight: scaleSize(18),
+                textAlign: isCentered ? 'center' : 'left',
+              },
+              descriptionStyle,
+            ]}>
             {description}
           </Text>
         ) : null}
