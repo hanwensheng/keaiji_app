@@ -47,7 +47,7 @@ type ActionItemProps = {
 
 function ActionItem({ label, active = false, onPress, children }: ActionItemProps) {
   const { scaleSize } = useDesignScale();
-  const color = '#222222';
+  const color = active ? '#017BF9' : '#222222';
 
   return (
     <Pressable
@@ -57,7 +57,7 @@ function ActionItem({ label, active = false, onPress, children }: ActionItemProp
         height: '100%',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: active ? '#F7F7F7' : 'transparent',
+        backgroundColor: active ? '#EEF6FF' : 'transparent',
         borderRadius: scaleSize(16),
       }}>
       <View
@@ -108,14 +108,7 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
   const [secondaryPanel, setSecondaryPanel] = useState<SecondaryPanelKey>(null);
   const isTextElement = selectedElement.type === 'text';
   const toolbarWidth = Math.min(scaleSize(345), windowWidth - scaleSize(24));
-  const normalFontPresets = useMemo(
-    () => DIY_TEXT_FONT_PRESETS.filter((preset) => !preset.commercial),
-    []
-  );
-  const commercialFontPresets = useMemo(
-    () => DIY_TEXT_FONT_PRESETS.filter((preset) => preset.commercial),
-    []
-  );
+  const fontPresets = useMemo(() => DIY_TEXT_FONT_PRESETS, []);
 
   useEffect(() => {
     setSecondaryPanel(null);
@@ -128,14 +121,14 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
           key: 'font',
           label: '字体',
           active: secondaryPanel === 'font',
-          icon: <DiyTextIcon size={scaleSize(22)} color="#222222" />,
+          icon: <DiyTextIcon size={scaleSize(22)} color={secondaryPanel === 'font' ? '#017BF9' : '#222222'} />,
           onPress: () => setSecondaryPanel((current) => (current === 'font' ? null : 'font')),
         },
         {
           key: 'color',
           label: '颜色',
           active: secondaryPanel === 'color',
-          icon: <DiyTextColorIcon size={scaleSize(22)} color="#222222" />,
+          icon: <DiyTextColorIcon size={scaleSize(22)} color={secondaryPanel === 'color' ? '#017BF9' : '#222222'} />,
           onPress: () => setSecondaryPanel((current) => (current === 'color' ? null : 'color')),
         },
         {
@@ -286,121 +279,87 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
       {isTextElement && secondaryPanel === 'font' ? (
         <View
           style={{
-            borderTopWidth: 1,
-            borderTopColor: '#F3F3F3',
+            width: toolbarWidth,
+            marginTop: scaleSize(8),
+            minHeight: scaleSize(42),
+            borderRadius: scaleSize(21),
             backgroundColor: '#FFFFFF',
-            paddingVertical: scaleSize(10),
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: scaleSize(8),
           }}>
           <View
             style={{
-              paddingHorizontal: scaleSize(16),
-              paddingBottom: scaleSize(10),
               flexDirection: 'row',
               alignItems: 'center',
-              justifyContent: 'space-between',
+              gap: scaleSize(6),
+              paddingRight: scaleSize(8),
             }}>
+            <Pressable
+              onPress={onDecreaseTextFontSize}
+              style={{
+                width: scaleSize(30),
+                height: scaleSize(30),
+                borderRadius: scaleSize(15),
+                backgroundColor: '#F7F7F7',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text
+                style={{
+                  color: '#222222',
+                  fontSize: scaleSize(18),
+                  lineHeight: scaleSize(20),
+                  fontWeight: '500',
+                }}>
+                -
+              </Text>
+            </Pressable>
+
             <Text
               style={{
-                color: '#666666',
-                fontSize: scaleSize(12),
-                lineHeight: scaleSize(16),
-                fontWeight: '500',
+                minWidth: scaleSize(26),
+                color: '#222222',
+                fontSize: scaleSize(13),
+                lineHeight: scaleSize(18),
+                fontWeight: '600',
+                textAlign: 'center',
               }}>
-              字号
+              {selectedTextFontSize ?? 24}
             </Text>
 
-            <View
+            <Pressable
+              onPress={onIncreaseTextFontSize}
               style={{
-                flexDirection: 'row',
+                width: scaleSize(30),
+                height: scaleSize(30),
+                borderRadius: scaleSize(15),
+                backgroundColor: '#F7F7F7',
                 alignItems: 'center',
-                gap: scaleSize(8),
+                justifyContent: 'center',
               }}>
-              <Pressable
-                onPress={onDecreaseTextFontSize}
+              <Text
                 style={{
-                  width: scaleSize(36),
-                  height: scaleSize(36),
-                  borderRadius: scaleSize(12),
-                  backgroundColor: '#F7F7F7',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  color: '#222222',
+                  fontSize: scaleSize(18),
+                  lineHeight: scaleSize(20),
+                  fontWeight: '500',
                 }}>
-                <Text
-                  style={{
-                    color: '#222222',
-                    fontSize: scaleSize(18),
-                    lineHeight: scaleSize(20),
-                    fontWeight: '500',
-                  }}>
-                  -
-                </Text>
-              </Pressable>
-
-              <View
-                style={{
-                  minWidth: scaleSize(56),
-                  height: scaleSize(36),
-                  borderRadius: scaleSize(12),
-                  backgroundColor: '#F7F7F7',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  paddingHorizontal: scaleSize(12),
-                }}>
-                <Text
-                  style={{
-                    color: '#222222',
-                    fontSize: scaleSize(13),
-                    lineHeight: scaleSize(16),
-                    fontWeight: '600',
-                  }}>
-                  {selectedTextFontSize ?? 24}
-                </Text>
-              </View>
-
-              <Pressable
-                onPress={onIncreaseTextFontSize}
-                style={{
-                  width: scaleSize(36),
-                  height: scaleSize(36),
-                  borderRadius: scaleSize(12),
-                  backgroundColor: '#F7F7F7',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                <Text
-                  style={{
-                    color: '#222222',
-                    fontSize: scaleSize(18),
-                    lineHeight: scaleSize(20),
-                    fontWeight: '500',
-                  }}>
-                  +
-                </Text>
-              </Pressable>
-            </View>
+                +
+              </Text>
+            </Pressable>
           </View>
-
-          <Text
-            style={{
-              paddingHorizontal: scaleSize(16),
-              paddingBottom: scaleSize(8),
-              color: '#999999',
-              fontSize: scaleSize(11),
-              lineHeight: scaleSize(16),
-              fontWeight: '500',
-            }}>
-            默认字体
-          </Text>
 
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            style={{ flex: 1 }}
             contentContainerStyle={{
-              paddingHorizontal: scaleSize(16),
-              gap: scaleSize(10),
+              gap: scaleSize(8),
               alignItems: 'center',
+              paddingRight: scaleSize(4),
             }}>
-            {normalFontPresets.map((preset) => {
+            {fontPresets.map((preset) => {
               const active = preset.key === selectedTextFontPresetKey;
 
               return (
@@ -408,21 +367,22 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
                   key={preset.key}
                   onPress={() => onSelectTextFontPreset(preset.key)}
                   style={{
-                    minWidth: scaleSize(92),
-                    height: scaleSize(40),
-                    borderRadius: scaleSize(14),
-                    paddingHorizontal: scaleSize(14),
-                    backgroundColor: active ? '#222222' : '#F7F7F7',
+                    minWidth: scaleSize(76),
+                    height: scaleSize(32),
+                    borderRadius: scaleSize(16),
+                    paddingHorizontal: scaleSize(12),
+                    backgroundColor: active ? '#017BF9' : '#F7F7F7',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}>
                   <Text
                     style={{
                       color: active ? '#FFFFFF' : '#222222',
-                      fontSize: scaleSize(14),
-                      lineHeight: scaleSize(18),
+                      fontSize: scaleSize(12),
+                      lineHeight: scaleSize(16),
                       fontWeight: preset.fontWeight,
                       fontFamily: preset.fontFamily,
+                      includeFontPadding: false,
                     }}>
                     {preset.previewText}
                   </Text>
@@ -430,80 +390,25 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
               );
             })}
           </ScrollView>
-
-          {commercialFontPresets.length > 0 ? (
-            <>
-              <Text
-                style={{
-                  marginTop: scaleSize(12),
-                  paddingHorizontal: scaleSize(16),
-                  paddingBottom: scaleSize(8),
-                  color: '#999999',
-                  fontSize: scaleSize(11),
-                  lineHeight: scaleSize(16),
-                  fontWeight: '500',
-                }}>
-                商用字体
-              </Text>
-
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{
-                  paddingHorizontal: scaleSize(16),
-                  gap: scaleSize(10),
-                  alignItems: 'center',
-                }}>
-                {commercialFontPresets.map((preset) => {
-                  const active = preset.key === selectedTextFontPresetKey;
-
-                  return (
-                    <Pressable
-                      key={preset.key}
-                      onPress={() => onSelectTextFontPreset(preset.key)}
-                      style={{
-                        minWidth: scaleSize(108),
-                        height: scaleSize(40),
-                        borderRadius: scaleSize(14),
-                        paddingHorizontal: scaleSize(14),
-                        backgroundColor: active ? '#222222' : '#F7F7F7',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}>
-                      <Text
-                        numberOfLines={1}
-                        style={{
-                          color: active ? '#FFFFFF' : '#222222',
-                          fontSize: scaleSize(13),
-                          lineHeight: scaleSize(17),
-                          fontWeight: preset.fontWeight,
-                          fontFamily: preset.fontFamily,
-                        }}>
-                        {preset.previewText}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </>
-          ) : null}
         </View>
       ) : null}
 
       {isTextElement && secondaryPanel === 'color' ? (
         <View
           style={{
-            borderTopWidth: 1,
-            borderTopColor: '#F3F3F3',
+            width: toolbarWidth,
+            marginTop: scaleSize(8),
+            minHeight: scaleSize(42),
+            borderRadius: scaleSize(21),
             backgroundColor: '#FFFFFF',
-            paddingVertical: scaleSize(10),
+            justifyContent: 'center',
           }}>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{
-              paddingHorizontal: scaleSize(16),
-              gap: scaleSize(10),
+              paddingHorizontal: scaleSize(12),
+              gap: scaleSize(9),
               alignItems: 'center',
             }}>
             {DIY_TEXT_COLOR_PRESETS.map((color) => {
@@ -518,8 +423,8 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
                     height: scaleSize(28),
                     borderRadius: scaleSize(14),
                     backgroundColor: color,
-                    borderWidth: active ? 2.5 : 1,
-                    borderColor: active ? '#222222' : color === '#FFFFFF' ? '#E6E6E6' : 'transparent',
+                    borderWidth: active ? 3 : 1,
+                    borderColor: active ? '#017BF9' : color === '#FFFFFF' ? '#E6E6E6' : 'transparent',
                   }}
                 />
               );

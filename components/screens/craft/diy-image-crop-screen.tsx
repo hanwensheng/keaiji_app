@@ -25,7 +25,7 @@ import {
   type DiyCropHandle,
   type DiyCropRect,
 } from '@/features/diy-editor/crop-utils';
-import { addImageAssetToDraft } from '@/features/diy-editor/repository';
+import { addImageAssetToDraft, storePendingCutoutAsset } from '@/features/diy-editor/repository';
 import type { DiySceneKey } from '@/features/diy-editor/types';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -267,7 +267,7 @@ export function DiyImageCropScreen() {
 
   /**
    * 确认裁剪并回写到草稿。
- * 普通图片模式会直接入稿；抠图模式会把结果同步写入抠图库并直接上前景画布。
+ * 普通图片模式会直接入稿；抠图模式必须拿到后端抠图结果后再挂起确认。
    */
   const handleConfirm = useCallback(async () => {
     if (!draftId || !imageUri || !displayFrame || !cropRect || !sourceSize.width || !sourceSize.height) {
@@ -296,22 +296,45 @@ export function DiyImageCropScreen() {
         }
       );
 
-      await new Promise((resolve) => setTimeout(resolve, mode === 'cutout' ? 900 : 120));
+      await new Promise((resolve) => setTimeout(resolve, 120));
+
+      if (mode === 'cutout') {
+        const savedCutout = await storePendingCutoutAsset({
+          draftId,
+          name: fileName,
+          asset: {
+            uri: result.uri,
+            width: result.width,
+            height: result.height,
+            fileName: cutoutFileName,
+            mimeType: 'image/png',
+            source: 'generated',
+            kind: 'cutout-result',
+          },
+        });
+
+        if (!savedCutout?.asset.remoteUri) {
+          throw new Error('抠图失败，请稍后重试。');
+        }
+
+        router.back();
+        return;
+      }
 
       const savedResult = await addImageAssetToDraft({
         draftId,
-        scene: mode === 'cutout' ? 'foreground' : sceneKey,
+        scene: sceneKey,
         name: fileName,
-        type: mode === 'cutout' ? 'cutout' : 'image',
-        kind: mode === 'cutout' ? 'cutout-result' : 'editor-image',
+        type: 'image',
+        kind: 'editor-image',
         asset: {
           uri: result.uri,
           width: result.width,
           height: result.height,
-          fileName: mode === 'cutout' ? cutoutFileName : croppedFileName,
+          fileName: croppedFileName,
           mimeType: 'image/png',
           source: 'generated',
-          kind: mode === 'cutout' ? 'cutout-result' : 'editor-image',
+          kind: 'editor-image',
         },
       });
 
@@ -324,8 +347,10 @@ export function DiyImageCropScreen() {
       const message =
         error instanceof Error && error.message.trim()
           ? error.message
+        : mode === 'cutout'
+          ? '抠图失败，请稍后重试。'
           : '图片裁剪或写入草稿失败，请稍后重试。';
-      Alert.alert('裁剪失败', message);
+      Alert.alert(mode === 'cutout' ? '抠图失败' : '裁剪失败', message);
     } finally {
       setIsSubmitting(false);
     }

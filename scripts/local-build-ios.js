@@ -1,0 +1,353 @@
+#!/usr/bin/env node
+
+const childProcess = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+
+function parseArgs(argv) {
+  const options = {
+    profile: process.env.LOCAL_IOS_PROFILE || 'preview-ipa',
+    outputDir: process.env.LOCAL_IOS_OUTPUT_DIR || path.join(process.cwd(), 'tmp', 'local-ios-builds'),
+    artifactPath: process.env.LOCAL_IOS_ARTIFACT || '',
+    runPrebuild: true,
+    prebuildOnly: false,
+    skipPreflight: false,
+    clearCache: false,
+  };
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    const next = argv[index + 1];
+
+    if (arg === '--profile' && next) {
+      options.profile = next;
+      index += 1;
+    } else if (arg === '--output-dir' && next) {
+      options.outputDir = path.resolve(next);
+      index += 1;
+    } else if (arg === '--artifact-path' && next) {
+      options.artifactPath = path.resolve(next);
+      index += 1;
+    } else if (arg === '--no-prebuild') {
+      options.runPrebuild = false;
+    } else if (arg === '--prebuild-only') {
+      options.prebuildOnly = true;
+    } else if (arg === '--skip-preflight') {
+      options.skipPreflight = true;
+    } else if (arg === '--clear-cache') {
+      options.clearCache = true;
+    } else if (arg === '--simulator') {
+      options.profile = 'ios-simulator';
+    } else if (arg === '--help' || arg === '-h') {
+      printHelp();
+      process.exit(0);
+    } else {
+      throw new Error(`Unknown argument: ${arg}`);
+    }
+  }
+
+  if (!options.artifactPath) {
+    const extension = options.profile === 'ios-simulator' ? 'tar.gz' : 'ipa';
+    options.artifactPath = path.join(options.outputDir, `keaiji-${options.profile}.${extension}`);
+  }
+
+  return options;
+}
+
+function printHelp() {
+  console.log(`
+Build the iOS app locally on macOS with Expo/EAS.
+
+Usage:
+  npm run ios:local:build
+  npm run ios:local:build -- --profile production
+  npm run ios:local:simulator
+  npm run ios:local:prebuild
+
+Environment:
+  LOCAL_IOS_PROFILE       EAS profile, default: preview-ipa
+  LOCAL_IOS_OUTPUT_DIR    Build artifact directory, default: tmp/local-ios-builds
+  LOCAL_IOS_ARTIFACT      Exact output artifact path
+
+Flags:
+  --profile <name>        EAS profile, e.g. preview-ipa, production, ios-simulator
+  --simulator             Shortcut for --profile ios-simulator
+  --output-dir <dir>      Build artifact directory
+  --artifact-path <path>  Exact output artifact path
+  --no-prebuild           Skip expo prebuild
+  --prebuild-only         Run native patch + expo prebuild, then stop
+  --skip-preflight        Skip local tool checks
+  --clear-cache           Pass --clear-cache to EAS local build
+`);
+}
+
+function log(message) {
+  console.log(`[local-ios] ${message}`);
+}
+
+function buildEnv(env = {}) {
+  return {
+    ...process.env,
+    LANG: 'en_US.UTF-8',
+    LC_ALL: 'en_US.UTF-8',
+    LC_CTYPE: 'en_US.UTF-8',
+    CI: process.env.CI || '1',
+    FASTLANE_DISABLE_COLORS: '1',
+    FASTLANE_OPT_OUT_USAGE: '1',
+    FASTLANE_SKIP_UPDATE_CHECK: '1',
+    FASTLANE_HIDE_CHANGELOG: '1',
+    COCOAPODS_DISABLE_STATS: 'true',
+    GIT_CONFIG_COUNT: '1',
+    GIT_CONFIG_KEY_0: 'http.version',
+    GIT_CONFIG_VALUE_0: 'HTTP/1.1',
+    ...env,
+  };
+}
+
+function run(command, args, options = {}) {
+  const printable = [command, ...args].join(' ');
+  log(`$ ${printable}`);
+  const result = childProcess.spawnSync(command, args, {
+    cwd: options.cwd || process.cwd(),
+    env: buildEnv(options.env),
+    encoding: 'utf8',
+    stdio: options.capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
+    shell: process.platform === 'win32',
+  });
+
+  if (options.capture) {
+    if (result.stdout) {
+      process.stdout.write(result.stdout);
+    }
+    if (result.stderr) {
+      process.stderr.write(result.stderr);
+    }
+  }
+
+  if (result.status !== 0) {
+    throw new Error(`Command failed (${result.status}): ${printable}`);
+  }
+
+  return result;
+}
+
+function commandExists(command) {
+  const result = childProcess.spawnSync('which', [command], {
+    env: buildEnv(),
+    encoding: 'utf8',
+  });
+  return result.status === 0;
+}
+
+function capture(command, args) {
+  const result = childProcess.spawnSync(command, args, {
+    cwd: process.cwd(),
+    env: buildEnv(),
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    shell: process.platform === 'win32',
+  });
+
+  return {
+    ok: result.status === 0,
+    output: `${result.stdout || ''}${result.stderr || ''}`.trim(),
+  };
+}
+
+function addPreflightError(errors, label, detail, fix) {
+  errors.push({ label, detail, fix });
+}
+
+function getXcodeVersion(output) {
+  const match = output.match(/Xcode\s+(\d+(?:\.\d+)?)/);
+  return match ? Number(match[1]) : null;
+}
+
+function preflight(options = {}) {
+  const errors = [];
+  const needsNativeBuildTools = !options.prebuildOnly;
+
+  if (process.platform !== 'darwin') {
+    addPreflightError(errors, 'macOS', `Current platform is ${process.platform}.`, 'Use a Mac to build iOS locally.');
+  }
+
+  if (needsNativeBuildTools) {
+    const xcodeVersion = capture('xcodebuild', ['-version']);
+    if (!xcodeVersion.ok) {
+      addPreflightError(errors, 'Xcode', xcodeVersion.output || 'xcodebuild not found.', 'Install Xcode from the App Store and open it once.');
+    } else {
+      log(`Xcode: ${xcodeVersion.output.replace(/\n/g, ' / ')}`);
+      const parsedXcodeVersion = getXcodeVersion(xcodeVersion.output);
+
+      if (parsedXcodeVersion !== null && parsedXcodeVersion < 16.1) {
+        addPreflightError(
+          errors,
+          'Xcode version',
+          `Found Xcode ${parsedXcodeVersion}. React Native 0.81 requires Xcode >= 16.1.`,
+          'Install Xcode 16.1 or newer, then select it with: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer'
+        );
+      }
+    }
+
+    const xcodePath = capture('xcode-select', ['-p']);
+    if (!xcodePath.ok) {
+      addPreflightError(errors, 'xcode-select', xcodePath.output || 'No active developer directory.', 'Run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer');
+    } else {
+      log(`Developer dir: ${xcodePath.output}`);
+    }
+
+    const firstLaunch = capture('xcodebuild', ['-checkFirstLaunchStatus']);
+    if (!firstLaunch.ok) {
+      addPreflightError(errors, 'Xcode first launch', firstLaunch.output || 'Xcode first launch tasks are incomplete.', 'Open Xcode once or run: sudo xcodebuild -runFirstLaunch');
+    }
+  }
+
+  const nodeVersion = capture('node', ['-v']);
+  if (!nodeVersion.ok) {
+    addPreflightError(errors, 'Node.js', nodeVersion.output || 'node not found.', 'Install Node.js before building.');
+  } else {
+    log(`Node: ${nodeVersion.output}`);
+  }
+
+  if (needsNativeBuildTools) {
+    if (!commandExists('pod')) {
+      addPreflightError(errors, 'CocoaPods', 'pod command not found.', 'Install it with Homebrew: brew install cocoapods');
+    } else {
+      const podVersion = capture('pod', ['--version']);
+      log(`CocoaPods: ${podVersion.output || 'installed'}`);
+    }
+
+    if (!commandExists('fastlane')) {
+      addPreflightError(errors, 'fastlane', 'fastlane command not found.', 'Install it with Homebrew: brew install fastlane');
+    } else {
+      const fastlaneVersion = capture('fastlane', ['--version']);
+      log(`fastlane: ${(fastlaneVersion.output || 'installed').split('\n')[0]}`);
+    }
+
+    const easVersion = capture('npx', ['eas-cli@latest', '--version']);
+    if (!easVersion.ok) {
+      addPreflightError(errors, 'EAS CLI', easVersion.output || 'eas-cli failed.', 'Check npm/network, then run: npx eas-cli@latest --version');
+    } else {
+      log(`EAS CLI: ${easVersion.output}`);
+    }
+
+    const identities = capture('security', ['find-identity', '-v', '-p', 'codesigning']);
+    if (identities.ok) {
+      log(identities.output.includes('0 valid identities') ? 'Code signing identities: none' : 'Code signing identities: found');
+    }
+  }
+
+  if (errors.length > 0) {
+    console.error('\n[local-ios] Preflight failed:\n');
+    errors.forEach((error) => {
+      console.error(`- ${error.label}: ${error.detail}`);
+      console.error(`  Fix: ${error.fix}`);
+    });
+    console.error('');
+    process.exit(1);
+  }
+}
+
+function ensureDir(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+}
+
+function patchIosPodfile() {
+  const podfilePath = path.join(process.cwd(), 'ios', 'Podfile');
+  const sdWebImageVendorPath = path.join(process.cwd(), 'ios', 'vendor', 'SDWebImage-5.21.7');
+  if (!fs.existsSync(podfilePath)) {
+    return;
+  }
+
+  const podfile = fs.readFileSync(podfilePath, 'utf8');
+  const podDeclaration = "  pod 'SDWebImage', :path => './vendor/SDWebImage-5.21.7'";
+
+  if (!fs.existsSync(path.join(sdWebImageVendorPath, 'SDWebImage.podspec'))) {
+    throw new Error('Missing ios/vendor/SDWebImage-5.21.7/SDWebImage.podspec. Restore the vendored SDWebImage source before building.');
+  }
+
+  if (podfile.includes(podDeclaration)) {
+    return;
+  }
+
+  if (!podfile.includes('  use_expo_modules!')) {
+    throw new Error('Unable to patch ios/Podfile: use_expo_modules! marker not found.');
+  }
+
+  const withoutOldOverride = podfile.replace(/\n\s+pod 'SDWebImage'.*\n/, '\n');
+  fs.writeFileSync(
+    podfilePath,
+    withoutOldOverride.replace('  use_expo_modules!', `  use_expo_modules!\n\n${podDeclaration}`)
+  );
+  log('Patched ios/Podfile to use vendored SDWebImage.');
+}
+
+function runWithRetry(command, args, options = {}) {
+  const retries = options.retries || 0;
+  let lastError;
+
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      if (attempt > 0) {
+        log(`Retrying failed command (${attempt}/${retries})...`);
+      }
+      return run(command, args, options);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  throw lastError;
+}
+
+function main() {
+  const options = parseArgs(process.argv.slice(2));
+
+  if (!options.skipPreflight) {
+    preflight(options);
+  }
+
+  ensureDir(path.dirname(options.artifactPath));
+
+  run('npm', ['run', 'native:patch']);
+
+  if (options.runPrebuild || options.prebuildOnly) {
+    run('npx', ['expo', 'prebuild', '--platform', 'ios']);
+  } else if (!fs.existsSync(path.join(process.cwd(), 'ios'))) {
+    throw new Error('ios/ does not exist. Run without --no-prebuild first.');
+  }
+
+  patchIosPodfile();
+
+  if (options.prebuildOnly) {
+    log('Prebuild completed.');
+    return;
+  }
+
+  const easArgs = [
+    'eas-cli@latest',
+    'build',
+    '-p',
+    'ios',
+    '--profile',
+    options.profile,
+    '--local',
+    '--output',
+    options.artifactPath,
+    '--non-interactive',
+  ];
+
+  if (options.clearCache) {
+    easArgs.push('--clear-cache');
+  }
+
+  runWithRetry('npx', easArgs, { retries: 1 });
+  log(`Artifact: ${options.artifactPath}`);
+}
+
+try {
+  main();
+} catch (error) {
+  console.error(`[local-ios] ${error instanceof Error ? error.message : String(error)}`);
+  process.exit(1);
+}

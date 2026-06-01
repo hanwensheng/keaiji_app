@@ -505,6 +505,7 @@ export function DiyCutoutResultSheet({
   previewUri,
   onCancel,
   onConfirm,
+  closeOnOverlayPress = true,
 }: CommonPanelProps & {
   /** 抠图完成后的预览图。 */
   previewUri?: string;
@@ -512,6 +513,8 @@ export function DiyCutoutResultSheet({
   onCancel: () => void;
   /** 确认添加到手机壳时触发。 */
   onConfirm: () => void;
+  /** 是否允许点击遮罩关闭。 */
+  closeOnOverlayPress?: boolean;
 }) {
   const { scaleSize } = useDesignScale();
   const bottomPadding = useBottomSafeSpacing({
@@ -523,7 +526,7 @@ export function DiyCutoutResultSheet({
     <BottomSheetModal
       visible={visible}
       onClose={onClose}
-      closeOnOverlayPress>
+      closeOnOverlayPress={closeOnOverlayPress}>
       <View
         style={{
           width: '100%',

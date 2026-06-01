@@ -1,5 +1,3 @@
-const appJson = require('./app.json');
-
 function toAssociatedDomain(universalLink) {
   if (!universalLink) {
     return null;
@@ -18,11 +16,11 @@ function toAssociatedDomain(universalLink) {
   }
 }
 
-module.exports = () => {
+module.exports = ({ config }) => {
   const isExpoGoMode = process.env.EXPO_GO === '1';
   const wechatAppId = process.env.EXPO_PUBLIC_WECHAT_APP_ID?.trim() || '';
   const universalLink = process.env.EXPO_PUBLIC_WECHAT_UNIVERSAL_LINK?.trim() || '';
-  const expo = { ...appJson.expo };
+  const expo = { ...config };
   const schemeList = Array.isArray(expo.scheme)
     ? [...expo.scheme]
     : typeof expo.scheme === 'string' && expo.scheme
@@ -54,8 +52,5 @@ module.exports = () => {
     });
   }
 
-  return {
-    ...appJson,
-    expo,
-  };
+  return expo;
 };

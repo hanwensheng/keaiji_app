@@ -364,6 +364,7 @@ export function createEmptyDraft(params: {
   draftId?: string;
   modelName: string;
   brandName?: string;
+  brandLogoUri?: string;
   caseBaseImageUri?: string;
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
@@ -383,6 +384,7 @@ export function createEmptyDraft(params: {
     status: 'editing',
     product: {
       brandName: params.brandName,
+      brandLogoUri: params.brandLogoUri,
       modelName: params.modelName,
       caseBaseImageUri: params.caseBaseImageUri,
       caseBackImageUri: params.caseBackImageUri,

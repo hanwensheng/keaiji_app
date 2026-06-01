@@ -32,6 +32,7 @@ import type {
 
 const ORDER_RECORDS_STORAGE_KEY = 'order.records.v1';
 const ORDER_PAYMENT_EXPIRATION_MINUTES = 5;
+const ORDER_REFUND_WINDOW_HOURS = 2;
 const ORDER_PAY_STATUS_POLL_ATTEMPTS = 4;
 const ORDER_PAY_STATUS_POLL_INTERVAL_MS = 1500;
 
@@ -68,6 +69,28 @@ function resolvePaymentDeadlineAt(createdAt?: string, paymentDeadlineAt?: string
   }
 
   return new Date(createdAtTimestamp + ORDER_PAYMENT_EXPIRATION_MINUTES * 60 * 1000).toISOString();
+}
+
+function resolveRefundDeadlineAt(paidAt?: string, refundDeadlineAt?: string) {
+  if (refundDeadlineAt) {
+    const refundDeadlineTimestamp = Date.parse(refundDeadlineAt);
+
+    if (!Number.isNaN(refundDeadlineTimestamp)) {
+      return new Date(refundDeadlineTimestamp).toISOString();
+    }
+  }
+
+  if (!paidAt) {
+    return undefined;
+  }
+
+  const paidAtTimestamp = Date.parse(paidAt);
+
+  if (Number.isNaN(paidAtTimestamp)) {
+    return undefined;
+  }
+
+  return new Date(paidAtTimestamp + ORDER_REFUND_WINDOW_HOURS * 60 * 60 * 1000).toISOString();
 }
 
 function isPaymentExpired(status: OrderStatus, paymentDeadlineAt?: string) {
@@ -126,6 +149,7 @@ function normalizeOrderRecord(input: OrderRecord): OrderRecord {
       ? new Date(Date.parse(input.createdAt)).toISOString()
       : new Date().toISOString();
   const normalizedPaymentDeadlineAt = resolvePaymentDeadlineAt(normalizedCreatedAt, input.paymentDeadlineAt);
+  const normalizedRefundDeadlineAt = resolveRefundDeadlineAt(input.paidAt, input.refundDeadlineAt);
   const normalizedStatus = isPaymentExpired(input.status, normalizedPaymentDeadlineAt) ? 'closed' : input.status;
 
   return {
@@ -140,6 +164,7 @@ function normalizeOrderRecord(input: OrderRecord): OrderRecord {
     couponDiscount: toSafeNumber(input.couponDiscount),
     payableAmount: toSafeNumber(input.payableAmount),
     paymentDeadlineAt: normalizedPaymentDeadlineAt,
+    refundDeadlineAt: normalizedRefundDeadlineAt,
     createdAt: normalizedCreatedAt,
     review: input.review
       ? {
@@ -402,8 +427,8 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
     payableAmount,
     paymentMethod: 'wechat',
     paymentDeadlineAt: readIsoTime(raw, ['paymentDeadlineAt', 'expireTime', 'closeTime']),
-    refundDeadlineAt: readIsoTime(raw, ['refundDeadlineAt', 'refundExpireTime']),
-    estimatedDeliveryText: readString(raw, ['estimatedDeliveryText', 'deliveryTimeText']),
+    refundDeadlineAt: readIsoTime(raw, ['refundDeadlineAt', 'refundExpireTime', 'refundTime']),
+    estimatedDeliveryText: readString(raw, ['estimatedDeliveryText', 'deliveryTimeText', 'deliveryTime']),
     logisticsSummary: readString(raw, ['logisticsSummary', 'logisticsStatus', 'orderStatusDesc']),
     logisticsDetail: readString(raw, ['logisticsDetail', 'logisticsInfo', 'courier', 'trackingNumber']),
     courier: readString(raw, ['courier', 'expressCompany', 'deliveryCompany']),

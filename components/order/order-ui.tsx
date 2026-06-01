@@ -100,8 +100,10 @@ export function useCountdownLabel(targetAt?: string) {
 export function OrderSectionCard({
   children,
   style,
+  elevated = true,
 }: PropsWithChildren<{
   style?: ViewStyle;
+  elevated?: boolean;
 }>) {
   const { scaleSize } = useDesignScale();
 
@@ -110,11 +112,11 @@ export function OrderSectionCard({
       style={{
         borderRadius: scaleSize(18),
         paddingHorizontal: scaleSize(16),
-        shadowColor: '#000000',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.025,
-        shadowRadius: scaleSize(18),
-        elevation: 1,
+        shadowColor: elevated ? '#000000' : 'transparent',
+        shadowOffset: { width: 0, height: elevated ? 6 : 0 },
+        shadowOpacity: elevated ? 0.025 : 0,
+        shadowRadius: elevated ? scaleSize(18) : 0,
+        elevation: elevated ? 1 : 0,
         ...(style ?? {}),
       }}>
       {children}

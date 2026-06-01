@@ -18,6 +18,9 @@ type OrderSheetContainerProps = {
   keyboardAvoiding?: boolean;
   bodyTopSpacing?: number;
   sheetStyle?: ViewStyle;
+  contentStyle?: ViewStyle;
+  overlayColor?: string;
+  overlayOpacity?: number;
 };
 
 type OrderSheetButtonProps = {
@@ -53,6 +56,9 @@ export function OrderSheetContainer({
   keyboardAvoiding = false,
   bodyTopSpacing,
   sheetStyle,
+  contentStyle,
+  overlayColor,
+  overlayOpacity,
 }: OrderSheetContainerProps) {
   const { scaleSize } = useDesignScale();
   const { height } = useWindowDimensions();
@@ -72,6 +78,8 @@ export function OrderSheetContainer({
       onAfterClose={onAfterClose}
       closeOnOverlayPress={!closeDisabled && closeOnOverlayPress}
       keyboardAvoiding={keyboardAvoiding}
+      overlayColor={overlayColor}
+      overlayOpacity={overlayOpacity}
       sheetStyle={{
         maxHeight: maxSheetHeight,
         ...(sheetStyle ?? {}),
@@ -81,6 +89,7 @@ export function OrderSheetContainer({
           paddingTop: scaleSize(18),
           paddingHorizontal: scaleSize(14),
           paddingBottom: bottomPadding,
+          ...(contentStyle ?? {}),
         }}>
         <View
           style={{

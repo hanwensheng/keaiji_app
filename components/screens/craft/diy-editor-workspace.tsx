@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   InteractionManager,
+  Modal,
   Platform,
   Pressable,
   Text,
@@ -45,8 +46,10 @@ import {
 import { DiyEditorOpacitySlider } from '@/components/diy-editor/diy-editor-opacity-slider';
 import { DiyEditorSelectionActions } from '@/components/diy-editor/diy-editor-selection-actions';
 import { DiyEditorToolbar } from '@/components/diy-editor/diy-editor-toolbar';
+import { showGlobalToast } from '@/components/ui/toast-service';
 import {
   DiyCutoutPanel,
+  DiyCutoutResultSheet,
   DiyImagePanel,
   DiyLayersPanel,
   DiyStickerPanel,
@@ -105,6 +108,210 @@ type DiyEditorWorkspaceProps = {
   mode: 'single' | 'dual';
 };
 
+function DiyHelpModal({
+  visible,
+  isDualMode,
+  onClose,
+}: {
+  visible: boolean;
+  isDualMode: boolean;
+  onClose: () => void;
+}) {
+  const { scaleSize } = useDesignScale();
+  const lines = isDualMode
+    ? [
+        '1. 先在背景图里完成底图设计。',
+        '2. 点击下一步进入前景图设计。',
+        '3. 前景编辑时会叠加背景图参考，透明度默认 70%。',
+        '4. 预览和提交都会输出最终合成图。',
+      ]
+    : [
+        '1. 直接在设计界面上传图片、抠图、文字或贴纸。',
+        '2. 选中元素后可拖拽、缩放、旋转，也能复制、翻转和调整层级。',
+        '3. 点预览查看成图效果，满意后再提交设计。',
+      ];
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable
+        onPress={onClose}
+        style={{
+          flex: 1,
+          backgroundColor: 'rgba(0,0,0,0.28)',
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: scaleSize(32),
+        }}>
+        <Pressable
+          style={{
+            width: '100%',
+            maxWidth: scaleSize(320),
+            borderRadius: scaleSize(16),
+            backgroundColor: '#FFFFFF',
+            paddingTop: scaleSize(22),
+            paddingHorizontal: scaleSize(22),
+            paddingBottom: scaleSize(18),
+          }}>
+          <Text
+            style={{
+              color: '#222222',
+              fontSize: scaleSize(17),
+              lineHeight: scaleSize(24),
+              fontWeight: '600',
+              textAlign: 'left',
+            }}>
+            如何使用
+          </Text>
+          <View style={{ marginTop: scaleSize(14), gap: scaleSize(8) }}>
+            {lines.map((line) => (
+              <Text
+                key={line}
+                style={{
+                  color: '#555555',
+                  fontSize: scaleSize(14),
+                  lineHeight: scaleSize(21),
+                  textAlign: 'left',
+                }}>
+                {line}
+              </Text>
+            ))}
+          </View>
+          <Pressable
+            onPress={onClose}
+            style={{
+              marginTop: scaleSize(20),
+              height: scaleSize(42),
+              borderRadius: 999,
+              backgroundColor: '#222222',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Text
+              style={{
+                color: '#FFFFFF',
+                fontSize: scaleSize(14),
+                lineHeight: scaleSize(18),
+                fontWeight: '600',
+              }}>
+              我知道了
+            </Text>
+          </Pressable>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+function DiyLeaveConfirmSheet({
+  visible,
+  onClose,
+  onContinueEdit,
+  onSaveAndLeave,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onContinueEdit: () => void;
+  onSaveAndLeave: () => void;
+}) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable
+        onPress={onClose}
+        style={{
+          flex: 1,
+          backgroundColor: 'rgba(0,0,0,0.28)',
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: scaleSize(32),
+        }}>
+        <Pressable
+          style={{
+            width: '100%',
+            maxWidth: scaleSize(320),
+            borderRadius: scaleSize(16),
+            backgroundColor: '#FFFFFF',
+            paddingTop: scaleSize(24),
+            paddingHorizontal: scaleSize(20),
+            paddingBottom: scaleSize(18),
+          }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onClose}
+            style={{
+              position: 'absolute',
+              top: scaleSize(10),
+              right: scaleSize(10),
+              width: scaleSize(32),
+              height: scaleSize(32),
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Text
+              style={{
+                color: '#9B9B9B',
+                fontSize: scaleSize(22),
+                lineHeight: scaleSize(24),
+                fontWeight: '300',
+              }}>
+              ×
+            </Text>
+          </Pressable>
+
+          <Text
+            style={{
+              color: '#222222',
+              fontSize: scaleSize(17),
+              lineHeight: scaleSize(24),
+              fontWeight: '600',
+              textAlign: 'center',
+            }}>
+            您是否要返回首页？
+          </Text>
+          <View
+            style={{
+              marginTop: scaleSize(28),
+              flexDirection: 'row',
+              gap: scaleSize(12),
+            }}>
+            <Pressable
+              onPress={onContinueEdit}
+              style={{
+                flex: 1,
+                height: scaleSize(46),
+                borderRadius: scaleSize(23),
+                borderWidth: 1,
+                borderColor: '#222222',
+                backgroundColor: '#FFFFFF',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text style={{ color: '#222222', fontSize: scaleSize(14), fontWeight: '500' }}>
+                继续编辑
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={onSaveAndLeave}
+              style={{
+                flex: 1,
+                height: scaleSize(46),
+                borderRadius: scaleSize(23),
+                backgroundColor: '#222222',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '600' }}>
+                保存并返回
+              </Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
 /**
  * DIY 编辑器页面主体。
  * 负责承接手机工艺页第三步“选择图案”的正式编辑流程。
@@ -144,6 +351,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const [submitting, setSubmitting] = useState(false);
   const [cutoutPanelVisible, setCutoutPanelVisible] = useState(false);
   const [cutoutPanelMode, setCutoutPanelMode] = useState<'library' | 'guide'>('library');
+  const [helpVisible, setHelpVisible] = useState(false);
+  const [leaveConfirmVisible, setLeaveConfirmVisible] = useState(false);
   const [textStyleDraft, setTextStyleDraft] = useState<TextStyleDraft>(DEFAULT_TEXT_STYLE_DRAFT);
   const [editorViewportHeight, setEditorViewportHeight] = useState(0);
   const [canvasViewport, setCanvasViewport] = useState<CanvasViewport>({
@@ -183,6 +392,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     selectedElement,
     activeScene,
     cutoutLibraryAssets,
+    pendingCutoutAsset,
     orderedLayerElements,
     stickerPresets,
     canUndo,
@@ -195,6 +405,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     addImageFromPicker,
     addCutoutFromPicker,
     addCutoutToCanvas,
+    dismissPendingCutout,
     removeCutoutAsset,
     addTextElement,
     updateSelectedTextContent,
@@ -225,6 +436,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const assetUriMap = useMemo(() => {
     return Object.fromEntries((draft?.assets ?? []).map((item) => [item.id, item.uri]));
   }, [draft?.assets]);
+  const pendingCutoutPreviewUri = pendingCutoutAsset
+    ? assetUriMap[pendingCutoutAsset.id] ?? pendingCutoutAsset.remoteUri ?? pendingCutoutAsset.uri
+    : undefined;
   const selectedTextElement = selectedElement?.type === 'text' ? selectedElement : undefined;
   const currentDraftId = draft?.draftId ?? routeDraftId;
   const hasEditableContent = useMemo(
@@ -269,6 +483,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       }
     };
   }, []);
+
+  const closeAllEditorPopups = useCallback(() => {
+    pendingCutoutPickerLaunchRef.current = false;
+    setCutoutPanelMode('library');
+    setCutoutPanelVisible(false);
+    setHelpVisible(false);
+    closeTool();
+  }, [closeTool]);
 
   /**
    * 抠图工具面板使用单一 sheet，在“图库 / 说明”之间切换内容，
@@ -521,6 +743,12 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    * 打开预览。
    */
   const handleOpenPreview = useCallback(async () => {
+    if (pendingCutoutAsset) {
+      showGlobalToast('请先确认或取消当前抠图结果');
+      return;
+    }
+
+    closeAllEditorPopups();
     const requestToken = previewRequestTokenRef.current + 1;
     previewRequestTokenRef.current = requestToken;
     InteractionManager.runAfterInteractions(() => {
@@ -559,7 +787,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         });
       })();
     });
-  }, [captureOrderPrintImages, draft, isDualMode, router]);
+  }, [captureOrderPrintImages, closeAllEditorPopups, draft, isDualMode, pendingCutoutAsset, router]);
 
   const canAdvanceToForeground = !isDualMode || (draft ? hasVisibleSceneContent(draft.scenes.background.elements) : false);
 
@@ -577,29 +805,56 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     }
   }, [captureOrderPrintImages, saveNow]);
 
+  const handleRequestLeave = useCallback(() => {
+    if (pendingCutoutAsset) {
+      showGlobalToast('请先确认或取消当前抠图结果');
+      return;
+    }
+
+    closeAllEditorPopups();
+    setLeaveConfirmVisible(true);
+  }, [closeAllEditorPopups, pendingCutoutAsset]);
+
+  const handleConfirmLeave = useCallback(async () => {
+    setLeaveConfirmVisible(false);
+    try {
+      if (hasEditableContent) {
+        await handleSave();
+      }
+    } finally {
+      if (router.canGoBack()) {
+        router.back();
+        return;
+      }
+
+      router.replace('/home');
+    }
+  }, [handleSave, hasEditableContent, router]);
+
   /**
    * 打开使用说明。
    */
   const handleOpenHelp = useCallback(() => {
-    if (isDualMode) {
-      Alert.alert(
-        '如何使用',
-        '1. 先在背景图里完成底图设计。\n2. 点击下一步进入前景图设计。\n3. 前景编辑时会叠加背景图参考，透明度默认 70%。\n4. 预览和提交都会输出最终合成图。'
-      );
+    if (pendingCutoutAsset) {
+      showGlobalToast('请先确认或取消当前抠图结果');
       return;
     }
 
-    Alert.alert(
-      '如何使用',
-      '1. 直接在设计界面上传图片、抠图、文字或贴纸。\n2. 选中元素后可拖拽、缩放、旋转，也能复制、翻转和调整层级。\n3. 点预览查看成图效果，满意后再提交设计。'
-    );
-  }, [isDualMode]);
+    closeTool();
+    setHelpVisible(true);
+  }, [closeTool, pendingCutoutAsset]);
 
   /**
    * 提交设计并回到手机工艺页。
    */
   const handleSubmit = useCallback(async () => {
+    if (pendingCutoutAsset) {
+      showGlobalToast('请先确认或取消当前抠图结果');
+      return;
+    }
+
     try {
+      closeAllEditorPopups();
       setSubmitting(true);
       const exportImages = await captureOrderPrintImages();
       const savedDraft = await submitDraft({
@@ -620,7 +875,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     } finally {
       setSubmitting(false);
     }
-  }, [captureOrderPrintImages, router, submitDraft]);
+  }, [captureOrderPrintImages, closeAllEditorPopups, pendingCutoutAsset, router, submitDraft]);
 
   /**
    * 点击画布元素时自动切换到对应场景。
@@ -768,12 +1023,15 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           ? `/diy-editor?model=${encodeURIComponent(modelName)}${brandName ? `&brand=${encodeURIComponent(brandName)}` : ''}`
           : '/diy-editor';
 
-    if (!requireLogin(returnTo)) {
+    closeAllEditorPopups();
+    const isLoggedIn = requireLogin(returnTo);
+
+    if (!isLoggedIn) {
       return;
     }
 
     setCutoutPanelMode('guide');
-  }, [brandName, currentDraftId, modelName, requireLogin]);
+  }, [brandName, closeAllEditorPopups, currentDraftId, modelName, requireLogin]);
 
   /**
    * 关闭抠图面板。
@@ -782,6 +1040,22 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     setCutoutPanelMode('library');
     closeTool();
   }, [closeTool]);
+
+  const handleCancelPendingCutout = useCallback(() => {
+    void dismissPendingCutout();
+  }, [dismissPendingCutout]);
+
+  const handleConfirmPendingCutout = useCallback(() => {
+    if (!pendingCutoutAsset?.id) {
+      return;
+    }
+
+    void addCutoutToCanvas(pendingCutoutAsset.id);
+  }, [addCutoutToCanvas, pendingCutoutAsset?.id]);
+
+  const handleBlockedPendingCutoutClose = useCallback(() => {
+    showGlobalToast('请先确认或取消当前抠图结果');
+  }, []);
 
   /**
    * 阅读抠图说明后，正式进入选图与裁剪流程。
@@ -845,7 +1119,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       {isDualMode ? (
         <DiyEditorHeader
           activeScene={draft.activeScene}
-          onBack={() => router.back()}
+          onBack={handleRequestLeave}
           onHelp={handleOpenHelp}
           onSelectScene={(scene) => {
             if (scene === 'foreground' && !draft.summary.hasBackgroundContent) {
@@ -868,7 +1142,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           <Pressable
             accessibilityRole="button"
             hitSlop={12}
-            onPress={() => router.back()}
+            onPress={handleRequestLeave}
             style={{
               position: 'absolute',
               left: scaleSize(14),
@@ -1256,6 +1530,24 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           onDeleteLayer={deleteElementById}
         />
       ) : null}
+
+      <DiyCutoutResultSheet
+        visible={Boolean(pendingCutoutAsset)}
+        previewUri={pendingCutoutPreviewUri}
+        onClose={handleBlockedPendingCutoutClose}
+        onCancel={handleCancelPendingCutout}
+        onConfirm={handleConfirmPendingCutout}
+        closeOnOverlayPress={false}
+      />
+
+      <DiyHelpModal visible={helpVisible} isDualMode={isDualMode} onClose={() => setHelpVisible(false)} />
+
+      <DiyLeaveConfirmSheet
+        visible={leaveConfirmVisible}
+        onClose={() => setLeaveConfirmVisible(false)}
+        onContinueEdit={() => setLeaveConfirmVisible(false)}
+        onSaveAndLeave={handleConfirmLeave}
+      />
     </View>
   );
 }

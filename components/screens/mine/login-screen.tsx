@@ -138,6 +138,7 @@ export function LoginScreen() {
   const [oneTapSubmitting, setOneTapSubmitting] = useState(false);
   const pendingActionRef = useRef<LoginAction | null>(null);
   const shouldContinueAfterCloseRef = useRef(false);
+  const pendingLegalRouteRef = useRef<Href | null>(null);
   const oneTapPhoneLabel = profile?.phone ? maskPhoneNumber(profile.phone) : '本机号码';
   const bottomSafeSpacing = useBottomSafeSpacing({
     minimum: scaleSize(24),
@@ -293,6 +294,15 @@ export function LoginScreen() {
   };
 
   const handleAgreementAfterClose = () => {
+    if (pendingLegalRouteRef.current) {
+      const nextRoute = pendingLegalRouteRef.current;
+      pendingLegalRouteRef.current = null;
+      pendingActionRef.current = null;
+      shouldContinueAfterCloseRef.current = false;
+      router.push(nextRoute);
+      return;
+    }
+
     const nextAction = shouldContinueAfterCloseRef.current ? pendingActionRef.current : null;
     pendingActionRef.current = null;
     shouldContinueAfterCloseRef.current = false;
@@ -303,6 +313,15 @@ export function LoginScreen() {
 
     void executeLoginAction(nextAction);
   };
+
+  const handleOpenLegalFromSheet = useCallback(
+    (route: Href) => {
+      pendingLegalRouteRef.current = route;
+      shouldContinueAfterCloseRef.current = false;
+      setAgreementSheetVisible(false);
+    },
+    []
+  );
 
   return (
     <>
@@ -469,9 +488,9 @@ export function LoginScreen() {
         onClose={handleCloseAgreementSheet}
         onAfterClose={handleAgreementAfterClose}
         onAccept={handleAcceptAgreement}
-        onOpenAgreement={() => router.push('/service-agreement')}
-        onOpenPrivacy={() => router.push('/privacy-policy')}
-        onOpenCertification={() => router.push('/service-agreement')}
+        onOpenAgreement={() => handleOpenLegalFromSheet('/service-agreement')}
+        onOpenPrivacy={() => handleOpenLegalFromSheet('/privacy-policy')}
+        onOpenCertification={() => handleOpenLegalFromSheet('/service-agreement')}
       />
     </>
   );

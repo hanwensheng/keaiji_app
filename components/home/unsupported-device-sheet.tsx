@@ -1,7 +1,8 @@
 import { Pressable, Text, View } from 'react-native';
 
 import { useDesignScale } from '@/hooks/use-design-scale';
-import { StandardBottomSheet } from '@/components/ui/standard-bottom-sheet';
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
+import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 
 type UnsupportedDeviceSheetProps = {
   visible: boolean;
@@ -22,37 +23,82 @@ export function UnsupportedDeviceSheet({
   onDesignOtherModel,
 }: UnsupportedDeviceSheetProps) {
   const { scaleSize } = useDesignScale();
+  const bottomPadding = useBottomSafeSpacing({
+    minimum: scaleSize(24),
+    extra: scaleSize(16),
+  });
 
   return (
-    <StandardBottomSheet
+    <BottomSheetModal
       visible={visible}
       onClose={onClose}
-      title={`当前手机型号：${currentModel}`}
-      description="抱歉，暂时不支持该机型"
-      contentAlign="center"
-      showCloseIcon
-      titleStyle={{
-        fontSize: scaleSize(17),
-        lineHeight: scaleSize(24),
-        fontWeight: '600',
-      }}
-      descriptionStyle={{
-        marginTop: scaleSize(4),
-        color: '#222222',
-        fontSize: scaleSize(17),
-        lineHeight: scaleSize(24),
-        fontWeight: '600',
+      closeOnOverlayPress
+      overlayColor="#000000"
+      overlayOpacity={0.32}
+      sheetStyle={{
+        minHeight: scaleSize(236),
+        borderTopLeftRadius: scaleSize(24),
+        borderTopRightRadius: scaleSize(24),
       }}>
       <View
         style={{
-          alignItems: 'center',
           width: '100%',
+          paddingTop: scaleSize(22),
+          paddingHorizontal: scaleSize(20),
+          paddingBottom: bottomPadding,
         }}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onClose}
+          style={{
+            position: 'absolute',
+            right: scaleSize(16),
+            top: scaleSize(14),
+            width: scaleSize(32),
+            height: scaleSize(32),
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 2,
+          }}>
+          <Text
+            style={{
+              color: '#9B9B9B',
+              fontSize: scaleSize(22),
+              lineHeight: scaleSize(24),
+              fontWeight: '300',
+            }}>
+            ×
+          </Text>
+        </Pressable>
+
+        <Text
+          style={{
+            color: '#222222',
+            fontSize: scaleSize(17),
+            lineHeight: scaleSize(24),
+            fontWeight: '600',
+            textAlign: 'center',
+            paddingHorizontal: scaleSize(20),
+          }}>
+          当前手机型号：{currentModel}
+        </Text>
+        <Text
+          style={{
+            marginTop: scaleSize(4),
+            color: '#222222',
+            fontSize: scaleSize(17),
+            lineHeight: scaleSize(24),
+            fontWeight: '600',
+            textAlign: 'center',
+          }}>
+          抱歉，暂时不支持该机型
+        </Text>
+
         <View
           style={{
             flexDirection: 'row',
             gap: scaleSize(15),
-            marginTop: scaleSize(28),
+            marginTop: scaleSize(42),
           }}>
           <Pressable
             onPress={onRegisterModel}
@@ -98,6 +144,6 @@ export function UnsupportedDeviceSheet({
           </Pressable>
         </View>
       </View>
-    </StandardBottomSheet>
+    </BottomSheetModal>
   );
 }

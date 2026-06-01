@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { getAccessToken } from '@/api';
 import { MinePageShell, MinePrimaryButton } from '@/components/mine';
@@ -12,7 +12,6 @@ import {
 } from '@/components/order';
 import type { AccountProfile } from '@/features/account';
 import { useAccountProfile } from '@/features/account';
-import { createPreviewSession } from '@/features/diy-editor/preview-session';
 import { loadDiyDraft } from '@/features/diy-editor/repository';
 import type { OrderProductSnapshot } from '@/features/order';
 import { useOrders } from '@/features/order';
@@ -198,34 +197,6 @@ export function OrderConfirmScreen() {
     router.replace('/mine-orders');
   };
 
-  const handleOpenPreview = () => {
-    if (!product || !hasAddress) {
-      return;
-    }
-
-    const sessionId = createPreviewSession({
-      source: 'order',
-      title: '预览',
-      imageUri: product.previewUri,
-      modelUrl: product.caseModelGlbUri,
-      modelName: product.modelName,
-      effectLabel: product.effectLabel,
-      materialLabel: product.materialLabel,
-      baseTextureUri: product.caseBackImageUri,
-      caseMaterialTextureUri: product.caseMaterialImageUri,
-      maskTextureUri: product.caseMaskImageUri,
-      backgroundTextureUri: product.backgroundTextureUri,
-      backgroundLayerOpacity: product.backgroundLayerOpacity ?? 1,
-      foregroundTextureUri: product.foregroundTextureUri,
-      allowZRotation: false,
-    });
-
-    router.push({
-      pathname: '/design-preview',
-      params: { sessionId },
-    });
-  };
-
   return (
     <>
       <MinePageShell
@@ -279,9 +250,9 @@ export function OrderConfirmScreen() {
               opacity: hasAddress ? 1 : 0.42,
             }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-              <Pressable disabled={!hasAddress} onPress={handleOpenPreview}>
+              <View pointerEvents="none">
                 <OrderProductPreview previewUri={product?.previewUri} />
-              </Pressable>
+              </View>
 
               <View style={{ flex: 1, marginLeft: scaleSize(14) }}>
                 <Text

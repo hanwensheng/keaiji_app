@@ -15,6 +15,8 @@ export type MyDesignCardItem = {
   draftId: string;
   /** 手机品牌。 */
   brandName?: string;
+  /** 手机品牌接口返回的 logo。 */
+  brandLogoUri?: string;
   /** 手机型号全称。 */
   modelName: string;
   /** 首页顶部使用的紧凑标签。 */
@@ -87,11 +89,26 @@ function HuaweiMark({ size, color = '#222222' }: { size: number; color?: string 
  */
 function BrandMark({
   brandName,
+  brandLogoUri,
   scaleSize,
 }: {
   brandName?: string;
+  brandLogoUri?: string;
   scaleSize: (value: number) => number;
 }) {
+  if (brandLogoUri) {
+    return (
+      <Image
+        source={{ uri: brandLogoUri }}
+        resizeMode="contain"
+        style={{
+          width: scaleSize(12),
+          height: scaleSize(12),
+        }}
+      />
+    );
+  }
+
   const normalizedBrand = brandName?.trim().toLowerCase();
 
   if (normalizedBrand?.includes('华为') || normalizedBrand?.includes('huawei')) {
@@ -172,7 +189,11 @@ function MyDesignCard({
           alignItems: 'center',
         }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(3) }}>
-          <BrandMark brandName={item.brandName} scaleSize={scaleSize} />
+          <BrandMark
+            brandName={item.brandName}
+            brandLogoUri={item.brandLogoUri}
+            scaleSize={scaleSize}
+          />
           <Text
             numberOfLines={1}
             style={{
@@ -220,7 +241,6 @@ function MyDesignCard({
  * 开始面板仍会覆盖在最上层，但首页本体也需要有自己的空内容承接。
  */
 function MyDesignsEmptyState() {
-  const { scaleSize } = useDesignScale();
   return null;
   // return (
   //   <View

@@ -25,6 +25,8 @@ import { useDesignScale } from '@/hooks/use-design-scale';
 import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
+const PENDING_SHIPMENT_REFUND_WINDOW_MS = 2 * 60 * 60 * 1000;
+
 function pickFirstParam(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value;
 }
@@ -73,6 +75,37 @@ function getDetailTitle(order?: OrderRecord | null) {
   }
 }
 
+function isFutureTime(value?: string) {
+  if (!value) {
+    return false;
+  }
+
+  const timestamp = Date.parse(value);
+  return !Number.isNaN(timestamp) && timestamp > Date.now();
+}
+
+function resolveRefundDeadline(order?: OrderRecord | null) {
+  if (!order) {
+    return undefined;
+  }
+
+  if (order.refundDeadlineAt) {
+    return order.refundDeadlineAt;
+  }
+
+  if (!order.paidAt) {
+    return undefined;
+  }
+
+  const paidAtTimestamp = Date.parse(order.paidAt);
+
+  if (Number.isNaN(paidAtTimestamp)) {
+    return undefined;
+  }
+
+  return new Date(paidAtTimestamp + PENDING_SHIPMENT_REFUND_WINDOW_MS).toISOString();
+}
+
 export function OrderDetailScreen() {
   const router = useRouter();
   const safeBack = useSafeRouterBack('/mine-orders');
@@ -83,8 +116,10 @@ export function OrderDetailScreen() {
   const orderId = pickFirstParam(params.orderId);
   const order = useMemo(() => orders.find((item) => item.orderId === orderId) ?? null, [orderId, orders]);
   const paymentCountdown = useCountdownLabel(order?.paymentDeadlineAt);
-  const refundCountdown = useCountdownLabel(order?.refundDeadlineAt);
+  const refundDeadlineAt = resolveRefundDeadline(order);
+  const refundCountdown = useCountdownLabel(refundDeadlineAt);
   const displayStatus = order ? getDisplayOrderStatus(order) : null;
+  const canRefundPendingShipment = displayStatus === 'pending-shipment' && isFutureTime(refundDeadlineAt);
   const paymentActionLabel =
     displayStatus === 'pending-payment' && paymentCountdown ? `去支付 ${paymentCountdown}` : '去支付';
   const [expanded, setExpanded] = useState(false);
@@ -306,7 +341,7 @@ export function OrderDetailScreen() {
   return (
     <>
       <MinePageShell
-        title={displayStatus === 'completed' ? '' : displayStatus === 'closed' ? '交易关闭' : getDetailTitle(order)}
+        title={displayStatus === 'closed' ? '交易关闭' : getDetailTitle(order)}
         onBack={safeBack}
         backgroundColor={displayStatus === 'completed' ? '#F2F2F2' : undefined}
         bodyPaddingHorizontal={14}
@@ -353,7 +388,7 @@ export function OrderDetailScreen() {
               onRight={() => void handlePay()}
               disabled={paySubmitting}
             />
-          ) : displayStatus === 'pending-shipment' ? (
+          ) : displayStatus === 'pending-shipment' && canRefundPendingShipment ? (
             <SingleFooter label={refundCountdown ? `申请退款 ${refundCountdown}` : '申请退款'} onPress={() => setRefundVisible(true)} />
           ) : displayStatus === 'pending-receive' ? (
             <DoubleFooter
@@ -362,7 +397,7 @@ export function OrderDetailScreen() {
               onLeft={() => void handleViewLogistics()}
               onRight={() => setConfirmReceiveVisible(true)}
             />
-          ) : (
+          ) : displayStatus === 'completed' ? (
             <TripleFooter
               labels={[
                 { text: '查看物流', onPress: () => void handleViewLogistics() },
@@ -387,7 +422,7 @@ export function OrderDetailScreen() {
                     },
               ]}
             />
-          )
+          ) : null
         }>
           <ScrollView
           bounces={false}

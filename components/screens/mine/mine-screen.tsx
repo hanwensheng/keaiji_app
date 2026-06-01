@@ -426,14 +426,13 @@ export function MineScreen() {
             <MineCard
               style={{
                 marginTop: scaleSize(12),
-                height: scaleSize(225),
+                height: scaleSize(174),
                 paddingHorizontal: scaleSize(17),
                 paddingTop: scaleSize(10),
                 paddingBottom: scaleSize(11),
                 ...mineHomeCardSurface,
               }}>
               <MineHomeListRow title="地址管理" onPress={() => router.push('/mine-addresses')} />
-              <MineHomeListRow title="邀请好友" onPress={() => router.push('/mine-invite-friends')} />
               <MineHomeListRow title="联系客服" onPress={() => setContactSheetVisible(true)} />
               <MineHomeListRow title="优惠券" onPress={() => router.push('/mine-coupons')} />
             </MineCard>

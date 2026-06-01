@@ -1,10 +1,11 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 type BrandTabItem = {
   key: string;
   label: string;
+  logoUri?: string;
 };
 
 type BrandSwitchTabsProps = {
@@ -78,16 +79,29 @@ export function BrandSwitchTabs({
                 />
               ) : null}
 
-              <Text
-                style={{
-                  color: isSelected ? '#222222' : '#999999',
-                  fontSize: scaleSize(isSelected ? 14 : 12),
-                  lineHeight: scaleSize(14),
-                  fontWeight: isSelected ? '500' : '400',
-                  textAlign: 'center',
-                }}>
-                {item.label}
-              </Text>
+              {item.logoUri ? (
+                <Image
+                  source={{ uri: item.logoUri }}
+                  resizeMode="contain"
+                  style={{
+                    width: scaleSize(30),
+                    height: scaleSize(30),
+                    opacity: isSelected ? 1 : 0.46,
+                  }}
+                />
+              ) : (
+                <Text
+                  style={{
+                    color: isSelected ? '#222222' : '#999999',
+                    fontSize: scaleSize(isSelected ? 14 : 12),
+                    lineHeight: scaleSize(18),
+                    fontWeight: isSelected ? '500' : '400',
+                    textAlign: 'center',
+                    includeFontPadding: false,
+                  }}>
+                  {item.label}
+                </Text>
+              )}
             </Pressable>
           );
         })}

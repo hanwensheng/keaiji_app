@@ -280,6 +280,8 @@ ${viewerBundleSource}
       const sourceContentWidth = isSquareAtlas ? size * 0.5 : width;
 
       context.save();
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = 'high';
       // The GLB's editable UV area is horizontally opposite to the editor canvas.
       // Flip only the phone-case content region and keep it inside the model UV island.
       context.translate(modelUvContentWidth, size);
@@ -1098,7 +1100,8 @@ function PhoneCaseModelViewerBase({
           },
           style,
         ]}>
-        <Text style={{ color: '#222222', fontSize: scaleSize(13), textAlign: 'center' }}>
+        <ActivityIndicator size="small" color="#222222" />
+        <Text style={{ marginTop: scaleSize(10), color: '#222222', fontSize: scaleSize(13), textAlign: 'center' }}>
           {!texturesReady ? '贴图准备中...' : '渲染器加载中...'}
         </Text>
       </View>

@@ -310,6 +310,7 @@ function clearDraftRenderedImages(draft: DiyDraft) {
 
 type DiyDraftModelAssetPatch = Pick<
   DiyDraftProduct,
+  | 'brandLogoUri'
   | 'caseBaseImageUri'
   | 'caseBackImageUri'
   | 'caseMaterialImageUri'
@@ -340,6 +341,7 @@ function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftMod
   };
 
   updateAsset('caseBaseImageUri', true);
+  updateAsset('brandLogoUri', false);
   updateAsset('caseBackImageUri', true);
   updateAsset('caseMaterialImageUri', true);
   updateAsset('caseLineImageUri', false);
@@ -599,6 +601,7 @@ function buildDraftIndexItem(draft: DiyDraft): DiyDraftIndexItem {
   return {
     draftId: draft.draftId,
     brandName: draft.product.brandName,
+    brandLogoUri: draft.product.brandLogoUri,
     modelName: draft.product.modelName,
     updatedAt: draft.updatedAt,
     status: draft.status,
@@ -698,6 +701,7 @@ export async function createDiyDraft(params: {
   draftId?: string;
   modelName: string;
   brandName?: string;
+  brandLogoUri?: string;
   caseBaseImageUri?: string;
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
@@ -723,6 +727,7 @@ export async function loadOrCreateDiyDraft(params: {
   draftId?: string;
   modelName: string;
   brandName?: string;
+  brandLogoUri?: string;
   caseBaseImageUri?: string;
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
@@ -754,6 +759,7 @@ export async function resolveDiyDraftSession(params: {
   draftId?: string;
   modelName?: string;
   brandName?: string;
+  brandLogoUri?: string;
   caseBaseImageUri?: string;
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
@@ -827,6 +833,7 @@ export async function resolveDiyDraftSession(params: {
       const createdDraft = await createDiyDraft({
         modelName: normalizedModelName,
         brandName: normalizedBrandName,
+        brandLogoUri: params.brandLogoUri,
         caseBaseImageUri: params.caseBaseImageUri,
         caseBackImageUri: params.caseBackImageUri,
         caseMaterialImageUri: params.caseMaterialImageUri,
@@ -980,6 +987,7 @@ export async function replaceDraftDevice(
   draftId: string,
   params: {
     brandId?: string;
+    brandLogoUri?: string;
     caseBaseImageUri?: string;
     caseBackImageUri?: string;
     caseMaterialImageUri?: string;
@@ -999,6 +1007,7 @@ export async function replaceDraftDevice(
 
   draft.product.brandId = params.brandId;
   draft.product.brandName = params.brandName;
+  draft.product.brandLogoUri = params.brandLogoUri;
   draft.product.modelId = params.modelId;
   draft.product.modelName = params.modelName;
   draft.product.caseBaseImageUri = params.caseBaseImageUri;
@@ -1191,7 +1200,7 @@ function parseRemoteCutoutItems(data: unknown): RemoteCutoutItem[] {
 
   const mapped = source.map<RemoteCutoutItem | null>((item) => {
       const remoteUri =
-        readUnknownString(item, ['cutoutImg', 'uploadImg', 'img', 'url', 'fileUrl']) || undefined;
+        readUnknownString(item, ['cutoutImg', 'img', 'url', 'fileUrl']) || undefined;
 
       if (!remoteUri) {
         return null;
@@ -1218,7 +1227,7 @@ function extractRemoteCutoutItem(data: unknown): RemoteCutoutItem | null {
 
   const source = data as Record<string, unknown>;
   const remoteUri =
-    readUnknownString(source, ['cutoutImg', 'uploadImg', 'img', 'url', 'fileUrl']) || undefined;
+    readUnknownString(source, ['cutoutImg', 'img', 'url', 'fileUrl']) || undefined;
 
   if (!remoteUri) {
     return null;
@@ -1256,7 +1265,7 @@ function getAssetFileNameFromUri(uri: string) {
 
 async function uploadCutoutAssetToRemote(asset: DiyDraftAsset) {
   if (!getAccessToken()) {
-    return asset;
+    throw new Error('请先登录后再使用抠图。');
   }
 
   try {
@@ -1279,8 +1288,8 @@ async function uploadCutoutAssetToRemote(asset: DiyDraftAsset) {
     });
     const remoteItem = extractRemoteCutoutItem(payload);
 
-    if (!remoteItem) {
-      return asset;
+    if (!remoteItem?.remoteUri) {
+      throw new Error('抠图失败，请稍后重试。');
     }
 
     return {
@@ -1288,9 +1297,8 @@ async function uploadCutoutAssetToRemote(asset: DiyDraftAsset) {
       remoteId: remoteItem.remoteId ?? asset.remoteId,
       remoteUri: remoteItem.remoteUri ?? asset.remoteUri,
     };
-  } catch {
-    // 远端抠图上传失败时，降级为仅使用本地资产，不阻断编辑流程。
-    return asset;
+  } catch (error) {
+    throw error instanceof Error ? error : new Error('抠图失败，请稍后重试。');
   }
 }
 

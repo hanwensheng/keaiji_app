@@ -15,7 +15,6 @@ import {
   OrderSectionCard,
   OrderSelectionRow,
   OrderStatusTabs,
-  OrderSuccessIcon,
   useCountdownLabel,
 } from '@/components/order';
 import type { OrderRecord, OrderTabKey } from '@/features/order';
@@ -41,6 +40,7 @@ const ORDER_EMPTY_STATE_SVG = `
 <path d="M57.9998 97.2303L15.4241 85.5218L29.9135 61.6562L73.3818 72.9253L57.9998 97.2303ZM18.3083 84.3716L57.1629 95.0578L70.4327 74.0856L30.7924 63.8023L18.3083 84.3716Z" fill="#D1D1D1"/>
 </svg>
 `;
+const PENDING_SHIPMENT_REFUND_WINDOW_MS = 2 * 60 * 60 * 1000;
 
 function pickFirstParam(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value;
@@ -69,7 +69,14 @@ function isWechatPayCanceled(error: unknown) {
 }
 
 function getTabOrders(orders: OrderRecord[], tab: OrderTabKey) {
-  const sortedOrders = [...orders].sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt));
+  const sortTimestamp = (order: OrderRecord) => {
+    if (getDisplayOrderStatus(order) === 'pending-shipment') {
+      return Date.parse(order.paidAt ?? order.updatedAt ?? order.createdAt);
+    }
+
+    return Date.parse(order.updatedAt ?? order.createdAt);
+  };
+  const sortedOrders = [...orders].sort((left, right) => sortTimestamp(right) - sortTimestamp(left));
 
   if (tab === 'all') {
     return sortedOrders;
@@ -84,6 +91,33 @@ function getTabOrders(orders: OrderRecord[], tab: OrderTabKey) {
 
     return displayStatus === tab;
   });
+}
+
+function isFutureTime(value?: string) {
+  if (!value) {
+    return false;
+  }
+
+  const timestamp = Date.parse(value);
+  return !Number.isNaN(timestamp) && timestamp > Date.now();
+}
+
+function resolveRefundDeadline(order: OrderRecord) {
+  if (order.refundDeadlineAt) {
+    return order.refundDeadlineAt;
+  }
+
+  if (!order.paidAt) {
+    return undefined;
+  }
+
+  const paidAtTimestamp = Date.parse(order.paidAt);
+
+  if (Number.isNaN(paidAtTimestamp)) {
+    return undefined;
+  }
+
+  return new Date(paidAtTimestamp + PENDING_SHIPMENT_REFUND_WINDOW_MS).toISOString();
 }
 
 function MyOrdersEmptyState() {
@@ -524,7 +558,9 @@ function OrderListCard({
   const { scaleSize } = useDesignScale();
   const paymentCountdown = useCountdownLabel(order.paymentDeadlineAt);
   const displayStatus = getDisplayOrderStatus(order);
-  const refundCountdown = useCountdownLabel(order.refundDeadlineAt);
+  const resolvedRefundDeadline = resolveRefundDeadline(order);
+  const displayRefundCountdown = useCountdownLabel(resolvedRefundDeadline);
+  const canRefundPendingShipment = displayStatus === 'pending-shipment' && isFutureTime(resolvedRefundDeadline);
   const paymentActionLabel = paymentCountdown && displayStatus === 'pending-payment' ? `去支付 ${paymentCountdown}` : '去支付';
   const bannerText =
     displayStatus === 'pending-payment'
@@ -557,8 +593,8 @@ function OrderListCard({
               <OrderActionButton label="取消订单" onPress={onCancel} />
               <OrderActionButton label={paymentActionLabel} variant="filled" onPress={onPay} />
             </>
-          ) : displayStatus === 'pending-shipment' ? (
-            <OrderActionButton label={refundCountdown ? `申请退款 ${refundCountdown}` : '申请退款'} onPress={onRefund} />
+          ) : displayStatus === 'pending-shipment' && canRefundPendingShipment ? (
+            <OrderActionButton label={displayRefundCountdown ? `申请退款 ${displayRefundCountdown}` : '申请退款'} onPress={onRefund} />
           ) : displayStatus === 'pending-receive' ? (
             <>
               <OrderActionButton label="查看物流" onPress={onViewLogistics} />
@@ -605,7 +641,11 @@ function PaymentSheet({
       onClose={onClose}
       onAfterClose={onAfterClose}
       closeDisabled={false}
-      bodyTopSpacing={scaleSize(10)}>
+      bodyTopSpacing={scaleSize(10)}
+      overlayColor="#8E8E8E"
+      overlayOpacity={0.42}
+      contentStyle={{ backgroundColor: '#F2F2F2' }}
+      sheetStyle={{ backgroundColor: '#F2F2F2' }}>
       <View style={{ alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
           <Text
@@ -631,10 +671,12 @@ function PaymentSheet({
       </View>
 
       <OrderSectionCard
+        elevated={false}
         style={{
           marginTop: scaleSize(22),
           paddingTop: scaleSize(2),
           paddingBottom: scaleSize(2),
+          backgroundColor: '#FFFFFF',
         }}>
         <OrderPaymentRow selected />
       </OrderSectionCard>
@@ -681,7 +723,11 @@ function ReasonSelectionSheet({
       onClose={onClose}
       onAfterClose={onAfterClose}
       title={title}
-      closeDisabled={submitting}>
+      closeDisabled={submitting}
+      overlayColor="#8E8E8E"
+      overlayOpacity={0.42}
+      contentStyle={{ backgroundColor: '#F2F2F2' }}
+      sheetStyle={{ backgroundColor: '#F2F2F2' }}>
       <View style={{ gap: scaleSize(12) }}>
         {reasons.map((reason) => (
           <OrderSelectionRow
@@ -732,7 +778,6 @@ function SingleActionSheet({
   onAction: () => void;
 }) {
   const { scaleSize } = useDesignScale();
-  const success = title.includes('成功');
 
   return (
     <OrderSheetContainer
@@ -741,12 +786,6 @@ function SingleActionSheet({
       onAfterClose={onAfterClose}
       title={title}
       closeDisabled={submitting}>
-      {success ? (
-        <View style={{ alignItems: 'center', marginBottom: scaleSize(14) }}>
-          <OrderSuccessIcon size={scaleSize(64)} />
-        </View>
-      ) : null}
-
       <Text
         style={{
           textAlign: 'center',

@@ -44,8 +44,9 @@ function InputCard({ label, placeholder, value, onChangeText, scaleSize }: Input
         style={{
           color: '#222222',
           fontSize: scaleSize(14),
-          lineHeight: scaleSize(14),
+          lineHeight: scaleSize(20),
           fontWeight: '400',
+          includeFontPadding: false,
         }}>
         {label}
       </Text>

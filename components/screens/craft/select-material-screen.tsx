@@ -160,6 +160,11 @@ export function SelectMaterialScreen() {
         return;
       }
 
+      if (!nextDraft.product.effectKey && !nextDraft.product.effectLabel && !nextDraft.summary.hasEffectSelection) {
+        router.replace('/home');
+        return;
+      }
+
       setDraftId(nextDraft.draftId);
       setSelectedKey(nextDraft.product.materialKey ?? '');
       setSelectedVariantKey(nextDraft.product.materialVariantKey ?? 'bare-shell');

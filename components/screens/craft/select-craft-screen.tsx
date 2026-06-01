@@ -19,8 +19,10 @@ import {
 import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
 import { showGlobalToast } from '@/components/ui/toast-service';
 import {
+  listCatalogBrands,
   listCatalogEffects,
   listCatalogMaterials,
+  type CatalogBrand,
   type CatalogEffect,
   type CatalogMaterial,
 } from '@/features/catalog';
@@ -209,6 +211,27 @@ function buildDraftTabLabels(items: DiyDraftIndexItem[]) {
       fullLabel: item.modelName,
     };
   });
+}
+
+function mergeDraftTabDetails(
+  items: DiyDraftIndexItem[],
+  details: Record<string, { brandName?: string; brandLogoUri?: string }>
+) {
+  return items.map((item) => ({
+    ...item,
+    brandName: details[item.draftId]?.brandName ?? item.brandName,
+    brandLogoUri: details[item.draftId]?.brandLogoUri ?? item.brandLogoUri,
+  }));
+}
+
+function resolveBrandLogoFromCatalog(brandName: string | undefined, catalogBrands: CatalogBrand[]) {
+  const normalizedBrandName = brandName?.trim().toLowerCase();
+
+  if (!normalizedBrandName) {
+    return undefined;
+  }
+
+  return catalogBrands.find((brand) => brand.label.trim().toLowerCase() === normalizedBrandName)?.logoUri;
 }
 
 /**
@@ -489,6 +512,7 @@ export function SelectCraftScreen() {
   const [effectOptions, setEffectOptions] = useState<CatalogEffect[]>([]);
   const [materialOptions, setMaterialOptions] = useState<CatalogMaterial[]>([]);
   const [draftTabs, setDraftTabs] = useState<DiyDraftIndexItem[]>([]);
+  const [draftTabDetails, setDraftTabDetails] = useState<Record<string, { brandName?: string; brandLogoUri?: string }>>({});
   const [myDesignItems, setMyDesignItems] = useState<MyDesignCardItem[]>([]);
   const [hasResolvedDraftOnce, setHasResolvedDraftOnce] = useState(false);
   const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
@@ -498,7 +522,10 @@ export function SelectCraftScreen() {
   const [myDesignPendingAction, setMyDesignPendingAction] = useState<MyDesignPendingAction | null>(
     null
   );
-  const draftHeaderTabs = useMemo(() => buildDraftTabLabels(draftTabs), [draftTabs]);
+  const draftHeaderTabs = useMemo(
+    () => buildDraftTabLabels(mergeDraftTabDetails(draftTabs, draftTabDetails)),
+    [draftTabDetails, draftTabs]
+  );
   const headerTabs = useMemo(
     () => [
       ...(myDesignItems.length > 0
@@ -586,6 +613,14 @@ export function SelectCraftScreen() {
     );
     const pendingDraftItems = indexItems.filter((item) => !paidDraftIds.has(item.draftId));
     const paidDraftItems = indexItems.filter((item) => paidDraftIds.has(item.draftId));
+    let catalogBrands: CatalogBrand[] = [];
+
+    try {
+      catalogBrands = await listCatalogBrands();
+    } catch {
+      catalogBrands = [];
+    }
+
     const paidDesignItems = (
       await Promise.all(
         paidDraftItems.map(async (item): Promise<MyDesignCardItem | null> => {
@@ -603,6 +638,10 @@ export function SelectCraftScreen() {
             effectLabel: draft.product.effectLabel,
             materialLabel: draft.product.materialLabel,
             updatedAt: draft.updatedAt,
+            brandLogoUri:
+              draft.product.brandLogoUri ??
+              item.brandLogoUri ??
+              resolveBrandLogoFromCatalog(draft.product.brandName ?? item.brandName, catalogBrands),
             previewUri:
               draft.renderedPreviewUri ??
               draft.summary.renderedPreviewUri ??
@@ -612,6 +651,28 @@ export function SelectCraftScreen() {
         })
       )
     ).filter((item): item is MyDesignCardItem => item !== null);
+    const pendingDraftDetails = Object.fromEntries(
+      (
+        await Promise.all(
+          pendingDraftItems.map(async (item) => {
+            const draft = await loadDiyDraft(item.draftId);
+
+            return [
+              item.draftId,
+              {
+                brandName: draft?.product.brandName ?? item.brandName,
+                brandLogoUri:
+                  draft?.product.brandLogoUri ??
+                  item.brandLogoUri ??
+                  resolveBrandLogoFromCatalog(draft?.product.brandName ?? item.brandName, catalogBrands),
+              },
+            ] as const;
+          })
+        )
+      )
+    );
+
+    setDraftTabDetails(pendingDraftDetails);
 
     return {
       paidDraftIds,
@@ -817,9 +878,10 @@ export function SelectCraftScreen() {
         return;
       }
 
-      const nextDraft = await createDiyDraft({
+        const nextDraft = await createDiyDraft({
         modelName: nextModelName,
         brandName: nextBrandName,
+        brandLogoUri: currentDraft?.product.brandLogoUri,
         caseBaseImageUri: currentDraft?.product.caseBaseImageUri,
         caseBackImageUri: currentDraft?.product.caseBackImageUri,
         caseMaterialImageUri: currentDraft?.product.caseMaterialImageUri,
@@ -923,7 +985,7 @@ export function SelectCraftScreen() {
   }, [currentDraftId, currentReturnTo, hasGeneratedPrintImages, requireLogin, showToast]);
 
   /**
-   * 将当前草稿标记为已完成，供后续下单链路使用。
+   * 保存当前草稿预览图并进入下单链路，是否展示到“我的设计”由支付订单决定。
    */
   const handleSubmitOrder = useCallback(async () => {
     if (!currentDraftId) {
@@ -949,7 +1011,6 @@ export function SelectCraftScreen() {
         throw new Error('draft not found');
       }
 
-      currentDraft.status = 'ready';
       if (latestDesignPreviewUri) {
         currentDraft.renderedPreviewUri = latestDesignPreviewUri;
       }
@@ -1141,7 +1202,14 @@ export function SelectCraftScreen() {
                   showPreview
                   previewSource={selectedMaterialPreviewSource}
                   selectedDescription="素肌壳质感高级/晶透壳简约"
-                  onPress={() => router.push('/select-material')}
+                  onPress={() => {
+                    if (!hasCompletedEffectStep) {
+                      showToast('请先选择呈现效果');
+                      return;
+                    }
+
+                    router.push('/select-material');
+                  }}
                   scaleSize={scaleSize}
                 />
 

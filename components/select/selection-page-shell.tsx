@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
@@ -11,6 +11,7 @@ type SelectionShellTabItem = {
   label: string;
   fullLabel?: string;
   brandName?: string;
+  brandLogoUri?: string;
   type?: 'draft' | 'my-designs';
 };
 
@@ -43,7 +44,7 @@ const SELECT_SHELL_TAB_HEIGHT = 48;
 const SELECT_SHELL_TAB_CURVE_OFFSET = 30;
 const SELECT_SHELL_MORE_ROW_TOP_PADDING = 10;
 const SELECT_SHELL_MORE_ROW_HORIZONTAL_PADDING = 20;
-const SELECT_SHELL_MORE_MENU_TOP = 28;
+const SELECT_SHELL_MORE_MENU_TOP = 34;
 
 type PendingConfirmAction = 'change-model' | 'delete-design';
 
@@ -134,11 +135,13 @@ function HuaweiLogo({ size, color = '#9F9F9F' }: { size: number; color?: string 
 function BrandTabIcon({
   type = 'draft',
   brandName,
+  brandLogoUri,
   active,
   scaleSize,
 }: {
   type?: 'draft' | 'my-designs';
   brandName?: string;
+  brandLogoUri?: string;
   active: boolean;
   scaleSize: (value: number) => number;
 }) {
@@ -147,6 +150,20 @@ function BrandTabIcon({
 
   if (type === 'my-designs') {
     return <FavoriteStarIcon size={scaleSize(14)} color={iconColor} />;
+  }
+
+  if (brandLogoUri) {
+    return (
+      <Image
+        source={{ uri: brandLogoUri }}
+        resizeMode="contain"
+        style={{
+          width: scaleSize(14),
+          height: scaleSize(14),
+          opacity: active ? 1 : 0.56,
+        }}
+      />
+    );
   }
 
   if (normalizedBrand?.includes('华为') || normalizedBrand?.includes('huawei')) {
@@ -272,6 +289,7 @@ function MultiDraftTabs({
               <BrandTabIcon
                 type={item.type}
                 brandName={item.brandName}
+                brandLogoUri={item.brandLogoUri}
                 active={active}
                 scaleSize={scaleSize}
               />
@@ -453,9 +471,9 @@ function MoreMenu({
         right: 0,
         top: scaleSize(SELECT_SHELL_MORE_MENU_TOP),
         width: scaleSize(128),
-        height: scaleSize(112),
+        height: scaleSize(106),
         paddingVertical: scaleSize(8),
-        borderRadius: scaleSize(12),
+        borderRadius: scaleSize(10),
         backgroundColor: '#FFFFFF',
         shadowColor: '#000000',
         shadowOpacity: 0.08,
@@ -720,9 +738,7 @@ export function SelectionPageShell({
   }, [menuVisible, showMoreActions]);
 
   useEffect(() => {
-    if (menuVisible) {
-      setMenuVisible(false);
-    }
+    setMenuVisible(false);
   }, [activeDraftId]);
 
   useEffect(() => {

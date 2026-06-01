@@ -116,10 +116,6 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
 
   const tryBackfillDraftModelAssets = useCallback(
     async (sourceDraft: DiyDraft) => {
-      if (sourceDraft.product.caseModelGlbUri) {
-        return sourceDraft;
-      }
-
       const brandNameText = sourceDraft.product.brandName?.trim();
       const modelNameText = sourceDraft.product.modelName?.trim();
 
@@ -135,15 +131,20 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
           return sourceDraft;
         }
 
+        if (sourceDraft.product.caseModelGlbUri && sourceDraft.product.brandLogoUri === targetBrand.logoUri) {
+          return sourceDraft;
+        }
+
         const models = await listCatalogModelsByBrand(targetBrand);
         const targetModel = models.find((item) => normalizeModelName(item.name) === normalizeModelName(modelNameText));
 
-        if (!targetModel || !targetModel.caseModelGlbUri) {
+        if (!targetModel) {
           return sourceDraft;
         }
 
         const patchedDraft = await updateDraftProductSelection(sourceDraft.draftId, {
           brandId: targetBrand.id,
+          brandLogoUri: targetBrand.logoUri,
           modelId: targetModel.id,
           caseBaseImageUri: targetModel.caseBaseImageUri ?? targetModel.caseBackImageUri ?? targetModel.iconUri,
           caseBackImageUri: targetModel.caseBackImageUri ?? targetModel.caseBaseImageUri ?? targetModel.iconUri,
@@ -1138,7 +1139,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   }, [commitDraftState]);
 
   /**
-   * 将草稿状态标记为已完成。
+   * 保存当前设计导出图，提交订单后再由订单状态决定是否进入“我的设计”。
    */
   const submitDraft = useCallback(
     async (options?: {
@@ -1172,7 +1173,6 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       if (options?.printImg2RemoteUri !== undefined) {
         nextDraft.printImg2RemoteUri = options.printImg2RemoteUri;
       }
-      nextDraft.status = 'ready';
       nextDraft.updatedAt = createNowIsoString();
 
       const savedDraft = await saveDiyDraft(nextDraft);

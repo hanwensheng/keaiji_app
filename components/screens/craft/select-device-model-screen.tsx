@@ -146,6 +146,7 @@ export function SelectDeviceModelScreen() {
       routeMode === 'replace' && routeDraftId
         ? await replaceDraftDevice(routeDraftId, {
             brandId: currentBrand.id,
+            brandLogoUri: currentBrand.logoUri,
             ...modelAssets,
             modelId: model.id,
             modelName: model.name,
@@ -154,6 +155,7 @@ export function SelectDeviceModelScreen() {
         : await createDiyDraft({
             modelName: model.name,
             brandName: currentBrand.label,
+            brandLogoUri: currentBrand.logoUri,
             ...modelAssets,
           });
 
@@ -163,6 +165,7 @@ export function SelectDeviceModelScreen() {
 
     await updateDraftProductSelection(nextDraft.draftId, {
       brandId: currentBrand.id,
+      brandLogoUri: currentBrand.logoUri,
       ...modelAssets,
       modelId: model.id,
     });
@@ -253,7 +256,7 @@ export function SelectDeviceModelScreen() {
           minHeight: 0,
         }}>
         <BrandSwitchTabs
-          items={brands.map(({ key, label }) => ({ key, label }))}
+          items={brands.map(({ key, label, logoUri }) => ({ key, label, logoUri }))}
           selectedKey={selectedBrand}
           onChange={(key) => {
             setSelectedBrand(key);

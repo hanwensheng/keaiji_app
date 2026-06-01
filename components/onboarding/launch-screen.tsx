@@ -44,12 +44,12 @@ export function LaunchScreen() {
 
   const handleOpenAgreement = () => {
     setIsOpeningLegalPage(true);
-    router.push('/service-agreement');
+    requestAnimationFrame(() => router.push('/service-agreement'));
   };
 
   const handleOpenPrivacy = () => {
     setIsOpeningLegalPage(true);
-    router.push('/privacy-policy');
+    requestAnimationFrame(() => router.push('/privacy-policy'));
   };
 
   const showPrivacyConsent = isReady && !privacyAccepted && !isOpeningLegalPage;

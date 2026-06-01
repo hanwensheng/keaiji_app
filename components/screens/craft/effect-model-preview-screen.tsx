@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, InteractionManager, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -87,7 +87,6 @@ export function EffectModelPreviewScreen() {
   const [effectOptions, setEffectOptions] = useState<CatalogEffect[]>([]);
   const [selectedKey, setSelectedKey] = useState(pickFirstParam(params.selectedKey) ?? '');
   const [loading, setLoading] = useState(true);
-  const [contentReady, setContentReady] = useState(false);
 
   const selectedIndex = useMemo(
     () => Math.max(0, effectOptions.findIndex((item) => item.key === selectedKey)),
@@ -141,21 +140,6 @@ export function EffectModelPreviewScreen() {
     };
   }, [draftId, params.draftId, router]);
 
-  useEffect(() => {
-    if (loading || !selectedEffect) {
-      setContentReady(false);
-      return;
-    }
-
-    const task = InteractionManager.runAfterInteractions(() => {
-      setContentReady(true);
-    });
-
-    return () => {
-      task.cancel();
-    };
-  }, [loading, selectedEffect]);
-
   const handleBack = () => {
     if (router.canGoBack()) {
       router.back();
@@ -177,7 +161,10 @@ export function EffectModelPreviewScreen() {
   if (loading || !selectedEffect) {
     return (
       <View style={{ flex: 1, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: '#222222', fontSize: scaleSize(14) }}>正在加载效果预览...</Text>
+        <ActivityIndicator size="small" color="#222222" />
+        <Text style={{ marginTop: scaleSize(10), color: '#222222', fontSize: scaleSize(14) }}>
+          正在加载效果预览...
+        </Text>
       </View>
     );
   }
@@ -261,37 +248,22 @@ export function EffectModelPreviewScreen() {
               justifyContent: 'center',
               overflow: 'hidden',
             }}>
-            {contentReady ? (
-              <PhoneCaseDesignPreview
-                modelUrl={selectedEffect.effectModelGlbUri}
-                fallbackImageUri={fallbackImageUri}
-                autoRotateOnReady
-                deferModelMount
-                allowZRotation={false}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  backgroundColor: '#FFFFFF',
-                }}
-                imageStyle={{
-                  width: '96%',
-                  height: '96%',
-                }}
-              />
-            ) : (
-              <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-                <ActivityIndicator size="small" color="#222222" />
-                <Text
-                  style={{
-                    marginTop: scaleSize(8),
-                    color: 'rgba(34,34,34,0.72)',
-                    fontSize: scaleSize(13),
-                    textAlign: 'center',
-                  }}>
-                  预览准备中...
-                </Text>
-              </View>
-            )}
+            <PhoneCaseDesignPreview
+              modelUrl={selectedEffect.effectModelGlbUri}
+              fallbackImageUri={fallbackImageUri}
+              autoRotateOnReady
+              deferModelMount
+              allowZRotation={false}
+              style={{
+                width: '100%',
+                height: '100%',
+                backgroundColor: '#FFFFFF',
+              }}
+              imageStyle={{
+                width: '96%',
+                height: '96%',
+              }}
+            />
           </View>
 
           {effectOptions.length > 1 ? (

@@ -1,12 +1,13 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { PhoneCaseDesignPreview } from '@/components/phone-case';
 import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
 import { AppleLogo } from '@/components/select/selection-page-shell';
+import { listCatalogBrands, type CatalogBrand } from '@/features/catalog';
 import { loadDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyDraft } from '@/features/diy-editor/types';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -72,11 +73,26 @@ function HuaweiMark({ size, color = '#222222' }: { size: number; color?: string 
  */
 function BrandDetailMark({
   brandName,
+  brandLogoUri,
   size,
 }: {
   brandName?: string;
+  brandLogoUri?: string;
   size: number;
 }) {
+  if (brandLogoUri) {
+    return (
+      <Image
+        source={{ uri: brandLogoUri }}
+        resizeMode="contain"
+        style={{
+          width: size,
+          height: size,
+        }}
+      />
+    );
+  }
+
   const normalizedBrand = brandName?.trim().toLowerCase();
 
   if (normalizedBrand?.includes('华为') || normalizedBrand?.includes('huawei')) {
@@ -112,20 +128,14 @@ function formatDraftUpdatedAt(value: string) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/**
- * 将机型名压缩成和首页顶部接近的短标签。
- */
-function buildCompactLabel(modelName: string) {
-  return (
-    modelName
-      .trim()
-      .toLowerCase()
-      .replace(/^iphone\s*/i, '')
-      .replace(/^galaxy\s*/i, '')
-      .replace(/\s+/g, '')
-      .replace(/promax/g, 'pro')
-      .replace(/plus/g, '+') || modelName
-  );
+function resolveBrandLogoFromCatalog(brandName: string | undefined, catalogBrands: CatalogBrand[]) {
+  const normalizedBrandName = brandName?.trim().toLowerCase();
+
+  if (!normalizedBrandName) {
+    return undefined;
+  }
+
+  return catalogBrands.find((brand) => brand.label.trim().toLowerCase() === normalizedBrandName)?.logoUri;
 }
 
 /**
@@ -137,6 +147,7 @@ export function MyDesignDetailScreen() {
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
   const [draft, setDraft] = useState<DiyDraft | null>(null);
+  const [resolvedBrandLogoUri, setResolvedBrandLogoUri] = useState<string | undefined>();
   const draftId = getSingleParam(params.draftId);
 
   useFocusEffect(
@@ -161,6 +172,24 @@ export function MyDesignDetailScreen() {
         }
 
         setDraft(nextDraft);
+        setResolvedBrandLogoUri(nextDraft.product.brandLogoUri);
+
+        if (nextDraft.product.brandLogoUri) {
+          return;
+        }
+
+        try {
+          const catalogBrands = await listCatalogBrands();
+          const nextBrandLogoUri = resolveBrandLogoFromCatalog(nextDraft.product.brandName, catalogBrands);
+
+          if (!cancelled) {
+            setResolvedBrandLogoUri(nextBrandLogoUri);
+          }
+        } catch {
+          if (!cancelled) {
+            setResolvedBrandLogoUri(undefined);
+          }
+        }
       };
 
       void hydrateDetail();
@@ -270,27 +299,7 @@ export function MyDesignDetailScreen() {
           }}>
           <View
             style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: scaleSize(4),
-            }}>
-            <BrandDetailMark brandName={draft.product.brandName} size={scaleSize(12)} />
-            <Text
-              style={{
-                color: '#4B4B4B',
-                fontSize: scaleSize(12),
-                lineHeight: scaleSize(12),
-                fontWeight: '400',
-                textAlign: 'center',
-              }}>
-              {buildCompactLabel(draft.product.modelName)}
-            </Text>
-          </View>
-
-          <View
-            style={{
-              width: scaleSize(295),
+              width: scaleSize(320),
               minHeight: scaleSize(72),
               borderRadius: scaleSize(18),
               backgroundColor: '#FFFFFF',
@@ -299,10 +308,14 @@ export function MyDesignDetailScreen() {
               paddingBottom: Math.max(insets.bottom, scaleSize(18)),
               flexDirection: 'row',
               alignItems: 'center',
-              justifyContent: 'space-between',
+              // justifyContent: 'space-between',
             }}>
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-              <BrandDetailMark brandName={draft.product.brandName} size={scaleSize(16)} />
+              <BrandDetailMark
+                brandName={draft.product.brandName}
+                brandLogoUri={draft.product.brandLogoUri ?? resolvedBrandLogoUri}
+                size={scaleSize(16)}
+              />
               <Text
                 numberOfLines={2}
                 style={{

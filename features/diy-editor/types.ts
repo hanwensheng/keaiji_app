@@ -204,6 +204,8 @@ export type DiyDraftProduct = {
   brandId?: string;
   /** 手机品牌。 */
   brandName?: string;
+  /** 手机品牌 Logo。 */
+  brandLogoUri?: string;
   /** 手机型号 ID。 */
   modelId?: string;
   /** 手机型号。 */
@@ -290,6 +292,8 @@ export type DiyDraftIndexItem = {
   draftId: string;
   /** 手机品牌。 */
   brandName?: string;
+  /** 手机品牌 Logo。 */
+  brandLogoUri?: string;
   /** 手机型号。 */
   modelName: string;
   /** 最近更新时间。 */

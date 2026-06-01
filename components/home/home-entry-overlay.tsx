@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, View } from 'react-native';
 import * as Device from 'expo-device';
 
@@ -19,6 +19,7 @@ import {
 } from '@/utils/normalize-device-model';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
+import { useLaunchGates } from '@/hooks/use-launch-gates';
 
 type HomeEntryOverlayProps = {
   /** 是否显示首页空态开始面板。 */
@@ -39,6 +40,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const currentDeviceModel = useCurrentDeviceModel();
+  const { isReady: launchGatesReady, privacyAccepted } = useLaunchGates();
   const [shouldRenderStartPanel, setShouldRenderStartPanel] = useState(showStartPanel);
   const [activeDeviceSheet, setActiveDeviceSheet] = useState<
     'unsupported' | 'not-detected' | null
@@ -128,11 +130,13 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       const nextDraft = await createDiyDraft({
         modelName: model.name,
         brandName: brand.label,
+        brandLogoUri: brand.logoUri,
         ...modelAssets,
       });
 
       await updateDraftProductSelection(nextDraft.draftId, {
         brandId: brand.id,
+        brandLogoUri: brand.logoUri,
         modelId: model.id,
         ...modelAssets,
       });
@@ -150,7 +154,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     }
   };
 
-  const resolveCurrentDeviceSupport = async (deviceModel: string | null) => {
+  const resolveCurrentDeviceSupport = useCallback(async (deviceModel: string | null) => {
     const normalizedDeviceBrand = normalizeDeviceBrandForMatch(Device.brand ?? Device.manufacturer);
     const deviceModelMatchKeys = getDeviceModelMatchKeys(deviceModel, {
       brand: normalizedDeviceBrand,
@@ -201,9 +205,9 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       status: 'unsupported' as const,
       deviceModel,
     };
-  };
+  }, []);
 
-  const handleResolveEntryState = async (deviceModel: string | null, options?: { openSheet?: boolean }) => {
+  const handleResolveEntryState = useCallback(async (deviceModel: string | null, options?: { openSheet?: boolean }) => {
     if (matchingDevice || launchingDesign) {
       return;
     }
@@ -241,10 +245,10 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     } finally {
       setMatchingDevice(false);
     }
-  };
+  }, [launchingDesign, matchingDevice, resolveCurrentDeviceSupport]);
 
   useEffect(() => {
-    if (!showStartPanel) {
+    if (!showStartPanel || !launchGatesReady || !privacyAccepted) {
       lastAutoResolvedModelRef.current = null;
       setActiveDeviceSheet(null);
       return;
@@ -258,9 +262,13 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
 
     lastAutoResolvedModelRef.current = currentResolveKey;
     void handleResolveEntryState(currentDeviceModel, { openSheet: true });
-  }, [currentDeviceModel, showStartPanel]);
+  }, [currentDeviceModel, handleResolveEntryState, launchGatesReady, privacyAccepted, showStartPanel]);
 
   const handleStartCreate = async (deviceModel: string | null) => {
+    if (!launchGatesReady || !privacyAccepted) {
+      return;
+    }
+
     if (deviceSupportStatus === 'unsupported' || deviceSupportStatus === 'not-detected') {
       setActiveDeviceSheet(deviceSupportStatus === 'unsupported' ? 'unsupported' : 'not-detected');
       return;
@@ -286,7 +294,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
    */
   const handleDesignOtherModel = () => {
     setActiveDeviceSheet(null);
-    router.push('/select-device-model');
+    requestAnimationFrame(() => router.push('/select-device-model'));
   };
 
   /**
@@ -294,7 +302,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
    */
   const handleSelectDeviceModel = () => {
     setActiveDeviceSheet(null);
-    router.push('/select-device-model');
+    requestAnimationFrame(() => router.push('/select-device-model'));
   };
 
   /**
@@ -302,7 +310,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
    */
   const handleRegisterDeviceModelEntry = () => {
     setActiveDeviceSheet(null);
-    router.push('/missing-device-model');
+    requestAnimationFrame(() => router.push('/missing-device-model'));
   };
 
   return (
