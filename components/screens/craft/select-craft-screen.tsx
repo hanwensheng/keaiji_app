@@ -914,13 +914,12 @@ export function SelectCraftScreen() {
         return;
       }
 
-        const nextDraft = await createDiyDraft({
+      const nextDraft = await createDiyDraft({
         modelName: nextModelName,
         brandName: nextBrandName,
         brandLogoUri: currentDraft?.product.brandLogoUri,
         caseBaseImageUri: currentDraft?.product.caseBaseImageUri,
         caseBackImageUri: currentDraft?.product.caseBackImageUri,
-        caseMaterialImageUri: currentDraft?.product.caseMaterialImageUri,
         caseLineImageUri: currentDraft?.product.caseLineImageUri,
         caseMaskImageUri: currentDraft?.product.caseMaskImageUri,
         caseModelGlbUri: currentDraft?.product.caseModelGlbUri,

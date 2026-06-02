@@ -234,10 +234,12 @@ export function HotWorksScreen() {
               >
                 <View
                   style={{
+                    width: "100%",
                     minWidth: 0,
                     flexDirection: "row",
                     alignItems: "center",
                     justifyContent: "center",
+                    paddingHorizontal: scaleSize(4),
                   }}
                 >
                   {item.brandLogo ? (
@@ -253,8 +255,10 @@ export function HotWorksScreen() {
                   ) : null}
                   <Text
                     numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.72}
                     style={{
-                      maxWidth: "86%",
+                      flexShrink: 1,
                       color: "#303030",
                       fontSize: scaleSize(12),
                       lineHeight: scaleSize(17),
