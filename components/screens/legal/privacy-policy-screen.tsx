@@ -1,6 +1,12 @@
 import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 
+import { loadLegalMarkdown } from './legal-document-assets';
 import { LegalDocumentScreen } from './service-agreement-screen';
+
+// Metro assets are loaded through require in React Native.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const PRIVACY_POLICY_ASSET = require('@/assets/docs/隐私协议.md') as number;
 
 const PRIVACY_POLICY_SECTIONS = [
   {
@@ -19,13 +25,34 @@ const PRIVACY_POLICY_SECTIONS = [
 
 export function PrivacyPolicyScreen() {
   const router = useRouter();
+  const [privacyPolicy, setPrivacyPolicy] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void loadLegalMarkdown(PRIVACY_POLICY_ASSET)
+      .then((content) => {
+        if (!cancelled) {
+          setPrivacyPolicy(content);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPrivacyPolicy('');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <LegalDocumentScreen
       title="隐私政策"
       intro="壳爱记重视你的个人信息与隐私保护。以下内容说明我们如何处理与你使用服务相关的信息。"
       sections={PRIVACY_POLICY_SECTIONS}
-      customContent=""
+      customContent={privacyPolicy}
       onBack={() => router.back()}
     />
   );

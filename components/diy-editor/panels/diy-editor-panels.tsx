@@ -16,7 +16,7 @@ import {
   DiySendToBackIcon,
 } from '../diy-editor-icons';
 
-const CUTOUT_GUIDE_PRESET_IMAGE = require('@/assets/images/cutout-guide-preset.png');
+const CUTOUT_GUIDE_PRESET_IMAGE = require('@/assets/images/cutout-guide-preset.gif');
 
 type CommonPanelProps = {
   /** 是否显示弹层。 */

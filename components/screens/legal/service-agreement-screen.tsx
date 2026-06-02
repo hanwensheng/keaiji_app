@@ -79,15 +79,29 @@ export function LegalDocumentScreen({
           paddingTop: scaleSize(16),
           paddingBottom: scaleSize(18),
         }}>
-        <Text
-          selectable
-          style={{
-            color: '#555555',
-            fontSize: scaleSize(13),
-            lineHeight: scaleSize(20),
-          }}>
-          {isLoadingCustomContent ? '加载中...' : customContent || intro}
-        </Text>
+        {isLoadingCustomContent ? (
+          <Text
+            selectable
+            style={{
+              color: '#555555',
+              fontSize: scaleSize(13),
+              lineHeight: scaleSize(20),
+            }}>
+            加载中...
+          </Text>
+        ) : customContent ? (
+          <LegalMarkdownText content={customContent} />
+        ) : (
+          <Text
+            selectable
+            style={{
+              color: '#555555',
+              fontSize: scaleSize(13),
+              lineHeight: scaleSize(20),
+            }}>
+            {intro}
+          </Text>
+        )}
 
         {!isLoadingCustomContent && !customContent ? (
           <View style={{ marginTop: scaleSize(18), gap: scaleSize(16) }}>
@@ -119,5 +133,41 @@ export function LegalDocumentScreen({
         ) : null}
       </MineCard>
     </MinePageShell>
+  );
+}
+
+function LegalMarkdownText({ content }: { content: string }) {
+  const { scaleSize } = useDesignScale();
+  const blocks = content
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  return (
+    <View style={{ gap: scaleSize(10) }}>
+      {blocks.map((line, index) => {
+        const headingMatch = /^(#{1,6})\s*(.+)$/.exec(line);
+        const isTopHeading = Boolean(headingMatch && headingMatch[1].length === 1);
+        const isHeading =
+          Boolean(headingMatch) ||
+          /^([一二三四五六七八九十]+、|\([一二三四五六七八九十]+\)|附件[:：]|目录$)/.test(line);
+        const text = headingMatch?.[2] ?? line;
+
+        return (
+          <Text
+            key={`${index}-${text}`}
+            selectable
+            style={{
+              color: isHeading ? '#222222' : '#555555',
+              fontSize: scaleSize(isTopHeading ? 18 : isHeading ? 15 : 13),
+              lineHeight: scaleSize(isTopHeading ? 25 : isHeading ? 22 : 20),
+              fontWeight: isHeading ? '600' : '400',
+            }}>
+            {text}
+          </Text>
+        );
+      })}
+    </View>
   );
 }

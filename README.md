@@ -5,7 +5,7 @@
 当前品牌基线：
 
 - App 名称：`壳爱记`
-- 打包图标、启动图与 favicon 统一由 `assets/images/keaiji-logo-source.svg` 生成
+- 打包图标、启动图与 favicon 统一由 `assets/images/ios-icon.png` 生成
 - 桌面端通用图标产物位于 `assets/desktop-icons/`
 
 当前重点链路：

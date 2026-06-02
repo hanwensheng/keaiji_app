@@ -98,6 +98,7 @@ export default function RootLayout() {
             <Stack.Screen name="select-effect" options={{ headerShown: false }} />
             <Stack.Screen name="design-preview" options={{ headerShown: false }} />
             <Stack.Screen name="effect-model-preview" options={{ headerShown: false }} />
+            <Stack.Screen name="material-model-preview" options={{ headerShown: false }} />
             <Stack.Screen name="select-material" options={{ headerShown: false }} />
             <Stack.Screen name="my-design-detail" options={{ headerShown: false }} />
             <Stack.Screen name="hot-work-detail" options={{ headerShown: false }} />
@@ -130,6 +131,7 @@ export default function RootLayout() {
             <Stack.Screen name="mine-account-deletion" options={{ headerShown: false }} />
             <Stack.Screen name="service-agreement" options={{ headerShown: false }} />
             <Stack.Screen name="privacy-policy" options={{ headerShown: false }} />
+            <Stack.Screen name="account-deletion-agreement" options={{ headerShown: false }} />
             <Stack.Screen name="welcome-gift" options={{ headerShown: false }} />
           </Stack>
           <StatusBar style="auto" />

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
 
 import type {
@@ -16,6 +16,8 @@ import {
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { toSafeRemoteNumber } from '@/utils/remote-data';
 import { pickFirstParam } from '@/utils/route-params';
+
+const MATERIAL_MODEL_PREVIEW_ROUTE = '/material-model-preview' as Href;
 
 function resolveMaterialTotalPrice(material?: CatalogMaterial, variantKey?: string) {
   const casePrice = toSafeRemoteNumber(material?.casePrice);
@@ -252,6 +254,15 @@ export function SelectMaterialScreen() {
         secondaryOptions={MATERIAL_VARIANTS}
         selectedSecondaryKey={selectedVariantKey}
         onSelectSecondary={setSelectedVariantKey}
+        onPressPreviewImage={() => {
+          router.push({
+            pathname: MATERIAL_MODEL_PREVIEW_ROUTE,
+            params: {
+              ...(draftId ? { draftId } : null),
+              ...(selectedMaterial?.key ? { selectedKey: selectedMaterial.key } : null),
+            },
+          } as Href);
+        }}
         onBack={goBackToCraft}
         onConfirm={(payload) => {
           void handleConfirm(payload);

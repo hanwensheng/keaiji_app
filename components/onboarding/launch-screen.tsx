@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, BackHandler, Image, Platform, Text, View } from 'react-native';
+import { BackHandler, Image, Text, View } from 'react-native';
 
 import { PrivacyConsentModal } from '@/components/onboarding/privacy-consent-modal';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -28,13 +28,13 @@ export function LaunchScreen() {
     }
   }, [isReady, privacyAccepted, router]);
 
-  const handleRejectPrivacy = () => {
-    if (Platform.OS === 'ios') {
-      Alert.alert('提示', '需要同意隐私协议后才能继续使用壳爱记。');
-      return;
+  const handleRejectPrivacy = async () => {
+    try {
+      const RNExitApp = (await import('react-native-exit-app')).default;
+      RNExitApp.exitApp();
+    } catch {
+      BackHandler.exitApp();
     }
-
-    BackHandler.exitApp();
   };
 
   const handleAcceptPrivacy = async () => {

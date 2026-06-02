@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { MineCard, MineCheckbox, MinePageShell, MinePrimaryButton } from '@/components/mine';
 import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
 import { useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
+
+const ACCOUNT_DELETION_AGREEMENT_ROUTE = '/account-deletion-agreement' as Href;
 
 /**
  * 账号注销页。
@@ -74,7 +76,7 @@ export function AccountDeletionScreen() {
                 }}>
                 同意并阅读
               </Text>
-              <Pressable onPress={() => router.push('/service-agreement')}>
+              <Pressable onPress={() => router.push(ACCOUNT_DELETION_AGREEMENT_ROUTE)}>
                 <Text
                   style={{
                     marginLeft: scaleSize(4),

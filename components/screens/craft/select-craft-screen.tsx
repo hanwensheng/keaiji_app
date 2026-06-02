@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import type { ImageSourcePropType } from 'react-native';
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -68,6 +68,8 @@ type StepCardProps = {
   secondaryValue?: string;
   /** 点击卡片时触发。 */
   onPress: () => void;
+  /** 点击右侧预览图时触发。 */
+  onPressPreview?: () => void;
   /** 设计稿缩放函数。 */
   scaleSize: (value: number) => number;
 };
@@ -77,6 +79,7 @@ const MY_DESIGNS_TAB_ID = '__my_designs__';
 const HOME_TAB_BAR_FLOATING_HEIGHT = 60;
 const HOME_TAB_BAR_TOP_PADDING = 8;
 const CRAFT_ACTION_TAB_BAR_GAP = 10;
+const MATERIAL_MODEL_PREVIEW_ROUTE = '/material-model-preview' as Href;
 
 type CraftBottomActionsProps = {
   /** 是否展示底部操作区。 */
@@ -248,6 +251,7 @@ function StepCard({
   selectedDescription,
   secondaryValue,
   onPress,
+  onPressPreview,
   scaleSize,
 }: StepCardProps) {
   const titleColor = active ? '#2A2A2A' : '#8E8E8E';
@@ -347,10 +351,22 @@ function StepCard({
         </View>
       </View>
 
-      <StepPreview
-        scaleSize={scaleSize}
-        source={shouldShowPreview ? previewSource : undefined}
-      />
+      {onPressPreview && shouldShowPreview ? (
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={(event) => {
+            event.stopPropagation();
+            onPressPreview();
+          }}>
+          <StepPreview scaleSize={scaleSize} source={previewSource} />
+        </Pressable>
+      ) : (
+        <StepPreview
+          scaleSize={scaleSize}
+          source={shouldShowPreview ? previewSource : undefined}
+        />
+      )}
     </Pressable>
   );
 }
@@ -560,22 +576,27 @@ export function SelectCraftScreen() {
     return previewUri ? { uri: previewUri } : undefined;
   }, [effectOptions, selectedEffectKey, selectedEffectLabel]);
 
+  const selectedMaterial = useMemo(
+    () =>
+      materialOptions.find((item) => {
+        return (
+          item.key === selectedMaterialKey ||
+          item.id === selectedMaterialKey ||
+          item.id === selectedMaterialLabel ||
+          item.label === selectedMaterialLabel
+        );
+      }),
+    [materialOptions, selectedMaterialKey, selectedMaterialLabel]
+  );
+
   const selectedMaterialPreviewSource = useMemo(() => {
-    const selectedMaterial = materialOptions.find((item) => {
-      return (
-        item.key === selectedMaterialKey ||
-        item.id === selectedMaterialKey ||
-        item.id === selectedMaterialLabel ||
-        item.label === selectedMaterialLabel
-      );
-    });
     const previewUri =
       previewModelAssets.caseMaterialImageUri ??
       selectedMaterial?.imageUri ??
       selectedMaterial?.previewImageUris[0];
 
     return previewUri ? { uri: previewUri } : undefined;
-  }, [materialOptions, previewModelAssets.caseMaterialImageUri, selectedMaterialKey, selectedMaterialLabel]);
+  }, [previewModelAssets.caseMaterialImageUri, selectedMaterial]);
 
   const hydrateCatalogOptions = useCallback(async () => {
     try {
@@ -835,6 +856,21 @@ export function SelectCraftScreen() {
       showGlobalToast(message);
     }
   }, [showHomeOverlay]);
+
+  const handlePreviewMaterial = useCallback(() => {
+    if (!hasCompletedMaterialStep) {
+      showToast('请先选择手机壳材质');
+      return;
+    }
+
+    router.push({
+      pathname: MATERIAL_MODEL_PREVIEW_ROUTE,
+      params: {
+        ...(currentDraftId ? { draftId: currentDraftId } : null),
+        ...(selectedMaterial?.key ? { selectedKey: selectedMaterial.key } : null),
+      },
+    } as Href);
+  }, [currentDraftId, hasCompletedMaterialStep, router, selectedMaterial?.key, showToast]);
 
   /**
    * 点击顶部 tab 时切换当前激活草稿。
@@ -1202,6 +1238,7 @@ export function SelectCraftScreen() {
                   showPreview
                   previewSource={selectedMaterialPreviewSource}
                   selectedDescription="素肌壳质感高级/晶透壳简约"
+                  onPressPreview={handlePreviewMaterial}
                   onPress={() => {
                     if (!hasCompletedEffectStep) {
                       showToast('请先选择呈现效果');

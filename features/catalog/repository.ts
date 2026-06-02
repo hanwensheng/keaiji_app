@@ -185,6 +185,16 @@ function mapRemoteMaterial(input: RemoteMaterialPayload, index: number): Catalog
     label,
     intro: readRemoteString(input, ['caseIntro', 'intro']) || undefined,
     imageUri: readRemoteString(input, ['caseImg', 'img']) || undefined,
+    caseModelGlbUri:
+      readRemoteString(input, [
+        'caseLink3d',
+        'caseModelGlb',
+        'caseModelGlbUri',
+        'caseGlb',
+        'caseGlbUri',
+        'phoneCaseLink3d',
+        'link3d',
+      ]) || undefined,
     previewImageUris,
     casePrice: readRemoteNumber(input, ['casePrice', 'price']),
     ringPrice: readRemoteNumber(input, ['ringPrice']),

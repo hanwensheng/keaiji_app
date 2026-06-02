@@ -46,6 +46,8 @@ export type CatalogMaterial = {
   label: string;
   intro?: string;
   imageUri?: string;
+  /** 手机壳材质 GLB 模型地址，用于材质 3D 预览。 */
+  caseModelGlbUri?: string;
   previewImageUris: string[];
   casePrice?: number;
   ringPrice?: number;
