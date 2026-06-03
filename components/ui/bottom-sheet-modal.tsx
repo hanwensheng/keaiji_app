@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type StyleProp, type ViewStyle } from 'react-native';
 import ActionSheet, { type ActionSheetRef } from 'react-native-actions-sheet';
 
-const BOTTOM_SHEET_BASE_BOTTOM_PADDING = 20;
+const BOTTOM_SHEET_BASE_BOTTOM_PADDING = 0;
 
 type BottomSheetModalProps = {
   visible: boolean;

@@ -14,6 +14,7 @@ function clamp(value: number, min: number, max: number) {
 export function useBottomSafeSpacing(options?: {
   minimum?: number;
   extra?: number;
+  iosExtra?: number;
   maxNavigationBarHeight?: number;
   fallbackAndroidInset?: number;
 }) {
@@ -22,11 +23,12 @@ export function useBottomSafeSpacing(options?: {
   const screenHeight = Dimensions.get('screen').height;
   const minimum = options?.minimum ?? 0;
   const extra = options?.extra ?? 0;
+  const iosExtra = options?.iosExtra ?? 0;
   const maxNavigationBarHeight = options?.maxNavigationBarHeight ?? 96;
   const fallbackAndroidInset = options?.fallbackAndroidInset ?? 20;
 
   if (Platform.OS !== 'android') {
-    return Math.max(insets.bottom + extra, minimum);
+    return Math.max(insets.bottom + extra + iosExtra, minimum);
   }
 
   const systemBarsHeight = Math.max(0, screenHeight - windowHeight);

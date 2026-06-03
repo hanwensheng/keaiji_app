@@ -1,4 +1,5 @@
 import { Image, Linking, Pressable, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { DEFAULT_SERVICE_EMAIL, DEFAULT_SERVICE_PHONE } from '@/features/general-setting';
@@ -20,15 +21,9 @@ type ContactServiceSheetProps = {
 
 function ContactSheetCloseIcon({ size }: { size: number }) {
   return (
-    <Text
-      style={{
-        color: '#9B9B9B',
-        fontSize: size,
-        lineHeight: size,
-        fontWeight: '300',
-      }}>
-      ×
-    </Text>
+    <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
+      <Path d="M4 4L12 12M12 4L4 12" stroke="#999999" strokeWidth={1.8} strokeLinecap="round" />
+    </Svg>
   );
 }
 
@@ -50,7 +45,7 @@ function ContactActionCard({
       accessibilityRole="button"
       onPress={onPress}
       style={{
-        minHeight: scaleSize(70),
+        minHeight: scaleSize(72),
         borderRadius: scaleSize(16),
         backgroundColor: '#FFFFFF',
         paddingHorizontal: scaleSize(16),
@@ -73,8 +68,9 @@ function ContactActionCard({
           marginLeft: scaleSize(12),
           color: '#222222',
           fontSize: scaleSize(13),
-          lineHeight: scaleSize(18),
+          lineHeight: scaleSize(16),
           fontWeight: '400',
+          includeFontPadding: false,
         }}>
         {label}
       </Text>
@@ -97,7 +93,7 @@ export function ContactServiceSheet({
   const { scaleSize } = useDesignScale();
   const bottomPadding = useBottomSafeSpacing({
     minimum: scaleSize(20),
-    extra: scaleSize(20),
+    iosExtra: scaleSize(20),
   });
 
   return (
@@ -106,49 +102,46 @@ export function ContactServiceSheet({
       onClose={onClose}
       sheetStyle={{
         backgroundColor: '#F7F7F7',
-        minHeight: scaleSize(300),
+        minHeight: scaleSize(264),
         borderTopLeftRadius: scaleSize(24),
         borderTopRightRadius: scaleSize(24),
       }}>
       <View
         style={{
-          minHeight: scaleSize(300),
+          minHeight: scaleSize(264),
           backgroundColor: '#F7F7F7',
-          paddingTop: scaleSize(24),
+          paddingTop: scaleSize(40),
           paddingHorizontal: scaleSize(20),
           paddingBottom: bottomPadding,
         }}>
-        <View
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={12}
+          onPress={onClose}
           style={{
-            height: scaleSize(28),
-            alignItems: 'flex-end',
+            position: 'absolute',
+            top: scaleSize(24),
+            right: scaleSize(20),
+            width: scaleSize(16),
+            height: scaleSize(16),
+            alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={12}
-            onPress={onClose}
-            style={{
-              width: scaleSize(28),
-              height: scaleSize(28),
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <ContactSheetCloseIcon size={scaleSize(20)} />
-          </Pressable>
-        </View>
+          <ContactSheetCloseIcon size={scaleSize(16)} />
+        </Pressable>
 
         <View
           style={{
-            marginTop: scaleSize(12),
             alignItems: 'center',
           }}>
           <Text
             style={{
               color: '#222222',
-              fontSize: scaleSize(19),
-              lineHeight: scaleSize(27),
-              fontWeight: '600',
+              fontSize: scaleSize(20),
+              lineHeight: scaleSize(20),
+              fontStyle: 'normal',
+              fontWeight: '500',
+              includeFontPadding: false,
             }}>
             联系客服
           </Text>
@@ -156,19 +149,20 @@ export function ContactServiceSheet({
 
         <Text
           style={{
-            marginTop: scaleSize(24),
+            marginTop: scaleSize(16),
             textAlign: 'center',
             color: '#222222',
-            fontSize: scaleSize(13),
-            lineHeight: scaleSize(18),
+            fontSize: scaleSize(16),
+            lineHeight: scaleSize(24),
             fontWeight: '400',
+            includeFontPadding: false,
           }}>
           {workingHours}
         </Text>
 
         <View
           style={{
-            marginTop: scaleSize(26),
+            marginTop: scaleSize(32),
             gap: scaleSize(12),
           }}>
           <ContactActionCard

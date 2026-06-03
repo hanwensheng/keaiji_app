@@ -26,13 +26,15 @@ export function DeviceNotDetectedSheet({
       title="抱歉！未识别出您的手机型号"
       contentAlign="center"
       showCloseIcon
-      minHeight={scaleSize(230)}
+      minHeight={scaleSize(264)}
       titleStyle={{
         marginTop: scaleSize(6),
         color: '#222222',
-        fontSize: scaleSize(17),
-        lineHeight: scaleSize(24),
-        fontWeight: '600',
+        fontSize: scaleSize(20),
+        lineHeight: scaleSize(20),
+        fontStyle: 'normal',
+        fontWeight: '500',
+        includeFontPadding: false,
       }}>
       <View
         style={{
@@ -44,7 +46,7 @@ export function DeviceNotDetectedSheet({
           style={{
             marginTop: scaleSize(30),
             width: '100%',
-            minHeight: scaleSize(50),
+            height: scaleSize(50),
             borderRadius: 999,
             backgroundColor: '#222222',
             alignItems: 'center',
@@ -57,7 +59,8 @@ export function DeviceNotDetectedSheet({
               color: '#FFFFFF',
               fontSize: scaleSize(16),
               lineHeight: scaleSize(20),
-              fontWeight: '600',
+              fontWeight: '500',
+              includeFontPadding: false,
             }}>
             选择手机型号
           </Text>

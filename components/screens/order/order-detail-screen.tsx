@@ -16,7 +16,6 @@ import {
   OrderSheetContainer,
   OrderSheetDualActions,
   OrderSelectionRow,
-  OrderSuccessIcon,
   useCountdownLabel,
 } from '@/components/order';
 import type { OrderRecord } from '@/features/order';
@@ -431,15 +430,6 @@ export function OrderDetailScreen() {
             gap: scaleSize(14),
             paddingBottom: scaleSize(16),
           }}>
-          {displayStatus !== 'completed' ? (
-            <OrderStatusHero
-              order={order}
-              displayStatus={displayStatus ?? order.status}
-              paymentCountdown={paymentCountdown}
-              refundCountdown={refundCountdown}
-            />
-          ) : null}
-
           {displayStatus === 'pending-payment' ? (
             <OrderSectionCard
               style={{
@@ -648,111 +638,6 @@ export function OrderDetailScreen() {
   );
 }
 
-function OrderStatusHero({
-  order,
-  displayStatus,
-  paymentCountdown,
-  refundCountdown,
-}: {
-  order: OrderRecord;
-  displayStatus: OrderRecord['status'];
-  paymentCountdown: string | null;
-  refundCountdown: string | null;
-}) {
-  const { scaleSize } = useDesignScale();
-  const statusCopy = (() => {
-    switch (displayStatus) {
-      case 'pending-payment':
-        return {
-          title: '待支付',
-          detail: paymentCountdown ? `请在 ${paymentCountdown} 内完成支付，超时订单将自动关闭` : '请尽快完成支付，超时订单将自动关闭',
-          accent: '#FF6E78',
-        };
-      case 'pending-shipment':
-        return {
-          title: '待发货',
-          detail: refundCountdown ? `商品正在定制中，${refundCountdown} 内可申请退款` : '商品正在定制中，请耐心等待发货',
-          accent: '#4F8BF8',
-        };
-      case 'pending-receive':
-        return {
-          title: '待收货',
-          detail: order.logisticsSummary ?? '包裹正在运输中，请留意物流动态',
-          accent: '#4F8BF8',
-        };
-      case 'completed':
-        return {
-          title: '交易完成',
-          detail: order.review ? '感谢你的评价，欢迎再次购买' : '商品已完成收货，可以去评价一下',
-          accent: '#222222',
-        };
-      case 'closed':
-        return {
-          title: '交易关闭',
-          detail: '订单支付已超时关闭，可重新下单',
-          accent: '#222222',
-        };
-      default:
-        return {
-          title: displayStatus === 'cancelled' ? '已取消' : getDetailTitle(order),
-          detail: '订单状态已更新',
-          accent: '#222222',
-        };
-    }
-  })();
-
-  return (
-    <OrderSectionCard
-      style={{
-        paddingTop: scaleSize(14),
-        paddingBottom: scaleSize(14),
-      }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <View
-          style={{
-            width: scaleSize(34),
-            height: scaleSize(34),
-            borderRadius: 999,
-            backgroundColor: '#F6F6F6',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginRight: scaleSize(10),
-          }}>
-          <View
-            style={{
-              width: scaleSize(10),
-              height: scaleSize(10),
-              borderRadius: 999,
-              backgroundColor: statusCopy.accent,
-            }}
-          />
-        </View>
-
-        <View style={{ flex: 1 }}>
-          <Text
-            style={{
-              color: '#222222',
-              fontSize: scaleSize(16),
-              lineHeight: scaleSize(22),
-              fontWeight: '600',
-            }}>
-            {statusCopy.title}
-          </Text>
-          <Text
-            style={{
-              marginTop: scaleSize(4),
-              color: '#7C7C7C',
-              fontSize: scaleSize(12),
-              lineHeight: scaleSize(17),
-            }}>
-            {statusCopy.detail}
-          </Text>
-        </View>
-      </View>
-    </OrderSectionCard>
-  );
-}
-
 function formatDisplayTime(value?: string) {
   if (!value) {
     return '-';
@@ -775,9 +660,9 @@ function SingleFooter({
       onPress={onPress}
       style={{
         alignSelf: 'flex-end',
-        minWidth: scaleSize(140),
-        height: scaleSize(40),
-        borderRadius: 999,
+        minWidth: scaleSize(148),
+        height: scaleSize(36),
+        borderRadius: scaleSize(18),
         borderWidth: 1,
         borderColor: '#D8D8D8',
         backgroundColor: '#FFFFFF',
@@ -789,7 +674,7 @@ function SingleFooter({
         style={{
           color: '#4A4A4A',
           fontSize: scaleSize(14),
-          lineHeight: scaleSize(18),
+          lineHeight: scaleSize(14),
         }}>
         {label}
       </Text>
@@ -813,14 +698,14 @@ function DoubleFooter({
   const { scaleSize } = useDesignScale();
 
   return (
-    <View style={{ flexDirection: 'row', gap: scaleSize(12) }}>
-      <View style={{ flex: 1 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: scaleSize(12) }}>
+      <View style={{ width: scaleSize(88) }}>
         <Pressable
           disabled={disabled}
           onPress={onLeft}
           style={{
-            height: scaleSize(42),
-            borderRadius: 999,
+            height: scaleSize(36),
+            borderRadius: scaleSize(18),
             borderWidth: 1,
             borderColor: '#D8D8D8',
             backgroundColor: '#FFFFFF',
@@ -832,19 +717,19 @@ function DoubleFooter({
             style={{
               color: '#4A4A4A',
               fontSize: scaleSize(14),
-              lineHeight: scaleSize(18),
+              lineHeight: scaleSize(14),
             }}>
             {leftLabel}
           </Text>
         </Pressable>
       </View>
-      <View style={{ flex: 1 }}>
+      <View style={{ width: scaleSize(134) }}>
         <Pressable
           disabled={disabled}
           onPress={onRight}
           style={{
-            height: scaleSize(42),
-            borderRadius: 999,
+            height: scaleSize(36),
+            borderRadius: scaleSize(18),
             backgroundColor: '#222222',
             alignItems: 'center',
             justifyContent: 'center',
@@ -854,8 +739,8 @@ function DoubleFooter({
             style={{
               color: '#FFFFFF',
               fontSize: scaleSize(14),
-              lineHeight: scaleSize(18),
-              fontWeight: '600',
+              lineHeight: scaleSize(14),
+              fontWeight: '400',
             }}>
             {rightLabel}
           </Text>
@@ -884,10 +769,6 @@ function TripleFooter({
       style={{
         flexDirection: 'row',
         gap: scaleSize(12),
-        paddingHorizontal: scaleSize(10),
-        paddingVertical: scaleSize(10),
-        borderRadius: scaleSize(26),
-        backgroundColor: '#F2F2F2',
       }}>
       {labels
         .filter((item): item is NonNullable<typeof item> => Boolean(item))
@@ -896,25 +777,20 @@ function TripleFooter({
             <Pressable
               onPress={item.onPress}
               style={{
-                height: scaleSize(40),
-                borderRadius: 999,
+                height: scaleSize(36),
+                borderRadius: scaleSize(18),
                 borderWidth: 1,
                 borderColor: item.variant === 'ghost-red' ? '#FF6E78' : '#D8D8D8',
                 backgroundColor: '#FFFFFF',
                 alignItems: 'center',
                 justifyContent: 'center',
-                shadowColor: '#000000',
-                shadowOffset: { width: 0, height: scaleSize(2) },
-                shadowOpacity: 0.05,
-                shadowRadius: scaleSize(6),
-                elevation: 1,
               }}>
               <Text
                 style={{
                   color: item.variant === 'ghost-red' ? '#FF6E78' : '#4A4A4A',
-                  fontSize: scaleSize(item.variant === 'ghost-red' ? 13 : 12),
-                  lineHeight: scaleSize(item.variant === 'ghost-red' ? 18 : 17),
-                  fontWeight: item.variant === 'ghost-red' ? '500' : '400',
+                  fontSize: scaleSize(14),
+                  lineHeight: scaleSize(14),
+                  fontWeight: '400',
                 }}>
                 {item.text}
               </Text>
@@ -956,7 +832,16 @@ function ReasonSelectionSheet({
       onClose={onClose}
       onAfterClose={onAfterClose}
       title={title}
-      closeDisabled={submitting}>
+      closeDisabled={submitting}
+      bodyTopSpacing={scaleSize(38)}
+      overlayColor="#8E8E8E"
+      overlayOpacity={0.42}
+      contentStyle={{
+        backgroundColor: '#F7F7F7',
+        paddingTop: scaleSize(22),
+        paddingHorizontal: scaleSize(20),
+      }}
+      sheetStyle={{ backgroundColor: '#F7F7F7' }}>
       <View style={{ gap: scaleSize(12) }}>
         {reasons.map((reason) => (
           <OrderSelectionRow
@@ -973,11 +858,12 @@ function ReasonSelectionSheet({
       </View>
 
       <OrderSheetDualActions
-        cancelLabel="我再想想"
+        cancelLabel="我在想想"
         confirmLabel={confirmLabel}
         disabled={submitting}
         confirmLoading={submitting}
         confirmLoadingLabel="处理中..."
+        marginTop={scaleSize(60)}
         onCancel={onClose}
         onConfirm={onConfirm}
       />
@@ -1008,6 +894,9 @@ function SingleActionSheet({
 }) {
   const { scaleSize } = useDesignScale();
   const success = title.includes('成功');
+  const messageInset = success ? scaleSize(20) : 0;
+  const bodyTopSpacing = success ? scaleSize(28) : scaleSize(16);
+  const actionTopSpacing = success ? scaleSize(44) : scaleSize(60);
 
   return (
     <OrderSheetContainer
@@ -1015,19 +904,24 @@ function SingleActionSheet({
       onClose={onClose}
       onAfterClose={onAfterClose}
       title={title}
-      closeDisabled={submitting}>
-      {success ? (
-        <View style={{ alignItems: 'center', marginBottom: scaleSize(14) }}>
-          <OrderSuccessIcon size={scaleSize(64)} />
-        </View>
-      ) : null}
-
+      closeDisabled={submitting}
+      bodyTopSpacing={bodyTopSpacing}
+      closeIconPlacement="topRight"
+      titleAlign="center"
+      titleHorizontalInset={20}
+      contentStyle={{
+        paddingTop: scaleSize(40),
+        paddingHorizontal: scaleSize(20),
+      }}>
       <Text
         style={{
+          marginHorizontal: messageInset,
           textAlign: 'center',
-          color: '#555555',
-          fontSize: scaleSize(15),
-          lineHeight: scaleSize(22),
+          color: '#222222',
+          fontSize: scaleSize(16),
+          lineHeight: scaleSize(24),
+          fontWeight: '400',
+          includeFontPadding: false,
         }}>
         {message}
       </Text>
@@ -1039,7 +933,8 @@ function SingleActionSheet({
         loadingLabel="处理中..."
         onPress={onAction}
         variant={actionVariant}
-        style={{ marginTop: scaleSize(28) }}
+        style={{ marginTop: actionTopSpacing }}
+        textStyle={{ fontSize: scaleSize(16), lineHeight: scaleSize(16), fontWeight: '500' }}
       />
     </OrderSheetContainer>
   );

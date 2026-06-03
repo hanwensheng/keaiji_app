@@ -24,9 +24,11 @@ export function PrivacyConsentModal({
 }: PrivacyConsentModalProps) {
   const { scaleSize } = useDesignScale();
   const bottomPadding = useBottomSafeSpacing({
-    minimum: scaleSize(54),
-    extra: scaleSize(20),
+    minimum: scaleSize(34),
+    iosExtra: scaleSize(20),
+    fallbackAndroidInset: 34,
   });
+  const sheetHeight = scaleSize(508);
 
   if (!visible) {
     return null;
@@ -52,7 +54,8 @@ export function PrivacyConsentModal({
             backgroundColor: '#FFFFFF',
             borderTopLeftRadius: scaleSize(28),
             borderTopRightRadius: scaleSize(28),
-            paddingTop: scaleSize(36),
+            minHeight: sheetHeight,
+            paddingTop: scaleSize(40),
             paddingBottom: bottomPadding,
             paddingHorizontal: scaleSize(20),
           }}>
@@ -60,73 +63,84 @@ export function PrivacyConsentModal({
             style={{
               color: '#222222',
               fontSize: scaleSize(20),
-              lineHeight: scaleSize(28),
-              fontWeight: '700',
+              lineHeight: scaleSize(20),
+              fontStyle: 'normal',
+              fontWeight: '500',
+              textAlign: 'center',
+              includeFontPadding: false,
             }}>
             壳爱记用户服务协议及隐私政策提示
           </Text>
 
           <Text
             style={{
-              marginTop: scaleSize(18),
+              marginTop: scaleSize(20),
               color: '#222222',
               fontSize: scaleSize(14),
               lineHeight: scaleSize(24),
+              fontStyle: 'normal',
+              fontWeight: '400',
+              includeFontPadding: false,
             }}>
             感谢你对壳爱记的信任！{'\n'}
             依据监管要求特向你说明如下：{'\n'}
             1、为向你提供DIY相关基本功能，我们会收集、使用必要的信息；{'\n'}
             2、为保障你的账号与使用安全，你需要授权我们获取你的设备权限，你有权拒绝或取消授权，取消后将不影响你使用我们提供的其他服务；{'\n'}
-            3、为了正常识别手机设备、运营商网络，保证账号安全，我们需要获取手机/电话权限；
+            3、为了正常识别手机设备，运营商网络，保证账号安全，我们需要获取手机/电话权限；
           </Text>
 
           <Text
             style={{
               marginTop: scaleSize(20),
-              color: '#9A9A9A',
+              color: '#999999',
               fontSize: scaleSize(14),
               lineHeight: scaleSize(24),
+              fontStyle: 'normal',
+              fontWeight: '400',
+              includeFontPadding: false,
             }}>
-            阅读完整版
+            阅读完成版 
             <Text
-              style={{ color: '#1206F3' }}
+              style={{ color: '#222222' }}
               onPress={onOpenAgreement}>
-              《服务政策》
+              《服务协议》
             </Text>
             和
             <Text
-              style={{ color: '#1307FF' }}
+              style={{ color: '#222222' }}
               onPress={onOpenPrivacy}>
-              《隐私协议》
+              《隐私政策》
             </Text>
-            了解全部条款内容
+            {' '}了解全部条款内容
           </Text>
+
+          <View style={{ flex: 1 }} />
 
           <View
             style={{
-              marginTop: scaleSize(32),
               flexDirection: 'row',
               justifyContent: 'space-between',
-              gap: scaleSize(14),
+              gap: scaleSize(15),
             }}>
             <Pressable
               onPress={onReject}
               style={{
                 flex: 1,
-                height: scaleSize(49),
+                height: scaleSize(50),
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderRadius: scaleSize(999),
                 borderWidth: 1,
-                borderColor: '#A8A8A8',
+                borderColor: '#ABABAB',
                 backgroundColor: '#FFFFFF',
               }}>
               <Text
                 style={{
                   color: '#222222',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(20),
-                  fontWeight: '500',
+                  lineHeight: scaleSize(14),
+                  fontWeight: '400',
+                  includeFontPadding: false,
                 }}>
                 不同意
               </Text>
@@ -136,7 +150,7 @@ export function PrivacyConsentModal({
               onPress={onAccept}
               style={{
                 flex: 1,
-                height: scaleSize(49),
+                height: scaleSize(50),
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderRadius: scaleSize(999),
@@ -146,8 +160,9 @@ export function PrivacyConsentModal({
                 style={{
                   color: '#FFFFFF',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(20),
+                  lineHeight: scaleSize(14),
                   fontWeight: '500',
+                  includeFontPadding: false,
                 }}>
                 同意
               </Text>

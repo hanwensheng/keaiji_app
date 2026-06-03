@@ -590,26 +590,36 @@ function OrderListCard({
         bottomActions={
           displayStatus === 'pending-payment' ? (
             <>
-              <OrderActionButton label="取消支付" width={92} onPress={onCancel} />
-              <OrderActionButton label={paymentActionLabel} width={128} variant="filled" onPress={onPay} />
+              <OrderActionButton label="取消订单" width={88} onPress={onCancel} />
+              <OrderActionButton label={paymentActionLabel} width={134} variant="filled" onPress={onPay} />
             </>
           ) : displayStatus === 'pending-shipment' && canRefundPendingShipment ? (
-            <OrderActionButton label={displayRefundCountdown ? `申请退款 ${displayRefundCountdown}` : '申请退款'} onPress={onRefund} />
+            <OrderActionButton
+              label={displayRefundCountdown ? `申请退款 ${displayRefundCountdown}` : '申请退款'}
+              width={148}
+              onPress={onRefund}
+            />
           ) : displayStatus === 'pending-receive' ? (
             <>
-              <OrderActionButton label="查看物流" onPress={onViewLogistics} />
-              <OrderActionButton label="确认收货" variant="filled" onPress={onConfirmReceive} />
+              <OrderActionButton label="查看物流" width={88} onPress={onViewLogistics} />
+              <OrderActionButton label="确认收货" width={88} variant="filled" onPress={onConfirmReceive} />
             </>
           ) : displayStatus === 'completed' ? (
-            <>
-              <OrderActionButton label="查看物流" width={82} onPress={onViewLogistics} />
-              <OrderActionButton label="再买一单" width={82} onPress={onRebuy} />
-              <OrderActionButton label={order.review ? '查看评价' : '去评价'} width={82} onPress={onReview} />
-            </>
+            order.review ? (
+              <>
+                <OrderActionButton label="查看评价" width={88} onPress={onReview} />
+                <OrderActionButton label="再买一单" width={88} onPress={onRebuy} />
+              </>
+            ) : (
+              <>
+                <OrderActionButton label="再买一单" width={88} onPress={onRebuy} />
+                <OrderActionButton label="去评价" width={88} onPress={onReview} />
+              </>
+            )
           ) : (
             <>
-              <OrderActionButton label="删除订单" onPress={onDelete} />
-              <OrderActionButton label="再次购买" variant="filled" onPress={onRebuy} />
+              <OrderActionButton label="删除订单" width={88} onPress={onDelete} />
+              <OrderActionButton label="再次购买" width={88} variant="filled" onPress={onRebuy} />
             </>
           )
         }
@@ -725,10 +735,15 @@ function ReasonSelectionSheet({
       onAfterClose={onAfterClose}
       title={title}
       closeDisabled={submitting}
+      bodyTopSpacing={scaleSize(38)}
       overlayColor="#8E8E8E"
       overlayOpacity={0.42}
-      contentStyle={{ backgroundColor: '#F2F2F2' }}
-      sheetStyle={{ backgroundColor: '#F2F2F2' }}>
+      contentStyle={{
+        backgroundColor: '#F7F7F7',
+        paddingTop: scaleSize(22),
+        paddingHorizontal: scaleSize(20),
+      }}
+      sheetStyle={{ backgroundColor: '#F7F7F7' }}>
       <View style={{ gap: scaleSize(12) }}>
         {reasons.map((reason) => (
           <OrderSelectionRow
@@ -745,11 +760,12 @@ function ReasonSelectionSheet({
       </View>
 
       <OrderSheetDualActions
-        cancelLabel="我再想想"
+        cancelLabel="我在想想"
         confirmLabel={confirmLabel}
         disabled={submitting}
         confirmLoading={submitting}
         confirmLoadingLabel="处理中..."
+        marginTop={scaleSize(60)}
         onCancel={onClose}
         onConfirm={onConfirm}
       />
@@ -779,6 +795,10 @@ function SingleActionSheet({
   onAction: () => void;
 }) {
   const { scaleSize } = useDesignScale();
+  const success = title.includes('成功');
+  const messageInset = success ? scaleSize(20) : 0;
+  const bodyTopSpacing = success ? scaleSize(28) : scaleSize(16);
+  const actionTopSpacing = success ? scaleSize(44) : scaleSize(60);
 
   return (
     <OrderSheetContainer
@@ -786,13 +806,24 @@ function SingleActionSheet({
       onClose={onClose}
       onAfterClose={onAfterClose}
       title={title}
-      closeDisabled={submitting}>
+      closeDisabled={submitting}
+      bodyTopSpacing={bodyTopSpacing}
+      closeIconPlacement="topRight"
+      titleAlign="center"
+      titleHorizontalInset={20}
+      contentStyle={{
+        paddingTop: scaleSize(40),
+        paddingHorizontal: scaleSize(20),
+      }}>
       <Text
         style={{
+          marginHorizontal: messageInset,
           textAlign: 'center',
-          color: '#555555',
-          fontSize: scaleSize(15),
-          lineHeight: scaleSize(22),
+          color: '#222222',
+          fontSize: scaleSize(16),
+          lineHeight: scaleSize(24),
+          fontWeight: '400',
+          includeFontPadding: false,
         }}>
         {message}
       </Text>
@@ -804,7 +835,8 @@ function SingleActionSheet({
         loadingLabel="处理中..."
         onPress={onAction}
         variant={actionVariant}
-        style={{ marginTop: scaleSize(28) }}
+        style={{ marginTop: actionTopSpacing }}
+        textStyle={{ fontSize: scaleSize(16), lineHeight: scaleSize(16), fontWeight: '500' }}
       />
     </OrderSheetContainer>
   );

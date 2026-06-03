@@ -258,7 +258,7 @@ export function ChinaRegionPickerSheet({ visible, initialRegionName, onClose, on
       onClose={onClose}
       title="请选择所在地区"
       description="请按顺序选择省、市、区（仅支持中文地区）"
-      minHeight={scaleSize(430)}
+      minHeight={scaleSize(264)}
       closeOnOverlayPress>
       <View style={{ width: '100%' }}>
         <View
@@ -281,7 +281,7 @@ export function ChinaRegionPickerSheet({ visible, initialRegionName, onClose, on
             onPress={onClose}
             style={{
               flex: 1,
-              height: scaleSize(46),
+              height: scaleSize(50),
               borderRadius: 999,
               borderWidth: 1,
               borderColor: '#D8D8D8',
@@ -304,7 +304,7 @@ export function ChinaRegionPickerSheet({ visible, initialRegionName, onClose, on
             onPress={handleConfirm}
             style={{
               flex: 1,
-              height: scaleSize(46),
+              height: scaleSize(50),
               borderRadius: 999,
               backgroundColor: canConfirm ? '#15171E' : '#C5C5C5',
               alignItems: 'center',

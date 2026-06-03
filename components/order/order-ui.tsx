@@ -159,9 +159,9 @@ export function OrderStatusTabs({
             <Text
               style={{
                 color: isActive ? '#222222' : '#8E8E8E',
-                fontSize: scaleSize(15),
-                lineHeight: scaleSize(20),
-                fontWeight: isActive ? '600' : '400',
+                fontSize: scaleSize(14),
+                lineHeight: scaleSize(16),
+                fontWeight: isActive ? '500' : '400',
               }}>
               {item.label}
             </Text>
@@ -194,9 +194,9 @@ export function OrderStatusTabs({
 
             <View
               style={{
-                marginTop: scaleSize(7),
-                width: scaleSize(22),
-                height: scaleSize(3),
+                marginTop: scaleSize(4),
+                width: scaleSize(20),
+                height: scaleSize(2),
                 borderRadius: 999,
                 backgroundColor: isActive ? '#222222' : 'transparent',
               }}
@@ -223,8 +223,8 @@ export function OrderProductPreview({
       source={source}
       resizeMode="cover"
       style={{
-        width: scaleSize(compact ? 40 : 46),
-        height: scaleSize(compact ? 74 : 82),
+        width: scaleSize(compact ? 36 : 46),
+        height: scaleSize(compact ? 72 : 82),
         borderRadius: scaleSize(compact ? 8 : 12),
         backgroundColor: '#F3F3F3',
       }}
@@ -261,10 +261,10 @@ export function OrderProductHeader({
           style={{
             alignSelf: 'flex-end',
             color: rightTopLabel === '待付款' ? '#4F8BF8' : rightTopLabel === '已取消' || rightTopLabel === '交易关闭' ? '#B1B1B1' : '#2C2C2C',
-            fontSize: scaleSize(compact ? 13 : 15),
-            lineHeight: scaleSize(compact ? 18 : 20),
-            fontWeight: '500',
-            marginBottom: scaleSize(compact ? 10 : 12),
+            fontSize: scaleSize(compact ? 14 : 15),
+            lineHeight: scaleSize(compact ? 14 : 20),
+            fontWeight: compact ? '400' : '500',
+            marginBottom: scaleSize(compact ? 12 : 12),
           }}>
           {rightTopLabel}
         </Text>
@@ -276,25 +276,25 @@ export function OrderProductHeader({
         <View
           style={{
             flex: 1,
-            marginLeft: scaleSize(compact ? 18 : 14),
-            paddingTop: scaleSize(compact ? 1 : 2),
+            marginLeft: scaleSize(compact ? 20 : 14),
+            paddingTop: scaleSize(compact ? 6 : 2),
           }}>
           <Text
             style={{
               color: '#2D2D2D',
-              fontSize: scaleSize(compact ? 13 : 17),
-              lineHeight: scaleSize(compact ? 18 : 23),
-              fontWeight: '400',
+              fontSize: scaleSize(compact ? 12 : 17),
+              lineHeight: scaleSize(compact ? 12 : 23),
+              fontWeight: compact ? '500' : '400',
             }}>
             {order.product.modelName}
           </Text>
 
           <Text
             style={{
-              marginTop: scaleSize(compact ? 11 : 8),
+              marginTop: scaleSize(compact ? 16 : 8),
               color: '#4C4C4C',
               fontSize: scaleSize(compact ? 12 : 14),
-              lineHeight: scaleSize(compact ? 17 : 20),
+              lineHeight: scaleSize(compact ? 12 : 20),
             }}>
             注塑工艺：
             {order.product.effectLabel ?? '-'}
@@ -302,10 +302,10 @@ export function OrderProductHeader({
 
           <Text
             style={{
-              marginTop: scaleSize(2),
+              marginTop: scaleSize(compact ? 8 : 2),
               color: '#4C4C4C',
               fontSize: scaleSize(compact ? 12 : 14),
-              lineHeight: scaleSize(compact ? 17 : 20),
+              lineHeight: scaleSize(compact ? 12 : 20),
             }}>
             手机壳材质：
             {order.product.materialLabel ?? '-'}
@@ -317,24 +317,24 @@ export function OrderProductHeader({
             alignItems: 'flex-end',
             marginLeft: scaleSize(8),
             minWidth: scaleSize(compact ? 56 : 72),
-            paddingTop: compact ? scaleSize(8) : 0,
+            paddingTop: compact ? scaleSize(26) : 0,
           }}>
           <Text
             style={{
               color: '#222222',
               fontSize: scaleSize(compact ? 20 : 17),
-              lineHeight: scaleSize(compact ? 24 : 23),
-              fontWeight: '700',
+              lineHeight: scaleSize(compact ? 20 : 23),
+              fontWeight: compact ? '400' : '700',
             }}>
             ¥{formatCurrencyAmount(order.product.unitSalePrice)}
           </Text>
 
           <Text
             style={{
-              marginTop: scaleSize(6),
+              marginTop: scaleSize(compact ? 8 : 6),
               color: '#BCBCBC',
               fontSize: scaleSize(compact ? 12 : 14),
-              lineHeight: scaleSize(compact ? 16 : 18),
+              lineHeight: scaleSize(compact ? 12 : 18),
             }}>
             ×{order.quantity}
           </Text>
@@ -344,26 +344,27 @@ export function OrderProductHeader({
       {bannerText ? (
         <View
           style={{
-            marginTop: scaleSize(compact ? 10 : 14),
+            marginTop: scaleSize(compact ? 14 : 14),
             height: scaleSize(compact ? 20 : 26),
-            marginLeft: compact ? scaleSize(58) : 0,
+            marginLeft: compact ? scaleSize(56) : 0,
             borderRadius: scaleSize(4),
             backgroundColor: '#F5F5F5',
+            paddingHorizontal: scaleSize(compact ? 12 : 0),
             flexDirection: 'row',
             alignItems: 'center',
-            justifyContent: 'center',
+            justifyContent: compact ? 'flex-start' : 'center',
           }}>
           {bannerIcon === 'delivered' ? (
-            <OrderDeliveredIcon size={scaleSize(13)} />
+            <OrderDeliveredIcon size={scaleSize(compact ? 12 : 13)} />
           ) : (
-            <OrderCustomizingIcon size={scaleSize(13)} />
+            <OrderCustomizingIcon size={scaleSize(compact ? 12 : 13)} />
           )}
           <Text
             style={{
-              marginLeft: scaleSize(5),
+              marginLeft: scaleSize(compact ? 4 : 5),
               color: '#8D8D8D',
-              fontSize: scaleSize(compact ? 11 : 13),
-              lineHeight: scaleSize(compact ? 14 : 18),
+              fontSize: scaleSize(compact ? 12 : 13),
+              lineHeight: scaleSize(compact ? 12 : 18),
             }}>
               {bannerText}
             </Text>
@@ -373,28 +374,28 @@ export function OrderProductHeader({
       {showRatingHint ? (
         <View
           style={{
-            marginTop: scaleSize(compact ? 10 : 12),
+            marginTop: scaleSize(compact ? 14 : 12),
             height: scaleSize(compact ? 20 : 24),
-            marginLeft: compact ? scaleSize(58) : 0,
+            marginLeft: compact ? scaleSize(56) : 0,
             borderRadius: scaleSize(4),
             backgroundColor: '#F5F5F5',
-            paddingHorizontal: scaleSize(compact ? 10 : 12),
+            paddingHorizontal: scaleSize(compact ? 12 : 12),
             flexDirection: 'row',
             alignItems: 'center',
           }}>
           <Text
             style={{
               color: '#8A8A8A',
-              fontSize: scaleSize(compact ? 11 : 13),
-              lineHeight: scaleSize(compact ? 14 : 18),
+              fontSize: scaleSize(compact ? 12 : 13),
+              lineHeight: scaleSize(compact ? 12 : 18),
             }}>
             商品好不好，评价一下
           </Text>
-          <View style={{ flexDirection: 'row', marginLeft: scaleSize(compact ? 7 : 8) }}>
+          <View style={{ flexDirection: 'row', marginLeft: scaleSize(compact ? 12 : 8), gap: compact ? scaleSize(4) : 0 }}>
             {Array.from({ length: 5 }).map((_, index) => (
               <OrderStarIcon
                 key={index}
-                size={scaleSize(compact ? 11 : 14)}
+                size={scaleSize(compact ? 12 : 14)}
                 filled={Boolean(order.review && index < order.review.rating)}
                 color={order.review ? '#FF5C68' : '#D7D7D7'}
                 secondaryColor="#FFFFFF"
@@ -407,10 +408,10 @@ export function OrderProductHeader({
       {bottomActions ? (
         <View
           style={{
-            marginTop: scaleSize(14),
+            marginTop: scaleSize(compact ? 12 : 14),
             flexDirection: 'row',
             justifyContent: 'flex-end',
-            gap: scaleSize(14),
+            gap: scaleSize(12),
           }}>
           {bottomActions}
         </View>
@@ -432,7 +433,6 @@ export function OrderActionButton({
   variant = 'outline',
   onPress,
   textColor,
-  size = 'default',
   width,
 }: {
   label: string;
@@ -444,28 +444,27 @@ export function OrderActionButton({
 }) {
   const { scaleSize } = useDesignScale();
   const isFilled = variant === 'filled';
-  const isLarge = size === 'large';
 
   return (
     <Pressable
       onPress={onPress}
       style={{
         width: width ? scaleSize(width) : undefined,
-        minWidth: width ? scaleSize(width) : scaleSize(isLarge ? 100 : 90),
-        height: scaleSize(isLarge ? 36 : 34),
-        borderRadius: 999,
+        minWidth: width ? scaleSize(width) : scaleSize(88),
+        height: scaleSize(36),
+        borderRadius: scaleSize(18),
         backgroundColor: isFilled ? '#222222' : '#FFFFFF',
         borderWidth: isFilled ? 0 : 1,
         borderColor: variant === 'ghost-red' ? '#FF6E78' : '#D0D0D0',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: width ? scaleSize(8) : scaleSize(isLarge ? 20 : 18),
+        paddingHorizontal: width ? scaleSize(8) : scaleSize(16),
       }}>
       <Text
         style={{
           color: textColor ?? (isFilled ? '#FFFFFF' : variant === 'ghost-red' ? '#FF6E78' : '#4A4A4A'),
-          fontSize: scaleSize(isLarge ? 13 : 12),
-          lineHeight: scaleSize(isLarge ? 18 : 16),
+          fontSize: scaleSize(14),
+          lineHeight: scaleSize(14),
           fontWeight: '400',
         }}>
         {label}
@@ -490,15 +489,15 @@ export function OrderInfoRow({
   return (
     <View
       style={{
-        minHeight: scaleSize(32),
+        minHeight: scaleSize(34),
         flexDirection: 'row',
         alignItems: 'center',
       }}>
       <Text
         style={{
           color: '#B6B6B6',
-          fontSize: scaleSize(13),
-          lineHeight: scaleSize(18),
+          fontSize: scaleSize(12),
+          lineHeight: scaleSize(14),
         }}>
         {label}
       </Text>
@@ -509,9 +508,9 @@ export function OrderInfoRow({
         <Text
           style={{
             color: valueColor,
-            fontSize: scaleSize(13),
-            lineHeight: scaleSize(18),
-            fontWeight: valueColor === '#222222' ? '600' : '400',
+            fontSize: scaleSize(12),
+            lineHeight: scaleSize(14),
+            fontWeight: '400',
           }}>
           {value}
         </Text>
@@ -541,12 +540,12 @@ export function OrderMoreInfoToggle({
       <Text
         style={{
           color: '#7C7C7C',
-          fontSize: scaleSize(14),
-          lineHeight: scaleSize(20),
+          fontSize: scaleSize(12),
+          lineHeight: scaleSize(14),
         }}>
         {expanded ? '收起' : '展开'}
       </Text>
-      {expanded ? <MineChevronUpIcon size={scaleSize(16)} /> : <MineChevronDownIcon size={scaleSize(16)} />}
+      {expanded ? <MineChevronUpIcon size={scaleSize(12)} /> : <MineChevronDownIcon size={scaleSize(12)} />}
     </Pressable>
   );
 }
@@ -839,9 +838,9 @@ export function OrderDetailTimeline({
               style={{
                 marginLeft: delivered ? scaleSize(6) : 0,
                 color: '#454545',
-                fontSize: scaleSize(15),
-                lineHeight: scaleSize(20),
-                fontWeight: '600',
+                fontSize: scaleSize(12),
+                lineHeight: scaleSize(12),
+                fontWeight: '500',
               }}>
               {title}
             </Text>
@@ -851,12 +850,12 @@ export function OrderDetailTimeline({
                 <Text
                   style={{
                     color: '#888888',
-                    fontSize: scaleSize(13),
-                    lineHeight: scaleSize(18),
+                    fontSize: scaleSize(12),
+                    lineHeight: scaleSize(12),
                   }}>
                   详情
                 </Text>
-                <MineChevronIcon size={scaleSize(16)} color="#A7A7A7" />
+                <MineChevronIcon size={scaleSize(12)} color="#A7A7A7" />
               </Pressable>
             ) : null}
           </View>
@@ -866,8 +865,8 @@ export function OrderDetailTimeline({
               style={{
                 marginTop: scaleSize(4),
                 color: '#6A6A6A',
-                fontSize: scaleSize(13),
-                lineHeight: scaleSize(18),
+                fontSize: scaleSize(12),
+                lineHeight: scaleSize(12),
               }}>
               {detail}
             </Text>
@@ -878,7 +877,7 @@ export function OrderDetailTimeline({
               style={{
                 marginTop: scaleSize(8),
                 color: '#707070',
-                fontSize: scaleSize(14),
+                fontSize: scaleSize(12),
                 lineHeight: scaleSize(20),
               }}>
               {address.region}
@@ -949,23 +948,25 @@ export function OrderSelectionRow({
     <Pressable
       onPress={onPress}
       style={{
-        minHeight: scaleSize(62),
-        borderRadius: scaleSize(8),
+        minHeight: scaleSize(64),
+        borderRadius: scaleSize(16),
         backgroundColor: '#FFFFFF',
-        paddingHorizontal: scaleSize(20),
+        paddingHorizontal: scaleSize(16),
         flexDirection: 'row',
         alignItems: 'center',
       }}>
       <Text
         style={{
           flex: 1,
-          color: '#444444',
-          fontSize: scaleSize(16),
-          lineHeight: scaleSize(22),
+          color: '#222222',
+          fontSize: scaleSize(14),
+          lineHeight: scaleSize(14),
+          fontWeight: '400',
+          includeFontPadding: false,
         }}>
         {label}
       </Text>
-      {selected ? <MineCheckCircleIcon size={scaleSize(20)} /> : <MineCircleIcon size={scaleSize(20)} color="#D7D7D7" />}
+      {selected ? <MineCheckCircleIcon size={scaleSize(16)} /> : <MineCircleIcon size={scaleSize(16)} color="#CCCCCC" />}
     </Pressable>
   );
 }

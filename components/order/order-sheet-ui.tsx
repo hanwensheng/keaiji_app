@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, Text, View, useWindowDimensions, type TextStyle, type ViewStyle } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
@@ -21,6 +22,9 @@ type OrderSheetContainerProps = {
   contentStyle?: ViewStyle;
   overlayColor?: string;
   overlayOpacity?: number;
+  closeIconPlacement?: 'inline' | 'topRight';
+  titleAlign?: 'center' | 'left';
+  titleHorizontalInset?: number;
 };
 
 type OrderSheetButtonProps = {
@@ -31,6 +35,7 @@ type OrderSheetButtonProps = {
   loading?: boolean;
   loadingLabel?: string;
   style?: ViewStyle;
+  textStyle?: TextStyle;
 };
 
 type OrderSheetDualActionsProps = {
@@ -42,7 +47,16 @@ type OrderSheetDualActionsProps = {
   disabled?: boolean;
   confirmLoading?: boolean;
   confirmLoadingLabel?: string;
+  marginTop?: number;
 };
+
+function OrderSheetCloseIcon({ size, color = '#999999' }: { size: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
+      <Path d="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5" stroke={color} strokeWidth={2} strokeLinecap="round" />
+    </Svg>
+  );
+}
 
 export function OrderSheetContainer({
   visible,
@@ -59,6 +73,9 @@ export function OrderSheetContainer({
   contentStyle,
   overlayColor,
   overlayOpacity,
+  closeIconPlacement = 'inline',
+  titleAlign = 'center',
+  titleHorizontalInset = 0,
 }: OrderSheetContainerProps) {
   const { scaleSize } = useDesignScale();
   const { height } = useWindowDimensions();
@@ -66,7 +83,7 @@ export function OrderSheetContainer({
   const topSpacing = bodyTopSpacing ?? scaleSize(title ? 18 : 12);
   const bottomPadding = useBottomSafeSpacing({
     minimum: scaleSize(20),
-    extra: scaleSize(20),
+    iosExtra: scaleSize(20),
   });
   const maxSheetHeight = Math.max(scaleSize(240), height - insets.top - scaleSize(24));
   const bodyMaxHeight = Math.max(scaleSize(180), maxSheetHeight - scaleSize(98) - bottomPadding);
@@ -81,6 +98,7 @@ export function OrderSheetContainer({
       overlayColor={overlayColor}
       overlayOpacity={overlayOpacity}
       sheetStyle={{
+        minHeight: scaleSize(264),
         maxHeight: maxSheetHeight,
         ...(sheetStyle ?? {}),
       }}>
@@ -91,49 +109,80 @@ export function OrderSheetContainer({
           paddingBottom: bottomPadding,
           ...(contentStyle ?? {}),
         }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-          }}>
-          <View style={{ width: scaleSize(24) }} />
-
-          <View style={{ flex: 1, alignItems: 'center' }}>
+        {closeIconPlacement === 'topRight' ? (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              disabled={closeDisabled}
+              onPress={onClose}
+              style={{
+                position: 'absolute',
+                top: scaleSize(24),
+                right: scaleSize(20),
+                width: scaleSize(16),
+                height: scaleSize(16),
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: closeDisabled ? 0.45 : 1,
+              }}>
+              <OrderSheetCloseIcon size={scaleSize(16)} />
+            </Pressable>
             {title ? (
               <Text
                 style={{
+                  marginHorizontal: scaleSize(titleHorizontalInset),
                   color: '#222222',
-                  fontSize: scaleSize(18),
-                  lineHeight: scaleSize(24),
-                  fontWeight: '700',
-                  textAlign: 'center',
+                  fontSize: scaleSize(20),
+                  lineHeight: scaleSize(20),
+                  fontStyle: 'normal',
+                  fontWeight: '500',
+                  textAlign: titleAlign,
+                  includeFontPadding: false,
                 }}>
                 {title}
               </Text>
             ) : null}
-          </View>
-
-          <Pressable
-            accessibilityRole="button"
-            disabled={closeDisabled}
-            onPress={onClose}
+          </>
+        ) : (
+          <View
             style={{
-              width: scaleSize(24),
-              height: scaleSize(24),
-              alignItems: 'flex-end',
-              justifyContent: 'center',
-              opacity: closeDisabled ? 0.45 : 1,
+              flexDirection: 'row',
+              alignItems: 'center',
             }}>
-            <Text
+            <View style={{ width: scaleSize(24) }} />
+
+            <View style={{ flex: 1, alignItems: titleAlign === 'center' ? 'center' : 'stretch' }}>
+              {title ? (
+                <Text
+                  style={{
+                    color: '#222222',
+                    fontSize: scaleSize(20),
+                    lineHeight: scaleSize(20),
+                    fontStyle: 'normal',
+                    fontWeight: '500',
+                    textAlign: titleAlign,
+                    includeFontPadding: false,
+                  }}>
+                  {title}
+                </Text>
+              ) : null}
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              disabled={closeDisabled}
+              onPress={onClose}
               style={{
-                color: '#B0B0B0',
-                fontSize: scaleSize(20),
-                lineHeight: scaleSize(20),
+                width: scaleSize(24),
+                height: scaleSize(24),
+                alignItems: 'flex-end',
+                justifyContent: 'center',
+                opacity: closeDisabled ? 0.45 : 1,
               }}>
-              ×
-            </Text>
-          </Pressable>
-        </View>
+              <OrderSheetCloseIcon size={scaleSize(16)} />
+            </Pressable>
+          </View>
+        )}
 
         {scrollable ? (
           <ScrollView
@@ -171,6 +220,7 @@ export function OrderSheetButton({
   loading = false,
   loadingLabel,
   style,
+  textStyle,
 }: OrderSheetButtonProps) {
   const { scaleSize } = useDesignScale();
   const isFilled = variant === 'filled';
@@ -183,7 +233,7 @@ export function OrderSheetButton({
       onPress={onPress}
       style={[
         {
-          minHeight: scaleSize(50),
+          height: scaleSize(50),
           borderRadius: 999,
           borderWidth: isFilled ? 0 : 1,
           borderColor: '#222222',
@@ -196,12 +246,16 @@ export function OrderSheetButton({
         style,
       ]}>
       <Text
-        style={{
-          color: isFilled ? '#FFFFFF' : '#222222',
-          fontSize: scaleSize(16),
-          lineHeight: scaleSize(20),
-          fontWeight: '600',
-        }}>
+        style={[
+          {
+            color: isFilled ? '#FFFFFF' : '#222222',
+            fontSize: scaleSize(16),
+            lineHeight: scaleSize(20),
+            fontWeight: '600',
+            includeFontPadding: false,
+          },
+          textStyle,
+        ]}>
         {buttonLabel}
       </Text>
     </Pressable>
@@ -217,22 +271,25 @@ export function OrderSheetDualActions({
   disabled = false,
   confirmLoading = false,
   confirmLoadingLabel,
+  marginTop,
 }: OrderSheetDualActionsProps) {
   const { scaleSize } = useDesignScale();
 
   return (
     <View
       style={{
-        marginTop: scaleSize(24),
+        marginTop: marginTop ?? scaleSize(24),
         flexDirection: 'row',
-        gap: scaleSize(16),
+        justifyContent: 'space-between',
+        gap: scaleSize(15),
       }}>
       <OrderSheetButton
         label={cancelLabel}
         onPress={onCancel}
         variant="outline"
         disabled={disabled}
-        style={{ flex: 1 }}
+        style={{ width: scaleSize(160), borderColor: '#ABABAB' }}
+        textStyle={{ fontSize: scaleSize(14), lineHeight: scaleSize(14), fontWeight: '400' }}
       />
       <OrderSheetButton
         label={confirmLabel}
@@ -241,7 +298,8 @@ export function OrderSheetDualActions({
         disabled={disabled}
         loading={confirmLoading}
         loadingLabel={confirmLoadingLabel}
-        style={{ flex: 1 }}
+        style={{ width: scaleSize(160) }}
+        textStyle={{ fontSize: scaleSize(14), lineHeight: scaleSize(14), fontWeight: '500' }}
       />
     </View>
   );

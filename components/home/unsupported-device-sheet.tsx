@@ -1,4 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
@@ -12,6 +13,14 @@ type UnsupportedDeviceSheetProps = {
   onDesignOtherModel: () => void;
 };
 
+function UnsupportedDeviceCloseIcon({ size, color = '#999999' }: { size: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
+      <Path d="M4 4L12 12M12 4L4 12" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
 /**
  * 当前机型暂不支持时展示的提示弹层。
  */
@@ -24,9 +33,10 @@ export function UnsupportedDeviceSheet({
 }: UnsupportedDeviceSheetProps) {
   const { scaleSize } = useDesignScale();
   const bottomPadding = useBottomSafeSpacing({
-    minimum: scaleSize(24),
-    extra: scaleSize(16),
+    minimum: scaleSize(20),
+    iosExtra: scaleSize(20),
   });
+  const sheetHeight = scaleSize(264);
 
   return (
     <BottomSheetModal
@@ -36,14 +46,16 @@ export function UnsupportedDeviceSheet({
       overlayColor="#000000"
       overlayOpacity={0.32}
       sheetStyle={{
-        minHeight: scaleSize(236),
+        minHeight: sheetHeight,
         borderTopLeftRadius: scaleSize(24),
         borderTopRightRadius: scaleSize(24),
+        paddingBottom: 0,
       }}>
       <View
         style={{
           width: '100%',
-          paddingTop: scaleSize(22),
+          minHeight: sheetHeight,
+          paddingTop: scaleSize(48),
           paddingHorizontal: scaleSize(20),
           paddingBottom: bottomPadding,
         }}>
@@ -52,96 +64,102 @@ export function UnsupportedDeviceSheet({
           onPress={onClose}
           style={{
             position: 'absolute',
-            right: scaleSize(16),
-            top: scaleSize(14),
-            width: scaleSize(32),
-            height: scaleSize(32),
+            right: scaleSize(20),
+            top: scaleSize(24),
+            width: scaleSize(16),
+            height: scaleSize(16),
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 2,
           }}>
-          <Text
-            style={{
-              color: '#9B9B9B',
-              fontSize: scaleSize(22),
-              lineHeight: scaleSize(24),
-              fontWeight: '300',
-            }}>
-            ×
-          </Text>
+          <UnsupportedDeviceCloseIcon size={scaleSize(16)} />
         </Pressable>
 
         <Text
           style={{
             color: '#222222',
-            fontSize: scaleSize(17),
-            lineHeight: scaleSize(24),
-            fontWeight: '600',
+            fontSize: scaleSize(20),
+            lineHeight: scaleSize(20),
+            fontStyle: 'normal',
+            fontWeight: '500',
             textAlign: 'center',
             paddingHorizontal: scaleSize(20),
+            includeFontPadding: false,
           }}>
           当前手机型号：{currentModel}
-        </Text>
-        <Text
-          style={{
-            marginTop: scaleSize(4),
-            color: '#222222',
-            fontSize: scaleSize(17),
-            lineHeight: scaleSize(24),
-            fontWeight: '600',
-            textAlign: 'center',
-          }}>
-          抱歉，暂时不支持该机型
         </Text>
 
         <View
           style={{
-            flexDirection: 'row',
-            gap: scaleSize(15),
-            marginTop: scaleSize(42),
+            flex: 1,
+            width: '100%',
+            // justifyContent: 'flex-end',
           }}>
-          <Pressable
-            onPress={onRegisterModel}
+          <Text
             style={{
-              width: scaleSize(160),
-              height: scaleSize(50),
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: '#15171E',
-              alignItems: 'center',
-              justifyContent: 'center',
+              color: '#222222',
+              fontSize: scaleSize(20),
+              lineHeight: scaleSize(20),
+              fontStyle: 'normal',
+              fontWeight: '500',
+              textAlign: 'center',
+              paddingTop: scaleSize(12),
+              includeFontPadding: false,
             }}>
-            <Text
-              style={{
-                color: '#15171E',
-                fontSize: scaleSize(14),
-                lineHeight: scaleSize(14),
-                fontWeight: '500',
-              }}>
-              登记手机型号
-            </Text>
-          </Pressable>
+            抱歉，暂时不支持该机型
+          </Text>
 
-          <Pressable
-            onPress={onDesignOtherModel}
+          <View
             style={{
-              width: scaleSize(160),
-              height: scaleSize(50),
-              borderRadius: 999,
-              backgroundColor: '#15171E',
-              alignItems: 'center',
-              justifyContent: 'center',
+              flexDirection: 'row',
+              gap: scaleSize(15),
+              marginTop: scaleSize(60),
             }}>
-            <Text
+            <Pressable
+              onPress={onRegisterModel}
               style={{
-                color: '#FFFFFF',
-                fontSize: scaleSize(14),
-                lineHeight: scaleSize(14),
-                fontWeight: '500',
+                flex: 1,
+                height: scaleSize(50),
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: '#15171E',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}>
-              设计其他型号手机
-            </Text>
-          </Pressable>
+              <Text
+                style={{
+                  color: '#15171E',
+                  fontSize: scaleSize(14),
+                  lineHeight: scaleSize(14),
+                  fontWeight: '500',
+                  includeFontPadding: false,
+                }}>
+                登记手机型号
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={onDesignOtherModel}
+              style={{
+                flex: 1,
+                height: scaleSize(50),
+                borderRadius: 999,
+                backgroundColor: '#15171E',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: scaleSize(14),
+                  lineHeight: scaleSize(14),
+                  fontWeight: '500',
+                  includeFontPadding: false,
+                }}>
+                设计其他型号手机
+              </Text>
+            </Pressable>
+          </View>
         </View>
       </View>
     </BottomSheetModal>

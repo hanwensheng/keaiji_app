@@ -209,7 +209,7 @@ export function DiyImagePanel({ visible, onClose, onSelectFromAlbum }: ImagePane
       <Pressable
         onPress={onSelectFromAlbum}
         style={{
-          height: scaleSize(52),
+          height: scaleSize(50),
           borderRadius: scaleSize(16),
           backgroundColor: '#222222',
           alignItems: 'center',
@@ -243,15 +243,16 @@ export function DiyCutoutPanel({
   const previewItems = libraryAssets.slice(0, 8);
   const isGuideMode = mode === 'guide';
   const [deleteMode, setDeleteMode] = useState(false);
+  const librarySheetHeight = scaleSize(264);
   const libraryBottomPadding = useBottomSafeSpacing({
-    minimum: scaleSize(28),
-    extra: scaleSize(8),
+    minimum: scaleSize(20),
+    iosExtra: scaleSize(20),
   });
   const libraryTileSize = scaleSize(100);
   const libraryTileRadius = scaleSize(17);
   const guideBottomPadding = useBottomSafeSpacing({
     minimum: scaleSize(30),
-    extra: scaleSize(10),
+    iosExtra: scaleSize(10),
   });
   const guideImageWidth = scaleSize(304);
   const guideImageHeight = scaleSize(248);
@@ -270,7 +271,7 @@ export function DiyCutoutPanel({
         onAfterClose={onAfterClose}
         closeOnOverlayPress
         sheetStyle={{
-          minHeight: scaleSize(432),
+          minHeight: scaleSize(264),
           borderTopLeftRadius: scaleSize(24),
           borderTopRightRadius: scaleSize(24),
         }}>
@@ -287,9 +288,10 @@ export function DiyCutoutPanel({
             style={{
               marginTop: scaleSize(20),
               color: '#222222',
-              fontSize: scaleSize(17),
-              lineHeight: scaleSize(24),
-              fontWeight: '600',
+              fontSize: scaleSize(20),
+              lineHeight: scaleSize(28),
+              fontStyle: 'normal',
+              fontWeight: '500',
               textAlign: 'center',
             }}>
             AI 智能识别头像、人体
@@ -298,8 +300,10 @@ export function DiyCutoutPanel({
             style={{
               marginTop: scaleSize(2),
               color: '#222222',
-              fontSize: scaleSize(17),
+              fontSize: scaleSize(16),
               lineHeight: scaleSize(24),
+              fontStyle: 'normal',
+              fontWeight: '400',
               textAlign: 'center',
             }}>
             一键自动为您抠图
@@ -309,8 +313,8 @@ export function DiyCutoutPanel({
             style={{
               marginTop: scaleSize(22),
               width: scaleSize(180),
-              height: scaleSize(46),
-              borderRadius: scaleSize(23),
+              height: scaleSize(50),
+              borderRadius: scaleSize(25),
               backgroundColor: '#222222',
               alignItems: 'center',
               justifyContent: 'center',
@@ -337,26 +341,29 @@ export function DiyCutoutPanel({
       onAfterClose={onAfterClose}
       closeOnOverlayPress
       sheetStyle={{
-        minHeight: scaleSize(246),
-        borderTopLeftRadius: scaleSize(22),
-        borderTopRightRadius: scaleSize(22),
+        minHeight: librarySheetHeight,
+        borderTopLeftRadius: scaleSize(24),
+        borderTopRightRadius: scaleSize(24),
+        paddingBottom: 0,
       }}>
       <View
         style={{
-          paddingTop: scaleSize(16),
+          minHeight: librarySheetHeight,
+          paddingTop: scaleSize(34),
           paddingHorizontal: scaleSize(20),
           paddingBottom: libraryBottomPadding,
         }}>
         <View
           style={{
-            height: scaleSize(32),
+            height: scaleSize(20),
             justifyContent: 'center',
           }}>
           <Text
             style={{
-              color: '#15171E',
+              color: '#222222',
               fontSize: scaleSize(16),
               lineHeight: scaleSize(20),
+              fontStyle: 'normal',
               fontWeight: '500',
               textAlign: 'center',
             }}>
@@ -370,19 +377,18 @@ export function DiyCutoutPanel({
               position: 'absolute',
               right: 0,
               top: 0,
-              width: scaleSize(32),
-              height: scaleSize(32),
+              width: scaleSize(16),
+              height: scaleSize(16),
               alignItems: 'center',
               justifyContent: 'center',
             }}>
-            <DiyChevronDownIcon size={scaleSize(22)} color="#222222" />
+            <DiyChevronDownIcon size={scaleSize(16)} color="#222222" />
           </Pressable>
         </View>
 
         <View
           style={{
             marginTop: scaleSize(20),
-            paddingHorizontal: scaleSize(12),
           }}>
           {deleteMode ? (
             <Pressable
@@ -408,12 +414,14 @@ export function DiyCutoutPanel({
               </Text>
             </Pressable>
           ) : null}
-          <View
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
             style={{
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              columnGap: scaleSize(14),
-              rowGap: scaleSize(16),
+              height: libraryTileSize,
+            }}
+            contentContainerStyle={{
+              gap: scaleSize(14),
             }}>
             <Pressable
               onPress={onPressAdd}
@@ -491,16 +499,15 @@ export function DiyCutoutPanel({
                 ) : null}
               </Pressable>
             ))}
-          </View>
+          </ScrollView>
 
           <Text
             style={{
-              marginTop: scaleSize(62),
+              marginTop: scaleSize(32),
               color: '#666666',
               fontSize: scaleSize(12),
-              lineHeight: scaleSize(20),
+              lineHeight: scaleSize(12),
               textAlign: 'center',
-              paddingBottom: scaleSize(22),
             }}>
             上传一张照片，我们将自动为您抠图
           </Text>
@@ -527,7 +534,7 @@ export function DiyCutoutGuideSheet({
   const { scaleSize } = useDesignScale();
   const bottomPadding = useBottomSafeSpacing({
     minimum: scaleSize(30),
-    extra: scaleSize(20),
+    iosExtra: scaleSize(20),
   });
   const guideImageWidth = scaleSize(304);
   const guideImageHeight = scaleSize(248);
@@ -539,7 +546,7 @@ export function DiyCutoutGuideSheet({
       onAfterClose={onAfterClose}
       closeOnOverlayPress
       sheetStyle={{
-        minHeight: scaleSize(432),
+        minHeight: scaleSize(264),
         borderTopLeftRadius: scaleSize(24),
         borderTopRightRadius: scaleSize(24),
       }}>
@@ -556,9 +563,10 @@ export function DiyCutoutGuideSheet({
           style={{
             marginTop: scaleSize(20),
             color: '#222222',
-            fontSize: scaleSize(17),
-            lineHeight: scaleSize(24),
-            fontWeight: '600',
+            fontSize: scaleSize(20),
+            lineHeight: scaleSize(28),
+            fontStyle: 'normal',
+            fontWeight: '500',
             textAlign: 'center',
           }}>
           AI 智能识别头像、人体
@@ -567,8 +575,10 @@ export function DiyCutoutGuideSheet({
           style={{
             marginTop: scaleSize(4),
             color: '#222222',
-            fontSize: scaleSize(17),
+            fontSize: scaleSize(16),
             lineHeight: scaleSize(24),
+            fontStyle: 'normal',
+            fontWeight: '400',
             textAlign: 'center',
           }}>
           一键自动为您抠图
@@ -578,8 +588,8 @@ export function DiyCutoutGuideSheet({
           style={{
             marginTop: scaleSize(22),
             width: scaleSize(180),
-            height: scaleSize(46),
-            borderRadius: scaleSize(23),
+            height: scaleSize(50),
+            borderRadius: scaleSize(25),
             backgroundColor: '#222222',
             alignItems: 'center',
             justifyContent: 'center',
@@ -622,14 +632,15 @@ export function DiyCutoutResultSheet({
   const { scaleSize } = useDesignScale();
   const bottomPadding = useBottomSafeSpacing({
     minimum: scaleSize(20),
-    extra: scaleSize(20),
+    iosExtra: scaleSize(20),
   });
 
   return (
     <BottomSheetModal
       visible={visible}
       onClose={onClose}
-      closeOnOverlayPress={closeOnOverlayPress}>
+      closeOnOverlayPress={closeOnOverlayPress}
+      sheetStyle={{ minHeight: scaleSize(264) }}>
       <View
         style={{
           width: '100%',
@@ -657,9 +668,10 @@ export function DiyCutoutResultSheet({
           style={{
             marginTop: scaleSize(14),
             color: '#222222',
-            fontSize: scaleSize(16),
-            lineHeight: scaleSize(22),
-            fontWeight: '600',
+            fontSize: scaleSize(20),
+            lineHeight: scaleSize(28),
+            fontStyle: 'normal',
+            fontWeight: '500',
             textAlign: 'center',
           }}>
           抠图完成
@@ -669,7 +681,9 @@ export function DiyCutoutResultSheet({
             marginTop: scaleSize(4),
             color: '#222222',
             fontSize: scaleSize(16),
-            lineHeight: scaleSize(22),
+            lineHeight: scaleSize(24),
+            fontStyle: 'normal',
+            fontWeight: '400',
             textAlign: 'center',
           }}>
           是否添加到手机壳抠图
@@ -685,8 +699,8 @@ export function DiyCutoutResultSheet({
             onPress={onCancel}
             style={{
               flex: 1,
-              height: scaleSize(44),
-              borderRadius: scaleSize(22),
+              height: scaleSize(50),
+              borderRadius: scaleSize(25),
               borderWidth: 1,
               borderColor: '#222222',
               alignItems: 'center',
@@ -701,8 +715,8 @@ export function DiyCutoutResultSheet({
             onPress={onConfirm}
             style={{
               flex: 1,
-              height: scaleSize(44),
-              borderRadius: scaleSize(22),
+              height: scaleSize(50),
+              borderRadius: scaleSize(25),
               backgroundColor: '#222222',
               alignItems: 'center',
               justifyContent: 'center',
@@ -762,8 +776,8 @@ export function DiyTextPanel({
           onPress={onSubmit}
           style={{
             marginTop: scaleSize(12),
-            height: scaleSize(48),
-            borderRadius: scaleSize(24),
+            height: scaleSize(50),
+            borderRadius: scaleSize(25),
             backgroundColor: '#222222',
             alignItems: 'center',
             justifyContent: 'center',
@@ -954,7 +968,7 @@ export function DiyLayersPanel({
   const { scaleSize } = useDesignScale();
   const bottomPadding = useBottomSafeSpacing({
     minimum: scaleSize(20),
-    extra: scaleSize(20),
+    iosExtra: scaleSize(20),
   });
 
   return (
@@ -963,6 +977,7 @@ export function DiyLayersPanel({
       onClose={onClose}
       closeOnOverlayPress
       sheetStyle={{
+        minHeight: scaleSize(264),
         borderTopLeftRadius: scaleSize(30),
         borderTopRightRadius: scaleSize(30),
       }}>
@@ -981,9 +996,10 @@ export function DiyLayersPanel({
           <Text
             style={{
               color: '#222222',
-              fontSize: scaleSize(18),
-              lineHeight: scaleSize(22),
-              fontWeight: '600',
+              fontSize: scaleSize(20),
+              lineHeight: scaleSize(28),
+              fontStyle: 'normal',
+              fontWeight: '500',
               textAlign: 'center',
             }}>
             图层管理

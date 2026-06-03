@@ -39,7 +39,7 @@ function LoginAgreementSheet({
       onAfterClose={onAfterClose}
       title="服务协议及隐私保护"
       contentAlign="center"
-      minHeight={scaleSize(240)}>
+      minHeight={scaleSize(264)}>
       <View
         style={{
           width: '100%',
@@ -48,8 +48,10 @@ function LoginAgreementSheet({
           style={{
             textAlign: 'center',
             color: '#8E8E93',
-            fontSize: scaleSize(14),
+            fontSize: scaleSize(16),
             lineHeight: scaleSize(24),
+            fontStyle: 'normal',
+            fontWeight: '400',
           }}>
           已阅读并同意
           <Text style={{ color: '#4A4A4A' }} onPress={onOpenAgreement}>
@@ -77,7 +79,7 @@ function LoginAgreementSheet({
             onPress={onClose}
             style={{
               flex: 1,
-              height: scaleSize(48),
+              height: scaleSize(50),
               borderRadius: scaleSize(999),
               borderWidth: 1,
               borderColor: '#CFCFCF',
@@ -101,7 +103,7 @@ function LoginAgreementSheet({
             onPress={onAccept}
             style={{
               flex: 1,
-              height: scaleSize(48),
+              height: scaleSize(50),
               borderRadius: scaleSize(999),
               backgroundColor: '#222222',
               alignItems: 'center',

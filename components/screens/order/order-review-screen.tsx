@@ -5,7 +5,7 @@ import { Image, Pressable, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { MineCheckCircleIcon, MineCircleIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
-import { OrderProductPreview, OrderRatingStars, OrderSectionCard, OrderSheetButton, OrderSheetContainer, OrderSuccessIcon } from '@/components/order';
+import { OrderProductPreview, OrderRatingStars, OrderSectionCard, OrderSheetButton, OrderSheetContainer } from '@/components/order';
 import { DEFAULT_SERVICE_EMAIL, DEFAULT_SERVICE_PHONE, loadGeneralSetting } from '@/features/general-setting';
 import type { OrderRecord } from '@/features/order';
 import { useOrders } from '@/features/order';
@@ -600,42 +600,65 @@ function ReviewSuccessSheet({
   }, []);
 
   return (
-    <OrderSheetContainer visible={visible} onClose={onClose} onAfterClose={onAfterClose} title="评价成功">
-      <View style={{ alignItems: 'center', marginBottom: scaleSize(14) }}>
-        <OrderSuccessIcon size={scaleSize(64)} />
-      </View>
+    <OrderSheetContainer
+      visible={visible}
+      onClose={onClose}
+      onAfterClose={onAfterClose}
+      title="评价成功"
+      bodyTopSpacing={scaleSize(28)}
+      closeIconPlacement="topRight"
+      titleAlign="center"
+      titleHorizontalInset={20}
+      contentStyle={{
+        paddingTop: scaleSize(40),
+        paddingHorizontal: scaleSize(20),
+      }}>
       <Text
         style={{
+          marginHorizontal: scaleSize(20),
+          color: '#222222',
+          fontSize: scaleSize(16),
+          lineHeight: scaleSize(24),
+          fontWeight: '400',
           textAlign: 'center',
-          color: '#555555',
-          fontSize: scaleSize(18),
-          lineHeight: scaleSize(26),
-          fontWeight: '500',
+          includeFontPadding: false,
         }}>
         注意查收短信或联系客服
       </Text>
       <Text
         style={{
-          marginTop: scaleSize(18),
+          marginTop: scaleSize(20),
+          marginHorizontal: scaleSize(20),
+          color: '#222222',
+          fontSize: scaleSize(12),
+          lineHeight: scaleSize(12),
+          fontWeight: '400',
           textAlign: 'center',
-          color: '#666666',
-          fontSize: scaleSize(14),
-          lineHeight: scaleSize(20),
+          includeFontPadding: false,
         }}>
         电话：{servicePhone}（工作日 9:00-18:00）
       </Text>
       <Text
         style={{
-          marginTop: scaleSize(8),
+          marginTop: scaleSize(12),
+          marginHorizontal: scaleSize(20),
+          color: '#222222',
+          fontSize: scaleSize(12),
+          lineHeight: scaleSize(12),
+          fontWeight: '400',
           textAlign: 'center',
-          color: '#666666',
-          fontSize: scaleSize(14),
-          lineHeight: scaleSize(20),
+          includeFontPadding: false,
         }}>
         邮箱：{DEFAULT_SERVICE_EMAIL}
       </Text>
 
-      <OrderSheetButton label="我知道了" onPress={onClose} variant="outline" style={{ marginTop: scaleSize(28) }} />
+      <OrderSheetButton
+        label="我知道了"
+        onPress={onClose}
+        variant="outline"
+        style={{ marginTop: scaleSize(40) }}
+        textStyle={{ fontSize: scaleSize(16), lineHeight: scaleSize(16), fontWeight: '500' }}
+      />
     </OrderSheetContainer>
   );
 }

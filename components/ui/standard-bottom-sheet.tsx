@@ -1,10 +1,21 @@
 import { type ReactNode } from 'react';
 import { Pressable, Text, View, type DimensionValue, type TextStyle } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 
 import { BottomSheetModal } from './bottom-sheet-modal';
+
+const STANDARD_BOTTOM_SHEET_MIN_HEIGHT = 264;
+
+function StandardSheetCloseIcon({ size, color = '#999999' }: { size: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
+      <Path d="M4 4L12 12M12 4L4 12" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+    </Svg>
+  );
+}
 
 type StandardBottomSheetProps = {
   visible: boolean;
@@ -47,8 +58,10 @@ export function StandardBottomSheet({
   const isCentered = contentAlign === 'center';
   const safeBottomPadding = useBottomSafeSpacing({
     minimum: scaleSize(20),
-    extra: scaleSize(20),
+    iosExtra: scaleSize(20),
   });
+  const resolvedMinHeight =
+    typeof minHeight === 'number' ? Math.max(minHeight, scaleSize(STANDARD_BOTTOM_SHEET_MIN_HEIGHT)) : minHeight ?? scaleSize(STANDARD_BOTTOM_SHEET_MIN_HEIGHT);
   const resolvedBottomPadding = bottomPadding !== undefined ? Math.max(bottomPadding, safeBottomPadding) : safeBottomPadding;
 
   return (
@@ -58,9 +71,10 @@ export function StandardBottomSheet({
       onAfterClose={onAfterClose}
       closeOnOverlayPress={closeOnOverlayPress}
       keyboardAvoiding={keyboardAvoiding}
-      sheetStyle={minHeight !== undefined ? { minHeight } : undefined}>
+      sheetStyle={{ minHeight: resolvedMinHeight }}>
       <View
         style={{
+          minHeight: resolvedMinHeight,
           paddingTop: scaleSize(20),
           paddingHorizontal: scaleSize(20),
           paddingBottom: resolvedBottomPadding,
@@ -81,15 +95,7 @@ export function StandardBottomSheet({
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
-              <Text
-                style={{
-                  color: '#9B9B9B',
-                  fontSize: scaleSize(20),
-                  lineHeight: scaleSize(20),
-                  fontWeight: '300',
-                }}>
-                ×
-              </Text>
+              <StandardSheetCloseIcon size={scaleSize(16)} />
             </Pressable>
           </View>
         ) : (
@@ -113,10 +119,12 @@ export function StandardBottomSheet({
             style={[
               {
                 color: '#222222',
-                fontSize: scaleSize(16),
+                fontSize: scaleSize(20),
                 lineHeight: scaleSize(20),
-                fontWeight: '600',
+                fontStyle: 'normal',
+                fontWeight: '500',
                 textAlign: isCentered ? 'center' : 'left',
+                includeFontPadding: false,
               },
               titleStyle,
             ]}>
@@ -129,10 +137,13 @@ export function StandardBottomSheet({
             style={[
               {
                 marginTop: scaleSize(12),
-                color: '#999999',
-                fontSize: scaleSize(12),
-                lineHeight: scaleSize(18),
+                color: '#222222',
+                fontSize: scaleSize(16),
+                lineHeight: scaleSize(24),
+                fontStyle: 'normal',
+                fontWeight: '400',
                 textAlign: isCentered ? 'center' : 'left',
+                includeFontPadding: false,
               },
               descriptionStyle,
             ]}>
@@ -142,8 +153,10 @@ export function StandardBottomSheet({
 
         <View
           style={{
+            flexGrow: 1,
             marginTop: scaleSize(18),
             alignItems: isCentered ? 'center' : 'stretch',
+            justifyContent: 'flex-end',
           }}>
           {children}
         </View>
