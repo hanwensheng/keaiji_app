@@ -13,6 +13,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { captureRef } from 'react-native-view-shot';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
+import { getAccessToken } from '@/api';
 import {
   DIY_CANVAS_HEIGHT,
   DIY_CANVAS_WIDTH,
@@ -46,6 +47,7 @@ import {
 import { DiyEditorOpacitySlider } from '@/components/diy-editor/diy-editor-opacity-slider';
 import { DiyEditorSelectionActions } from '@/components/diy-editor/diy-editor-selection-actions';
 import { DiyEditorToolbar } from '@/components/diy-editor/diy-editor-toolbar';
+import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { showGlobalToast } from '@/components/ui/toast-service';
 import {
   DiyCutoutPanel,
@@ -214,101 +216,100 @@ function DiyLeaveConfirmSheet({
   onSaveAndLeave: () => void;
 }) {
   const { scaleSize } = useDesignScale();
+  const bottomPadding = useBottomSafeSpacing({
+    minimum: scaleSize(30),
+    extra: scaleSize(18),
+  });
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable
-        onPress={onClose}
+    <BottomSheetModal
+      visible={visible}
+      onClose={onClose}
+      closeOnOverlayPress
+      overlayOpacity={0.35}
+      sheetStyle={{
+        minHeight: scaleSize(196),
+        borderTopLeftRadius: scaleSize(24),
+        borderTopRightRadius: scaleSize(24),
+      }}>
+      <View
         style={{
-          flex: 1,
-          backgroundColor: 'rgba(0,0,0,0.28)',
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingHorizontal: scaleSize(32),
+          paddingTop: scaleSize(30),
+          paddingHorizontal: scaleSize(20),
+          paddingBottom: bottomPadding,
         }}>
         <Pressable
+          accessibilityRole="button"
+          onPress={onClose}
           style={{
-            width: '100%',
-            maxWidth: scaleSize(320),
-            borderRadius: scaleSize(16),
-            backgroundColor: '#FFFFFF',
-            paddingTop: scaleSize(24),
-            paddingHorizontal: scaleSize(20),
-            paddingBottom: scaleSize(18),
+            position: 'absolute',
+            top: scaleSize(18),
+            right: scaleSize(18),
+            width: scaleSize(34),
+            height: scaleSize(34),
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          <Text
+            style={{
+              color: '#9B9B9B',
+              fontSize: scaleSize(24),
+              lineHeight: scaleSize(26),
+              fontWeight: '300',
+            }}>
+            ×
+          </Text>
+        </Pressable>
+
+        <Text
+          style={{
+            color: '#222222',
+            fontSize: scaleSize(19),
+            lineHeight: scaleSize(27),
+            fontWeight: '700',
+            textAlign: 'center',
+          }}>
+          您是否要返回首页？
+        </Text>
+        <View
+          style={{
+            marginTop: scaleSize(40),
+            flexDirection: 'row',
+            gap: scaleSize(15),
           }}>
           <Pressable
-            accessibilityRole="button"
-            onPress={onClose}
+            onPress={onContinueEdit}
             style={{
-              position: 'absolute',
-              top: scaleSize(10),
-              right: scaleSize(10),
-              width: scaleSize(32),
-              height: scaleSize(32),
+              flex: 1,
+              height: scaleSize(48),
+              borderRadius: scaleSize(24),
+              borderWidth: 1,
+              borderColor: '#222222',
+              backgroundColor: '#FFFFFF',
               alignItems: 'center',
               justifyContent: 'center',
             }}>
-            <Text
-              style={{
-                color: '#9B9B9B',
-                fontSize: scaleSize(22),
-                lineHeight: scaleSize(24),
-                fontWeight: '300',
-              }}>
-              ×
+            <Text style={{ color: '#222222', fontSize: scaleSize(15), fontWeight: '600' }}>
+              继续编辑
             </Text>
           </Pressable>
-
-          <Text
+          <Pressable
+            onPress={onSaveAndLeave}
             style={{
-              color: '#222222',
-              fontSize: scaleSize(17),
-              lineHeight: scaleSize(24),
-              fontWeight: '600',
-              textAlign: 'center',
+              flex: 1,
+              height: scaleSize(48),
+              borderRadius: scaleSize(24),
+              backgroundColor: '#222222',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}>
-            您是否要返回首页？
-          </Text>
-          <View
-            style={{
-              marginTop: scaleSize(28),
-              flexDirection: 'row',
-              gap: scaleSize(12),
-            }}>
-            <Pressable
-              onPress={onContinueEdit}
-              style={{
-                flex: 1,
-                height: scaleSize(46),
-                borderRadius: scaleSize(23),
-                borderWidth: 1,
-                borderColor: '#222222',
-                backgroundColor: '#FFFFFF',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Text style={{ color: '#222222', fontSize: scaleSize(14), fontWeight: '500' }}>
-                继续编辑
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={onSaveAndLeave}
-              style={{
-                flex: 1,
-                height: scaleSize(46),
-                borderRadius: scaleSize(23),
-                backgroundColor: '#222222',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '600' }}>
-                保存并返回
-              </Text>
-            </Pressable>
-          </View>
-        </Pressable>
-      </Pressable>
-    </Modal>
+            <Text style={{ color: '#FFFFFF', fontSize: scaleSize(15), fontWeight: '600' }}>
+              保存并返回
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </BottomSheetModal>
   );
 }
 
@@ -326,6 +327,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     draftId?: string | string[];
     model?: string | string[];
     brand?: string | string[];
+    openCutoutGuide?: string | string[];
   }>();
   const canvasRef = useRef<View>(null);
   const exportCanvasRef = useRef<View>(null);
@@ -363,6 +365,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const modelName = pickFirstParam(params.model)?.trim() || undefined;
   const brandName = pickFirstParam(params.brand)?.trim() || undefined;
   const routeDraftId = pickFirstParam(params.draftId) || undefined;
+  const shouldOpenCutoutGuideFromRoute = pickFirstParam(params.openCutoutGuide) === '1';
   const isDualMode = mode === 'dual';
   const baseContentHeight = scaleSize(DIY_EDITOR_CONTENT_HEIGHT);
   const editorContentScale =
@@ -432,6 +435,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const cutoutPickerLaunchLockedRef = useRef(false);
   const pendingCutoutPickerLaunchRef = useRef(false);
   const cutoutPickerLaunchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const consumedCutoutGuideReturnRef = useRef<string | null>(null);
 
   const assetUriMap = useMemo(() => {
     return Object.fromEntries((draft?.assets ?? []).map((item) => [item.id, item.uri]));
@@ -518,6 +522,23 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       void reloadDraft();
       return undefined;
     }, [draft?.draftId, reloadDraft])
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!shouldOpenCutoutGuideFromRoute || !getAccessToken() || !draft?.draftId) {
+        return undefined;
+      }
+
+      if (consumedCutoutGuideReturnRef.current === draft.draftId) {
+        return undefined;
+      }
+
+      consumedCutoutGuideReturnRef.current = draft.draftId;
+      setCutoutPanelMode('guide');
+      openTool('cutout');
+      return undefined;
+    }, [draft?.draftId, openTool, shouldOpenCutoutGuideFromRoute])
   );
 
   const clampCanvasViewport = useCallback(
@@ -864,6 +885,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       if (!savedDraft) {
         throw new Error('submit draft failed');
       }
+      if (shouldOpenCutoutGuideFromRoute && savedDraft.draftId) {
+        router.replace({
+          pathname: '/home',
+          params: { draftId: savedDraft.draftId },
+        });
+        return;
+      }
       if (router.canGoBack()) {
         router.back();
         return;
@@ -875,7 +903,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     } finally {
       setSubmitting(false);
     }
-  }, [captureOrderPrintImages, closeAllEditorPopups, pendingCutoutAsset, router, submitDraft]);
+  }, [captureOrderPrintImages, closeAllEditorPopups, pendingCutoutAsset, router, shouldOpenCutoutGuideFromRoute, submitDraft]);
 
   /**
    * 点击画布元素时自动切换到对应场景。
@@ -907,6 +935,22 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     openTool('text');
   }, [openTool, selectedTextElement, setTextDraft]);
 
+  const buildCutoutGuideReturnTo = useCallback(() => {
+    const returnToParams = new URLSearchParams();
+    if (currentDraftId) {
+      returnToParams.set('draftId', currentDraftId);
+    } else {
+      if (modelName) {
+        returnToParams.set('model', modelName);
+      }
+      if (brandName) {
+        returnToParams.set('brand', brandName);
+      }
+    }
+    returnToParams.set('openCutoutGuide', '1');
+    return `/diy-editor?${returnToParams.toString()}`;
+  }, [brandName, currentDraftId, modelName]);
+
   /**
    * 切换工具面板，点击同一个工具时收起。
    */
@@ -917,9 +961,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         return;
       }
 
+      if (tool === 'cutout' && !requireLogin(buildCutoutGuideReturnTo())) {
+        closeAllEditorPopups();
+        return;
+      }
+
       openTool(tool);
     },
-    [closeTool, openTool, uiState.activeTool]
+    [buildCutoutGuideReturnTo, closeAllEditorPopups, closeTool, openTool, requireLogin, uiState.activeTool]
   );
 
   /**
@@ -1016,22 +1065,15 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    * 抠图工具点击上传时，先切到说明视图。
    */
   const handleOpenCutoutGuide = useCallback(() => {
-    const returnTo =
-      currentDraftId
-        ? `/diy-editor?draftId=${encodeURIComponent(currentDraftId)}`
-        : modelName
-          ? `/diy-editor?model=${encodeURIComponent(modelName)}${brandName ? `&brand=${encodeURIComponent(brandName)}` : ''}`
-          : '/diy-editor';
-
-    closeAllEditorPopups();
-    const isLoggedIn = requireLogin(returnTo);
+    const isLoggedIn = requireLogin(buildCutoutGuideReturnTo());
 
     if (!isLoggedIn) {
+      closeAllEditorPopups();
       return;
     }
 
     setCutoutPanelMode('guide');
-  }, [brandName, closeAllEditorPopups, currentDraftId, modelName, requireLogin]);
+  }, [buildCutoutGuideReturnTo, closeAllEditorPopups, requireLogin]);
 
   /**
    * 关闭抠图面板。

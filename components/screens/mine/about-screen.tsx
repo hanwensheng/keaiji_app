@@ -2,11 +2,11 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Pressable, Text, View } from 'react-native';
 
-import { MinePageShell, MinePrimaryButton, MineSecondaryButton, MINE_LOGO_SOURCE } from '@/components/mine';
+import { MinePageShell, MINE_LOGO_SOURCE } from '@/components/mine';
 import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
 import { clearAllAppCaches, triggerAppReset } from '@/features/app-cache';
 import { checkAppVersion, getCurrentAppVersionDisplay } from '@/features/app-version';
-import { loadGeneralSetting } from '@/features/general-setting';
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -17,6 +17,7 @@ export function AboutScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const { showToast } = useTransientToast();
+  const footerBottomPadding = useBottomSafeSpacing({ minimum: scaleSize(24) });
   const version = getCurrentAppVersionDisplay();
   const [hiddenTapCount, setHiddenTapCount] = useState(0);
   const [cacheDialogVisible, setCacheDialogVisible] = useState(false);
@@ -27,26 +28,10 @@ export function AboutScreen() {
   const [latestVersionTitle, setLatestVersionTitle] = useState('');
   const [latestVersionContent, setLatestVersionContent] = useState('');
   const [latestVersionDownloadUrl, setLatestVersionDownloadUrl] = useState<string | null>(null);
-  const [aboutUs, setAboutUs] = useState('');
   const hiddenTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-
-    void loadGeneralSetting()
-      .then((setting) => {
-        if (!cancelled) {
-          setAboutUs(setting.aboutUs ?? '');
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setAboutUs('');
-        }
-      });
-
     return () => {
-      cancelled = true;
       if (hiddenTapTimerRef.current) {
         clearTimeout(hiddenTapTimerRef.current);
       }
@@ -128,29 +113,35 @@ export function AboutScreen() {
 
   return (
     <>
-      <MinePageShell title="关于我们" onBack={() => router.back()} scrollable={false}>
+      <MinePageShell
+        title="关于我们"
+        onBack={() => router.back()}
+        scrollable={false}
+        backgroundColor="#FFFFFF"
+        bodyPaddingHorizontal={0}
+        bodyPaddingTop={0}>
         <View
           style={{
             flex: 1,
             alignItems: 'center',
-            paddingTop: scaleSize(70),
+            paddingTop: scaleSize(76),
           }}>
           <Image
             source={MINE_LOGO_SOURCE}
             style={{
-              width: scaleSize(78),
-              height: scaleSize(78),
-              borderRadius: scaleSize(24),
+              width: scaleSize(86),
+              height: scaleSize(86),
+              borderRadius: scaleSize(26),
             }}
             resizeMode="contain"
           />
 
           <Text
             style={{
-              marginTop: scaleSize(18),
+              marginTop: scaleSize(20),
               color: '#222222',
-              fontSize: scaleSize(20),
-              lineHeight: scaleSize(24),
+              fontSize: scaleSize(22),
+              lineHeight: scaleSize(28),
               fontWeight: '500',
             }}>
             壳爱记
@@ -160,15 +151,15 @@ export function AboutScreen() {
             accessibilityRole="button"
             onPress={handleHiddenClearEntry}
             style={{
-              marginTop: scaleSize(8),
+              marginTop: scaleSize(5),
               paddingHorizontal: scaleSize(8),
               paddingVertical: scaleSize(4),
             }}>
             <Text
               style={{
                 color: '#666666',
-                fontSize: scaleSize(12),
-                lineHeight: scaleSize(16),
+                fontSize: scaleSize(13),
+                lineHeight: scaleSize(18),
               }}>
               v{version}
             </Text>
@@ -177,43 +168,64 @@ export function AboutScreen() {
           <View
             style={{
               width: '100%',
-              marginTop: scaleSize(58),
+              marginTop: scaleSize(56),
               gap: scaleSize(16),
               alignItems: 'center',
             }}>
-            <MinePrimaryButton
-              label={checkingUpdate ? '检查中...' : '检查更新'}
+            <Pressable
+              accessibilityRole="button"
+              disabled={checkingUpdate}
               onPress={() => {
                 void handleCheckVersion();
               }}
-              style={{ width: scaleSize(236), height: scaleSize(44) }}
-            />
-            <MineSecondaryButton
-              label="吐个槽"
-              onPress={() => router.push('/mine-help-feedback')}
-              style={{ width: scaleSize(204), height: scaleSize(42) }}
-            />
-          </View>
-
-          {/* {aboutUs ? (
-            <Text
-              selectable
               style={{
-                marginTop: scaleSize(22),
-                paddingHorizontal: scaleSize(12),
-                color: '#8A8A8A',
-                fontSize: scaleSize(12),
-                lineHeight: scaleSize(18),
-                textAlign: 'center',
+                width: scaleSize(248),
+                height: scaleSize(48),
+                borderRadius: scaleSize(24),
+                backgroundColor: '#222222',
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: checkingUpdate ? 0.7 : 1,
               }}>
-              {aboutUs}
-            </Text>
-          ) : null} */}
+              <Text
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: scaleSize(15),
+                  lineHeight: scaleSize(20),
+                  fontWeight: '600',
+                }}>
+                {checkingUpdate ? '检查中...' : '检查更新'}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/mine-help-feedback')}
+              style={{
+                width: scaleSize(248),
+                height: scaleSize(46),
+                borderRadius: scaleSize(23),
+                borderWidth: 1,
+                borderColor: '#E3E3E3',
+                backgroundColor: '#FFFFFF',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text
+                style={{
+                  color: '#999999',
+                  fontSize: scaleSize(15),
+                  lineHeight: scaleSize(20),
+                  fontWeight: '500',
+                }}>
+                吐个槽
+              </Text>
+            </Pressable>
+          </View>
 
           <View
             style={{
               marginTop: 'auto',
-              paddingBottom: scaleSize(18),
+              paddingBottom: footerBottomPadding,
               alignItems: 'center',
             }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -221,29 +233,29 @@ export function AboutScreen() {
                 <Text
                   style={{
                     color: '#8A8A8A',
-                    fontSize: scaleSize(13),
-                    lineHeight: scaleSize(18),
+                    fontSize: scaleSize(12),
+                    lineHeight: scaleSize(17),
                   }}>
                   用户协议
                 </Text>
               </Pressable>
-              <Text style={{ marginHorizontal: scaleSize(12), color: '#C8C8C8' }}>|</Text>
+              <Text style={{ marginHorizontal: scaleSize(10), color: '#C8C8C8', fontSize: scaleSize(12) }}>|</Text>
               <Pressable onPress={() => router.push('/privacy-policy')}>
                 <Text
                   style={{
                     color: '#8A8A8A',
-                    fontSize: scaleSize(13),
-                    lineHeight: scaleSize(18),
+                    fontSize: scaleSize(12),
+                    lineHeight: scaleSize(17),
                   }}>
                   隐私政策
                 </Text>
               </Pressable>
-              <Text style={{ marginHorizontal: scaleSize(12), color: '#C8C8C8' }}>|</Text>
+              <Text style={{ marginHorizontal: scaleSize(10), color: '#C8C8C8', fontSize: scaleSize(12) }}>|</Text>
               <Text
                 style={{
                   color: '#8A8A8A',
-                  fontSize: scaleSize(13),
-                  lineHeight: scaleSize(18),
+                  fontSize: scaleSize(12),
+                  lineHeight: scaleSize(17),
                 }}>
                 B2-20090059-1624A
               </Text>
@@ -251,10 +263,10 @@ export function AboutScreen() {
 
             <Text
               style={{
-                marginTop: scaleSize(12),
+                marginTop: scaleSize(10),
                 color: '#B0B0B0',
-                fontSize: scaleSize(12),
-                lineHeight: scaleSize(18),
+                fontSize: scaleSize(11),
+                lineHeight: scaleSize(16),
                 textAlign: 'center',
               }}>
               Copyright @2018 - 2026 KeAiJi Inc.{'\n'}All Rights Reserved.

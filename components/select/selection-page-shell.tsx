@@ -646,13 +646,13 @@ function SelectionActionSheet({
                 color: '#444444',
                 fontSize: scaleSize(14),
                 lineHeight: scaleSize(20),
-                fontWeight: '400',
+                fontWeight: '500',
                 textAlign: 'center',
               }}>
               {description}
             </Text>
           ) : (
-            <View style={{ height: scaleSize(50) }} />
+            <View style={{ height: scaleSize(0) }} />
           )}
 
           <View

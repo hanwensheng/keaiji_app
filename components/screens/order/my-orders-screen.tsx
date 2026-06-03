@@ -590,8 +590,8 @@ function OrderListCard({
         bottomActions={
           displayStatus === 'pending-payment' ? (
             <>
-              <OrderActionButton label="取消订单" onPress={onCancel} />
-              <OrderActionButton label={paymentActionLabel} variant="filled" onPress={onPay} />
+              <OrderActionButton label="取消支付" width={92} onPress={onCancel} />
+              <OrderActionButton label={paymentActionLabel} width={128} variant="filled" onPress={onPay} />
             </>
           ) : displayStatus === 'pending-shipment' && canRefundPendingShipment ? (
             <OrderActionButton label={displayRefundCountdown ? `申请退款 ${displayRefundCountdown}` : '申请退款'} onPress={onRefund} />
@@ -602,8 +602,9 @@ function OrderListCard({
             </>
           ) : displayStatus === 'completed' ? (
             <>
-              <OrderActionButton label="再买一单" onPress={onRebuy} />
-              {!order.review ? <OrderActionButton label="去评价" onPress={onReview} /> : null}
+              <OrderActionButton label="查看物流" width={82} onPress={onViewLogistics} />
+              <OrderActionButton label="再买一单" width={82} onPress={onRebuy} />
+              <OrderActionButton label={order.review ? '查看评价' : '去评价'} width={82} onPress={onReview} />
             </>
           ) : (
             <>

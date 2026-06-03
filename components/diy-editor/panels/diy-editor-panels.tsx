@@ -16,7 +16,8 @@ import {
   DiySendToBackIcon,
 } from '../diy-editor-icons';
 
-const CUTOUT_GUIDE_PRESET_IMAGE = require('@/assets/images/cutout-guide-preset.gif');
+const CUTOUT_GUIDE_PRESET_IMAGE = require('@/assets/images/cutout-guide-preset-guide.gif');
+const CUTOUT_GUIDE_IMAGE_RATIO = 1125 / 2436;
 
 type CommonPanelProps = {
   /** 是否显示弹层。 */
@@ -160,6 +161,40 @@ function CutoutPreviewCard({
 }
 
 /**
+ * 抠图说明图。新素材是竖向大画布，主体在中间，按完整画布展示会显得很小。
+ */
+function CutoutGuidePresetImage({
+  width,
+  height,
+}: {
+  width: number;
+  height: number;
+}) {
+  const imageHeight = width / CUTOUT_GUIDE_IMAGE_RATIO;
+
+  return (
+    <View
+      style={{
+        width,
+        height,
+        overflow: 'hidden',
+        borderRadius: Math.min(width, height) * 0.14,
+        backgroundColor: '#F7F8FA',
+      }}>
+      <Image
+        source={CUTOUT_GUIDE_PRESET_IMAGE}
+        resizeMode="cover"
+        style={{
+          width,
+          height: imageHeight,
+          marginTop: -(imageHeight - height) * 0.38,
+        }}
+      />
+    </View>
+  );
+}
+
+/**
  * 图片工具面板。
  */
 export function DiyImagePanel({ visible, onClose, onSelectFromAlbum }: ImagePanelProps) {
@@ -208,6 +243,18 @@ export function DiyCutoutPanel({
   const previewItems = libraryAssets.slice(0, 8);
   const isGuideMode = mode === 'guide';
   const [deleteMode, setDeleteMode] = useState(false);
+  const libraryBottomPadding = useBottomSafeSpacing({
+    minimum: scaleSize(28),
+    extra: scaleSize(8),
+  });
+  const libraryTileSize = scaleSize(100);
+  const libraryTileRadius = scaleSize(17);
+  const guideBottomPadding = useBottomSafeSpacing({
+    minimum: scaleSize(30),
+    extra: scaleSize(10),
+  });
+  const guideImageWidth = scaleSize(304);
+  const guideImageHeight = scaleSize(248);
 
   useEffect(() => {
     if (!visible || isGuideMode || libraryAssets.length === 0) {
@@ -215,28 +262,33 @@ export function DiyCutoutPanel({
     }
   }, [isGuideMode, libraryAssets.length, visible]);
 
-  return (
-    <StandardBottomSheet
-      visible={visible}
-      onClose={onClose}
-      onAfterClose={onAfterClose}
-      title={isGuideMode ? '抠图说明' : '抠图图库'}
-      description=""
-      minHeight={isGuideMode ? scaleSize(318) : undefined}
-      contentAlign={isGuideMode ? 'center' : 'left'}>
-      {isGuideMode ? (
-        <View style={{ width: '100%', alignItems: 'center' }}>
-          <CutoutPreviewCard
-            imageSource={CUTOUT_GUIDE_PRESET_IMAGE}
-            size={scaleSize(120)}
-            borderRadius={scaleSize(18)}
-          />
+  if (isGuideMode) {
+    return (
+      <BottomSheetModal
+        visible={visible}
+        onClose={onClose}
+        onAfterClose={onAfterClose}
+        closeOnOverlayPress
+        sheetStyle={{
+          minHeight: scaleSize(432),
+          borderTopLeftRadius: scaleSize(24),
+          borderTopRightRadius: scaleSize(24),
+        }}>
+        <View
+          style={{
+            width: '100%',
+            alignItems: 'center',
+            paddingTop: scaleSize(28),
+            paddingHorizontal: scaleSize(20),
+            paddingBottom: guideBottomPadding,
+          }}>
+          <CutoutGuidePresetImage width={guideImageWidth} height={guideImageHeight} />
           <Text
             style={{
-              marginTop: scaleSize(14),
+              marginTop: scaleSize(20),
               color: '#222222',
-              fontSize: scaleSize(16),
-              lineHeight: scaleSize(22),
+              fontSize: scaleSize(17),
+              lineHeight: scaleSize(24),
               fontWeight: '600',
               textAlign: 'center',
             }}>
@@ -244,10 +296,10 @@ export function DiyCutoutPanel({
           </Text>
           <Text
             style={{
-              marginTop: scaleSize(4),
+              marginTop: scaleSize(2),
               color: '#222222',
-              fontSize: scaleSize(16),
-              lineHeight: scaleSize(22),
+              fontSize: scaleSize(17),
+              lineHeight: scaleSize(24),
               textAlign: 'center',
             }}>
             一键自动为您抠图
@@ -255,10 +307,10 @@ export function DiyCutoutPanel({
           <Pressable
             onPress={onAcknowledgeGuide}
             style={{
-              marginTop: scaleSize(18),
-              width: scaleSize(146),
-              height: scaleSize(40),
-              borderRadius: scaleSize(20),
+              marginTop: scaleSize(22),
+              width: scaleSize(180),
+              height: scaleSize(46),
+              borderRadius: scaleSize(23),
               backgroundColor: '#222222',
               alignItems: 'center',
               justifyContent: 'center',
@@ -266,22 +318,78 @@ export function DiyCutoutPanel({
             <Text
               style={{
                 color: '#FFFFFF',
-                fontSize: scaleSize(14),
-                lineHeight: scaleSize(16),
+                fontSize: scaleSize(15),
+                lineHeight: scaleSize(18),
                 fontWeight: '600',
               }}>
               我知道了
             </Text>
           </Pressable>
         </View>
-      ) : (
-        <View style={{ width: '100%' }}>
-          {libraryAssets.length > 0 ? (
+      </BottomSheetModal>
+    );
+  }
+
+  return (
+    <BottomSheetModal
+      visible={visible}
+      onClose={onClose}
+      onAfterClose={onAfterClose}
+      closeOnOverlayPress
+      sheetStyle={{
+        minHeight: scaleSize(246),
+        borderTopLeftRadius: scaleSize(22),
+        borderTopRightRadius: scaleSize(22),
+      }}>
+      <View
+        style={{
+          paddingTop: scaleSize(16),
+          paddingHorizontal: scaleSize(20),
+          paddingBottom: libraryBottomPadding,
+        }}>
+        <View
+          style={{
+            height: scaleSize(32),
+            justifyContent: 'center',
+          }}>
+          <Text
+            style={{
+              color: '#15171E',
+              fontSize: scaleSize(16),
+              lineHeight: scaleSize(20),
+              fontWeight: '500',
+              textAlign: 'center',
+            }}>
+            抠图图库
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onClose}
+            hitSlop={scaleSize(10)}
+            style={{
+              position: 'absolute',
+              right: 0,
+              top: 0,
+              width: scaleSize(32),
+              height: scaleSize(32),
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <DiyChevronDownIcon size={scaleSize(22)} color="#222222" />
+          </Pressable>
+        </View>
+
+        <View
+          style={{
+            marginTop: scaleSize(20),
+            paddingHorizontal: scaleSize(12),
+          }}>
+          {deleteMode ? (
             <Pressable
               onPress={() => setDeleteMode((current) => !current)}
               style={{
                 alignSelf: 'flex-start',
-                marginBottom: scaleSize(12),
+                marginBottom: scaleSize(16),
                 paddingHorizontal: scaleSize(10),
                 height: scaleSize(28),
                 borderRadius: scaleSize(14),
@@ -296,7 +404,7 @@ export function DiyCutoutPanel({
                   lineHeight: scaleSize(12),
                   fontWeight: '500',
                 }}>
-                {deleteMode ? '完成' : '删除'}
+                完成
               </Text>
             </Pressable>
           ) : null}
@@ -304,14 +412,15 @@ export function DiyCutoutPanel({
             style={{
               flexDirection: 'row',
               flexWrap: 'wrap',
-              gap: scaleSize(12),
+              columnGap: scaleSize(14),
+              rowGap: scaleSize(16),
             }}>
             <Pressable
               onPress={onPressAdd}
               style={{
-                width: scaleSize(60),
-                height: scaleSize(60),
-                borderRadius: scaleSize(14),
+                width: libraryTileSize,
+                height: libraryTileSize,
+                borderRadius: libraryTileRadius,
                 backgroundColor: '#F7F7F7',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -319,8 +428,8 @@ export function DiyCutoutPanel({
               <Text
                 style={{
                   color: '#222222',
-                  fontSize: scaleSize(28),
-                  lineHeight: scaleSize(28),
+                  fontSize: scaleSize(42),
+                  lineHeight: scaleSize(42),
                   fontWeight: '300',
                 }}>
                 +
@@ -341,16 +450,16 @@ export function DiyCutoutPanel({
                   setDeleteMode(true);
                 }}
                 style={{
-                  width: scaleSize(60),
-                  height: scaleSize(60),
-                  borderRadius: scaleSize(14),
+                  width: libraryTileSize,
+                  height: libraryTileSize,
+                  borderRadius: libraryTileRadius,
                   overflow: 'hidden',
                   backgroundColor: '#FFFFFF',
                 }}>
                 <CutoutPreviewCard
                   imageUri={assetUriMap[asset.id]}
-                  size={scaleSize(60)}
-                  borderRadius={scaleSize(14)}
+                  size={libraryTileSize}
+                  borderRadius={libraryTileRadius}
                 />
                 {deleteMode ? (
                   <Pressable
@@ -386,17 +495,18 @@ export function DiyCutoutPanel({
 
           <Text
             style={{
-              marginTop: scaleSize(16),
-              color: '#B4B4B4',
-              fontSize: scaleSize(11),
-              lineHeight: scaleSize(16),
+              marginTop: scaleSize(62),
+              color: '#666666',
+              fontSize: scaleSize(12),
+              lineHeight: scaleSize(20),
               textAlign: 'center',
+              paddingBottom: scaleSize(22),
             }}>
             上传一张照片，我们将自动为您抠图
           </Text>
         </View>
-      )}
-    </StandardBottomSheet>
+      </View>
+    </BottomSheetModal>
   );
 }
 
@@ -416,45 +526,38 @@ export function DiyCutoutGuideSheet({
 }) {
   const { scaleSize } = useDesignScale();
   const bottomPadding = useBottomSafeSpacing({
-    minimum: scaleSize(20),
+    minimum: scaleSize(30),
     extra: scaleSize(20),
   });
+  const guideImageWidth = scaleSize(304);
+  const guideImageHeight = scaleSize(248);
 
   return (
     <BottomSheetModal
       visible={visible}
       onClose={onClose}
       onAfterClose={onAfterClose}
-      closeOnOverlayPress>
+      closeOnOverlayPress
+      sheetStyle={{
+        minHeight: scaleSize(432),
+        borderTopLeftRadius: scaleSize(24),
+        borderTopRightRadius: scaleSize(24),
+      }}>
       <View
         style={{
           width: '100%',
-          paddingTop: scaleSize(14),
+          paddingTop: scaleSize(28),
           paddingHorizontal: scaleSize(20),
           paddingBottom: bottomPadding,
           alignItems: 'center',
         }}>
-        <View
-          style={{
-            width: scaleSize(48),
-            height: scaleSize(4),
-            borderRadius: 999,
-            backgroundColor: '#D8D8D8',
-          }}
-        />
-        <View style={{ marginTop: scaleSize(16) }}>
-          <CutoutPreviewCard
-            imageSource={CUTOUT_GUIDE_PRESET_IMAGE}
-            size={scaleSize(120)}
-            borderRadius={scaleSize(18)}
-          />
-        </View>
+        <CutoutGuidePresetImage width={guideImageWidth} height={guideImageHeight} />
         <Text
           style={{
-            marginTop: scaleSize(14),
+            marginTop: scaleSize(20),
             color: '#222222',
-            fontSize: scaleSize(16),
-            lineHeight: scaleSize(22),
+            fontSize: scaleSize(17),
+            lineHeight: scaleSize(24),
             fontWeight: '600',
             textAlign: 'center',
           }}>
@@ -464,8 +567,8 @@ export function DiyCutoutGuideSheet({
           style={{
             marginTop: scaleSize(4),
             color: '#222222',
-            fontSize: scaleSize(16),
-            lineHeight: scaleSize(22),
+            fontSize: scaleSize(17),
+            lineHeight: scaleSize(24),
             textAlign: 'center',
           }}>
           一键自动为您抠图
@@ -473,10 +576,10 @@ export function DiyCutoutGuideSheet({
         <Pressable
           onPress={onAcknowledge}
           style={{
-            marginTop: scaleSize(18),
-            width: scaleSize(146),
-            height: scaleSize(40),
-            borderRadius: scaleSize(20),
+            marginTop: scaleSize(22),
+            width: scaleSize(180),
+            height: scaleSize(46),
+            borderRadius: scaleSize(23),
             backgroundColor: '#222222',
             alignItems: 'center',
             justifyContent: 'center',
@@ -484,8 +587,8 @@ export function DiyCutoutGuideSheet({
           <Text
             style={{
               color: '#FFFFFF',
-              fontSize: scaleSize(14),
-              lineHeight: scaleSize(16),
+              fontSize: scaleSize(15),
+              lineHeight: scaleSize(18),
               fontWeight: '600',
             }}>
             我知道了

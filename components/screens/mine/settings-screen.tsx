@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
+import * as Application from 'expo-application';
+import { Alert, Linking, Platform } from 'react-native';
 
 import {
   ContactServiceSheet,
@@ -25,7 +27,7 @@ import { useDesignScale } from '@/hooks/use-design-scale';
 export function SettingsScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
-  const { profile, logout, setNotificationsEnabled, setPersonalizedRecommendationEnabled } = useAccountProfile();
+  const { profile, logout, setPersonalizedRecommendationEnabled } = useAccountProfile();
   const [generalSetting, setGeneralSetting] = useState<GeneralSetting | null>(null);
   const [contactSheetVisible, setContactSheetVisible] = useState(false);
   const versionLabel = `v${getCurrentAppVersionDisplay()}`;
@@ -62,6 +64,24 @@ export function SettingsScreen() {
     };
   }, []);
 
+  const openNotificationSettings = async () => {
+    try {
+      if (Platform.OS === 'android' && Application.applicationId) {
+        await Linking.sendIntent('android.settings.APP_NOTIFICATION_SETTINGS', [
+          {
+            key: 'android.provider.extra.APP_PACKAGE',
+            value: Application.applicationId,
+          },
+        ]);
+        return;
+      }
+
+      await Linking.openSettings();
+    } catch {
+      Alert.alert('提示', '暂时无法打开系统设置，请在系统设置中手动调整通知权限。');
+    }
+  };
+
   return (
     <MinePageShell
       title="设置"
@@ -95,14 +115,9 @@ export function SettingsScreen() {
         }}>
         <MineListRow
           title="新消息通知与推送管理"
-          rightSlot={
-            <MineSwitch
-              compact
-              value={Boolean(profile?.notificationsEnabled)}
-              onValueChange={setNotificationsEnabled}
-            />
-          }
-          showChevron={false}
+          onPress={() => {
+            void openNotificationSettings();
+          }}
           {...compactRowProps}
         />
         <MineListRow
@@ -137,13 +152,13 @@ export function SettingsScreen() {
         />
         <MineListRow title="常见问题" onPress={() => router.push('/mine-faq')} {...compactRowProps} />
         <MineListRow title="帮助与反馈" onPress={() => router.push('/mine-help-feedback')} {...compactRowProps} />
-        <MineListRow
+        {/* <MineListRow
           title="客服热线"
           rightText={generalSetting?.servicePhone ?? DEFAULT_SERVICE_PHONE}
           onPress={() => setContactSheetVisible(true)}
           isLast
           {...compactRowProps}
-        />
+        /> */}
       </MineCard>
 
       <ContactServiceSheet

@@ -294,7 +294,7 @@ export function EffectModelPreviewScreen() {
         <View
           style={{
             width: stageWidth,
-            marginTop: scaleSize(14),
+            marginTop: scaleSize(0),
             minHeight: scaleSize(72),
             borderRadius: scaleSize(18),
             backgroundColor: '#FFFFFF',

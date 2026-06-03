@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Image, Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
+import { exitApp } from 'keaiji-exit-app';
 
 import { PrivacyConsentModal } from '@/components/onboarding/privacy-consent-modal';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -29,12 +30,7 @@ export function LaunchScreen() {
   }, [isReady, privacyAccepted, router]);
 
   const handleRejectPrivacy = async () => {
-    try {
-      const RNExitApp = (await import('react-native-exit-app')).default;
-      RNExitApp.exitApp();
-    } catch {
-      BackHandler.exitApp();
-    }
+    exitApp();
   };
 
   const handleAcceptPrivacy = async () => {

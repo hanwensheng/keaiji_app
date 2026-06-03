@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { MineCard, MineCheckCircleIcon, MineCircleIcon, MineEditIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
@@ -54,7 +54,7 @@ export function AddressManagementScreen() {
   const safeBack = useSafeRouterBack('/mine');
   const params = useLocalSearchParams<{ mode?: string | string[]; orderId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
-  const { profile, setDefaultAddress } = useAccountProfile();
+  const { profile, loading, setDefaultAddress } = useAccountProfile();
   const { showToast } = useTransientToast();
   const selectionMode = (Array.isArray(params.mode) ? params.mode[0] : params.mode) === 'select';
   const targetOrderId = Array.isArray(params.orderId) ? params.orderId[0] : params.orderId;
@@ -96,7 +96,28 @@ export function AddressManagementScreen() {
         footer={
           hasAddresses ? <MinePrimaryButton label="新增收货地址" onPress={() => router.push('/mine-address-create')} /> : undefined
         }>
-        {profile?.addresses.map((address) => (
+        {loading ? (
+          <View
+            style={{
+              flex: 1,
+              minHeight: scaleSize(420),
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <ActivityIndicator color="#222222" />
+            <Text
+              style={{
+                marginTop: scaleSize(12),
+                color: '#8A8A8A',
+                fontSize: scaleSize(13),
+                lineHeight: scaleSize(18),
+              }}>
+              正在加载收货地址...
+            </Text>
+          </View>
+        ) : null}
+
+        {!loading ? profile?.addresses.map((address) => (
           <MineCard
             key={address.id}
             style={{
@@ -198,9 +219,9 @@ export function AddressManagementScreen() {
               </Pressable>
             </View>
           </MineCard>
-        ))}
+        )) : null}
 
-        {!hasAddresses ? (
+        {!loading && !hasAddresses ? (
           <View
             style={{
               flex: 1,

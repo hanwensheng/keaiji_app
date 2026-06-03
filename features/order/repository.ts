@@ -207,6 +207,10 @@ function readId(source: Record<string, unknown>, keys: string[]) {
 function inferOrderStatus(source: Record<string, unknown>): OrderStatus {
   const rawStatusText = readString(source, ['orderStatusName', 'statusName', 'orderStatusText', 'statusText', 'status']);
   const rawStatus = readNumber(source, ['orderStatus', 'status']);
+  const rawPayStatus = readNumber(source, ['payStatus', 'paymentStatus', 'isPay', 'paidStatus']);
+  const completedAt = readIsoTime(source, ['completedAt', 'completeTime', 'finishTime']);
+  const shippedAt = readIsoTime(source, ['shippedAt', 'sendTime', 'deliveryTime']);
+  const paidAt = readIsoTime(source, ['paidAt', 'payTime']);
 
   if (rawStatusText.includes('待付款') || rawStatusText.includes('未支付') || rawStatusText.includes('pending-payment')) {
     return 'pending-payment';
@@ -240,16 +244,28 @@ function inferOrderStatus(source: Record<string, unknown>): OrderStatus {
     return 'closed';
   }
 
+  if (rawStatus === 5 || rawStatus === 50) {
+    return 'cancelled';
+  }
+
+  if (rawStatus === 2 || rawStatus === 6 || rawStatus === 60 || rawStatus === 70) {
+    return 'closed';
+  }
+
+  if (rawPayStatus === 0) {
+    return 'pending-payment';
+  }
+
   if (rawStatus === 0 || rawStatus === 10) {
+    return 'pending-payment';
+  }
+
+  if (rawStatus === 1 && rawPayStatus !== 1 && !paidAt && !completedAt) {
     return 'pending-payment';
   }
 
   if (rawStatus === 1 || rawStatus === 40) {
     return 'completed';
-  }
-
-  if (rawStatus === 2 || rawStatus === 70) {
-    return 'closed';
   }
 
   if (rawStatus === 3 || rawStatus === 20) {
@@ -259,18 +275,6 @@ function inferOrderStatus(source: Record<string, unknown>): OrderStatus {
   if (rawStatus === 4 || rawStatus === 30) {
     return 'pending-receive';
   }
-
-  if (rawStatus === 5 || rawStatus === 50) {
-    return 'cancelled';
-  }
-
-  if (rawStatus === 6 || rawStatus === 60) {
-    return 'closed';
-  }
-
-  const completedAt = readIsoTime(source, ['completedAt', 'completeTime', 'finishTime']);
-  const shippedAt = readIsoTime(source, ['shippedAt', 'sendTime', 'deliveryTime']);
-  const paidAt = readIsoTime(source, ['paidAt', 'payTime']);
 
   if (completedAt) {
     return 'completed';

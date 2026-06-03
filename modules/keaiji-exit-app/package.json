@@ -1,0 +1,11 @@
+{
+  "name": "keaiji-exit-app",
+  "version": "1.0.0",
+  "description": "Local app exit native module for Keaiji.",
+  "main": "index.js",
+  "react-native": "index.js",
+  "types": "index.d.ts",
+  "private": true,
+  "license": "UNLICENSED"
+}
+

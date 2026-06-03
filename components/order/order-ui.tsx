@@ -433,12 +433,14 @@ export function OrderActionButton({
   onPress,
   textColor,
   size = 'default',
+  width,
 }: {
   label: string;
   variant?: 'outline' | 'filled' | 'ghost-red';
   onPress?: () => void;
   textColor?: string;
   size?: 'default' | 'large';
+  width?: number;
 }) {
   const { scaleSize } = useDesignScale();
   const isFilled = variant === 'filled';
@@ -448,7 +450,8 @@ export function OrderActionButton({
     <Pressable
       onPress={onPress}
       style={{
-        minWidth: scaleSize(isLarge ? 100 : 90),
+        width: width ? scaleSize(width) : undefined,
+        minWidth: width ? scaleSize(width) : scaleSize(isLarge ? 100 : 90),
         height: scaleSize(isLarge ? 36 : 34),
         borderRadius: 999,
         backgroundColor: isFilled ? '#222222' : '#FFFFFF',
@@ -456,7 +459,7 @@ export function OrderActionButton({
         borderColor: variant === 'ghost-red' ? '#FF6E78' : '#D0D0D0',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: scaleSize(isLarge ? 20 : 18),
+        paddingHorizontal: width ? scaleSize(8) : scaleSize(isLarge ? 20 : 18),
       }}>
       <Text
         style={{
