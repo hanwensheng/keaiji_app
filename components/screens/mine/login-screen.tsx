@@ -3,7 +3,7 @@ import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { BackHandler, Image, Pressable, Text, View } from 'react-native';
 
 import { MineCheckbox, MinePageShell, MINE_LOGO_SOURCE, MineWechatIcon } from '@/components/mine';
-import { StandardBottomSheet } from '@/components/ui/standard-bottom-sheet';
+import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { OneTapLoginError, warmUpOneTapLoginPage } from '@/features/account/one-tap-client';
 import { maskPhoneNumber, useAccountProfile, WechatPhoneUnboundError } from '@/features/account';
 import { requestWechatLoginCode } from '@/features/wechat';
@@ -31,48 +31,77 @@ function LoginAgreementSheet({
   onOpenCertification: () => void;
 }) {
   const { scaleSize } = useDesignScale();
+  const bottomPadding = useBottomSafeSpacing({
+    minimum: scaleSize(20),
+    iosExtra: scaleSize(20),
+  });
+  const sheetHeight = scaleSize(264);
 
   return (
-    <StandardBottomSheet
+    <BottomSheetModal
       visible={visible}
       onClose={onClose}
       onAfterClose={onAfterClose}
-      title="服务协议及隐私保护"
-      contentAlign="center"
-      minHeight={scaleSize(264)}>
+      closeOnOverlayPress
+      sheetStyle={{
+        minHeight: sheetHeight,
+        borderTopLeftRadius: scaleSize(24),
+        borderTopRightRadius: scaleSize(24),
+        paddingBottom: 0,
+      }}>
       <View
         style={{
-          width: '100%',
+          minHeight: sheetHeight,
+          paddingTop: scaleSize(40),
+          paddingHorizontal: scaleSize(20),
+          paddingBottom: bottomPadding,
         }}>
         <Text
           style={{
+            marginHorizontal: scaleSize(20),
+            color: '#222222',
+            fontSize: scaleSize(20),
+            lineHeight: scaleSize(20),
+            fontStyle: 'normal',
+            fontWeight: '500',
             textAlign: 'center',
-            color: '#8E8E93',
+            includeFontPadding: false,
+          }}>
+          服务协议及隐私保护
+        </Text>
+
+        <Text
+          style={{
+            marginTop: scaleSize(16),
+            textAlign: 'center',
+            color: '#999999',
             fontSize: scaleSize(16),
             lineHeight: scaleSize(24),
             fontStyle: 'normal',
             fontWeight: '400',
+            includeFontPadding: false,
           }}>
-          已阅读并同意
-          <Text style={{ color: '#4A4A4A' }} onPress={onOpenAgreement}>
-            《用户协议》
+          已阅读并同意{' '}
+          <Text style={{ color: '#222222' }} onPress={onOpenAgreement}>
+            《服务协议》
           </Text>
           、
-          <Text style={{ color: '#4A4A4A' }} onPress={onOpenPrivacy}>
-            《隐私保护政策》
+          <Text style={{ color: '#222222' }} onPress={onOpenPrivacy}>
+            《隐私政策》
           </Text>
-          以及
-          <Text style={{ color: '#4A4A4A' }} onPress={onOpenCertification}>
+          {' '}以及{' '}
+          <Text style={{ color: '#222222' }} onPress={onOpenCertification}>
             《中国移动认证服务条款》
           </Text>
         </Text>
 
+        <View style={{ flex: 1 }} />
+
         <View
           style={{
-            marginTop: scaleSize(22),
             flexDirection: 'row',
             justifyContent: 'space-between',
-            gap: scaleSize(14),
+            gap: scaleSize(15),
           }}>
           <Pressable
             accessibilityRole="button"
@@ -82,17 +111,18 @@ function LoginAgreementSheet({
               height: scaleSize(50),
               borderRadius: scaleSize(999),
               borderWidth: 1,
-              borderColor: '#CFCFCF',
+              borderColor: '#ABABAB',
               backgroundColor: '#FFFFFF',
               alignItems: 'center',
               justifyContent: 'center',
             }}>
             <Text
               style={{
-                color: '#444444',
-                fontSize: scaleSize(16),
-                lineHeight: scaleSize(22),
-                fontWeight: '500',
+                color: '#222222',
+                fontSize: scaleSize(14),
+                lineHeight: scaleSize(14),
+                fontWeight: '400',
+                includeFontPadding: false,
               }}>
               不同意
             </Text>
@@ -112,16 +142,17 @@ function LoginAgreementSheet({
             <Text
               style={{
                 color: '#FFFFFF',
-                fontSize: scaleSize(16),
-                lineHeight: scaleSize(22),
-                fontWeight: '600',
-            }}>
+                fontSize: scaleSize(14),
+                lineHeight: scaleSize(14),
+                fontWeight: '500',
+                includeFontPadding: false,
+              }}>
               同意
             </Text>
           </Pressable>
         </View>
       </View>
-    </StandardBottomSheet>
+    </BottomSheetModal>
   );
 }
 
