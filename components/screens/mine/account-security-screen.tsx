@@ -50,7 +50,12 @@ export function AccountSecurityScreen() {
           <MineListRow
             title="手机号"
             rightText={maskPhoneNumber(profile?.phone ?? '')}
-            onPress={() => router.push('/mine-set-phone-verify')}
+            onPress={() =>
+              router.push({
+                pathname: '/mine-set-phone-verify',
+                params: profile?.phone ? { phone: profile.phone } : undefined,
+              })
+            }
             {...compactRowProps}
           />
           <MineListRow

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { MinePageShell, MinePrimaryButton } from '@/components/mine';
@@ -17,11 +17,17 @@ const SMS_CODE_LENGTH = 6;
 export function SetPhoneVerifyScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
-  const { profile, requestSmsCode } = useAccountProfile();
+  const params = useLocalSearchParams<{ phone?: string | string[] }>();
+  const { profile, loading, refresh, requestSmsCode } = useAccountProfile();
   const { showToast } = useTransientToast();
   const [code, setCode] = useState('');
   const [countdown, setCountdown] = useState(0);
   const [servicePhone, setServicePhone] = useState(DEFAULT_SERVICE_PHONE);
+  const routePhone = useMemo(
+    () => normalizePhoneNumber(Array.isArray(params.phone) ? params.phone[0] ?? '' : params.phone ?? ''),
+    [params.phone]
+  );
+  const currentPhone = routePhone || normalizePhoneNumber(profile?.phone ?? '');
 
   useEffect(() => {
     if (countdown <= 0) {
@@ -57,13 +63,19 @@ export function SetPhoneVerifyScreen() {
   }, []);
 
   const handleSendCode = async () => {
-    if (countdown > 0) {
+    if (countdown > 0 || loading) {
       return;
     }
 
-    const phone = normalizePhoneNumber(profile?.phone ?? '');
+    let phone = currentPhone;
+
     if (phone.length !== 11) {
-      showToast('当前手机号异常，请重新登录后重试');
+      const nextProfile = await refresh({ silent: true });
+      phone = normalizePhoneNumber(nextProfile?.phone ?? '');
+    }
+
+    if (phone.length !== 11) {
+      showToast('账号信息加载中，请稍后重试');
       return;
     }
 
@@ -100,7 +112,7 @@ export function SetPhoneVerifyScreen() {
               lineHeight: scaleSize(20),
               fontWeight: '600',
             }}>
-            当前手机号：{maskPhoneNumber(profile?.phone ?? '')}
+            当前手机号：{maskPhoneNumber(currentPhone)}
           </Text>
 
           <View
@@ -128,15 +140,15 @@ export function SetPhoneVerifyScreen() {
               value={code}
             />
 
-            <Pressable onPress={() => void handleSendCode()}>
+            <Pressable disabled={countdown > 0 || loading} onPress={() => void handleSendCode()}>
               <Text
                 style={{
-                  color: countdown > 0 ? '#B6B6B6' : '#222222',
+                  color: countdown > 0 || loading ? '#B6B6B6' : '#222222',
                   fontSize: scaleSize(13),
                   lineHeight: scaleSize(18),
                   fontWeight: '500',
                 }}>
-                {countdown > 0 ? `重新发送（${countdown}s）` : '获取验证码'}
+                {countdown > 0 ? `重新发送（${countdown}s）` : loading ? '加载中...' : '获取验证码'}
               </Text>
             </Pressable>
           </View>
