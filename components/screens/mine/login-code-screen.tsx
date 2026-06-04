@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BackHandler, Pressable, Text, View } from 'react-native';
 
 import { MinePageShell } from '@/components/mine';
 import { maskPhoneNumber, normalizePhoneNumber, useAccountProfile } from '@/features/account';
+import { returnAfterLogin } from '@/features/account/login-navigation';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
@@ -62,7 +63,7 @@ export function LoginCodeScreen() {
   });
 
   const replaceAfterLogin = useCallback(() => {
-    router.replace((returnTo || '/mine') as Href);
+    returnAfterLogin(router, returnTo);
   }, [returnTo, router]);
 
   useEffect(() => {

@@ -381,6 +381,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const brandName = pickFirstParam(params.brand)?.trim() || undefined;
   const routeDraftId = pickFirstParam(params.draftId) || undefined;
   const shouldOpenCutoutGuideFromRoute = pickFirstParam(params.openCutoutGuide) === '1';
+  const shouldReturnHomeFromLoginFlow = shouldOpenCutoutGuideFromRoute && Boolean(getAccessToken());
   const isDualMode = mode === 'dual';
   const baseContentHeight = scaleSize(DIY_EDITOR_CONTENT_HEIGHT);
   const editorContentScale =
@@ -858,6 +859,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         await handleSave();
       }
     } finally {
+      if (shouldReturnHomeFromLoginFlow) {
+        router.replace('/home');
+        return;
+      }
+
       if (router.canGoBack()) {
         router.back();
         return;
@@ -865,7 +871,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
       router.replace('/home');
     }
-  }, [handleSave, hasEditableContent, router]);
+  }, [handleSave, hasEditableContent, router, shouldReturnHomeFromLoginFlow]);
 
   /**
    * 打开使用说明。

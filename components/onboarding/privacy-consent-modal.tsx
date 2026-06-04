@@ -24,9 +24,8 @@ export function PrivacyConsentModal({
 }: PrivacyConsentModalProps) {
   const { scaleSize } = useDesignScale();
   const bottomPadding = useBottomSafeSpacing({
-    minimum: scaleSize(34),
+    minimum: scaleSize(20),
     iosExtra: scaleSize(20),
-    fallbackAndroidInset: 34,
   });
   const sheetHeight = scaleSize(508);
 

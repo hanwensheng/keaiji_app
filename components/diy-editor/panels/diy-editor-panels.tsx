@@ -251,8 +251,8 @@ export function DiyCutoutPanel({
   const libraryTileSize = scaleSize(100);
   const libraryTileRadius = scaleSize(17);
   const guideBottomPadding = useBottomSafeSpacing({
-    minimum: scaleSize(30),
-    iosExtra: scaleSize(10),
+    minimum: scaleSize(20),
+    iosExtra: scaleSize(20),
   });
   const guideImageWidth = scaleSize(304);
   const guideImageHeight = scaleSize(248);
@@ -533,7 +533,7 @@ export function DiyCutoutGuideSheet({
 }) {
   const { scaleSize } = useDesignScale();
   const bottomPadding = useBottomSafeSpacing({
-    minimum: scaleSize(30),
+    minimum: scaleSize(20),
     iosExtra: scaleSize(20),
   });
   const guideImageWidth = scaleSize(304);

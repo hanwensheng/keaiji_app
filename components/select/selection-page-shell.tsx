@@ -601,6 +601,7 @@ function SelectionActionSheet({
       onClose={onClose}
       closeOnOverlayPress
       sheetStyle={{
+        height: sheetHeight,
         minHeight: sheetHeight,
         borderTopLeftRadius: scaleSize(24),
         borderTopRightRadius: scaleSize(24),
@@ -608,6 +609,7 @@ function SelectionActionSheet({
       }}>
       <View
         style={{
+          height: sheetHeight,
           minHeight: sheetHeight,
           paddingTop: scaleSize(SELECTION_SHEET_TOP_PADDING),
           paddingHorizontal: scaleSize(SELECTION_SHEET_HORIZONTAL_PADDING),

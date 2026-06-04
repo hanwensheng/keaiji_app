@@ -4,6 +4,7 @@ import { BackHandler, Image, Pressable, Text, View } from 'react-native';
 
 import { MineCheckbox, MinePageShell, MINE_LOGO_SOURCE, MineWechatIcon } from '@/components/mine';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
+import { returnAfterLogin } from '@/features/account/login-navigation';
 import { OneTapLoginError, warmUpOneTapLoginPage } from '@/features/account/one-tap-client';
 import { maskPhoneNumber, useAccountProfile, WechatPhoneUnboundError } from '@/features/account';
 import { requestWechatLoginCode } from '@/features/wechat';
@@ -182,7 +183,7 @@ export function LoginScreen() {
   const phoneLoginParams = useMemo(() => (returnTo ? { returnTo } : {}), [returnTo]);
 
   const replaceAfterLogin = useCallback(() => {
-    router.replace((returnTo || '/mine') as Href);
+    returnAfterLogin(router, returnTo);
   }, [returnTo, router]);
 
   const handleBack = useCallback(() => {
