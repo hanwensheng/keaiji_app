@@ -726,6 +726,17 @@ ${viewerBundleSource}
       return new GLTFLoader();
     }
 
+    function notifyModelReady(payload) {
+      setStatus('模型渲染中...');
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          renderer.render(scene, camera);
+          status.style.display = 'none';
+          postViewerMessage('model:loaded', payload);
+        });
+      });
+    }
+
 async function init() {
       setStatus('贴图加载中...');
       const [rawBackgroundTexture, rawForegroundTexture] = await Promise.all([
@@ -788,8 +799,7 @@ async function init() {
             scene.add(model);
             frameObject(model);
             runReadyAnimation();
-            status.style.display = 'none';
-            postViewerMessage('model:loaded', {
+            notifyModelReady({
               extension: modelExtension,
               meshNames,
               appliedBackground,

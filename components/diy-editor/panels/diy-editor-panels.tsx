@@ -306,7 +306,7 @@ export function DiyCutoutPanel({
               fontWeight: '400',
               textAlign: 'center',
             }}>
-            一键自动为您抠图
+            上传一张照片（不超过1M），我们将自动为您抠图
           </Text>
           <Pressable
             onPress={onAcknowledgeGuide}
@@ -509,7 +509,7 @@ export function DiyCutoutPanel({
               lineHeight: scaleSize(12),
               textAlign: 'center',
             }}>
-            上传一张照片，我们将自动为您抠图
+            上传一张照片（不超过1M），我们将自动为您抠图
           </Text>
         </View>
       </View>
@@ -581,7 +581,7 @@ export function DiyCutoutGuideSheet({
             fontWeight: '400',
             textAlign: 'center',
           }}>
-          一键自动为您抠图
+          上传一张照片（不超过1M），我们将自动为您抠图
         </Text>
         <Pressable
           onPress={onAcknowledge}

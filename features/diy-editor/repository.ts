@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
 import type { ImagePickerAsset } from 'expo-image-picker';
+import { SaveFormat, manipulateAsync } from 'expo-image-manipulator';
 
 import { getAccessToken, unwrapApiResult } from '@/api';
 import { userCutoutApi } from '@/api/modules';
@@ -89,6 +90,12 @@ type RemoteCutoutItem = {
   width?: number;
   height?: number;
 };
+
+const CUTOUT_UPLOAD_MAX_FILE_BYTES = 1024 * 1024;
+const CUTOUT_UPLOAD_MAX_DIMENSION = 1999;
+const CUTOUT_UPLOAD_COMPRESS_STEPS = [0.86, 0.74, 0.62, 0.5, 0.38, 0.28];
+const CUTOUT_UPLOAD_RESIZE_RATIO = 0.85;
+const CUTOUT_UPLOAD_MIN_DIMENSION = 200;
 
 /**
  * 确保 DIY 草稿根目录存在。
@@ -1263,19 +1270,118 @@ function getAssetFileNameFromUri(uri: string) {
   return tail;
 }
 
+function buildCutoutUploadFileName(fileName?: string) {
+  const sourceName = fileName?.trim() || `cutout_${Date.now()}.jpg`;
+  const strippedName = sourceName.replace(/\.[a-zA-Z0-9]+$/, '');
+  return `${strippedName}.jpg`;
+}
+
+async function getLocalFileSize(uri: string) {
+  return (await new File(uri).bytes()).length;
+}
+
+function isCutoutAssetWithinUploadLimit(params: {
+  width: number;
+  height: number;
+  fileSize: number;
+}) {
+  return (
+    params.fileSize <= CUTOUT_UPLOAD_MAX_FILE_BYTES &&
+    params.width < 2000 &&
+    params.height < 2000
+  );
+}
+
+async function prepareCutoutAssetForUpload(asset: DiyDraftAsset) {
+  let workingUri = asset.uri;
+  let workingWidth = Math.max(1, asset.width || 1);
+  let workingHeight = Math.max(1, asset.height || 1);
+  let fileSize = await getLocalFileSize(workingUri);
+
+  if (isCutoutAssetWithinUploadLimit({ width: workingWidth, height: workingHeight, fileSize })) {
+    return {
+      uri: workingUri,
+      width: workingWidth,
+      height: workingHeight,
+      mimeType: asset.mimeType || 'image/png',
+      fileName: asset.fileName || buildCutoutUploadFileName(asset.fileName),
+    };
+  }
+
+  for (let round = 0; round < 6; round += 1) {
+    const maxDimension = Math.max(workingWidth, workingHeight);
+    const limitScale =
+      maxDimension > CUTOUT_UPLOAD_MAX_DIMENSION
+        ? CUTOUT_UPLOAD_MAX_DIMENSION / maxDimension
+        : 1;
+    const resizeScale = round === 0 ? limitScale : Math.min(limitScale, CUTOUT_UPLOAD_RESIZE_RATIO);
+    const nextWidth = Math.max(
+      CUTOUT_UPLOAD_MIN_DIMENSION,
+      Math.floor(workingWidth * resizeScale)
+    );
+    const nextHeight = Math.max(
+      CUTOUT_UPLOAD_MIN_DIMENSION,
+      Math.floor(workingHeight * resizeScale)
+    );
+    const shouldResize = nextWidth < workingWidth || nextHeight < workingHeight;
+    const actions = shouldResize
+      ? [
+          {
+            resize: {
+              width: nextWidth,
+              height: nextHeight,
+            },
+          },
+        ]
+      : [];
+
+    for (const compress of CUTOUT_UPLOAD_COMPRESS_STEPS) {
+      const result = await manipulateAsync(workingUri, actions, {
+        compress,
+        format: SaveFormat.JPEG,
+      });
+      fileSize = await getLocalFileSize(result.uri);
+
+      if (
+        isCutoutAssetWithinUploadLimit({
+          width: result.width,
+          height: result.height,
+          fileSize,
+        })
+      ) {
+        return {
+          uri: result.uri,
+          width: result.width,
+          height: result.height,
+          mimeType: 'image/jpeg',
+          fileName: buildCutoutUploadFileName(asset.fileName),
+        };
+      }
+
+      workingUri = result.uri;
+      workingWidth = result.width;
+      workingHeight = result.height;
+    }
+  }
+
+  throw new Error('抠图素材处理失败，请稍后重试。');
+}
+
 async function uploadCutoutAssetToRemote(asset: DiyDraftAsset) {
   if (!getAccessToken()) {
     throw new Error('请先登录后再使用抠图。');
   }
 
   try {
+    // 抠图服务对上传体积和分辨率敏感，先在本地压到约束范围内。
+    const uploadAsset = await prepareCutoutAssetForUpload(asset);
     const formData = new FormData();
     formData.append(
       'file',
       {
-        uri: asset.uri,
-        name: asset.fileName || `cutout_${Date.now()}.png`,
-        type: asset.mimeType || 'image/png',
+        uri: uploadAsset.uri,
+        name: uploadAsset.fileName,
+        type: uploadAsset.mimeType,
       } as any
     );
 
