@@ -26,6 +26,7 @@ import {
   type CatalogEffect,
   type CatalogMaterial,
 } from '@/features/catalog';
+import { createDraftFromSupportedDevice, resolveSupportedDeviceByModel } from '@/features/device/supported-device-draft';
 import {
   clearActiveDiyDraftId,
   createDiyDraft,
@@ -38,6 +39,7 @@ import {
 } from '@/features/diy-editor/repository';
 import { createPreviewSession } from '@/features/diy-editor/preview-session';
 import type { DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy-editor/types';
+import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
 import { useCurrentRouteReturnTo } from '@/hooks/use-current-route-return-to';
 import { loadOrderRecords, type OrderRecord } from '@/features/order';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
@@ -486,6 +488,7 @@ function CraftBottomActions({
  */
 export function SelectCraftScreen() {
   const router = useRouter();
+  const currentDeviceModel = useCurrentDeviceModel();
   const currentReturnTo = useCurrentRouteReturnTo();
   const { scaleSize } = useDesignScale();
   const craftActionBottomPadding = useBottomSafeSpacing({ minimum: scaleSize(12) });
@@ -899,17 +902,48 @@ export function SelectCraftScreen() {
   );
 
   /**
-   * 基于当前机型快速新增一个空白设计草稿，并切换到新工作区。
+   * 基于当前设备快速新增一个空白设计草稿，并切换到新工作区。
+   * 先走设备识别直开逻辑，识别不到时再回退到当前工作区机型复制。
    */
   const handleAddCurrentModelDesign = useCallback(async () => {
     try {
       setCreatingDraft(true);
+      const supportedDeviceResult = await resolveSupportedDeviceByModel(currentDeviceModel);
+
+      if (supportedDeviceResult.status === 'supported') {
+        const nextDraft = await createDraftFromSupportedDevice(
+          supportedDeviceResult.matched.brand,
+          supportedDeviceResult.matched.model
+        );
+
+        setCurrentDraftId(nextDraft.draftId);
+        setCurrentModel(nextDraft.product.modelName);
+        setSelectedEffectKey(nextDraft.product.effectKey ?? null);
+        setSelectedEffectLabel(nextDraft.product.effectLabel ?? null);
+        setSelectedMaterialKey(nextDraft.product.materialKey ?? null);
+        setSelectedMaterialLabel(nextDraft.product.materialLabel ?? null);
+        setSelectedVariantKey(nextDraft.product.materialVariantKey ?? null);
+        setDiySummary(nextDraft.summary);
+        setPreviewModelAssets({
+          caseBackImageUri: nextDraft.product.caseBackImageUri,
+          caseBaseImageUri: nextDraft.product.caseBaseImageUri,
+          caseMaterialImageUri: nextDraft.product.caseMaterialImageUri,
+          caseMaskImageUri: nextDraft.product.caseMaskImageUri,
+          caseModelGlbUri: nextDraft.product.caseModelGlbUri,
+          craftMode: nextDraft.product.craftMode,
+        });
+        setActiveHomePrimaryTab('craft');
+        await hydrateDraftTabs();
+        return;
+      }
+
       const currentDraft = currentDraftId ? await loadDiyDraft(currentDraftId) : null;
       const nextModelName = currentDraft?.product.modelName ?? currentModel;
       const nextBrandName = currentDraft?.product.brandName;
 
       if (!nextModelName || nextModelName === '选择手机型号') {
         setActiveHomePrimaryTab('craft');
+        showToast('当前设备机型暂未识别，请手动选择手机型号');
         router.push('/select-device-model');
         return;
       }
@@ -950,7 +984,7 @@ export function SelectCraftScreen() {
     } finally {
       setCreatingDraft(false);
     }
-  }, [currentDraftId, currentModel, hydrateDraftTabs, router, showToast]);
+  }, [currentDeviceModel, currentDraftId, currentModel, hydrateDraftTabs, router, showToast]);
 
   /**
    * 预览当前最新成图。
