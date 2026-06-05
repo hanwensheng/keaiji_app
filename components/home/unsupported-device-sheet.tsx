@@ -4,6 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
+import { createButtonLabelStyle } from '@/components/ui/button-text';
 
 type UnsupportedDeviceSheetProps = {
   visible: boolean;
@@ -127,13 +128,11 @@ export function UnsupportedDeviceSheet({
                 justifyContent: 'center',
               }}>
               <Text
-                style={{
+                style={createButtonLabelStyle({
                   color: '#15171E',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(14),
                   fontWeight: '500',
-                  includeFontPadding: false,
-                }}>
+                })}>
                 登记手机型号
               </Text>
             </Pressable>
@@ -149,13 +148,11 @@ export function UnsupportedDeviceSheet({
                 justifyContent: 'center',
               }}>
               <Text
-                style={{
+                style={createButtonLabelStyle({
                   color: '#FFFFFF',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(14),
                   fontWeight: '500',
-                  includeFontPadding: false,
-                }}>
+                })}>
                 设计其他型号手机
               </Text>
             </Pressable>

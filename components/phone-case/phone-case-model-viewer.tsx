@@ -793,6 +793,7 @@ async function init() {
                 applyTexture(node, designTexture, true, 30, THREE.FrontSide);
                 attachGlowOverlay(node, 30);
                 appliedForeground = Boolean(designTexture);
+                return;
               }
             });
 

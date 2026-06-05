@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { createButtonLabelStyle } from '@/components/ui/button-text';
 
 import { MineBackIcon, MineChevronIcon } from './mine-icons';
 
@@ -347,12 +348,11 @@ export function MinePrimaryButton({ label, onPress, disabled = false, style }: M
         ...(style ?? {}),
       }}>
       <Text
-        style={{
+        style={createButtonLabelStyle({
           color: '#FFFFFF',
           fontSize: scaleSize(16),
-          lineHeight: scaleSize(20),
           fontWeight: '600',
-        }}>
+        })}>
         {label}
       </Text>
     </Pressable>
@@ -383,12 +383,11 @@ export function MineSecondaryButton({ label, onPress, disabled = false, style }:
         ...(style ?? {}),
       }}>
       <Text
-        style={{
+        style={createButtonLabelStyle({
           color: '#999999',
           fontSize: scaleSize(16),
-          lineHeight: scaleSize(20),
           fontWeight: '500',
-        }}>
+        })}>
         {label}
       </Text>
     </Pressable>

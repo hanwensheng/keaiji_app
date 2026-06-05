@@ -97,7 +97,8 @@ export function useAccountProfile() {
     profile,
     loading,
     refresh,
-    requestSmsCode: (phone: string) => runWithLoading(() => requestSmsLoginCode(phone)),
+    requestSmsCode: (phone: string, options?: { requireAuth?: boolean }) =>
+      runWithLoading(() => requestSmsLoginCode(phone, options)),
     loginBySmsCode: (phone: string, smsCode: string) => mutate(() => loginWithSmsCode(phone, smsCode)),
     loginByOneTap: () => mutate(() => loginWithOneTap()),
     loginByWechat: (code: string) => mutate(() => loginWithWechatAuth(code)),

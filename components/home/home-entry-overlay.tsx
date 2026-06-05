@@ -1,10 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, View } from 'react-native';
+import { exitApp } from 'keaiji-exit-app';
 
 import { DeviceNotDetectedSheet } from '@/components/home/device-not-detected-sheet';
 import { HomeStartPanel } from '@/components/home/home-start-panel';
 import { UnsupportedDeviceSheet } from '@/components/home/unsupported-device-sheet';
+import { PrivacyConsentModal } from '@/components/onboarding/privacy-consent-modal';
 import type { CatalogBrand, CatalogModel } from '@/features/catalog';
 import {
   createDraftFromSupportedDevice,
@@ -29,7 +31,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const currentDeviceModel = useCurrentDeviceModel();
-  const { isReady: launchGatesReady, privacyAccepted } = useLaunchGates();
+  const { isReady: launchGatesReady, privacyAccepted, acceptPrivacy } = useLaunchGates();
   const [shouldRenderStartPanel, setShouldRenderStartPanel] = useState(showStartPanel);
   const [activeDeviceSheet, setActiveDeviceSheet] = useState<
     'unsupported' | 'not-detected' | null
@@ -309,6 +311,15 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
         visible={activeDeviceSheet === 'not-detected'}
         onClose={handleCloseDeviceSheet}
         onSelectModel={handleSelectDeviceModel}
+      />
+      <PrivacyConsentModal
+        visible={shouldRenderStartPanel && launchGatesReady && !privacyAccepted}
+        onReject={() => exitApp()}
+        onAccept={() => {
+          void acceptPrivacy();
+        }}
+        onOpenAgreement={() => router.push('/service-agreement')}
+        onOpenPrivacy={() => router.push('/privacy-policy')}
       />
     </>
   );

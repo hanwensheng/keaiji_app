@@ -4,8 +4,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
+import { StandardBottomSheet } from '@/components/ui/standard-bottom-sheet';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { createButtonLabelStyle } from '@/components/ui/button-text';
 
 type SelectionShellTabItem = {
   draftId: string;
@@ -560,13 +562,11 @@ function SelectionSheetActionButton({
         opacity: action.disabled ? 0.35 : 1,
       }}>
       <Text
-        style={{
+        style={createButtonLabelStyle({
           color: solid ? '#FFFFFF' : '#222222',
           fontSize: scaleSize(14),
-          lineHeight: scaleSize(14),
           fontWeight: '500',
-          includeFontPadding: false,
-        }}>
+        })}>
         {action.label}
       </Text>
     </Pressable>
@@ -589,46 +589,31 @@ function SelectionActionSheet({
   rightAction: SelectionSheetAction;
 }) {
   const { scaleSize } = useDesignScale();
-  const bottomPadding = useBottomSafeSpacing({
-    minimum: scaleSize(SELECTION_SHEET_BOTTOM_PADDING),
-    iosExtra: scaleSize(SELECTION_SHEET_BOTTOM_PADDING),
-  });
   const sheetHeight = scaleSize(SELECTION_SHEET_HEIGHT);
 
   return (
-    <BottomSheetModal
+    <StandardBottomSheet
       visible={visible}
       onClose={onClose}
+      title={title}
+      description={description}
+      minHeight={sheetHeight}
       closeOnOverlayPress
-      sheetStyle={{
-        height: sheetHeight,
-        minHeight: sheetHeight,
-        borderTopLeftRadius: scaleSize(24),
-        borderTopRightRadius: scaleSize(24),
-        paddingBottom: 0,
+      contentAlign="center"
+      bottomPadding={scaleSize(SELECTION_SHEET_BOTTOM_PADDING)}
+      showCloseIcon
+      titleStyle={{
+        lineHeight: scaleSize(28),
+      }}
+      descriptionStyle={{
+        lineHeight: scaleSize(24),
       }}>
       <View
         style={{
-          height: sheetHeight,
-          minHeight: sheetHeight,
-          paddingTop: scaleSize(SELECTION_SHEET_TOP_PADDING),
-          paddingHorizontal: scaleSize(SELECTION_SHEET_HORIZONTAL_PADDING),
-          paddingBottom: bottomPadding,
+          minHeight: sheetHeight - scaleSize(92),
+          width: '100%',
+          paddingTop: scaleSize(12),
         }}>
-        <Text
-          style={{
-            marginHorizontal: scaleSize(20),
-            color: '#222222',
-            fontSize: scaleSize(20),
-            lineHeight: scaleSize(20),
-            fontStyle: 'normal',
-            fontWeight: '500',
-            textAlign: 'center',
-            includeFontPadding: false,
-          }}>
-          {title}
-        </Text>
-
         <View
           style={{
             flex: 1,
@@ -636,25 +621,9 @@ function SelectionActionSheet({
             alignItems: 'stretch',
             justifyContent: 'flex-end',
           }}>
-          {description ? (
-            <Text
-              style={{
-                marginHorizontal: scaleSize(20),
-                color: '#222222',
-                fontSize: scaleSize(16),
-                lineHeight: scaleSize(24),
-                fontStyle: 'normal',
-                fontWeight: '400',
-                textAlign: 'center',
-                includeFontPadding: false,
-              }}>
-              {description}
-            </Text>
-          ) : null}
-
           <View
             style={{
-              marginTop: description ? scaleSize(SELECTION_SHEET_CONFIRM_ACTION_TOP_MARGIN) : 0,
+              marginTop: description ? scaleSize(SELECTION_SHEET_CONFIRM_ACTION_TOP_MARGIN) : scaleSize(8),
               flexDirection: 'row',
               gap: scaleSize(SELECTION_SHEET_ACTION_GAP),
             }}>
@@ -663,7 +632,7 @@ function SelectionActionSheet({
           </View>
         </View>
       </View>
-    </BottomSheetModal>
+    </StandardBottomSheet>
   );
 }
 

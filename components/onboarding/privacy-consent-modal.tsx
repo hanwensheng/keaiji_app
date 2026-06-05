@@ -2,13 +2,14 @@ import { Modal, Pressable, Text, View } from 'react-native';
 
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { createButtonLabelStyle } from '@/components/ui/button-text';
 
 type PrivacyConsentModalProps = {
   visible: boolean;
   onReject: () => void;
   onAccept: () => void;
-  onOpenAgreement: () => void;
-  onOpenPrivacy: () => void;
+  onOpenAgreement?: () => void;
+  onOpenPrivacy?: () => void;
 };
 
 /**
@@ -98,16 +99,12 @@ export function PrivacyConsentModal({
               fontWeight: '400',
               includeFontPadding: false,
             }}>
-            阅读完成版 
-            <Text
-              style={{ color: '#222222' }}
-              onPress={onOpenAgreement}>
+            阅读完成版
+            <Text style={{ color: '#222222' }} onPress={onOpenAgreement}>
               《服务协议》
             </Text>
             和
-            <Text
-              style={{ color: '#222222' }}
-              onPress={onOpenPrivacy}>
+            <Text style={{ color: '#222222' }} onPress={onOpenPrivacy}>
               《隐私政策》
             </Text>
             {' '}了解全部条款内容
@@ -134,13 +131,11 @@ export function PrivacyConsentModal({
                 backgroundColor: '#FFFFFF',
               }}>
               <Text
-                style={{
+                style={createButtonLabelStyle({
                   color: '#222222',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(14),
                   fontWeight: '400',
-                  includeFontPadding: false,
-                }}>
+                })}>
                 不同意
               </Text>
             </Pressable>
@@ -156,13 +151,11 @@ export function PrivacyConsentModal({
                 backgroundColor: '#222222',
               }}>
               <Text
-                style={{
+                style={createButtonLabelStyle({
                   color: '#FFFFFF',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(14),
                   fontWeight: '500',
-                  includeFontPadding: false,
-                }}>
+                })}>
                 同意
               </Text>
             </Pressable>

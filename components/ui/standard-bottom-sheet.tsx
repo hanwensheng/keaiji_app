@@ -50,7 +50,7 @@ export function StandardBottomSheet({
   contentAlign = 'left',
   keyboardAvoiding = false,
   bottomPadding,
-  showCloseIcon = false,
+  showCloseIcon = true,
   titleStyle,
   descriptionStyle,
 }: StandardBottomSheetProps) {

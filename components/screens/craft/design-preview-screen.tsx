@@ -221,28 +221,36 @@ export function DesignPreviewScreen() {
             overflow: 'hidden',
           }}>
           {contentReady && (payload.texturesReady ?? true) ? (
-            <PhoneCaseDesignPreview
-              modelUrl={payload.useModelPreview === false ? undefined : payload.modelUrl}
-              baseTextureUri={payload.baseTextureUri}
-              caseMaterialTextureUri={payload.caseMaterialTextureUri}
-              backgroundTextureUri={payload.backgroundTextureUri}
-              backgroundLayerOpacity={payload.backgroundLayerOpacity ?? 1}
-              foregroundTextureUri={payload.foregroundTextureUri}
-              maskTextureUri={payload.maskTextureUri}
-              fallbackImageUri={payload.imageUri}
-              allowZRotation={payload.allowZRotation ?? false}
-              autoRotateOnReady
-              deferModelMount
+            <View
               style={{
-                width: '100%',
-                height: '100%',
-                backgroundColor: '#FFFFFF',
-              }}
-              imageStyle={{
-                width: '96%',
-                height: '96%',
-              }}
-            />
+                width: '95%',
+                height: '95%',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <PhoneCaseDesignPreview
+                modelUrl={payload.useModelPreview === false ? undefined : payload.modelUrl}
+                baseTextureUri={payload.baseTextureUri}
+                caseMaterialTextureUri={payload.caseMaterialTextureUri}
+                backgroundTextureUri={payload.backgroundTextureUri}
+                backgroundLayerOpacity={payload.backgroundLayerOpacity ?? 1}
+                foregroundTextureUri={payload.foregroundTextureUri}
+                maskTextureUri={payload.maskTextureUri}
+                fallbackImageUri={payload.imageUri}
+                allowZRotation={payload.allowZRotation ?? false}
+                autoRotateOnReady
+                deferModelMount
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  backgroundColor: '#FFFFFF',
+                }}
+                imageStyle={{
+                  width: '100%',
+                  height: '100%',
+                }}
+              />
+            </View>
           ) : (
             <View style={{ alignItems: 'center', justifyContent: 'center' }}>
               <ActivityIndicator size="small" color="#222222" />

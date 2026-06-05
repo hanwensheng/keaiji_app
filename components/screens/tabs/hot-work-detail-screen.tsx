@@ -169,21 +169,32 @@ export function HotWorkDetailScreen() {
 
       <View style={{ flex: 1, paddingHorizontal: scaleSize(19), alignItems: 'center' }}>
         {detail?.previewUri || detail?.caseModelGlbUri ? (
-          <PhoneCaseDesignPreview
-            modelUrl={detail.caseModelGlbUri}
-            baseTextureUri={detail.caseBackImageUri}
-            backgroundTextureUri={detail.backgroundTextureUri}
-            foregroundTextureUri={detail.foregroundTextureUri}
-            fallbackImageUri={detail.previewUri}
-            allowZRotation
-            deferModelMount
+          <View
             style={{
               width: imageWidth,
               height: imageHeight,
               backgroundColor: '#FFFFFF',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
-            imageStyle={{ width: '100%', height: '100%' }}
-          />
+          >
+            <PhoneCaseDesignPreview
+              modelUrl={detail.caseModelGlbUri}
+              baseTextureUri={detail.caseBackImageUri}
+              backgroundTextureUri={detail.backgroundTextureUri}
+              foregroundTextureUri={detail.foregroundTextureUri}
+              fallbackImageUri={detail.previewUri}
+              allowZRotation
+              autoRotateOnReady
+              deferModelMount
+              style={{
+                width: '95%',
+                height: '95%',
+                backgroundColor: '#FFFFFF',
+              }}
+              imageStyle={{ width: '100%', height: '100%' }}
+            />
+          </View>
         ) : (
           <View
             style={{

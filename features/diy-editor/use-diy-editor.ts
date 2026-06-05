@@ -551,7 +551,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
           draftId: currentDraft.draftId,
           model: currentDraft.product.modelName,
           brand: currentDraft.product.brandName,
-          scene: 'foreground',
+          scene: currentDraft.activeScene,
           mode: 'cutout',
           imageUri: pickedAsset.uri,
           imageWidth: String(pickedAsset.width ?? 0),

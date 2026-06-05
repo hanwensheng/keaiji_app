@@ -4,6 +4,7 @@ import { Image, Pressable, Text, View, type ImageSourcePropType, type ViewStyle 
 import { MineCard, MineCheckCircleIcon, MineCircleIcon, MineChevronDownIcon, MineChevronIcon, MineChevronUpIcon } from '@/components/mine';
 import type { OrderAddressSnapshot, OrderCouponSnapshot, OrderRecord, OrderStatus, OrderTabKey } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { createButtonLabelStyle } from '@/components/ui/button-text';
 
 import {
   OrderAddressAddIcon,
@@ -461,12 +462,11 @@ export function OrderActionButton({
         paddingHorizontal: width ? scaleSize(8) : scaleSize(16),
       }}>
       <Text
-        style={{
+        style={createButtonLabelStyle({
           color: textColor ?? (isFilled ? '#FFFFFF' : variant === 'ghost-red' ? '#FF6E78' : '#4A4A4A'),
           fontSize: scaleSize(14),
-          lineHeight: scaleSize(14),
           fontWeight: '400',
-        }}>
+        })}>
         {label}
       </Text>
     </Pressable>

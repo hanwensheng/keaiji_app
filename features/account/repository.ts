@@ -547,7 +547,7 @@ export async function updateAccountProfile(
 /**
  * 请求短信验证码。
  */
-export async function requestSmsLoginCode(phone: string) {
+export async function requestSmsLoginCode(phone: string, options?: { requireAuth?: boolean }) {
   const normalized = normalizePhoneNumber(phone);
 
   if (normalized.length !== 11) {
@@ -564,10 +564,14 @@ export async function requestSmsLoginCode(phone: string) {
       {
         phone: normalized,
       },
-      {
-        skipAuth: true,
-        skipAuthRefresh: true,
-      }
+      options?.requireAuth
+        ? {
+            skipAuthRefresh: true,
+          }
+        : {
+            skipAuth: true,
+            skipAuthRefresh: true,
+          }
     );
   } catch (error) {
     debugSms('sendSmsCode transport error', error instanceof Error ? error.message : error);

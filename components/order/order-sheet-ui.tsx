@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { createButtonLabelStyle } from '@/components/ui/button-text';
 
 type OrderSheetContainerProps = {
   visible: boolean;
@@ -247,13 +248,11 @@ export function OrderSheetButton({
       ]}>
       <Text
         style={[
-          {
+          createButtonLabelStyle({
             color: isFilled ? '#FFFFFF' : '#222222',
             fontSize: scaleSize(16),
-            lineHeight: scaleSize(20),
             fontWeight: '600',
-            includeFontPadding: false,
-          },
+          }),
           textStyle,
         ]}>
         {buttonLabel}
@@ -289,7 +288,7 @@ export function OrderSheetDualActions({
         variant="outline"
         disabled={disabled}
         style={{ width: scaleSize(160), borderColor: '#ABABAB' }}
-        textStyle={{ fontSize: scaleSize(14), lineHeight: scaleSize(14), fontWeight: '400' }}
+        textStyle={createButtonLabelStyle({ color: '#222222', fontSize: scaleSize(14), fontWeight: '400' })}
       />
       <OrderSheetButton
         label={confirmLabel}
@@ -299,7 +298,7 @@ export function OrderSheetDualActions({
         loading={confirmLoading}
         loadingLabel={confirmLoadingLabel}
         style={{ width: scaleSize(160) }}
-        textStyle={{ fontSize: scaleSize(14), lineHeight: scaleSize(14), fontWeight: '500' }}
+        textStyle={createButtonLabelStyle({ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '500' })}
       />
     </View>
   );

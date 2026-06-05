@@ -1,6 +1,7 @@
 import { Modal, Pressable, Text, View } from 'react-native';
 
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { createButtonLabelStyle } from '@/components/ui/button-text';
 
 type ConfirmDialogModalProps = {
   visible: boolean;
@@ -117,12 +118,11 @@ export function ConfirmDialogModal({
                 opacity: loading ? 0.7 : 1,
               }}>
               <Text
-                style={{
+                style={createButtonLabelStyle({
                   color: '#222222',
                   fontSize: scaleSize(16),
-                  lineHeight: scaleSize(20),
                   fontWeight: '500',
-                }}>
+                })}>
                 {cancelLabel}
               </Text>
             </Pressable>
@@ -140,12 +140,11 @@ export function ConfirmDialogModal({
                 opacity: isConfirmDisabled ? 0.7 : 1,
               }}>
               <Text
-                style={{
+                style={createButtonLabelStyle({
                   color: '#FFFFFF',
                   fontSize: scaleSize(16),
-                  lineHeight: scaleSize(20),
                   fontWeight: '500',
-                }}>
+                })}>
                 {confirmText}
               </Text>
             </Pressable>

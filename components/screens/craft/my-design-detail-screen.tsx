@@ -272,24 +272,35 @@ export function MyDesignDetailScreen() {
         contentContainerStyle={{
           paddingBottom: scaleSize(32),
         }}>
-        <PhoneCaseDesignPreview
-          modelUrl={draft.product.caseModelGlbUri}
-          baseTextureUri={draft.product.caseBackImageUri ?? draft.product.caseBaseImageUri}
-          caseMaterialTextureUri={draft.product.caseMaterialImageUri}
-          backgroundTextureUri={draft.product.craftMode === 'dual' ? draft.summary.printImg1Uri : undefined}
-          backgroundLayerOpacity={draft.summary.backgroundLayerOpacity ?? 1}
-          foregroundTextureUri={draft.product.craftMode === 'dual' ? draft.summary.printImg2Uri : draft.summary.printImg1Uri}
-          fallbackImageUri={previewUri}
-          allowZRotation
+        <View
           style={{
             width: scaleSize(295),
             height: scaleSize(590),
             alignSelf: 'center',
             marginTop: scaleSize(10),
             backgroundColor: '#FFFFFF',
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
-          imageStyle={{ width: '100%', height: '100%' }}
-        />
+        >
+          <PhoneCaseDesignPreview
+            modelUrl={draft.product.caseModelGlbUri}
+            baseTextureUri={draft.product.caseBackImageUri ?? draft.product.caseBaseImageUri}
+            caseMaterialTextureUri={draft.product.caseMaterialImageUri}
+            backgroundTextureUri={draft.product.craftMode === 'dual' ? draft.summary.printImg1Uri : undefined}
+            backgroundLayerOpacity={draft.summary.backgroundLayerOpacity ?? 1}
+            foregroundTextureUri={draft.product.craftMode === 'dual' ? draft.summary.printImg2Uri : draft.summary.printImg1Uri}
+            fallbackImageUri={previewUri}
+            allowZRotation
+            autoRotateOnReady
+            style={{
+              width: '95%',
+              height: '95%',
+              backgroundColor: '#FFFFFF',
+            }}
+            imageStyle={{ width: '100%', height: '100%' }}
+          />
+        </View>
 
         <View
           style={{

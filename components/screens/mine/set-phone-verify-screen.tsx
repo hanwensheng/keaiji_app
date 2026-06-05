@@ -80,7 +80,7 @@ export function SetPhoneVerifyScreen() {
     }
 
     try {
-      await requestSmsCode(phone);
+      await requestSmsCode(phone, { requireAuth: true });
       setCountdown(56);
       showToast('验证码已发送');
     } catch (error) {

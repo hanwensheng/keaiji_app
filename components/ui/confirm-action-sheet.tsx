@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { createButtonLabelStyle } from '@/components/ui/button-text';
 
 import { StandardBottomSheet } from './standard-bottom-sheet';
 
@@ -44,7 +45,7 @@ export function ConfirmActionSheet({
   loading = false,
   loadingLabel,
   dismissible = true,
-  showCloseIcon = false,
+  showCloseIcon = true,
 }: ConfirmActionSheetProps) {
   const { scaleSize } = useDesignScale();
   const confirmText = loading ? loadingLabel ?? confirmLabel : confirmLabel;
@@ -86,12 +87,11 @@ export function ConfirmActionSheet({
               opacity: loading ? 0.7 : 1,
             }}>
             <Text
-              style={{
+              style={createButtonLabelStyle({
                 color: '#15171E',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(14),
                 fontWeight: '500',
-              }}>
+              })}>
               {cancelLabel}
             </Text>
           </Pressable>
@@ -109,12 +109,11 @@ export function ConfirmActionSheet({
               opacity: loading ? 0.7 : 1,
             }}>
             <Text
-              style={{
+              style={createButtonLabelStyle({
                 color: '#FFFFFF',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(14),
                 fontWeight: '500',
-              }}>
+              })}>
               {confirmText}
             </Text>
           </Pressable>

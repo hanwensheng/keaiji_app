@@ -1488,7 +1488,7 @@ export async function clearPendingCutoutAsset(draftId: string) {
 }
 
 /**
- * 将图库中的抠图结果插入到前景图场景。
+ * 将图库中的抠图结果插入到当前编辑场景。
  */
 export async function addCutoutAssetToDraft(params: {
   /** 草稿 ID。 */
@@ -1510,10 +1510,11 @@ export async function addCutoutAssetToDraft(params: {
     return null;
   }
 
-  const scene = draft.scenes.foreground;
+  const targetSceneKey = draft.activeScene;
+  const scene = draft.scenes[targetSceneKey];
   const nextElement = createImageLikeElement({
     type: 'cutout',
-    scene: 'foreground',
+    scene: targetSceneKey,
     name: params.name || targetAsset.fileName || '抠图',
     assetId: targetAsset.id,
     width: targetAsset.width,
@@ -1521,8 +1522,8 @@ export async function addCutoutAssetToDraft(params: {
     zIndex: getNextZIndex(scene),
   });
 
-  draft.scenes.foreground.elements.push(nextElement);
-  draft.activeScene = 'foreground';
+  draft.scenes[targetSceneKey].elements.push(nextElement);
+  draft.activeScene = targetSceneKey;
   draft.pendingCutoutAssetId = undefined;
   clearDraftRenderedImages(draft);
   draft.status = 'editing';

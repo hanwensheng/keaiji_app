@@ -1,9 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect } from 'react';
 import { Image, Text, View } from 'react-native';
-import { exitApp } from 'keaiji-exit-app';
-
-import { PrivacyConsentModal } from '@/components/onboarding/privacy-consent-modal';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useLaunchGates } from '@/hooks/use-launch-gates';
 
@@ -14,41 +11,19 @@ import { useLaunchGates } from '@/hooks/use-launch-gates';
 export function LaunchScreen() {
   const router = useRouter();
   const { height, scaleSize } = useDesignScale();
-  const { isReady, privacyAccepted, acceptPrivacy } = useLaunchGates();
-  const [isOpeningLegalPage, setIsOpeningLegalPage] = useState(false);
+  const { isReady } = useLaunchGates();
 
   useFocusEffect(
     useCallback(() => {
-      setIsOpeningLegalPage(false);
+      return undefined;
     }, [])
   );
 
   useEffect(() => {
-    if (isReady && privacyAccepted) {
+    if (isReady) {
       router.replace('/home');
     }
-  }, [isReady, privacyAccepted, router]);
-
-  const handleRejectPrivacy = async () => {
-    exitApp();
-  };
-
-  const handleAcceptPrivacy = async () => {
-    await acceptPrivacy();
-    router.replace('/home');
-  };
-
-  const handleOpenAgreement = () => {
-    setIsOpeningLegalPage(true);
-    router.push('/service-agreement');
-  };
-
-  const handleOpenPrivacy = () => {
-    setIsOpeningLegalPage(true);
-    router.push('/privacy-policy');
-  };
-
-  const showPrivacyConsent = isReady && !privacyAccepted && !isOpeningLegalPage;
+  }, [isReady, router]);
   const logoTopOffset = Math.max(scaleSize(276), height * 0.34);
 
   return (
@@ -59,13 +34,14 @@ export function LaunchScreen() {
         backgroundColor: '#FFFEF2',
       }}>
       <View
+        pointerEvents="none"
         style={{
           position: 'absolute',
           top: logoTopOffset,
           alignItems: 'center',
         }}>
         <Image
-          source={require('@/assets/images/splash-icon.png')}
+          source={require('@/assets/desktop-icons/keaiji-logo-256.png')}
           resizeMode="contain"
           style={{
             width: scaleSize(110),
@@ -84,13 +60,6 @@ export function LaunchScreen() {
         </Text>
       </View>
 
-      <PrivacyConsentModal
-        visible={showPrivacyConsent}
-        onReject={handleRejectPrivacy}
-        onAccept={handleAcceptPrivacy}
-        onOpenAgreement={handleOpenAgreement}
-        onOpenPrivacy={handleOpenPrivacy}
-      />
     </View>
   );
 }

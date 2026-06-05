@@ -65,7 +65,7 @@ export function SetPhoneScreen() {
     }
 
     try {
-      await requestSmsCode(normalizedPhone);
+      await requestSmsCode(normalizedPhone, { requireAuth: true });
       setCountdown(56);
       showToast('验证码已发送');
     } catch (error) {

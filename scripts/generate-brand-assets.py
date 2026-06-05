@@ -11,7 +11,7 @@ IMAGES_DIR = ROOT_DIR / "assets" / "images"
 DESKTOP_DIR = ROOT_DIR / "assets" / "desktop-icons"
 ANDROID_RES_DIR = ROOT_DIR / "android" / "app" / "src" / "main" / "res"
 
-SOURCE_PATH = IMAGES_DIR / "ios-icon.png"
+SOURCE_PATH = DESKTOP_DIR / "keaiji-logo-256.png"
 
 
 def load_master_icon() -> Image.Image:
