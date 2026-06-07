@@ -1,5 +1,6 @@
 import { Asset } from 'expo-asset';
-import { File } from 'expo-file-system';
+
+import { readFileText } from '@/utils/file-system';
 
 const legalDocumentCache = new Map<number, Promise<string>>();
 
@@ -13,8 +14,7 @@ export function loadLegalMarkdown(assetModule: number) {
   const promise = (async () => {
     const asset = Asset.fromModule(assetModule);
     await asset.downloadAsync();
-    const file = new File(asset.localUri ?? asset.uri);
-    return file.text();
+    return readFileText(asset.localUri ?? asset.uri);
   })();
 
   legalDocumentCache.set(assetModule, promise);

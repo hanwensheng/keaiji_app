@@ -43,8 +43,9 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
   return {
     draftId: draft.draftId,
     previewUri:
-      draft.summary.renderedPreviewRemoteUri ??
       draft.renderedPreviewRemoteUri ??
+      draft.renderedPreviewUri ??
+      draft.summary.renderedPreviewRemoteUri ??
       draft.summary.renderedPreviewUri ??
       draft.summary.coverPreviewUri,
     caseBackImageUri: draft.product.caseBackImageUri ?? draft.product.caseBaseImageUri,

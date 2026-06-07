@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { ImageSourcePropType } from 'react-native';
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -81,8 +81,6 @@ const MY_DESIGNS_TAB_ID = '__my_designs__';
 const HOME_TAB_BAR_FLOATING_HEIGHT = 60;
 const HOME_TAB_BAR_TOP_PADDING = 8;
 const CRAFT_ACTION_TAB_BAR_GAP = 10;
-const MATERIAL_MODEL_PREVIEW_ROUTE = '/material-model-preview' as Href;
-
 type CraftBottomActionsProps = {
   /** 是否展示底部操作区。 */
   visible: boolean;
@@ -173,7 +171,7 @@ function StepPreview({
         backgroundColor: '#F2F2F4',
       }}>
       {source ? (
-        <Image source={source} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
+        <Image source={source} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
       ) : null}
     </View>
   );
@@ -546,22 +544,26 @@ export function SelectCraftScreen() {
     [draftTabDetails, draftTabs]
   );
   const headerTabs = useMemo(
-    () => [
-      ...(myDesignItems.length > 0
-        ? [
-            {
-              draftId: MY_DESIGNS_TAB_ID,
-              label: '我的设计',
-              fullLabel: '我的设计',
-              type: 'my-designs' as const,
-            },
-          ]
-        : []),
-      ...draftHeaderTabs.map((item) => ({
+    () => {
+      const tabs = draftHeaderTabs.map((item) => ({
         ...item,
         type: 'draft' as const,
-      })),
-    ],
+      }));
+
+      if (myDesignItems.length === 0) {
+        return tabs;
+      }
+
+      return [
+        {
+          draftId: MY_DESIGNS_TAB_ID,
+          label: '我的设计',
+          fullLabel: '我的设计',
+          type: 'my-designs' as const,
+        },
+        ...tabs.filter((item) => item.draftId !== MY_DESIGNS_TAB_ID),
+      ];
+    },
     [draftHeaderTabs, myDesignItems.length]
   );
 
@@ -860,20 +862,14 @@ export function SelectCraftScreen() {
     }
   }, [showHomeOverlay]);
 
-  const handlePreviewMaterial = useCallback(() => {
-    if (!hasCompletedMaterialStep) {
-      showToast('请先选择手机壳材质');
+  const handleOpenMaterialSelection = useCallback(() => {
+    if (!hasCompletedEffectStep) {
+      showToast('请先选择呈现效果');
       return;
     }
 
-    router.push({
-      pathname: MATERIAL_MODEL_PREVIEW_ROUTE,
-      params: {
-        ...(currentDraftId ? { draftId: currentDraftId } : null),
-        ...(selectedMaterial?.key ? { selectedKey: selectedMaterial.key } : null),
-      },
-    } as Href);
-  }, [currentDraftId, hasCompletedMaterialStep, router, selectedMaterial?.key, showToast]);
+    router.push('/select-material');
+  }, [hasCompletedEffectStep, router, showToast]);
 
   /**
    * 点击顶部 tab 时切换当前激活草稿。
@@ -1271,15 +1267,8 @@ export function SelectCraftScreen() {
                   showPreview
                   previewSource={selectedMaterialPreviewSource}
                   selectedDescription="素肌壳质感高级/晶透壳简约"
-                  onPressPreview={handlePreviewMaterial}
-                  onPress={() => {
-                    if (!hasCompletedEffectStep) {
-                      showToast('请先选择呈现效果');
-                      return;
-                    }
-
-                    router.push('/select-material');
-                  }}
+                  onPressPreview={handleOpenMaterialSelection}
+                  onPress={handleOpenMaterialSelection}
                   scaleSize={scaleSize}
                 />
 

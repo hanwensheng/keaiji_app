@@ -896,6 +896,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     }
 
     try {
+      setSubmitConfirmVisible(false);
       closeAllEditorPopups();
       setSubmitting(true);
       const exportImages = await captureOrderPrintImages();
@@ -997,9 +998,21 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         return;
       }
 
+      if (tool === 'cutout') {
+        setCutoutPanelMode(cutoutLibraryAssets.length > 0 ? 'library' : 'guide');
+      }
+
       openTool(tool);
     },
-    [buildCutoutGuideReturnTo, closeAllEditorPopups, closeTool, openTool, requireLogin, uiState.activeTool]
+    [
+      buildCutoutGuideReturnTo,
+      closeAllEditorPopups,
+      closeTool,
+      cutoutLibraryAssets.length,
+      openTool,
+      requireLogin,
+      uiState.activeTool,
+    ]
   );
 
   /**
@@ -1237,7 +1250,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             }}>
             上传图片DIY
           </Text>
-          <Pressable
+          {/* <Pressable
             accessibilityRole="button"
             hitSlop={12}
             onPress={handleOpenHelp}
@@ -1251,7 +1264,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               justifyContent: 'center',
             }}>
             <DiyHelpCircleIcon size={scaleSize(18)} color="#666666" />
-          </Pressable>
+          </Pressable> */}
         </View>
       )}
 
@@ -1618,6 +1631,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         submitting={submitting}
         onCancel={() => setSubmitConfirmVisible(false)}
         onConfirm={() => {
+          setSubmitConfirmVisible(false);
           void handleSubmit();
         }}
       />

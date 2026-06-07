@@ -79,17 +79,7 @@ export function BrandSwitchTabs({
                 />
               ) : null}
 
-              {item.logoUri ? (
-                <Image
-                  source={{ uri: item.logoUri }}
-                  resizeMode="contain"
-                  style={{
-                    width: scaleSize(30),
-                    height: scaleSize(30),
-                    opacity: isSelected ? 1 : 0.46,
-                  }}
-                />
-              ) : (
+              (
                 <Text
                   style={{
                     color: isSelected ? '#222222' : '#999999',
@@ -101,7 +91,7 @@ export function BrandSwitchTabs({
                   }}>
                   {item.label}
                 </Text>
-              )}
+              )
             </Pressable>
           );
         })}

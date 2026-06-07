@@ -1,5 +1,6 @@
 import { http } from '@/api/client';
 import type { ApiRequestConfig } from '@/api/types';
+import { IS_WEB } from '@/utils/file-system';
 
 import type {
   ApiId,
@@ -91,7 +92,7 @@ export const userCutoutApi = {
     return http.post<ApiResult>('/v1/appUserCutoutImg/saveByFile', formData, {
       ...config,
       headers: {
-        'Content-Type': 'multipart/form-data',
+        ...(IS_WEB ? {} : { 'Content-Type': 'multipart/form-data' }),
         ...config?.headers,
       },
     });

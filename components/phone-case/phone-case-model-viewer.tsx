@@ -1,6 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Asset } from 'expo-asset';
-import { File } from 'expo-file-system';
 import type { ViewStyle } from 'react-native';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -8,6 +7,7 @@ import type { WebViewMessageEvent } from 'react-native-webview';
 
 import { debugLog } from '@/api';
 import { useDesignScale } from '@/hooks/use-design-scale';
+import { readFileBase64, readFileText } from '@/utils/file-system';
 
 type PhoneCaseModelViewerProps = {
   modelUrl: string;
@@ -33,8 +33,7 @@ async function loadViewerBundleSource() {
     viewerBundleSourcePromise = (async () => {
       const asset = Asset.fromModule(VIEWER_BUNDLE_ASSET);
       await asset.downloadAsync();
-      const file = new File(asset.localUri ?? asset.uri);
-      return file.text();
+      return readFileText(asset.localUri ?? asset.uri);
     })();
   }
 
@@ -902,8 +901,7 @@ function PhoneCaseModelViewerBase({
             return fetchTextureAsDataUri(uri);
           }
 
-          const file = new File(uri);
-          const base64 = await file.base64();
+          const base64 = await readFileBase64(uri);
 
           return `data:${resolveTextureMimeType(uri)};base64,${base64}`;
         })()

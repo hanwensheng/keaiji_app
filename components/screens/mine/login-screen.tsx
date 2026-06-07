@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
-import { BackHandler, Image, Pressable, Text, View } from 'react-native';
+import { BackHandler, Image, Platform, Pressable, Text, View } from 'react-native';
 
 import { MineCheckbox, MinePageShell, MINE_LOGO_SOURCE, MineWechatIcon } from '@/components/mine';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { returnAfterLogin } from '@/features/account/login-navigation';
+import { setLatestLoginReturnTo } from '@/features/account/login-return-to';
 import { OneTapLoginError, warmUpOneTapLoginPage } from '@/features/account/one-tap-client';
 import { maskPhoneNumber, useAccountProfile, WechatPhoneUnboundError } from '@/features/account';
 import { requestWechatLoginCode } from '@/features/wechat';
@@ -13,6 +14,8 @@ import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
 type LoginAction = 'one-tap' | 'phone-login' | 'wechat-login';
+const WEB_DEBUG_LOGIN_PHONE = '13100000001';
+const WEB_DEBUG_LOGIN_CODE = '111111';
 
 function LoginAgreementSheet({
   visible,
@@ -164,12 +167,13 @@ export function LoginScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ returnTo?: string | string[] }>();
   const { scaleSize } = useDesignScale();
-  const { profile, loginByWechat, loginByOneTap } = useAccountProfile();
+  const { profile, loginByWechat, loginByOneTap, loginBySmsCode, requestSmsCode } = useAccountProfile();
   const { showToast } = useTransientToast();
   const [agreed, setAgreed] = useState(false);
   const [agreementSheetVisible, setAgreementSheetVisible] = useState(false);
   const [wechatSubmitting, setWechatSubmitting] = useState(false);
   const [oneTapSubmitting, setOneTapSubmitting] = useState(false);
+  const [webDebugSubmitting, setWebDebugSubmitting] = useState(false);
   const pendingActionRef = useRef<LoginAction | null>(null);
   const shouldContinueAfterCloseRef = useRef(false);
   const pendingLegalRouteRef = useRef<Href | null>(null);
@@ -181,8 +185,10 @@ export function LoginScreen() {
   const rawReturnTo = Array.isArray(params.returnTo) ? params.returnTo[0] : params.returnTo;
   const returnTo = rawReturnTo?.trim();
   const phoneLoginParams = useMemo(() => (returnTo ? { returnTo } : {}), [returnTo]);
+  const showWebDebugQuickLogin = Platform.OS === 'web' && __DEV__;
 
   const replaceAfterLogin = useCallback(() => {
+    setLatestLoginReturnTo(returnTo);
     returnAfterLogin(router, returnTo);
   }, [returnTo, router]);
 
@@ -357,6 +363,32 @@ export function LoginScreen() {
     []
   );
 
+  const handleWebDebugQuickLogin = useCallback(async () => {
+    if (!showWebDebugQuickLogin || oneTapSubmitting || wechatSubmitting || webDebugSubmitting) {
+      return;
+    }
+
+    try {
+      setWebDebugSubmitting(true);
+      await requestSmsCode(WEB_DEBUG_LOGIN_PHONE);
+      await loginBySmsCode(WEB_DEBUG_LOGIN_PHONE, WEB_DEBUG_LOGIN_CODE);
+      replaceAfterLogin();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Web 调试快捷登录失败，请稍后重试');
+    } finally {
+      setWebDebugSubmitting(false);
+    }
+  }, [
+    loginBySmsCode,
+    oneTapSubmitting,
+    replaceAfterLogin,
+    requestSmsCode,
+    showToast,
+    showWebDebugQuickLogin,
+    webDebugSubmitting,
+    wechatSubmitting,
+  ]);
+
   return (
     <>
       <MinePageShell
@@ -433,11 +465,11 @@ export function LoginScreen() {
 
           <Pressable
             accessibilityRole="button"
-            disabled={oneTapSubmitting || wechatSubmitting}
+            disabled={oneTapSubmitting || wechatSubmitting || webDebugSubmitting}
             onPress={() => requestLoginAction('phone-login')}
             style={{
               marginTop: scaleSize(20),
-              opacity: oneTapSubmitting || wechatSubmitting ? 0.6 : 1,
+              opacity: oneTapSubmitting || wechatSubmitting || webDebugSubmitting ? 0.6 : 1,
             }}>
             <Text
               style={{
@@ -448,6 +480,61 @@ export function LoginScreen() {
               其他手机号登录
             </Text>
           </Pressable>
+
+          {showWebDebugQuickLogin ? (
+            <View
+              style={{
+                width: '100%',
+                marginTop: scaleSize(18),
+                paddingHorizontal: scaleSize(16),
+                paddingVertical: scaleSize(14),
+                borderRadius: scaleSize(16),
+                backgroundColor: '#F6F6F6',
+              }}>
+              <Text
+                style={{
+                  color: '#222222',
+                  fontSize: scaleSize(13),
+                  lineHeight: scaleSize(18),
+                  fontWeight: '600',
+                }}>
+                Web 调试快捷登录
+              </Text>
+              <Text
+                style={{
+                  marginTop: scaleSize(6),
+                  color: '#7A7A7A',
+                  fontSize: scaleSize(12),
+                  lineHeight: scaleSize(18),
+                }}>
+                手机号 {WEB_DEBUG_LOGIN_PHONE}，验证码 {WEB_DEBUG_LOGIN_CODE}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  void handleWebDebugQuickLogin();
+                }}
+                disabled={oneTapSubmitting || wechatSubmitting || webDebugSubmitting}
+                style={{
+                  marginTop: scaleSize(12),
+                  height: scaleSize(42),
+                  borderRadius: scaleSize(999),
+                  backgroundColor: oneTapSubmitting || wechatSubmitting || webDebugSubmitting ? '#B9B9B9' : '#222222',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Text
+                  style={{
+                    color: '#FFFFFF',
+                    fontSize: scaleSize(14),
+                    lineHeight: scaleSize(20),
+                    fontWeight: '600',
+                  }}>
+                  {webDebugSubmitting ? '快捷登录中...' : '使用测试账号快捷登录'}
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
 
           <View
             style={{

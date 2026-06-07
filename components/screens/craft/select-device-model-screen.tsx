@@ -96,9 +96,13 @@ export function SelectDeviceModelScreen() {
     const loadModels = async () => {
       if (!currentBrand) {
         setModels([]);
+        setSelectedModel(null);
+        setLoadingModels(false);
         return;
       }
 
+      setModels([]);
+      setSelectedModel(null);
       setLoadingModels(true);
 
       try {

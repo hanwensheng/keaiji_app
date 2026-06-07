@@ -46,6 +46,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   const startPanelOpacity = useRef(new Animated.Value(showStartPanel ? 1 : 0)).current;
   const startPanelTranslateY = useRef(new Animated.Value(showStartPanel ? 0 : 10)).current;
   const lastAutoResolvedModelRef = useRef<string | null>(null);
+  const startPressLockedRef = useRef(false);
 
   /**
    * 首页空态层显隐过渡。
@@ -187,21 +188,29 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   }, [currentDeviceModel, handleResolveEntryState, launchGatesReady, privacyAccepted, showStartPanel]);
 
   const handleStartCreate = async (deviceModel: string | null) => {
-    if (!launchGatesReady || !privacyAccepted) {
+    if (!launchGatesReady || !privacyAccepted || startPressLockedRef.current) {
       return;
     }
 
-    if (deviceSupportStatus === 'unsupported' || deviceSupportStatus === 'not-detected') {
-      setActiveDeviceSheet(deviceSupportStatus === 'unsupported' ? 'unsupported' : 'not-detected');
-      return;
-    }
+    startPressLockedRef.current = true;
 
-    if (resolvedSupportedDevice) {
-      await createDraftFromMatchedModel(resolvedSupportedDevice.brand, resolvedSupportedDevice.model);
-      return;
-    }
+    try {
+      if (deviceSupportStatus === 'unsupported' || deviceSupportStatus === 'not-detected') {
+        setActiveDeviceSheet(deviceSupportStatus === 'unsupported' ? 'unsupported' : 'not-detected');
+        return;
+      }
 
-    await handleResolveEntryState(deviceModel, { openSheet: true });
+      if (resolvedSupportedDevice) {
+        await createDraftFromMatchedModel(resolvedSupportedDevice.brand, resolvedSupportedDevice.model);
+        return;
+      }
+
+      await handleResolveEntryState(deviceModel, { openSheet: true });
+    } finally {
+      requestAnimationFrame(() => {
+        startPressLockedRef.current = false;
+      });
+    }
   };
 
   /**

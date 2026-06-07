@@ -202,7 +202,7 @@ function MyDesignCard({
               lineHeight: scaleSize(14),
               fontWeight: '400',
             }}>
-            {item.compactLabel}
+            {item.modelName}
           </Text>
         </View>
 

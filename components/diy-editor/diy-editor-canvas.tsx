@@ -104,11 +104,6 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const scaleCanvasValue = (value: number) => scaleSize(value) * displayScale;
   const outerRadius = scaleCanvasValue(40);
   const innerRadius = scaleCanvasValue(38);
-  const cameraBlockWidth = scaleCanvasValue(198);
-  const cameraBlockHeight = scaleCanvasValue(112);
-  const hasCaseArtwork = Boolean(
-    caseBackImageUri || caseBaseImageUri || caseMaterialImageUri || caseMaskImageUri
-  );
   const caseBackSource = caseBackImageUri || caseBaseImageUri
     ? { uri: caseBackImageUri ?? caseBaseImageUri ?? '' }
     : PHONE_CASE_IMAGE;
@@ -187,11 +182,11 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       style={{
         width: canvasWidth,
         height: canvasHeight,
-        borderRadius: outerRadius,
-        backgroundColor: transparentBackground ? 'rgba(0,0,0,0)' : '#DDDDDD',
-        borderWidth: transparentBackground ? 0 : 1,
-        borderColor: '#CCCCCC',
-        overflow: 'hidden',
+        // borderRadius: outerRadius,
+        // backgroundColor: transparentBackground ? 'rgba(0,0,0,0)' : '#DDDDDD',
+        // borderWidth: transparentBackground ? 0 : 1,
+        // borderColor: '#CCCCCC',
+        // overflow: 'hidden',
       }}>
       {!transparentBackground ? (
         <View
@@ -251,90 +246,6 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           }}
         />
       </GestureDetector>
-
-      {!hasCaseArtwork ? (
-        <>
-          <View
-            style={{
-              position: 'absolute',
-              left: scaleCanvasValue(10),
-              top: scaleCanvasValue(10),
-              width: cameraBlockWidth,
-              height: cameraBlockHeight,
-              borderRadius: scaleCanvasValue(28),
-              backgroundColor: '#DDDDDD',
-              borderWidth: 1,
-              borderColor: '#CCCCCC',
-            }}
-          />
-
-          <View
-            style={{
-              position: 'absolute',
-              left: scaleCanvasValue(18),
-              top: scaleCanvasValue(18),
-              width: scaleCanvasValue(44),
-              height: scaleCanvasValue(44),
-              borderRadius: scaleCanvasValue(22),
-              backgroundColor: '#FFFFFF',
-              borderWidth: 1,
-              borderColor: '#D0D0D0',
-            }}
-          />
-          <View
-            style={{
-              position: 'absolute',
-              left: scaleCanvasValue(18),
-              top: scaleCanvasValue(66),
-              width: scaleCanvasValue(44),
-              height: scaleCanvasValue(44),
-              borderRadius: scaleCanvasValue(22),
-              backgroundColor: '#FFFFFF',
-              borderWidth: 1,
-              borderColor: '#D0D0D0',
-            }}
-          />
-          <View
-            style={{
-              position: 'absolute',
-              left: scaleCanvasValue(74),
-              top: scaleCanvasValue(38),
-              width: scaleCanvasValue(44),
-              height: scaleCanvasValue(44),
-              borderRadius: scaleCanvasValue(22),
-              backgroundColor: '#FFFFFF',
-              borderWidth: 1,
-              borderColor: '#D0D0D0',
-            }}
-          />
-          <View
-            style={{
-              position: 'absolute',
-              right: scaleCanvasValue(20),
-              top: scaleCanvasValue(20),
-              width: scaleCanvasValue(18),
-              height: scaleCanvasValue(18),
-              borderRadius: scaleCanvasValue(9),
-              backgroundColor: '#FFFFFF',
-              borderWidth: 1,
-              borderColor: '#D0D0D0',
-            }}
-          />
-          <View
-            style={{
-              position: 'absolute',
-              right: scaleCanvasValue(20),
-              top: scaleCanvasValue(80),
-              width: scaleCanvasValue(18),
-              height: scaleCanvasValue(18),
-              borderRadius: scaleCanvasValue(9),
-              backgroundColor: '#FFFFFF',
-              borderWidth: 1,
-              borderColor: '#D0D0D0',
-            }}
-          />
-        </>
-      ) : null}
 
       <View
         pointerEvents="box-none"

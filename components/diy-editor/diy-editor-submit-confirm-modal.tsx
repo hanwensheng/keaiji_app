@@ -1,4 +1,4 @@
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
@@ -35,6 +35,145 @@ export function DiyEditorSubmitConfirmModal({
     minimum: scaleSize(20),
     iosExtra: scaleSize(20),
   });
+
+  if (Platform.OS === 'web') {
+    if (!visible) {
+      return null;
+    }
+
+    return (
+      <div
+        onClick={submitting ? undefined : onCancel}
+        style={{
+          position: 'fixed',
+          inset: 0,
+          display: 'flex',
+          alignItems: 'flex-end',
+          justifyContent: 'center',
+          background: 'rgba(0, 0, 0, 0.35)',
+          zIndex: 10000,
+        }}>
+        <div
+          onClick={(event) => {
+            event.stopPropagation();
+          }}
+          style={{
+            width: '100%',
+            maxWidth: '480px',
+            minHeight: `${sheetHeight}px`,
+            paddingTop: `${scaleSize(40)}px`,
+            paddingRight: `${scaleSize(20)}px`,
+            paddingBottom: `${bottomPadding}px`,
+            paddingLeft: `${scaleSize(20)}px`,
+            boxSizing: 'border-box',
+            position: 'relative',
+            background: '#FFFFFF',
+            borderTopLeftRadius: `${scaleSize(24)}px`,
+            borderTopRightRadius: `${scaleSize(24)}px`,
+          }}>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={onCancel}
+            style={{
+              position: 'absolute',
+              top: `${scaleSize(24)}px`,
+              right: `${scaleSize(20)}px`,
+              width: `${scaleSize(16)}px`,
+              height: `${scaleSize(16)}px`,
+              border: 'none',
+              background: 'transparent',
+              color: '#999999',
+              fontSize: `${scaleSize(16)}px`,
+              lineHeight: `${scaleSize(16)}px`,
+              cursor: submitting ? 'default' : 'pointer',
+              opacity: submitting ? 0.45 : 1,
+              padding: 0,
+            }}>
+            ×
+          </button>
+
+          <div
+            style={{
+              margin: `0 ${scaleSize(20)}px`,
+              color: '#222222',
+              fontSize: `${scaleSize(20)}px`,
+              lineHeight: `${scaleSize(20)}px`,
+              fontWeight: 500,
+              textAlign: 'center',
+            }}>
+            提交确认
+          </div>
+
+          <div
+            style={{
+              marginTop: `${scaleSize(28)}px`,
+              marginRight: `${scaleSize(20)}px`,
+              marginLeft: `${scaleSize(20)}px`,
+              color: '#222222',
+              fontSize: `${scaleSize(16)}px`,
+              lineHeight: `${scaleSize(24)}px`,
+              fontWeight: 400,
+              textAlign: 'center',
+            }}>
+            您确定完成了手机壳设计吗？
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              gap: `${scaleSize(15)}px`,
+              marginTop: `${scaleSize(62)}px`,
+            }}>
+            <div
+              style={{
+                display: 'flex',
+                gap: `${scaleSize(15)}px`,
+              }}>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={onCancel}
+                style={{
+                  width: `${scaleSize(160)}px`,
+                  height: `${scaleSize(50)}px`,
+                  borderRadius: `${scaleSize(25)}px`,
+                  border: '1px solid #222222',
+                  background: '#FFFFFF',
+                  color: '#222222',
+                  fontSize: `${scaleSize(14)}px`,
+                  fontWeight: 500,
+                  cursor: submitting ? 'default' : 'pointer',
+                  opacity: submitting ? 0.7 : 1,
+                }}>
+                继续编辑
+              </button>
+
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={onConfirm}
+                style={{
+                  width: `${scaleSize(160)}px`,
+                  height: `${scaleSize(50)}px`,
+                  borderRadius: `${scaleSize(25)}px`,
+                  border: 'none',
+                  background: '#222222',
+                  color: '#FFFFFF',
+                  fontSize: `${scaleSize(14)}px`,
+                  fontWeight: 500,
+                  cursor: submitting ? 'default' : 'pointer',
+                  opacity: submitting ? 0.7 : 1,
+                }}>
+                {submitting ? '完成中...' : '完成'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <BottomSheetModal

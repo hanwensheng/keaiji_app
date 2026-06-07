@@ -356,6 +356,8 @@ export type DiyStickerPreset = {
   styleKey?: string;
   /** 风格分组文案。 */
   styleLabel?: string;
+  /** 风格分组图片。 */
+  styleImageUri?: string;
   /** 展示名称。 */
   label: string;
   /** 贴纸远端图片地址。 */

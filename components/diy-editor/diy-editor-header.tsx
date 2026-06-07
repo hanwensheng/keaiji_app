@@ -140,21 +140,18 @@ export const DiyEditorHeader = memo(function DiyEditorHeader({
           </Pressable>
         </View>
 
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={12}
-          onPress={onHelp}
+        <View
+          pointerEvents="none"
           style={{
             position: 'absolute',
             right: scaleSize(14),
             top: scaleSize(17),
             width: scaleSize(18),
             height: scaleSize(18),
-            alignItems: 'center',
-            justifyContent: 'center',
+            opacity: 0,
           }}>
           <DiyHelpCircleIcon size={scaleSize(18)} color="#666666" />
-        </Pressable>
+        </View>
       </View>
     </View>
   );

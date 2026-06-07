@@ -155,7 +155,7 @@ function BrandTabIcon({
   scaleSize: (value: number) => number;
 }) {
   const normalizedBrand = brandName?.trim().toLowerCase();
-  const iconColor = active ? '#222222' : '#A8A8A8';
+  const iconColor = type === 'my-designs' ? '#222222' : active ? '#222222' : '#A8A8A8';
 
   if (type === 'my-designs') {
     return <FavoriteStarIcon size={scaleSize(14)} color={iconColor} />;

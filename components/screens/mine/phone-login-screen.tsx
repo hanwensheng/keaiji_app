@@ -5,6 +5,7 @@ import { BackHandler, Pressable, Text, View } from 'react-native';
 import { MinePageShell, MinePrimaryButton } from '@/components/mine';
 import { AlignedTextInput } from '@/components/ui/aligned-text-input';
 import { normalizePhoneNumber, useAccountProfile } from '@/features/account';
+import { setLatestLoginReturnTo } from '@/features/account/login-return-to';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -39,6 +40,7 @@ export function PhoneLoginScreen() {
   }, []);
 
   const handleBackToLogin = useCallback(() => {
+    setLatestLoginReturnTo(returnTo);
     router.replace({
       pathname: '/mine-login',
       params: returnTo ? { returnTo } : {},
@@ -57,6 +59,7 @@ export function PhoneLoginScreen() {
 
     try {
       setSubmitting(true);
+      setLatestLoginReturnTo(returnTo);
       await requestSmsCode(normalizedPhone);
       router.push({
         pathname: '/mine-login-code',

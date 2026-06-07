@@ -121,7 +121,7 @@ export function HomeStartPanel({
 
           <Text
             style={{
-              marginTop: labelMarginTop,
+              marginTop: scaleSize(16),
               color: '#222222',
               fontSize: scaleSize(16),
               lineHeight: scaleSize(16),

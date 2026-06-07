@@ -520,7 +520,7 @@ export function SelectionOptionPage({
             ) : null}
             <Image
               source={currentPreviewImage}
-              resizeMode="contain"
+              resizeMode="cover"
               fadeDuration={120}
               onLoad={handlePreviewImageLoad}
               onLoadEnd={() => setPreviewImageLoading(false)}

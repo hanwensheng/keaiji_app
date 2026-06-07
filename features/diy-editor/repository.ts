@@ -1,10 +1,20 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File } from 'expo-file-system';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { SaveFormat, manipulateAsync } from 'expo-image-manipulator';
 
 import { getAccessToken, unwrapApiResult } from '@/api';
 import { userCutoutApi } from '@/api/modules';
+import {
+  createMultipartFilePart,
+  deleteDirectoryIfExists,
+  deleteFileIfExists,
+  ensureDirectory,
+  getDocumentDirectory,
+  IS_WEB,
+  readFileBytes,
+  recreateDirectory,
+} from '@/utils/file-system';
 import { normalizeDeviceModelForMatch } from '@/utils/normalize-device-model';
 import { extractRemoteArray, readRemoteNumber, readRemoteString } from '@/utils/remote-data';
 
@@ -37,7 +47,7 @@ import {
  * 获取 DIY 草稿根目录。
  */
 function getDraftRootDirectory() {
-  return new Directory(Paths.document, DIY_DRAFT_ROOT_DIR);
+  return getDocumentDirectory(DIY_DRAFT_ROOT_DIR);
 }
 
 /**
@@ -97,12 +107,20 @@ const CUTOUT_UPLOAD_COMPRESS_STEPS = [0.86, 0.74, 0.62, 0.5, 0.38, 0.28];
 const CUTOUT_UPLOAD_RESIZE_RATIO = 0.85;
 const CUTOUT_UPLOAD_MIN_DIMENSION = 200;
 
+function getDraftStorageKey(draftId: string) {
+  return `${DIY_DRAFT_ROOT_DIR}:${draftId}`;
+}
+
 /**
  * 确保 DIY 草稿根目录存在。
  */
 function ensureDraftRootDirectory() {
+  if (IS_WEB) {
+    return null;
+  }
+
   const directory = getDraftRootDirectory();
-  directory.create({ intermediates: true, idempotent: true });
+  ensureDirectory(directory);
   return directory;
 }
 
@@ -110,11 +128,18 @@ function ensureDraftRootDirectory() {
  * 确保指定草稿目录与素材目录存在。
  */
 function ensureDraftDirectories(draftId: string) {
+  if (IS_WEB) {
+    return {
+      draftDirectory: null,
+      assetsDirectory: null,
+    };
+  }
+
   ensureDraftRootDirectory();
   const draftDirectory = getDraftDirectory(draftId);
-  draftDirectory.create({ intermediates: true, idempotent: true });
+  ensureDirectory(draftDirectory);
   const assetsDirectory = getDraftAssetsDirectory(draftId);
-  assetsDirectory.create({ intermediates: true, idempotent: true });
+  ensureDirectory(assetsDirectory);
 
   return {
     draftDirectory,
@@ -249,11 +274,21 @@ async function readStoredDiyDraftIndex() {
  * 仅负责文件层面的清理，不处理索引和激活态。
  */
 function deleteDraftDirectory(draftId: string) {
-  const draftDirectory = getDraftDirectory(draftId);
-
-  if (draftDirectory.exists) {
-    draftDirectory.delete();
+  if (IS_WEB) {
+    void AsyncStorage.removeItem(getDraftStorageKey(draftId));
+    return;
   }
+
+  deleteDirectoryIfExists(getDraftDirectory(draftId));
+}
+
+function resetDraftAssetsDirectory(draftId: string) {
+  if (IS_WEB) {
+    return;
+  }
+
+  const assetsDirectory = getDraftAssetsDirectory(draftId);
+  recreateDirectory(assetsDirectory);
 }
 
 /**
@@ -638,14 +673,19 @@ export async function saveDiyDraft(draft: DiyDraft) {
   nextDraft.updatedAt = nextDraft.updatedAt || createNowIsoString();
   nextDraft.summary = buildDraftSummary(nextDraft);
 
-  ensureDraftDirectories(nextDraft.draftId);
-  const file = getDraftFile(nextDraft.draftId);
+  if (IS_WEB) {
+    await AsyncStorage.setItem(getDraftStorageKey(nextDraft.draftId), JSON.stringify(nextDraft));
+  } else {
+    ensureDraftDirectories(nextDraft.draftId);
+    const file = getDraftFile(nextDraft.draftId);
 
-  if (!file.exists) {
-    file.create({ intermediates: true, overwrite: true });
+    if (!file.exists) {
+      file.create({ intermediates: true, overwrite: true });
+    }
+
+    file.write(JSON.stringify(nextDraft, null, 2));
   }
 
-  file.write(JSON.stringify(nextDraft, null, 2));
   await upsertDraftIndex(nextDraft);
 
   return nextDraft;
@@ -655,14 +695,23 @@ export async function saveDiyDraft(draft: DiyDraft) {
  * 读取本地草稿。
  */
 async function loadDiyDraftFile(draftId: string) {
-  const file = getDraftFile(draftId);
-
-  if (!file.exists) {
-    return null;
-  }
-
   try {
-    const raw = await file.text();
+    const raw = IS_WEB
+      ? await AsyncStorage.getItem(getDraftStorageKey(draftId))
+      : await (async () => {
+          const file = getDraftFile(draftId);
+
+          if (!file.exists) {
+            return null;
+          }
+
+          return file.text();
+        })();
+
+    if (!raw) {
+      return null;
+    }
+
     const parsed = JSON.parse(raw) as DiyDraft;
 
     if (!isValidDiyDraftShape(parsed)) {
@@ -942,12 +991,7 @@ export async function clearDraftDesign(draftId: string) {
   draft.product.caseMaterialImageUri = undefined;
   draft.activeScene = draft.product.craftMode === 'dual' ? 'background' : 'foreground';
   draft.status = 'editing';
-  const assetsDirectory = getDraftAssetsDirectory(draftId);
-
-  if (assetsDirectory.exists) {
-    assetsDirectory.delete();
-    assetsDirectory.create({ intermediates: true, idempotent: true });
-  }
+  resetDraftAssetsDirectory(draftId);
 
   return saveDiyDraft(draft);
 }
@@ -976,12 +1020,7 @@ export async function updateDraftCraftMode(draftId: string, craftMode: DiyCraftM
   draft.pendingCutoutAssetId = undefined;
   draft.activeScene = craftMode === 'dual' ? 'background' : 'foreground';
   draft.status = 'editing';
-  const assetsDirectory = getDraftAssetsDirectory(draftId);
-
-  if (assetsDirectory.exists) {
-    assetsDirectory.delete();
-    assetsDirectory.create({ intermediates: true, idempotent: true });
-  }
+  resetDraftAssetsDirectory(draftId);
 
   return saveDiyDraft(draft);
 }
@@ -1045,12 +1084,7 @@ export async function replaceDraftDevice(
   draft.pendingCutoutAssetId = undefined;
   draft.activeScene = draft.product.craftMode === 'dual' ? 'background' : 'foreground';
   draft.status = 'editing';
-  const assetsDirectory = getDraftAssetsDirectory(draftId);
-
-  if (assetsDirectory.exists) {
-    assetsDirectory.delete();
-    assetsDirectory.create({ intermediates: true, idempotent: true });
-  }
+  resetDraftAssetsDirectory(draftId);
 
   return saveDiyDraft(draft);
 }
@@ -1109,20 +1143,31 @@ export async function copyPickerAssetToDraft(draftId: string, asset: ImagePicker
  * 该方法用于承接系统相册原图和裁剪后的新图片。
  */
 export async function copyLocalImageToDraft(draftId: string, asset: LocalDraftAssetInput) {
-  const { assetsDirectory } = ensureDraftDirectories(draftId);
   const extension = resolveAssetExtension(asset);
   const fileName = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}${extension}`;
-  const targetFile = new File(assetsDirectory, fileName);
+  let targetUri = asset.uri;
 
-  if (targetFile.exists) {
-    targetFile.delete();
+  if (!IS_WEB) {
+    const { assetsDirectory } = ensureDraftDirectories(draftId);
+
+    if (!assetsDirectory) {
+      throw new Error('Draft assets directory is unavailable');
+    }
+
+    const targetFile = new File(assetsDirectory, fileName);
+
+    if (targetFile.exists) {
+      targetFile.delete();
+    }
+
+    new File(asset.uri).copy(targetFile);
+    targetUri = targetFile.uri;
   }
 
-  new File(asset.uri).copy(targetFile);
   const savedAsset: DiyDraftAsset = {
     id: createDiyId('asset'),
     fileName,
-    uri: targetFile.uri,
+    uri: targetUri,
     mimeType: asset.mimeType,
     width: asset.width,
     height: asset.height,
@@ -1277,7 +1322,7 @@ function buildCutoutUploadFileName(fileName?: string) {
 }
 
 async function getLocalFileSize(uri: string) {
-  return (await new File(uri).bytes()).length;
+  return (await readFileBytes(uri)).length;
 }
 
 function isCutoutAssetWithinUploadLimit(params: {
@@ -1378,11 +1423,11 @@ async function uploadCutoutAssetToRemote(asset: DiyDraftAsset) {
     const formData = new FormData();
     formData.append(
       'file',
-      {
+      await createMultipartFilePart({
         uri: uploadAsset.uri,
-        name: uploadAsset.fileName,
-        type: uploadAsset.mimeType,
-      } as any
+        fileName: uploadAsset.fileName,
+        mimeType: uploadAsset.mimeType,
+      })
     );
 
     const result = await userCutoutApi.saveByFile(formData, {
@@ -1468,7 +1513,7 @@ export async function storePendingCutoutAsset(params: {
 }
 
 /**
- * 清除待确认的抠图结果挂起状态，但保留资产在图库中，方便再次使用。
+ * 清除待确认的抠图结果挂起状态，并删除这次未确认的抠图资产。
  */
 export async function clearPendingCutoutAsset(draftId: string) {
   const draft = await loadDiyDraft(draftId);
@@ -1481,10 +1526,10 @@ export async function clearPendingCutoutAsset(draftId: string) {
     return draft;
   }
 
-  draft.pendingCutoutAssetId = undefined;
-  draft.updatedAt = createNowIsoString();
-
-  return saveDiyDraft(draft);
+  return removeDraftAsset({
+    draftId,
+    assetId: draft.pendingCutoutAssetId,
+  });
 }
 
 /**
@@ -1576,9 +1621,12 @@ export async function removeDraftAsset(params: {
   draft.status = 'editing';
   draft.updatedAt = createNowIsoString();
 
-  const targetFile = new File(targetAsset.uri);
-  if (targetFile.exists) {
-    targetFile.delete();
+  if (!IS_WEB && targetAsset.uri) {
+    try {
+      deleteFileIfExists(targetAsset.uri);
+    } catch (error) {
+      console.warn('[diy-editor] failed to delete local draft asset file', error);
+    }
   }
 
   if (targetAsset.kind === 'cutout-result') {

@@ -9,11 +9,11 @@ import type { DiyElement, DiyTextFontPresetKey } from '@/features/diy-editor/typ
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import {
-  DiyBackIcon,
   DiyBringToFrontIcon,
   DiyDuplicateIcon,
   DiyFlipHorizontalIcon,
   DiyFlipVerticalIcon,
+  DiySelectionBackIcon,
   DiySendToBackIcon,
   DiyTextColorIcon,
   DiyTextIcon,
@@ -53,11 +53,11 @@ function ActionItem({ label, active = false, onPress, children }: ActionItemProp
     <Pressable
       onPress={onPress}
       style={{
-        width: scaleSize(74),
+        width: scaleSize(48),
         height: '100%',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: active ? '#EEF6FF' : 'transparent',
+        backgroundColor: 'transparent',
         borderRadius: scaleSize(16),
       }}>
       <View
@@ -72,10 +72,10 @@ function ActionItem({ label, active = false, onPress, children }: ActionItemProp
       <Text
         numberOfLines={1}
         style={{
-          marginTop: scaleSize(5),
+          marginTop: scaleSize(2),
           color,
           fontSize: scaleSize(12),
-          lineHeight: scaleSize(16),
+          // lineHeight: scaleSize(16),
           fontWeight: active ? '500' : '400',
           textAlign: 'center',
           width: '100%',
@@ -121,40 +121,40 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
           key: 'font',
           label: '字体',
           active: secondaryPanel === 'font',
-          icon: <DiyTextIcon size={scaleSize(22)} color={secondaryPanel === 'font' ? '#017BF9' : '#222222'} />,
+          icon: <DiyTextIcon size={scaleSize(20)} color={secondaryPanel === 'font' ? '#017BF9' : '#222222'} />,
           onPress: () => setSecondaryPanel((current) => (current === 'font' ? null : 'font')),
         },
         {
           key: 'color',
           label: '颜色',
           active: secondaryPanel === 'color',
-          icon: <DiyTextColorIcon size={scaleSize(22)} color={secondaryPanel === 'color' ? '#017BF9' : '#222222'} />,
+          icon: <DiyTextColorIcon size={scaleSize(20)} color={secondaryPanel === 'color' ? '#017BF9' : '#222222'} />,
           onPress: () => setSecondaryPanel((current) => (current === 'color' ? null : 'color')),
         },
         {
           key: 'flip-x',
           label: '水平翻转',
           active: Boolean(selectedElement.transform.flipX),
-          icon: <DiyFlipHorizontalIcon size={scaleSize(22)} color="#222222" />,
+          icon: <DiyFlipHorizontalIcon size={scaleSize(20)} color="#222222" />,
           onPress: onFlipHorizontal,
         },
         {
           key: 'flip-y',
           label: '垂直翻转',
           active: Boolean(selectedElement.transform.flipY),
-          icon: <DiyFlipVerticalIcon size={scaleSize(22)} color="#222222" />,
+          icon: <DiyFlipVerticalIcon size={scaleSize(20)} color="#222222" />,
           onPress: onFlipVertical,
         },
         {
           key: 'front',
           label: '置顶',
-          icon: <DiyBringToFrontIcon size={scaleSize(22)} color="#222222" />,
+          icon: <DiyBringToFrontIcon size={scaleSize(20)} color="#222222" />,
           onPress: onBringToFront,
         },
         {
           key: 'back',
           label: '置底',
-          icon: <DiySendToBackIcon size={scaleSize(22)} color="#222222" />,
+          icon: <DiySendToBackIcon size={scaleSize(20)} color="#222222" />,
           onPress: onSendToBack,
         },
       ];
@@ -164,33 +164,33 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
       {
         key: 'duplicate',
         label: '复制',
-        icon: <DiyDuplicateIcon size={scaleSize(22)} color="#222222" />,
+        icon: <DiyDuplicateIcon size={scaleSize(20)} color="#222222" />,
         onPress: onDuplicate,
       },
       {
         key: 'flip-x',
         label: '水平翻转',
         active: Boolean(selectedElement.transform.flipX),
-        icon: <DiyFlipHorizontalIcon size={scaleSize(22)} color="#222222" />,
+        icon: <DiyFlipHorizontalIcon size={scaleSize(20)} color="#222222" />,
         onPress: onFlipHorizontal,
       },
       {
         key: 'flip-y',
         label: '垂直翻转',
         active: Boolean(selectedElement.transform.flipY),
-        icon: <DiyFlipVerticalIcon size={scaleSize(22)} color="#222222" />,
+        icon: <DiyFlipVerticalIcon size={scaleSize(20)} color="#222222" />,
         onPress: onFlipVertical,
       },
       {
         key: 'front',
         label: '置顶',
-        icon: <DiyBringToFrontIcon size={scaleSize(22)} color="#222222" />,
+        icon: <DiyBringToFrontIcon size={scaleSize(20)} color="#222222" />,
         onPress: onBringToFront,
       },
       {
         key: 'back',
         label: '置底',
-        icon: <DiySendToBackIcon size={scaleSize(22)} color="#222222" />,
+        icon: <DiySendToBackIcon size={scaleSize(20)} color="#222222" />,
         onPress: onSendToBack,
       },
     ];
@@ -211,7 +211,7 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
     <View
       style={{
         minHeight: scaleSize(72),
-        backgroundColor: '#F2F2F2',
+        // backgroundColor: '#F2F2F2',
         alignItems: 'center',
         justifyContent: 'center',
         paddingTop: scaleSize(6),
@@ -223,8 +223,8 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
           height: scaleSize(58),
           borderRadius: scaleSize(29),
           borderWidth: 0.5,
-          borderColor: '#ECECEC',
-          backgroundColor: '#FFFFFF',
+          borderColor: '#FFFFFF',
+          backgroundColor: 'rgb(242, 242, 242)',
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: scaleSize(8),
@@ -242,7 +242,7 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <DiyBackIcon size={scaleSize(22)} color="#15171E" />
+          <DiySelectionBackIcon size={scaleSize(20)} color="#15171E" />
         </Pressable>
 
         <View
@@ -262,7 +262,8 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
           }}
           contentContainerStyle={{
             alignItems: 'center',
-            paddingRight: scaleSize(8),
+            gap: scaleSize(12)
+            // paddingRight: scaleSize(8),
           }}>
           {actions.map((item) => (
             <ActionItem

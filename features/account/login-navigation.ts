@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import type { Href, Router } from 'expo-router';
 
 /**
@@ -5,5 +6,11 @@ import type { Href, Router } from 'expo-router';
  */
 export function returnAfterLogin(router: Router, returnTo?: string | null, fallback: Href = '/mine') {
   const target = (returnTo?.trim() || fallback) as Href;
+
+  if (Platform.OS === 'web') {
+    router.replace(target);
+    return;
+  }
+
   router.dismissTo(target);
 }

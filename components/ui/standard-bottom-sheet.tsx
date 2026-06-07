@@ -112,7 +112,7 @@ export function StandardBottomSheet({
 
         <View
           style={{
-            marginTop: scaleSize(12),
+            // marginTop: scaleSize(10),
             alignItems: isCentered ? 'center' : 'stretch',
           }}>
           <Text
@@ -138,7 +138,7 @@ export function StandardBottomSheet({
               {
                 marginTop: scaleSize(12),
                 color: '#222222',
-                fontSize: scaleSize(16),
+                fontSize: scaleSize(14),
                 lineHeight: scaleSize(24),
                 fontStyle: 'normal',
                 fontWeight: '400',

@@ -308,8 +308,12 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
 
   const activeScene = draft?.scenes[draft.activeScene];
   const cutoutLibraryAssets = useMemo(() => {
-    return draft?.assets.filter((item) => item.kind === 'cutout-result') ?? [];
-  }, [draft?.assets]);
+    return (
+      draft?.assets.filter((item) => {
+        return item.kind === 'cutout-result' && item.id !== draft.pendingCutoutAssetId;
+      }) ?? []
+    );
+  }, [draft?.assets, draft?.pendingCutoutAssetId]);
   const pendingCutoutAsset = useMemo(() => {
     if (!draft?.pendingCutoutAssetId) {
       return undefined;
@@ -391,6 +395,10 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   const selectScene = useCallback((sceneKey: DiySceneKey) => {
     setDraft((current) => {
       if (!current) {
+        return current;
+      }
+
+      if (current.activeScene === sceneKey) {
         return current;
       }
 
@@ -599,7 +607,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   );
 
   /**
-   * 关闭抠图完成确认态，但保留结果在图库中，方便后续继续复用。
+   * 关闭抠图完成确认态，并丢弃这次未确认添加的抠图结果。
    */
   const dismissPendingCutout = useCallback(async () => {
     const currentDraft = draftRef.current;

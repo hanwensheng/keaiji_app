@@ -38,14 +38,17 @@ export async function listRemoteStickerPresets() {
     .map((item) => {
       const id = readRemoteId(item, ['pkId', 'typeId', 'id']);
       const label = readRemoteString(item, ['typeName', 'name']);
+      const imageUri = normalizeRemoteHttpUrl(
+        readRemoteString(item, ['typeImg', 'imageUrl', 'img', 'url', 'fileUrl'])
+      );
 
       if (!id || !label) {
         return null;
       }
 
-      return { id, label, key: normalizeStyleKey(label) || `type-${id}` };
+      return { id, label, key: normalizeStyleKey(label) || `type-${id}`, imageUri };
     })
-    .filter((item): item is { id: string; label: string; key: string } => Boolean(item));
+    .filter((item): item is { id: string; label: string; key: string; imageUri?: string } => Boolean(item));
 
   const mapped: DiyStickerPreset[] = [];
 
@@ -61,6 +64,7 @@ export async function listRemoteStickerPresets() {
     });
     const styleLabel = typeEntry.label;
     const styleKey = typeEntry.key;
+    const styleImageUri = typeEntry.imageUri;
     const stickerItems = extractRemoteArray<RemoteStickerPayload>(stickerPayload)
       .reduce<DiyStickerPreset[]>((items, item, index) => {
         const imageUri = normalizeRemoteHttpUrl(
@@ -78,6 +82,7 @@ export async function listRemoteStickerPresets() {
           key: `${styleKey}-${remoteId ?? `${typeIndex + 1}-${index + 1}`}`,
           styleKey,
           styleLabel,
+          styleImageUri,
           label,
           imageUri,
           color: '#222222',

@@ -1,8 +1,7 @@
-import { File } from 'expo-file-system';
-
 import { unwrapApiResult } from '@/api';
 import { authApi } from '@/api/modules';
 import type { SecureImageUploadData } from '@/api/modules/openapi-types';
+import { readFileBytes } from '@/utils/file-system';
 
 type UploadImageInput = {
   contentType?: string | null;
@@ -100,7 +99,7 @@ export async function uploadImageToRemote(input: UploadImageInput): Promise<Uplo
     input.objectName?.trim() || buildDefaultObjectName(input.contentType, input.fileName)
   );
   const contentType = normalizeContentType(input.contentType, input.fileName);
-  const fileBytes = await new File(input.uri).bytes();
+  const fileBytes = await readFileBytes(input.uri);
   const signatureResult = await authApi.getSecureImageUploadUrl(
     {
       objectName: [objectName],

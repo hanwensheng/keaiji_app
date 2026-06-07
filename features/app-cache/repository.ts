@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Directory, Paths } from 'expo-file-system';
 
 import { DIY_DRAFT_ROOT_DIR } from '@/features/diy-editor/constants';
+import { deleteDirectoryIfExists, getDocumentDirectory, IS_WEB } from '@/utils/file-system';
 
 /**
  * 清除当前 App 的全部本地缓存与原型持久化数据。
@@ -16,8 +16,11 @@ export async function clearAllAppCaches() {
   }
 
   try {
-    const draftRootDirectory = new Directory(Paths.document, DIY_DRAFT_ROOT_DIR);
-    draftRootDirectory.delete();
+    if (IS_WEB) {
+      return;
+    }
+
+    deleteDirectoryIfExists(getDocumentDirectory(DIY_DRAFT_ROOT_DIR));
   } catch {
     // 草稿目录不存在时忽略。
   }

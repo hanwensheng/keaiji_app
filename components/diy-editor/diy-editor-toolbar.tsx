@@ -6,11 +6,11 @@ import { DIY_TOOL_LABELS } from '@/features/diy-editor/constants';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import {
-  DiyCutoutIcon,
-  DiyImageIcon,
-  DiyLayersIcon,
-  DiyStickerIcon,
-  DiyTextIcon,
+  DiyToolbarCutoutIcon,
+  DiyToolbarImageIcon,
+  DiyToolbarLayersIcon,
+  DiyToolbarStickerIcon,
+  DiyToolbarTextIcon,
 } from './diy-editor-icons';
 
 type DiyEditorToolbarProps = {
@@ -35,15 +35,15 @@ export const DiyEditorToolbar = memo(function DiyEditorToolbar({
   const renderIcon = (tool: DiyToolKey, color: string) => {
     switch (tool) {
       case 'image':
-        return <DiyImageIcon size={scaleSize(18)} color={color} />;
+        return <DiyToolbarImageIcon size={scaleSize(20)} color={color} />;
       case 'cutout':
-        return <DiyCutoutIcon size={scaleSize(18)} color={color} />;
+        return <DiyToolbarCutoutIcon size={scaleSize(20)} color={color} />;
       case 'text':
-        return <DiyTextIcon size={scaleSize(18)} color={color} />;
+        return <DiyToolbarTextIcon size={scaleSize(20)} color={color} />;
       case 'sticker':
-        return <DiyStickerIcon size={scaleSize(18)} color={color} />;
+        return <DiyToolbarStickerIcon size={scaleSize(20)} color={color} />;
       case 'layers':
-        return <DiyLayersIcon size={scaleSize(18)} color={color} />;
+        return <DiyToolbarLayersIcon size={scaleSize(20)} color={color} />;
     }
   };
 
@@ -51,7 +51,6 @@ export const DiyEditorToolbar = memo(function DiyEditorToolbar({
     <View
       style={{
         minHeight: scaleSize(72),
-        backgroundColor: '#F2F2F2',
         alignItems: 'center',
         justifyContent: 'center',
         paddingTop: scaleSize(6),
@@ -63,8 +62,8 @@ export const DiyEditorToolbar = memo(function DiyEditorToolbar({
           height: scaleSize(58),
           borderRadius: scaleSize(29),
           borderWidth: 0.5,
-          borderColor: '#ECECEC',
-          backgroundColor: '#FFFFFF',
+          borderColor: '#FFFFFF',
+          backgroundColor: 'rgb(242, 242, 242)',
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: scaleSize(8),
@@ -101,7 +100,7 @@ export const DiyEditorToolbar = memo(function DiyEditorToolbar({
               <Text
                 numberOfLines={1}
                 style={{
-                  marginTop: scaleSize(5),
+                  marginTop: scaleSize(4),
                   color,
                   fontSize: scaleSize(12),
                   lineHeight: scaleSize(12),

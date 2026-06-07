@@ -566,7 +566,7 @@ function OrderListCard({
     displayStatus === 'pending-payment'
       ? '商品热销中，数量有限，请尽快支付哦～'
       : displayStatus === 'pending-shipment'
-        ? `${order.logisticsSummary ?? '定制中'}   ${order.estimatedDeliveryText ?? ''}`
+        ? `定制中...   ${order.estimatedDeliveryText ?? ''}`
         : displayStatus === 'pending-receive'
           ? `已发货   ${order.estimatedDeliveryText ?? ''}`
           : undefined;

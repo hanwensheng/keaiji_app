@@ -12,6 +12,8 @@ import { StandardBottomSheet } from '@/components/ui/standard-bottom-sheet';
 import {
   DiyBringToFrontIcon,
   DiyChevronDownIcon,
+  DiyCutoutHistoryDeleteIcon,
+  DiyCutoutLibraryDeleteIcon,
   DiyRemoveCircleIcon,
   DiySendToBackIcon,
 } from '../diy-editor-icons';
@@ -177,9 +179,7 @@ function CutoutGuidePresetImage({
       style={{
         width,
         height,
-        overflow: 'hidden',
-        borderRadius: Math.min(width, height) * 0.14,
-        backgroundColor: '#F7F8FA',
+        backgroundColor: '#FFFFFF',
       }}>
       <Image
         source={CUTOUT_GUIDE_PRESET_IMAGE}
@@ -190,6 +190,163 @@ function CutoutGuidePresetImage({
           marginTop: -(imageHeight - height) * 0.38,
         }}
       />
+    </View>
+  );
+}
+
+function CutoutSheetCloseButton({
+  onPress,
+}: {
+  onPress: () => void;
+}) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      hitSlop={scaleSize(10)}
+      style={{
+        position: 'absolute',
+        right: scaleSize(16),
+        top: scaleSize(16),
+        width: scaleSize(16),
+        height: scaleSize(16),
+        borderRadius: scaleSize(8),
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}>
+      <Text
+        style={{
+          color: '#A3A3A3',
+          fontSize: scaleSize(16),
+          lineHeight: scaleSize(16),
+          fontWeight: '400',
+        }}>
+        ×
+      </Text>
+    </Pressable>
+  );
+}
+
+function CutoutStatusBadge({
+  variant,
+}: {
+  variant: 'success' | 'error';
+}) {
+  const { scaleSize } = useDesignScale();
+  const isSuccess = variant === 'success';
+
+  return (
+    <View
+      style={{
+        width: scaleSize(16),
+        height: scaleSize(16),
+        borderRadius: scaleSize(8),
+        backgroundColor: isSuccess ? '#222222' : '#FF4D4F',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}>
+      <Text
+        style={{
+          color: '#FFFFFF',
+          fontSize: scaleSize(11),
+          lineHeight: scaleSize(11),
+          fontWeight: '700',
+        }}>
+        {isSuccess ? '✓' : '×'}
+      </Text>
+    </View>
+  );
+}
+
+function CutoutGuideSheetContent({
+  onClose,
+  onAcknowledge,
+}: {
+  onClose: () => void;
+  onAcknowledge: () => void;
+}) {
+  const { scaleSize } = useDesignScale();
+  const bottomPadding = useBottomSafeSpacing({
+    minimum: scaleSize(20),
+    iosExtra: scaleSize(20),
+  });
+  const guideImageWidth = scaleSize(304);
+  const guideImageHeight = scaleSize(170);
+
+  return (
+    <View
+      style={{
+        width: '100%',
+        alignItems: 'center',
+        paddingTop: scaleSize(22),
+        paddingHorizontal: scaleSize(20),
+        paddingBottom: bottomPadding,
+      }}>
+      <CutoutSheetCloseButton onPress={onClose} />
+      <View
+        style={{
+          width: guideImageWidth,
+          marginTop: scaleSize(14),
+          paddingBottom: scaleSize(22),
+          borderRadius: scaleSize(28),
+          backgroundColor: '#FFFFFF',
+          alignItems: 'center',
+          overflow: 'hidden',
+          shadowColor: '#000000',
+          shadowOffset: { width: 0, height: scaleSize(6) },
+          shadowOpacity: 0.06,
+          shadowRadius: scaleSize(18),
+          elevation: 4,
+        }}>
+        <CutoutGuidePresetImage width={guideImageWidth} height={guideImageHeight} />
+        <Text
+          style={{
+            // marginTop: scaleSize(18),
+            color: '#222222',
+            fontSize: scaleSize(18),
+            lineHeight: scaleSize(26),
+            fontWeight: '500',
+            textAlign: 'center',
+          }}>
+          AI 智能识别头像、人体
+        </Text>
+        <Text
+          style={{
+            marginTop: scaleSize(4),
+            color: '#222222',
+            fontSize: scaleSize(16),
+            lineHeight: scaleSize(24),
+            fontWeight: '400',
+            textAlign: 'center',
+          }}>
+          一键自动为您抠图
+        </Text>
+      </View>
+      <Pressable
+        onPress={onAcknowledge}
+        style={{
+          marginTop: scaleSize(22),
+          width: '100%',
+          height: scaleSize(50),
+          borderRadius: scaleSize(25),
+          borderWidth: 1,
+          borderColor: '#222222',
+          backgroundColor: '#FFFFFF',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+        <Text
+          style={{
+            color: '#222222',
+            fontSize: scaleSize(15),
+            lineHeight: scaleSize(18),
+            fontWeight: '500',
+          }}>
+          我知道了
+        </Text>
+      </Pressable>
     </View>
   );
 }
@@ -216,7 +373,7 @@ export function DiyImagePanel({ visible, onClose, onSelectFromAlbum }: ImagePane
           justifyContent: 'center',
           width: '100%',
         }}>
-        <Text style={{ color: '#FFFFFF', fontSize: scaleSize(15), fontWeight: '600' }}>
+        <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '600' }}>
           从相册选择图片
         </Text>
       </Pressable>
@@ -240,22 +397,20 @@ export function DiyCutoutPanel({
   onAfterClose,
 }: CutoutPanelProps) {
   const { scaleSize } = useDesignScale();
-  const previewItems = libraryAssets.slice(0, 8);
+  const previewItems = libraryAssets;
   const isGuideMode = mode === 'guide';
   const [deleteMode, setDeleteMode] = useState(false);
-  const librarySheetHeight = scaleSize(264);
+  const librarySheetHeight = scaleSize(246);
   const libraryBottomPadding = useBottomSafeSpacing({
-    minimum: scaleSize(20),
-    iosExtra: scaleSize(20),
+    minimum: scaleSize(22),
+    iosExtra: scaleSize(18),
   });
   const libraryTileSize = scaleSize(100);
-  const libraryTileRadius = scaleSize(17);
-  const guideBottomPadding = useBottomSafeSpacing({
-    minimum: scaleSize(20),
-    iosExtra: scaleSize(20),
-  });
-  const guideImageWidth = scaleSize(304);
-  const guideImageHeight = scaleSize(248);
+  const libraryTileRadius = scaleSize(18);
+  const libraryDeleteIconOffset = scaleSize(8);
+  const libraryTileFrameSize = libraryTileSize + libraryDeleteIconOffset;
+  const libraryGridGap = scaleSize(5);
+  const libraryGridHeight = libraryTileFrameSize * 2 + libraryGridGap;
 
   useEffect(() => {
     if (!visible || isGuideMode || libraryAssets.length === 0) {
@@ -271,65 +426,11 @@ export function DiyCutoutPanel({
         onAfterClose={onAfterClose}
         closeOnOverlayPress
         sheetStyle={{
-          minHeight: scaleSize(264),
+          minHeight: scaleSize(312),
           borderTopLeftRadius: scaleSize(24),
           borderTopRightRadius: scaleSize(24),
         }}>
-        <View
-          style={{
-            width: '100%',
-            alignItems: 'center',
-            paddingTop: scaleSize(28),
-            paddingHorizontal: scaleSize(20),
-            paddingBottom: guideBottomPadding,
-          }}>
-          <CutoutGuidePresetImage width={guideImageWidth} height={guideImageHeight} />
-          <Text
-            style={{
-              marginTop: scaleSize(20),
-              color: '#222222',
-              fontSize: scaleSize(20),
-              lineHeight: scaleSize(28),
-              fontStyle: 'normal',
-              fontWeight: '500',
-              textAlign: 'center',
-            }}>
-            AI 智能识别头像、人体
-          </Text>
-          <Text
-            style={{
-              marginTop: scaleSize(2),
-              color: '#222222',
-              fontSize: scaleSize(16),
-              lineHeight: scaleSize(24),
-              fontStyle: 'normal',
-              fontWeight: '400',
-              textAlign: 'center',
-            }}>
-            上传一张照片（不超过1M），我们将自动为您抠图
-          </Text>
-          <Pressable
-            onPress={onAcknowledgeGuide}
-            style={{
-              marginTop: scaleSize(22),
-              width: scaleSize(180),
-              height: scaleSize(50),
-              borderRadius: scaleSize(25),
-              backgroundColor: '#222222',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <Text
-              style={{
-                color: '#FFFFFF',
-                fontSize: scaleSize(15),
-                lineHeight: scaleSize(18),
-                fontWeight: '600',
-              }}>
-              我知道了
-            </Text>
-          </Pressable>
-        </View>
+        <CutoutGuideSheetContent onClose={onClose} onAcknowledge={onAcknowledgeGuide ?? onClose} />
       </BottomSheetModal>
     );
   }
@@ -349,21 +450,34 @@ export function DiyCutoutPanel({
       <View
         style={{
           minHeight: librarySheetHeight,
-          paddingTop: scaleSize(34),
-          paddingHorizontal: scaleSize(20),
+          paddingTop: scaleSize(24),
+          paddingHorizontal: scaleSize(18),
           paddingBottom: libraryBottomPadding,
         }}>
         <View
           style={{
-            height: scaleSize(20),
-            justifyContent: 'center',
+            minHeight: scaleSize(32),
+            flexDirection: 'row',
+            alignItems: 'center',
           }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setDeleteMode((current) => !current)}
+            hitSlop={scaleSize(10)}
+            style={{
+              width: scaleSize(24),
+              height: scaleSize(24),
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <DiyCutoutLibraryDeleteIcon size={scaleSize(16)} color="#222222" />
+          </Pressable>
           <Text
             style={{
+              flex: 1,
               color: '#222222',
-              fontSize: scaleSize(16),
-              lineHeight: scaleSize(20),
-              fontStyle: 'normal',
+              fontSize: scaleSize(18),
+              lineHeight: scaleSize(24),
               fontWeight: '500',
               textAlign: 'center',
             }}>
@@ -374,74 +488,59 @@ export function DiyCutoutPanel({
             onPress={onClose}
             hitSlop={scaleSize(10)}
             style={{
-              position: 'absolute',
-              right: 0,
-              top: 0,
-              width: scaleSize(16),
-              height: scaleSize(16),
+              width: scaleSize(24),
+              height: scaleSize(24),
               alignItems: 'center',
               justifyContent: 'center',
             }}>
-            <DiyChevronDownIcon size={scaleSize(16)} color="#222222" />
+            <DiyChevronDownIcon size={scaleSize(20)} color="#222222" />
           </Pressable>
         </View>
 
         <View
           style={{
-            marginTop: scaleSize(20),
+            marginTop: scaleSize(22),
           }}>
-          {deleteMode ? (
-            <Pressable
-              onPress={() => setDeleteMode((current) => !current)}
-              style={{
-                alignSelf: 'flex-start',
-                marginBottom: scaleSize(16),
-                paddingHorizontal: scaleSize(10),
-                height: scaleSize(28),
-                borderRadius: scaleSize(14),
-                backgroundColor: deleteMode ? '#222222' : '#F4F4F4',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Text
-                style={{
-                  color: deleteMode ? '#FFFFFF' : '#222222',
-                  fontSize: scaleSize(12),
-                  lineHeight: scaleSize(12),
-                  fontWeight: '500',
-                }}>
-                完成
-              </Text>
-            </Pressable>
-          ) : null}
           <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
+            showsVerticalScrollIndicator
             style={{
-              height: libraryTileSize,
+              height: libraryGridHeight,
             }}
             contentContainerStyle={{
-              gap: scaleSize(14),
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              rowGap: libraryGridGap,
+              columnGap: libraryGridGap,
+              paddingHorizontal: scaleSize(2),
+              paddingVertical: scaleSize(2),
             }}>
             <Pressable
               onPress={onPressAdd}
               style={{
-                width: libraryTileSize,
-                height: libraryTileSize,
-                borderRadius: libraryTileRadius,
-                backgroundColor: '#F7F7F7',
-                alignItems: 'center',
-                justifyContent: 'center',
+                width: libraryTileFrameSize,
+                height: libraryTileFrameSize,
+                paddingTop: libraryDeleteIconOffset,
+                paddingRight: libraryDeleteIconOffset,
               }}>
-              <Text
+              <View
                 style={{
-                  color: '#222222',
-                  fontSize: scaleSize(42),
-                  lineHeight: scaleSize(42),
-                  fontWeight: '300',
+                  width: libraryTileSize,
+                  height: libraryTileSize,
+                  borderRadius: libraryTileRadius,
+                  backgroundColor: '#F7F7F7',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}>
-                +
-              </Text>
+                <Text
+                  style={{
+                    color: '#222222',
+                    fontSize: scaleSize(46),
+                    lineHeight: scaleSize(46),
+                    fontWeight: '200',
+                  }}>
+                  +
+                </Text>
+              </View>
             </Pressable>
 
             {previewItems.map((asset) => (
@@ -458,17 +557,24 @@ export function DiyCutoutPanel({
                   setDeleteMode(true);
                 }}
                 style={{
-                  width: libraryTileSize,
-                  height: libraryTileSize,
-                  borderRadius: libraryTileRadius,
-                  overflow: 'hidden',
-                  backgroundColor: '#FFFFFF',
+                  width: libraryTileFrameSize,
+                  height: libraryTileFrameSize,
+                  paddingTop: libraryDeleteIconOffset,
+                  paddingRight: libraryDeleteIconOffset,
                 }}>
-                <CutoutPreviewCard
-                  imageUri={assetUriMap[asset.id]}
-                  size={libraryTileSize}
-                  borderRadius={libraryTileRadius}
-                />
+                <View
+                  style={{
+                    width: libraryTileSize,
+                    height: libraryTileSize,
+                    borderRadius: libraryTileRadius,
+                    backgroundColor: '#FFFFFF',
+                  }}>
+                  <CutoutPreviewCard
+                    imageUri={assetUriMap[asset.id]}
+                    size={libraryTileSize}
+                    borderRadius={libraryTileRadius}
+                  />
+                </View>
                 {deleteMode ? (
                   <Pressable
                     hitSlop={8}
@@ -477,40 +583,17 @@ export function DiyCutoutPanel({
                     }}
                     style={{
                       position: 'absolute',
-                      right: scaleSize(4),
-                      top: scaleSize(4),
-                      width: scaleSize(18),
-                      height: scaleSize(18),
-                      borderRadius: scaleSize(9),
-                      backgroundColor: 'rgba(34,34,34,0.92)',
+                      right: 0,
+                      top: 0,
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}>
-                    <Text
-                      style={{
-                        color: '#FFFFFF',
-                        fontSize: scaleSize(12),
-                        lineHeight: scaleSize(12),
-                        fontWeight: '700',
-                      }}>
-                      ×
-                    </Text>
+                    <DiyCutoutHistoryDeleteIcon size={scaleSize(16)} color="#222222" />
                   </Pressable>
                 ) : null}
               </Pressable>
             ))}
           </ScrollView>
-
-          <Text
-            style={{
-              marginTop: scaleSize(32),
-              color: '#666666',
-              fontSize: scaleSize(12),
-              lineHeight: scaleSize(12),
-              textAlign: 'center',
-            }}>
-            上传一张照片（不超过1M），我们将自动为您抠图
-          </Text>
         </View>
       </View>
     </BottomSheetModal>
@@ -532,12 +615,6 @@ export function DiyCutoutGuideSheet({
   onAcknowledge: () => void;
 }) {
   const { scaleSize } = useDesignScale();
-  const bottomPadding = useBottomSafeSpacing({
-    minimum: scaleSize(20),
-    iosExtra: scaleSize(20),
-  });
-  const guideImageWidth = scaleSize(304);
-  const guideImageHeight = scaleSize(248);
 
   return (
     <BottomSheetModal
@@ -546,65 +623,11 @@ export function DiyCutoutGuideSheet({
       onAfterClose={onAfterClose}
       closeOnOverlayPress
       sheetStyle={{
-        minHeight: scaleSize(264),
+        minHeight: scaleSize(312),
         borderTopLeftRadius: scaleSize(24),
         borderTopRightRadius: scaleSize(24),
       }}>
-      <View
-        style={{
-          width: '100%',
-          paddingTop: scaleSize(28),
-          paddingHorizontal: scaleSize(20),
-          paddingBottom: bottomPadding,
-          alignItems: 'center',
-        }}>
-        <CutoutGuidePresetImage width={guideImageWidth} height={guideImageHeight} />
-        <Text
-          style={{
-            marginTop: scaleSize(20),
-            color: '#222222',
-            fontSize: scaleSize(20),
-            lineHeight: scaleSize(28),
-            fontStyle: 'normal',
-            fontWeight: '500',
-            textAlign: 'center',
-          }}>
-          AI 智能识别头像、人体
-        </Text>
-        <Text
-          style={{
-            marginTop: scaleSize(4),
-            color: '#222222',
-            fontSize: scaleSize(16),
-            lineHeight: scaleSize(24),
-            fontStyle: 'normal',
-            fontWeight: '400',
-            textAlign: 'center',
-          }}>
-          上传一张照片（不超过1M），我们将自动为您抠图
-        </Text>
-        <Pressable
-          onPress={onAcknowledge}
-          style={{
-            marginTop: scaleSize(22),
-            width: scaleSize(180),
-            height: scaleSize(50),
-            borderRadius: scaleSize(25),
-            backgroundColor: '#222222',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-          <Text
-            style={{
-              color: '#FFFFFF',
-              fontSize: scaleSize(15),
-              lineHeight: scaleSize(18),
-              fontWeight: '600',
-            }}>
-            我知道了
-          </Text>
-        </Pressable>
-      </View>
+      <CutoutGuideSheetContent onClose={onClose} onAcknowledge={onAcknowledge} />
     </BottomSheetModal>
   );
 }
@@ -619,6 +642,11 @@ export function DiyCutoutResultSheet({
   onCancel,
   onConfirm,
   closeOnOverlayPress = true,
+  variant = 'success',
+  title,
+  description,
+  primaryLabel,
+  secondaryLabel,
 }: CommonPanelProps & {
   /** 抠图完成后的预览图。 */
   previewUri?: string;
@@ -628,101 +656,137 @@ export function DiyCutoutResultSheet({
   onConfirm: () => void;
   /** 是否允许点击遮罩关闭。 */
   closeOnOverlayPress?: boolean;
+  /** 结果弹层状态。 */
+  variant?: 'success' | 'not-recognized' | 'limit-reached';
+  /** 自定义标题。 */
+  title?: string;
+  /** 自定义描述。 */
+  description?: string;
+  /** 主按钮文案。 */
+  primaryLabel?: string;
+  /** 次按钮文案。 */
+  secondaryLabel?: string;
 }) {
   const { scaleSize } = useDesignScale();
   const bottomPadding = useBottomSafeSpacing({
     minimum: scaleSize(20),
     iosExtra: scaleSize(20),
   });
+  const isSuccess = variant === 'success';
+  const isSingleAction = variant === 'limit-reached';
+  const resolvedTitle = title ?? (isSuccess ? '抠图完成' : '抠图失败');
+  const resolvedDescription =
+    description ??
+    (variant === 'success'
+      ? '是否添加到手机壳抠图'
+      : variant === 'not-recognized'
+        ? '未能识别出您上传的图片'
+        : '今日抠图额度已达上限！');
+  const resolvedPrimaryLabel =
+    primaryLabel ??
+    (variant === 'success' ? '添加' : variant === 'not-recognized' ? '再次上传' : '我知道了');
+  const resolvedSecondaryLabel = secondaryLabel ?? '取消';
 
   return (
     <BottomSheetModal
       visible={visible}
       onClose={onClose}
       closeOnOverlayPress={closeOnOverlayPress}
-      sheetStyle={{ minHeight: scaleSize(264) }}>
+      sheetStyle={{
+        minHeight: scaleSize(274),
+        borderTopLeftRadius: scaleSize(24),
+        borderTopRightRadius: scaleSize(24),
+      }}>
       <View
         style={{
           width: '100%',
-          paddingTop: scaleSize(14),
+          paddingTop: scaleSize(20),
           paddingHorizontal: scaleSize(20),
           paddingBottom: bottomPadding,
           alignItems: 'center',
         }}>
-        <View
-          style={{
-            width: scaleSize(48),
-            height: scaleSize(4),
-            borderRadius: 999,
-            backgroundColor: '#D8D8D8',
-          }}
-        />
-        <View style={{ marginTop: scaleSize(16) }}>
+        <View style={{ marginTop: scaleSize(2) }}>
           <CutoutPreviewCard
             imageUri={previewUri}
-            size={scaleSize(120)}
+            size={scaleSize(106)}
             borderRadius={scaleSize(18)}
           />
         </View>
-        <Text
+        <View
           style={{
             marginTop: scaleSize(14),
-            color: '#222222',
-            fontSize: scaleSize(20),
-            lineHeight: scaleSize(28),
-            fontStyle: 'normal',
-            fontWeight: '500',
-            textAlign: 'center',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: scaleSize(6),
           }}>
-          抠图完成
-        </Text>
+          <Text
+            style={{
+              color: '#222222',
+              fontSize: scaleSize(20),
+              lineHeight: scaleSize(28),
+              fontWeight: '500',
+              textAlign: 'center',
+            }}>
+            {resolvedTitle}
+          </Text>
+          <CutoutStatusBadge variant={isSuccess ? 'success' : 'error'} />
+        </View>
         <Text
           style={{
             marginTop: scaleSize(4),
-            color: '#222222',
-            fontSize: scaleSize(16),
-            lineHeight: scaleSize(24),
-            fontStyle: 'normal',
+            color: isSuccess ? '#222222' : '#444444',
+            fontSize: scaleSize(15),
+            lineHeight: scaleSize(22),
             fontWeight: '400',
             textAlign: 'center',
           }}>
-          是否添加到手机壳抠图
+          {resolvedDescription}
         </Text>
         <View
           style={{
             marginTop: scaleSize(18),
             width: '100%',
-            flexDirection: 'row',
+            flexDirection: isSingleAction ? 'column' : 'row',
             gap: scaleSize(12),
           }}>
+          {isSingleAction ? null : (
+            <Pressable
+              onPress={onCancel}
+              style={{
+                flex: 1,
+                height: scaleSize(50),
+                borderRadius: scaleSize(25),
+                borderWidth: 1,
+                borderColor: '#222222',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: '#FFFFFF',
+              }}>
+              <Text style={{ color: '#222222', fontSize: scaleSize(14), fontWeight: '500' }}>
+                {resolvedSecondaryLabel}
+              </Text>
+            </Pressable>
+          )}
           <Pressable
-            onPress={onCancel}
+            onPress={isSingleAction ? onClose : onConfirm}
             style={{
-              flex: 1,
+              flex: isSingleAction ? undefined : 1,
+              width: isSingleAction ? '100%' : undefined,
               height: scaleSize(50),
               borderRadius: scaleSize(25),
-              borderWidth: 1,
+              backgroundColor: isSingleAction ? '#FFFFFF' : '#222222',
+              borderWidth: isSingleAction ? 1 : 0,
               borderColor: '#222222',
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: '#FFFFFF',
             }}>
-            <Text style={{ color: '#222222', fontSize: scaleSize(14), fontWeight: '500' }}>
-              取消
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={onConfirm}
-            style={{
-              flex: 1,
-              height: scaleSize(50),
-              borderRadius: scaleSize(25),
-              backgroundColor: '#222222',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '600' }}>
-              添加
+            <Text
+              style={{
+                color: isSingleAction ? '#222222' : '#FFFFFF',
+                fontSize: scaleSize(14),
+                fontWeight: isSingleAction ? '500' : '600',
+              }}>
+              {resolvedPrimaryLabel}
             </Text>
           </Pressable>
         </View>
@@ -801,20 +865,25 @@ export function DiyStickerPanel({
   onSelectSticker,
 }: StickerPanelProps) {
   const { scaleSize } = useDesignScale();
+  const bottomPadding = useBottomSafeSpacing({
+    minimum: scaleSize(20),
+    iosExtra: scaleSize(20),
+  });
   const styleGroups = useMemo(
     () =>
       presets.reduce(
         (groups, preset) => {
           const key = preset.styleKey ?? 'default';
           const label = preset.styleLabel ?? '全部';
+          const imageUri = preset.styleImageUri;
 
           if (!groups.some((item) => item.key === key)) {
-            groups.push({ key, label });
+            groups.push({ key, label, imageUri });
           }
 
           return groups;
         },
-        [] as { key: string; label: string }[]
+        [] as { key: string; label: string; imageUri?: string }[]
       ),
     [presets]
   );
@@ -845,19 +914,60 @@ export function DiyStickerPanel({
   });
 
   return (
-    <StandardBottomSheet
+    <BottomSheetModal
       visible={visible}
       onClose={onClose}
-      title="贴纸"
-      description="">
-      <View style={{ width: '100%' }}>
+      closeOnOverlayPress
+      sheetStyle={{
+        minHeight: scaleSize(264),
+        borderTopLeftRadius: scaleSize(24),
+        borderTopRightRadius: scaleSize(24),
+      }}>
+      <View
+        style={{
+          width: '100%',
+          minHeight: scaleSize(264),
+          paddingTop: scaleSize(10),
+          paddingHorizontal: scaleSize(20),
+          paddingBottom: bottomPadding,
+          position: 'relative',
+        }}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onClose}
+          style={{
+            position: 'absolute',
+            top: scaleSize(6),
+            right: scaleSize(20),
+            width: scaleSize(28),
+            height: scaleSize(28),
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 2,
+          }}>
+          <Text
+            style={{
+              color: '#999999',
+              fontSize: scaleSize(18),
+              lineHeight: scaleSize(18),
+              fontWeight: '400',
+            }}>
+            ×
+          </Text>
+        </Pressable>
+
         {allStyleGroups.length > 0 ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            style={{
+              flexGrow: 0,
+            }}
             contentContainerStyle={{
-              paddingBottom: scaleSize(12),
+              paddingTop: scaleSize(2),
+              paddingBottom: scaleSize(6),
               gap: scaleSize(8),
+              paddingRight: scaleSize(32),
             }}>
             {allStyleGroups.map((group) => {
               const active = group.key === activeStyleKey;
@@ -867,23 +977,35 @@ export function DiyStickerPanel({
                   key={group.key}
                   onPress={() => setActiveStyleKey(group.key)}
                   style={{
-                    minWidth: scaleSize(64),
-                    height: scaleSize(32),
-                    borderRadius: scaleSize(16),
-                    paddingHorizontal: scaleSize(14),
-                    backgroundColor: active ? '#222222' : '#F1F1F1',
+                    minWidth: scaleSize(44),
+                    height: scaleSize(44),
+                    paddingHorizontal: scaleSize(10),
+                    borderRadius: scaleSize(12),
+                    backgroundColor: active ? '#017BF9' : '#F5F5F5',
                     alignItems: 'center',
                     justifyContent: 'center',
+                    overflow: 'hidden',
                   }}>
-                  <Text
-                    style={{
-                      color: active ? '#FFFFFF' : '#666666',
-                      fontSize: scaleSize(13),
-                      lineHeight: scaleSize(16),
-                      fontWeight: active ? '600' : '500',
-                    }}>
-                    {group.label}
-                  </Text>
+                  {group.imageUri ? (
+                    <Image
+                      source={{ uri: group.imageUri }}
+                      resizeMode="contain"
+                      style={{
+                        width: '76%',
+                        height: '76%',
+                      }}
+                    />
+                  ) : (
+                    <Text
+                      style={{
+                        color: active ? '#FFFFFF' : '#666666',
+                        fontSize: scaleSize(11),
+                        lineHeight: scaleSize(14),
+                        fontWeight: active ? '600' : '500',
+                      }}>
+                      {group.label}
+                    </Text>
+                  )}
                 </Pressable>
               );
             })}
@@ -895,6 +1017,10 @@ export function DiyStickerPanel({
             width: '100%',
             flexDirection: 'row',
             flexWrap: 'wrap',
+            alignContent: 'flex-start',
+            alignItems: 'flex-start',
+            justifyContent: 'flex-start',
+            marginTop: scaleSize(2),
             marginHorizontal: -scaleSize(4),
           }}>
           {filteredPresets.map((preset) => (
@@ -947,7 +1073,7 @@ export function DiyStickerPanel({
           ) : null}
         </View>
       </View>
-    </StandardBottomSheet>
+    </BottomSheetModal>
   );
 }
 
