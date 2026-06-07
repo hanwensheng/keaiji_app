@@ -349,6 +349,13 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       />
       <PrivacyConsentModal
         visible={privacySheetVisible}
+        onAfterClose={() => {
+          if (!privacySheetLock) {
+            return;
+          }
+          setClosingPrivacySheet(false);
+          setPrivacySheetLock(false);
+        }}
         onReject={() => exitApp()}
         onAccept={() => {
           if (closingPrivacySheet) {
@@ -358,15 +365,10 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
           setActiveDeviceSheet(null);
           setClosingPrivacySheet(true);
           setPrivacySheetLock(true);
-          void acceptPrivacy()
-            .catch(() => {
-              setClosingPrivacySheet(false);
-            })
-            .finally(() => {
-              setTimeout(() => {
-                setPrivacySheetLock(false);
-              }, 420);
-            });
+          void acceptPrivacy().catch(() => {
+            setClosingPrivacySheet(false);
+            setPrivacySheetLock(false);
+          });
         }}
         onOpenAgreement={() => router.push('/service-agreement')}
         onOpenPrivacy={() => router.push('/privacy-policy')}
