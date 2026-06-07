@@ -43,10 +43,16 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     'idle' | 'checking' | 'supported' | 'unsupported' | 'not-detected'
   >('idle');
   const [resolvedSupportedDevice, setResolvedSupportedDevice] = useState<ResolvedSupportedDevice | null>(null);
+  const [pendingDeviceSheet, setPendingDeviceSheet] = useState<'unsupported' | 'not-detected' | null>(null);
+  const [closingPrivacySheet, setClosingPrivacySheet] = useState(false);
+  const [privacySheetLock, setPrivacySheetLock] = useState(false);
   const startPanelOpacity = useRef(new Animated.Value(showStartPanel ? 1 : 0)).current;
   const startPanelTranslateY = useRef(new Animated.Value(showStartPanel ? 0 : 10)).current;
   const lastAutoResolvedModelRef = useRef<string | null>(null);
   const startPressLockedRef = useRef(false);
+  const privacySheetVisible =
+    shouldRenderStartPanel && launchGatesReady && !privacyAccepted && !closingPrivacySheet;
+  const blocksOtherSheets = privacySheetVisible || privacySheetLock;
 
   /**
    * 首页空态层显隐过渡。
@@ -144,6 +150,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       if (result.status === 'supported') {
         setResolvedSupportedDevice(result.matched);
         setUnsupportedDeviceModel(null);
+        setPendingDeviceSheet(null);
         setActiveDeviceSheet(null);
         setDeviceSupportStatus('supported');
         return;
@@ -155,7 +162,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
         setUnsupportedDeviceModel(result.deviceModel ?? null);
         setDeviceSupportStatus('unsupported');
         if (options?.openSheet) {
-          setActiveDeviceSheet('unsupported');
+          setPendingDeviceSheet('unsupported');
         }
         return;
       }
@@ -163,7 +170,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       setUnsupportedDeviceModel(null);
       setDeviceSupportStatus('not-detected');
       if (options?.openSheet) {
-        setActiveDeviceSheet('not-detected');
+        setPendingDeviceSheet('not-detected');
       }
     } finally {
       setMatchingDevice(false);
@@ -173,7 +180,11 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   useEffect(() => {
     if (!showStartPanel || !launchGatesReady || !privacyAccepted) {
       lastAutoResolvedModelRef.current = null;
+      setPendingDeviceSheet(null);
       setActiveDeviceSheet(null);
+      if (!launchGatesReady || !privacyAccepted) {
+        setClosingPrivacySheet(false);
+      }
       return;
     }
 
@@ -186,6 +197,17 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     lastAutoResolvedModelRef.current = currentResolveKey;
     void handleResolveEntryState(currentDeviceModel, { openSheet: true });
   }, [currentDeviceModel, handleResolveEntryState, launchGatesReady, privacyAccepted, showStartPanel]);
+
+  useEffect(() => {
+    if (blocksOtherSheets) {
+      setActiveDeviceSheet(null);
+      return;
+    }
+
+    if (pendingDeviceSheet) {
+      setActiveDeviceSheet(pendingDeviceSheet);
+    }
+  }, [blocksOtherSheets, pendingDeviceSheet]);
 
   const handleStartCreate = async (deviceModel: string | null) => {
     if (!launchGatesReady || !privacyAccepted || startPressLockedRef.current) {
@@ -217,6 +239,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
    * 关闭设备相关弹层。
    */
   const handleCloseDeviceSheet = () => {
+    setPendingDeviceSheet(null);
     setActiveDeviceSheet(null);
   };
 
@@ -224,6 +247,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
    * 进入机型选择页继续创作其他型号。
    */
   const handleDesignOtherModel = () => {
+    setPendingDeviceSheet(null);
     setActiveDeviceSheet(null);
     requestAnimationFrame(() => router.push('/select-device-model'));
   };
@@ -232,6 +256,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
    * 手动打开机型选择页。
    */
   const handleSelectDeviceModel = () => {
+    setPendingDeviceSheet(null);
     setActiveDeviceSheet(null);
     requestAnimationFrame(() => router.push('/select-device-model'));
   };
@@ -240,6 +265,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
    * 进入缺少机型登记页。
    */
   const handleRegisterDeviceModelEntry = () => {
+    setPendingDeviceSheet(null);
     setActiveDeviceSheet(null);
     requestAnimationFrame(() => router.push('/missing-device-model'));
   };
@@ -310,22 +336,37 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       ) : null}
 
       <UnsupportedDeviceSheet
-        visible={activeDeviceSheet === 'unsupported'}
+        visible={!blocksOtherSheets && activeDeviceSheet === 'unsupported'}
         currentModel={unsupportedDeviceModel ?? '未识别机型'}
         onClose={handleCloseDeviceSheet}
         onRegisterModel={handleRegisterDeviceModelEntry}
         onDesignOtherModel={handleDesignOtherModel}
       />
       <DeviceNotDetectedSheet
-        visible={activeDeviceSheet === 'not-detected'}
+        visible={!blocksOtherSheets && activeDeviceSheet === 'not-detected'}
         onClose={handleCloseDeviceSheet}
         onSelectModel={handleSelectDeviceModel}
       />
       <PrivacyConsentModal
-        visible={shouldRenderStartPanel && launchGatesReady && !privacyAccepted}
+        visible={privacySheetVisible}
         onReject={() => exitApp()}
         onAccept={() => {
-          void acceptPrivacy();
+          if (closingPrivacySheet) {
+            return;
+          }
+          setPendingDeviceSheet(null);
+          setActiveDeviceSheet(null);
+          setClosingPrivacySheet(true);
+          setPrivacySheetLock(true);
+          void acceptPrivacy()
+            .catch(() => {
+              setClosingPrivacySheet(false);
+            })
+            .finally(() => {
+              setTimeout(() => {
+                setPrivacySheetLock(false);
+              }, 420);
+            });
         }}
         onOpenAgreement={() => router.push('/service-agreement')}
         onOpenPrivacy={() => router.push('/privacy-policy')}

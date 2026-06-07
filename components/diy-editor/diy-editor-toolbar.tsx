@@ -67,10 +67,10 @@ export const DiyEditorToolbar = memo(function DiyEditorToolbar({
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: scaleSize(8),
-          shadowColor: '#000000',
-          shadowOffset: { width: 0, height: scaleSize(3) },
-          shadowOpacity: 0.04,
-          shadowRadius: scaleSize(10),
+          // shadowColor: '#000000',
+          // shadowOffset: { width: 0, height: scaleSize(3) },
+          // shadowOpacity: 0.04,
+          // shadowRadius: scaleSize(10),
           elevation: 2,
         }}>
         {tools.map((tool) => {
