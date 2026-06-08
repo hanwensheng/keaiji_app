@@ -51,9 +51,15 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   const lastAutoResolvedModelRef = useRef<string | null>(null);
   const startPressLockedRef = useRef(false);
   const skipNextAutoResolveAfterPrivacyAcceptRef = useRef(false);
+  const acceptingPrivacyRef = useRef(false);
   const privacySheetUnlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [privacyConsentHidden, setPrivacyConsentHidden] = useState(false);
   const privacySheetVisible =
-    shouldRenderStartPanel && launchGatesReady && !privacyAccepted && !closingPrivacySheet;
+    shouldRenderStartPanel &&
+    launchGatesReady &&
+    !privacyAccepted &&
+    !closingPrivacySheet &&
+    !privacyConsentHidden;
   const blocksOtherSheets = privacySheetVisible || privacySheetLock;
 
   const clearPrivacySheetUnlockTimer = useCallback(() => {
@@ -74,6 +80,22 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       clearPrivacySheetUnlockTimer();
     };
   }, [clearPrivacySheetUnlockTimer]);
+
+  useEffect(() => {
+    if (!launchGatesReady) {
+      return;
+    }
+
+    if (privacyAccepted) {
+      acceptingPrivacyRef.current = false;
+      setPrivacyConsentHidden(false);
+      return;
+    }
+
+    if (!acceptingPrivacyRef.current && !closingPrivacySheet) {
+      setPrivacyConsentHidden(false);
+    }
+  }, [closingPrivacySheet, launchGatesReady, privacyAccepted]);
 
   /**
    * 首页空态层显隐过渡。
@@ -148,8 +170,9 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
           brand: nextDraft.product.brandName,
         },
       });
-    } finally {
+    } catch (error) {
       setLaunchingDesign(false);
+      throw error;
     }
   };
 
@@ -159,7 +182,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
 
   const handleResolveEntryState = useCallback(async (deviceModel: string | null, options?: { openSheet?: boolean }) => {
     if (matchingDevice || launchingDesign) {
-      return;
+      return null;
     }
 
     setMatchingDevice(true);
@@ -174,7 +197,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
         setPendingDeviceSheet(null);
         setActiveDeviceSheet(null);
         setDeviceSupportStatus('supported');
-        return;
+        return result;
       }
 
       setResolvedSupportedDevice(null);
@@ -185,7 +208,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
         if (options?.openSheet) {
           setPendingDeviceSheet('unsupported');
         }
-        return;
+        return result;
       }
 
       setUnsupportedDeviceModel(null);
@@ -193,6 +216,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       if (options?.openSheet) {
         setPendingDeviceSheet('not-detected');
       }
+      return result;
     } finally {
       setMatchingDevice(false);
     }
@@ -203,9 +227,13 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       lastAutoResolvedModelRef.current = null;
       setPendingDeviceSheet(null);
       setActiveDeviceSheet(null);
-      if (!launchGatesReady || !privacyAccepted) {
+      if (!launchGatesReady) {
         releasePrivacySheetLock();
       }
+      return;
+    }
+
+    if (blocksOtherSheets) {
       return;
     }
 
@@ -229,6 +257,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
 
     void handleResolveEntryState(currentDeviceModel, { openSheet: false });
   }, [
+    blocksOtherSheets,
     currentDeviceModel,
     handleResolveEntryState,
     launchGatesReady,
@@ -253,7 +282,13 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   }, [activeDeviceSheet, blocksOtherSheets, pendingDeviceSheet]);
 
   const handleStartCreate = async (deviceModel: string | null) => {
-    if (!launchGatesReady || !privacyAccepted || startPressLockedRef.current) {
+    if (
+      !launchGatesReady ||
+      !privacyAccepted ||
+      startPressLockedRef.current ||
+      activeDeviceSheet ||
+      pendingDeviceSheet
+    ) {
       return;
     }
 
@@ -270,7 +305,11 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
         return;
       }
 
-      await handleResolveEntryState(deviceModel, { openSheet: true });
+      const result = await handleResolveEntryState(deviceModel, { openSheet: true });
+
+      if (result?.status === 'supported') {
+        await createDraftFromMatchedModel(result.matched.brand, result.matched.model);
+      }
     } finally {
       requestAnimationFrame(() => {
         startPressLockedRef.current = false;
@@ -340,7 +379,12 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
                 void handleStartCreate(deviceModel);
               }}
               currentDeviceModel={currentDeviceModel}
-              disabled={matchingDevice || launchingDesign || deviceSupportStatus === 'checking'}
+              disabled={
+                matchingDevice ||
+                launchingDesign ||
+                deviceSupportStatus === 'checking' ||
+                blocksOtherSheets
+              }
             />
 
             {matchingDevice || launchingDesign ? (
@@ -372,6 +416,24 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
                   }}>
                   <ActivityIndicator size="small" color="#222222" />
                 </View>
+                <View
+                  style={{
+                    marginTop: scaleSize(14),
+                    paddingHorizontal: scaleSize(14),
+                    paddingVertical: scaleSize(8),
+                    borderRadius: scaleSize(16),
+                    backgroundColor: '#FFFFFF',
+                  }}>
+                  <Animated.Text
+                    style={{
+                      color: '#222222',
+                      fontSize: scaleSize(13),
+                      lineHeight: scaleSize(18),
+                      fontWeight: '500',
+                    }}>
+                    {launchingDesign ? '正在创建设计...' : '正在匹配机型...'}
+                  </Animated.Text>
+                </View>
               </View>
             ) : null}
           </View>
@@ -394,9 +456,11 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
         visible={privacySheetVisible}
         onReject={() => exitApp()}
         onAccept={() => {
-          if (closingPrivacySheet) {
+          if (closingPrivacySheet || acceptingPrivacyRef.current) {
             return;
           }
+          acceptingPrivacyRef.current = true;
+          setPrivacyConsentHidden(true);
           setPendingDeviceSheet(null);
           setActiveDeviceSheet(null);
           skipNextAutoResolveAfterPrivacyAcceptRef.current = true;
@@ -407,6 +471,9 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
             releasePrivacySheetLock();
           }, 560);
           void acceptPrivacy().catch(() => {
+            acceptingPrivacyRef.current = false;
+            skipNextAutoResolveAfterPrivacyAcceptRef.current = false;
+            setPrivacyConsentHidden(false);
             releasePrivacySheetLock();
           });
         }}

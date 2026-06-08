@@ -1,4 +1,5 @@
 import { Modal, Pressable, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
 
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -23,6 +24,8 @@ export function PrivacyConsentModal({
   onOpenAgreement,
   onOpenPrivacy,
 }: PrivacyConsentModalProps) {
+  const [accepting, setAccepting] = useState(false);
+  const previousVisibleRef = useRef(visible);
   const { scaleSize } = useDesignScale();
   const bottomPadding = useBottomSafeSpacing({
     minimum: scaleSize(20),
@@ -30,7 +33,14 @@ export function PrivacyConsentModal({
   });
   const sheetHeight = scaleSize(508);
 
-  if (!visible) {
+  useEffect(() => {
+    if (visible && !previousVisibleRef.current) {
+      setAccepting(false);
+    }
+    previousVisibleRef.current = visible;
+  }, [visible]);
+
+  if (!visible || accepting) {
     return null;
   }
 
@@ -141,7 +151,10 @@ export function PrivacyConsentModal({
             </Pressable>
 
             <Pressable
-              onPress={onAccept}
+              onPress={() => {
+                setAccepting(true);
+                onAccept();
+              }}
               style={{
                 flex: 1,
                 height: scaleSize(50),
