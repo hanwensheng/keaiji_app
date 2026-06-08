@@ -13,29 +13,42 @@ import {
   resolveSupportedDeviceByModel,
   type ResolvedSupportedDevice,
 } from '@/features/device/supported-device-draft';
+import {
+  useSheetQueue,
+  dismissSheet,
+  requestSheet,
+  clearSheetQueue,
+} from '@/features/sheet-queue';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
 import { useLaunchGates } from '@/hooks/use-launch-gates';
 
+const SHEET_ID = {
+  PRIVACY: 'privacy-consent',
+  UNSUPPORTED: 'device-unsupported',
+  NOT_DETECTED: 'device-not-detected',
+} as const;
+
 type HomeEntryOverlayProps = {
-  /** 是否显示首页空态开始面板。 */
   showStartPanel: boolean;
 };
 
 /**
  * 首页入口覆盖层。
- * 承接首页空态开始面板与设备识别弹层，
- * 现在作为 `home` 页面的覆盖层使用，而不再单独充当一个页面。
+ *
+ * 链路说明：
+ * 1. 首次进入（无隐私同意）：显示隐私弹窗 → 同意后立即检测机型并弹窗
+ * 2. 非首次进入（已同意隐私）：静默检测机型，点击开始创作时根据结果决定弹窗或创建草稿
+ * 3. 开始创作：机型支持则创建草稿（防连点），不支持则弹对应弹窗
  */
 export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const currentDeviceModel = useCurrentDeviceModel();
   const { isReady: launchGatesReady, privacyAccepted, acceptPrivacy } = useLaunchGates();
+  const { current: currentSheet, isVisible } = useSheetQueue();
+
   const [shouldRenderStartPanel, setShouldRenderStartPanel] = useState(showStartPanel);
-  const [activeDeviceSheet, setActiveDeviceSheet] = useState<
-    'unsupported' | 'not-detected' | null
-  >(null);
   const [unsupportedDeviceModel, setUnsupportedDeviceModel] = useState<string | null>(null);
   const [matchingDevice, setMatchingDevice] = useState(false);
   const [launchingDesign, setLaunchingDesign] = useState(false);
@@ -43,64 +56,15 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     'idle' | 'checking' | 'supported' | 'unsupported' | 'not-detected'
   >('idle');
   const [resolvedSupportedDevice, setResolvedSupportedDevice] = useState<ResolvedSupportedDevice | null>(null);
-  const [pendingDeviceSheet, setPendingDeviceSheet] = useState<'unsupported' | 'not-detected' | null>(null);
-  const [closingPrivacySheet, setClosingPrivacySheet] = useState(false);
-  const [privacySheetLock, setPrivacySheetLock] = useState(false);
+
   const startPanelOpacity = useRef(new Animated.Value(showStartPanel ? 1 : 0)).current;
   const startPanelTranslateY = useRef(new Animated.Value(showStartPanel ? 0 : 10)).current;
   const lastAutoResolvedModelRef = useRef<string | null>(null);
-  const startPressLockedRef = useRef(false);
-  const skipNextAutoResolveAfterPrivacyAcceptRef = useRef(false);
-  const acceptingPrivacyRef = useRef(false);
-  const privacySheetUnlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [privacyConsentHidden, setPrivacyConsentHidden] = useState(false);
-  const privacySheetVisible =
-    shouldRenderStartPanel &&
-    launchGatesReady &&
-    !privacyAccepted &&
-    !closingPrivacySheet &&
-    !privacyConsentHidden;
-  const blocksOtherSheets = privacySheetVisible || privacySheetLock;
+  const matchingDeviceRef = useRef(false);
+  const launchingDesignRef = useRef(false);
+  const pendingDeviceCheckRef = useRef<{ deviceModel: string | null; openSheet: boolean } | null>(null);
 
-  const clearPrivacySheetUnlockTimer = useCallback(() => {
-    if (privacySheetUnlockTimerRef.current) {
-      clearTimeout(privacySheetUnlockTimerRef.current);
-      privacySheetUnlockTimerRef.current = null;
-    }
-  }, []);
-
-  const releasePrivacySheetLock = useCallback(() => {
-    clearPrivacySheetUnlockTimer();
-    setClosingPrivacySheet(false);
-    setPrivacySheetLock(false);
-  }, [clearPrivacySheetUnlockTimer]);
-
-  useEffect(() => {
-    return () => {
-      clearPrivacySheetUnlockTimer();
-    };
-  }, [clearPrivacySheetUnlockTimer]);
-
-  useEffect(() => {
-    if (!launchGatesReady) {
-      return;
-    }
-
-    if (privacyAccepted) {
-      acceptingPrivacyRef.current = false;
-      setPrivacyConsentHidden(false);
-      return;
-    }
-
-    if (!acceptingPrivacyRef.current && !closingPrivacySheet) {
-      setPrivacyConsentHidden(false);
-    }
-  }, [closingPrivacySheet, launchGatesReady, privacyAccepted]);
-
-  /**
-   * 首页空态层显隐过渡。
-   * 删除最后一个设计时使用轻量淡入，避免从工艺页切回空态时出现突兀闪动。
-   */
+  // 面板动画
   useEffect(() => {
     if (showStartPanel) {
       setShouldRenderStartPanel(true);
@@ -123,7 +87,6 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
           useNativeDriver: true,
         }),
       ]).start();
-
       return;
     }
 
@@ -154,10 +117,103 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     });
   }, [showStartPanel, shouldRenderStartPanel, startPanelOpacity, startPanelTranslateY]);
 
-  /**
-   * 根据系统机型识别结果打开对应的设备提示弹层。
-   */
-  const createDraftFromMatchedModel = async (brand: CatalogBrand, model: CatalogModel) => {
+  // 首次进入时显示隐私弹窗
+  useEffect(() => {
+    if (!showStartPanel || !launchGatesReady) {
+      clearSheetQueue();
+      lastAutoResolvedModelRef.current = null;
+      pendingDeviceCheckRef.current = null;
+      return;
+    }
+
+    if (!privacyAccepted) {
+      requestSheet(SHEET_ID.PRIVACY);
+    }
+  }, [showStartPanel, launchGatesReady, privacyAccepted]);
+
+  // 设备检测核心函数
+  const checkDeviceSupport = useCallback(async (deviceModel: string | null, openSheet: boolean): Promise<Awaited<ReturnType<typeof resolveSupportedDeviceByModel>> | null> => {
+    if (matchingDeviceRef.current || launchingDesignRef.current) {
+      return null;
+    }
+
+    matchingDeviceRef.current = true;
+    setMatchingDevice(true);
+    setDeviceSupportStatus('checking');
+
+    try {
+      const result = await resolveSupportedDeviceByModel(deviceModel);
+
+      if (result.status === 'supported') {
+        setResolvedSupportedDevice(result.matched);
+        setUnsupportedDeviceModel(null);
+        setDeviceSupportStatus('supported');
+        // 机型支持时不弹窗
+        return result;
+      }
+
+      setResolvedSupportedDevice(null);
+
+      if (result.status === 'unsupported') {
+        setUnsupportedDeviceModel(result.deviceModel ?? null);
+        setDeviceSupportStatus('unsupported');
+        if (openSheet) {
+          requestSheet(SHEET_ID.UNSUPPORTED);
+        }
+        return result;
+      }
+
+      // not-detected
+      setUnsupportedDeviceModel(null);
+      setDeviceSupportStatus('not-detected');
+      if (openSheet) {
+        requestSheet(SHEET_ID.NOT_DETECTED);
+      }
+      return result;
+    } finally {
+      matchingDeviceRef.current = false;
+      setMatchingDevice(false);
+    }
+  }, []);
+
+  // 处理待执行的设备检测（隐私同意后触发）
+  useEffect(() => {
+    if (!showStartPanel || !launchGatesReady || !privacyAccepted) {
+      return;
+    }
+
+    // 有弹窗显示时不执行
+    if (currentSheet !== null) {
+      return;
+    }
+
+    // 检查是否有待执行的检测任务
+    const pending = pendingDeviceCheckRef.current;
+    if (pending) {
+      pendingDeviceCheckRef.current = null;
+      void checkDeviceSupport(pending.deviceModel, pending.openSheet);
+      return;
+    }
+
+    // 静默检测（非首次进入，已同意隐私）
+    const currentResolveKey = currentDeviceModel ?? '__null__';
+    if (lastAutoResolvedModelRef.current === currentResolveKey) {
+      return;
+    }
+
+    lastAutoResolvedModelRef.current = currentResolveKey;
+    // 静默检测不弹窗，等用户点开始创作再弹
+    void checkDeviceSupport(currentDeviceModel, false);
+  }, [checkDeviceSupport, currentDeviceModel, currentSheet, launchGatesReady, privacyAccepted, showStartPanel]);
+
+  // 创建草稿
+  const createDraftFromMatchedModel = useCallback(async (brand: CatalogBrand, model: CatalogModel) => {
+    // 使用 ref 防止连点
+    if (launchingDesignRef.current) {
+      return;
+    }
+
+    launchingDesignRef.current = true;
     setLaunchingDesign(true);
 
     try {
@@ -171,186 +227,104 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
         },
       });
     } catch (error) {
+      launchingDesignRef.current = false;
       setLaunchingDesign(false);
       throw error;
     }
-  };
+  }, [router]);
 
-  const resolveCurrentDeviceSupport = useCallback(async (deviceModel: string | null) => {
-    return resolveSupportedDeviceByModel(deviceModel);
-  }, []);
-
-  const handleResolveEntryState = useCallback(async (deviceModel: string | null, options?: { openSheet?: boolean }) => {
-    if (matchingDevice || launchingDesign) {
-      return null;
-    }
-
-    setMatchingDevice(true);
-    setDeviceSupportStatus('checking');
-
-    try {
-      const result = await resolveCurrentDeviceSupport(deviceModel);
-
-      if (result.status === 'supported') {
-        setResolvedSupportedDevice(result.matched);
-        setUnsupportedDeviceModel(null);
-        setPendingDeviceSheet(null);
-        setActiveDeviceSheet(null);
-        setDeviceSupportStatus('supported');
-        return result;
-      }
-
-      setResolvedSupportedDevice(null);
-
-      if (result.status === 'unsupported') {
-        setUnsupportedDeviceModel(result.deviceModel ?? null);
-        setDeviceSupportStatus('unsupported');
-        if (options?.openSheet) {
-          setPendingDeviceSheet('unsupported');
-        }
-        return result;
-      }
-
-      setUnsupportedDeviceModel(null);
-      setDeviceSupportStatus('not-detected');
-      if (options?.openSheet) {
-        setPendingDeviceSheet('not-detected');
-      }
-      return result;
-    } finally {
-      setMatchingDevice(false);
-    }
-  }, [launchingDesign, matchingDevice, resolveCurrentDeviceSupport]);
-
-  useEffect(() => {
-    if (!showStartPanel || !launchGatesReady || !privacyAccepted) {
-      lastAutoResolvedModelRef.current = null;
-      setPendingDeviceSheet(null);
-      setActiveDeviceSheet(null);
-      if (!launchGatesReady) {
-        releasePrivacySheetLock();
-      }
+  // 开始创作按钮处理
+  const handleStartCreate = useCallback(async (deviceModel: string | null) => {
+    // 基础条件检查
+    if (!launchGatesReady || !privacyAccepted || currentSheet !== null) {
       return;
     }
 
-    if (blocksOtherSheets) {
+    // 防连点：正在创建或正在检测时直接返回
+    if (launchingDesignRef.current || matchingDeviceRef.current) {
       return;
     }
 
-    const currentResolveKey = currentDeviceModel ?? '__null__';
-
-    if (lastAutoResolvedModelRef.current === currentResolveKey) {
+    // 根据已知状态决定行为
+    if (deviceSupportStatus === 'unsupported') {
+      requestSheet(SHEET_ID.UNSUPPORTED);
       return;
     }
 
-    lastAutoResolvedModelRef.current = currentResolveKey;
-
-    if (skipNextAutoResolveAfterPrivacyAcceptRef.current) {
-      skipNextAutoResolveAfterPrivacyAcceptRef.current = false;
-      setDeviceSupportStatus('idle');
-      setResolvedSupportedDevice(null);
-      setUnsupportedDeviceModel(null);
-      setPendingDeviceSheet(null);
-      setActiveDeviceSheet(null);
+    if (deviceSupportStatus === 'not-detected') {
+      requestSheet(SHEET_ID.NOT_DETECTED);
       return;
     }
 
-    void handleResolveEntryState(currentDeviceModel, { openSheet: false });
+    // 机型已支持，直接创建草稿
+    if (resolvedSupportedDevice) {
+      await createDraftFromMatchedModel(resolvedSupportedDevice.brand, resolvedSupportedDevice.model);
+      return;
+    }
+
+    // 状态未知，需要检测
+    const result = await checkDeviceSupport(deviceModel, true);
+
+    // 只有检测结果为支持时才创建草稿
+    if (result?.status === 'supported') {
+      await createDraftFromMatchedModel(result.matched.brand, result.matched.model);
+    }
+    // unsupported 和 not-detected 已经在 checkDeviceSupport 中弹窗了
   }, [
-    blocksOtherSheets,
-    currentDeviceModel,
-    handleResolveEntryState,
+    checkDeviceSupport,
+    createDraftFromMatchedModel,
+    currentSheet,
+    deviceSupportStatus,
     launchGatesReady,
     privacyAccepted,
-    releasePrivacySheetLock,
-    showStartPanel,
+    resolvedSupportedDevice,
   ]);
 
-  useEffect(() => {
-    if (blocksOtherSheets) {
-      setActiveDeviceSheet(null);
-      return;
-    }
+  // 隐私弹窗同意处理
+  const handlePrivacyAccept = useCallback(async () => {
+    // 先记录待执行的设备检测任务
+    pendingDeviceCheckRef.current = { deviceModel: currentDeviceModel, openSheet: true };
 
-    if (pendingDeviceSheet && activeDeviceSheet !== pendingDeviceSheet) {
-      setActiveDeviceSheet(pendingDeviceSheet);
-    }
-
-    if (pendingDeviceSheet) {
-      setPendingDeviceSheet(null);
-    }
-  }, [activeDeviceSheet, blocksOtherSheets, pendingDeviceSheet]);
-
-  const handleStartCreate = async (deviceModel: string | null) => {
-    if (
-      !launchGatesReady ||
-      !privacyAccepted ||
-      startPressLockedRef.current ||
-      activeDeviceSheet ||
-      pendingDeviceSheet
-    ) {
-      return;
-    }
-
-    startPressLockedRef.current = true;
+    // 关闭隐私弹窗
+    dismissSheet(SHEET_ID.PRIVACY);
 
     try {
-      if (deviceSupportStatus === 'unsupported' || deviceSupportStatus === 'not-detected') {
-        setActiveDeviceSheet(deviceSupportStatus === 'unsupported' ? 'unsupported' : 'not-detected');
-        return;
-      }
-
-      if (resolvedSupportedDevice) {
-        await createDraftFromMatchedModel(resolvedSupportedDevice.brand, resolvedSupportedDevice.model);
-        return;
-      }
-
-      const result = await handleResolveEntryState(deviceModel, { openSheet: true });
-
-      if (result?.status === 'supported') {
-        await createDraftFromMatchedModel(result.matched.brand, result.matched.model);
-      }
-    } finally {
-      requestAnimationFrame(() => {
-        startPressLockedRef.current = false;
-      });
+      // 持久化隐私同意状态
+      await acceptPrivacy();
+      // acceptPrivacy 完成后，privacyAccepted 变为 true
+      // useEffect 会检测到 pendingDeviceCheckRef 并执行设备检测
+    } catch {
+      // 失败时清除待执行任务，重新显示隐私弹窗
+      pendingDeviceCheckRef.current = null;
+      requestSheet(SHEET_ID.PRIVACY);
     }
-  };
+  }, [acceptPrivacy, currentDeviceModel]);
 
-  /**
-   * 关闭设备相关弹层。
-   */
-  const handleCloseDeviceSheet = () => {
-    setPendingDeviceSheet(null);
-    setActiveDeviceSheet(null);
-  };
+  const handlePrivacyReject = useCallback(() => {
+    exitApp();
+  }, []);
 
-  /**
-   * 进入机型选择页继续创作其他型号。
-   */
-  const handleDesignOtherModel = () => {
-    setPendingDeviceSheet(null);
-    setActiveDeviceSheet(null);
+  const handleCloseDeviceSheet = useCallback(() => {
+    dismissSheet();
+  }, []);
+
+  const handleDesignOtherModel = useCallback(() => {
+    dismissSheet();
     requestAnimationFrame(() => router.push('/select-device-model'));
-  };
+  }, [router]);
 
-  /**
-   * 手动打开机型选择页。
-   */
-  const handleSelectDeviceModel = () => {
-    setPendingDeviceSheet(null);
-    setActiveDeviceSheet(null);
+  const handleSelectDeviceModel = useCallback(() => {
+    dismissSheet();
     requestAnimationFrame(() => router.push('/select-device-model'));
-  };
+  }, [router]);
 
-  /**
-   * 进入缺少机型登记页。
-   */
-  const handleRegisterDeviceModelEntry = () => {
-    setPendingDeviceSheet(null);
-    setActiveDeviceSheet(null);
+  const handleRegisterDeviceModelEntry = useCallback(() => {
+    dismissSheet();
     requestAnimationFrame(() => router.push('/missing-device-model'));
-  };
+  }, [router]);
+
+  const isWorking = matchingDevice || launchingDesign;
+  const isDisabled = isWorking || deviceSupportStatus === 'checking' || currentSheet !== null;
 
   return (
     <>
@@ -379,15 +353,10 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
                 void handleStartCreate(deviceModel);
               }}
               currentDeviceModel={currentDeviceModel}
-              disabled={
-                matchingDevice ||
-                launchingDesign ||
-                deviceSupportStatus === 'checking' ||
-                blocksOtherSheets
-              }
+              disabled={isDisabled}
             />
 
-            {matchingDevice || launchingDesign ? (
+            {isWorking ? (
               <View
                 pointerEvents="auto"
                 style={{
@@ -441,42 +410,21 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       ) : null}
 
       <UnsupportedDeviceSheet
-        visible={!blocksOtherSheets && activeDeviceSheet === 'unsupported'}
+        visible={isVisible(SHEET_ID.UNSUPPORTED)}
         currentModel={unsupportedDeviceModel ?? '未识别机型'}
         onClose={handleCloseDeviceSheet}
         onRegisterModel={handleRegisterDeviceModelEntry}
         onDesignOtherModel={handleDesignOtherModel}
       />
       <DeviceNotDetectedSheet
-        visible={!blocksOtherSheets && activeDeviceSheet === 'not-detected'}
+        visible={isVisible(SHEET_ID.NOT_DETECTED)}
         onClose={handleCloseDeviceSheet}
         onSelectModel={handleSelectDeviceModel}
       />
       <PrivacyConsentModal
-        visible={privacySheetVisible}
-        onReject={() => exitApp()}
-        onAccept={() => {
-          if (closingPrivacySheet || acceptingPrivacyRef.current) {
-            return;
-          }
-          acceptingPrivacyRef.current = true;
-          setPrivacyConsentHidden(true);
-          setPendingDeviceSheet(null);
-          setActiveDeviceSheet(null);
-          skipNextAutoResolveAfterPrivacyAcceptRef.current = true;
-          setClosingPrivacySheet(true);
-          setPrivacySheetLock(true);
-          clearPrivacySheetUnlockTimer();
-          privacySheetUnlockTimerRef.current = setTimeout(() => {
-            releasePrivacySheetLock();
-          }, 560);
-          void acceptPrivacy().catch(() => {
-            acceptingPrivacyRef.current = false;
-            skipNextAutoResolveAfterPrivacyAcceptRef.current = false;
-            setPrivacyConsentHidden(false);
-            releasePrivacySheetLock();
-          });
-        }}
+        visible={isVisible(SHEET_ID.PRIVACY)}
+        onReject={handlePrivacyReject}
+        onAccept={handlePrivacyAccept}
         onOpenAgreement={() => router.push('/service-agreement')}
         onOpenPrivacy={() => router.push('/privacy-policy')}
       />

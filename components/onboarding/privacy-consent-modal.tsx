@@ -1,5 +1,5 @@
 import { Modal, Pressable, Text, View } from 'react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -13,10 +13,6 @@ type PrivacyConsentModalProps = {
   onOpenPrivacy?: () => void;
 };
 
-/**
- * 首次启动时展示的隐私协议确认 sheet。
- * 样式按最新 Figma「0.1 首次启动app」导出稿还原。
- */
 export function PrivacyConsentModal({
   visible,
   onReject,
@@ -24,23 +20,29 @@ export function PrivacyConsentModal({
   onOpenAgreement,
   onOpenPrivacy,
 }: PrivacyConsentModalProps) {
-  const [accepting, setAccepting] = useState(false);
-  const previousVisibleRef = useRef(visible);
   const { scaleSize } = useDesignScale();
   const bottomPadding = useBottomSafeSpacing({
     minimum: scaleSize(20),
     iosExtra: scaleSize(20),
   });
   const sheetHeight = scaleSize(508);
+  const acceptingRef = useRef(false);
 
   useEffect(() => {
-    if (visible && !previousVisibleRef.current) {
-      setAccepting(false);
+    if (visible) {
+      acceptingRef.current = false;
     }
-    previousVisibleRef.current = visible;
   }, [visible]);
 
-  if (!visible || accepting) {
+  const handleAccept = useCallback(() => {
+    if (acceptingRef.current) {
+      return;
+    }
+    acceptingRef.current = true;
+    onAccept();
+  }, [onAccept]);
+
+  if (!visible) {
     return null;
   }
 
@@ -151,10 +153,7 @@ export function PrivacyConsentModal({
             </Pressable>
 
             <Pressable
-              onPress={() => {
-                setAccepting(true);
-                onAccept();
-              }}
+              onPress={handleAccept}
               style={{
                 flex: 1,
                 height: scaleSize(50),
