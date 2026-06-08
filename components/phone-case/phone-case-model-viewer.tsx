@@ -709,6 +709,55 @@ ${viewerBundleSource}
       return loaded.scene || loaded;
     }
 
+    function normalizeObjectName(value) {
+      return String(value || '').trim().toLowerCase();
+    }
+
+    function shouldNormalizeSideMaterial(material) {
+      const materialName = normalizeObjectName(material && material.name);
+
+      if (materialName.includes('logo')) {
+        return false;
+      }
+
+      return materialName.includes('side dark lines') || materialName === 'matte metallic grey';
+    }
+
+    function normalizeSideMaterial(node) {
+      if (!node.isMesh || !node.material) {
+        return null;
+      }
+
+      const materials = Array.isArray(node.material) ? node.material : [node.material];
+      const normalizedMaterials = [];
+
+      for (const material of materials) {
+        if (!shouldNormalizeSideMaterial(material)) {
+          continue;
+        }
+
+        const materialName = normalizeObjectName(material && material.name);
+        const targetColor = materialName === 'matte metallic grey' ? 0.62 : 0.58;
+
+        if (material.color) {
+          material.color.setRGB(targetColor, targetColor, targetColor);
+        }
+
+        if (typeof material.metalness === 'number') {
+          material.metalness = Math.min(material.metalness, 0.02);
+        }
+
+        if (typeof material.roughness === 'number') {
+          material.roughness = Math.max(material.roughness, 0.68);
+        }
+
+        material.needsUpdate = true;
+        normalizedMaterials.push(material.name || '');
+      }
+
+      return normalizedMaterials.length > 0 ? normalizedMaterials : null;
+    }
+
     function createModelLoader(extension) {
       if (extension === 'fbx') {
         return new FBXLoader();
@@ -771,6 +820,7 @@ async function init() {
             const modelCenter = modelBox.getCenter(new THREE.Vector3());
             model.position.sub(modelCenter);
             const meshNames = [];
+            const normalizedSideMaterials = [];
             let appliedBackground = false;
             let appliedForeground = false;
             model.traverse((node) => {
@@ -779,18 +829,21 @@ async function init() {
                 meshNames.push(node.name || '');
               }
 
+              const normalizedMaterials = normalizeSideMaterial(node);
+              if (normalizedMaterials) {
+                normalizedSideMaterials.push(...normalizedMaterials);
+              }
+
               if (name === 'background') {
                 node.visible = !designTexture;
                 if (!designTexture) {
                   applyTexture(node, backgroundTexture, true, 20, THREE.FrontSide);
-                  attachGlowOverlay(node, 20);
                 }
                 appliedBackground = Boolean(backgroundTexture);
               }
 
               if (name === 'foreground') {
                 applyTexture(node, designTexture, true, 30, THREE.FrontSide);
-                attachGlowOverlay(node, 30);
                 appliedForeground = Boolean(designTexture);
                 return;
               }
@@ -802,6 +855,7 @@ async function init() {
             notifyModelReady({
               extension: modelExtension,
               meshNames,
+              normalizedSideMaterials,
               appliedBackground,
               appliedForeground,
               hasBackgroundTexture: Boolean(backgroundTexture),
@@ -981,7 +1035,13 @@ function PhoneCaseModelViewerBase({
     return () => {
       cancelled = true;
     };
-  }, [baseTextureUri, caseMaterialTextureUri, backgroundTextureUri, backgroundLayerOpacity, foregroundTextureUri]);
+  }, [
+    baseTextureUri,
+    caseMaterialTextureUri,
+    backgroundTextureUri,
+    backgroundLayerOpacity,
+    foregroundTextureUri,
+  ]);
 
   useEffect(() => {
     setModelReady(false);
@@ -1059,7 +1119,7 @@ function PhoneCaseModelViewerBase({
         type?: string;
         payload?: { text?: string; message?: string };
       };
-      debugLog('phone-case-viewer', 'webview message', payload);
+      // debugLog('phone-case-viewer', 'webview message', payload);
 
       if (payload.type === 'status') {
         setLoadingText(payload.payload?.text || '模型加载中...');
@@ -1078,7 +1138,7 @@ function PhoneCaseModelViewerBase({
         onModelStateChange?.('failed');
       }
     } catch {
-      debugLog('phone-case-viewer', 'webview message', event.nativeEvent.data);
+      // debugLog('phone-case-viewer', 'webview message', event.nativeEvent.data);
     }
   };
 

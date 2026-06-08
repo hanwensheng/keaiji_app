@@ -616,8 +616,7 @@ export function SelectionOptionPage({
             paddingBottom: scaleSize(14) + bottomInset,
             minHeight: bottomBarHeight - scaleSize(54),
           }}>
-          <Pressable
-            onPress={() => setDescriptionExpanded((current) => !current)}
+          <View
             style={{
               minHeight: scaleSize(38),
               flexDirection: descriptionExpanded ? 'column' : 'row',
@@ -668,26 +667,37 @@ export function SelectionOptionPage({
                 {selectedOption.subtitle}
               </Text>
 
-              <Svg
-                width={scaleSize(16)}
-                height={scaleSize(16)}
-                viewBox="0 0 16 16"
-                fill="none"
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={scaleSize(10)}
+                onPress={() => setDescriptionExpanded((current) => !current)}
                 style={{
                   marginLeft: scaleSize(8),
                   marginTop: descriptionExpanded ? scaleSize(2) : 0,
-                  transform: [{ rotate: descriptionExpanded ? '180deg' : '0deg' }],
+                  width: scaleSize(20),
+                  height: scaleSize(20),
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}>
-                <Path
-                  d="M4 6L8 10L12 6"
-                  stroke="#222222"
-                  strokeWidth={1.6}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </Svg>
+                <Svg
+                  width={scaleSize(16)}
+                  height={scaleSize(16)}
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  style={{
+                    transform: [{ rotate: descriptionExpanded ? '180deg' : '0deg' }],
+                  }}>
+                  <Path
+                    d="M4 6L8 10L12 6"
+                    stroke="#222222"
+                    strokeWidth={1.6}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </Svg>
+              </Pressable>
             </View>
-          </Pressable>
+          </View>
 
           <Pressable
             accessibilityRole="button"

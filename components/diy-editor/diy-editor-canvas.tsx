@@ -194,7 +194,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
             position: 'absolute',
             inset: scaleCanvasValue(1),
             borderRadius: innerRadius,
-            backgroundColor: 'rgba(255,255,255,0.6)',
+            // backgroundColor: 'rgba(255,255,255,0.6)',
           }}
         />
       ) : null}
@@ -204,8 +204,8 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           style={{
             position: 'absolute',
             inset: 0,
-            borderRadius: innerRadius,
-            backgroundColor: '#FFFFFF',
+            // borderRadius: innerRadius,
+            // backgroundColor: '#FFFFFF',
           }}
         />
       ) : null}
@@ -214,7 +214,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
           <Image
             source={caseBackSource}
-            resizeMode="cover"
+            resizeMode="contain"
             style={{
               position: 'absolute',
               inset: 0,
@@ -225,7 +225,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           {caseMaterialSource ? (
             <Image
               source={caseMaterialSource}
-              resizeMode="cover"
+              resizeMode="contain"
               style={{
                 position: 'absolute',
                 inset: 0,
@@ -271,7 +271,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
           <Image
             source={caseMaskSource}
-            resizeMode="cover"
+            resizeMode="contain"
             style={{
               position: 'absolute',
               inset: 0,

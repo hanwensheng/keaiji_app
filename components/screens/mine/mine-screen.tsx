@@ -386,8 +386,8 @@ export function MineScreen() {
                         <View
                           style={{
                             position: 'absolute',
-                            top: scaleSize(-6),
-                            right: scaleSize(-11),
+                            top: scaleSize(-9),
+                            right: scaleSize(-14),
                             minWidth: scaleSize(14),
                             height: scaleSize(14),
                             paddingHorizontal: scaleSize(4),

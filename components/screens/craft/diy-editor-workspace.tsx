@@ -810,7 +810,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           caseMaterialTextureUri: draft?.product.caseMaterialImageUri,
           maskTextureUri: draft?.product.caseMaskImageUri,
           backgroundTextureUri: isDualMode ? exportImages?.printImg1Uri : undefined,
-          backgroundLayerOpacity: draft?.summary.backgroundLayerOpacity ?? 1,
+          backgroundLayerOpacity: 1,
           foregroundTextureUri:
             isDualMode
               ? exportImages?.printImg2Uri ?? draft?.summary.printImg2Uri

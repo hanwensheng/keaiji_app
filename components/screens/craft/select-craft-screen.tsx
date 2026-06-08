@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import type { ImageSourcePropType } from 'react-native';
+import type { ImageResizeMode, ImageSourcePropType } from 'react-native';
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useFocusEffect } from '@react-navigation/native';
@@ -64,6 +64,8 @@ type StepCardProps = {
   showPreview?: boolean;
   /** 自定义预览图。 */
   previewSource?: ImageSourcePropType;
+  /** 预览图填充方式。 */
+  previewResizeMode?: ImageResizeMode;
   /** 选中后展示在预览态下的补充说明。 */
   selectedDescription?: string;
   /** 第二行说明。 */
@@ -153,9 +155,11 @@ function CheckBadge({
 function StepPreview({
   scaleSize,
   source,
+  resizeMode = 'contain',
 }: {
   scaleSize: (value: number) => number;
   source?: ImageSourcePropType;
+  resizeMode?: ImageResizeMode;
 }) {
   const width = scaleSize(56);
   const height = scaleSize(94);
@@ -171,7 +175,7 @@ function StepPreview({
         backgroundColor: '#F2F2F4',
       }}>
       {source ? (
-        <Image source={source} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+        <Image source={source} style={{ width: '100%', height: '100%' }} resizeMode={resizeMode} />
       ) : null}
     </View>
   );
@@ -248,6 +252,7 @@ function StepCard({
   active = false,
   showPreview = false,
   previewSource,
+  previewResizeMode = 'contain',
   selectedDescription,
   secondaryValue,
   onPress,
@@ -359,12 +364,13 @@ function StepCard({
             event.stopPropagation();
             onPressPreview();
           }}>
-          <StepPreview scaleSize={scaleSize} source={previewSource} />
+          <StepPreview scaleSize={scaleSize} source={previewSource} resizeMode={previewResizeMode} />
         </Pressable>
       ) : (
         <StepPreview
           scaleSize={scaleSize}
           source={shouldShowPreview ? previewSource : undefined}
+          resizeMode={previewResizeMode}
         />
       )}
     </Pressable>
@@ -1004,7 +1010,7 @@ export function SelectCraftScreen() {
       caseMaterialTextureUri: previewModelAssets.caseMaterialImageUri,
       maskTextureUri: previewModelAssets.caseMaskImageUri,
       backgroundTextureUri: previewModelAssets.craftMode === 'dual' ? diySummary?.printImg1Uri : undefined,
-      backgroundLayerOpacity: previewModelAssets.craftMode === 'dual' ? diySummary?.backgroundLayerOpacity ?? 1 : 1,
+      backgroundLayerOpacity: 1,
       foregroundTextureUri: previewModelAssets.craftMode === 'dual' ? diySummary?.printImg2Uri : diySummary?.printImg1Uri,
       allowZRotation: false,
     });
@@ -1015,7 +1021,6 @@ export function SelectCraftScreen() {
     });
   }, [
     currentModel,
-    diySummary?.backgroundLayerOpacity,
     diySummary?.printImg1Uri,
     diySummary?.printImg2Uri,
     latestDesignPreviewUri,
@@ -1244,6 +1249,7 @@ export function SelectCraftScreen() {
                   active={hasCompletedEffectStep}
                   showPreview
                   previewSource={selectedEffectPreviewSource}
+                  previewResizeMode="cover"
                   selectedDescription="双层图立体高级/单层图简约大气"
                   onPress={() => router.push('/select-effect')}
                   scaleSize={scaleSize}
@@ -1266,6 +1272,7 @@ export function SelectCraftScreen() {
                   active={hasCompletedMaterialStep}
                   showPreview
                   previewSource={selectedMaterialPreviewSource}
+                  previewResizeMode="cover"
                   selectedDescription="素肌壳质感高级/晶透壳简约"
                   onPressPreview={handleOpenMaterialSelection}
                   onPress={handleOpenMaterialSelection}
@@ -1288,6 +1295,7 @@ export function SelectCraftScreen() {
                   active={hasCompletedEditorStep}
                   showPreview
                   previewSource={designPreviewSource}
+                  previewResizeMode="contain"
                   selectedDescription="轻松DIY，随心如意"
                   onPress={() => {
                     if (!hasCompletedEffectStep || !hasCompletedMaterialStep) {
