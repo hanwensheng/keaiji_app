@@ -71,7 +71,7 @@ export const DiyEditorToolbar = memo(function DiyEditorToolbar({
           // shadowOffset: { width: 0, height: scaleSize(3) },
           // shadowOpacity: 0.04,
           // shadowRadius: scaleSize(10),
-          elevation: 2,
+          // elevation: 2,
         }}>
         {tools.map((tool) => {
           const active = activeTool === tool;

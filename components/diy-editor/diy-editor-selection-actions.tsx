@@ -53,7 +53,7 @@ function ActionItem({ label, active = false, onPress, children }: ActionItemProp
     <Pressable
       onPress={onPress}
       style={{
-        width: scaleSize(48),
+        width: scaleSize(56),
         height: '100%',
         alignItems: 'center',
         justifyContent: 'center',
@@ -232,7 +232,7 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
           // shadowOffset: { width: 0, height: scaleSize(3) },
           // shadowOpacity: 0.04,
           // shadowRadius: scaleSize(10),
-          elevation: 2,
+          // elevation: 2,
         }}>
         <Pressable
           onPress={onBack}

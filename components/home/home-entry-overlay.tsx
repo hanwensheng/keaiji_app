@@ -50,9 +50,30 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   const startPanelTranslateY = useRef(new Animated.Value(showStartPanel ? 0 : 10)).current;
   const lastAutoResolvedModelRef = useRef<string | null>(null);
   const startPressLockedRef = useRef(false);
+  const skipNextAutoResolveAfterPrivacyAcceptRef = useRef(false);
+  const privacySheetUnlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const privacySheetVisible =
     shouldRenderStartPanel && launchGatesReady && !privacyAccepted && !closingPrivacySheet;
   const blocksOtherSheets = privacySheetVisible || privacySheetLock;
+
+  const clearPrivacySheetUnlockTimer = useCallback(() => {
+    if (privacySheetUnlockTimerRef.current) {
+      clearTimeout(privacySheetUnlockTimerRef.current);
+      privacySheetUnlockTimerRef.current = null;
+    }
+  }, []);
+
+  const releasePrivacySheetLock = useCallback(() => {
+    clearPrivacySheetUnlockTimer();
+    setClosingPrivacySheet(false);
+    setPrivacySheetLock(false);
+  }, [clearPrivacySheetUnlockTimer]);
+
+  useEffect(() => {
+    return () => {
+      clearPrivacySheetUnlockTimer();
+    };
+  }, [clearPrivacySheetUnlockTimer]);
 
   /**
    * 首页空态层显隐过渡。
@@ -183,7 +204,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       setPendingDeviceSheet(null);
       setActiveDeviceSheet(null);
       if (!launchGatesReady || !privacyAccepted) {
-        setClosingPrivacySheet(false);
+        releasePrivacySheetLock();
       }
       return;
     }
@@ -195,8 +216,26 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     }
 
     lastAutoResolvedModelRef.current = currentResolveKey;
-    void handleResolveEntryState(currentDeviceModel, { openSheet: true });
-  }, [currentDeviceModel, handleResolveEntryState, launchGatesReady, privacyAccepted, showStartPanel]);
+
+    if (skipNextAutoResolveAfterPrivacyAcceptRef.current) {
+      skipNextAutoResolveAfterPrivacyAcceptRef.current = false;
+      setDeviceSupportStatus('idle');
+      setResolvedSupportedDevice(null);
+      setUnsupportedDeviceModel(null);
+      setPendingDeviceSheet(null);
+      setActiveDeviceSheet(null);
+      return;
+    }
+
+    void handleResolveEntryState(currentDeviceModel, { openSheet: false });
+  }, [
+    currentDeviceModel,
+    handleResolveEntryState,
+    launchGatesReady,
+    privacyAccepted,
+    releasePrivacySheetLock,
+    showStartPanel,
+  ]);
 
   useEffect(() => {
     if (blocksOtherSheets) {
@@ -204,10 +243,14 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       return;
     }
 
-    if (pendingDeviceSheet) {
+    if (pendingDeviceSheet && activeDeviceSheet !== pendingDeviceSheet) {
       setActiveDeviceSheet(pendingDeviceSheet);
     }
-  }, [blocksOtherSheets, pendingDeviceSheet]);
+
+    if (pendingDeviceSheet) {
+      setPendingDeviceSheet(null);
+    }
+  }, [activeDeviceSheet, blocksOtherSheets, pendingDeviceSheet]);
 
   const handleStartCreate = async (deviceModel: string | null) => {
     if (!launchGatesReady || !privacyAccepted || startPressLockedRef.current) {
@@ -349,13 +392,6 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       />
       <PrivacyConsentModal
         visible={privacySheetVisible}
-        onAfterClose={() => {
-          if (!privacySheetLock) {
-            return;
-          }
-          setClosingPrivacySheet(false);
-          setPrivacySheetLock(false);
-        }}
         onReject={() => exitApp()}
         onAccept={() => {
           if (closingPrivacySheet) {
@@ -363,11 +399,15 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
           }
           setPendingDeviceSheet(null);
           setActiveDeviceSheet(null);
+          skipNextAutoResolveAfterPrivacyAcceptRef.current = true;
           setClosingPrivacySheet(true);
           setPrivacySheetLock(true);
+          clearPrivacySheetUnlockTimer();
+          privacySheetUnlockTimerRef.current = setTimeout(() => {
+            releasePrivacySheetLock();
+          }, 560);
           void acceptPrivacy().catch(() => {
-            setClosingPrivacySheet(false);
-            setPrivacySheetLock(false);
+            releasePrivacySheetLock();
           });
         }}
         onOpenAgreement={() => router.push('/service-agreement')}

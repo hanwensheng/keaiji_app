@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,6 +34,7 @@ export function SelectDeviceModelScreen() {
   const [models, setModels] = useState<CatalogModel[]>([]);
   const [loadingBrands, setLoadingBrands] = useState(true);
   const [loadingModels, setLoadingModels] = useState(false);
+  const [submittingModelId, setSubmittingModelId] = useState<string | null>(null);
   const [selectedBrand, setSelectedBrand] = useState('');
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
   const routeMode = pickFirstParam(params.mode);
@@ -139,51 +140,52 @@ export function SelectDeviceModelScreen() {
    * 选中机型后，按入口模式新增工作区或替换当前工作区。
    */
   const handleSelectModel = async (model: CatalogModel) => {
-    if (!currentBrand) {
+    if (!currentBrand || submittingModelId) {
       return;
     }
 
+    setSubmittingModelId(model.id);
     setSelectedModel(model.name);
-    const modelAssets = buildModelAssets(model);
 
-    const nextDraft =
-      routeMode === 'replace' && routeDraftId
-        ? await replaceDraftDevice(routeDraftId, {
-            brandId: currentBrand.id,
-            brandLogoUri: currentBrand.logoUri,
-            ...modelAssets,
-            modelId: model.id,
-            modelName: model.name,
-            brandName: currentBrand.label,
-          })
-        : await createDiyDraft({
-            modelName: model.name,
-            brandName: currentBrand.label,
-            brandLogoUri: currentBrand.logoUri,
-            ...modelAssets,
-          });
+    try {
+      const modelAssets = buildModelAssets(model);
 
-    if (!nextDraft) {
-      return;
+      const nextDraft =
+        routeMode === 'replace' && routeDraftId
+          ? await replaceDraftDevice(routeDraftId, {
+              brandId: currentBrand.id,
+              brandLogoUri: currentBrand.logoUri,
+              ...modelAssets,
+              modelId: model.id,
+              modelName: model.name,
+              brandName: currentBrand.label,
+            })
+          : await createDiyDraft({
+              modelName: model.name,
+              brandName: currentBrand.label,
+              brandLogoUri: currentBrand.logoUri,
+              ...modelAssets,
+            });
+
+      if (!nextDraft) {
+        setSelectedModel(null);
+        return;
+      }
+
+      await updateDraftProductSelection(nextDraft.draftId, {
+        brandId: currentBrand.id,
+        brandLogoUri: currentBrand.logoUri,
+        ...modelAssets,
+        modelId: model.id,
+      });
+
+      await setActiveDiyDraftId(nextDraft.draftId);
+      router.dismissTo('/home' as Href);
+    } catch {
+      setSelectedModel(null);
+    } finally {
+      setSubmittingModelId(null);
     }
-
-    await updateDraftProductSelection(nextDraft.draftId, {
-      brandId: currentBrand.id,
-      brandLogoUri: currentBrand.logoUri,
-      ...modelAssets,
-      modelId: model.id,
-    });
-
-    await setActiveDiyDraftId(nextDraft.draftId);
-    router.dismissAll();
-    router.replace({
-      pathname: '/home',
-      params: {
-        draftId: nextDraft.draftId,
-        model: nextDraft.product.modelName,
-        brand: nextDraft.product.brandName,
-      },
-    });
   };
 
   return (
@@ -263,6 +265,9 @@ export function SelectDeviceModelScreen() {
           items={brands.map(({ key, label, logoUri }) => ({ key, label, logoUri }))}
           selectedKey={selectedBrand}
           onChange={(key) => {
+            if (submittingModelId) {
+              return;
+            }
             setSelectedBrand(key);
             setSelectedModel(null);
           }}
@@ -314,10 +319,12 @@ export function SelectDeviceModelScreen() {
             {models.map((model, index) => {
               const modelName = model.name;
               const isSelected = selectedModel !== null && modelName === selectedModel;
+              const isSubmittingCurrentModel = submittingModelId === model.id;
 
               return (
                 <Pressable
                   key={`${currentBrand?.key ?? 'brand'}-${model.id ?? modelName}-${index}`}
+                  disabled={Boolean(submittingModelId)}
                   onPress={() => {
                     void handleSelectModel(model);
                   }}
@@ -325,6 +332,7 @@ export function SelectDeviceModelScreen() {
                     minHeight: scaleSize(63),
                     backgroundColor: '#FFFFFF',
                     position: 'relative',
+                    opacity: submittingModelId && !isSubmittingCurrentModel ? 0.55 : 1,
                   }}>
                   {isSelected ? (
                     <View
@@ -354,7 +362,7 @@ export function SelectDeviceModelScreen() {
                         lineHeight: scaleSize(16),
                         fontWeight: '400',
                       }}>
-                      {modelName}
+                      {isSubmittingCurrentModel ? `${modelName}  处理中...` : modelName}
                     </Text>
                   </View>
 
