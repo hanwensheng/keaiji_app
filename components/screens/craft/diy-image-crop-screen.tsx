@@ -301,6 +301,7 @@ export function DiyImageCropScreen() {
       if (mode === 'cutout') {
         const savedCutout = await storePendingCutoutAsset({
           draftId,
+          scene: sceneKey,
           name: fileName,
           asset: {
             uri: result.uri,

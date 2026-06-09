@@ -124,7 +124,7 @@ export function HomeStartPanel({
               marginTop: scaleSize(16),
               color: '#222222',
               fontSize: scaleSize(16),
-              lineHeight: scaleSize(16),
+              // lineHeight: scaleSize(16),
               fontWeight: '500',
               textAlign: 'center',
             }}>

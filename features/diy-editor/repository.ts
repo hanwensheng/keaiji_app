@@ -341,6 +341,10 @@ function isValidDiyDraftShape(parsed?: DiyDraft | null): parsed is DiyDraft {
   );
 }
 
+function normalizeDiySceneKey(value?: string): DiySceneKey | undefined {
+  return value === 'background' || value === 'foreground' ? value : undefined;
+}
+
 function clearDraftRenderedImages(draft: DiyDraft) {
   draft.renderedPreviewUri = undefined;
   draft.renderedPreviewRemoteUri = undefined;
@@ -576,7 +580,6 @@ export async function duplicateDiyDraft(draftId: string) {
   nextDraft.pendingCutoutAssetId = nextDraft.pendingCutoutAssetId
     ? assetIdMap.get(nextDraft.pendingCutoutAssetId) ?? nextDraft.pendingCutoutAssetId
     : undefined;
-
   if (nextDraft.renderedPreviewUri) {
     const previewExtension = resolveAssetExtension({ uri: nextDraft.renderedPreviewUri });
     nextDraft.renderedPreviewUri =
@@ -723,6 +726,7 @@ async function loadDiyDraftFile(draftId: string) {
       schemaVersion: DIY_DRAFT_SCHEMA_VERSION,
       assets: parsed.assets,
       pendingCutoutAssetId: parsed.pendingCutoutAssetId,
+      pendingCutoutSceneKey: normalizeDiySceneKey(parsed.pendingCutoutSceneKey),
       summary: parsed.summary,
     };
 
@@ -976,6 +980,7 @@ export async function clearDraftDesign(draftId: string) {
   draft.assets = [];
   clearDraftRenderedImages(draft);
   draft.pendingCutoutAssetId = undefined;
+  draft.pendingCutoutSceneKey = undefined;
   draft.product.effectKey = undefined;
   draft.product.effectId = undefined;
   draft.product.effectLabel = undefined;
@@ -1018,6 +1023,7 @@ export async function updateDraftCraftMode(draftId: string, craftMode: DiyCraftM
   draft.assets = [];
   clearDraftRenderedImages(draft);
   draft.pendingCutoutAssetId = undefined;
+  draft.pendingCutoutSceneKey = undefined;
   draft.activeScene = craftMode === 'dual' ? 'background' : 'foreground';
   draft.status = 'editing';
   resetDraftAssetsDirectory(draftId);
@@ -1082,6 +1088,7 @@ export async function replaceDraftDevice(
   draft.assets = [];
   clearDraftRenderedImages(draft);
   draft.pendingCutoutAssetId = undefined;
+  draft.pendingCutoutSceneKey = undefined;
   draft.activeScene = draft.product.craftMode === 'dual' ? 'background' : 'foreground';
   draft.status = 'editing';
   resetDraftAssetsDirectory(draftId);
@@ -1232,6 +1239,7 @@ export async function addImageAssetToDraft(params: {
   draft.activeScene = params.scene;
   clearDraftRenderedImages(draft);
   draft.pendingCutoutAssetId = undefined;
+  draft.pendingCutoutSceneKey = undefined;
   draft.status = 'editing';
   draft.updatedAt = createNowIsoString();
 
@@ -1471,11 +1479,13 @@ async function deleteRemoteCutoutAsset(remoteId?: string) {
 
 /**
  * 仅保存 AI 抠图结果到草稿图库，并挂起为“待确认添加”的状态。
- * 该资产会先回到编辑器里展示确认弹层，用户确认后才真正插入前景图。
+ * 该资产会先回到编辑器里展示确认弹层，用户确认后才真正插入发起抠图的场景。
  */
 export async function storePendingCutoutAsset(params: {
   /** 草稿 ID。 */
   draftId: string;
+  /** 确认添加时要插入的场景。 */
+  scene: DiySceneKey;
   /** 抠图后的图片信息。 */
   asset: LocalDraftAssetInput;
   /** 来源素材资产 ID。 */
@@ -1500,6 +1510,8 @@ export async function storePendingCutoutAsset(params: {
   savedAsset.fileName = params.name || savedAsset.fileName;
   draft.assets = [savedAsset, ...draft.assets.filter((item) => item.id !== savedAsset.id)];
   draft.pendingCutoutAssetId = savedAsset.id;
+  draft.pendingCutoutSceneKey = params.scene;
+  draft.activeScene = params.scene;
   clearDraftRenderedImages(draft);
   draft.status = 'editing';
   draft.updatedAt = createNowIsoString();
@@ -1555,7 +1567,7 @@ export async function addCutoutAssetToDraft(params: {
     return null;
   }
 
-  const targetSceneKey = draft.activeScene;
+  const targetSceneKey = normalizeDiySceneKey(draft.pendingCutoutSceneKey) ?? draft.activeScene;
   const scene = draft.scenes[targetSceneKey];
   const nextElement = createImageLikeElement({
     type: 'cutout',
@@ -1570,6 +1582,7 @@ export async function addCutoutAssetToDraft(params: {
   draft.scenes[targetSceneKey].elements.push(nextElement);
   draft.activeScene = targetSceneKey;
   draft.pendingCutoutAssetId = undefined;
+  draft.pendingCutoutSceneKey = undefined;
   clearDraftRenderedImages(draft);
   draft.status = 'editing';
   draft.updatedAt = createNowIsoString();
@@ -1615,6 +1628,7 @@ export async function removeDraftAsset(params: {
 
   if (draft.pendingCutoutAssetId === params.assetId) {
     draft.pendingCutoutAssetId = undefined;
+    draft.pendingCutoutSceneKey = undefined;
   }
 
   clearDraftRenderedImages(draft);

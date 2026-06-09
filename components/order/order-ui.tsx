@@ -960,7 +960,7 @@ export function OrderSelectionRow({
           flex: 1,
           color: '#222222',
           fontSize: scaleSize(14),
-          lineHeight: scaleSize(14),
+          // lineHeight: scaleSize(14),
           fontWeight: '400',
           includeFontPadding: false,
         }}>

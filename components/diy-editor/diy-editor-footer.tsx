@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -11,6 +11,8 @@ type DiyEditorFooterProps = {
   onSubmit: () => void;
   /** 是否处于提交中。 */
   submitting?: boolean;
+  /** 是否正在打开预览。 */
+  previewing?: boolean;
 };
 
 /**
@@ -20,6 +22,7 @@ export const DiyEditorFooter = memo(function DiyEditorFooter({
   onPreview,
   onSubmit,
   submitting = false,
+  previewing = false,
 }: DiyEditorFooterProps) {
   const { scaleSize } = useDesignScale();
   const bottomInset = useBottomSafeSpacing({ minimum: scaleSize(24) });
@@ -42,25 +45,30 @@ export const DiyEditorFooter = memo(function DiyEditorFooter({
         }}>
         <Pressable
           onPress={onPreview}
+          disabled={previewing}
           style={{
             width: scaleSize(100),
             height: scaleSize(50),
             borderRadius: scaleSize(25),
-            backgroundColor: '#FFFFFF',
+            backgroundColor: previewing ? '#F7F7F7' : '#FFFFFF',
             borderWidth: 1,
-            borderColor: '#222222',
+            borderColor: previewing ? '#B8B8B8' : '#222222',
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <Text
-            style={{
-              color: '#222222',
-              fontSize: scaleSize(16),
-              lineHeight: scaleSize(20),
-              fontWeight: '500',
-            }}>
-            预览
-          </Text>
+          {previewing ? (
+            <ActivityIndicator size="small" color="#222222" />
+          ) : (
+            <Text
+              style={{
+                color: '#222222',
+                fontSize: scaleSize(16),
+                lineHeight: scaleSize(20),
+                fontWeight: '500',
+              }}>
+              预览
+            </Text>
+          )}
         </Pressable>
 
         <Pressable

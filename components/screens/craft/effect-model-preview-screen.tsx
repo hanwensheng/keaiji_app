@@ -94,7 +94,7 @@ export function EffectModelPreviewScreen() {
   );
   const selectedEffect = effectOptions[selectedIndex] ?? effectOptions[0];
   const fallbackImageUri = selectedEffect?.imageUri ?? selectedEffect?.previewImageUris[0];
-  const arrowButtonSize = scaleSize(36);
+  const arrowButtonSize = scaleSize(28);
   const availableWidth = Math.max(windowWidth - scaleSize(20), scaleSize(220));
   const availableHeight = Math.max(
     windowHeight - insets.top - Math.max(insets.bottom, scaleSize(20)) - scaleSize(112),

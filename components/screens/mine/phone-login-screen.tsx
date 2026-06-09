@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { BackHandler, Pressable, Text, View } from 'react-native';
+import { BackHandler, Keyboard, Platform, Pressable, Text, View } from 'react-native';
 
 import { MinePageShell, MinePrimaryButton } from '@/components/mine';
 import { AlignedTextInput } from '@/components/ui/aligned-text-input';
@@ -8,6 +8,15 @@ import { normalizePhoneNumber, useAccountProfile } from '@/features/account';
 import { setLatestLoginReturnTo } from '@/features/account/login-return-to';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
+
+const SMS_REUSE_WINDOW_MS = 56 * 1000;
+
+type LastSmsRequest = {
+  phone: string;
+  openId: string;
+  returnTo: string;
+  sentAt: number;
+};
 
 /**
  * 其他手机号登录页。
@@ -24,12 +33,22 @@ export function PhoneLoginScreen() {
   const { showToast } = useTransientToast();
   const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [lastSmsRequest, setLastSmsRequest] = useState<LastSmsRequest | null>(null);
   const rawMode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
   const rawOpenId = Array.isArray(params.openId) ? params.openId[0] : params.openId;
   const rawReturnTo = Array.isArray(params.returnTo) ? params.returnTo[0] : params.returnTo;
   const returnTo = rawReturnTo?.trim();
-  const isWechatBindMode = rawMode === 'wechat-bind' && Boolean(rawOpenId?.trim());
+  const openId = rawOpenId?.trim() ?? '';
+  const isWechatBindMode = rawMode === 'wechat-bind' && Boolean(openId);
   const normalizedPhone = normalizePhoneNumber(phone);
+  const isReusableSmsRequest = () =>
+    lastSmsRequest !== null &&
+    lastSmsRequest.phone === normalizedPhone &&
+    lastSmsRequest.openId === (isWechatBindMode ? openId : '') &&
+    lastSmsRequest.returnTo === (returnTo ?? '') &&
+    Date.now() - lastSmsRequest.sentAt < SMS_REUSE_WINDOW_MS;
+  const canReuseSmsCode = isReusableSmsRequest();
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
@@ -38,6 +57,33 @@ export function PhoneLoginScreen() {
       subscription.remove();
     };
   }, []);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSubscription = Keyboard.addListener(showEvent, () => setKeyboardVisible(true));
+    const hideSubscription = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false));
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!lastSmsRequest) {
+      return;
+    }
+
+    const remainingMs = SMS_REUSE_WINDOW_MS - (Date.now() - lastSmsRequest.sentAt);
+    if (remainingMs <= 0) {
+      setLastSmsRequest(null);
+      return;
+    }
+
+    const timer = setTimeout(() => setLastSmsRequest(null), remainingMs);
+    return () => clearTimeout(timer);
+  }, [lastSmsRequest]);
 
   const handleBackToLogin = useCallback(() => {
     setLatestLoginReturnTo(returnTo);
@@ -57,10 +103,7 @@ export function PhoneLoginScreen() {
       return;
     }
 
-    try {
-      setSubmitting(true);
-      setLatestLoginReturnTo(returnTo);
-      await requestSmsCode(normalizedPhone);
+    const navigateToCode = () => {
       router.push({
         pathname: '/mine-login-code',
         params: {
@@ -68,12 +111,30 @@ export function PhoneLoginScreen() {
           ...(isWechatBindMode
             ? {
                 mode: 'wechat-bind',
-                openId: rawOpenId?.trim(),
+                openId,
               }
             : null),
           ...(returnTo ? { returnTo } : null),
         },
       });
+    };
+
+    if (isReusableSmsRequest()) {
+      navigateToCode();
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      setLatestLoginReturnTo(returnTo);
+      await requestSmsCode(normalizedPhone);
+      setLastSmsRequest({
+        phone: normalizedPhone,
+        openId: isWechatBindMode ? openId : '',
+        returnTo: returnTo ?? '',
+        sentAt: Date.now(),
+      });
+      navigateToCode();
     } catch (error) {
       showToast(error instanceof Error ? error.message : '验证码发送失败，请稍后再试');
     } finally {
@@ -86,14 +147,15 @@ export function PhoneLoginScreen() {
       <MinePageShell
         title=""
         onBack={handleBackToLogin}
-        scrollable={false}
         backgroundColor="#FFFFFF"
-        bodyPaddingHorizontal={28}>
+        bodyPaddingHorizontal={28}
+        contentContainerStyle={{ flexGrow: 1 }}>
         <View
           style={{
             flex: 1,
             alignItems: 'center',
-            paddingTop: scaleSize(58),
+            paddingTop: scaleSize(keyboardVisible ? 18 : 58),
+            paddingBottom: scaleSize(keyboardVisible ? 24 : 0),
           }}>
           <Text
             style={{
@@ -121,7 +183,9 @@ export function PhoneLoginScreen() {
           <View
             style={{
               width: '100%',
-              marginTop: scaleSize(isWechatBindMode ? 55 : 120),
+              marginTop: scaleSize(
+                keyboardVisible ? (isWechatBindMode ? 24 : 36) : isWechatBindMode ? 55 : 120
+              ),
               height: scaleSize(56),
               borderRadius: scaleSize(28),
               backgroundColor: '#F7F7F7',
@@ -167,10 +231,14 @@ export function PhoneLoginScreen() {
           <View
             style={{
               width: '100%',
-              marginTop: scaleSize(isWechatBindMode ? 34 : 82),
+              marginTop: scaleSize(
+                keyboardVisible ? (isWechatBindMode ? 22 : 26) : isWechatBindMode ? 34 : 82
+              ),
             }}>
             <MinePrimaryButton
-              label={submitting ? '处理中...' : isWechatBindMode ? '发送验证码' : '登录'}
+              label={
+                submitting ? '处理中...' : canReuseSmsCode ? '继续输入验证码' : isWechatBindMode ? '发送验证码' : '登录'
+              }
               onPress={() => {
                 void handleNext();
               }}

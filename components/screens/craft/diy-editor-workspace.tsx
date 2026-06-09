@@ -363,8 +363,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     panY: number;
   } | null>(null);
   const previewRequestTokenRef = useRef(0);
+  const previewOpeningRef = useRef(false);
   const [exportLayerMode, setExportLayerMode] = useState<ExportLayerMode>('composite');
   const [submitting, setSubmitting] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
   const [cutoutPanelVisible, setCutoutPanelVisible] = useState(false);
   const [cutoutPanelMode, setCutoutPanelMode] = useState<'library' | 'guide'>('library');
   const [helpVisible, setHelpVisible] = useState(false);
@@ -396,8 +398,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const opacitySliderHeight = scaleEditorSize(DIY_OPACITY_SLIDER_GROUP_HEIGHT);
   const canvasRenderWidth = scaleSize(DIY_CANVAS_WIDTH) * canvasDisplayScale;
   const canvasRenderHeight = scaleSize(DIY_CANVAS_HEIGHT) * canvasDisplayScale;
+  const canvasFrameLeft = scaleEditorSize(DIY_CANVAS_FRAME_LEFT);
+  const canvasFrameTop = scaleEditorSize(DIY_CANVAS_FRAME_TOP);
   const opacitySliderTop =
-    scaleEditorSize(DIY_CANVAS_FRAME_TOP) + (canvasRenderHeight - opacitySliderHeight) / 2;
+    canvasFrameTop + (canvasRenderHeight - opacitySliderHeight) / 2;
 
   const {
     draft,
@@ -529,6 +533,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    * 返回编辑器页时刷新草稿。
    * 主要用于承接裁剪页完成后的新增图片回填。
    */
+  useFocusEffect(
+    useCallback(() => {
+      previewOpeningRef.current = false;
+      setPreviewing(false);
+    }, [])
+  );
+
   useFocusEffect(
     useCallback(() => {
       if (!draft?.draftId) {
@@ -780,48 +791,66 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    * 打开预览。
    */
   const handleOpenPreview = useCallback(async () => {
+    if (previewOpeningRef.current) {
+      return;
+    }
+
     if (pendingCutoutAsset) {
       showGlobalToast('请先确认或取消当前抠图结果');
       return;
     }
 
+    previewOpeningRef.current = true;
+    setPreviewing(true);
     closeAllEditorPopups();
     const requestToken = previewRequestTokenRef.current + 1;
     previewRequestTokenRef.current = requestToken;
     InteractionManager.runAfterInteractions(() => {
       void (async () => {
-        const exportImages = await captureOrderPrintImages({ textureResult: 'tmpfile' });
-        const uri = exportImages?.renderedPreviewUri;
+        let didNavigate = false;
 
-        if (!uri || previewRequestTokenRef.current !== requestToken) {
-          return;
+        try {
+          const exportImages = await captureOrderPrintImages({ textureResult: 'tmpfile' });
+          const uri = exportImages?.renderedPreviewUri;
+
+          if (!uri || previewRequestTokenRef.current !== requestToken) {
+            return;
+          }
+
+          const sessionId = createPreviewSession({
+            source: 'editor',
+            title: '预览',
+            imageUri: uri,
+            modelUrl: draft?.product.caseModelGlbUri,
+            modelName: draft?.product.modelName,
+            brandName: draft?.product.brandName,
+            effectLabel: draft?.product.effectLabel,
+            materialLabel: draft?.product.materialLabel,
+            baseTextureUri: draft?.product.caseBackImageUri ?? draft?.product.caseBaseImageUri,
+            caseMaterialTextureUri: draft?.product.caseMaterialImageUri,
+            maskTextureUri: draft?.product.caseMaskImageUri,
+            backgroundTextureUri: isDualMode ? exportImages?.printImg1Uri : undefined,
+            backgroundLayerOpacity: 1,
+            foregroundTextureUri:
+              isDualMode
+                ? exportImages?.printImg2Uri ?? draft?.summary.printImg2Uri
+                : exportImages?.printImg1Uri,
+            texturesReady: true,
+            allowZRotation: false,
+          });
+          router.push({
+            pathname: '/design-preview',
+            params: { sessionId },
+          });
+          didNavigate = true;
+        } catch {
+          showGlobalToast('预览生成失败，请稍后重试');
+        } finally {
+          if (!didNavigate) {
+            previewOpeningRef.current = false;
+            setPreviewing(false);
+          }
         }
-
-        const sessionId = createPreviewSession({
-          source: 'editor',
-          title: '预览',
-          imageUri: uri,
-          modelUrl: draft?.product.caseModelGlbUri,
-          modelName: draft?.product.modelName,
-          brandName: draft?.product.brandName,
-          effectLabel: draft?.product.effectLabel,
-          materialLabel: draft?.product.materialLabel,
-          baseTextureUri: draft?.product.caseBackImageUri ?? draft?.product.caseBaseImageUri,
-          caseMaterialTextureUri: draft?.product.caseMaterialImageUri,
-          maskTextureUri: draft?.product.caseMaskImageUri,
-          backgroundTextureUri: isDualMode ? exportImages?.printImg1Uri : undefined,
-          backgroundLayerOpacity: 1,
-          foregroundTextureUri:
-            isDualMode
-              ? exportImages?.printImg2Uri ?? draft?.summary.printImg2Uri
-              : exportImages?.printImg1Uri,
-          texturesReady: true,
-          allowZRotation: false,
-        });
-        router.push({
-          pathname: '/design-preview',
-          params: { sessionId },
-        });
       })();
     });
   }, [captureOrderPrintImages, closeAllEditorPopups, draft, isDualMode, pendingCutoutAsset, router]);
@@ -1285,6 +1314,50 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             width: '100%',
             position: 'relative',
           }}>
+          <Pressable
+            onPress={() => selectElement(undefined)}
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: canvasFrameLeft,
+              backgroundColor: 'transparent',
+            }}
+          />
+          <Pressable
+            onPress={() => selectElement(undefined)}
+            style={{
+              position: 'absolute',
+              left: canvasFrameLeft + canvasRenderWidth,
+              top: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: 'transparent',
+            }}
+          />
+          <Pressable
+            onPress={() => selectElement(undefined)}
+            style={{
+              position: 'absolute',
+              left: canvasFrameLeft,
+              top: 0,
+              width: canvasRenderWidth,
+              height: canvasFrameTop,
+              backgroundColor: 'transparent',
+            }}
+          />
+          <Pressable
+            onPress={() => selectElement(undefined)}
+            style={{
+              position: 'absolute',
+              left: canvasFrameLeft,
+              top: canvasFrameTop + canvasRenderHeight,
+              width: canvasRenderWidth,
+              bottom: 0,
+              backgroundColor: 'transparent',
+            }}
+          />
           {isDualMode && draft.activeScene === 'foreground' ? (
             <View
               style={{
@@ -1303,8 +1376,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           <View
             style={{
               position: 'absolute',
-              left: scaleEditorSize(DIY_CANVAS_FRAME_LEFT),
-              top: scaleEditorSize(DIY_CANVAS_FRAME_TOP),
+              left: canvasFrameLeft,
+              top: canvasFrameTop,
             }}>
             <GestureDetector gesture={canvasViewportGesture}>
               <View
@@ -1554,6 +1627,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         <DiyEditorFooter
           onPreview={handleOpenPreview}
           onSubmit={handleOpenSubmitConfirm}
+          previewing={previewing}
           submitting={submitting}
         />
       )}

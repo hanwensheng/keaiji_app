@@ -143,13 +143,28 @@ function normalizeProduct(product: OrderProductSnapshot): OrderProductSnapshot {
   };
 }
 
+function normalizeLifecycleTime(value?: string) {
+  if (!value) {
+    return undefined;
+  }
+
+  const timestamp = Date.parse(value);
+  return Number.isNaN(timestamp) ? undefined : new Date(timestamp).toISOString();
+}
+
 function normalizeOrderRecord(input: OrderRecord): OrderRecord {
   const normalizedCreatedAt =
     typeof input.createdAt === 'string' && !Number.isNaN(Date.parse(input.createdAt))
       ? new Date(Date.parse(input.createdAt)).toISOString()
       : new Date().toISOString();
+  const normalizedPaidAt = input.status === 'pending-payment' ? undefined : normalizeLifecycleTime(input.paidAt);
+  const normalizedShippedAt =
+    input.status === 'pending-payment' || input.status === 'pending-shipment'
+      ? undefined
+      : normalizeLifecycleTime(input.shippedAt);
+  const normalizedCompletedAt = input.status === 'completed' ? normalizeLifecycleTime(input.completedAt) : undefined;
   const normalizedPaymentDeadlineAt = resolvePaymentDeadlineAt(normalizedCreatedAt, input.paymentDeadlineAt);
-  const normalizedRefundDeadlineAt = resolveRefundDeadlineAt(input.paidAt, input.refundDeadlineAt);
+  const normalizedRefundDeadlineAt = resolveRefundDeadlineAt(normalizedPaidAt, input.refundDeadlineAt);
   const normalizedStatus = isPaymentExpired(input.status, normalizedPaymentDeadlineAt) ? 'closed' : input.status;
 
   return {
@@ -166,6 +181,9 @@ function normalizeOrderRecord(input: OrderRecord): OrderRecord {
     paymentDeadlineAt: normalizedPaymentDeadlineAt,
     refundDeadlineAt: normalizedRefundDeadlineAt,
     createdAt: normalizedCreatedAt,
+    paidAt: normalizedPaidAt,
+    shippedAt: normalizedShippedAt,
+    completedAt: normalizedCompletedAt,
     review: input.review
       ? {
           ...input.review,

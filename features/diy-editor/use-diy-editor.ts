@@ -83,6 +83,22 @@ type GestureSnapshot = {
   draft: DiyDraft;
 };
 
+function createDraftEditSignature(draft: DiyDraft) {
+  return JSON.stringify({
+    activeScene: draft.activeScene,
+    background: draft.scenes.background.elements,
+    foreground: draft.scenes.foreground.elements,
+    assets: draft.assets.map((asset) => ({
+      id: asset.id,
+      kind: asset.kind,
+      uri: asset.uri,
+      remoteUri: asset.remoteUri,
+    })),
+    pendingCutoutAssetId: draft.pendingCutoutAssetId,
+    pendingCutoutSceneKey: draft.pendingCutoutSceneKey,
+  });
+}
+
 /**
  * DIY 编辑器核心状态与行为 Hook。
  * 负责草稿加载、自动保存、元素编辑、历史记录、图片导入和提交回填。
@@ -574,7 +590,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   }, [router]);
 
   /**
-   * 将图库中的抠图结果真正添加到前景图层。
+   * 将图库中的抠图结果真正添加到目标编辑场景。
    */
   const addCutoutToCanvas = useCallback(
     async (assetId: string) => {
@@ -1296,8 +1312,36 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       return null;
     }
 
+    const previousDraft = draftRef.current;
+    const previousElementIds = new Set(
+      [
+        ...(previousDraft?.scenes.background.elements ?? []),
+        ...(previousDraft?.scenes.foreground.elements ?? []),
+      ].map((element) => element.id)
+    );
+    const insertedElementId = [
+      ...latestDraft.scenes.background.elements,
+      ...latestDraft.scenes.foreground.elements,
+    ].find((element) => !previousElementIds.has(element.id))?.id;
+    const hasEditChanges =
+      previousDraft !== null &&
+      previousDraft.draftId === latestDraft.draftId &&
+      createDraftEditSignature(previousDraft) !== createDraftEditSignature(latestDraft);
+
+    if (hasEditChanges) {
+      pushHistorySnapshot(previousDraft);
+    }
+
     commitDraftState(latestDraft);
     setUiState((current) => {
+      if (insertedElementId) {
+        return {
+          ...current,
+          activeTool: null,
+          selectedElementId: insertedElementId,
+        };
+      }
+
       if (!current.selectedElementId) {
         return current;
       }
@@ -1314,11 +1358,13 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
             selectedElementId: undefined,
           };
     });
-    setHistoryPast([]);
+    if (!hasEditChanges) {
+      setHistoryPast([]);
+    }
     setHistoryFuture([]);
 
     return latestDraft;
-  }, [commitDraftState, draftId]);
+  }, [commitDraftState, draftId, pushHistorySnapshot]);
 
   return {
     draft,

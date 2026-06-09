@@ -263,7 +263,7 @@ export function MyOrdersScreen() {
   const handleOpenDetail = (order: OrderRecord) => {
     const displayStatus = getDisplayOrderStatus(order);
 
-    if (displayStatus === 'cancelled' || displayStatus === 'closed') {
+    if (displayStatus === 'cancelled') {
       return;
     }
 

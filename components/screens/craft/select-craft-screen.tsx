@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { ImageResizeMode, ImageSourcePropType } from 'react-native';
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
@@ -92,6 +92,8 @@ type CraftBottomActionsProps = {
   onSubmit: () => void;
   /** 是否提交中。 */
   submitting?: boolean;
+  /** 是否正在打开预览。 */
+  previewing?: boolean;
   /** 底部动态安全距离。 */
   bottomPadding: number;
   /** 避开首页底部主 tabbar 的吸底偏移。 */
@@ -407,6 +409,7 @@ function CraftBottomActions({
   onPreview,
   onSubmit,
   submitting = false,
+  previewing = false,
   bottomPadding,
   bottomOffset,
   scaleSize,
@@ -438,26 +441,31 @@ function CraftBottomActions({
         }}>
         <Pressable
           onPress={onPreview}
+          disabled={previewing}
           style={{
             width: scaleSize(132),
             height: scaleSize(50),
             borderRadius: 999,
             borderWidth: scaleSize(1.4),
-            borderColor: '#15171E',
-            backgroundColor: '#FFFFFF',
+            borderColor: previewing ? '#B8B8B8' : '#15171E',
+            backgroundColor: previewing ? '#F7F7F7' : '#FFFFFF',
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <Text
-            style={{
-              color: '#15171E',
-              fontSize: scaleSize(15),
-              lineHeight: scaleSize(20),
-              fontWeight: '600',
-              textDecorationLine: 'none',
-            }}>
-            预览
-          </Text>
+          {previewing ? (
+            <ActivityIndicator size="small" color="#15171E" />
+          ) : (
+            <Text
+              style={{
+                color: '#15171E',
+                fontSize: scaleSize(15),
+                lineHeight: scaleSize(20),
+                fontWeight: '600',
+                textDecorationLine: 'none',
+              }}>
+              预览
+            </Text>
+          )}
         </Pressable>
 
         <Pressable
@@ -540,11 +548,13 @@ export function SelectCraftScreen() {
   const [hasResolvedDraftOnce, setHasResolvedDraftOnce] = useState(false);
   const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
   const [creatingDraft, setCreatingDraft] = useState(false);
   const [transitioningMessage, setTransitioningMessage] = useState<string | null>(null);
   const [myDesignPendingAction, setMyDesignPendingAction] = useState<MyDesignPendingAction | null>(
     null
   );
+  const previewOpeningRef = useRef(false);
   const draftHeaderTabs = useMemo(
     () => buildDraftTabLabels(mergeDraftTabDetails(draftTabs, draftTabDetails)),
     [draftTabDetails, draftTabs]
@@ -818,6 +828,8 @@ export function SelectCraftScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      previewOpeningRef.current = false;
+      setPreviewing(false);
       void hydrateDraft();
       void hydrateCatalogOptions();
     }, [hydrateCatalogOptions, hydrateDraft])
@@ -992,33 +1004,46 @@ export function SelectCraftScreen() {
    * 预览当前最新成图。
    */
   const handlePreviewDesign = useCallback(() => {
+    if (previewOpeningRef.current) {
+      return;
+    }
+
     if (!latestDesignPreviewUri) {
       showToast('暂无可预览内容，请先完成图案设计');
       return;
     }
 
-    const sessionId = createPreviewSession({
-      source: 'craft',
-      title: '预览',
-      imageUri: latestDesignPreviewUri,
-      modelUrl: previewModelAssets.caseModelGlbUri,
-      modelName: currentModel,
-      brandName: routeBrand ?? undefined,
-      effectLabel: selectedEffectTitle ?? undefined,
-      materialLabel: materialValue ?? undefined,
-      baseTextureUri: previewModelAssets.caseBackImageUri ?? previewModelAssets.caseBaseImageUri,
-      caseMaterialTextureUri: previewModelAssets.caseMaterialImageUri,
-      maskTextureUri: previewModelAssets.caseMaskImageUri,
-      backgroundTextureUri: previewModelAssets.craftMode === 'dual' ? diySummary?.printImg1Uri : undefined,
-      backgroundLayerOpacity: 1,
-      foregroundTextureUri: previewModelAssets.craftMode === 'dual' ? diySummary?.printImg2Uri : diySummary?.printImg1Uri,
-      allowZRotation: false,
-    });
+    previewOpeningRef.current = true;
+    setPreviewing(true);
 
-    router.push({
-      pathname: '/design-preview',
-      params: { sessionId },
-    });
+    try {
+      const sessionId = createPreviewSession({
+        source: 'craft',
+        title: '预览',
+        imageUri: latestDesignPreviewUri,
+        modelUrl: previewModelAssets.caseModelGlbUri,
+        modelName: currentModel,
+        brandName: routeBrand ?? undefined,
+        effectLabel: selectedEffectTitle ?? undefined,
+        materialLabel: materialValue ?? undefined,
+        baseTextureUri: previewModelAssets.caseBackImageUri ?? previewModelAssets.caseBaseImageUri,
+        caseMaterialTextureUri: previewModelAssets.caseMaterialImageUri,
+        maskTextureUri: previewModelAssets.caseMaskImageUri,
+        backgroundTextureUri: previewModelAssets.craftMode === 'dual' ? diySummary?.printImg1Uri : undefined,
+        backgroundLayerOpacity: 1,
+        foregroundTextureUri: previewModelAssets.craftMode === 'dual' ? diySummary?.printImg2Uri : diySummary?.printImg1Uri,
+        allowZRotation: false,
+      });
+
+      router.push({
+        pathname: '/design-preview',
+        params: { sessionId },
+      });
+    } catch {
+      previewOpeningRef.current = false;
+      setPreviewing(false);
+      showToast('预览打开失败，请稍后重试');
+    }
   }, [
     currentModel,
     diySummary?.printImg1Uri,
@@ -1318,6 +1343,7 @@ export function SelectCraftScreen() {
             visible={activeHomePrimaryTab !== 'my-designs' && Boolean(currentDraftId) && hasCompletedCraftSteps}
             onPreview={handlePreviewDesign}
             onSubmit={handleOpenSubmitConfirm}
+            previewing={previewing}
             submitting={submitting}
             bottomPadding={craftActionBottomPadding}
             bottomOffset={craftActionBottomOffset}

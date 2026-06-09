@@ -280,7 +280,7 @@ export function SelectDeviceModelScreen() {
             contentContainerStyle={{
               paddingBottom: bottomSafeSpacing,
             }}>
-            {loadingBrands || loadingModels ? (
+            {/* {loadingBrands || loadingModels ? (
               <View
                 style={{
                   minHeight: scaleSize(200),
@@ -296,7 +296,7 @@ export function SelectDeviceModelScreen() {
                   正在加载机型列表...
                 </Text>
               </View>
-            ) : null}
+            ) : null} */}
 
             {!loadingBrands && !loadingModels && models.length === 0 ? (
               <View

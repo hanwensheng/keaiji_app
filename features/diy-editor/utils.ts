@@ -410,6 +410,7 @@ export function createEmptyDraft(params: {
     printImg2Uri: undefined,
     printImg2RemoteUri: undefined,
     pendingCutoutAssetId: undefined,
+    pendingCutoutSceneKey: undefined,
     summary: {
       hasEffectSelection: false,
       hasMaterialSelection: false,

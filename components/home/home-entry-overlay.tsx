@@ -304,6 +304,16 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     exitApp();
   }, []);
 
+  const handleOpenPrivacyAgreement = useCallback(() => {
+    dismissSheet(SHEET_ID.PRIVACY);
+    requestAnimationFrame(() => router.push('/service-agreement'));
+  }, [router]);
+
+  const handleOpenPrivacyPolicy = useCallback(() => {
+    dismissSheet(SHEET_ID.PRIVACY);
+    requestAnimationFrame(() => router.push('/privacy-policy'));
+  }, [router]);
+
   const handleCloseDeviceSheet = useCallback(() => {
     dismissSheet();
   }, []);
@@ -425,8 +435,8 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
         visible={isVisible(SHEET_ID.PRIVACY)}
         onReject={handlePrivacyReject}
         onAccept={handlePrivacyAccept}
-        onOpenAgreement={() => router.push('/service-agreement')}
-        onOpenPrivacy={() => router.push('/privacy-policy')}
+        onOpenAgreement={handleOpenPrivacyAgreement}
+        onOpenPrivacy={handleOpenPrivacyPolicy}
       />
     </>
   );

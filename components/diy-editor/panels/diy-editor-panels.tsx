@@ -19,7 +19,6 @@ import {
 } from '../diy-editor-icons';
 
 const CUTOUT_GUIDE_PRESET_IMAGE = require('@/assets/images/cutout-guide-preset-guide.gif');
-const CUTOUT_GUIDE_IMAGE_RATIO = 1125 / 2436;
 
 type CommonPanelProps = {
   /** 是否显示弹层。 */
@@ -166,28 +165,24 @@ function CutoutPreviewCard({
  * 抠图说明图。新素材是竖向大画布，主体在中间，按完整画布展示会显得很小。
  */
 function CutoutGuidePresetImage({
-  width,
   height,
 }: {
-  width: number;
   height: number;
 }) {
-  const imageHeight = width / CUTOUT_GUIDE_IMAGE_RATIO;
-
   return (
     <View
       style={{
-        width,
+        width: '100%',
         height,
         backgroundColor: '#FFFFFF',
+        overflow: 'hidden',
       }}>
       <Image
         source={CUTOUT_GUIDE_PRESET_IMAGE}
         resizeMode="cover"
         style={{
-          width,
-          height: imageHeight,
-          marginTop: -(imageHeight - height) * 0.38,
+          width: '100%',
+          height: '100%',
         }}
       />
     </View>
@@ -219,8 +214,8 @@ function CutoutSheetCloseButton({
       <Text
         style={{
           color: '#A3A3A3',
-          fontSize: scaleSize(16),
-          lineHeight: scaleSize(16),
+          fontSize: scaleSize(15),
+          lineHeight: scaleSize(15),
           fontWeight: '400',
         }}>
         ×
@@ -272,7 +267,6 @@ function CutoutGuideSheetContent({
     minimum: scaleSize(20),
     iosExtra: scaleSize(20),
   });
-  const guideImageWidth = scaleSize(304);
   const guideImageHeight = scaleSize(170);
 
   return (
@@ -287,8 +281,8 @@ function CutoutGuideSheetContent({
       <CutoutSheetCloseButton onPress={onClose} />
       <View
         style={{
-          width: guideImageWidth,
-          marginTop: scaleSize(14),
+          width: '100%',
+          marginTop: scaleSize(16),
           paddingBottom: scaleSize(22),
           borderRadius: scaleSize(28),
           backgroundColor: '#FFFFFF',
@@ -300,13 +294,12 @@ function CutoutGuideSheetContent({
           shadowRadius: scaleSize(18),
           elevation: 4,
         }}>
-        <CutoutGuidePresetImage width={guideImageWidth} height={guideImageHeight} />
+        <CutoutGuidePresetImage height={guideImageHeight} />
         <Text
           style={{
             // marginTop: scaleSize(18),
             color: '#222222',
             fontSize: scaleSize(18),
-            lineHeight: scaleSize(26),
             fontWeight: '500',
             textAlign: 'center',
           }}>
@@ -316,9 +309,8 @@ function CutoutGuideSheetContent({
           style={{
             marginTop: scaleSize(4),
             color: '#222222',
-            fontSize: scaleSize(16),
-            lineHeight: scaleSize(24),
-            fontWeight: '400',
+            fontSize: scaleSize(18),
+            fontWeight: '500',
             textAlign: 'center',
           }}>
           一键自动为您抠图

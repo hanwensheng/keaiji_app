@@ -112,14 +112,38 @@ export function extractRemoteArray<T extends RemoteDataObject>(data: unknown) {
   return [] as T[];
 }
 
+function parseRemoteTime(value: string) {
+  const normalized = value.trim();
+  const localDateTimeMatch = normalized.match(
+    /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/
+  );
+
+  if (localDateTimeMatch) {
+    const [, year, month, day, hour = '0', minute = '0', second = '0'] = localDateTimeMatch;
+    const timestamp = new Date(
+      Number(year),
+      Number(month) - 1,
+      Number(day),
+      Number(hour),
+      Number(minute),
+      Number(second)
+    ).getTime();
+
+    return Number.isNaN(timestamp) ? undefined : timestamp;
+  }
+
+  const timestamp = Date.parse(normalized);
+  return Number.isNaN(timestamp) ? undefined : timestamp;
+}
+
 export function readRemoteIsoTime(source: RemoteDataObject, keys: string[]) {
   for (const key of keys) {
     const value = source[key];
 
     if (typeof value === 'string' && value.trim()) {
-      const timestamp = Date.parse(value);
+      const timestamp = parseRemoteTime(value);
 
-      if (!Number.isNaN(timestamp)) {
+      if (timestamp !== undefined) {
         return new Date(timestamp).toISOString();
       }
     }

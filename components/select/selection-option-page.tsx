@@ -535,7 +535,7 @@ export function SelectionOptionPage({
           <View
             style={{
               position: 'absolute',
-              left: scaleSize(18),
+              left: scaleSize(16),
               top: arrowCenterTop,
               marginTop: -arrowSize / 2,
             }}>
@@ -555,7 +555,7 @@ export function SelectionOptionPage({
           <View
             style={{
               position: 'absolute',
-              right: scaleSize(18),
+              right: scaleSize(16),
               top: arrowCenterTop,
               marginTop: -arrowSize / 2,
             }}>
