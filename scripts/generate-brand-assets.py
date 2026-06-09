@@ -14,17 +14,44 @@ ANDROID_RES_DIR = ROOT_DIR / "android" / "app" / "src" / "main" / "res"
 SOURCE_PATH = DESKTOP_DIR / "keaiji-logo-256.png"
 
 
+def to_transparent_square(image: Image.Image) -> Image.Image:
+    image = image.convert("RGBA")
+
+    if image.width == image.height:
+        return image
+
+    size = max(image.width, image.height)
+    canvas = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+    offset = ((size - image.width) // 2, (size - image.height) // 2)
+    canvas.alpha_composite(image, offset)
+    return canvas
+
+
 def load_master_icon() -> Image.Image:
-    image = Image.open(SOURCE_PATH).convert("RGBA")
+    image = to_transparent_square(Image.open(SOURCE_PATH))
     if image.size == (1024, 1024):
         return image
     return image.resize((1024, 1024), Image.Resampling.LANCZOS)
 
 
 def save_resized(image: Image.Image, path: Path, size: int, *, format_name: str | None = None) -> None:
-    output = image.resize((size, size), Image.Resampling.LANCZOS)
+    output = image.convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
     path.parent.mkdir(parents=True, exist_ok=True)
     output.save(path, format=format_name)
+
+
+def save_opaque_icon(
+    image: Image.Image,
+    path: Path,
+    *,
+    size: int = 1024,
+    background_color: tuple[int, int, int] = (255, 255, 255),
+) -> None:
+    output = image.convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
+    background = Image.new("RGBA", output.size, (*background_color, 255))
+    background.alpha_composite(output)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    background.convert("RGB").save(path)
 
 
 def save_desktop_icons(image: Image.Image) -> None:
@@ -64,9 +91,9 @@ def iter_android_bitmap_targets(*names: str) -> Iterable[Path]:
 def main() -> None:
     master = load_master_icon()
 
-    master.save(IMAGES_DIR / "ios-icon.png")
+    save_opaque_icon(master, IMAGES_DIR / "ios-icon.png")
+    save_opaque_icon(master, IMAGES_DIR / "icon.png")
     master.save(IMAGES_DIR / "keaiji-logo-source.png")
-    master.save(IMAGES_DIR / "icon.png")
     master.save(IMAGES_DIR / "splash-icon.png")
     master.save(IMAGES_DIR / "android-icon-foreground.png")
     master.save(IMAGES_DIR / "android-icon-monochrome.png")
