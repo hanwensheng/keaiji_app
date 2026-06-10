@@ -3,6 +3,7 @@ import { Image, Platform, Pressable, Text, View } from 'react-native';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 const PHONE_IMAGE_RATIO = 256 / 480;
+const DEFAULT_MODEL_DRAW_SOURCE = require('@/assets/images/home-start-panel-default-model.png');
 const DESIGN_PHONE_WIDTH = 232;
 const DESIGN_BUTTON_TOP = 428;
 const DESIGN_PHONE_TOP = 148;
@@ -18,6 +19,8 @@ type HomeStartPanelProps = {
   disabled?: boolean;
   /** 当前系统识别到的机型。 */
   currentDeviceModel?: string | null;
+  /** 已识别到机型时使用的线稿图。 */
+  currentModelDrawImageUri?: string | null;
 };
 
 /**
@@ -27,6 +30,7 @@ export function HomeStartPanel({
   onStartPress,
   disabled = false,
   currentDeviceModel = null,
+  currentModelDrawImageUri = null,
 }: HomeStartPanelProps) {
   const { height, scale, scaleSize } = useDesignScale();
   const phoneWidth = DESIGN_PHONE_WIDTH * scale;
@@ -56,7 +60,7 @@ export function HomeStartPanel({
           justifyContent: 'center',
         }}>
         <Image
-          source={require('@/assets/images/default-phone.png')}
+          source={currentModelDrawImageUri ? { uri: currentModelDrawImageUri } : DEFAULT_MODEL_DRAW_SOURCE}
           style={{
             width: phoneWidth,
             height: phoneHeight,

@@ -802,7 +802,7 @@ async function init() {
         foregroundTexture ||
         backgroundTexture;
 
-      setStatus('模型加载中...');
+      setStatus('模型渲染中...');
       const modelExtension = normalizeModelUrlExtension(config.modelUrl);
       const loader = createModelLoader(modelExtension);
       loader.load(

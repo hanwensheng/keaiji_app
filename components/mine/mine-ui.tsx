@@ -23,6 +23,7 @@ export const MINE_AVATAR_SOURCE = require('@/assets/images/mine-avatar.png');
 type MinePageShellProps = PropsWithChildren<{
   title: string;
   right?: ReactNode;
+  leftSlotWidth?: number;
   rightSlotWidth?: number;
   footer?: ReactNode;
   showBack?: boolean;
@@ -33,6 +34,9 @@ type MinePageShellProps = PropsWithChildren<{
   bodyPaddingHorizontal?: number;
   bodyPaddingTop?: number;
   footerBottomMinimum?: number;
+  footerPaddingTop?: number;
+  footerBackgroundColor?: string;
+  footerContainerStyle?: ViewStyle;
   contentContainerStyle?: ViewStyle;
 }>;
 
@@ -42,6 +46,7 @@ type MinePageShellProps = PropsWithChildren<{
 export function MinePageShell({
   title,
   right,
+  leftSlotWidth,
   rightSlotWidth = 36,
   footer,
   showBack = true,
@@ -52,12 +57,16 @@ export function MinePageShell({
   bodyPaddingHorizontal = 20,
   bodyPaddingTop = 16,
   footerBottomMinimum = 16,
+  footerPaddingTop = 12,
+  footerBackgroundColor,
+  footerContainerStyle,
   contentContainerStyle,
   children,
 }: MinePageShellProps) {
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
-  const sideSlotWidth = scaleSize(rightSlotWidth);
+  const resolvedLeftSlotWidth = scaleSize(leftSlotWidth ?? 36);
+  const resolvedRightSlotWidth = scaleSize(rightSlotWidth);
   const footerBottomPadding = useBottomSafeSpacing({ minimum: scaleSize(footerBottomMinimum) });
 
   const body = scrollable ? (
@@ -113,7 +122,7 @@ export function MinePageShell({
               flexDirection: 'row',
               alignItems: 'center',
             }}>
-            <View style={{ width: sideSlotWidth, alignItems: 'flex-start' }}>
+            <View style={{ width: resolvedLeftSlotWidth, alignItems: 'flex-start' }}>
               {showBack ? (
                 <Pressable
                   accessibilityRole="button"
@@ -144,7 +153,7 @@ export function MinePageShell({
               <View style={{ flex: 1 }} />
             )}
 
-            <View style={{ width: sideSlotWidth, alignItems: 'flex-end' }}>{right}</View>
+            <View style={{ width: resolvedRightSlotWidth, alignItems: 'flex-end' }}>{right}</View>
           </View>
         </View>
       )}
@@ -153,12 +162,15 @@ export function MinePageShell({
 
       {footer ? (
         <View
-          style={{
-            paddingHorizontal: scaleSize(bodyPaddingHorizontal),
-            paddingTop: scaleSize(12),
-            paddingBottom: footerBottomPadding,
-            backgroundColor,
-          }}>
+          style={[
+            {
+              paddingHorizontal: scaleSize(bodyPaddingHorizontal),
+              paddingTop: scaleSize(footerPaddingTop),
+              paddingBottom: footerBottomPadding,
+              backgroundColor: footerBackgroundColor ?? backgroundColor,
+            },
+            footerContainerStyle,
+          ]}>
           {footer}
         </View>
       ) : null}

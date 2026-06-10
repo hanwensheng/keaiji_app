@@ -19,6 +19,7 @@ import {
 } from '../diy-editor-icons';
 
 const CUTOUT_GUIDE_PRESET_IMAGE = require('@/assets/images/cutout-guide-preset-guide.gif');
+const CUTOUT_GUIDE_IMAGE_RATIO = 1125 / 2436;
 
 type CommonPanelProps = {
   /** 是否显示弹层。 */
@@ -169,8 +170,12 @@ function CutoutGuidePresetImage({
 }: {
   height: number;
 }) {
+  const [containerWidth, setContainerWidth] = useState(0);
+  const imageHeight = containerWidth > 0 ? containerWidth / CUTOUT_GUIDE_IMAGE_RATIO : height;
+
   return (
     <View
+      onLayout={(event) => setContainerWidth(event.nativeEvent.layout.width)}
       style={{
         width: '100%',
         height,
@@ -179,10 +184,11 @@ function CutoutGuidePresetImage({
       }}>
       <Image
         source={CUTOUT_GUIDE_PRESET_IMAGE}
-        resizeMode="cover"
+        resizeMode="stretch"
         style={{
           width: '100%',
-          height: '100%',
+          height: imageHeight,
+          marginTop: -(imageHeight - height) * 0.38,
         }}
       />
     </View>

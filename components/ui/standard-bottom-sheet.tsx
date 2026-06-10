@@ -7,7 +7,7 @@ import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 
 import { BottomSheetModal } from './bottom-sheet-modal';
 
-const STANDARD_BOTTOM_SHEET_MIN_HEIGHT = 264;
+const STANDARD_BOTTOM_SHEET_MIN_HEIGHT = 230;
 
 function StandardSheetCloseIcon({ size, color = '#999999' }: { size: number; color?: string }) {
   return (

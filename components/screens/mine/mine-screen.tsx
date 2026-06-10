@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { useRouter } from 'expo-router';
-import { Image, Pressable, Text, View } from 'react-native';
+import { useEffect, useState } from "react";
+import { useRouter } from "expo-router";
+import { Image, Pressable, Text, View } from "react-native";
 
 import {
   ContactServiceSheet,
@@ -14,22 +14,27 @@ import {
   MineCard,
   MinePageShell,
   MinePrimaryButton,
-} from '@/components/mine';
-import { useAccountProfile } from '@/features/account';
+} from "@/components/mine";
+import { useAccountProfile } from "@/features/account";
 import {
   DEFAULT_SERVICE_EMAIL,
   DEFAULT_SERVICE_PHONE,
   loadGeneralSetting,
-} from '@/features/general-setting';
-import { getDisplayOrderStatus, useOrderStatusClock, useOrders, type OrderTabKey } from '@/features/order';
-import { useCurrentRouteReturnTo } from '@/hooks/use-current-route-return-to';
-import { useDesignScale } from '@/hooks/use-design-scale';
+} from "@/features/general-setting";
+import {
+  getDisplayOrderStatus,
+  useOrderStatusClock,
+  useOrders,
+  type OrderTabKey,
+} from "@/features/order";
+import { useCurrentRouteReturnTo } from "@/hooks/use-current-route-return-to";
+import { useDesignScale } from "@/hooks/use-design-scale";
 
 const ORDER_STATUS_ITEMS = [
-  { key: 'pending-payment', label: '待付款', icon: MinePendingPaymentIcon },
-  { key: 'pending-shipment', label: '待发货', icon: MinePendingShipmentIcon },
-  { key: 'pending-receive', label: '待收货', icon: MinePendingReceiveIcon },
-  { key: 'completed', label: '已完成', icon: MineCompletedOrderIcon },
+  { key: "pending-payment", label: "待付款", icon: MinePendingPaymentIcon },
+  { key: "pending-shipment", label: "待发货", icon: MinePendingShipmentIcon },
+  { key: "pending-receive", label: "待收货", icon: MinePendingReceiveIcon },
+  { key: "completed", label: "已完成", icon: MineCompletedOrderIcon },
 ] as const;
 const MINE_HOME_CARD_RADIUS = 16;
 const MINE_ORDER_STATUS_ICON_SIZE = 28;
@@ -55,17 +60,19 @@ function MineHomeListRow({
       onPress={onPress}
       style={{
         height: scaleSize(51),
-        flexDirection: 'row',
-        alignItems: 'center',
-      }}>
+        flexDirection: "row",
+        alignItems: "center",
+      }}
+    >
       <Text
         style={{
           flex: 1,
-          color: '#222222',
+          color: "#222222",
           fontSize: scaleSize(13),
           lineHeight: scaleSize(18),
-          fontWeight: '400',
-        }}>
+          fontWeight: "400",
+        }}
+      >
         {title}
       </Text>
       <MineChevronIcon size={scaleSize(14)} color="#222222" />
@@ -73,15 +80,11 @@ function MineHomeListRow({
   );
 }
 
-function MineAvatar({
-  size,
-  avatarUrl,
-}: {
-  size: number;
-  avatarUrl?: string;
-}) {
+function MineAvatar({ size, avatarUrl }: { size: number; avatarUrl?: string }) {
   const imageSize = size * 1.08;
-  const source = avatarUrl?.trim() ? { uri: avatarUrl.trim() } : MINE_AVATAR_SOURCE;
+  const source = avatarUrl?.trim()
+    ? { uri: avatarUrl.trim() }
+    : MINE_AVATAR_SOURCE;
 
   return (
     <View
@@ -89,9 +92,10 @@ function MineAvatar({
         width: size,
         height: size,
         borderRadius: size / 2,
-        overflow: 'hidden',
-        backgroundColor: '#FFFFFF',
-      }}>
+        overflow: "hidden",
+        backgroundColor: "#FFFFFF",
+      }}
+    >
       <Image
         source={source}
         style={{
@@ -116,10 +120,12 @@ export function MineScreen() {
   const { scaleSize } = useDesignScale();
   const { profile, loading } = useAccountProfile();
   const { orders } = useOrders();
-  useOrderStatusClock(orders.some((order) => order.status === 'pending-payment'));
+  useOrderStatusClock(
+    orders.some((order) => order.status === "pending-payment"),
+  );
   const mineHomeCardSurface = {
     borderRadius: scaleSize(MINE_HOME_CARD_RADIUS),
-    overflow: 'hidden' as const,
+    overflow: "hidden" as const,
   };
   const loggedOutProfile = profile && !profile.isLoggedIn ? profile : null;
   const loggedInProfile = profile?.isLoggedIn ? profile : null;
@@ -130,30 +136,40 @@ export function MineScreen() {
   const [servicePhone, setServicePhone] = useState(DEFAULT_SERVICE_PHONE);
   const orderCounts: Record<OrderTabKey, number> = {
     all: orders.length,
-    'pending-payment': orders.filter((order) => getDisplayOrderStatus(order) === 'pending-payment').length,
-    'pending-shipment': orders.filter((order) => getDisplayOrderStatus(order) === 'pending-shipment').length,
-    'pending-receive': orders.filter((order) => getDisplayOrderStatus(order) === 'pending-receive').length,
-    completed: orders.filter((order) => getDisplayOrderStatus(order) === 'completed').length,
+    "pending-payment": orders.filter(
+      (order) => getDisplayOrderStatus(order) === "pending-payment",
+    ).length,
+    "pending-shipment": orders.filter(
+      (order) => getDisplayOrderStatus(order) === "pending-shipment",
+    ).length,
+    "pending-receive": orders.filter(
+      (order) => getDisplayOrderStatus(order) === "pending-receive",
+    ).length,
+    completed: orders.filter(
+      (order) => getDisplayOrderStatus(order) === "completed",
+    ).length,
   };
 
-  const handleOpenOrders = (tab?: (typeof ORDER_STATUS_ITEMS)[number]['key'] | 'all') => {
+  const handleOpenOrders = (
+    tab?: (typeof ORDER_STATUS_ITEMS)[number]["key"] | "all",
+  ) => {
     if (!loggedInProfile) {
       router.replace({
-        pathname: '/mine-login',
+        pathname: "/mine-login",
         params: {
-          returnTo: currentReturnTo || '/mine',
+          returnTo: currentReturnTo || "/mine",
         },
       });
       return;
     }
 
-    if (!tab || tab === 'all') {
-      router.push('/mine-orders');
+    if (!tab || tab === "all") {
+      router.push("/mine-orders");
       return;
     }
 
     router.push({
-      pathname: '/mine-orders',
+      pathname: "/mine-orders",
       params: {
         tab,
       },
@@ -198,14 +214,16 @@ export function MineScreen() {
             style={{
               paddingTop: scaleSize(28),
               paddingBottom: scaleSize(28),
-              alignItems: 'center',
-            }}>
+              alignItems: "center",
+            }}
+          >
             <Text
               style={{
-                color: '#999999',
+                color: "#999999",
                 fontSize: scaleSize(14),
                 lineHeight: scaleSize(20),
-              }}>
+              }}
+            >
               正在读取账号信息...
             </Text>
           </MineCard>
@@ -216,44 +234,51 @@ export function MineScreen() {
             style={{
               paddingTop: scaleSize(32),
               paddingBottom: scaleSize(28),
-              alignItems: 'center',
-            }}>
-            <MineAvatar size={scaleSize(76)} avatarUrl={loggedOutProfile?.avatarUrl} />
+              alignItems: "center",
+            }}
+          >
+            <MineAvatar
+              size={scaleSize(76)}
+              avatarUrl={loggedOutProfile?.avatarUrl}
+            />
 
             <Text
               style={{
                 marginTop: scaleSize(20),
-                color: '#222222',
+                color: "#222222",
                 fontSize: scaleSize(22),
                 lineHeight: scaleSize(30),
-                fontWeight: '700',
-              }}>
+                fontWeight: "700",
+              }}
+            >
               登录后查看完整账号信息
             </Text>
 
             <Text
               style={{
                 marginTop: scaleSize(10),
-                color: '#9B9B9B',
+                color: "#9B9B9B",
                 fontSize: scaleSize(14),
                 lineHeight: scaleSize(20),
-                textAlign: 'center',
-              }}>
+                textAlign: "center",
+              }}
+            >
               优惠券、地址管理、账号安全和帮助反馈都会在这里统一管理。
             </Text>
 
             <View
               style={{
-                width: '100%',
+                width: "100%",
                 marginTop: scaleSize(24),
-              }}>
+              }}
+            >
               <MinePrimaryButton
                 label="去登录"
                 onPress={() =>
                   router.replace({
-                    pathname: '/mine-login',
+                    pathname: "/mine-login",
                     params: {
-                      returnTo: currentReturnTo || '/mine',
+                      returnTo: currentReturnTo || "/mine",
                     },
                   })
                 }
@@ -267,46 +292,54 @@ export function MineScreen() {
             <View
               style={{
                 height: scaleSize(72),
-                flexDirection: 'row',
-                alignItems: 'center',
-              }}>
-              <MineAvatar size={scaleSize(72)} avatarUrl={loggedInProfile?.avatarUrl} />
+                flexDirection: "row",
+                alignItems: "center",
+              }}
+            >
+              <MineAvatar
+                size={scaleSize(72)}
+                avatarUrl={loggedInProfile?.avatarUrl}
+              />
 
               <View
                 style={{
                   flex: 1,
                   marginLeft: scaleSize(20),
-                }}>
+                }}
+              >
                 <Text
                   style={{
-                    color: '#222222',
+                    color: "#222222",
                     fontSize: scaleSize(18),
                     lineHeight: scaleSize(25),
-                    fontWeight: '700',
-                  }}>
+                    fontWeight: "700",
+                  }}
+                >
                   {loggedInProfile?.nickname}
                 </Text>
 
                 <Text
                   style={{
                     marginTop: scaleSize(4),
-                    color: '#666666',
+                    color: "#666666",
                     fontSize: scaleSize(12),
                     lineHeight: scaleSize(17),
-                  }}>
+                  }}
+                >
                   ID：{loggedInProfile?.userId}
                 </Text>
               </View>
 
               <Pressable
                 accessibilityRole="button"
-                onPress={() => router.push('/mine-settings')}
+                onPress={() => router.push("/mine-settings")}
                 style={{
                   width: scaleSize(32),
                   height: scaleSize(32),
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
                 <MineSettingsIcon size={scaleSize(20)} />
               </Pressable>
             </View>
@@ -314,50 +347,58 @@ export function MineScreen() {
             <MineCard
               style={{
                 marginTop: scaleSize(40),
-                paddingHorizontal: scaleSize(MINE_ORDER_CARD_HORIZONTAL_PADDING),
+                paddingHorizontal: scaleSize(
+                  MINE_ORDER_CARD_HORIZONTAL_PADDING,
+                ),
                 paddingTop: scaleSize(MINE_ORDER_CARD_TOP_PADDING),
                 paddingBottom: scaleSize(MINE_ORDER_CARD_BOTTOM_PADDING),
                 ...mineHomeCardSurface,
-              }}>
+              }}
+            >
               <View
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
                   marginBottom: scaleSize(MINE_ORDER_CARD_HEADER_GAP),
-                }}>
+                }}
+              >
                 <Text
                   style={{
-                    color: '#222222',
-                    fontSize: scaleSize(15),
-                    lineHeight: scaleSize(21),
-                    fontWeight: '600',
-                  }}>
+                    color: "#222222",
+                    fontSize: scaleSize(13),
+                    // lineHeight: scaleSize(21),
+                    fontWeight: "400",
+                  }}
+                >
                   我的订单
                 </Text>
 
                 <Pressable
-                  onPress={() => handleOpenOrders('all')}
+                  onPress={() => handleOpenOrders("all")}
                   style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
+                    flexDirection: "row",
+                    alignItems: "center",
                     paddingLeft: scaleSize(8),
                     marginRight: scaleSize(-1),
-                  }}>
+                  }}
+                >
                   <Text
                     style={{
-                      color: '#666666',
-                      fontSize: scaleSize(13),
-                      lineHeight: scaleSize(18),
-                    }}>
+                      color: "#666666",
+                      fontSize: scaleSize(12),
+                      // lineHeight: scaleSize(18),
+                    }}
+                  >
                     全部
                   </Text>
                   <View
                     style={{
                       marginLeft: scaleSize(4),
-                      height: scaleSize(18),
-                      justifyContent: 'center',
-                    }}>
+                      height: scaleSize(12),
+                      justifyContent: "center",
+                    }}
+                  >
                     <MineChevronIcon size={scaleSize(14)} color="#666666" />
                   </View>
                 </Pressable>
@@ -365,44 +406,52 @@ export function MineScreen() {
 
               <View
                 style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-around',
-                }}>
+                  flexDirection: "row",
+                  justifyContent: "space-around",
+                }}
+              >
                 {ORDER_STATUS_ITEMS.map((item) => (
                   <Pressable
                     key={item.key}
                     accessibilityRole="button"
                     onPress={() => handleOpenOrders(item.key)}
                     style={{
-                      flex: 1,
-                      alignItems: 'center',
+                      // flex: 1,
+                      alignItems: "center",
                       minHeight: scaleSize(MINE_ORDER_STATUS_TOUCH_HEIGHT),
-                      justifyContent: 'flex-start',
-                      paddingTop: scaleSize(2),
-                    }}>
+                      // justifyContent: "space-between",
+                      // paddingTop: scaleSize(2),
+                      paddingLeft: scaleSize(2),
+                      paddingRight: scaleSize(2),
+                    }}
+                  >
                     <View>
-                      <item.icon size={scaleSize(MINE_ORDER_STATUS_ICON_SIZE)} />
+                      <item.icon
+                        size={scaleSize(MINE_ORDER_STATUS_ICON_SIZE)}
+                      />
                       {orderCounts[item.key] > 0 ? (
                         <View
                           style={{
-                            position: 'absolute',
-                            top: scaleSize(-9),
-                            right: scaleSize(-14),
+                            position: "absolute",
+                            top: scaleSize(-4),
+                            right: scaleSize(-11),
                             minWidth: scaleSize(14),
                             height: scaleSize(14),
                             paddingHorizontal: scaleSize(4),
                             borderRadius: 999,
-                            backgroundColor: '#FF4343',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}>
+                            backgroundColor: "#FF4343",
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                        >
                           <Text
                             style={{
-                              color: '#FFFFFF',
+                              color: "#FFFFFF",
                               fontSize: scaleSize(8),
                               lineHeight: scaleSize(9),
-                              fontWeight: '600',
-                            }}>
+                              fontWeight: "600",
+                            }}
+                          >
                             {orderCounts[item.key]}
                           </Text>
                         </View>
@@ -412,10 +461,11 @@ export function MineScreen() {
                     <Text
                       style={{
                         marginTop: scaleSize(MINE_ORDER_STATUS_LABEL_GAP),
-                        color: '#222222',
+                        color: "#222222",
                         fontSize: scaleSize(12),
                         lineHeight: scaleSize(17),
-                      }}>
+                      }}
+                    >
                       {item.label}
                     </Text>
                   </Pressable>
@@ -431,9 +481,16 @@ export function MineScreen() {
                 paddingTop: scaleSize(10),
                 paddingBottom: scaleSize(11),
                 ...mineHomeCardSurface,
-              }}>
-              <MineHomeListRow title="地址管理" onPress={() => router.push('/mine-addresses')} />
-              <MineHomeListRow title="联系客服" onPress={() => setContactSheetVisible(true)} />
+              }}
+            >
+              <MineHomeListRow
+                title="地址管理"
+                onPress={() => router.push("/mine-addresses")}
+              />
+              <MineHomeListRow
+                title="联系客服"
+                onPress={() => setContactSheetVisible(true)}
+              />
               {/* <MineHomeListRow title="优惠券" onPress={() => router.push('/mine-coupons')} /> */}
             </MineCard>
           </>

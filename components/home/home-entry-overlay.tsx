@@ -363,6 +363,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
                 void handleStartCreate(deviceModel);
               }}
               currentDeviceModel={currentDeviceModel}
+              currentModelDrawImageUri={resolvedSupportedDevice?.model.caseLineImageUri ?? null}
               disabled={isDisabled}
             />
 

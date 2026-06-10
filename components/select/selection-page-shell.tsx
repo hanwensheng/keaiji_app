@@ -48,7 +48,7 @@ const SELECT_SHELL_TAB_CURVE_OFFSET = 30;
 const SELECT_SHELL_MORE_ROW_TOP_PADDING = 10;
 const SELECT_SHELL_MORE_ROW_HORIZONTAL_PADDING = 20;
 const SELECT_SHELL_MORE_MENU_TOP = 34;
-const SELECTION_SHEET_HEIGHT = 264;
+const SELECTION_SHEET_HEIGHT = 230;
 const SELECTION_SHEET_HORIZONTAL_PADDING = 20;
 const SELECTION_SHEET_TOP_PADDING = 40;
 const SELECTION_SHEET_BOTTOM_PADDING = 20;
@@ -603,10 +603,10 @@ function SelectionActionSheet({
       bottomPadding={scaleSize(SELECTION_SHEET_BOTTOM_PADDING)}
       showCloseIcon
       titleStyle={{
-        lineHeight: scaleSize(28),
+        // lineHeight: scaleSize(28),
       }}
       descriptionStyle={{
-        lineHeight: scaleSize(24),
+        // lineHeight: scaleSize(24),
       }}>
       <View
         style={{

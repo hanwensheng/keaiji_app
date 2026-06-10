@@ -562,13 +562,23 @@ function OrderListCard({
   const displayRefundCountdown = useCountdownLabel(resolvedRefundDeadline);
   const canRefundPendingShipment = displayStatus === 'pending-shipment' && isFutureTime(resolvedRefundDeadline);
   const paymentActionLabel = paymentCountdown && displayStatus === 'pending-payment' ? `去支付 ${paymentCountdown}` : '去支付';
-  const bannerText =
+  const banner =
     displayStatus === 'pending-payment'
-      ? '商品热销中，数量有限，请尽快支付哦～'
+      ? {
+          text: '商品热销中，数量有限，请尽快支付哦～',
+        }
       : displayStatus === 'pending-shipment'
-        ? `定制中...   ${order.estimatedDeliveryText ?? ''}`
+        ? {
+            primaryText: '定制中',
+            secondaryText: order.estimatedDeliveryText ?? '',
+            icon: 'customizing-banner' as const,
+          }
         : displayStatus === 'pending-receive'
-          ? `已发货   ${order.estimatedDeliveryText ?? ''}`
+          ? {
+              primaryText: '已发货',
+              secondaryText: order.estimatedDeliveryText ?? '',
+              icon: 'delivered' as const,
+            }
           : undefined;
 
   return (
@@ -584,8 +594,7 @@ function OrderListCard({
         onPress={onPress}
         compact
         rightTopLabel={getOrderStatusLabel(displayStatus)}
-        bannerText={bannerText}
-        bannerIcon={displayStatus === 'pending-receive' ? 'delivered' : 'customizing'}
+        banner={banner}
         showRatingHint={displayStatus === 'completed'}
         bottomActions={
           displayStatus === 'pending-payment' ? (

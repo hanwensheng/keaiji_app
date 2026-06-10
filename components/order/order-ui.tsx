@@ -8,6 +8,7 @@ import { createButtonLabelStyle } from '@/components/ui/button-text';
 
 import {
   OrderAddressAddIcon,
+  OrderCustomizingBannerIcon,
   OrderCustomizingIcon,
   OrderDeliveredIcon,
   OrderInfoCircleIcon,
@@ -153,7 +154,7 @@ export function OrderStatusTabs({
             onPress={() => onChange(item.key)}
             style={{
               position: 'relative',
-              flex: 1,
+              // flex: 1,
               paddingVertical: scaleSize(12),
               alignItems: 'center',
             }}>
@@ -171,8 +172,8 @@ export function OrderStatusTabs({
               <View
                 style={{
                   position: 'absolute',
-                  top: scaleSize(0),
-                  right: scaleSize(0),
+                  top: scaleSize(5),
+                  right: scaleSize(-13),
                   minWidth: scaleSize(14),
                   height: scaleSize(14),
                   borderRadius: 999,
@@ -233,10 +234,18 @@ export function OrderProductPreview({
   );
 }
 
+export type OrderProductHeaderBanner = {
+  text?: string;
+  primaryText?: string;
+  secondaryText?: string;
+  icon?: 'customizing' | 'customizing-banner' | 'delivered';
+};
+
 export function OrderProductHeader({
   order,
   rightTopLabel,
   rightAccessory,
+  banner,
   bannerText,
   bannerIcon = 'customizing',
   bottomActions,
@@ -247,6 +256,7 @@ export function OrderProductHeader({
   order: OrderRecord;
   rightTopLabel?: string;
   rightAccessory?: ReactNode;
+  banner?: OrderProductHeaderBanner;
   bannerText?: string;
   bannerIcon?: 'customizing' | 'delivered';
   bottomActions?: ReactNode;
@@ -255,6 +265,8 @@ export function OrderProductHeader({
   compact?: boolean;
 }) {
   const { scaleSize } = useDesignScale();
+  const resolvedBanner =
+    banner ?? (bannerText ? { text: bannerText, icon: bannerIcon } : undefined);
   const content = (
     <>
       {rightTopLabel ? (
@@ -342,7 +354,7 @@ export function OrderProductHeader({
         </View>
       </View>
 
-      {bannerText ? (
+      {resolvedBanner ? (
         <View
           style={{
             marginTop: scaleSize(compact ? 14 : 14),
@@ -350,25 +362,52 @@ export function OrderProductHeader({
             marginLeft: compact ? scaleSize(56) : 0,
             borderRadius: scaleSize(4),
             backgroundColor: '#F5F5F5',
-            paddingHorizontal: scaleSize(compact ? 12 : 0),
+            paddingHorizontal: scaleSize(compact ? 10 : 12),
             flexDirection: 'row',
             alignItems: 'center',
-            justifyContent: compact ? 'flex-start' : 'center',
+            justifyContent: 'flex-start',
           }}>
-          {bannerIcon === 'delivered' ? (
+          {resolvedBanner.icon === 'delivered' ? (
             <OrderDeliveredIcon size={scaleSize(compact ? 12 : 13)} />
-          ) : (
+          ) : resolvedBanner.icon === 'customizing-banner' ? (
+            <OrderCustomizingBannerIcon size={scaleSize(compact ? 12 : 13)} />
+          ) : resolvedBanner.icon === 'customizing' ? (
             <OrderCustomizingIcon size={scaleSize(compact ? 12 : 13)} />
-          )}
-          <Text
-            style={{
-              marginLeft: scaleSize(compact ? 4 : 5),
-              color: '#8D8D8D',
-              fontSize: scaleSize(compact ? 12 : 13),
-              lineHeight: scaleSize(compact ? 12 : 18),
-            }}>
-              {bannerText}
+          ) : null}
+          {resolvedBanner.text ? (
+            <Text
+              style={{
+                marginLeft: resolvedBanner.icon ? scaleSize(compact ? 4 : 5) : 0,
+                color: '#8D8D8D',
+                fontSize: scaleSize(compact ? 12 : 13),
+                lineHeight: scaleSize(compact ? 12 : 18),
+              }}>
+              {resolvedBanner.text}
             </Text>
+          ) : (
+            <>
+              <Text
+                style={{
+                  marginLeft: resolvedBanner.icon ? scaleSize(compact ? 4 : 5) : 0,
+                  color: '#4A4A4A',
+                  fontSize: scaleSize(compact ? 12 : 13),
+                  lineHeight: scaleSize(compact ? 12 : 18),
+                }}>
+                {resolvedBanner.primaryText}
+              </Text>
+              {resolvedBanner.secondaryText ? (
+                <Text
+                  style={{
+                    marginLeft: scaleSize(8),
+                    color: '#8D8D8D',
+                    fontSize: scaleSize(compact ? 12 : 13),
+                    lineHeight: scaleSize(compact ? 12 : 18),
+                  }}>
+                  {resolvedBanner.secondaryText}
+                </Text>
+              ) : null}
+            </>
+          )}
         </View>
       ) : null}
 
@@ -807,7 +846,7 @@ export function OrderDetailTimeline({
   onPressMore,
   delivered = false,
 }: {
-  title: string;
+  title: ReactNode;
   detail?: string;
   address?: OrderAddressSnapshot;
   showMore?: boolean;
@@ -819,27 +858,21 @@ export function OrderDetailTimeline({
   return (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-        <View style={{ width: scaleSize(18), alignItems: 'center', paddingTop: scaleSize(2) }}>
+        <View style={{ width: scaleSize(24), alignItems: 'center', paddingTop: scaleSize(1) }}>
           <CircleDot active />
-          <View
-            style={{
-              width: 1,
-              height: scaleSize(30),
-              backgroundColor: '#E0E0E0',
-            }}
-          />
+          <TimelineConnector />
           <CircleDot active={false} />
         </View>
 
-        <View style={{ flex: 1, marginLeft: scaleSize(6) }}>
+        <View style={{ flex: 1, marginLeft: scaleSize(8) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             {delivered ? <OrderDeliveredIcon size={scaleSize(14)} /> : null}
             <Text
               style={{
                 marginLeft: delivered ? scaleSize(6) : 0,
-                color: '#454545',
+                color: '#2C2C2C',
                 fontSize: scaleSize(12),
-                lineHeight: scaleSize(12),
+                lineHeight: scaleSize(18),
                 fontWeight: '500',
               }}>
               {title}
@@ -851,7 +884,7 @@ export function OrderDetailTimeline({
                   style={{
                     color: '#888888',
                     fontSize: scaleSize(12),
-                    lineHeight: scaleSize(12),
+                    lineHeight: scaleSize(18),
                   }}>
                   详情
                 </Text>
@@ -866,7 +899,7 @@ export function OrderDetailTimeline({
                 marginTop: scaleSize(4),
                 color: '#6A6A6A',
                 fontSize: scaleSize(12),
-                lineHeight: scaleSize(12),
+                lineHeight: scaleSize(18),
               }}>
               {detail}
             </Text>
@@ -875,8 +908,8 @@ export function OrderDetailTimeline({
           {address ? (
             <Text
               style={{
-                marginTop: scaleSize(8),
-                color: '#707070',
+                marginTop: scaleSize(10),
+                color: '#4F4F4F',
                 fontSize: scaleSize(12),
                 lineHeight: scaleSize(20),
               }}>
@@ -895,6 +928,31 @@ export function OrderDetailTimeline({
 function CircleDot({ active }: { active: boolean }) {
   const { scaleSize } = useDesignScale();
 
+  if (active) {
+    return (
+        <View
+          style={{
+            width: scaleSize(10),
+            height: scaleSize(10),
+            borderRadius: 999,
+            borderWidth: 1,
+            borderColor: '#2E2E2E',
+            backgroundColor: '#FFFFFF',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+        <View
+          style={{
+            width: scaleSize(6),
+            height: scaleSize(6),
+            borderRadius: 999,
+            backgroundColor: '#2E2E2E',
+          }}
+        />
+      </View>
+    );
+  }
+
   return (
     <View
       style={{
@@ -902,10 +960,35 @@ function CircleDot({ active }: { active: boolean }) {
         height: scaleSize(10),
         borderRadius: 999,
         borderWidth: 1,
-        borderColor: active ? '#222222' : '#D9D9D9',
-        backgroundColor: active ? '#222222' : '#FFFFFF',
+        borderColor: '#D9D9D9',
+        backgroundColor: '#FFFFFF',
       }}
     />
+  );
+}
+
+function TimelineConnector() {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <View
+      style={{
+        height: scaleSize(38),
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingVertical: scaleSize(2),
+      }}>
+      {Array.from({ length: 4 }).map((_, index) => (
+        <View
+          key={index}
+          style={{
+            width: 1,
+            height: scaleSize(7),
+            backgroundColor: '#3A3A3A',
+          }}
+        />
+      ))}
+    </View>
   );
 }
 

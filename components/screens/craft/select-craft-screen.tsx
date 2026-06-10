@@ -732,7 +732,9 @@ export function SelectCraftScreen() {
     const routeDraftId = getSingleParam(params.draftId) ?? undefined;
     const routeModel = getSingleParam(params.model)?.trim() || undefined;
     const nextDraft = await resolveDiyDraftSession({
-      draftId: currentDraftId ?? routeDraftId,
+      // 仅在路由显式指定草稿时走强指定恢复；从子页面返回时应优先跟随 activeDraftId，
+      // 避免页面内遗留的旧 currentDraftId 把刚新建/切换完成的新草稿覆盖回去。
+      draftId: routeDraftId,
       modelName: routeModel,
       brandName: routeBrand,
       createIfMissing: false,
@@ -802,7 +804,6 @@ export function SelectCraftScreen() {
     }
     setHasResolvedDraftOnce(true);
   }, [
-    currentDraftId,
     hasResolvedDraftOnce,
     hydrateDraftTabs,
     params.draftId,

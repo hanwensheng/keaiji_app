@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
-import { debugLog, getAccessToken, unwrapApiResult } from '@/api';
+import { apiEnv, debugLog, getAccessToken, unwrapApiResult } from '@/api';
 import { orderApi, orderReviewApi, userRefundApplyApi } from '@/api/modules';
 import type { OrdOrderBean, OrdOrderBeanAO } from '@/api/modules/openapi-types';
 import { getCurrentAccountStorageScope, loadAccountProfile, normalizePhoneNumber } from '@/features/account/repository';
@@ -35,6 +35,9 @@ const ORDER_PAYMENT_EXPIRATION_MINUTES = 5;
 const ORDER_REFUND_WINDOW_HOURS = 2;
 const ORDER_PAY_STATUS_POLL_ATTEMPTS = 4;
 const ORDER_PAY_STATUS_POLL_INTERVAL_MS = 1500;
+const DEVELOPMENT_ORDER_MOCK_ENABLED = Platform.OS === 'web';
+const DEVELOPMENT_ORDER_MOCK_IMAGE =
+  'https://chinapass.oss-cn-beijing.aliyuncs.com/country/1760523902752_%E6%B5%8B%E8%AF%95%E5%9B%BE%E7%89%87.jpg';
 
 function debugOrder(label: string, payload?: unknown) {
   debugLog('order', label, payload);
@@ -111,6 +114,200 @@ async function wait(ms: number) {
 
 function createOrderNo() {
   return `${Date.now()}${Math.floor(Math.random() * 9000 + 1000)}`;
+}
+
+function formatMockDateTime(date: Date) {
+  const pad = (value: number) => String(value).padStart(2, '0');
+
+  return [
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+    `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`,
+  ].join(' ');
+}
+
+function buildDevelopmentMockRemoteOrders() {
+  const now = new Date();
+  const createAt = (offsetMs: number) => formatMockDateTime(new Date(now.getTime() + offsetMs));
+  const baseOrder = {
+    address: '北京市 北京市 朝阳区 app联调1777469188045 朝阳路88号',
+    brandId: '287048513764241410',
+    brandName: '测试品牌11',
+    couponId: null,
+    couponPrice: null,
+    couponType: null,
+    designPrice: 199.99,
+    gmtModified: createAt(-10 * 60 * 1000),
+    isDelete: '0',
+    isReview: '0',
+    isRing: null,
+    modelId: '294911310921551873',
+    modelName: 'iPhone 17 promax',
+    orderSource: '1',
+    payCurrency: 'CNY',
+    payPrice: 169,
+    phoneCaseId: '287322944013144066',
+    phoneCaseName: '素肌壳质感高级',
+    phoneCasePrice: 30,
+    printEffectId: '287051206910062594',
+    printEffectName: '双层图立体高级',
+    printEffectPrice: 169.99,
+    printImg1: DEVELOPMENT_ORDER_MOCK_IMAGE,
+    printImg2: DEVELOPMENT_ORDER_MOCK_IMAGE,
+    recipient: '联调测试',
+    recipientPhone: '13100000001',
+    showImg: DEVELOPMENT_ORDER_MOCK_IMAGE,
+    userEmail: '1',
+    userId: '2',
+    userImg: DEVELOPMENT_ORDER_MOCK_IMAGE,
+    userName: '测试2_联调1777470892990',
+  } satisfies Record<string, unknown>;
+
+  const buildOrder = (suffix: string, overrides: Record<string, unknown>) => ({
+    ...baseOrder,
+    pkId: `mock-order-${suffix}`,
+    orderNo: `MOCK20260611${suffix}`,
+    gmtCreate: createAt(-3 * 24 * 60 * 60 * 1000),
+    orderPrice: 199.99,
+    ...overrides,
+  });
+
+  return [
+    buildOrder('0001', {
+      orderStatus: '0',
+      payStatus: '0',
+      gmtCreate: createAt(-20 * 60 * 1000),
+      gmtModified: createAt(-10 * 60 * 1000),
+      closeTime: createAt(45 * 60 * 1000),
+      phoneCaseName: '透明磁吸壳',
+      phoneCasePrice: 39,
+      printEffectName: '高清亮面',
+      printEffectPrice: 160.99,
+      orderPrice: 199.99,
+      payPrice: 199.99,
+      recipient: '待付款用户',
+      recipientPhone: '13100000002',
+    }),
+    buildOrder('0002', {
+      orderStatus: '3',
+      payStatus: '1',
+      gmtCreate: createAt(-90 * 60 * 1000),
+      gmtModified: createAt(-35 * 60 * 1000),
+      payTime: createAt(-35 * 60 * 1000),
+      logisticsSummary: '商品正在定制中，请耐心等待发货',
+      deliveryTimeText: '预计今晚完成生产',
+      recipient: '待发货用户',
+      recipientPhone: '13100000003',
+    }),
+    buildOrder('0003', {
+      orderStatus: '4',
+      payStatus: '1',
+      gmtCreate: createAt(-3 * 24 * 60 * 60 * 1000),
+      gmtModified: createAt(-3 * 60 * 60 * 1000),
+      payTime: createAt(-3 * 24 * 60 * 60 * 1000 + 2 * 60 * 1000),
+      sendTime: createAt(-28 * 60 * 60 * 1000),
+      courier: '顺丰速运',
+      trackingNumber: 'SF1234567890',
+      logisticsSummary: '运输中',
+      logisticsDetail: '【金华市】已离开浙江义乌分拨交付中心;发往辽宁沈阳',
+      deliveryTimeText: '预计明天送达',
+      recipient: '待收货用户',
+      recipientPhone: '13100000004',
+    }),
+    buildOrder('0004', {
+      orderStatus: '1',
+      payStatus: '1',
+      gmtCreate: createAt(-8 * 24 * 60 * 60 * 1000),
+      gmtModified: createAt(-2 * 24 * 60 * 60 * 1000),
+      payTime: createAt(-8 * 24 * 60 * 60 * 1000 + 5 * 60 * 1000),
+      sendTime: createAt(-6 * 24 * 60 * 60 * 1000),
+      finishTime: createAt(-2 * 24 * 60 * 60 * 1000),
+      courier: '京东快递',
+      trackingNumber: 'JD9876543210',
+      logisticsSummary: '已签收',
+      logisticsDetail: '【沈阳市】快件已签收，签收人：本人',
+      deliveryTimeText: '已签收',
+      recipient: '已完成用户',
+      recipientPhone: '13100000005',
+    }),
+    buildOrder('0005', {
+      orderStatus: '5',
+      payStatus: '0',
+      gmtCreate: createAt(-26 * 60 * 60 * 1000),
+      gmtModified: createAt(-25 * 60 * 60 * 1000),
+      cancelTime: createAt(-25 * 60 * 60 * 1000),
+      logisticsSummary: '订单已取消',
+      recipient: '已取消用户',
+      recipientPhone: '13100000006',
+    }),
+    buildOrder('0006', {
+      orderStatus: '6',
+      payStatus: '1',
+      gmtCreate: createAt(-4 * 24 * 60 * 60 * 1000),
+      gmtModified: createAt(-18 * 60 * 60 * 1000),
+      payTime: createAt(-4 * 24 * 60 * 60 * 1000 + 8 * 60 * 1000),
+      refundTime: createAt(-18 * 60 * 60 * 1000),
+      logisticsSummary: '退款中',
+      logisticsDetail: '退款申请已提交，平台审核中',
+      recipient: '退款中用户',
+      recipientPhone: '13100000007',
+    }),
+    buildOrder('0007', {
+      orderStatus: '2',
+      payStatus: '1',
+      gmtCreate: createAt(-10 * 24 * 60 * 60 * 1000),
+      gmtModified: createAt(-7 * 24 * 60 * 60 * 1000),
+      payTime: createAt(-10 * 24 * 60 * 60 * 1000 + 5 * 60 * 1000),
+      refundTime: createAt(-8 * 24 * 60 * 60 * 1000),
+      closeTime: createAt(-7 * 24 * 60 * 60 * 1000),
+      logisticsSummary: '已退款',
+      logisticsDetail: '退款已原路退回',
+      recipient: '已退款用户',
+      recipientPhone: '13100000008',
+    }),
+    buildOrder('0008', {
+      orderStatus: '7',
+      payStatus: '0',
+      gmtCreate: '2026-04-30 00:03:24',
+      gmtModified: '2026-04-30 00:03:24',
+      closeTime: '2026-06-04 11:30:18',
+      finishTime: '2026-06-04 11:30:18',
+      modelName: '111',
+      brandName: '测试品牌11',
+      phoneCaseName: '111',
+      phoneCasePrice: 10,
+      printEffectName: '测试效果11',
+      printEffectPrice: 66,
+      orderPrice: 199.99,
+      payPrice: 199.99,
+      recipient: '联调测试',
+      recipientPhone: '13100000001',
+      logisticsSummary: '交易关闭',
+    }),
+  ];
+}
+
+function injectDevelopmentMockOrders(remoteOrders: OrderRecord[]) {
+  if (!DEVELOPMENT_ORDER_MOCK_ENABLED) {
+    return remoteOrders;
+  }
+
+  const mockOrders = buildDevelopmentMockRemoteOrders().map((item) => mapRemoteOrder(item));
+  const merged = new Map<string, OrderRecord>();
+
+  for (const order of mockOrders) {
+    merged.set(order.orderId, order);
+  }
+
+  for (const order of remoteOrders) {
+    merged.set(order.orderId, order);
+  }
+
+  return Array.from(merged.values()).sort((left, right) => {
+    const rightTimestamp = Date.parse(right.updatedAt || right.createdAt);
+    const leftTimestamp = Date.parse(left.updatedAt || left.createdAt);
+
+    return (Number.isNaN(rightTimestamp) ? 0 : rightTimestamp) - (Number.isNaN(leftTimestamp) ? 0 : leftTimestamp);
+  });
 }
 
 function normalizeAddress(address?: OrderAddressSnapshot | null): OrderAddressSnapshot | undefined {
@@ -266,7 +463,7 @@ function inferOrderStatus(source: Record<string, unknown>): OrderStatus {
     return 'cancelled';
   }
 
-  if (rawStatus === 2 || rawStatus === 6 || rawStatus === 60 || rawStatus === 70) {
+  if (rawStatus === 2 || rawStatus === 6 || rawStatus === 7 || rawStatus === 60 || rawStatus === 70) {
     return 'closed';
   }
 
@@ -894,8 +1091,20 @@ export async function loadOrderRecords() {
     cache.set(order.orderNo, order);
   });
 
-  const remoteOrders = await fetchRemoteOrders();
-  const ordersWithDraftIds = remoteOrders.map((order) => attachDraftIdToOrder(order, resolveCachedDraftId(order, cache)));
+  let remoteOrders: OrderRecord[] = [];
+
+  try {
+    remoteOrders = await fetchRemoteOrders();
+  } catch (error) {
+    if (!DEVELOPMENT_ORDER_MOCK_ENABLED) {
+      throw error;
+    }
+  }
+
+  const remoteOrdersWithMocks = injectDevelopmentMockOrders(remoteOrders);
+  const ordersWithDraftIds = remoteOrdersWithMocks.map((order) =>
+    attachDraftIdToOrder(order, resolveCachedDraftId(order, cache))
+  );
   await saveOrderRecords(ordersWithDraftIds);
   return ordersWithDraftIds;
 }
