@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { ImageLoadEventData, ImageSourcePropType, NativeSyntheticEvent } from 'react-native';
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -62,6 +62,13 @@ type SelectionOptionPageProps = {
   initialPreviewIndex?: number;
   /** 点击中间主预览图时触发。 */
   onPressPreviewImage?: (payload: SelectionConfirmPayload) => void;
+  /** 自定义顶部预览区，底部 tab/文案/按钮仍沿用原选择页逻辑。 */
+  renderPreviewStage?: (payload: {
+    selectedOption: SelectionOption;
+    previewIndex: number;
+    setPreviewIndex: (nextIndex: number) => void;
+    previewStageHeight: number;
+  }) => ReactNode;
   /** 是否为 tab 页面，tab 页面不额外叠加底部安全区。 */
   hasTabBar?: boolean;
   /** 底部二级规格列表。 */
@@ -353,6 +360,7 @@ export function SelectionOptionPage({
   onConfirm,
   initialPreviewIndex = 0,
   onPressPreviewImage,
+  renderPreviewStage,
   hasTabBar = false,
   secondaryOptions,
   selectedSecondaryKey,
@@ -483,115 +491,124 @@ export function SelectionOptionPage({
           paddingTop: previewSectionTopPadding,
           paddingBottom: scaleSize(12),
         }}>
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'flex-start',
-          }}>
-          <Pressable
-            disabled={!onPressPreviewImage}
-            onPress={() =>
-              onPressPreviewImage?.({
-                selectedKey: selectedOption.key,
-                previewIndex,
-              })
-            }
+        {renderPreviewStage ? (
+          renderPreviewStage({
+            selectedOption,
+            previewIndex,
+            setPreviewIndex,
+            previewStageHeight,
+          })
+        ) : (
+          <View
             style={{
-              width,
-              height: previewStageHeight,
+              flex: 1,
               alignItems: 'center',
               justifyContent: 'flex-start',
-              paddingTop: scaleSize(24),
             }}>
-            {previewImageLoading ? (
-              <View
-                pointerEvents="none"
+            <Pressable
+              disabled={!onPressPreviewImage}
+              onPress={() =>
+                onPressPreviewImage?.({
+                  selectedKey: selectedOption.key,
+                  previewIndex,
+                })
+              }
+              style={{
+                width,
+                height: previewStageHeight,
+                alignItems: 'center',
+                justifyContent: 'flex-start',
+                paddingTop: scaleSize(24),
+              }}>
+              {previewImageLoading ? (
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    top: scaleSize(24),
+                    width: previewImageWidth,
+                    height: previewImageHeight,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <ActivityIndicator size="small" color="#222222" />
+                </View>
+              ) : null}
+              <Image
+                source={currentPreviewImage}
+                resizeMode="cover"
+                fadeDuration={120}
+                onLoad={handlePreviewImageLoad}
+                onLoadEnd={() => setPreviewImageLoading(false)}
                 style={{
-                  position: 'absolute',
-                  top: scaleSize(24),
                   width: previewImageWidth,
                   height: previewImageHeight,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                <ActivityIndicator size="small" color="#222222" />
-              </View>
-            ) : null}
-            <Image
-              source={currentPreviewImage}
-              resizeMode="cover"
-              fadeDuration={120}
-              onLoad={handlePreviewImageLoad}
-              onLoadEnd={() => setPreviewImageLoading(false)}
+                  opacity: previewImageLoading ? 0 : 1,
+                }}
+              />
+            </Pressable>
+
+            <View
               style={{
-                width: previewImageWidth,
-                height: previewImageHeight,
-                opacity: previewImageLoading ? 0 : 1,
-              }}
-            />
-          </Pressable>
-
-          <View
-            style={{
-              position: 'absolute',
-              left: scaleSize(16),
-              top: arrowCenterTop,
-              marginTop: -arrowSize / 2,
-            }}>
-            <CarouselArrow
-              direction="left"
-              size={arrowSize}
-              onPress={() => {
-                if (previewImages.length <= 1) {
-                  return;
-                }
-
-                setPreviewIndex((current) => (current - 1 + previewImages.length) % previewImages.length);
-              }}
-            />
-          </View>
-
-          <View
-            style={{
-              position: 'absolute',
-              right: scaleSize(16),
-              top: arrowCenterTop,
-              marginTop: -arrowSize / 2,
-            }}>
-            <CarouselArrow
-              direction="right"
-              size={arrowSize}
-              onPress={() => {
-                if (previewImages.length <= 1) {
-                  return;
-                }
-
-                setPreviewIndex((current) => (current + 1) % previewImages.length);
-              }}
-            />
-          </View>
-
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              bottom: scaleSize(6),
-              left: 0,
-              right: 0,
-              alignItems: 'center',
-            }}>
-            <Text
-              style={{
-                fontSize: scaleSize(12),
-                lineHeight: scaleSize(16),
-                fontWeight: '400',
-                color: '#999999',
+                position: 'absolute',
+                left: scaleSize(16),
+                top: arrowCenterTop,
+                marginTop: -arrowSize / 2,
               }}>
-              {`${previewIndex + 1}/${Math.max(previewImages.length, 1)}`}
-            </Text>
+              <CarouselArrow
+                direction="left"
+                size={arrowSize}
+                onPress={() => {
+                  if (previewImages.length <= 1) {
+                    return;
+                  }
+
+                  setPreviewIndex((current) => (current - 1 + previewImages.length) % previewImages.length);
+                }}
+              />
+            </View>
+
+            <View
+              style={{
+                position: 'absolute',
+                right: scaleSize(16),
+                top: arrowCenterTop,
+                marginTop: -arrowSize / 2,
+              }}>
+              <CarouselArrow
+                direction="right"
+                size={arrowSize}
+                onPress={() => {
+                  if (previewImages.length <= 1) {
+                    return;
+                  }
+
+                  setPreviewIndex((current) => (current + 1) % previewImages.length);
+                }}
+              />
+            </View>
+
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                bottom: scaleSize(6),
+                left: 0,
+                right: 0,
+                alignItems: 'center',
+              }}>
+              <Text
+                style={{
+                  fontSize: scaleSize(12),
+                  lineHeight: scaleSize(16),
+                  fontWeight: '400',
+                  color: '#999999',
+                }}>
+                {`${previewIndex + 1}/${Math.max(previewImages.length, 1)}`}
+              </Text>
+            </View>
           </View>
-        </View>
+        )}
       </View>
 
       <View

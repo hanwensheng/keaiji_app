@@ -34,6 +34,7 @@ export type CatalogEffect = {
   intro?: string;
   imageUri?: string;
   effectModelGlbUri?: string;
+  modelLinks: string[];
   previewImageUris: string[];
   price?: number;
   craftMode: 'single' | 'dual';

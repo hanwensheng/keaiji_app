@@ -151,6 +151,9 @@ function mapRemoteEffect(input: RemoteEffectPayload, index: number): CatalogEffe
   const previewImageUris = Array.isArray(input.imgLinks)
     ? input.imgLinks.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
     : [];
+  const modelLinks = Array.isArray(input.modelLinks)
+    ? input.modelLinks.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    : [];
 
   return {
     id,
@@ -160,6 +163,7 @@ function mapRemoteEffect(input: RemoteEffectPayload, index: number): CatalogEffe
     imageUri: readRemoteString(input, ['effectImg', 'img']) || undefined,
     effectModelGlbUri:
       readRemoteString(input, ['effectLink3d', 'effectModelGlb', 'effectModelGlbUri', 'link3d']) || undefined,
+    modelLinks,
     previewImageUris,
     price: readRemoteNumber(input, ['effectPrice', 'price']),
     craftMode: inferCraftModeFromEffectLabel(label),

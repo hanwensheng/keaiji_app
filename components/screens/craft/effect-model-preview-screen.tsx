@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { Href } from 'expo-router';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { PhoneCaseDesignPreview } from '@/components/phone-case';
+import { EffectMediaStage } from '@/components/screens/craft/effect-media-stage';
 import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
-import { listCatalogEffects, type CatalogEffect } from '@/features/catalog';
+import { buildCatalogEffectMediaItems, listCatalogEffects, type CatalogEffect } from '@/features/catalog';
 import { resolveDiyDraftSession } from '@/features/diy-editor/repository';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { pickFirstParam } from '@/utils/route-params';
@@ -25,83 +26,43 @@ function BackButton({ size }: { size: number }) {
   );
 }
 
-function ArrowButton({
-  direction,
-  size,
-  onPress,
-}: {
-  direction: 'left' | 'right';
-  size: number;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      hitSlop={12}
-      onPress={onPress}
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: '#FFFFFF',
-        alignItems: 'center',
-        justifyContent: 'center',
-        shadowColor: '#15171E',
-        shadowOpacity: 0.08,
-        shadowRadius: 16,
-        shadowOffset: { width: 0, height: 8 },
-        elevation: 3,
-      }}>
-      <Svg
-        width={size}
-        height={size}
-        viewBox="0 0 36 36"
-        fill="none"
-        style={{ transform: [{ scaleX: direction === 'left' ? 1 : -1 }] }}>
-        <Path
-          d="M20.5 11L14 18L20.5 25"
-          stroke="#222222"
-          strokeWidth={2.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
-    </Pressable>
-  );
+function getInitialMediaIndex(value?: string) {
+  const nextIndex = Number(value);
+
+  return Number.isFinite(nextIndex) && nextIndex >= 0 ? Math.floor(nextIndex) : 0;
 }
 
 /**
- * 效果模型预览页。
- * 布局对齐 DIY 成图预览页，仅保留效果切换能力。
+ * 效果模型查看页。
  */
 export function EffectModelPreviewScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const { scaleSize } = useDesignScale();
+  const { height, scaleSize } = useDesignScale();
   const params = useLocalSearchParams<{
     draftId?: string | string[];
     selectedKey?: string | string[];
+    mediaIndex?: string | string[];
   }>();
   const [draftId, setDraftId] = useState<string | null>(pickFirstParam(params.draftId) ?? null);
   const [effectOptions, setEffectOptions] = useState<CatalogEffect[]>([]);
   const [selectedKey, setSelectedKey] = useState(pickFirstParam(params.selectedKey) ?? '');
+  const [mediaIndex, setMediaIndex] = useState(getInitialMediaIndex(pickFirstParam(params.mediaIndex)));
   const [loading, setLoading] = useState(true);
 
-  const selectedIndex = useMemo(
-    () => Math.max(0, effectOptions.findIndex((item) => item.key === selectedKey)),
+  const selectedEffect = useMemo(
+    () => effectOptions.find((item) => item.key === selectedKey) ?? effectOptions[0],
     [effectOptions, selectedKey]
   );
-  const selectedEffect = effectOptions[selectedIndex] ?? effectOptions[0];
-  const fallbackImageUri = selectedEffect?.imageUri ?? selectedEffect?.previewImageUris[0];
-  const arrowButtonSize = scaleSize(28);
-  const availableWidth = Math.max(windowWidth - scaleSize(20), scaleSize(220));
-  const availableHeight = Math.max(
-    windowHeight - insets.top - Math.max(insets.bottom, scaleSize(20)) - scaleSize(112),
-    scaleSize(320)
-  );
-  const stageWidth = availableWidth;
-  const stageHeight = availableHeight;
+  const mediaItems = useMemo(() => buildCatalogEffectMediaItems(selectedEffect, 'model'), [selectedEffect]);
+  const headerHeight = insets.top + scaleSize(44);
+  const footerBottom = Math.max(insets.bottom, scaleSize(40));
+  const previewStageHeight = scaleSize(579);
+  const labelGap = scaleSize(33);
+  const labelHeight = scaleSize(18);
+  const contentHeight = previewStageHeight + labelGap + labelHeight;
+  const availableHeight = Math.max(scaleSize(640), height - headerHeight - footerBottom);
+  const contentTop = Math.max(0, (availableHeight - contentHeight) / 2);
 
   useEffect(() => {
     let active = true;
@@ -140,27 +101,24 @@ export function EffectModelPreviewScreen() {
     };
   }, [draftId, params.draftId, router]);
 
+  useEffect(() => {
+    if (mediaItems.length > 0 && mediaIndex > mediaItems.length - 1) {
+      setMediaIndex(0);
+    }
+  }, [mediaIndex, mediaItems.length]);
+
   const handleBack = () => {
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-
-    router.replace('/select-effect');
+    router.dismissTo({
+      pathname: '/select-effect',
+      params: {
+        ...(draftId ? { draftId } : null),
+      },
+    } as Href);
   };
 
-  const handleSelectStep = (direction: -1 | 1) => {
-    if (effectOptions.length <= 1) {
-      return;
-    }
-
-    const nextIndex = (selectedIndex + direction + effectOptions.length) % effectOptions.length;
-    setSelectedKey(effectOptions[nextIndex]?.key ?? selectedKey);
-  };
-
-  if (loading || !selectedEffect) {
+  if (loading || !selectedEffect || mediaItems.length === 0) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ flex: 1, backgroundColor: '#F2F2F2', alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator size="small" color="#222222" />
         <Text style={{ marginTop: scaleSize(10), color: '#222222', fontSize: scaleSize(14) }}>
           正在加载效果预览...
@@ -170,12 +128,11 @@ export function EffectModelPreviewScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+    <View style={{ flex: 1, backgroundColor: '#F2F2F2' }}>
       <View
         style={{
           paddingTop: insets.top,
-          paddingHorizontal: scaleSize(12),
-          paddingBottom: 0,
+          height: headerHeight,
         }}>
         <View
           style={{
@@ -183,33 +140,28 @@ export function EffectModelPreviewScreen() {
             position: 'relative',
             width: '100%',
           }}>
-          <View
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={12}
+            onPress={handleBack}
             style={{
               position: 'absolute',
-              left: 0,
+              left: scaleSize(12),
               top: scaleSize(10),
+              width: scaleSize(24),
+              height: scaleSize(24),
+              alignItems: 'center',
+              justifyContent: 'center',
             }}>
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={12}
-              onPress={handleBack}
-              style={{
-                width: scaleSize(24),
-                height: scaleSize(24),
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <BackButton size={scaleSize(24)} />
-            </Pressable>
-          </View>
-
+            <BackButton size={scaleSize(24)} />
+          </Pressable>
           <Text
             numberOfLines={1}
             style={{
               position: 'absolute',
-              left: scaleSize(26),
+              left: scaleSize(38),
               top: scaleSize(11),
-              right: 0,
+              right: scaleSize(12),
               color: '#222222',
               fontSize: scaleSize(16),
               lineHeight: scaleSize(22),
@@ -223,105 +175,49 @@ export function EffectModelPreviewScreen() {
       <View
         style={{
           flex: 1,
-          paddingHorizontal: scaleSize(10),
-          paddingTop: scaleSize(10),
-          paddingBottom: scaleSize(12),
+          paddingTop: contentTop,
           alignItems: 'center',
-          justifyContent: 'center',
         }}>
+        <EffectMediaStage
+          items={mediaItems}
+          mediaIndex={mediaIndex}
+          onChangeIndex={setMediaIndex}
+          showCounter={false}
+          stageHeight={previewStageHeight}
+          renderMode="model"
+          layout={{
+            centerWidth: 285,
+            centerHeight: 579,
+            sideWidth: 236.56,
+            sideHeight: 480,
+            centerTop: 0,
+            sideVisibleWidth: 40,
+            arrowHorizontalInset: 12,
+          }}
+        />
+
         <View
+          pointerEvents="none"
           style={{
-            width: stageWidth,
-            height: stageHeight,
-            maxWidth: '100%',
-            maxHeight: '100%',
+            marginTop: labelGap,
+            height: labelHeight,
+            flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <View
+          <Text
+            numberOfLines={1}
             style={{
-              width: stageWidth,
-              height: stageHeight,
-              borderRadius: scaleSize(18),
-              backgroundColor: '#FFFFFF',
-              alignItems: 'center',
-              justifyContent: 'center',
-              overflow: 'hidden',
+              maxWidth: scaleSize(180),
+              color: '#222222',
+              fontSize: scaleSize(12),
+              lineHeight: scaleSize(12),
+              fontWeight: '400',
             }}>
-            <PhoneCaseDesignPreview
-              modelUrl={selectedEffect.effectModelGlbUri}
-              fallbackImageUri={fallbackImageUri}
-              autoRotateOnReady
-              deferModelMount
-              allowZRotation={false}
-              style={{
-                width: '100%',
-                height: '100%',
-                backgroundColor: '#FFFFFF',
-              }}
-              imageStyle={{
-                width: '96%',
-                height: '96%',
-              }}
-            />
-          </View>
-
-          {effectOptions.length > 1 ? (
-            <>
-              <View
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  top: '50%',
-                  marginTop: -arrowButtonSize / 2,
-                }}>
-                <ArrowButton direction="left" size={arrowButtonSize} onPress={() => handleSelectStep(-1)} />
-              </View>
-
-              <View
-                style={{
-                  position: 'absolute',
-                  right: 0,
-                  top: '50%',
-                  marginTop: -arrowButtonSize / 2,
-                }}>
-                <ArrowButton direction="right" size={arrowButtonSize} onPress={() => handleSelectStep(1)} />
-              </View>
-            </>
-          ) : null}
-        </View>
-
-        <View
-          style={{
-            width: stageWidth,
-            marginTop: scaleSize(0),
-            minHeight: scaleSize(72),
-            borderRadius: scaleSize(18),
-            backgroundColor: '#FFFFFF',
-            paddingHorizontal: scaleSize(18),
-            paddingVertical: scaleSize(16),
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <Text
-              numberOfLines={1}
-              style={{
-                color: '#3D3D3D',
-                fontSize: scaleSize(12),
-                lineHeight: scaleSize(17),
-                textAlign: 'center',
-              }}>
-              {selectedEffect.label || '当前预览'}
-            </Text>
-            <View style={{ marginLeft: scaleSize(3) }}>
-              <RotateIndicatorIcon size={scaleSize(20)} color="#222222" />
-            </View>
+            {selectedEffect.label || '当前预览'}
+          </Text>
+          <View style={{ marginLeft: scaleSize(6) }}>
+            <RotateIndicatorIcon size={scaleSize(16)} color="#222222" />
           </View>
         </View>
       </View>

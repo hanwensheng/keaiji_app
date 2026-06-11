@@ -317,7 +317,7 @@ export function HotWorksScreen() {
               lineHeight: scaleSize(15),
             }}
           >
-            加载中...
+            {/* 加载中... */}
           </Text>
         </View>
       ) : null}

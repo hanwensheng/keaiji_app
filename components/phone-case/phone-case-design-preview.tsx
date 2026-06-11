@@ -20,7 +20,10 @@ type PhoneCaseDesignPreviewProps = {
   fallbackImageUri?: string;
   allowZRotation?: boolean;
   autoRotateOnReady?: boolean;
+  resetSignal?: number;
   deferModelMount?: boolean;
+  backgroundColor?: string;
+  onDoublePress?: () => void;
   emptyText?: string;
   style?: ViewStyle;
   imageStyle?: ImageStyle;
@@ -38,7 +41,10 @@ export function PhoneCaseDesignPreview({
   fallbackImageUri,
   allowZRotation = false,
   autoRotateOnReady = false,
+  resetSignal = 0,
   deferModelMount = false,
+  backgroundColor = '#FFFFFF',
+  onDoublePress,
   emptyText = '暂无可预览内容',
   style,
   imageStyle,
@@ -95,7 +101,7 @@ export function PhoneCaseDesignPreview({
           {
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: '#FFFFFF',
+            backgroundColor,
             overflow: 'hidden',
           },
           style,
@@ -126,6 +132,9 @@ export function PhoneCaseDesignPreview({
         foregroundTextureUri={foregroundTextureUri}
         allowZRotation={allowZRotation}
         autoRotateOnReady={autoRotateOnReady}
+        resetSignal={resetSignal}
+        backgroundColor={backgroundColor}
+        onDoublePress={onDoublePress}
         style={style}
         onModelStateChange={(state) => {
           setModelFailed(state === 'failed');
@@ -170,7 +179,7 @@ export function PhoneCaseDesignPreview({
           {
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: '#FFFFFF',
+            backgroundColor,
             overflow: 'hidden',
           },
           style,
@@ -216,7 +225,7 @@ export function PhoneCaseDesignPreview({
           {
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: '#FFFFFF',
+            backgroundColor,
             overflow: 'hidden',
           },
           style,
@@ -324,7 +333,7 @@ export function PhoneCaseDesignPreview({
         {
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: '#FFFFFF',
+          backgroundColor,
           overflow: 'hidden',
         },
         style,

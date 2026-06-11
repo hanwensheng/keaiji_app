@@ -18,6 +18,9 @@ type PhoneCaseModelViewerProps = {
   foregroundTextureUri?: string;
   allowZRotation?: boolean;
   autoRotateOnReady?: boolean;
+  resetSignal?: number;
+  backgroundColor?: string;
+  onDoublePress?: () => void;
   style?: ViewStyle;
   onModelStateChange?: (state: 'loading' | 'loaded' | 'failed') => void;
 };
@@ -92,7 +95,7 @@ function buildModelHtml(params: {
   backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
   allowZRotation: boolean;
-  autoRotateOnReady: boolean;
+  backgroundColor: string;
   viewerBundleSource: string;
 }) {
   const { viewerBundleSource, ...viewerConfig } = params;
@@ -109,7 +112,7 @@ function buildModelHtml(params: {
       height: 100%;
       margin: 0;
       overflow: hidden;
-      background: #FFFFFF;
+      background: ${params.backgroundColor};
       touch-action: none;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
@@ -149,16 +152,30 @@ ${viewerBundleSource}
       status.textContent = text;
       postViewerMessage('status', { text });
     }
+    let lastDoublePressNotifiedAt = 0;
+    function notifyDoublePress() {
+      const now = Date.now();
+
+      if (now - lastDoublePressNotifiedAt < 450) {
+        return;
+      }
+
+      lastDoublePressNotifiedAt = now;
+      postViewerMessage('viewer:double-press', {});
+    }
     const { THREE, FBXLoader, GLTFLoader, OBJLoader, OrbitControls, STLLoader } = window.PhoneCaseViewerRuntime;
     const root = document.getElementById('root');
     const status = document.getElementById('status');
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     const textureLoader = new THREE.TextureLoader();
     let currentModel = null;
     let resizeObserver = null;
     let autoRotateTimer = null;
+    let autoRotateEnabled = false;
+    let autoRotateRunId = 0;
+    let hasRunReadyAnimation = false;
     const glowMaterials = [];
     let isInteracting = false;
     let glowBoost = 0;
@@ -170,7 +187,7 @@ ${viewerBundleSource}
     const environmentContext = environmentCanvas.getContext('2d');
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setClearColor(0xffffff, 1);
+    renderer.setClearColor(0xffffff, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.85;
@@ -179,6 +196,19 @@ ${viewerBundleSource}
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
     root.appendChild(renderer.domElement);
+    let lastTapAt = 0;
+    renderer.domElement.addEventListener('dblclick', notifyDoublePress);
+    renderer.domElement.addEventListener('touchend', () => {
+      const now = Date.now();
+
+      if (now - lastTapAt <= 320) {
+        notifyDoublePress();
+        lastTapAt = 0;
+        return;
+      }
+
+      lastTapAt = now;
+    });
 
     function createStudioEnvironmentMap() {
       if (!environmentContext) {
@@ -261,12 +291,9 @@ ${viewerBundleSource}
     if (environmentMap) {
       scene.environment = environmentMap;
     }
-    // scene.background must be set explicitly for KHR_materials_transmission to work correctly.
-    // Three.js renders the scene into a background buffer before drawing transmission objects;
-    // that buffer samples scene.background. Without this, it initialises to black, and a
-    // transmission=0.985 shell (98.5% "see-through") will appear almost entirely black.
-    // Setting it to white matches the page background and makes the clear case look correct.
-    scene.background = new THREE.Color(0xffffff);
+    // Keep the model canvas transparent so the RN page background shows through.
+    // Product lighting still comes from the studio environment map above.
+    scene.background = null;
 
     // Lights are intentionally moderate: env map handles IBL for transmission/specular.
     // Direct lights add edge definition and fill in areas the env map misses.
@@ -687,21 +714,41 @@ ${viewerBundleSource}
       requestAnimationFrame(step);
     }
 
+    function clearReadyAnimation() {
+      if (autoRotateTimer) {
+        clearTimeout(autoRotateTimer);
+        autoRotateTimer = null;
+      }
+      autoRotateRunId += 1;
+    }
+
     function runReadyAnimation() {
-      if (!config.autoRotateOnReady || !currentModel) {
+      if (!autoRotateEnabled || !currentModel || hasRunReadyAnimation) {
         return;
       }
 
-      if (autoRotateTimer) {
-        clearTimeout(autoRotateTimer);
-      }
+      clearReadyAnimation();
+      hasRunReadyAnimation = true;
+      const runId = autoRotateRunId;
 
       autoRotateTimer = setTimeout(() => {
         animateCameraRotation(-Math.PI / 16, 720, () => {
+          if (runId !== autoRotateRunId || !autoRotateEnabled) {
+            return;
+          }
+
           autoRotateTimer = setTimeout(() => {
             animateCameraRotation(Math.PI / 8, 820, () => {
+              if (runId !== autoRotateRunId || !autoRotateEnabled) {
+                return;
+              }
+
               autoRotateTimer = setTimeout(() => {
                 animateCameraRotation(-Math.PI / 16, 460, () => {
+                  if (runId !== autoRotateRunId || !autoRotateEnabled) {
+                    return;
+                  }
+
                   autoRotateTimer = null;
                 });
               }, 60);
@@ -709,6 +756,25 @@ ${viewerBundleSource}
           }, 40);
         });
       }, 120);
+    }
+
+    function setAutoRotateEnabled(enabled) {
+      const nextEnabled = Boolean(enabled);
+
+      if (autoRotateEnabled === nextEnabled) {
+        runReadyAnimation();
+        return;
+      }
+
+      autoRotateEnabled = nextEnabled;
+
+      if (!autoRotateEnabled) {
+        clearReadyAnimation();
+        hasRunReadyAnimation = false;
+        return;
+      }
+
+      runReadyAnimation();
     }
 
     function runViewerCommand(command) {
@@ -744,6 +810,11 @@ ${viewerBundleSource}
     function handleNativeMessage(event) {
       try {
         const message = JSON.parse(event.data || '{}');
+        if (message.type === 'viewer:auto-rotate') {
+          setAutoRotateEnabled(message.enabled);
+          return;
+        }
+
         if (message.type === 'viewer:command') {
           runViewerCommand(message.command);
         }
@@ -1072,6 +1143,9 @@ function PhoneCaseModelViewerBase({
   foregroundTextureUri,
   allowZRotation = false,
   autoRotateOnReady = false,
+  resetSignal = 0,
+  backgroundColor = '#FFFFFF',
+  onDoublePress,
   style,
   onModelStateChange,
 }: PhoneCaseModelViewerProps) {
@@ -1243,14 +1317,14 @@ function PhoneCaseModelViewerBase({
         backgroundLayerOpacity: resolvedTextures.backgroundLayerOpacity,
         foregroundTextureUri: resolvedTextures.foregroundTextureUri,
         allowZRotation,
-        autoRotateOnReady,
+        backgroundColor,
         viewerBundleSource: viewerBundleSource ?? '',
       }),
       baseUrl: '',
     }),
     [
       allowZRotation,
-      autoRotateOnReady,
+      backgroundColor,
       modelUrl,
       resolvedTextures.backgroundTextureUri,
       resolvedTextures.backgroundLayerOpacity,
@@ -1260,6 +1334,38 @@ function PhoneCaseModelViewerBase({
       viewerBundleSource,
     ]
   );
+
+  useEffect(() => {
+    if (!viewerBundleSource || !texturesReady) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      webViewRef.current?.postMessage(
+        JSON.stringify({
+          type: 'viewer:auto-rotate',
+          enabled: autoRotateOnReady,
+        })
+      );
+    }, 80);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [autoRotateOnReady, modelUrl, texturesReady, viewerBundleSource]);
+
+  useEffect(() => {
+    if (!viewerBundleSource || !texturesReady || resetSignal <= 0) {
+      return;
+    }
+
+    webViewRef.current?.postMessage(
+      JSON.stringify({
+        type: 'viewer:command',
+        command: 'reset',
+      })
+    );
+  }, [modelUrl, resetSignal, texturesReady, viewerBundleSource]);
 
   const handleMessage = (event: WebViewMessageEvent) => {
     try {
@@ -1277,6 +1383,12 @@ function PhoneCaseModelViewerBase({
         setModelReady(true);
         setModelFailed(false);
         onModelStateChange?.('loaded');
+        webViewRef.current?.postMessage(
+          JSON.stringify({
+            type: 'viewer:auto-rotate',
+            enabled: autoRotateOnReady,
+          })
+        );
       }
 
       if (payload.type === 'model:error') {
@@ -1284,6 +1396,10 @@ function PhoneCaseModelViewerBase({
         setModelFailed(true);
         setLoadingText(payload.payload?.message || '模型加载失败');
         onModelStateChange?.('failed');
+      }
+
+      if (payload.type === 'viewer:double-press') {
+        onDoublePress?.();
       }
     } catch {
       // debugLog('phone-case-viewer', 'webview message', event.nativeEvent.data);
@@ -1297,7 +1413,7 @@ function PhoneCaseModelViewerBase({
           {
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: '#FFFFFF',
+            backgroundColor,
           },
           style,
         ]}>
@@ -1313,7 +1429,7 @@ function PhoneCaseModelViewerBase({
           {
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: '#FFFFFF',
+            backgroundColor,
           },
           style,
         ]}>
@@ -1332,7 +1448,7 @@ function PhoneCaseModelViewerBase({
           {
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: '#FFFFFF',
+            backgroundColor,
           },
           style,
         ]}>
@@ -1344,7 +1460,7 @@ function PhoneCaseModelViewerBase({
   }
 
   return (
-    <View style={[{ overflow: 'hidden', backgroundColor: '#FFFFFF' }, style]}>
+    <View style={[{ overflow: 'hidden', backgroundColor }, style]}>
       <WebView
         ref={webViewRef}
         originWhitelist={['*']}
@@ -1368,8 +1484,8 @@ function PhoneCaseModelViewerBase({
         }}
         scrollEnabled={false}
         bounces={false}
-        containerStyle={{ backgroundColor: '#FFFFFF' }}
-        style={{ flex: 1, backgroundColor: '#FFFFFF' }}
+        containerStyle={{ backgroundColor }}
+        style={{ flex: 1, backgroundColor }}
       />
       {!modelReady ? (
         <View
@@ -1379,7 +1495,7 @@ function PhoneCaseModelViewerBase({
             inset: 0,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: 'rgba(255,255,255,0.72)',
+            backgroundColor,
             paddingHorizontal: scaleSize(20),
           }}>
           {!modelFailed ? <ActivityIndicator size="small" color="#222222" /> : null}
