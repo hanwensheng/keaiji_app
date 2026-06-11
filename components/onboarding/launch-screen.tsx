@@ -1,16 +1,26 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 import { Image, Text, View } from 'react-native';
-import { useDesignScale } from '@/hooks/use-design-scale';
+
 import { useLaunchGates } from '@/hooks/use-launch-gates';
 
 /**
  * App 启动页。
- * 首次启动时承接隐私协议确认，确认后再进入首页开始创作。
+ * 作为系统 splash 与 home 路由之间的无感衔接帧。
+ *
+ * 视觉对齐原则：
+ * - 背景色与 app.json 中 expo-splash-screen 的 backgroundColor 严格一致。
+ * - logo 居中、尺寸严格等于 splash imageWidth（200dp），位置与 splash 完全重合，
+ *   避免 "splash 大 logo → launch 小 logo → home" 的缩放跳变。
+ * - 设计稿要求保留的 "壳爱记" 文字使用绝对定位放在 logo 下方，不挤占 logo
+ *   的中心位置，所以从 splash 切换过来时 logo 不会"上移"产生二次跳动。
  */
+const LAUNCH_SPLASH_IMAGE_SIZE = 200;
+const LAUNCH_BRAND_TEXT = '壳爱记';
+const LAUNCH_BRAND_TEXT_OFFSET = 24;
+
 export function LaunchScreen() {
   const router = useRouter();
-  const { height, scaleSize } = useDesignScale();
   const { isReady } = useLaunchGates();
 
   useFocusEffect(
@@ -24,42 +34,36 @@ export function LaunchScreen() {
       router.replace('/home');
     }
   }, [isReady, router]);
-  const logoTopOffset = Math.max(scaleSize(276), height * 0.34);
 
   return (
     <View
       style={{
         flex: 1,
         alignItems: 'center',
-        backgroundColor: '#FFFEF2',
+        justifyContent: 'center',
+        backgroundColor: '#FFFFFF',
       }}>
-      <View
-        pointerEvents="none"
+      <Image
+        source={require('@/assets/desktop-icons/keaiji-logo-256.png')}
+        resizeMode="contain"
+        style={{
+          width: LAUNCH_SPLASH_IMAGE_SIZE,
+          height: LAUNCH_SPLASH_IMAGE_SIZE,
+        }}
+      />
+      <Text
         style={{
           position: 'absolute',
-          top: logoTopOffset,
-          alignItems: 'center',
+          top: '50%',
+          marginTop: LAUNCH_SPLASH_IMAGE_SIZE / 2 + LAUNCH_BRAND_TEXT_OFFSET,
+          color: '#222222',
+          fontSize: 22,
+          lineHeight: 26,
+          fontWeight: '600',
+          letterSpacing: 2,
         }}>
-        <Image
-          source={require('@/assets/desktop-icons/keaiji-logo-256.png')}
-          resizeMode="contain"
-          style={{
-            width: scaleSize(110),
-            height: scaleSize(110),
-          }}
-        />
-        <Text
-          style={{
-            marginTop: scaleSize(18),
-            color: '#111111',
-            fontSize: scaleSize(17),
-            lineHeight: scaleSize(24),
-            fontWeight: '400',
-          }}>
-          壳爱记
-        </Text>
-      </View>
-
+        {LAUNCH_BRAND_TEXT}
+      </Text>
     </View>
   );
 }

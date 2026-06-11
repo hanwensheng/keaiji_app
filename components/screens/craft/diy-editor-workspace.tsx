@@ -1358,12 +1358,18 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               backgroundColor: 'transparent',
             }}
           />
-          {isDualMode && draft.activeScene === 'foreground' ? (
+          {/*
+           * 透明度滑块固定挂载，仅在前景态可见。
+           * 避免切换场景时 mount/unmount 触发兄弟节点 reflow，导致画布闪一下。
+           */}
+          {isDualMode ? (
             <View
+              pointerEvents={draft.activeScene === 'foreground' ? 'auto' : 'none'}
               style={{
                 position: 'absolute',
                 left: scaleEditorSize(DIY_OPACITY_SLIDER_LEFT),
                 top: opacitySliderTop,
+                opacity: draft.activeScene === 'foreground' ? 1 : 0,
               }}>
               <DiyEditorOpacitySlider
                 label="背景图透明度"
@@ -1596,6 +1602,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         <View
           style={{
             backgroundColor: '#F2F2F2',
+            // 与 DiyEditorFooter 保持完全一致的容器尺寸，避免切场景时底栏高度跳变。
+            minHeight: scaleSize(76) + bottomSafeSpacing,
             paddingTop: scaleSize(8),
             paddingBottom: bottomSafeSpacing,
           }}>

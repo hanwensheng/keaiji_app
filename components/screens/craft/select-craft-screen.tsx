@@ -636,16 +636,23 @@ export function SelectCraftScreen() {
 
   /**
    * 同步本地草稿集合：未支付草稿留在顶部待提交，已支付订单关联草稿进入“我的设计”。
+   *
+   * 性能要点：
+   * - `readDiyDraftIndex` 内部已对每个草稿做过一次完整文件加载并把 brandName/
+   *   brandLogoUri/coverPreviewUri 写入索引项。pending 草稿展示只需要这些字段，
+   *   因此不再为每个 pending 草稿再 `loadDiyDraft`，避免 N 次重复的 JSON 解析
+   *   与 `buildDraftSummary` 全量聚合（这是多机型工作区切换/新增卡顿的主因）。
+   * - paid 草稿仍需要完整草稿来拿 effectLabel/materialLabel/renderedPreviewUri，
+   *   索引里没有，保留 loadDiyDraft。
+   * - 仅在确实存在缺少 brandLogo 的草稿时才拉取 catalog 品牌列表回填，
+   *   常态下整次刷新可以完全跳过这个网络/缓存请求。
+   * - index、订单、catalog、paid 全部并发，不再串行 await。
    */
   const hydrateDraftTabs = useCallback(async () => {
-    const indexItems = await readDiyDraftIndex();
-    let orders: OrderRecord[] = [];
-
-    try {
-      orders = await loadOrderRecords();
-    } catch {
-      orders = [];
-    }
+    const [indexItems, orders] = await Promise.all([
+      readDiyDraftIndex(),
+      loadOrderRecords().catch(() => [] as OrderRecord[]),
+    ]);
 
     const paidDraftIds = new Set(
       orders
@@ -655,64 +662,59 @@ export function SelectCraftScreen() {
     );
     const pendingDraftItems = indexItems.filter((item) => !paidDraftIds.has(item.draftId));
     const paidDraftItems = indexItems.filter((item) => paidDraftIds.has(item.draftId));
-    let catalogBrands: CatalogBrand[] = [];
 
-    try {
-      catalogBrands = await listCatalogBrands();
-    } catch {
-      catalogBrands = [];
-    }
+    // 仅在确实需要回填 logo 时才请求品牌目录，避免每次切换工作区都触发一次。
+    const needsBrandLogoFallback =
+      paidDraftItems.some((item) => !item.brandLogoUri) ||
+      pendingDraftItems.some((item) => !item.brandLogoUri);
+    const catalogBrandsPromise: Promise<CatalogBrand[]> = needsBrandLogoFallback
+      ? listCatalogBrands().catch(() => [] as CatalogBrand[])
+      : Promise.resolve([]);
 
-    const paidDesignItems = (
-      await Promise.all(
-        paidDraftItems.map(async (item): Promise<MyDesignCardItem | null> => {
-          const draft = await loadDiyDraft(item.draftId);
+    const paidLoadPromise = Promise.all(
+      paidDraftItems.map(async (item) => {
+        const draft = await loadDiyDraft(item.draftId);
 
-          if (!draft) {
-            return null;
-          }
+        if (!draft) {
+          return null;
+        }
 
-          return {
-            draftId: draft.draftId,
-            brandName: draft.product.brandName,
-            modelName: draft.product.modelName,
-            compactLabel: buildCompactLabel(draft.product.modelName),
-            effectLabel: draft.product.effectLabel,
-            materialLabel: draft.product.materialLabel,
-            updatedAt: draft.updatedAt,
-            brandLogoUri:
-              draft.product.brandLogoUri ??
-              item.brandLogoUri ??
-              resolveBrandLogoFromCatalog(draft.product.brandName ?? item.brandName, catalogBrands),
-            previewUri:
-              draft.renderedPreviewUri ??
-              draft.summary.renderedPreviewUri ??
-              draft.summary.coverPreviewUri ??
-              item.coverPreviewUri,
-          };
-        })
-      )
-    ).filter((item): item is MyDesignCardItem => item !== null);
-    const pendingDraftDetails = Object.fromEntries(
-      (
-        await Promise.all(
-          pendingDraftItems.map(async (item) => {
-            const draft = await loadDiyDraft(item.draftId);
-
-            return [
-              item.draftId,
-              {
-                brandName: draft?.product.brandName ?? item.brandName,
-                brandLogoUri:
-                  draft?.product.brandLogoUri ??
-                  item.brandLogoUri ??
-                  resolveBrandLogoFromCatalog(draft?.product.brandName ?? item.brandName, catalogBrands),
-              },
-            ] as const;
-          })
-        )
-      )
+        return { item, draft };
+      })
     );
+
+    const [catalogBrands, paidLoaded] = await Promise.all([catalogBrandsPromise, paidLoadPromise]);
+
+    const paidDesignItems: MyDesignCardItem[] = paidLoaded
+      .filter((entry): entry is { item: DiyDraftIndexItem; draft: NonNullable<Awaited<ReturnType<typeof loadDiyDraft>>> } => entry !== null)
+      .map(({ item, draft }) => ({
+        draftId: draft.draftId,
+        brandName: draft.product.brandName,
+        modelName: draft.product.modelName,
+        compactLabel: buildCompactLabel(draft.product.modelName),
+        effectLabel: draft.product.effectLabel,
+        materialLabel: draft.product.materialLabel,
+        updatedAt: draft.updatedAt,
+        brandLogoUri:
+          draft.product.brandLogoUri ??
+          item.brandLogoUri ??
+          resolveBrandLogoFromCatalog(draft.product.brandName ?? item.brandName, catalogBrands),
+        previewUri:
+          draft.renderedPreviewUri ??
+          draft.summary.renderedPreviewUri ??
+          draft.summary.coverPreviewUri ??
+          item.coverPreviewUri,
+      }));
+
+    const pendingDraftDetails: Record<string, { brandName?: string; brandLogoUri?: string }> = {};
+
+    for (const item of pendingDraftItems) {
+      pendingDraftDetails[item.draftId] = {
+        brandName: item.brandName,
+        brandLogoUri:
+          item.brandLogoUri ?? resolveBrandLogoFromCatalog(item.brandName, catalogBrands),
+      };
+    }
 
     setDraftTabDetails(pendingDraftDetails);
 
