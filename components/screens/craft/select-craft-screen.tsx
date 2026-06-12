@@ -555,6 +555,14 @@ export function SelectCraftScreen() {
     null
   );
   const previewOpeningRef = useRef(false);
+  /**
+   * 顶部 tab 切换时记录最新一次目标 draftId，用于在异步加载回调里
+   * 丢弃过期结果，避免快速连续点击多个 tab 时旧加载结果覆盖新状态。
+   */
+  const pendingDraftLoadRef = useRef<string | null>(null);
+  // 顶部 tab 切换时记录最近一次目标，用于丢弃旧的 loadDiyDraft 结果，
+  // 避免快速连点多个 tab 时被先返回的旧草稿数据覆盖最新选中态。
+  const pendingDraftLoadRef = useRef<string | null>(null);
   const draftHeaderTabs = useMemo(
     () => buildDraftTabLabels(mergeDraftTabDetails(draftTabs, draftTabDetails)),
     [draftTabDetails, draftTabs]
@@ -894,6 +902,13 @@ export function SelectCraftScreen() {
 
   /**
    * 点击顶部 tab 时切换当前激活草稿。
+   *
+   * 性能要点：
+   * - 先同步切高亮态（setCurrentDraftId / setActiveHomePrimaryTab），
+   *   按下瞬间 tab 高亮立即响应，避免“卡顿感”。
+   * - AsyncStorage 写入用 fire-and-forget，不阻塞 UI。
+   * - loadDiyDraft 异步加载草稿明细；通过 pendingDraftLoadRef 做竞态
+   *   保护——若用户在加载完成前再次切换到其它 tab，丢弃过期结果。
    */
   const handleSelectDraftTab = useCallback(
     async (draftId: string) => {
@@ -911,9 +926,34 @@ export function SelectCraftScreen() {
         return;
       }
 
-      await setActiveDiyDraftId(draftId);
+      pendingDraftLoadRef.current = draftId;
       setCurrentDraftId(draftId);
       setActiveHomePrimaryTab('craft');
+      void setActiveDiyDraftId(draftId);
+
+      const nextDraft = await loadDiyDraft(draftId);
+
+      if (pendingDraftLoadRef.current !== draftId) {
+        return;
+      }
+
+      if (nextDraft) {
+        setCurrentModel(nextDraft.product.modelName);
+        setSelectedEffectKey(nextDraft.product.effectKey ?? null);
+        setSelectedEffectLabel(nextDraft.product.effectLabel ?? null);
+        setSelectedMaterialKey(nextDraft.product.materialKey ?? null);
+        setSelectedMaterialLabel(nextDraft.product.materialLabel ?? null);
+        setSelectedVariantKey(nextDraft.product.materialVariantKey ?? null);
+        setDiySummary(nextDraft.summary);
+        setPreviewModelAssets({
+          caseBackImageUri: nextDraft.product.caseBackImageUri,
+          caseBaseImageUri: nextDraft.product.caseBaseImageUri,
+          caseMaterialImageUri: nextDraft.product.caseMaterialImageUri,
+          caseMaskImageUri: nextDraft.product.caseMaskImageUri,
+          caseModelGlbUri: nextDraft.product.caseModelGlbUri,
+          craftMode: nextDraft.product.craftMode,
+        });
+      }
     },
     [currentDraftId]
   );
@@ -933,6 +973,7 @@ export function SelectCraftScreen() {
           supportedDeviceResult.matched.model
         );
 
+        await setActiveDiyDraftId(nextDraft.draftId);
         setCurrentDraftId(nextDraft.draftId);
         setCurrentModel(nextDraft.product.modelName);
         setSelectedEffectKey(nextDraft.product.effectKey ?? null);
@@ -950,7 +991,9 @@ export function SelectCraftScreen() {
           craftMode: nextDraft.product.craftMode,
         });
         setActiveHomePrimaryTab('craft');
-        await hydrateDraftTabs();
+        const tabResult1 = await hydrateDraftTabs();
+        setDraftTabs(tabResult1.pendingDraftItems);
+        setMyDesignItems(tabResult1.paidDesignItems);
         return;
       }
 
@@ -995,7 +1038,9 @@ export function SelectCraftScreen() {
         craftMode: nextDraft.product.craftMode,
       });
       setActiveHomePrimaryTab('craft');
-      await hydrateDraftTabs();
+      const tabResult2 = await hydrateDraftTabs();
+      setDraftTabs(tabResult2.pendingDraftItems);
+      setMyDesignItems(tabResult2.paidDesignItems);
     } catch {
       showToast('添加失败，请稍后重试');
     } finally {

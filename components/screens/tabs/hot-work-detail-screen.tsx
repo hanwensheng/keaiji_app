@@ -156,7 +156,7 @@ export function HotWorkDetailScreen() {
           作品详情
         </Text>
 
-        <Pressable
+        {/* <Pressable
           style={{
             width: scaleSize(28),
             height: scaleSize(28),
@@ -164,7 +164,7 @@ export function HotWorkDetailScreen() {
             justifyContent: 'center',
           }}>
           <ShareIcon size={scaleSize(19)} />
-        </Pressable>
+        </Pressable> */}
       </View>
 
       <View style={{ flex: 1, paddingHorizontal: scaleSize(19), alignItems: 'center' }}>

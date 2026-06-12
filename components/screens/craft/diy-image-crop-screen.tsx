@@ -283,16 +283,29 @@ export function DiyImageCropScreen() {
         sourceWidth: sourceSize.width,
         sourceHeight: sourceSize.height,
       });
+      // Smart compression for image mode: resize + JPEG when the cropped area
+      // exceeds 2000px on the long edge to avoid oversized PNGs entering the draft.
+      const SMART_MAX_EDGE = 2000;
+      const longEdge = Math.max(cropRegion.width, cropRegion.height);
+      const shouldDownsample = mode !== 'cutout' && longEdge > SMART_MAX_EDGE;
+      const downsampleRatio = shouldDownsample ? SMART_MAX_EDGE / longEdge : 1;
+      const cropActions = shouldDownsample
+        ? [
+            { crop: cropRegion },
+            {
+              resize: {
+                width: Math.round(cropRegion.width * downsampleRatio),
+                height: Math.round(cropRegion.height * downsampleRatio),
+              },
+            },
+          ]
+        : [{ crop: cropRegion }];
       const result = await manipulateAsync(
         imageUri,
-        [
-          {
-            crop: cropRegion,
-          },
-        ],
+        cropActions,
         {
-          compress: 1,
-          format: SaveFormat.PNG,
+          compress: shouldDownsample ? 0.85 : 1,
+          format: shouldDownsample ? SaveFormat.JPEG : SaveFormat.PNG,
         }
       );
 

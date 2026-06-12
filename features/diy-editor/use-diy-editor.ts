@@ -52,8 +52,6 @@ import {
   replaceSceneElement,
 } from './utils';
 
-const CUTOUT_PICKER_MAX_FILE_BYTES = 1024 * 1024;
-
 /**
  * Hook 入参。
  */
@@ -501,11 +499,6 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       }
 
       const pickedAsset = result.assets[0];
-
-      if ((pickedAsset.fileSize ?? 0) > CUTOUT_PICKER_MAX_FILE_BYTES) {
-        setErrorMessage('上传照片不能超过1M，请压缩后重试。');
-        return;
-      }
 
       setUiState((current) => ({
         ...current,
