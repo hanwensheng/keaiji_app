@@ -20,6 +20,7 @@ type PhoneCaseDesignPreviewProps = {
   fallbackImageUri?: string;
   allowZRotation?: boolean;
   autoRotateOnReady?: boolean;
+  cameraFitScale?: number;
   resetSignal?: number;
   deferModelMount?: boolean;
   backgroundColor?: string;
@@ -41,6 +42,7 @@ export function PhoneCaseDesignPreview({
   fallbackImageUri,
   allowZRotation = false,
   autoRotateOnReady = false,
+  cameraFitScale,
   resetSignal = 0,
   deferModelMount = false,
   backgroundColor = '#FFFFFF',
@@ -132,6 +134,7 @@ export function PhoneCaseDesignPreview({
         foregroundTextureUri={foregroundTextureUri}
         allowZRotation={allowZRotation}
         autoRotateOnReady={autoRotateOnReady}
+        cameraFitScale={cameraFitScale}
         resetSignal={resetSignal}
         backgroundColor={backgroundColor}
         onDoublePress={onDoublePress}

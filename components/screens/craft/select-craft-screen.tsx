@@ -560,9 +560,6 @@ export function SelectCraftScreen() {
    * 丢弃过期结果，避免快速连续点击多个 tab 时旧加载结果覆盖新状态。
    */
   const pendingDraftLoadRef = useRef<string | null>(null);
-  // 顶部 tab 切换时记录最近一次目标，用于丢弃旧的 loadDiyDraft 结果，
-  // 避免快速连点多个 tab 时被先返回的旧草稿数据覆盖最新选中态。
-  const pendingDraftLoadRef = useRef<string | null>(null);
   const draftHeaderTabs = useMemo(
     () => buildDraftTabLabels(mergeDraftTabDetails(draftTabs, draftTabDetails)),
     [draftTabDetails, draftTabs]

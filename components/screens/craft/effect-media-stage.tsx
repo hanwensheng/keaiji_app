@@ -7,6 +7,8 @@ import type { CatalogEffectMediaItem, CatalogEffectRenderMode } from '@/features
 import { getCatalogEffectMediaModelCounter } from '@/features/catalog';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
+const MODEL_CAMERA_FIT_SCALE = 1.04;
+
 type EffectMediaStageProps = {
   items: CatalogEffectMediaItem[];
   mediaIndex: number;
@@ -22,6 +24,7 @@ type EffectMediaStageProps = {
     sideHeight: number;
     centerTop?: number;
     sideTop?: number;
+    sideGap?: number;
     sideVisibleWidth?: number;
     arrowHorizontalInset?: number;
     counterGap?: number;
@@ -124,6 +127,7 @@ function SidePreview({
         <PhoneCaseDesignPreview
           modelUrl={item.modelUrl}
           autoRotateOnReady={false}
+          cameraFitScale={MODEL_CAMERA_FIT_SCALE}
           backgroundColor="transparent"
           allowZRotation={false}
           style={{
@@ -192,6 +196,7 @@ function CenterPreview({
         modelUrl={item?.type === 'model' ? item.modelUrl : undefined}
         fallbackImageUri={item?.imageUri}
         autoRotateOnReady
+        cameraFitScale={MODEL_CAMERA_FIT_SCALE}
         deferModelMount
         backgroundColor="transparent"
         onDoublePress={onDoublePress}
@@ -347,6 +352,7 @@ function ModelPreviewPoolItem({
       <PhoneCaseDesignPreview
         modelUrl={item.type === 'model' ? item.modelUrl : undefined}
         autoRotateOnReady={shouldAutoRotate}
+        cameraFitScale={MODEL_CAMERA_FIT_SCALE}
         resetSignal={resetSignal}
         backgroundColor="transparent"
         onDoublePress={isCenter ? onDoublePressCenter : undefined}
@@ -467,10 +473,11 @@ export function EffectMediaStage({
     layout?.sideTop === undefined
       ? centerTop + Math.max(0, (centerHeight - sideHeight) / 2)
       : scaleSize(layout.sideTop);
-  const sideVisibleWidth = scaleSize(layout?.sideVisibleWidth ?? Math.max(20, sideWidth * 0.2));
-  const leftSideLeft = -sideWidth + sideVisibleWidth;
-  const rightSideLeft = windowWidth - sideVisibleWidth;
   const centerLeft = (windowWidth - centerWidth) / 2;
+  const sideGap = layout?.sideGap === undefined ? undefined : scaleSize(layout.sideGap);
+  const sideVisibleWidth = scaleSize(layout?.sideVisibleWidth ?? Math.max(20, sideWidth * 0.2));
+  const leftSideLeft = sideGap === undefined ? -sideWidth + sideVisibleWidth : centerLeft - sideGap - sideWidth;
+  const rightSideLeft = sideGap === undefined ? windowWidth - sideVisibleWidth : centerLeft + centerWidth + sideGap;
   const arrowSize = scaleSize(28);
   const arrowTop = centerTop + centerHeight / 2 - arrowSize / 2;
   const counter = getCatalogEffectMediaModelCounter(items, safeIndex);

@@ -182,13 +182,21 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       style={{
         width: canvasWidth,
         height: canvasHeight,
-        // borderRadius: outerRadius,
+        borderRadius: outerRadius,
         // backgroundColor: transparentBackground ? 'rgba(0,0,0,0)' : '#DDDDDD',
         // borderWidth: transparentBackground ? 0 : 1,
         // borderColor: '#CCCCCC',
-        // overflow: 'hidden',
+        overflow: 'visible',
       }}>
-      {!transparentBackground ? (
+      <View
+        pointerEvents="box-none"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          borderRadius: outerRadius,
+          overflow: 'hidden',
+        }}>
+        {!transparentBackground ? (
         <View
           style={{
             position: 'absolute',
@@ -197,20 +205,20 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
             // backgroundColor: 'rgba(255,255,255,0.6)',
           }}
         />
-      ) : null}
+        ) : null}
 
-      {!transparentBackground ? (
+        {!transparentBackground ? (
         <View
           style={{
             position: 'absolute',
             inset: 0,
-            // borderRadius: innerRadius,
+            borderRadius: innerRadius,
             // backgroundColor: '#FFFFFF',
           }}
         />
-      ) : null}
+        ) : null}
 
-      {showCaseOverlay ? (
+        {showCaseOverlay ? (
         <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
           <Image
             source={caseBackSource}
@@ -235,7 +243,59 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
             />
           ) : null}
         </View>
-      ) : null}
+        ) : null}
+
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            inset: 0,
+          }}>
+          {showBackgroundLayer
+            ? backgroundElements.map((element) => renderElement(element, backgroundLayerOpacity))
+            : null}
+        </View>
+
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            inset: 0,
+          }}>
+          {showForegroundLayer ? foregroundElements.map((element) => renderElement(element, 1)) : null}
+        </View>
+
+        {showCaseOverlay && caseMaskSource ? (
+          <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
+            <Image
+              source={caseMaskSource}
+              resizeMode="contain"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: canvasWidth,
+                height: canvasHeight,
+              }}
+            />
+          </View>
+        ) : null}
+
+        {showMagSafeRing ? (
+          <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
+            <Image
+              source={MAGSAFE_RING_IMAGE}
+              resizeMode="contain"
+              style={{
+                position: 'absolute',
+                left: magSafeRingLeft,
+                top: magSafeRingTop,
+                width: magSafeRingWidth,
+                height: magSafeRingHeight,
+              }}
+            />
+          </View>
+        ) : null}
+      </View>
 
       <GestureDetector gesture={emptyTapGesture}>
         <View
@@ -246,57 +306,6 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           }}
         />
       </GestureDetector>
-
-      <View
-        pointerEvents="box-none"
-        style={{
-          position: 'absolute',
-          inset: 0,
-        }}>
-        {showBackgroundLayer
-          ? backgroundElements.map((element) => renderElement(element, backgroundLayerOpacity))
-          : null}
-      </View>
-
-      <View
-        pointerEvents="box-none"
-        style={{
-          position: 'absolute',
-          inset: 0,
-        }}>
-        {showForegroundLayer ? foregroundElements.map((element) => renderElement(element, 1)) : null}
-      </View>
-
-      {showCaseOverlay && caseMaskSource ? (
-        <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
-          <Image
-            source={caseMaskSource}
-            resizeMode="contain"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: canvasWidth,
-              height: canvasHeight,
-            }}
-          />
-        </View>
-      ) : null}
-
-      {showMagSafeRing ? (
-        <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
-          <Image
-            source={MAGSAFE_RING_IMAGE}
-            resizeMode="contain"
-            style={{
-              position: 'absolute',
-              left: magSafeRingLeft,
-              top: magSafeRingTop,
-              width: magSafeRingWidth,
-              height: magSafeRingHeight,
-            }}
-          />
-        </View>
-      ) : null}
 
       {selectedElement && selectedElement.visible ? (
         <DiyEditorSelectionOverlay

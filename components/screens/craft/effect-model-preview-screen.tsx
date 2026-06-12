@@ -54,7 +54,7 @@ export function EffectModelPreviewScreen() {
     () => effectOptions.find((item) => item.key === selectedKey) ?? effectOptions[0],
     [effectOptions, selectedKey]
   );
-  const mediaItems = useMemo(() => buildCatalogEffectMediaItems(selectedEffect, 'model'), [selectedEffect]);
+  const mediaItems = useMemo(() => buildCatalogEffectMediaItems(selectedEffect, 'mixed'), [selectedEffect]);
   const headerHeight = insets.top + scaleSize(44);
   const footerBottom = Math.max(insets.bottom, scaleSize(40));
   const previewStageHeight = scaleSize(579);
@@ -184,14 +184,14 @@ export function EffectModelPreviewScreen() {
           onChangeIndex={setMediaIndex}
           showCounter={false}
           stageHeight={previewStageHeight}
-          renderMode="model"
+          renderMode="mixed"
           layout={{
             centerWidth: 285,
             centerHeight: 579,
             sideWidth: 236.56,
             sideHeight: 480,
             centerTop: 0,
-            sideVisibleWidth: 40,
+            sideGap: 25,
             arrowHorizontalInset: 12,
           }}
         />

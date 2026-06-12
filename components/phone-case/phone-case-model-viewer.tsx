@@ -18,6 +18,7 @@ type PhoneCaseModelViewerProps = {
   foregroundTextureUri?: string;
   allowZRotation?: boolean;
   autoRotateOnReady?: boolean;
+  cameraFitScale?: number;
   resetSignal?: number;
   backgroundColor?: string;
   onDoublePress?: () => void;
@@ -95,6 +96,7 @@ function buildModelHtml(params: {
   backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
   allowZRotation: boolean;
+  cameraFitScale?: number;
   backgroundColor: string;
   viewerBundleSource: string;
 }) {
@@ -628,9 +630,10 @@ ${viewerBundleSource}
       const fitHeightDistance = size.y / (2 * Math.tan(verticalFov / 2));
       const fitWidthDistance = size.x / (2 * Math.tan(horizontalFov / 2));
       const fitDepthDistance = size.z * 1.8;
-      const distance = Math.max(fitHeightDistance, fitWidthDistance, fitDepthDistance, 1) * 1.04;
+      const fitScale = config.cameraFitScale || 1.04;
+      const distance = Math.max(fitHeightDistance, fitWidthDistance, fitDepthDistance, 1) * fitScale;
 
-      camera.position.set(0, 0, distance * 1.08);
+      camera.position.set(0, 0, distance * (config.cameraFitScale ? 1 : 1.08));
       camera.near = Math.max(distance / 100, 0.01);
       camera.far = distance * 100;
       camera.updateProjectionMatrix();
@@ -1143,6 +1146,7 @@ function PhoneCaseModelViewerBase({
   foregroundTextureUri,
   allowZRotation = false,
   autoRotateOnReady = false,
+  cameraFitScale,
   resetSignal = 0,
   backgroundColor = '#FFFFFF',
   onDoublePress,
@@ -1317,6 +1321,7 @@ function PhoneCaseModelViewerBase({
         backgroundLayerOpacity: resolvedTextures.backgroundLayerOpacity,
         foregroundTextureUri: resolvedTextures.foregroundTextureUri,
         allowZRotation,
+        cameraFitScale,
         backgroundColor,
         viewerBundleSource: viewerBundleSource ?? '',
       }),
@@ -1325,6 +1330,7 @@ function PhoneCaseModelViewerBase({
     [
       allowZRotation,
       backgroundColor,
+      cameraFitScale,
       modelUrl,
       resolvedTextures.backgroundTextureUri,
       resolvedTextures.backgroundLayerOpacity,

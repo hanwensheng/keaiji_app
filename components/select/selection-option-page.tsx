@@ -377,8 +377,9 @@ export function SelectionOptionPage({
   const previewSectionTopPadding = deviceLabel ? scaleSize(18) : scaleSize(12);
   const topHeaderHeight =
     insets.top + (deviceLabel ? scaleSize(58) : scaleSize(44)) + (deviceLabel ? scaleSize(6) : 0);
+  const previewStageMaxHeight = renderPreviewStage ? scaleSize(540) : scaleSize(452);
   const previewStageHeight = Math.min(
-    scaleSize(452),
+    previewStageMaxHeight,
     Math.max(scaleSize(300), height - topHeaderHeight - bottomBarHeight - previewSectionTopPadding)
   );
   const previewImageMaxHeight = Math.max(scaleSize(220), previewStageHeight - scaleSize(28));
