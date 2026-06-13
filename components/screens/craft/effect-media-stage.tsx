@@ -112,6 +112,7 @@ function SidePreview({
   opacity?: number;
 }) {
   const source = getMediaImageSource(item);
+  const borderRadius = Math.min(width, height) * 0.08;
 
   return (
     <View
@@ -121,6 +122,8 @@ function SidePreview({
         height,
         alignItems: 'center',
         justifyContent: 'center',
+        borderRadius,
+        overflow: 'hidden',
         opacity,
       }}>
       {renderMode === 'model' && item?.type === 'model' && item.modelUrl ? (
