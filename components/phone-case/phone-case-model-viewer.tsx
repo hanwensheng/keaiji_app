@@ -161,11 +161,21 @@ ${viewerBundleSource}
     const config = ${payload};
     let isBlackGridMode = config.presentationMode === 'blackGrid';
     const isBlackMode = config.presentationMode === 'black' || isBlackGridMode;
-    const isLowQuality = config.renderQuality === 'low';
-    const isPerformanceQuality = config.renderQuality === 'performance';
-    const maxPixelRatio = isLowQuality ? 1 : isPerformanceQuality ? 1.15 : 1.5;
-    const activeFrameInterval = 1000 / (isLowQuality ? 12 : isPerformanceQuality ? 30 : 45);
-    const idleFrameInterval = 1000 / (isLowQuality ? 4 : isPerformanceQuality ? 12 : 18);
+    function isLowRenderQuality() {
+      return config.renderQuality === 'low';
+    }
+    function isPerformanceRenderQuality() {
+      return config.renderQuality === 'performance';
+    }
+    function getMaxPixelRatio() {
+      return isLowRenderQuality() ? 1 : isPerformanceRenderQuality() ? 1.15 : 1.5;
+    }
+    function getActiveFrameInterval() {
+      return 1000 / (isLowRenderQuality() ? 12 : isPerformanceRenderQuality() ? 30 : 45);
+    }
+    function getIdleFrameInterval() {
+      return 1000 / (isLowRenderQuality() ? 4 : isPerformanceRenderQuality() ? 12 : 18);
+    }
     function postViewerMessage(type, payload) {
       try {
         window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ type, payload }));
@@ -192,9 +202,9 @@ ${viewerBundleSource}
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
     const renderer = new THREE.WebGLRenderer({
-      antialias: !isLowQuality,
+      antialias: !isLowRenderQuality(),
       alpha: true,
-      powerPreference: isLowQuality ? 'low-power' : 'high-performance'
+      powerPreference: isLowRenderQuality() ? 'low-power' : 'high-performance'
     });
     const textureLoader = new THREE.TextureLoader();
     let currentModel = null;
@@ -216,7 +226,7 @@ ${viewerBundleSource}
     const environmentCanvas = document.createElement('canvas');
     const environmentContext = environmentCanvas.getContext('2d');
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
     renderer.setClearColor(isBlackMode ? 0x000000 : 0xffffff, isBlackMode ? 1 : 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -242,6 +252,19 @@ ${viewerBundleSource}
 
     function boostRendering(durationMs) {
       activeRenderUntil = Math.max(activeRenderUntil, performance.now() + durationMs);
+    }
+
+    function applyRenderQualityOptions() {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
+      controls.enabled = !isLowRenderQuality();
+      controls.enableDamping = !isLowRenderQuality();
+      controls.dampingFactor = isLowRenderQuality() ? 0 : 0.18;
+
+      if (isLowRenderQuality()) {
+        isInteracting = false;
+      }
+
+      boostRendering(700);
     }
 
     function createStudioEnvironmentMap() {
@@ -344,9 +367,9 @@ ${viewerBundleSource}
     let groundGrid = null;
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enabled = !isLowQuality;
-    controls.enableDamping = !isLowQuality;
-    controls.dampingFactor = isLowQuality ? 0 : 0.18;
+    controls.enabled = !isLowRenderQuality();
+    controls.enableDamping = !isLowRenderQuality();
+    controls.dampingFactor = isLowRenderQuality() ? 0 : 0.18;
     controls.enablePan = false;
     controls.enableZoom = true;
     controls.rotateSpeed = 1.45;
@@ -706,7 +729,7 @@ ${viewerBundleSource}
       const size = box.getSize(new THREE.Vector3());
       const maxDimension = Math.max(size.x, size.y, size.z, 1);
       const gridSize = maxDimension * 3.8;
-      const divisions = Math.max(18, Math.min(isLowQuality ? 24 : 40, Math.round(maxDimension * 18)));
+      const divisions = Math.max(18, Math.min(isLowRenderQuality() ? 24 : 40, Math.round(maxDimension * 18)));
       groundGrid = new THREE.GridHelper(gridSize, divisions, 0xffffff, 0xffffff);
       groundGrid.name = 'phone-case-ground-grid';
       groundGrid.position.set(0, box.min.y - Math.max(size.y * 0.055, maxDimension * 0.018), -size.z * 0.08);
@@ -912,6 +935,11 @@ ${viewerBundleSource}
         if (message.type === 'viewer:update-options') {
           if (typeof message.cameraFitScale === 'number') {
             config.cameraFitScale = message.cameraFitScale;
+          }
+
+          if (typeof message.renderQuality === 'string') {
+            config.renderQuality = message.renderQuality;
+            applyRenderQualityOptions();
           }
 
           if (typeof message.presentationMode === 'string') {
@@ -1323,7 +1351,7 @@ async function init() {
       animationFrameId = requestAnimationFrame(animate);
       const frameTime = typeof now === 'number' ? now : performance.now();
       const isActiveRender = isInteracting || frameTime < activeRenderUntil || autoRotateTimer !== null;
-      const targetFrameInterval = isActiveRender ? activeFrameInterval : idleFrameInterval;
+      const targetFrameInterval = isActiveRender ? getActiveFrameInterval() : getIdleFrameInterval();
 
       if (frameTime - lastRenderFrameAt < targetFrameInterval) {
         return;
@@ -1657,9 +1685,10 @@ function PhoneCaseModelViewerBase({
         type: 'viewer:update-options',
         cameraFitScale,
         presentationMode,
+        renderQuality,
       })
     );
-  }, [cameraFitScale, modelUrlReady, presentationMode, texturesReady, viewerBundleSource]);
+  }, [cameraFitScale, modelUrlReady, presentationMode, renderQuality, texturesReady, viewerBundleSource]);
 
   const handleMessage = (event: WebViewMessageEvent) => {
     try {
