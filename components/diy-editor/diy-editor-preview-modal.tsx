@@ -1,4 +1,4 @@
-import { InteractionManager, Modal, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, InteractionManager, Modal, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -181,14 +181,7 @@ export function DiyEditorPreviewModal({
                 }}
               />
             ) : (
-              <Text
-                style={{
-                  color: 'rgba(34,34,34,0.72)',
-                  fontSize: scaleSize(13),
-                  textAlign: 'center',
-                }}>
-                预览准备中...
-              </Text>
+              <ActivityIndicator size="small" color="#222222" />
             )}
           </View>
 

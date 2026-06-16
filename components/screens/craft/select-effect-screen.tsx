@@ -7,7 +7,14 @@ import { EffectMediaStage } from '@/components/screens/craft/effect-media-stage'
 import type { SelectionOption } from '@/components/select/selection-option-page';
 import { SelectionOptionPage } from '@/components/select/selection-option-page';
 import { resolveCraftModeByEffect } from '@/components/select/select-options';
-import { buildCatalogEffectMediaItems, getCatalogEffectById, listCatalogEffects, type CatalogEffect } from '@/features/catalog';
+import { prefetchModelUris } from '@/features/app-cache/model-cache';
+import {
+  buildCatalogEffectMediaItems,
+  getCatalogEffectById,
+  getCatalogEffectMediaModelCounter,
+  listCatalogEffects,
+  type CatalogEffect,
+} from '@/features/catalog';
 import {
   resolveDiyDraftSession,
   updateDraftCraftMode,
@@ -163,6 +170,14 @@ export function SelectEffectScreen() {
   }, [selectedKey]);
 
   useEffect(() => {
+    if (!mediaItems.length) {
+      return;
+    }
+
+    void prefetchModelUris(mediaItems.map((item) => (item.type === 'model' ? item.modelUrl : undefined)));
+  }, [mediaItems]);
+
+  useEffect(() => {
     return () => {
       if (openingPreviewTimerRef.current) {
         clearTimeout(openingPreviewTimerRef.current);
@@ -227,85 +242,105 @@ export function SelectEffectScreen() {
     }, 800);
   };
 
-  if (isHydratingDraft || isLoadingEffects) {
-    return (
-      <View style={{ flex: 1, backgroundColor: '#F7F7F7', alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="small" color="#222222" />
-        <Text style={{ marginTop: scaleSize(10), color: '#222222', fontSize: scaleSize(14) }}>
-          正在加载效果配置...
-        </Text>
-      </View>
-    );
-  }
-
-  if (selectionOptions.length === 0 || mediaItems.length === 0) {
-    return (
-      <View style={{ flex: 1, backgroundColor: '#F7F7F7', alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: '#666666', fontSize: scaleSize(14) }}>暂无效果数据</Text>
-      </View>
-    );
-  }
+  const isInitialLoading = isHydratingDraft || isLoadingEffects;
+  const hasEffectPreview = selectionOptions.length > 0 && mediaItems.length > 0;
+  const disabledMessage = isInitialLoading ? '正在加载效果配置...' : '暂无效果数据';
 
   return (
     <SelectionOptionPage
       title="选择呈现效果"
       options={selectionOptions}
-      selectedKey={selectedOption?.key ?? selectionOptions[0].key}
+      appearance="darkPreview"
+      selectedKey={selectedOption?.key ?? selectionOptions[0]?.key ?? ''}
       onSelect={setSelectedKey}
       onBack={goBackToCraft}
+      confirmDisabled={!hasEffectPreview}
+      emptySubtitle={disabledMessage}
       onConfirm={() => {
         void handleConfirm();
       }}
       renderPreviewStage={({ previewStageHeight }) => (
         (() => {
-          const mediaStageHeight = Math.min(scaleSize(510), Math.max(scaleSize(430), previewStageHeight));
+          const controlsHeight = scaleSize(31);
+          const controlsGap = scaleSize(8);
+          const stageAvailableHeight = Math.max(0, previewStageHeight - controlsHeight - controlsGap);
+          const mediaStageHeight = Math.min(scaleSize(510), stageAvailableHeight);
+          const counter = getCatalogEffectMediaModelCounter(mediaItems, mediaIndex);
+
+          if (!hasEffectPreview) {
+            return (
+              <View
+                style={{
+                  flex: 1,
+                  minHeight: previewStageHeight,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                {isInitialLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: scaleSize(14) }}>
+                    暂无效果数据
+                  </Text>
+                )}
+              </View>
+            );
+          }
 
           return (
             <View
               style={{
                 flex: 1,
-                minHeight: previewStageHeight,
-                justifyContent: 'center',
+                minHeight: 0,
+                justifyContent: 'flex-end',
                 alignItems: 'center',
               }}>
-              <View style={{ width: '100%', height: mediaStageHeight, position: 'relative' }}>
+              <View style={{ width: '100%', height: mediaStageHeight }}>
                 <EffectMediaStage
                   items={mediaItems}
                   mediaIndex={mediaIndex}
                   onChangeIndex={setMediaIndex}
                   stageHeight={mediaStageHeight}
                   renderMode="mixed"
+                  showCounter={false}
                   layout={{
-                    centerWidth: 283,
+                    centerWidth: 318,
                     centerHeight: 482,
-                    sideWidth: 168,
-                    sideHeight: 342,
-                    sideVisibleWidth: 50,
+                    sideWidth: 250,
+                    sideHeight: 430,
+                    sideVisibleWidth: 24,
                     counterGap: 8,
                   }}
                 />
+              </View>
+              <View
+                style={{
+                  width: '100%',
+                  minHeight: controlsHeight,
+                  marginTop: controlsGap,
+                  paddingHorizontal: scaleSize(20),
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
                 <Pressable
                   accessibilityRole="button"
                   hitSlop={10}
                   onPress={openEffectModelPreview}
                   style={{
-                    position: 'absolute',
-                    left: '50%',
-                    bottom: 0,
                     width: scaleSize(91),
                     height: scaleSize(27),
-                    marginLeft: -scaleSize(45.5),
                     borderRadius: scaleSize(14),
-                    backgroundColor: '#EDEDED',
+                    backgroundColor: 'rgba(255,255,255,0.18)',
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}>
-                  <FullscreenIcon size={scaleSize(16)} color="#000000" />
+                  <FullscreenIcon size={scaleSize(16)} color="#FFFFFF" />
                   <Text
                     style={{
                       marginLeft: scaleSize(6),
-                      color: '#000000',
+                      color: '#FFFFFF',
                       fontFamily: 'Inter',
                       fontSize: scaleSize(14),
                       fontStyle: 'normal',
@@ -314,6 +349,19 @@ export function SelectEffectScreen() {
                     全屏
                   </Text>
                 </Pressable>
+                {counter ? (
+                  <Text
+                    style={{
+                      position: 'absolute',
+                      right: scaleSize(20),
+                      color: 'rgba(255,255,255,0.72)',
+                      fontSize: scaleSize(12),
+                      lineHeight: scaleSize(16),
+                      fontWeight: '400',
+                    }}>
+                    {counter}
+                  </Text>
+                ) : null}
               </View>
             </View>
           );

@@ -6,6 +6,7 @@ import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 
 import { debugLog } from '@/api';
+import { getModelCacheReadAccessUri, resolveCachedModelUri } from '@/features/app-cache/model-cache';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { readFileBase64, readFileText } from '@/utils/file-system';
 
@@ -21,6 +22,7 @@ type PhoneCaseModelViewerProps = {
   cameraFitScale?: number;
   resetSignal?: number;
   backgroundColor?: string;
+  presentationMode?: 'default' | 'black' | 'blackGrid';
   onDoublePress?: () => void;
   style?: ViewStyle;
   onModelStateChange?: (state: 'loading' | 'loaded' | 'failed') => void;
@@ -31,8 +33,9 @@ type PhoneCaseModelViewerProps = {
 const VIEWER_BUNDLE_ASSET = require('@/assets/phone-case-viewer/phone-case-viewer.bundle');
 let viewerBundleSourcePromise: Promise<string> | null = null;
 const textureDataUriCache = new Map<string, Promise<string | undefined>>();
+const MODEL_CACHE_RESOLVE_TIMEOUT_MS = 10000;
 
-async function loadViewerBundleSource() {
+export async function loadPhoneCaseViewerBundleSource() {
   if (!viewerBundleSourcePromise) {
     viewerBundleSourcePromise = (async () => {
       const asset = Asset.fromModule(VIEWER_BUNDLE_ASSET);
@@ -88,6 +91,31 @@ async function fetchTextureAsDataUri(uri: string) {
   });
 }
 
+function isTransparentBackgroundColor(color: string) {
+  const normalized = color.replace(/\s+/g, '').toLowerCase();
+
+  return normalized === 'transparent' || normalized === 'rgba(0,0,0,0)';
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallbackValue: T) {
+  return new Promise<T>((resolve) => {
+    const timer = setTimeout(() => {
+      resolve(fallbackValue);
+    }, timeoutMs);
+
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(fallbackValue);
+      }
+    );
+  });
+}
+
 function buildModelHtml(params: {
   modelUrl: string;
   baseTextureUri?: string;
@@ -98,10 +126,14 @@ function buildModelHtml(params: {
   allowZRotation: boolean;
   cameraFitScale?: number;
   backgroundColor: string;
+  presentationMode?: 'default' | 'black' | 'blackGrid';
+  modelFallbackUrl?: string;
   viewerBundleSource: string;
 }) {
   const { viewerBundleSource, ...viewerConfig } = params;
   const payload = serialize(viewerConfig);
+  const isBlackPresentation = params.presentationMode === 'black' || params.presentationMode === 'blackGrid';
+  const htmlBackgroundColor = isBlackPresentation ? '#000000' : params.backgroundColor;
 
   return `<!doctype html>
 <html>
@@ -114,7 +146,7 @@ function buildModelHtml(params: {
       height: 100%;
       margin: 0;
       overflow: hidden;
-      background: ${params.backgroundColor};
+      background: ${htmlBackgroundColor};
       touch-action: none;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
@@ -145,6 +177,8 @@ ${viewerBundleSource}
   </script>
   <script>
     const config = ${payload};
+    const isBlackGridMode = config.presentationMode === 'blackGrid';
+    const isBlackMode = config.presentationMode === 'black' || isBlackGridMode;
     function postViewerMessage(type, payload) {
       try {
         window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ type, payload }));
@@ -189,7 +223,7 @@ ${viewerBundleSource}
     const environmentContext = environmentCanvas.getContext('2d');
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setClearColor(0xffffff, 0);
+    renderer.setClearColor(isBlackMode ? 0x000000 : 0xffffff, isBlackMode ? 1 : 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.85;
@@ -293,9 +327,7 @@ ${viewerBundleSource}
     if (environmentMap) {
       scene.environment = environmentMap;
     }
-    // Keep the model canvas transparent so the RN page background shows through.
-    // Product lighting still comes from the studio environment map above.
-    scene.background = null;
+    scene.background = isBlackMode ? new THREE.Color(0x000000) : null;
 
     // Lights are intentionally moderate: env map handles IBL for transmission/specular.
     // Direct lights add edge definition and fill in areas the env map misses.
@@ -311,6 +343,7 @@ ${viewerBundleSource}
     const rimLight = new THREE.DirectionalLight(0xffffff, 0.10);
     rimLight.position.set(0.4, 3.8, -5.4);
     scene.add(rimLight);
+    let groundGrid = null;
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -644,6 +677,54 @@ ${viewerBundleSource}
       controls.saveState();
     }
 
+    function disposeGroundGrid() {
+      if (!groundGrid) {
+        return;
+      }
+
+      scene.remove(groundGrid);
+      if (groundGrid.geometry) {
+        groundGrid.geometry.dispose();
+      }
+
+      if (groundGrid.material) {
+        const materials = Array.isArray(groundGrid.material) ? groundGrid.material : [groundGrid.material];
+        for (const material of materials) {
+          material.dispose();
+        }
+      }
+
+      groundGrid = null;
+    }
+
+    function createGroundGridForObject(object) {
+      if (!isBlackGridMode || !object) {
+        return;
+      }
+
+      disposeGroundGrid();
+      const box = new THREE.Box3().setFromObject(object);
+      const size = box.getSize(new THREE.Vector3());
+      const maxDimension = Math.max(size.x, size.y, size.z, 1);
+      const gridSize = maxDimension * 3.8;
+      const divisions = Math.max(20, Math.min(52, Math.round(maxDimension * 18)));
+      groundGrid = new THREE.GridHelper(gridSize, divisions, 0xffffff, 0xffffff);
+      groundGrid.name = 'phone-case-ground-grid';
+      groundGrid.position.set(0, box.min.y - Math.max(size.y * 0.055, maxDimension * 0.018), -size.z * 0.08);
+      groundGrid.renderOrder = -10;
+
+      const gridMaterials = Array.isArray(groundGrid.material) ? groundGrid.material : [groundGrid.material];
+      for (const material of gridMaterials) {
+        material.transparent = true;
+        material.opacity = 0.26;
+        material.depthWrite = false;
+        material.depthTest = true;
+        material.toneMapped = false;
+      }
+
+      scene.add(groundGrid);
+    }
+
     function rotateCamera(delta) {
       const offset = camera.position.clone().sub(controls.target);
       offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), delta);
@@ -828,7 +909,14 @@ ${viewerBundleSource}
     window.addEventListener('message', handleNativeMessage);
 
     function normalizeModelUrlExtension(url) {
-      const normalized = String(url || '')
+      const urlText = String(url || '');
+      const dataExtensionMatch = urlText.match(/^data:[^,]*(?:;model-ext=(glb|gltf|fbx|obj|stl))[^,]*,/i);
+
+      if (dataExtensionMatch && dataExtensionMatch[1]) {
+        return dataExtensionMatch[1].toLowerCase();
+      }
+
+      const normalized = urlText
         .split('?')[0]
         .split('#')[0]
         .toLowerCase();
@@ -995,6 +1083,105 @@ ${viewerBundleSource}
       return new GLTFLoader();
     }
 
+    function isDataModelUrl(url) {
+      return String(url || '').startsWith('data:');
+    }
+
+    function dataUrlToArrayBuffer(url) {
+      const commaIndex = String(url || '').indexOf(',');
+
+      if (commaIndex < 0) {
+        throw new Error('invalid data model url');
+      }
+
+      const metadata = url.slice(0, commaIndex);
+      const payload = url.slice(commaIndex + 1);
+
+      if (!metadata.includes(';base64')) {
+        const decoded = decodeURIComponent(payload);
+        const buffer = new ArrayBuffer(decoded.length);
+        const view = new Uint8Array(buffer);
+
+        for (let index = 0; index < decoded.length; index += 1) {
+          view[index] = decoded.charCodeAt(index) & 0xff;
+        }
+
+        return buffer;
+      }
+
+      const binary = atob(payload);
+      const buffer = new ArrayBuffer(binary.length);
+      const view = new Uint8Array(buffer);
+
+      for (let index = 0; index < binary.length; index += 1) {
+        view[index] = binary.charCodeAt(index);
+      }
+
+      return buffer;
+    }
+
+    function dataUrlToText(url) {
+      const commaIndex = String(url || '').indexOf(',');
+
+      if (commaIndex < 0) {
+        throw new Error('invalid data model url');
+      }
+
+      const metadata = url.slice(0, commaIndex);
+      const payload = url.slice(commaIndex + 1);
+
+      if (!metadata.includes(';base64')) {
+        return decodeURIComponent(payload);
+      }
+
+      return atob(payload);
+    }
+
+    function parseModelFromArrayBuffer(loader, extension, url, buffer, onLoad, onError) {
+      try {
+        if (extension === 'gltf' || extension === 'glb') {
+          loader.parse(buffer, '', onLoad, onError);
+          return;
+        }
+
+        if (extension === 'obj') {
+          onLoad(loader.parse(dataUrlToText(url)));
+          return;
+        }
+
+        onLoad(loader.parse(buffer, ''));
+      } catch (error) {
+        onError(error);
+      }
+    }
+
+    function loadModelAsset(url, fallbackUrl, extension, onLoad, onError) {
+      const loader = createModelLoader(extension);
+      let didFallback = false;
+
+      function fail(error) {
+        if (!didFallback && fallbackUrl && fallbackUrl !== url) {
+          didFallback = true;
+          const fallbackExtension = normalizeModelUrlExtension(fallbackUrl);
+          loadModelAsset(fallbackUrl, '', fallbackExtension, onLoad, onError);
+          return;
+        }
+
+        onError(error);
+      }
+
+      if (isDataModelUrl(url)) {
+        try {
+          parseModelFromArrayBuffer(loader, extension, url, dataUrlToArrayBuffer(url), onLoad, fail);
+        } catch (error) {
+          fail(error);
+        }
+        return;
+      }
+
+      loader.load(url, onLoad, undefined, fail);
+    }
+
     function notifyModelReady(payload) {
       setStatus('模型渲染中...');
       requestAnimationFrame(() => {
@@ -1025,9 +1212,10 @@ async function init() {
 
       setStatus('模型渲染中...');
       const modelExtension = normalizeModelUrlExtension(config.modelUrl);
-      const loader = createModelLoader(modelExtension);
-      loader.load(
+      loadModelAsset(
         config.modelUrl,
+        config.modelFallbackUrl,
+        modelExtension,
         (loadedModel) => {
           try {
             const model = normalizeLoadedModel(modelExtension, loadedModel);
@@ -1073,6 +1261,7 @@ async function init() {
 
             scene.add(model);
             frameObject(model);
+            createGroundGridForObject(model);
             runReadyAnimation();
             notifyModelReady({
               extension: modelExtension,
@@ -1096,7 +1285,6 @@ async function init() {
             });
           }
         },
-        undefined,
         (error) => {
           setStatus('模型加载失败');
           postViewerMessage('model:error', { message: String(error && error.message ? error.message : error || 'load failed') });
@@ -1149,6 +1337,7 @@ function PhoneCaseModelViewerBase({
   cameraFitScale,
   resetSignal = 0,
   backgroundColor = '#FFFFFF',
+  presentationMode = 'default',
   onDoublePress,
   style,
   onModelStateChange,
@@ -1158,8 +1347,9 @@ function PhoneCaseModelViewerBase({
   const [viewerBundleSource, setViewerBundleSource] = useState<string>();
   const [modelReady, setModelReady] = useState(false);
   const [modelFailed, setModelFailed] = useState(false);
-  const [loadingText, setLoadingText] = useState('模型加载中...');
   const [texturesReady, setTexturesReady] = useState(false);
+  const [modelUrlReady, setModelUrlReady] = useState(false);
+  const [resolvedModelUrl, setResolvedModelUrl] = useState(modelUrl);
   const [resolvedTextures, setResolvedTextures] = useState<{
     baseTextureUri?: string;
     caseMaterialTextureUri?: string;
@@ -1167,6 +1357,17 @@ function PhoneCaseModelViewerBase({
     backgroundLayerOpacity?: number;
     foregroundTextureUri?: string;
   }>({});
+  const resolvedBackgroundColor = backgroundColor || '#FFFFFF';
+  const isBlackPresentation = presentationMode === 'black' || presentationMode === 'blackGrid';
+  const viewerBackgroundColor = isBlackPresentation ? '#000000' : resolvedBackgroundColor;
+  const isTransparentBackground = !isBlackPresentation && isTransparentBackgroundColor(resolvedBackgroundColor);
+  const overlayBackgroundColor = isBlackPresentation
+    ? '#000000'
+    : isTransparentBackground
+      ? 'transparent'
+      : resolvedBackgroundColor;
+  const indicatorColor = isTransparentBackground || isBlackPresentation ? '#FFFFFF' : '#222222';
+  const messageColor = isTransparentBackground || isBlackPresentation ? 'rgba(255,255,255,0.76)' : '#222222';
 
   const resolveTextureForWebView = (uri?: string) => {
     if (!uri || uri.startsWith('data:')) {
@@ -1192,6 +1393,28 @@ function PhoneCaseModelViewerBase({
   };
 
   useEffect(() => {
+    let cancelled = false;
+    setModelUrlReady(false);
+
+    void withTimeout(resolveCachedModelUri(modelUrl), MODEL_CACHE_RESOLVE_TIMEOUT_MS, modelUrl)
+      .then((nextModelUrl) => {
+        if (!cancelled) {
+          setResolvedModelUrl(nextModelUrl || modelUrl);
+          debugLog('phone-case-viewer', 'resolved model url', {
+            sourceUrl: modelUrl,
+            resolvedUrl: nextModelUrl || modelUrl,
+            cached: Boolean((nextModelUrl || modelUrl).startsWith('file://')),
+          });
+          setModelUrlReady(true);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [modelUrl]);
+
+  useEffect(() => {
     debugLog('phone-case-viewer', 'props', {
       modelUrl,
       baseTextureUri,
@@ -1201,6 +1424,7 @@ function PhoneCaseModelViewerBase({
       foregroundTextureUri,
       allowZRotation,
       autoRotateOnReady,
+      presentationMode,
     });
   }, [
     allowZRotation,
@@ -1211,6 +1435,7 @@ function PhoneCaseModelViewerBase({
     caseMaterialTextureUri,
     foregroundTextureUri,
     modelUrl,
+    presentationMode,
   ]);
 
   useEffect(() => {
@@ -1272,7 +1497,6 @@ function PhoneCaseModelViewerBase({
   useEffect(() => {
     setModelReady(false);
     setModelFailed(false);
-    setLoadingText('模型加载中...');
     onModelStateChange?.('loading');
   }, [
     allowZRotation,
@@ -1280,14 +1504,14 @@ function PhoneCaseModelViewerBase({
     baseTextureUri,
     caseMaterialTextureUri,
     foregroundTextureUri,
-    modelUrl,
+    resolvedModelUrl,
     onModelStateChange,
   ]);
 
   useEffect(() => {
     let mounted = true;
 
-    loadViewerBundleSource()
+    loadPhoneCaseViewerBundleSource()
       .then((sourceText) => {
         if (mounted) {
           setViewerBundleSource(sourceText);
@@ -1314,7 +1538,7 @@ function PhoneCaseModelViewerBase({
   const source = useMemo(
     () => ({
       html: buildModelHtml({
-        modelUrl,
+        modelUrl: resolvedModelUrl || modelUrl,
         baseTextureUri: resolvedTextures.baseTextureUri,
         caseMaterialTextureUri: resolvedTextures.caseMaterialTextureUri,
         backgroundTextureUri: resolvedTextures.backgroundTextureUri,
@@ -1322,16 +1546,20 @@ function PhoneCaseModelViewerBase({
         foregroundTextureUri: resolvedTextures.foregroundTextureUri,
         allowZRotation,
         cameraFitScale,
-        backgroundColor,
+        backgroundColor: resolvedBackgroundColor,
+        presentationMode,
+        modelFallbackUrl: modelUrl,
         viewerBundleSource: viewerBundleSource ?? '',
       }),
-      baseUrl: '',
+      baseUrl: getModelCacheReadAccessUri(),
     }),
     [
       allowZRotation,
-      backgroundColor,
       cameraFitScale,
       modelUrl,
+      resolvedModelUrl,
+      presentationMode,
+      resolvedBackgroundColor,
       resolvedTextures.backgroundTextureUri,
       resolvedTextures.backgroundLayerOpacity,
       resolvedTextures.baseTextureUri,
@@ -1358,7 +1586,7 @@ function PhoneCaseModelViewerBase({
     return () => {
       clearTimeout(timer);
     };
-  }, [autoRotateOnReady, modelUrl, texturesReady, viewerBundleSource]);
+  }, [autoRotateOnReady, resolvedModelUrl, texturesReady, viewerBundleSource]);
 
   useEffect(() => {
     if (!viewerBundleSource || !texturesReady || resetSignal <= 0) {
@@ -1371,7 +1599,7 @@ function PhoneCaseModelViewerBase({
         command: 'reset',
       })
     );
-  }, [modelUrl, resetSignal, texturesReady, viewerBundleSource]);
+  }, [resolvedModelUrl, resetSignal, texturesReady, viewerBundleSource]);
 
   const handleMessage = (event: WebViewMessageEvent) => {
     try {
@@ -1380,10 +1608,6 @@ function PhoneCaseModelViewerBase({
         payload?: { text?: string; message?: string };
       };
       // debugLog('phone-case-viewer', 'webview message', payload);
-
-      if (payload.type === 'status') {
-        setLoadingText(payload.payload?.text || '模型加载中...');
-      }
 
       if (payload.type === 'model:loaded') {
         setModelReady(true);
@@ -1400,7 +1624,6 @@ function PhoneCaseModelViewerBase({
       if (payload.type === 'model:error') {
         setModelReady(false);
         setModelFailed(true);
-        setLoadingText(payload.payload?.message || '模型加载失败');
         onModelStateChange?.('failed');
       }
 
@@ -1419,30 +1642,27 @@ function PhoneCaseModelViewerBase({
           {
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor,
+            backgroundColor: viewerBackgroundColor,
           },
           style,
         ]}>
-        <Text style={{ color: '#222222', fontSize: scaleSize(13), textAlign: 'center' }}>暂无模型</Text>
+        <Text style={{ color: messageColor, fontSize: scaleSize(13), textAlign: 'center' }}>暂无模型</Text>
       </View>
     );
   }
 
-  if (viewerBundleSource === undefined || !texturesReady) {
+  if (viewerBundleSource === undefined || !texturesReady || !modelUrlReady) {
     return (
       <View
         style={[
           {
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor,
+            backgroundColor: viewerBackgroundColor,
           },
           style,
         ]}>
-        <ActivityIndicator size="small" color="#222222" />
-        <Text style={{ marginTop: scaleSize(10), color: '#222222', fontSize: scaleSize(13), textAlign: 'center' }}>
-          {!texturesReady ? '贴图准备中...' : '渲染器加载中...'}
-        </Text>
+        <ActivityIndicator size="small" color={indicatorColor} />
       </View>
     );
   }
@@ -1454,11 +1674,11 @@ function PhoneCaseModelViewerBase({
           {
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor,
+            backgroundColor: viewerBackgroundColor,
           },
           style,
         ]}>
-        <Text style={{ color: '#222222', fontSize: scaleSize(13), textAlign: 'center' }}>
+        <Text style={{ color: messageColor, fontSize: scaleSize(13), textAlign: 'center' }}>
           渲染器加载失败
         </Text>
       </View>
@@ -1466,7 +1686,7 @@ function PhoneCaseModelViewerBase({
   }
 
   return (
-    <View style={[{ overflow: 'hidden', backgroundColor }, style]}>
+    <View style={[{ overflow: 'hidden', backgroundColor: viewerBackgroundColor }, style]}>
       <WebView
         ref={webViewRef}
         originWhitelist={['*']}
@@ -1476,12 +1696,12 @@ function PhoneCaseModelViewerBase({
         allowFileAccess
         allowFileAccessFromFileURLs
         allowUniversalAccessFromFileURLs
+        allowingReadAccessToURL={getModelCacheReadAccessUri()}
         mixedContentMode="always"
         onMessage={handleMessage}
         onError={(event) => {
           setModelFailed(true);
           setModelReady(false);
-          setLoadingText('模型加载失败');
           onModelStateChange?.('failed');
           debugLog('phone-case-viewer', 'webview error', event.nativeEvent, 'error');
         }}
@@ -1490,8 +1710,8 @@ function PhoneCaseModelViewerBase({
         }}
         scrollEnabled={false}
         bounces={false}
-        containerStyle={{ backgroundColor }}
-        style={{ flex: 1, backgroundColor }}
+        containerStyle={{ backgroundColor: viewerBackgroundColor }}
+        style={{ flex: 1, backgroundColor: viewerBackgroundColor }}
       />
       {!modelReady ? (
         <View
@@ -1501,19 +1721,21 @@ function PhoneCaseModelViewerBase({
             inset: 0,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor,
+            backgroundColor: overlayBackgroundColor,
             paddingHorizontal: scaleSize(20),
           }}>
-          {!modelFailed ? <ActivityIndicator size="small" color="#222222" /> : null}
-          <Text
-            style={{
-              marginTop: scaleSize(10),
-              color: '#222222',
-              fontSize: scaleSize(13),
-              textAlign: 'center',
-            }}>
-            {modelFailed ? '模型加载失败，请稍后重试' : loadingText}
-          </Text>
+          {!modelFailed ? (
+            <ActivityIndicator size="small" color={indicatorColor} />
+          ) : (
+            <Text
+              style={{
+                color: messageColor,
+                fontSize: scaleSize(13),
+                textAlign: 'center',
+              }}>
+              模型加载失败，请稍后重试
+            </Text>
+          )}
         </View>
       ) : null}
     </View>

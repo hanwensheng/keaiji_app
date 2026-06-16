@@ -15,12 +15,12 @@ import { useDesignScale } from '@/hooks/use-design-scale';
 /**
  * 返回按钮图标。
  */
-function BackIcon({ size }: { size: number }) {
+function BackIcon({ size, color = '#222222' }: { size: number; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M15 5L8 12L15 19"
-        stroke="#222222"
+        stroke={color}
         strokeWidth={2.2}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -96,10 +96,10 @@ function BrandDetailMark({
   const normalizedBrand = brandName?.trim().toLowerCase();
 
   if (normalizedBrand?.includes('华为') || normalizedBrand?.includes('huawei')) {
-    return <HuaweiMark size={size} color="#222222" />;
+    return <HuaweiMark size={size} color="#FFFFFF" />;
   }
 
-  return <AppleLogo size={size} color="#222222" />;
+  return <AppleLogo size={size} color="#FFFFFF" />;
 }
 
 /**
@@ -231,11 +231,11 @@ export function MyDesignDetailScreen() {
   }, [draft]);
 
   if (!draft) {
-    return <View style={{ flex: 1, backgroundColor: '#FFFFFF' }} />;
+    return <View style={{ flex: 1, backgroundColor: '#000000' }} />;
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+    <View style={{ flex: 1, backgroundColor: '#000000' }}>
       <View
         style={{
           paddingTop: insets.top + scaleSize(10),
@@ -252,12 +252,12 @@ export function MyDesignDetailScreen() {
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <BackIcon size={scaleSize(24)} />
+          <BackIcon size={scaleSize(24)} color="#FFFFFF" />
         </Pressable>
         <Text
           style={{
             marginLeft: scaleSize(8),
-            color: '#222222',
+            color: '#FFFFFF',
             fontSize: scaleSize(16),
             lineHeight: scaleSize(18),
             fontWeight: '500',
@@ -278,9 +278,7 @@ export function MyDesignDetailScreen() {
             height: scaleSize(590),
             alignSelf: 'center',
             marginTop: scaleSize(10),
-            backgroundColor: '#FFFFFF',
-            alignItems: 'center',
-            justifyContent: 'center',
+            backgroundColor: '#000000',
           }}
         >
           <PhoneCaseDesignPreview
@@ -293,10 +291,12 @@ export function MyDesignDetailScreen() {
             fallbackImageUri={previewUri}
             allowZRotation
             autoRotateOnReady
+            backgroundColor="#000000"
+            presentationMode="blackGrid"
             style={{
-              width: '95%',
-              height: '95%',
-              backgroundColor: '#FFFFFF',
+              width: '100%',
+              height: '100%',
+              backgroundColor: '#000000',
             }}
             imageStyle={{ width: '100%', height: '100%' }}
           />
@@ -312,8 +312,7 @@ export function MyDesignDetailScreen() {
             style={{
               width: scaleSize(320),
               minHeight: scaleSize(72),
-              borderRadius: scaleSize(18),
-              backgroundColor: '#FFFFFF',
+              backgroundColor: '#000000',
               paddingHorizontal: scaleSize(18),
               paddingTop: scaleSize(15),
               paddingBottom: Math.max(insets.bottom, scaleSize(18)),
@@ -332,14 +331,14 @@ export function MyDesignDetailScreen() {
                 style={{
                   flex: 1,
                   marginLeft: scaleSize(8),
-                  color: '#2D2D2D',
+                  color: 'rgba(255,255,255,0.82)',
                   fontSize: scaleSize(12),
                   lineHeight: scaleSize(17),
                 }}>
                 {metaText}
               </Text>
             </View>
-            <RotateIndicatorIcon size={scaleSize(20)} color="#222222" />
+            <RotateIndicatorIcon size={scaleSize(20)} color="#FFFFFF" />
           </View>
         </View>
       </ScrollView>

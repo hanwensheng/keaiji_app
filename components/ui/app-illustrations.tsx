@@ -71,8 +71,8 @@ export function NetworkErrorIllustration({ size = 66 }: { size?: number; color?:
   return <SvgXml xml={NETWORK_ERROR_SVG} width={size} height={size} />;
 }
 
-export function RotateIndicatorIcon({ size = 20 }: { size?: number; color?: string }) {
-  return <SvgXml xml={ROTATE_SVG} width={size} height={size} />;
+export function RotateIndicatorIcon({ size = 20, color = '#000000' }: { size?: number; color?: string }) {
+  return <SvgXml xml={ROTATE_SVG.replace(/fill="black"/g, `fill="${color}"`)} width={size} height={size} />;
 }
 
 export function AddLocationIcon({ size = 16 }: { size?: number; color?: string }) {

@@ -12,12 +12,12 @@ import { resolveDiyDraftSession } from '@/features/diy-editor/repository';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { pickFirstParam } from '@/utils/route-params';
 
-function BackButton({ size }: { size: number }) {
+function BackButton({ size, color = '#222222' }: { size: number; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M15.5 4L8 12L15.5 20"
-        stroke="#222222"
+        stroke={color}
         strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -118,17 +118,14 @@ export function EffectModelPreviewScreen() {
 
   if (loading || !selectedEffect || mediaItems.length === 0) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#F2F2F2', alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="small" color="#222222" />
-        <Text style={{ marginTop: scaleSize(10), color: '#222222', fontSize: scaleSize(14) }}>
-          正在加载效果预览...
-        </Text>
+      <View style={{ flex: 1, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator size="small" color="#FFFFFF" />
       </View>
     );
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#F2F2F2' }}>
+    <View style={{ flex: 1, backgroundColor: '#000000' }}>
       <View
         style={{
           paddingTop: insets.top,
@@ -153,7 +150,7 @@ export function EffectModelPreviewScreen() {
               alignItems: 'center',
               justifyContent: 'center',
             }}>
-            <BackButton size={scaleSize(24)} />
+            <BackButton size={scaleSize(24)} color="#FFFFFF" />
           </Pressable>
           <Text
             numberOfLines={1}
@@ -162,7 +159,7 @@ export function EffectModelPreviewScreen() {
               left: scaleSize(38),
               top: scaleSize(11),
               right: scaleSize(12),
-              color: '#222222',
+              color: '#FFFFFF',
               fontSize: scaleSize(16),
               lineHeight: scaleSize(22),
               fontWeight: '500',
@@ -186,12 +183,12 @@ export function EffectModelPreviewScreen() {
           stageHeight={previewStageHeight}
           renderMode="mixed"
           layout={{
-            centerWidth: 285,
+            centerWidth: 328,
             centerHeight: 579,
-            sideWidth: 236.56,
-            sideHeight: 480,
+            sideWidth: 270,
+            sideHeight: 540,
             centerTop: 0,
-            sideGap: 25,
+            sideVisibleWidth: 26,
             arrowHorizontalInset: 12,
           }}
         />
@@ -209,7 +206,7 @@ export function EffectModelPreviewScreen() {
             numberOfLines={1}
             style={{
               maxWidth: scaleSize(180),
-              color: '#222222',
+              color: '#FFFFFF',
               fontSize: scaleSize(12),
               lineHeight: scaleSize(12),
               fontWeight: '400',
@@ -217,7 +214,7 @@ export function EffectModelPreviewScreen() {
             {selectedEffect.label || '当前预览'}
           </Text>
           <View style={{ marginLeft: scaleSize(6) }}>
-            <RotateIndicatorIcon size={scaleSize(16)} color="#222222" />
+            <RotateIndicatorIcon size={scaleSize(16)} color="#FFFFFF" />
           </View>
         </View>
       </View>

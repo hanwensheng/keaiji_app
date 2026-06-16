@@ -9,6 +9,12 @@ import { PhoneCaseModelViewer } from './phone-case-model-viewer';
 
 const FALLBACK_PHONE_SOURCE = require('@/assets/images/default-phone.png');
 
+function isTransparentBackgroundColor(color: string) {
+  const normalized = color.replace(/\s+/g, '').toLowerCase();
+
+  return normalized === 'transparent' || normalized === 'rgba(0,0,0,0)';
+}
+
 type PhoneCaseDesignPreviewProps = {
   modelUrl?: string;
   baseTextureUri?: string;
@@ -24,6 +30,7 @@ type PhoneCaseDesignPreviewProps = {
   resetSignal?: number;
   deferModelMount?: boolean;
   backgroundColor?: string;
+  presentationMode?: 'default' | 'black' | 'blackGrid';
   onDoublePress?: () => void;
   emptyText?: string;
   style?: ViewStyle;
@@ -46,6 +53,7 @@ export function PhoneCaseDesignPreview({
   resetSignal = 0,
   deferModelMount = false,
   backgroundColor = '#FFFFFF',
+  presentationMode = 'default',
   onDoublePress,
   emptyText = '暂无可预览内容',
   style,
@@ -57,6 +65,10 @@ export function PhoneCaseDesignPreview({
   const shouldUseModel = Boolean(modelUrl?.trim());
   const [modelMountReady, setModelMountReady] = useState(!deferModelMount);
   const [modelFailed, setModelFailed] = useState(false);
+  const isBlackPresentation = presentationMode === 'black' || presentationMode === 'blackGrid';
+  const isTransparentBackground = !isBlackPresentation && isTransparentBackgroundColor(backgroundColor);
+  const loadingIndicatorColor = isTransparentBackground || isBlackPresentation ? '#FFFFFF' : '#222222';
+  const helperTextColor = isTransparentBackground || isBlackPresentation ? 'rgba(255,255,255,0.72)' : 'rgba(34,34,34,0.72)';
 
   useEffect(() => {
     setModelFailed(false);
@@ -94,6 +106,7 @@ export function PhoneCaseDesignPreview({
     baseTextureUri,
     caseMaterialTextureUri,
     maskTextureUri,
+    presentationMode,
   ]);
 
   if (shouldUseModel && !modelFailed && !modelMountReady) {
@@ -108,16 +121,7 @@ export function PhoneCaseDesignPreview({
           },
           style,
         ]}>
-        <ActivityIndicator size="small" color="#222222" />
-        <Text
-          style={{
-            marginTop: scaleSize(8),
-            color: '#222222',
-            fontSize: scaleSize(12),
-            textAlign: 'center',
-          }}>
-          模型加载中...
-        </Text>
+        <ActivityIndicator size="small" color={loadingIndicatorColor} />
         {children}
       </View>
     );
@@ -137,6 +141,7 @@ export function PhoneCaseDesignPreview({
         cameraFitScale={cameraFitScale}
         resetSignal={resetSignal}
         backgroundColor={backgroundColor}
+        presentationMode={presentationMode}
         onDoublePress={onDoublePress}
         style={style}
         onModelStateChange={(state) => {
@@ -209,7 +214,7 @@ export function PhoneCaseDesignPreview({
           }}>
           <Text
             style={{
-              color: 'rgba(34,34,34,0.72)',
+              color: helperTextColor,
               fontSize: scaleSize(11),
               textAlign: 'center',
             }}>
@@ -314,7 +319,7 @@ export function PhoneCaseDesignPreview({
           }}>
           <Text
             style={{
-              color: 'rgba(34,34,34,0.72)',
+              color: helperTextColor,
               fontSize: scaleSize(11),
               textAlign: 'center',
             }}>
@@ -354,7 +359,7 @@ export function PhoneCaseDesignPreview({
           ]}
         />
       ) : (
-        <Text style={{ color: '#222222', fontSize: scaleSize(13), textAlign: 'center' }}>
+        <Text style={{ color: isTransparentBackground ? '#FFFFFF' : '#222222', fontSize: scaleSize(13), textAlign: 'center' }}>
           {emptyText}
         </Text>
       )}

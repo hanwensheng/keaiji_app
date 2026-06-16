@@ -10,12 +10,12 @@ import { getHotWorkDetailById, type HotWorkItem } from '@/features/hot-works/dat
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { pickFirstParam } from '@/utils/route-params';
 
-function BackIcon({ size }: { size: number }) {
+function BackIcon({ size, color = '#222222' }: { size: number; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M15 5L8 12L15 19"
-        stroke="#222222"
+        stroke={color}
         strokeWidth={2.2}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -124,7 +124,7 @@ export function HotWorkDetailScreen() {
   const imageWidth = Math.min(scaleSize(336), screenWidth - scaleSize(38));
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+    <View style={{ flex: 1, backgroundColor: '#000000' }}>
       <View
         style={{
           paddingTop: insets.top + scaleSize(10),
@@ -141,14 +141,14 @@ export function HotWorkDetailScreen() {
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <BackIcon size={scaleSize(24)} />
+          <BackIcon size={scaleSize(24)} color="#FFFFFF" />
         </Pressable>
 
         <Text
           style={{
             marginLeft: scaleSize(8),
             flex: 1,
-            color: '#1E1E1E',
+            color: '#FFFFFF',
             fontSize: scaleSize(16),
             lineHeight: scaleSize(22),
             fontWeight: '600',
@@ -167,15 +167,13 @@ export function HotWorkDetailScreen() {
         </Pressable> */}
       </View>
 
-      <View style={{ flex: 1, paddingHorizontal: scaleSize(19), alignItems: 'center' }}>
+      <View style={{ flex: 1, paddingHorizontal: scaleSize(19), alignItems: 'center', backgroundColor: '#000000' }}>
         {detail?.previewUri || detail?.caseModelGlbUri ? (
           <View
             style={{
               width: imageWidth,
               height: imageHeight,
-              backgroundColor: '#FFFFFF',
-              alignItems: 'center',
-              justifyContent: 'center',
+              backgroundColor: '#000000',
             }}
           >
             <PhoneCaseDesignPreview
@@ -187,10 +185,12 @@ export function HotWorkDetailScreen() {
               allowZRotation
               autoRotateOnReady
               deferModelMount
+              backgroundColor="#000000"
+              presentationMode="blackGrid"
               style={{
-                width: '95%',
-                height: '95%',
-                backgroundColor: '#FFFFFF',
+                width: '100%',
+                height: '100%',
+                backgroundColor: '#000000',
               }}
               imageStyle={{ width: '100%', height: '100%' }}
             />
@@ -203,7 +203,7 @@ export function HotWorkDetailScreen() {
               alignItems: 'center',
               justifyContent: 'center',
             }}>
-            <Text style={{ color: '#999999', fontSize: scaleSize(14), lineHeight: scaleSize(20) }}>
+            <Text style={{ color: 'rgba(255,255,255,0.58)', fontSize: scaleSize(14), lineHeight: scaleSize(20) }}>
               暂无预览图
             </Text>
           </View>
@@ -214,8 +214,7 @@ export function HotWorkDetailScreen() {
             width: imageWidth,
             marginTop: scaleSize(14),
             minHeight: scaleSize(72),
-            borderRadius: scaleSize(18),
-            backgroundColor: '#FFFFFF',
+            backgroundColor: '#000000',
             paddingHorizontal: scaleSize(18),
             paddingVertical: scaleSize(16),
             flexDirection: 'row',
@@ -233,20 +232,22 @@ export function HotWorkDetailScreen() {
                   height: scaleSize(16),
                 }}
               />
-            ) : null}
+            ) : (
+              null
+            )}
             <Text
               numberOfLines={1}
               style={{
                 flex: 1,
-                marginLeft: detail?.brandLogo ? scaleSize(8) : 0,
-                color: '#2D2D2D',
+                marginLeft: scaleSize(8),
+                color: 'rgba(255,255,255,0.82)',
                 fontSize: scaleSize(12),
                 lineHeight: scaleSize(17),
               }}>
               {[detail?.modelLabel, detail?.craftLabel, detail?.materialLabel].filter(Boolean).join('   ')}
             </Text>
           </View>
-          <RotateIndicatorIcon size={scaleSize(20)} color="#222222" />
+          <RotateIndicatorIcon size={scaleSize(20)} color="#FFFFFF" />
         </View>
       </View>
     </View>

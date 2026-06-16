@@ -1,4 +1,5 @@
 import { Directory, File, Paths } from 'expo-file-system';
+import * as LegacyFileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 
 export const IS_WEB = Platform.OS === 'web';
@@ -38,10 +39,41 @@ function blobToDataUrl(blob: Blob) {
   });
 }
 
+function base64ToBytes(base64: string) {
+  const cleanBase64 = base64.replace(/\s+/g, '');
+  const paddingLength = cleanBase64.endsWith('==') ? 2 : cleanBase64.endsWith('=') ? 1 : 0;
+  const outputLength = Math.floor((cleanBase64.length * 3) / 4) - paddingLength;
+  const bytes = new Uint8Array(Math.max(outputLength, 0));
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  let buffer = 0;
+  let bits = 0;
+  let byteIndex = 0;
+
+  for (let index = 0; index < cleanBase64.length; index += 1) {
+    const value = cleanBase64[index] === '=' ? -1 : alphabet.indexOf(cleanBase64[index]);
+
+    if (value < 0) {
+      continue;
+    }
+
+    buffer = (buffer << 6) | value;
+    bits += 6;
+
+    if (bits >= 8 && byteIndex < bytes.length) {
+      bits -= 8;
+      bytes[byteIndex] = (buffer >> bits) & 0xff;
+      byteIndex += 1;
+    }
+  }
+
+  return bytes;
+}
+
 export async function readFileBlob(uri: string, mimeType?: string) {
   if (!IS_WEB) {
-    const bytes = await new File(uri).bytes();
-    return new Blob([bytes], {
+    const base64 = await readFileBase64(uri);
+
+    return new Blob([base64ToBytes(base64)], {
       type: mimeType || 'application/octet-stream',
     });
   }
@@ -124,7 +156,7 @@ export function deleteFileIfExists(uri?: string | null) {
 
 export async function readFileText(uri: string) {
   if (!IS_WEB) {
-    return new File(uri).text();
+    return LegacyFileSystem.readAsStringAsync(uri);
   }
 
   const response = await fetchFileResource(uri);
@@ -133,7 +165,7 @@ export async function readFileText(uri: string) {
 
 export async function readFileBytes(uri: string) {
   if (!IS_WEB) {
-    return new File(uri).bytes();
+    return base64ToBytes(await readFileBase64(uri));
   }
 
   const response = await fetchFileResource(uri);
@@ -142,7 +174,9 @@ export async function readFileBytes(uri: string) {
 
 export async function readFileBase64(uri: string) {
   if (!IS_WEB) {
-    return new File(uri).base64();
+    return LegacyFileSystem.readAsStringAsync(uri, {
+      encoding: LegacyFileSystem.EncodingType.Base64,
+    });
   }
 
   const dataUrlMatch = uri.match(/^data:.*?;base64,(.*)$/i);

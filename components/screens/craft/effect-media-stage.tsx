@@ -7,7 +7,8 @@ import type { CatalogEffectMediaItem, CatalogEffectRenderMode } from '@/features
 import { getCatalogEffectMediaModelCounter } from '@/features/catalog';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
-const MODEL_CAMERA_FIT_SCALE = 1.04;
+const CENTER_MODEL_CAMERA_FIT_SCALE = 0.86;
+const SIDE_MODEL_CAMERA_FIT_SCALE = 1.04;
 
 type EffectMediaStageProps = {
   items: CatalogEffectMediaItem[];
@@ -47,7 +48,7 @@ function getMediaImageSource(item?: CatalogEffectMediaItem): ImageSourcePropType
   return item?.imageUri ? { uri: item.imageUri } : undefined;
 }
 
-function BackChevron({ direction, size }: { direction: 'left' | 'right'; size: number }) {
+function BackChevron({ direction, size, color = '#222222' }: { direction: 'left' | 'right'; size: number; color?: string }) {
   return (
     <Svg
       width={size}
@@ -57,7 +58,7 @@ function BackChevron({ direction, size }: { direction: 'left' | 'right'; size: n
       style={{ transform: [{ scaleX: direction === 'left' ? 1 : -1 }] }}>
       <Path
         d="M20.5 11L14 18L20.5 25"
-        stroke="#222222"
+        stroke={color}
         strokeWidth={2.5}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -70,10 +71,12 @@ function ArrowButton({
   direction,
   size,
   onPress,
+  dark = false,
 }: {
   direction: 'left' | 'right';
   size: number;
   onPress: () => void;
+  dark?: boolean;
 }) {
   return (
     <Pressable
@@ -84,7 +87,7 @@ function ArrowButton({
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: dark ? 'rgba(255,255,255,0.18)' : '#FFFFFF',
         alignItems: 'center',
         justifyContent: 'center',
         shadowColor: '#15171E',
@@ -93,7 +96,7 @@ function ArrowButton({
         shadowOffset: { width: 0, height: 2 },
         elevation: 3,
       }}>
-      <BackChevron direction={direction} size={size} />
+      <BackChevron direction={direction} size={size} color={dark ? '#FFFFFF' : '#222222'} />
     </Pressable>
   );
 }
@@ -130,13 +133,14 @@ function SidePreview({
         <PhoneCaseDesignPreview
           modelUrl={item.modelUrl}
           autoRotateOnReady={false}
-          cameraFitScale={MODEL_CAMERA_FIT_SCALE}
-          backgroundColor="transparent"
+          cameraFitScale={SIDE_MODEL_CAMERA_FIT_SCALE}
+          backgroundColor="#000000"
+          presentationMode="black"
           allowZRotation={false}
           style={{
             width: '100%',
             height: '100%',
-            backgroundColor: 'transparent',
+            backgroundColor: '#000000',
           }}
         />
       ) : source ? (
@@ -149,7 +153,7 @@ function SidePreview({
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <Text style={{ color: '#999999', fontSize: 12 }}>暂无预览</Text>
+          <Text style={{ color: 'rgba(255,255,255,0.62)', fontSize: 12 }}>暂无预览</Text>
         </View>
       )}
     </View>
@@ -181,7 +185,7 @@ function CenterPreview({
         {source ? (
           <Image source={source} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
         ) : (
-          <Text style={{ color: '#999999', fontSize: 12 }}>暂无预览</Text>
+          <Text style={{ color: 'rgba(255,255,255,0.62)', fontSize: 12 }}>暂无预览</Text>
         )}
       </View>
     );
@@ -199,15 +203,16 @@ function CenterPreview({
         modelUrl={item?.type === 'model' ? item.modelUrl : undefined}
         fallbackImageUri={item?.imageUri}
         autoRotateOnReady
-        cameraFitScale={MODEL_CAMERA_FIT_SCALE}
+        cameraFitScale={CENTER_MODEL_CAMERA_FIT_SCALE}
         deferModelMount
-        backgroundColor="transparent"
+        backgroundColor="#000000"
+        presentationMode="blackGrid"
         onDoublePress={onDoublePress}
         allowZRotation={false}
         style={{
           width: '100%',
           height: '100%',
-          backgroundColor: 'transparent',
+          backgroundColor: '#000000',
         }}
         imageStyle={{
           width: '100%',
@@ -355,15 +360,16 @@ function ModelPreviewPoolItem({
       <PhoneCaseDesignPreview
         modelUrl={item.type === 'model' ? item.modelUrl : undefined}
         autoRotateOnReady={shouldAutoRotate}
-        cameraFitScale={MODEL_CAMERA_FIT_SCALE}
+        cameraFitScale={isCenter ? CENTER_MODEL_CAMERA_FIT_SCALE : SIDE_MODEL_CAMERA_FIT_SCALE}
         resetSignal={resetSignal}
-        backgroundColor="transparent"
+        backgroundColor="#000000"
+        presentationMode={isCenter ? 'blackGrid' : 'black'}
         onDoublePress={isCenter ? onDoublePressCenter : undefined}
         allowZRotation={false}
         style={{
           width: '100%',
           height: '100%',
-          backgroundColor: 'transparent',
+          backgroundColor: '#000000',
         }}
       />
     </Animated.View>
@@ -491,7 +497,7 @@ export function EffectMediaStage({
       style={{
         width: windowWidth,
         height: stageHeight,
-        position: 'relative',
+        backgroundColor: '#000000',
         overflow: 'hidden',
       }}>
       {shouldUseModelPool ? (
@@ -544,6 +550,7 @@ export function EffectMediaStage({
             <ArrowButton
               direction="left"
               size={arrowSize}
+              dark
               onPress={() => onChangeIndex(wrapIndex(safeIndex - 1, items.length))}
             />
           </View>
@@ -558,6 +565,7 @@ export function EffectMediaStage({
             <ArrowButton
               direction="right"
               size={arrowSize}
+              dark
               onPress={() => onChangeIndex(wrapIndex(safeIndex + 1, items.length))}
             />
           </View>
@@ -570,7 +578,7 @@ export function EffectMediaStage({
             position: 'absolute',
             right: scaleSize(20),
             top: centerTop + centerHeight + counterGap,
-            color: '#999999',
+            color: 'rgba(255,255,255,0.72)',
             fontSize: scaleSize(12),
             lineHeight: scaleSize(12),
             fontWeight: '400',

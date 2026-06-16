@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { ImageLoadEventData, ImageSourcePropType, NativeSyntheticEvent } from 'react-native';
+import type { ImageLoadEventData, ImageSourcePropType, LayoutChangeEvent, NativeSyntheticEvent } from 'react-native';
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -79,12 +79,18 @@ type SelectionOptionPageProps = {
   onSelectSecondary?: (key: string) => void;
   /** 确认按钮文案。 */
   confirmLabel?: string;
+  /** 确认按钮是否禁用。 */
+  confirmDisabled?: boolean;
+  /** 无选项时底部文案。 */
+  emptySubtitle?: string;
+  /** 页面视觉模式。 */
+  appearance?: 'default' | 'darkPreview';
 };
 
 /**
  * 选择页顶部返回按钮。
  */
-function BackButton({ size, onPress }: { size: number; onPress: () => void }) {
+function BackButton({ size, onPress, color = '#15171E' }: { size: number; onPress: () => void; color?: string }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -99,7 +105,7 @@ function BackButton({ size, onPress }: { size: number; onPress: () => void }) {
       <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
         <Path
           d="M15.5 4L8 12L15.5 20"
-          stroke="#15171E"
+          stroke={color}
           strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -333,7 +339,7 @@ function SecondaryChip({
  * 获取当前选中项。
  */
 function getSelectedOption(options: SelectionOption[], selectedKey: string) {
-  return options.find((item) => item.key === selectedKey) ?? options[0];
+  return options.find((item) => item.key === selectedKey) ?? options[0] ?? null;
 }
 
 /**
@@ -366,6 +372,9 @@ export function SelectionOptionPage({
   selectedSecondaryKey,
   onSelectSecondary,
   confirmLabel = '确认选择',
+  confirmDisabled = false,
+  emptySubtitle = '正在加载...',
+  appearance = 'default',
 }: SelectionOptionPageProps) {
   const { width, height, scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
@@ -374,13 +383,20 @@ export function SelectionOptionPage({
   const previewImages = getOptionPreviewImages(selectedOption);
   const bottomInset = hasTabBar ? 0 : detectedBottomInset;
   const bottomBarHeight = scaleSize(168) + bottomInset;
+  const [bottomPanelHeight, setBottomPanelHeight] = useState<number | null>(null);
+  const measuredBottomBarHeight = bottomPanelHeight ?? bottomBarHeight;
   const previewSectionTopPadding = deviceLabel ? scaleSize(18) : scaleSize(12);
   const topHeaderHeight =
     insets.top + (deviceLabel ? scaleSize(58) : scaleSize(44)) + (deviceLabel ? scaleSize(6) : 0);
   const previewStageMaxHeight = renderPreviewStage ? scaleSize(540) : scaleSize(452);
+  const previewStageAvailableHeight = Math.max(
+    0,
+    height - topHeaderHeight - measuredBottomBarHeight - previewSectionTopPadding - scaleSize(12)
+  );
+  const previewStageMinHeight = renderPreviewStage ? 0 : scaleSize(300);
   const previewStageHeight = Math.min(
     previewStageMaxHeight,
-    Math.max(scaleSize(300), height - topHeaderHeight - bottomBarHeight - previewSectionTopPadding)
+    Math.max(previewStageMinHeight, previewStageAvailableHeight)
   );
   const previewImageMaxHeight = Math.max(scaleSize(220), previewStageHeight - scaleSize(28));
   const arrowSize = scaleSize(28);
@@ -388,10 +404,15 @@ export function SelectionOptionPage({
   const [previewIndex, setPreviewIndex] = useState(initialPreviewIndex);
   const [previewImageLoading, setPreviewImageLoading] = useState(true);
   const [previewImageAspectRatio, setPreviewImageAspectRatio] = useState(1);
-  const currentPreviewImage = previewImages[previewIndex] ?? selectedOption.image;
+  const currentPreviewImage = previewImages[previewIndex] ?? selectedOption?.image;
   const previewImageWidth = width;
   const previewImageHeight = Math.min(previewImageWidth / Math.max(previewImageAspectRatio, 0.01), previewImageMaxHeight);
   const arrowCenterTop = scaleSize(24) + previewImageHeight / 2;
+  const isDarkPreview = appearance === 'darkPreview';
+  const pageBackgroundColor = isDarkPreview ? '#000000' : '#F2F2F2';
+  const headerTextColor = isDarkPreview ? '#FFFFFF' : '#15171E';
+  const secondaryTextColor = isDarkPreview ? 'rgba(255,255,255,0.62)' : '#999999';
+  const previewBackgroundColor = isDarkPreview ? '#000000' : '#F2F2F2';
 
   /**
    * 当选项变化时重置文案展开状态，避免切换后保持旧状态。
@@ -416,8 +437,16 @@ export function SelectionOptionPage({
     setPreviewImageLoading(false);
   };
 
+  const handleBottomPanelLayout = (event: LayoutChangeEvent) => {
+    const nextHeight = event.nativeEvent.layout.height;
+
+    setBottomPanelHeight((currentHeight) =>
+      currentHeight === null || Math.abs(currentHeight - nextHeight) > 1 ? nextHeight : currentHeight
+    );
+  };
+
   return (
-    <View style={{ flex: 1, backgroundColor: '#F2F2F2' }}>
+    <View style={{ flex: 1, backgroundColor: pageBackgroundColor }}>
       <View
         style={{
           paddingTop: insets.top,
@@ -426,7 +455,7 @@ export function SelectionOptionPage({
         }}>
         {deviceLabel ? (
           <>
-            <BackButton size={scaleSize(24)} onPress={onBack} />
+            <BackButton size={scaleSize(24)} onPress={onBack} color={headerTextColor} />
             <View
               style={{
                 marginLeft: scaleSize(8),
@@ -439,7 +468,7 @@ export function SelectionOptionPage({
                   fontSize: scaleSize(18),
                   lineHeight: scaleSize(24),
                   fontWeight: '700',
-                  color: '#15171E',
+                  color: headerTextColor,
                 }}>
                 {title}
               </Text>
@@ -448,7 +477,7 @@ export function SelectionOptionPage({
                   marginTop: scaleSize(2),
                   fontSize: scaleSize(12),
                   lineHeight: scaleSize(16),
-                  color: '#999999',
+                  color: secondaryTextColor,
                 }}>
                 {deviceLabel}
               </Text>
@@ -467,7 +496,7 @@ export function SelectionOptionPage({
                 left: 0,
                 top: scaleSize(10),
               }}>
-              <BackButton size={scaleSize(24)} onPress={onBack} />
+              <BackButton size={scaleSize(24)} onPress={onBack} color={headerTextColor} />
             </View>
             <Text
               style={{
@@ -475,7 +504,7 @@ export function SelectionOptionPage({
                 left: scaleSize(26),
                 top: scaleSize(11),
                 right: 0,
-                color: '#222222',
+                color: isDarkPreview ? '#FFFFFF' : '#222222',
                 fontSize: scaleSize(16),
                 lineHeight: scaleSize(22),
                 fontWeight: '500',
@@ -491,14 +520,26 @@ export function SelectionOptionPage({
           flex: 1,
           paddingTop: previewSectionTopPadding,
           paddingBottom: scaleSize(12),
+          backgroundColor: previewBackgroundColor,
         }}>
         {renderPreviewStage ? (
-          renderPreviewStage({
-            selectedOption,
-            previewIndex,
-            setPreviewIndex,
-            previewStageHeight,
-          })
+          selectedOption ? (
+            renderPreviewStage({
+              selectedOption,
+              previewIndex,
+              setPreviewIndex,
+              previewStageHeight,
+            })
+          ) : (
+            <View
+              style={{
+                flex: 1,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <ActivityIndicator size="small" color={isDarkPreview ? '#FFFFFF' : '#222222'} />
+            </View>
+          )
         ) : (
           <View
             style={{
@@ -508,12 +549,16 @@ export function SelectionOptionPage({
             }}>
             <Pressable
               disabled={!onPressPreviewImage}
-              onPress={() =>
+              onPress={() => {
+                if (!selectedOption) {
+                  return;
+                }
+
                 onPressPreviewImage?.({
                   selectedKey: selectedOption.key,
                   previewIndex,
-                })
-              }
+                });
+              }}
               style={{
                 width,
                 height: previewStageHeight,
@@ -532,21 +577,23 @@ export function SelectionOptionPage({
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}>
-                  <ActivityIndicator size="small" color="#222222" />
+                  <ActivityIndicator size="small" color={isDarkPreview ? '#FFFFFF' : '#222222'} />
                 </View>
               ) : null}
-              <Image
-                source={currentPreviewImage}
-                resizeMode="cover"
-                fadeDuration={120}
-                onLoad={handlePreviewImageLoad}
-                onLoadEnd={() => setPreviewImageLoading(false)}
-                style={{
-                  width: previewImageWidth,
-                  height: previewImageHeight,
-                  opacity: previewImageLoading ? 0 : 1,
-                }}
-              />
+              {currentPreviewImage ? (
+                <Image
+                  source={currentPreviewImage}
+                  resizeMode="cover"
+                  fadeDuration={120}
+                  onLoad={handlePreviewImageLoad}
+                  onLoadEnd={() => setPreviewImageLoading(false)}
+                  style={{
+                    width: previewImageWidth,
+                    height: previewImageHeight,
+                    opacity: previewImageLoading ? 0 : 1,
+                  }}
+                />
+              ) : null}
             </Pressable>
 
             <View
@@ -613,6 +660,7 @@ export function SelectionOptionPage({
       </View>
 
       <View
+        onLayout={handleBottomPanelLayout}
         style={{
           backgroundColor: '#FFFFFF',
           borderTopLeftRadius: scaleSize(28),
@@ -620,10 +668,25 @@ export function SelectionOptionPage({
           overflow: 'hidden',
         }}>
         <CurvedTabs
-          options={options}
-          selectedKey={selectedKey}
+          options={
+            options.length
+              ? options
+              : [
+                  {
+                    key: '__loading__',
+                    title: '加载中',
+                    subtitle: emptySubtitle,
+                    image: { uri: 'about:blank' },
+                  },
+                ]
+          }
+          selectedKey={options.length ? selectedKey : '__loading__'}
           scaleSize={scaleSize}
-          onSelect={onSelect}
+          onSelect={(key) => {
+            if (options.length) {
+              onSelect(key);
+            }
+          }}
         />
 
         <View
@@ -682,7 +745,7 @@ export function SelectionOptionPage({
                   lineHeight: scaleSize(19),
                   color: '#444444',
                 }}>
-                {selectedOption.subtitle}
+                {selectedOption?.subtitle || emptySubtitle}
               </Text>
 
               <Pressable
@@ -719,7 +782,12 @@ export function SelectionOptionPage({
 
           <Pressable
             accessibilityRole="button"
+            disabled={confirmDisabled || !selectedOption}
             onPress={() => {
+              if (confirmDisabled || !selectedOption) {
+                return;
+              }
+
               onConfirm({
                 selectedKey,
                 previewIndex,
@@ -732,6 +800,7 @@ export function SelectionOptionPage({
               backgroundColor: '#222222',
               alignItems: 'center',
               justifyContent: 'center',
+              opacity: confirmDisabled || !selectedOption ? 0.45 : 1,
             }}>
             <Text
               style={{

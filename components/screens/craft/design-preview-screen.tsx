@@ -11,12 +11,12 @@ import { deletePreviewSession, readPreviewSession, type PreviewSessionPayload } 
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { pickFirstParam } from '@/utils/route-params';
 
-function BackButton({ size }: { size: number }) {
+function BackButton({ size, color = '#222222' }: { size: number; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M15.5 4L8 12L15.5 20"
-        stroke="#222222"
+          stroke={color}
         strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -71,10 +71,10 @@ function BrandMark({
   const normalizedBrand = brandName?.trim().toLowerCase();
 
   if (normalizedBrand?.includes('华为') || normalizedBrand?.includes('huawei')) {
-    return <HuaweiMark size={size} color="#222222" />;
+    return <HuaweiMark size={size} color="#FFFFFF" />;
   }
 
-  return <AppleLogo size={size} color="#222222" />;
+  return <AppleLogo size={size} color="#FFFFFF" />;
 }
 
 export function DesignPreviewScreen() {
@@ -146,11 +146,11 @@ export function DesignPreviewScreen() {
   };
 
   if (!payload) {
-    return <View style={{ flex: 1, backgroundColor: '#FFFFFF' }} />;
+    return <View style={{ flex: 1, backgroundColor: '#000000' }} />;
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+    <View style={{ flex: 1, backgroundColor: '#000000' }}>
       <View
         style={{
           paddingTop: insets.top,
@@ -178,7 +178,7 @@ export function DesignPreviewScreen() {
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
-              <BackButton size={scaleSize(24)} />
+              <BackButton size={scaleSize(24)} color="#FFFFFF" />
             </Pressable>
           </View>
 
@@ -189,7 +189,7 @@ export function DesignPreviewScreen() {
               left: scaleSize(26),
               top: scaleSize(11),
               right: 0,
-              color: '#222222',
+              color: '#FFFFFF',
               fontSize: scaleSize(16),
               lineHeight: scaleSize(22),
               fontWeight: '500',
@@ -214,55 +214,36 @@ export function DesignPreviewScreen() {
             height: stageHeight,
             maxWidth: '100%',
             maxHeight: '100%',
-            borderRadius: scaleSize(18),
-            backgroundColor: '#FFFFFF',
-            alignItems: 'center',
-            justifyContent: 'center',
-            overflow: 'hidden',
+            backgroundColor: '#000000',
           }}>
           {contentReady && (payload.texturesReady ?? true) ? (
-            <View
+            <PhoneCaseDesignPreview
+              modelUrl={payload.useModelPreview === false ? undefined : payload.modelUrl}
+              baseTextureUri={payload.baseTextureUri}
+              caseMaterialTextureUri={payload.caseMaterialTextureUri}
+              backgroundTextureUri={payload.backgroundTextureUri}
+              backgroundLayerOpacity={payload.backgroundLayerOpacity ?? 1}
+              foregroundTextureUri={payload.foregroundTextureUri}
+              maskTextureUri={payload.maskTextureUri}
+              fallbackImageUri={payload.imageUri}
+              allowZRotation={payload.allowZRotation ?? false}
+              autoRotateOnReady
+              deferModelMount
+              backgroundColor="#000000"
+              presentationMode="blackGrid"
               style={{
-                width: '95%',
-                height: '95%',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <PhoneCaseDesignPreview
-                modelUrl={payload.useModelPreview === false ? undefined : payload.modelUrl}
-                baseTextureUri={payload.baseTextureUri}
-                caseMaterialTextureUri={payload.caseMaterialTextureUri}
-                backgroundTextureUri={payload.backgroundTextureUri}
-                backgroundLayerOpacity={payload.backgroundLayerOpacity ?? 1}
-                foregroundTextureUri={payload.foregroundTextureUri}
-                maskTextureUri={payload.maskTextureUri}
-                fallbackImageUri={payload.imageUri}
-                allowZRotation={payload.allowZRotation ?? false}
-                autoRotateOnReady
-                deferModelMount
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  backgroundColor: '#FFFFFF',
-                }}
-                imageStyle={{
-                  width: '100%',
-                  height: '100%',
-                }}
-              />
-            </View>
+                width: '100%',
+                height: '100%',
+                backgroundColor: '#000000',
+              }}
+              imageStyle={{
+                width: '100%',
+                height: '100%',
+              }}
+            />
           ) : (
             <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-              <ActivityIndicator size="small" color="#222222" />
-              <Text
-                style={{
-                  marginTop: scaleSize(8),
-                  color: 'rgba(34,34,34,0.72)',
-                  fontSize: scaleSize(13),
-                  textAlign: 'center',
-                }}>
-                预览准备中...
-              </Text>
+              <ActivityIndicator size="small" color="#FFFFFF" />
             </View>
           )}
         </View>
@@ -272,8 +253,7 @@ export function DesignPreviewScreen() {
             width: stageWidth,
             marginTop: scaleSize(14),
             minHeight: scaleSize(72),
-            borderRadius: scaleSize(18),
-            backgroundColor: '#FFFFFF',
+            backgroundColor: '#000000',
             paddingHorizontal: scaleSize(18),
             paddingVertical: scaleSize(16),
             alignItems: 'center',
@@ -289,7 +269,7 @@ export function DesignPreviewScreen() {
               <Text
                 numberOfLines={1}
                 style={{
-                  color: '#3D3D3D',
+                  color: 'rgba(255,255,255,0.82)',
                   fontSize: scaleSize(12),
                   lineHeight: scaleSize(17),
                   textAlign: 'center',
@@ -297,7 +277,7 @@ export function DesignPreviewScreen() {
                 {summaryText}
               </Text>
               <View style={{ marginLeft: scaleSize(3) }}>
-                <RotateIndicatorIcon size={scaleSize(20)} color="#222222" />
+                <RotateIndicatorIcon size={scaleSize(20)} color="#FFFFFF" />
               </View>
             </View>
           ) : (
@@ -312,14 +292,14 @@ export function DesignPreviewScreen() {
                 numberOfLines={1}
                 style={{
                   marginLeft: scaleSize(3),
-                  color: '#3D3D3D',
+                  color: 'rgba(255,255,255,0.82)',
                   fontSize: scaleSize(12),
                   lineHeight: scaleSize(17),
                 }}>
                 {summaryText || '当前预览'}
               </Text>
               <View style={{ marginLeft: scaleSize(3) }}>
-                <RotateIndicatorIcon size={scaleSize(20)} color="#222222" />
+                <RotateIndicatorIcon size={scaleSize(20)} color="#FFFFFF" />
               </View>
             </View>
           )}
