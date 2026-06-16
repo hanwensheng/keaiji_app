@@ -183,12 +183,12 @@ export function EffectModelPreviewScreen() {
           stageHeight={previewStageHeight}
           renderMode="mixed"
           layout={{
-            centerWidth: 328,
+            centerWidth: 300,
             centerHeight: 579,
-            sideWidth: 270,
+            sideWidth: 250,
             sideHeight: 540,
             centerTop: 0,
-            sideVisibleWidth: 26,
+            sideVisibleWidth: 46,
             arrowHorizontalInset: 12,
           }}
         />

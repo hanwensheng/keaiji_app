@@ -5,9 +5,11 @@ import { IS_WEB } from '@/utils/file-system';
 
 const MODEL_CACHE_DIR = 'app-cache/model-assets';
 const MAX_CONCURRENT_MODEL_DOWNLOADS = 1;
+const NORMAL_MODEL_DOWNLOAD_DELAY_MS = 2500;
 const inflightModelDownloads = new Map<string, Promise<string>>();
 const pendingModelDownloadTasks: Array<() => void> = [];
 let activeModelDownloadCount = 0;
+let normalModelDownloadTimer: ReturnType<typeof setTimeout> | null = null;
 
 function getModelCacheDirectoryUri() {
   if (IS_WEB || !FileSystem.documentDirectory) {
@@ -129,6 +131,11 @@ async function downloadModelToCache(uri: string) {
 }
 
 function runNextModelDownload() {
+  if (normalModelDownloadTimer) {
+    clearTimeout(normalModelDownloadTimer);
+    normalModelDownloadTimer = null;
+  }
+
   if (activeModelDownloadCount >= MAX_CONCURRENT_MODEL_DOWNLOADS) {
     return;
   }
@@ -141,6 +148,17 @@ function runNextModelDownload() {
 
   activeModelDownloadCount += 1;
   nextTask();
+}
+
+function scheduleNormalModelDownload() {
+  if (normalModelDownloadTimer) {
+    return;
+  }
+
+  normalModelDownloadTimer = setTimeout(() => {
+    normalModelDownloadTimer = null;
+    runNextModelDownload();
+  }, NORMAL_MODEL_DOWNLOAD_DELAY_MS);
 }
 
 function enqueueModelDownload(uri: string, priority: 'high' | 'normal') {
@@ -156,11 +174,11 @@ function enqueueModelDownload(uri: string, priority: 'high' | 'normal') {
 
     if (priority === 'high') {
       pendingModelDownloadTasks.unshift(runTask);
+      runNextModelDownload();
     } else {
       pendingModelDownloadTasks.push(runTask);
+      scheduleNormalModelDownload();
     }
-
-    runNextModelDownload();
   });
 }
 
@@ -194,6 +212,37 @@ export function getCachedModelUriSnapshot(uri?: string | null) {
   void resolveCachedModelFileUri(normalizedUri);
 
   return normalizedUri;
+}
+
+export function resolveCachedModelUriFast(uri?: string | null) {
+  const normalizedUri = uri?.trim();
+
+  if (!normalizedUri) {
+    return Promise.resolve('');
+  }
+
+  if (IS_WEB || !isRemoteModelUri(normalizedUri)) {
+    return Promise.resolve(normalizedUri);
+  }
+
+  return getExistingCachedModelUri(normalizedUri)
+    .then((cachedUri) => {
+      if (cachedUri) {
+        debugLog('model-cache', 'fast hit', { uri: normalizedUri, cachedUri });
+        return cachedUri;
+      }
+
+      debugLog('model-cache', 'fast miss render remote', { uri: normalizedUri });
+      void resolveCachedModelFileUri(normalizedUri, 'normal').catch(() => normalizedUri);
+
+      return normalizedUri;
+    })
+    .catch(() => {
+      debugLog('model-cache', 'fast lookup failed render remote', { uri: normalizedUri }, 'warn');
+      void resolveCachedModelFileUri(normalizedUri, 'normal').catch(() => normalizedUri);
+
+      return normalizedUri;
+    });
 }
 
 export function resolveCachedModelUri(uri?: string | null) {
@@ -239,6 +288,10 @@ export async function clearModelCache() {
   inflightModelDownloads.clear();
   pendingModelDownloadTasks.splice(0, pendingModelDownloadTasks.length);
   activeModelDownloadCount = 0;
+  if (normalModelDownloadTimer) {
+    clearTimeout(normalModelDownloadTimer);
+    normalModelDownloadTimer = null;
+  }
 
   const cacheDirectoryUri = getModelCacheDirectoryUri();
 

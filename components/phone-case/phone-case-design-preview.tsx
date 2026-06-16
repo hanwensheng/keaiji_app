@@ -31,6 +31,7 @@ type PhoneCaseDesignPreviewProps = {
   deferModelMount?: boolean;
   backgroundColor?: string;
   presentationMode?: 'default' | 'black' | 'blackGrid';
+  renderQuality?: 'balanced' | 'performance' | 'low';
   onDoublePress?: () => void;
   emptyText?: string;
   style?: ViewStyle;
@@ -54,6 +55,7 @@ export function PhoneCaseDesignPreview({
   deferModelMount = false,
   backgroundColor = '#FFFFFF',
   presentationMode = 'default',
+  renderQuality = 'balanced',
   onDoublePress,
   emptyText = '暂无可预览内容',
   style,
@@ -142,6 +144,7 @@ export function PhoneCaseDesignPreview({
         resetSignal={resetSignal}
         backgroundColor={backgroundColor}
         presentationMode={presentationMode}
+        renderQuality={renderQuality}
         onDoublePress={onDoublePress}
         style={style}
         onModelStateChange={(state) => {

@@ -6,7 +6,7 @@ import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 
 import { debugLog } from '@/api';
-import { getModelCacheReadAccessUri, resolveCachedModelUri } from '@/features/app-cache/model-cache';
+import { getModelCacheReadAccessUri, resolveCachedModelUriFast } from '@/features/app-cache/model-cache';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { readFileBase64, readFileText } from '@/utils/file-system';
 
@@ -23,6 +23,7 @@ type PhoneCaseModelViewerProps = {
   resetSignal?: number;
   backgroundColor?: string;
   presentationMode?: 'default' | 'black' | 'blackGrid';
+  renderQuality?: 'balanced' | 'performance' | 'low';
   onDoublePress?: () => void;
   style?: ViewStyle;
   onModelStateChange?: (state: 'loading' | 'loaded' | 'failed') => void;
@@ -33,7 +34,6 @@ type PhoneCaseModelViewerProps = {
 const VIEWER_BUNDLE_ASSET = require('@/assets/phone-case-viewer/phone-case-viewer.bundle');
 let viewerBundleSourcePromise: Promise<string> | null = null;
 const textureDataUriCache = new Map<string, Promise<string | undefined>>();
-const MODEL_CACHE_RESOLVE_TIMEOUT_MS = 10000;
 
 export async function loadPhoneCaseViewerBundleSource() {
   if (!viewerBundleSourcePromise) {
@@ -97,25 +97,6 @@ function isTransparentBackgroundColor(color: string) {
   return normalized === 'transparent' || normalized === 'rgba(0,0,0,0)';
 }
 
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallbackValue: T) {
-  return new Promise<T>((resolve) => {
-    const timer = setTimeout(() => {
-      resolve(fallbackValue);
-    }, timeoutMs);
-
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      () => {
-        clearTimeout(timer);
-        resolve(fallbackValue);
-      }
-    );
-  });
-}
-
 function buildModelHtml(params: {
   modelUrl: string;
   baseTextureUri?: string;
@@ -127,6 +108,7 @@ function buildModelHtml(params: {
   cameraFitScale?: number;
   backgroundColor: string;
   presentationMode?: 'default' | 'black' | 'blackGrid';
+  renderQuality?: 'balanced' | 'performance' | 'low';
   modelFallbackUrl?: string;
   viewerBundleSource: string;
 }) {
@@ -177,8 +159,13 @@ ${viewerBundleSource}
   </script>
   <script>
     const config = ${payload};
-    const isBlackGridMode = config.presentationMode === 'blackGrid';
+    let isBlackGridMode = config.presentationMode === 'blackGrid';
     const isBlackMode = config.presentationMode === 'black' || isBlackGridMode;
+    const isLowQuality = config.renderQuality === 'low';
+    const isPerformanceQuality = config.renderQuality === 'performance';
+    const maxPixelRatio = isLowQuality ? 1 : isPerformanceQuality ? 1.15 : 1.5;
+    const activeFrameInterval = 1000 / (isLowQuality ? 12 : isPerformanceQuality ? 30 : 45);
+    const idleFrameInterval = 1000 / (isLowQuality ? 4 : isPerformanceQuality ? 12 : 18);
     function postViewerMessage(type, payload) {
       try {
         window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ type, payload }));
@@ -204,7 +191,11 @@ ${viewerBundleSource}
     const status = document.getElementById('status');
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !isLowQuality,
+      alpha: true,
+      powerPreference: isLowQuality ? 'low-power' : 'high-performance'
+    });
     const textureLoader = new THREE.TextureLoader();
     let currentModel = null;
     let resizeObserver = null;
@@ -219,10 +210,13 @@ ${viewerBundleSource}
     let lastControlSampleTime = performance.now();
     let lastAzimuthAngle = 0;
     let lastPolarAngle = 0;
+    let animationFrameId = 0;
+    let lastRenderFrameAt = 0;
+    let activeRenderUntil = performance.now() + 2200;
     const environmentCanvas = document.createElement('canvas');
     const environmentContext = environmentCanvas.getContext('2d');
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio));
     renderer.setClearColor(isBlackMode ? 0x000000 : 0xffffff, isBlackMode ? 1 : 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -245,6 +239,10 @@ ${viewerBundleSource}
 
       lastTapAt = now;
     });
+
+    function boostRendering(durationMs) {
+      activeRenderUntil = Math.max(activeRenderUntil, performance.now() + durationMs);
+    }
 
     function createStudioEnvironmentMap() {
       if (!environmentContext) {
@@ -346,8 +344,9 @@ ${viewerBundleSource}
     let groundGrid = null;
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.18;
+    controls.enabled = !isLowQuality;
+    controls.enableDamping = !isLowQuality;
+    controls.dampingFactor = isLowQuality ? 0 : 0.18;
     controls.enablePan = false;
     controls.enableZoom = true;
     controls.rotateSpeed = 1.45;
@@ -707,7 +706,7 @@ ${viewerBundleSource}
       const size = box.getSize(new THREE.Vector3());
       const maxDimension = Math.max(size.x, size.y, size.z, 1);
       const gridSize = maxDimension * 3.8;
-      const divisions = Math.max(20, Math.min(52, Math.round(maxDimension * 18)));
+      const divisions = Math.max(18, Math.min(isLowQuality ? 24 : 40, Math.round(maxDimension * 18)));
       groundGrid = new THREE.GridHelper(gridSize, divisions, 0xffffff, 0xffffff);
       groundGrid.name = 'phone-case-ground-grid';
       groundGrid.position.set(0, box.min.y - Math.max(size.y * 0.055, maxDimension * 0.018), -size.z * 0.08);
@@ -726,6 +725,7 @@ ${viewerBundleSource}
     }
 
     function rotateCamera(delta) {
+      boostRendering(900);
       const offset = camera.position.clone().sub(controls.target);
       offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), delta);
       camera.position.copy(controls.target).add(offset);
@@ -734,6 +734,7 @@ ${viewerBundleSource}
     }
 
     function zoomCamera(scale) {
+      boostRendering(900);
       const offset = camera.position.clone().sub(controls.target);
       const nextDistance = Math.min(
         Math.max(offset.length() * scale, controls.minDistance),
@@ -764,17 +765,21 @@ ${viewerBundleSource}
 
     controls.addEventListener('start', () => {
       isInteracting = true;
+      boostRendering(1600);
       glowBoostTarget = Math.max(glowBoostTarget, 0.42);
       updateGlowTargetFromControls();
     });
     controls.addEventListener('change', () => {
+      boostRendering(800);
       updateGlowTargetFromControls();
     });
     controls.addEventListener('end', () => {
       isInteracting = false;
+      boostRendering(500);
     });
 
     function animateCameraRotation(delta, duration, done) {
+      boostRendering(duration + 240);
       const startTime = performance.now();
       let previousAngle = 0;
 
@@ -901,6 +906,27 @@ ${viewerBundleSource}
 
         if (message.type === 'viewer:command') {
           runViewerCommand(message.command);
+          return;
+        }
+
+        if (message.type === 'viewer:update-options') {
+          if (typeof message.cameraFitScale === 'number') {
+            config.cameraFitScale = message.cameraFitScale;
+          }
+
+          if (typeof message.presentationMode === 'string') {
+            config.presentationMode = message.presentationMode;
+            isBlackGridMode = config.presentationMode === 'blackGrid';
+            if (!isBlackGridMode) {
+              disposeGroundGrid();
+            }
+          }
+
+          if (currentModel) {
+            frameObject(currentModel);
+            createGroundGridForObject(currentModel);
+            boostRendering(700);
+          }
         }
       } catch (error) {}
     }
@@ -1262,6 +1288,7 @@ async function init() {
             scene.add(model);
             frameObject(model);
             createGroundGridForObject(model);
+            boostRendering(2600);
             runReadyAnimation();
             notifyModelReady({
               extension: modelExtension,
@@ -1292,8 +1319,17 @@ async function init() {
       );
     }
 
-    function animate() {
-      requestAnimationFrame(animate);
+    function animate(now) {
+      animationFrameId = requestAnimationFrame(animate);
+      const frameTime = typeof now === 'number' ? now : performance.now();
+      const isActiveRender = isInteracting || frameTime < activeRenderUntil || autoRotateTimer !== null;
+      const targetFrameInterval = isActiveRender ? activeFrameInterval : idleFrameInterval;
+
+      if (frameTime - lastRenderFrameAt < targetFrameInterval) {
+        return;
+      }
+
+      lastRenderFrameAt = frameTime;
       controls.update();
       glowBoostTarget *= isInteracting ? 0.97 : 0.94;
       glowBoost += (glowBoostTarget - glowBoost) * (isInteracting ? 0.26 : 0.12);
@@ -1309,8 +1345,11 @@ async function init() {
     }
 
     init();
-    animate();
+    animationFrameId = requestAnimationFrame(animate);
     window.addEventListener('beforeunload', () => {
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+      }
       if (autoRotateTimer) {
         clearTimeout(autoRotateTimer);
       }
@@ -1338,12 +1377,16 @@ function PhoneCaseModelViewerBase({
   resetSignal = 0,
   backgroundColor = '#FFFFFF',
   presentationMode = 'default',
+  renderQuality = 'balanced',
   onDoublePress,
   style,
   onModelStateChange,
 }: PhoneCaseModelViewerProps) {
   const { scaleSize } = useDesignScale();
   const webViewRef = useRef<WebView>(null);
+  const cameraFitScaleRef = useRef(cameraFitScale);
+  const presentationModeRef = useRef(presentationMode);
+  const renderQualityRef = useRef(renderQuality);
   const [viewerBundleSource, setViewerBundleSource] = useState<string>();
   const [modelReady, setModelReady] = useState(false);
   const [modelFailed, setModelFailed] = useState(false);
@@ -1368,6 +1411,10 @@ function PhoneCaseModelViewerBase({
       : resolvedBackgroundColor;
   const indicatorColor = isTransparentBackground || isBlackPresentation ? '#FFFFFF' : '#222222';
   const messageColor = isTransparentBackground || isBlackPresentation ? 'rgba(255,255,255,0.76)' : '#222222';
+
+  cameraFitScaleRef.current = cameraFitScale;
+  presentationModeRef.current = presentationMode;
+  renderQualityRef.current = renderQuality;
 
   const resolveTextureForWebView = (uri?: string) => {
     if (!uri || uri.startsWith('data:')) {
@@ -1396,7 +1443,7 @@ function PhoneCaseModelViewerBase({
     let cancelled = false;
     setModelUrlReady(false);
 
-    void withTimeout(resolveCachedModelUri(modelUrl), MODEL_CACHE_RESOLVE_TIMEOUT_MS, modelUrl)
+    void resolveCachedModelUriFast(modelUrl)
       .then((nextModelUrl) => {
         if (!cancelled) {
           setResolvedModelUrl(nextModelUrl || modelUrl);
@@ -1545,9 +1592,10 @@ function PhoneCaseModelViewerBase({
         backgroundLayerOpacity: resolvedTextures.backgroundLayerOpacity,
         foregroundTextureUri: resolvedTextures.foregroundTextureUri,
         allowZRotation,
-        cameraFitScale,
+        cameraFitScale: cameraFitScaleRef.current,
         backgroundColor: resolvedBackgroundColor,
-        presentationMode,
+        presentationMode: presentationModeRef.current,
+        renderQuality: renderQualityRef.current,
         modelFallbackUrl: modelUrl,
         viewerBundleSource: viewerBundleSource ?? '',
       }),
@@ -1555,10 +1603,8 @@ function PhoneCaseModelViewerBase({
     }),
     [
       allowZRotation,
-      cameraFitScale,
       modelUrl,
       resolvedModelUrl,
-      presentationMode,
       resolvedBackgroundColor,
       resolvedTextures.backgroundTextureUri,
       resolvedTextures.backgroundLayerOpacity,
@@ -1600,6 +1646,20 @@ function PhoneCaseModelViewerBase({
       })
     );
   }, [resolvedModelUrl, resetSignal, texturesReady, viewerBundleSource]);
+
+  useEffect(() => {
+    if (!viewerBundleSource || !texturesReady || !modelUrlReady) {
+      return;
+    }
+
+    webViewRef.current?.postMessage(
+      JSON.stringify({
+        type: 'viewer:update-options',
+        cameraFitScale,
+        presentationMode,
+      })
+    );
+  }, [cameraFitScale, modelUrlReady, presentationMode, texturesReady, viewerBundleSource]);
 
   const handleMessage = (event: WebViewMessageEvent) => {
     try {

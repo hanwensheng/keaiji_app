@@ -304,11 +304,11 @@ export function SelectEffectScreen() {
                   renderMode="mixed"
                   showCounter={false}
                   layout={{
-                    centerWidth: 318,
+                    centerWidth: 286,
                     centerHeight: 482,
-                    sideWidth: 250,
+                    sideWidth: 236,
                     sideHeight: 430,
-                    sideVisibleWidth: 24,
+                    sideVisibleWidth: 48,
                     counterGap: 8,
                   }}
                 />
