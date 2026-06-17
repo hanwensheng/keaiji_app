@@ -452,7 +452,7 @@ ${viewerBundleSource}
       return { image, width, height };
     }
 
-    function drawTextureIntoAtlas(context, sourceTexture, size, modelUvContentWidth) {
+    function drawTextureIntoAtlas(context, sourceTexture, size, modelUvContentWidth, coverageMode) {
       const source = getTextureImageSize(sourceTexture);
 
       if (!source) {
@@ -461,7 +461,7 @@ ${viewerBundleSource}
 
       const { image, width, height } = source;
       const isSquareAtlas = Math.abs(width - height) <= 2;
-      const sourceContentWidth = isSquareAtlas ? size * 0.5 : width;
+      const sourceContentWidth = isSquareAtlas && coverageMode !== 'back' ? size * 0.5 : width;
 
       context.save();
       context.imageSmoothingEnabled = true;
@@ -502,7 +502,7 @@ ${viewerBundleSource}
       return texture;
     }
 
-    function createUvAtlasTexture(sourceTexture, type) {
+    function createUvAtlasTexture(sourceTexture, type, coverageMode) {
       const source = getTextureImageSize(sourceTexture);
 
       if (!source) {
@@ -521,9 +521,10 @@ ${viewerBundleSource}
       }
 
       const isSquareAtlas = Math.abs(width - height) <= 2;
-      const modelUvContentWidth = size * 0.481;
+      const resolvedCoverageMode = coverageMode || 'editable';
+      const modelUvContentWidth = resolvedCoverageMode === 'back' ? size * 0.962 : size * 0.481;
       context.clearRect(0, 0, size, size);
-      const atlasInfo = drawTextureIntoAtlas(context, sourceTexture, size, modelUvContentWidth);
+      const atlasInfo = drawTextureIntoAtlas(context, sourceTexture, size, modelUvContentWidth, resolvedCoverageMode);
       const texture = createCanvasTexture(canvas);
 
       postViewerMessage('texture:atlas', {
@@ -534,60 +535,25 @@ ${viewerBundleSource}
         atlasWidth: size,
         atlasHeight: size,
         contentWidth: modelUvContentWidth,
-        sourceContentWidth: atlasInfo && atlasInfo.sourceContentWidth
+        sourceContentWidth: atlasInfo && atlasInfo.sourceContentWidth,
+        coverageMode: resolvedCoverageMode
       });
 
       return texture;
     }
 
-    function createCombinedDesignTexture(backgroundSourceTexture, foregroundSourceTexture, backgroundOpacity) {
-      const backgroundSource = getTextureImageSize(backgroundSourceTexture);
-      const foregroundSource = getTextureImageSize(foregroundSourceTexture);
-      const primarySource = foregroundSource || backgroundSource;
-
-      if (!primarySource) {
-        return null;
-      }
-
-      const size = Math.max(primarySource.width, primarySource.height);
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const context = canvas.getContext('2d');
-
-      if (!context) {
-        return null;
-      }
-
-      const modelUvContentWidth = size * 0.481;
-      context.clearRect(0, 0, size, size);
-      context.globalAlpha = Math.min(Math.max(Number(backgroundOpacity ?? 1), 0), 1);
-      drawTextureIntoAtlas(context, backgroundSourceTexture, size, modelUvContentWidth);
-      context.globalAlpha = 1;
-      drawTextureIntoAtlas(context, foregroundSourceTexture, size, modelUvContentWidth);
-
-      postViewerMessage('texture:combined-design', {
-        atlasWidth: size,
-        atlasHeight: size,
-        contentWidth: modelUvContentWidth,
-        hasBackground: Boolean(backgroundSource),
-        hasForeground: Boolean(foregroundSource),
-        backgroundOpacity: Math.min(Math.max(Number(backgroundOpacity ?? 1), 0), 1)
-      });
-
-      return createCanvasTexture(canvas);
-    }
-
-    function applyTexture(node, texture, transparent, renderOrder, side) {
+    function applyTexture(node, texture, transparent, renderOrder, side, opacity) {
       if (!node.isMesh || !texture || !node.material) {
         return;
       }
 
+      const resolvedOpacity = Math.min(Math.max(Number(opacity ?? 1), 0), 1);
       const nextMaterial = new THREE.MeshBasicMaterial({
         map: texture,
-        transparent,
+        transparent: transparent || resolvedOpacity < 1,
+        opacity: resolvedOpacity,
         alphaTest: transparent ? 0.01 : 0,
-        depthWrite: !transparent,
+        depthWrite: !transparent && resolvedOpacity >= 1,
         depthTest: true,
         side,
         polygonOffset: transparent,
@@ -597,7 +563,7 @@ ${viewerBundleSource}
       });
       nextMaterial.needsUpdate = true;
 
-      if (transparent) {
+      if (transparent || resolvedOpacity < 1) {
         nextMaterial.transparent = true;
         nextMaterial.alphaTest = 0.01;
         nextMaterial.depthWrite = false;
@@ -731,17 +697,21 @@ ${viewerBundleSource}
       const box = new THREE.Box3().setFromObject(object);
       const size = box.getSize(new THREE.Vector3());
       const maxDimension = Math.max(size.x, size.y, size.z, 1);
-      const gridSize = maxDimension * 3.8;
-      const divisions = Math.max(18, Math.min(isLowRenderQuality() ? 24 : 40, Math.round(maxDimension * 18)));
+      const gridSize = maxDimension * 5.2;
+      const divisions = Math.max(28, Math.min(isLowRenderQuality() ? 36 : 64, Math.round(maxDimension * 24)));
       groundGrid = new THREE.GridHelper(gridSize, divisions, 0xffffff, 0xffffff);
       groundGrid.name = 'phone-case-ground-grid';
-      groundGrid.position.set(0, box.min.y - Math.max(size.y * 0.055, maxDimension * 0.018), -size.z * 0.08);
-      groundGrid.renderOrder = -10;
+      groundGrid.position.set(
+        0,
+        box.min.y - Math.max(size.y * 0.14, maxDimension * 0.055),
+        -Math.max(size.z * 0.42, maxDimension * 0.12)
+      );
+      groundGrid.renderOrder = -20;
 
       const gridMaterials = Array.isArray(groundGrid.material) ? groundGrid.material : [groundGrid.material];
       for (const material of gridMaterials) {
         material.transparent = true;
-        material.opacity = 0.26;
+        material.opacity = isLowRenderQuality() ? 0.34 : 0.42;
         material.depthWrite = false;
         material.depthTest = true;
         material.toneMapped = false;
@@ -1256,16 +1226,9 @@ async function init() {
         loadTexture(config.backgroundTextureUri),
         loadTexture(config.foregroundTextureUri),
       ]);
-      const backgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background');
-      const foregroundTexture = createUvAtlasTexture(rawForegroundTexture, 'foreground');
-      const designTexture =
-        createCombinedDesignTexture(
-          rawBackgroundTexture,
-          rawForegroundTexture,
-          config.backgroundLayerOpacity
-        ) ||
-        foregroundTexture ||
-        backgroundTexture;
+      const backgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background', 'back');
+      const editableBackgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background-editable', 'editable');
+      const foregroundTexture = createUvAtlasTexture(rawForegroundTexture, 'foreground', 'editable');
 
       setStatus('模型渲染中...');
       const modelExtension = normalizeModelUrlExtension(config.modelUrl);
@@ -1302,16 +1265,23 @@ async function init() {
               tunePhysicalMaterial(node);
 
               if (name === 'background') {
-                node.visible = !designTexture;
-                if (!designTexture) {
-                  applyTexture(node, backgroundTexture, true, 20, THREE.FrontSide);
-                }
+                node.visible = Boolean(backgroundTexture);
+                applyTexture(
+                  node,
+                  backgroundTexture,
+                  true,
+                  20,
+                  THREE.FrontSide,
+                  config.backgroundLayerOpacity
+                );
                 appliedBackground = Boolean(backgroundTexture);
+                return;
               }
 
               if (name === 'foreground') {
-                applyTexture(node, designTexture, true, 30, THREE.FrontSide);
-                appliedForeground = Boolean(designTexture);
+                const foregroundLayerTexture = foregroundTexture || (!backgroundTexture ? editableBackgroundTexture : null);
+                applyTexture(node, foregroundLayerTexture, true, 30, THREE.FrontSide);
+                appliedForeground = Boolean(foregroundLayerTexture);
                 return;
               }
             });

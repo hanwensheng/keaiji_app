@@ -343,15 +343,15 @@ ${viewerBundleSource}
 
       const minY = activeItem.model.userData.minY || 0;
       const maxRadius = activeItem.model.userData.baseRadius || 1;
-      const gridSize = maxRadius * 3.8;
-      const divisions = Math.max(20, Math.min(52, Math.round(maxRadius * 18)));
+      const gridSize = maxRadius * 5.2;
+      const divisions = Math.max(28, Math.min(64, Math.round(maxRadius * 24)));
       groundGrid = new THREE.GridHelper(gridSize, divisions, 0xffffff, 0xffffff);
-      groundGrid.position.set(0, minY - maxRadius * 0.065, -maxRadius * 0.08);
-      groundGrid.renderOrder = -10;
+      groundGrid.position.set(0, minY - maxRadius * 0.16, -maxRadius * 0.42);
+      groundGrid.renderOrder = -20;
       const materials = Array.isArray(groundGrid.material) ? groundGrid.material : [groundGrid.material];
       for (const material of materials) {
         material.transparent = true;
-        material.opacity = 0.25;
+        material.opacity = 0.42;
         material.depthWrite = false;
         material.depthTest = true;
         material.toneMapped = false;
