@@ -1,5 +1,6 @@
 #import "AliAuthModern.h"
 #import <ATAuthSDK/ATAuthSDK.h>
+#import <ATAuthSDK/TXCommonUtils.h>
 
 // Helper: parse hex color string to UIColor
 static UIColor *colorFromHex(NSString *hex) {
@@ -507,8 +508,8 @@ RCT_EXPORT_METHOD(queryCheckBoxIsChecked:(RCTPromiseResolveBlock)resolve
 RCT_EXPORT_METHOD(getCurrentCarrierName:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)
 {
-    // iOS SDK 没有此方法，返回空字符串
-    resolve(@"");
+    NSString *name = [TXCommonUtils getCurrentCarrierName];
+    resolve(name ?: @"");
 }
 
 // 关闭二次授权弹窗

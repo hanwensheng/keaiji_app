@@ -1,0 +1,103 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { WebView } from 'react-native-webview';
+
+import { MinePageShell } from '@/components/mine';
+import { useDesignScale } from '@/hooks/use-design-scale';
+
+export function LegalWebViewScreen() {
+  const router = useRouter();
+  const { scaleSize } = useDesignScale();
+  const params = useLocalSearchParams<{ title?: string | string[]; url?: string | string[] }>();
+  const title = Array.isArray(params.title) ? params.title[0] : params.title;
+  const url = Array.isArray(params.url) ? params.url[0] : params.url;
+  const normalizedUrl = url?.trim();
+  const normalizedTitle = title?.trim() || '协议详情';
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  return (
+    <MinePageShell
+      title={normalizedTitle}
+      onBack={() => router.back()}
+      scrollable={false}
+      bodyPaddingTop={0}
+      bodyPaddingHorizontal={0}>
+      {normalizedUrl ? (
+        <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+          <WebView
+            source={{ uri: normalizedUrl }}
+            originWhitelist={['*']}
+            javaScriptEnabled
+            domStorageEnabled
+            mixedContentMode="always"
+            setSupportMultipleWindows={false}
+            startInLoadingState
+            onLoadStart={() => {
+              setLoadError(null);
+            }}
+            onError={(event) => {
+              setLoadError(event.nativeEvent.description || '协议页面加载失败');
+            }}
+            onHttpError={(event) => {
+              setLoadError(`协议页面加载失败（HTTP ${event.nativeEvent.statusCode}）`);
+            }}
+            renderLoading={() => (
+              <View
+                style={{
+                  flex: 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: '#FFFFFF',
+                }}>
+                <ActivityIndicator size="small" color="#222222" />
+              </View>
+            )}
+            style={{ flex: 1, backgroundColor: '#FFFFFF' }}
+          />
+
+          {loadError ? (
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: scaleSize(24),
+                backgroundColor: '#FFFFFF',
+              }}>
+              <Text
+                style={{
+                  color: '#666666',
+                  fontSize: scaleSize(14),
+                  lineHeight: scaleSize(22),
+                  textAlign: 'center',
+                }}>
+                {loadError}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      ) : (
+        <View
+          style={{
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingHorizontal: scaleSize(24),
+          }}>
+          <Text
+            style={{
+              color: '#666666',
+              fontSize: scaleSize(14),
+              lineHeight: scaleSize(22),
+              textAlign: 'center',
+            }}>
+            协议地址不可用，请稍后重试。
+          </Text>
+        </View>
+      )}
+    </MinePageShell>
+  );
+}

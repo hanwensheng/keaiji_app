@@ -4,9 +4,18 @@ import { BackHandler, Image, Platform, Pressable, Text, View } from 'react-nativ
 
 import { MineCheckbox, MinePageShell, MINE_LOGO_SOURCE, MineWechatIcon } from '@/components/mine';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
+import {
+  CARRIER_AUTH_AGREEMENT_FALLBACK_LABEL,
+  type CarrierAuthAgreement,
+} from '@/features/account/carrier-auth-agreements';
 import { returnAfterLogin } from '@/features/account/login-navigation';
 import { setLatestLoginReturnTo } from '@/features/account/login-return-to';
-import { OneTapLoginError, warmUpOneTapLoginPage } from '@/features/account/one-tap-client';
+import {
+  getLatestCarrierAuthAgreement,
+  OneTapLoginError,
+  resolveCurrentCarrierAuthAgreement,
+  warmUpOneTapLoginPage,
+} from '@/features/account/one-tap-client';
 import { maskPhoneNumber, useAccountProfile, WechatPhoneUnboundError } from '@/features/account';
 import { requestWechatLoginCode } from '@/features/wechat';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
@@ -24,7 +33,8 @@ function LoginAgreementSheet({
   onAccept,
   onOpenAgreement,
   onOpenPrivacy,
-  onOpenCertification,
+  onOpenCarrierAgreement,
+  carrierAgreementLabel,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -32,7 +42,8 @@ function LoginAgreementSheet({
   onAccept: () => void;
   onOpenAgreement: () => void;
   onOpenPrivacy: () => void;
-  onOpenCertification: () => void;
+  onOpenCarrierAgreement: () => void;
+  carrierAgreementLabel: string;
 }) {
   const { scaleSize } = useDesignScale();
   const bottomPadding = useBottomSafeSpacing({
@@ -94,8 +105,8 @@ function LoginAgreementSheet({
             《隐私政策》
           </Text>
           {' '}以及{' '}
-          <Text style={{ color: '#222222' }} onPress={onOpenCertification}>
-            《中国移动认证服务条款》
+          <Text style={{ color: '#222222' }} onPress={onOpenCarrierAgreement}>
+            {carrierAgreementLabel}
           </Text>
         </Text>
 
@@ -171,6 +182,9 @@ export function LoginScreen() {
   const { showToast } = useTransientToast();
   const [agreed, setAgreed] = useState(false);
   const [agreementSheetVisible, setAgreementSheetVisible] = useState(false);
+  const [carrierAgreement, setCarrierAgreement] = useState<CarrierAuthAgreement | null>(() =>
+    getLatestCarrierAuthAgreement()
+  );
   const [wechatSubmitting, setWechatSubmitting] = useState(false);
   const [oneTapSubmitting, setOneTapSubmitting] = useState(false);
   const [webDebugSubmitting, setWebDebugSubmitting] = useState(false);
@@ -186,6 +200,43 @@ export function LoginScreen() {
   const returnTo = rawReturnTo?.trim();
   const phoneLoginParams = useMemo(() => (returnTo ? { returnTo } : {}), [returnTo]);
   const showWebDebugQuickLogin = Platform.OS === 'web' && __DEV__;
+  const carrierAgreementLabel = carrierAgreement?.label ?? CARRIER_AUTH_AGREEMENT_FALLBACK_LABEL;
+  const carrierAgreementRoute = useMemo<Href>(() => {
+    if (!carrierAgreement) {
+      return '/carrier-auth-agreements';
+    }
+
+    return {
+      pathname: '/legal-webview',
+      params: {
+        title: carrierAgreement.title,
+        url: carrierAgreement.url,
+      },
+    };
+  }, [carrierAgreement]);
+
+  const openCarrierAgreementLink = useCallback(async () => {
+    if (carrierAgreement) {
+      router.push(carrierAgreementRoute);
+      return;
+    }
+
+    const resolvedAgreement = await resolveCurrentCarrierAuthAgreement();
+
+    if (resolvedAgreement) {
+      setCarrierAgreement(resolvedAgreement);
+      router.push({
+        pathname: '/legal-webview',
+        params: {
+          title: resolvedAgreement.title,
+          url: resolvedAgreement.url,
+        },
+      });
+      return;
+    }
+
+    router.push('/carrier-auth-agreements');
+  }, [carrierAgreement, carrierAgreementRoute, router]);
 
   const replaceAfterLogin = useCallback(() => {
     setLatestLoginReturnTo(returnTo);
@@ -203,9 +254,16 @@ export function LoginScreen() {
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+    let active = true;
     void warmUpOneTapLoginPage();
+    void resolveCurrentCarrierAuthAgreement().then((agreement) => {
+      if (active && agreement) {
+        setCarrierAgreement(agreement);
+      }
+    });
 
     return () => {
+      active = false;
       subscription.remove();
     };
   }, []);
@@ -596,8 +654,12 @@ export function LoginScreen() {
                 《隐私保护政策》
               </Text>
               以及
-              <Text style={{ color: '#4A4A4A' }} onPress={() => router.push('/service-agreement')}>
-                《中国移动认证服务条款》
+              <Text
+                style={{ color: '#4A4A4A' }}
+                onPress={() => {
+                  void openCarrierAgreementLink();
+                }}>
+                {carrierAgreementLabel}
               </Text>
             </Text>
           </View>
@@ -611,7 +673,8 @@ export function LoginScreen() {
         onAccept={handleAcceptAgreement}
         onOpenAgreement={() => handleOpenLegalFromSheet('/service-agreement')}
         onOpenPrivacy={() => handleOpenLegalFromSheet('/privacy-policy')}
-        onOpenCertification={() => handleOpenLegalFromSheet('/service-agreement')}
+        onOpenCarrierAgreement={() => handleOpenLegalFromSheet(carrierAgreementRoute)}
+        carrierAgreementLabel={carrierAgreementLabel}
       />
     </>
   );

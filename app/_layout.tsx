@@ -132,6 +132,8 @@ export default function RootLayout() {
             <Stack.Screen name="service-agreement" options={{ headerShown: false }} />
             <Stack.Screen name="privacy-policy" options={{ headerShown: false }} />
             <Stack.Screen name="account-deletion-agreement" options={{ headerShown: false }} />
+            <Stack.Screen name="carrier-auth-agreements" options={{ headerShown: false }} />
+            <Stack.Screen name="legal-webview" options={{ headerShown: false }} />
             <Stack.Screen name="welcome-gift" options={{ headerShown: false }} />
           </Stack>
           <StatusBar style="auto" />

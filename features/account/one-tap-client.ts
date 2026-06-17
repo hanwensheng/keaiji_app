@@ -1,11 +1,17 @@
 import { NativeModules, Platform } from 'react-native';
 
+import {
+  type CarrierAuthAgreement,
+  getCarrierAuthAgreementFromName,
+} from '@/features/account/carrier-auth-agreements';
+
 type OneTapNativeModule = {
   init?: (code: string) => Promise<unknown> | unknown;
   checkEnvAvailable?: (type?: number) => Promise<unknown> | unknown;
   login?: (config?: Record<string, unknown>) => Promise<unknown> | unknown;
   preLogin?: (timeoutMs?: number) => Promise<unknown> | unknown;
   accelerateLoginPage?: (timeoutMs?: number) => Promise<unknown> | unknown;
+  getCurrentCarrierName?: () => Promise<unknown> | unknown;
   getLoginToken?: (timeoutMs?: number) => Promise<unknown> | unknown;
   requestLoginToken?: (timeoutMs?: number) => Promise<unknown> | unknown;
   oneClickLogin?: (timeoutMs?: number) => Promise<unknown> | unknown;
@@ -40,6 +46,8 @@ const ONE_TAP_MUTED_TEXT_COLOR = '#9A9A9A';
 const ONE_TAP_LINK_COLOR = '#4A4A4A';
 
 let oneTapInitAttempted = false;
+let currentCarrierAgreement: CarrierAuthAgreement | null = null;
+let currentCarrierAgreementPromise: Promise<CarrierAuthAgreement | null> | null = null;
 
 function getPlatformAliAuthCode() {
   if (Platform.OS === 'ios') {
@@ -249,6 +257,73 @@ async function preheatOneTapLoginPage(module: OneTapNativeModule, throwUnsupport
   }
 }
 
+async function readCurrentCarrierName(module: OneTapNativeModule) {
+  if (typeof module.getCurrentCarrierName !== 'function') {
+    return '';
+  }
+
+  try {
+    const result = await invokeMaybeAsync(module.getCurrentCarrierName());
+    return readDeepString(result, ['carrier', 'carrierName', 'vendor', 'operatorType', 'name']);
+  } catch {
+    return '';
+  }
+}
+
+async function resolveCurrentCarrierAgreementWithModule(module: OneTapNativeModule, shouldPreheat: boolean) {
+  try {
+    await ensureOneTapInitialized(module);
+
+    if (shouldPreheat) {
+      await assertOneTapEnvAvailable(module);
+      await preheatOneTapLoginPage(module, false);
+    }
+
+    const carrierName = await readCurrentCarrierName(module);
+    const agreement = getCarrierAuthAgreementFromName(carrierName);
+
+    if (agreement) {
+      currentCarrierAgreement = agreement;
+    }
+
+    return agreement;
+  } catch {
+    return currentCarrierAgreement;
+  }
+}
+
+export function getLatestCarrierAuthAgreement() {
+  return currentCarrierAgreement;
+}
+
+export async function resolveCurrentCarrierAuthAgreement(options: { force?: boolean; preheat?: boolean } = {}) {
+  if (ONE_TAP_DEBUG_ACCESS_TOKEN || Platform.OS === 'web') {
+    return currentCarrierAgreement;
+  }
+
+  const module = getOneTapNativeModule();
+
+  if (!module) {
+    return currentCarrierAgreement;
+  }
+
+  if (currentCarrierAgreement && !options.force) {
+    return currentCarrierAgreement;
+  }
+
+  if (currentCarrierAgreementPromise && !options.force) {
+    return currentCarrierAgreementPromise;
+  }
+
+  currentCarrierAgreementPromise = resolveCurrentCarrierAgreementWithModule(module, options.preheat ?? true).finally(
+    () => {
+      currentCarrierAgreementPromise = null;
+    }
+  );
+
+  return currentCarrierAgreementPromise;
+}
+
 export async function warmUpOneTapLoginPage() {
   if (ONE_TAP_DEBUG_ACCESS_TOKEN || Platform.OS === 'web') {
     return;
@@ -264,6 +339,7 @@ export async function warmUpOneTapLoginPage() {
     await ensureOneTapInitialized(module);
     await assertOneTapEnvAvailable(module);
     await preheatOneTapLoginPage(module, false);
+    await resolveCurrentCarrierAgreementWithModule(module, false);
   } catch {
     // 预热只影响拉起速度，失败时仍保留用户点击后的正式取号流程。
   }
@@ -292,9 +368,22 @@ export async function requestOneTapAccessToken() {
   await ensureOneTapInitialized(module);
   await assertOneTapEnvAvailable(module);
   await preheatOneTapLoginPage(module, true);
+  const carrierAgreement = await resolveCurrentCarrierAgreementWithModule(module, false);
 
   if (typeof module.login === 'function') {
     let modernResult: unknown;
+    const carrierPrivacyConfig: Record<string, unknown> = carrierAgreement
+      ? {
+          privacyThreeName: carrierAgreement.title,
+          privacyThreeUrl: carrierAgreement.url,
+          privacyConnectTexts: ['、', '以及', ''],
+        }
+      : {
+          privacyOperatorIndex: 2,
+          privacyConnectTexts: ['、', '以及', '、'],
+          vendorPrivacyPrefix: '《',
+          vendorPrivacySuffix: '》',
+        };
 
     try {
       modernResult = await invokeMaybeAsync(
@@ -337,24 +426,21 @@ export async function requestOneTapAccessToken() {
           privacyUrl: ONE_TAP_UI_PROTOCOL_URL,
           privacyTwoName: ONE_TAP_UI_PRIVACY_TITLE,
           privacyTwoUrl: ONE_TAP_UI_PRIVACY_URL,
-          privacyOperatorIndex: 2,
           checkBoxIsChecked: true,
           checkBoxIsHidden: true,
           privacyBaseColor: ONE_TAP_MUTED_TEXT_COLOR,
           privacyColor: ONE_TAP_LINK_COLOR,
           privacyBefore: '我已阅读并同意',
-          privacyConnectTexts: ['、', '以及', '、'],
           privacyEnd: '',
           privacyTextSize: 11,
           privacyMargin: ONE_TAP_AUTH_SHEET_HORIZONTAL_MARGIN,
           privacyOffsetY: 238,
-          vendorPrivacyPrefix: '《',
-          vendorPrivacySuffix: '》',
           privacyAlignment: 1,
           privacyAlertIsNeedShow: false,
           privacyAlertIsNeedAutoLogin: true,
           privacyAlertTitleContent: '服务协议及隐私保护',
           privacyAlertBtnContent: '同意并继续',
+          ...carrierPrivacyConfig,
         })
       );
     } catch (error) {

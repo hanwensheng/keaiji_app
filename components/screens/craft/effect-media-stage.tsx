@@ -34,7 +34,7 @@ type EffectMediaStageProps = {
 };
 
 type ModelPoolPlacement = 'center' | 'left' | 'right' | 'hidden';
-type ModelRenderQuality = 'balanced' | 'performance' | 'low';
+type ModelRenderQuality = 'high' | 'balanced' | 'performance' | 'low';
 const MODEL_STAGE_TRANSITION_MS = 320;
 const MODEL_STAGE_AUTO_ROTATE_DELAY_MS = MODEL_STAGE_TRANSITION_MS + 80;
 const LOW_MEMORY_BYTES = 4 * 1024 * 1024 * 1024;
@@ -540,7 +540,7 @@ export function EffectMediaStage({
   const shouldUseModelPool = items.length > 1 && items.every((item) => item.type === 'model' && item.modelUrl);
   const centerRenderQuality: ModelRenderQuality = shouldUseConservativeModelQuality(windowWidth)
     ? 'performance'
-    : 'balanced';
+    : 'high';
 
   return (
     <View

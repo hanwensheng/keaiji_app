@@ -31,7 +31,7 @@ type PhoneCaseDesignPreviewProps = {
   deferModelMount?: boolean;
   backgroundColor?: string;
   presentationMode?: 'default' | 'black' | 'blackGrid';
-  renderQuality?: 'balanced' | 'performance' | 'low';
+  renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
   onDoublePress?: () => void;
   emptyText?: string;
   style?: ViewStyle;

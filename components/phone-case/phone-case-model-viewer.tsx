@@ -23,7 +23,7 @@ type PhoneCaseModelViewerProps = {
   resetSignal?: number;
   backgroundColor?: string;
   presentationMode?: 'default' | 'black' | 'blackGrid';
-  renderQuality?: 'balanced' | 'performance' | 'low';
+  renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
   onDoublePress?: () => void;
   style?: ViewStyle;
   onModelStateChange?: (state: 'loading' | 'loaded' | 'failed') => void;
@@ -108,7 +108,7 @@ function buildModelHtml(params: {
   cameraFitScale?: number;
   backgroundColor: string;
   presentationMode?: 'default' | 'black' | 'blackGrid';
-  renderQuality?: 'balanced' | 'performance' | 'low';
+  renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
   modelFallbackUrl?: string;
   viewerBundleSource: string;
 }) {
@@ -164,17 +164,20 @@ ${viewerBundleSource}
     function isLowRenderQuality() {
       return config.renderQuality === 'low';
     }
+    function isHighRenderQuality() {
+      return config.renderQuality === 'high';
+    }
     function isPerformanceRenderQuality() {
       return config.renderQuality === 'performance';
     }
     function getMaxPixelRatio() {
-      return isLowRenderQuality() ? 1 : isPerformanceRenderQuality() ? 1.15 : 1.5;
+      return isLowRenderQuality() ? 1 : isPerformanceRenderQuality() ? 1.15 : isHighRenderQuality() ? 1.8 : 1.5;
     }
     function getActiveFrameInterval() {
-      return 1000 / (isLowRenderQuality() ? 12 : isPerformanceRenderQuality() ? 30 : 45);
+      return 1000 / (isLowRenderQuality() ? 12 : isPerformanceRenderQuality() ? 30 : isHighRenderQuality() ? 54 : 45);
     }
     function getIdleFrameInterval() {
-      return 1000 / (isLowRenderQuality() ? 4 : isPerformanceRenderQuality() ? 12 : 18);
+      return 1000 / (isLowRenderQuality() ? 4 : isPerformanceRenderQuality() ? 12 : isHighRenderQuality() ? 22 : 18);
     }
     function postViewerMessage(type, payload) {
       try {
