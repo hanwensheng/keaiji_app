@@ -39,7 +39,7 @@ export function HotWorkDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
-  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const { width: screenWidth } = useWindowDimensions();
   const params = useLocalSearchParams<{
     title?: string | string[];
     brandName?: string | string[];
@@ -120,8 +120,8 @@ export function HotWorkDetailScreen() {
     };
   }, [fallbackDetail, id]);
 
-  const imageHeight = Math.min(scaleSize(632), screenHeight - insets.top - scaleSize(154));
-  const imageWidth = Math.min(scaleSize(336), screenWidth - scaleSize(38));
+  const imageWidth = screenWidth;
+  const footerBottom = Math.max(insets.bottom + scaleSize(20), scaleSize(40));
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
@@ -167,12 +167,12 @@ export function HotWorkDetailScreen() {
         </Pressable> */}
       </View>
 
-      <View style={{ flex: 1, paddingHorizontal: scaleSize(19), alignItems: 'center', backgroundColor: '#000000' }}>
+      <View style={{ flex: 1, alignItems: 'center', backgroundColor: '#000000' }}>
         {detail?.previewUri || detail?.caseModelGlbUri ? (
           <View
             style={{
               width: imageWidth,
-              height: imageHeight,
+              flex: 1,
               backgroundColor: '#000000',
             }}
           >
@@ -199,7 +199,7 @@ export function HotWorkDetailScreen() {
           <View
             style={{
               width: imageWidth,
-              height: imageHeight,
+              flex: 1,
               alignItems: 'center',
               justifyContent: 'center',
             }}>
@@ -216,13 +216,13 @@ export function HotWorkDetailScreen() {
             minHeight: scaleSize(72),
             backgroundColor: '#000000',
             paddingHorizontal: scaleSize(18),
-            paddingVertical: scaleSize(16),
+            paddingTop: scaleSize(16),
             flexDirection: 'row',
             alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingBottom: Math.max(insets.bottom, scaleSize(18)),
+            justifyContent: 'center',
+            paddingBottom: footerBottom,
           }}>
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', maxWidth: imageWidth - scaleSize(72) }}>
             {detail?.brandLogo ? (
               <Image
                 source={{ uri: detail.brandLogo }}
@@ -238,16 +238,18 @@ export function HotWorkDetailScreen() {
             <Text
               numberOfLines={1}
               style={{
-                flex: 1,
                 marginLeft: scaleSize(8),
                 color: 'rgba(255,255,255,0.82)',
                 fontSize: scaleSize(12),
                 lineHeight: scaleSize(17),
+                flexShrink: 1,
               }}>
               {[detail?.modelLabel, detail?.craftLabel, detail?.materialLabel].filter(Boolean).join('   ')}
             </Text>
           </View>
-          <RotateIndicatorIcon size={scaleSize(20)} color="#FFFFFF" />
+          <View style={{ marginLeft: scaleSize(3) }}>
+            <RotateIndicatorIcon size={scaleSize(20)} color="#FFFFFF" />
+          </View>
         </View>
       </View>
     </View>

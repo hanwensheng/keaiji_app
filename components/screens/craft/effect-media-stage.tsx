@@ -8,8 +8,12 @@ import type { CatalogEffectMediaItem, CatalogEffectRenderMode } from '@/features
 import { getCatalogEffectMediaModelCounter } from '@/features/catalog';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
-const CENTER_MODEL_CAMERA_FIT_SCALE = 1.12;
-const SIDE_MODEL_CAMERA_FIT_SCALE = 1.28;
+const CENTER_MODEL_CAMERA_FIT_SCALE = 1.08;
+const SIDE_MODEL_CAMERA_FIT_SCALE = 1.12;
+const SIDE_MODEL_CLIP_RATIO = 0.08;
+const SIDE_MODEL_HEIGHT_TO_WIDTH_RATIO = 0.42;
+const MODEL_STAGE_FADE_IN_MS = 260;
+const MODEL_STAGE_FADE_OUT_MS = 160;
 
 type EffectMediaStageProps = {
   items: CatalogEffectMediaItem[];
@@ -28,6 +32,10 @@ type EffectMediaStageProps = {
     sideTop?: number;
     sideGap?: number;
     sideVisibleWidth?: number;
+    sideInnerEdgeInset?: number;
+    sideClipRatio?: number;
+    centerCameraFitScale?: number;
+    sideCameraFitScale?: number;
     arrowHorizontalInset?: number;
     counterGap?: number;
   };
@@ -35,8 +43,7 @@ type EffectMediaStageProps = {
 
 type ModelPoolPlacement = 'center' | 'left' | 'right' | 'hidden';
 type ModelRenderQuality = 'high' | 'balanced' | 'performance' | 'low';
-const MODEL_STAGE_TRANSITION_MS = 320;
-const MODEL_STAGE_AUTO_ROTATE_DELAY_MS = MODEL_STAGE_TRANSITION_MS + 80;
+const MODEL_STAGE_AUTO_ROTATE_DELAY_MS = 400;
 const LOW_MEMORY_BYTES = 4 * 1024 * 1024 * 1024;
 
 function shouldUseConservativeModelQuality(screenWidth: number) {
@@ -52,6 +59,58 @@ function wrapIndex(index: number, length: number) {
   }
 
   return (index + length) % length;
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
+}
+
+function getEstimatedSideModelWidth(viewerWidth: number, viewerHeight: number) {
+  return clamp(
+    viewerHeight * SIDE_MODEL_HEIGHT_TO_WIDTH_RATIO,
+    viewerWidth * 0.34,
+    viewerWidth * 0.62
+  );
+}
+
+function getSideModelTranslateX(
+  placement: 'left' | 'right',
+  viewerWidth: number,
+  viewerHeight: number,
+  clipWidth: number,
+  innerEdgeInset: number
+) {
+  const estimatedModelWidth = getEstimatedSideModelWidth(viewerWidth, viewerHeight);
+  const modelLeft = Math.max(0, (viewerWidth - estimatedModelWidth) / 2);
+  const modelRight = Math.min(viewerWidth, modelLeft + estimatedModelWidth);
+
+  return placement === 'left'
+    ? clipWidth - innerEdgeInset - modelRight
+    : innerEdgeInset - modelLeft;
+}
+
+function getSideClipRadiusStyle(placement: ModelPoolPlacement | 'left' | 'right', borderRadius: number) {
+  if (placement === 'left') {
+    return {
+      borderTopLeftRadius: borderRadius,
+      borderBottomLeftRadius: borderRadius,
+      borderTopRightRadius: 0,
+      borderBottomRightRadius: 0,
+    };
+  }
+
+  if (placement === 'right') {
+    return {
+      borderTopLeftRadius: 0,
+      borderBottomLeftRadius: 0,
+      borderTopRightRadius: borderRadius,
+      borderBottomRightRadius: borderRadius,
+    };
+  }
+
+  return {
+    borderRadius,
+  };
 }
 
 function getMediaImageSource(item?: CatalogEffectMediaItem): ImageSourcePropType | undefined {
@@ -113,49 +172,63 @@ function ArrowButton({
 
 function SidePreview({
   item,
-  width,
+  clipWidth,
+  viewerWidth,
   height,
-  renderMode,
+  borderRadius,
+  innerEdgeInset,
+  renderQuality,
+  placement = 'left',
   opacity = 1,
 }: {
   item?: CatalogEffectMediaItem;
-  width: number;
+  clipWidth: number;
+  viewerWidth: number;
   height: number;
-  renderMode: CatalogEffectRenderMode;
+  borderRadius: number;
+  innerEdgeInset: number;
+  renderQuality: ModelRenderQuality;
+  placement?: 'left' | 'right';
   opacity?: number;
 }) {
   const source = getMediaImageSource(item);
-  const borderRadius = Math.min(width, height) * 0.08;
+  const modelTranslateX = getSideModelTranslateX(placement, viewerWidth, height, clipWidth, innerEdgeInset);
+  const canShowImage = item?.type === 'image';
+  const sideClipRadiusStyle = getSideClipRadiusStyle(placement, borderRadius);
 
   return (
     <View
       pointerEvents="none"
       style={{
-        width,
+        width: clipWidth,
         height,
-        alignItems: 'center',
+        alignItems: 'flex-start',
         justifyContent: 'center',
-        borderRadius,
+        backgroundColor: '#000000',
         overflow: 'hidden',
         opacity,
+        ...sideClipRadiusStyle,
       }}>
-      {renderMode === 'model' && item?.type === 'model' && item.modelUrl ? (
+      {item?.type === 'model' && item.modelUrl ? (
         <PhoneCaseDesignPreview
           modelUrl={item.modelUrl}
           autoRotateOnReady={false}
           cameraFitScale={SIDE_MODEL_CAMERA_FIT_SCALE}
           backgroundColor="#000000"
           presentationMode="black"
-          renderQuality="low"
+          renderQuality={renderQuality}
+          suppressModelFallback
           allowZRotation={false}
           style={{
-            width: '100%',
+            width: viewerWidth,
             height: '100%',
             backgroundColor: '#000000',
+            transform: [{ translateX: modelTranslateX }],
+            ...sideClipRadiusStyle,
           }}
         />
-      ) : source ? (
-        <Image source={source} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
+      ) : canShowImage && source ? (
+        <Image source={source} resizeMode="contain" style={{ width: '100%', height: '100%' }} />
       ) : (
         <View
           style={{
@@ -175,16 +248,24 @@ function FadingSidePreview({
   item,
   left,
   top,
-  width,
+  clipWidth,
+  viewerWidth,
   height,
-  renderMode,
+  borderRadius,
+  innerEdgeInset,
+  renderQuality,
+  placement,
 }: {
   item?: CatalogEffectMediaItem;
   left: number;
   top: number;
-  width: number;
+  clipWidth: number;
+  viewerWidth: number;
   height: number;
-  renderMode: CatalogEffectRenderMode;
+  borderRadius: number;
+  innerEdgeInset: number;
+  renderQuality: ModelRenderQuality;
+  placement: 'left' | 'right';
 }) {
   const opacity = useRef(new Animated.Value(1)).current;
 
@@ -199,8 +280,17 @@ function FadingSidePreview({
   }, [item?.key, opacity]);
 
   return (
-    <Animated.View style={{ position: 'absolute', left, top, opacity }}>
-      <SidePreview item={item} width={width} height={height} renderMode={renderMode} />
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', left, top, opacity, zIndex: 6, elevation: 6 }}>
+      <SidePreview
+        item={item}
+        clipWidth={clipWidth}
+        viewerWidth={viewerWidth}
+        height={height}
+        borderRadius={borderRadius}
+        innerEdgeInset={innerEdgeInset}
+        renderQuality={renderQuality}
+        placement={placement}
+      />
     </Animated.View>
   );
 }
@@ -211,12 +301,16 @@ function CenterPreview({
   height,
   onDoublePress,
   renderQuality = 'balanced',
+  cameraFitScale = CENTER_MODEL_CAMERA_FIT_SCALE,
+  borderRadius = 0,
 }: {
   item?: CatalogEffectMediaItem;
   width: number;
   height: number;
   onDoublePress?: () => void;
   renderQuality?: ModelRenderQuality;
+  cameraFitScale?: number;
+  borderRadius?: number;
 }) {
   const source = getMediaImageSource(item);
 
@@ -228,9 +322,11 @@ function CenterPreview({
           height,
           alignItems: 'center',
           justifyContent: 'center',
+          borderRadius,
+          overflow: 'hidden',
         }}>
         {source ? (
-          <Image source={source} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
+          <Image source={source} resizeMode="contain" style={{ width: '100%', height: '100%' }} />
         ) : (
           <Text style={{ color: 'rgba(255,255,255,0.62)', fontSize: 12 }}>暂无预览</Text>
         )}
@@ -245,22 +341,25 @@ function CenterPreview({
         height,
         alignItems: 'center',
         justifyContent: 'center',
+        borderRadius,
+        overflow: 'hidden',
       }}>
       <PhoneCaseDesignPreview
         modelUrl={item?.type === 'model' ? item.modelUrl : undefined}
-        fallbackImageUri={item?.imageUri}
         autoRotateOnReady
-        cameraFitScale={CENTER_MODEL_CAMERA_FIT_SCALE}
+        cameraFitScale={cameraFitScale}
         deferModelMount
         backgroundColor="#000000"
         presentationMode="blackGrid"
         renderQuality={renderQuality}
+        suppressModelFallback
         onDoublePress={onDoublePress}
         allowZRotation={false}
         style={{
           width: '100%',
           height: '100%',
           backgroundColor: '#000000',
+          borderRadius,
         }}
         imageStyle={{
           width: '100%',
@@ -294,83 +393,85 @@ function getModelPoolPlacement(index: number, safeIndex: number, length: number)
 function ModelPreviewPoolItem({
   item,
   placement,
-  centerLeft,
+  variant,
+  centerWebViewLeft,
   centerTop,
-  centerWidth,
+  centerWebViewWidth,
   centerHeight,
+  centerCameraFitScale,
   leftSideLeft,
   rightSideLeft,
   sideTop,
   sideWidth,
   sideHeight,
+  sideClipWidth,
+  borderRadius,
+  sideInnerEdgeInset,
+  sideCameraFitScale,
   shouldAutoRotate,
   resetSignal,
   centerRenderQuality,
+  sideRenderQuality,
   onDoublePressCenter,
 }: {
   item: CatalogEffectMediaItem;
   placement: ModelPoolPlacement;
-  centerLeft: number;
+  variant: 'center' | 'side';
+  centerWebViewLeft: number;
   centerTop: number;
-  centerWidth: number;
+  centerWebViewWidth: number;
   centerHeight: number;
+  centerCameraFitScale: number;
   leftSideLeft: number;
   rightSideLeft: number;
   sideTop: number;
   sideWidth: number;
   sideHeight: number;
+  sideClipWidth: number;
+  borderRadius: number;
+  sideInnerEdgeInset: number;
+  sideCameraFitScale: number;
   shouldAutoRotate: boolean;
   resetSignal: number;
   centerRenderQuality: ModelRenderQuality;
+  sideRenderQuality: ModelRenderQuality;
   onDoublePressCenter?: () => void;
 }) {
-  const isCenter = placement === 'center';
+  const isCenter = variant === 'center' && placement === 'center';
   const isVisibleSide = placement === 'left' || placement === 'right';
-  const targetWidth = isCenter ? centerWidth : sideWidth;
-  const targetHeight = isCenter ? centerHeight : sideHeight;
+  const isHidden = placement === 'hidden';
+  const isSideVariant = variant === 'side';
+  const viewerBackgroundColor = isSideVariant ? 'transparent' : '#000000';
+  const targetWidth = variant === 'center' ? centerWebViewWidth : sideClipWidth;
+  const targetHeight = variant === 'center' ? centerHeight : sideHeight;
+  const sideInnerTranslateX = isVisibleSide
+    ? getSideModelTranslateX(placement, centerWebViewWidth, sideHeight, sideClipWidth, sideInnerEdgeInset)
+    : 0;
   const targetLeft =
-    placement === 'left'
-      ? leftSideLeft
-      : placement === 'right'
-        ? rightSideLeft
-        : centerLeft;
-  const targetTop = isCenter ? centerTop : sideTop;
-  const targetOpacity = isCenter || isVisibleSide ? 1 : 0;
+    variant === 'center'
+      ? centerWebViewLeft
+      : placement === 'left'
+        ? leftSideLeft
+        : placement === 'right'
+          ? rightSideLeft
+          : centerWebViewLeft;
+  const targetTop = variant === 'center' ? centerTop : sideTop;
+  const targetOpacity = isCenter || (variant === 'side' && isVisibleSide) ? 1 : 0;
   const targetTranslateX = targetLeft;
   const targetTranslateY = targetTop;
-  const translateX = useRef(new Animated.Value(targetTranslateX)).current;
-  const translateY = useRef(new Animated.Value(targetTranslateY)).current;
   const opacity = useRef(new Animated.Value(targetOpacity)).current;
+  const clipRadiusStyle = variant === 'center'
+    ? { borderRadius: 0 }
+    : getSideClipRadiusStyle(placement, borderRadius);
 
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(translateX, {
-        toValue: targetTranslateX,
-        duration: MODEL_STAGE_TRANSITION_MS,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(translateY, {
-        toValue: targetTranslateY,
-        duration: MODEL_STAGE_TRANSITION_MS,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacity, {
-        toValue: targetOpacity,
-        duration: 220,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [
-    opacity,
-    targetOpacity,
-    targetTranslateX,
-    targetTranslateY,
-    translateX,
-    translateY,
-  ]);
+    Animated.timing(opacity, {
+      toValue: targetOpacity,
+      duration: targetOpacity > 0 ? MODEL_STAGE_FADE_IN_MS : MODEL_STAGE_FADE_OUT_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [opacity, targetOpacity]);
 
   return (
     <Animated.View
@@ -381,26 +482,33 @@ function ModelPreviewPoolItem({
         top: 0,
         width: targetWidth,
         height: targetHeight,
-        alignItems: 'center',
+        alignItems: variant === 'center' ? 'center' : 'flex-start',
         justifyContent: 'center',
         opacity,
-        zIndex: isCenter ? 3 : isVisibleSide ? 1 : 0,
-        transform: [{ translateX }, { translateY }],
+        overflow: 'hidden',
+        backgroundColor: isHidden || isSideVariant ? 'transparent' : '#000000',
+        zIndex: variant === 'center' ? 2 : isVisibleSide ? 8 : 0,
+        elevation: variant === 'center' ? 2 : isVisibleSide ? 8 : 0,
+        transform: [{ translateX: targetTranslateX }, { translateY: targetTranslateY }],
+        ...clipRadiusStyle,
       }}>
       <PhoneCaseDesignPreview
         modelUrl={item.type === 'model' ? item.modelUrl : undefined}
-        autoRotateOnReady={shouldAutoRotate}
-        cameraFitScale={isCenter ? CENTER_MODEL_CAMERA_FIT_SCALE : SIDE_MODEL_CAMERA_FIT_SCALE}
+        autoRotateOnReady={variant === 'center' && shouldAutoRotate}
+        cameraFitScale={variant === 'center' ? centerCameraFitScale : sideCameraFitScale}
         resetSignal={resetSignal}
-        backgroundColor="#000000"
-        presentationMode={isCenter ? 'blackGrid' : 'black'}
-        renderQuality={isCenter ? centerRenderQuality : 'low'}
-        onDoublePress={isCenter ? onDoublePressCenter : undefined}
+        backgroundColor={viewerBackgroundColor}
+        presentationMode={variant === 'center' ? 'blackGrid' : 'transparent'}
+        renderQuality={variant === 'center' ? centerRenderQuality : sideRenderQuality}
+        suppressModelFallback
+        onDoublePress={variant === 'center' ? onDoublePressCenter : undefined}
         allowZRotation={false}
         style={{
-          width: '100%',
+          width: variant === 'center' ? '100%' : centerWebViewWidth,
           height: '100%',
-          backgroundColor: '#000000',
+          backgroundColor: viewerBackgroundColor,
+          transform: variant === 'center' ? [] : [{ translateX: sideInnerTranslateX }],
+          ...clipRadiusStyle,
         }}
       />
     </Animated.View>
@@ -410,30 +518,42 @@ function ModelPreviewPoolItem({
 function ModelPreviewPool({
   items,
   safeIndex,
-  centerLeft,
+  centerWebViewLeft,
   centerTop,
-  centerWidth,
+  centerWebViewWidth,
   centerHeight,
+  centerCameraFitScale,
   leftSideLeft,
   rightSideLeft,
   sideTop,
   sideWidth,
   sideHeight,
+  sideClipWidth,
+  borderRadius,
+  sideInnerEdgeInset,
+  sideCameraFitScale,
   centerRenderQuality,
+  sideRenderQuality,
   onDoublePressCenter,
 }: {
   items: CatalogEffectMediaItem[];
   safeIndex: number;
-  centerLeft: number;
+  centerWebViewLeft: number;
   centerTop: number;
-  centerWidth: number;
+  centerWebViewWidth: number;
   centerHeight: number;
+  centerCameraFitScale: number;
   leftSideLeft: number;
   rightSideLeft: number;
   sideTop: number;
   sideWidth: number;
   sideHeight: number;
+  sideClipWidth: number;
+  borderRadius: number;
+  sideInnerEdgeInset: number;
+  sideCameraFitScale: number;
   centerRenderQuality: ModelRenderQuality;
+  sideRenderQuality: ModelRenderQuality;
   onDoublePressCenter?: () => void;
 }) {
   const [settledIndex, setSettledIndex] = useState(safeIndex);
@@ -463,31 +583,94 @@ function ModelPreviewPool({
       {items.map((item, index) => {
         const placement = getModelPoolPlacement(index, safeIndex, items.length);
 
-        if (placement === 'hidden') {
-          return null;
-        }
-
         return (
           <ModelPreviewPoolItem
-            key={item.key}
+            key={`${item.key}-center`}
             item={item}
-            placement={placement}
-            centerLeft={centerLeft}
+            placement={index === safeIndex ? 'center' : 'hidden'}
+            variant="center"
+            centerWebViewLeft={centerWebViewLeft}
             centerTop={centerTop}
-            centerWidth={centerWidth}
+            centerWebViewWidth={centerWebViewWidth}
             centerHeight={centerHeight}
+            centerCameraFitScale={centerCameraFitScale}
             leftSideLeft={leftSideLeft}
             rightSideLeft={rightSideLeft}
             sideTop={sideTop}
             sideWidth={sideWidth}
             sideHeight={sideHeight}
+            sideClipWidth={sideClipWidth}
+            borderRadius={borderRadius}
+            sideInnerEdgeInset={sideInnerEdgeInset}
+            sideCameraFitScale={sideCameraFitScale}
             shouldAutoRotate={placement === 'center' && index === settledIndex}
             resetSignal={resetSignal}
             centerRenderQuality={centerRenderQuality}
+            sideRenderQuality={sideRenderQuality}
             onDoublePressCenter={onDoublePressCenter}
           />
         );
       })}
+      {items.map((item, index) => {
+        const placement = getModelPoolPlacement(index, safeIndex, items.length);
+
+        return (
+          <ModelPreviewPoolItem
+            key={`${item.key}-side`}
+            item={item}
+            placement={placement === 'center' ? 'hidden' : placement}
+            variant="side"
+            centerWebViewLeft={centerWebViewLeft}
+            centerTop={centerTop}
+            centerWebViewWidth={centerWebViewWidth}
+            centerHeight={centerHeight}
+            centerCameraFitScale={centerCameraFitScale}
+            leftSideLeft={leftSideLeft}
+            rightSideLeft={rightSideLeft}
+            sideTop={sideTop}
+            sideWidth={sideWidth}
+            sideHeight={sideHeight}
+            sideClipWidth={sideClipWidth}
+            borderRadius={borderRadius}
+            sideInnerEdgeInset={sideInnerEdgeInset}
+            sideCameraFitScale={sideCameraFitScale}
+            shouldAutoRotate={false}
+            resetSignal={resetSignal}
+            centerRenderQuality={centerRenderQuality}
+            sideRenderQuality={sideRenderQuality}
+            onDoublePressCenter={onDoublePressCenter}
+          />
+        );
+      })}
+      {items.length === 2
+        ? items.map((item, index) => (
+            <ModelPreviewPoolItem
+              key={`${item.key}-side-left-duplicate`}
+              item={item}
+              placement={index === wrapIndex(safeIndex - 1, items.length) ? 'left' : 'hidden'}
+              variant="side"
+              centerWebViewLeft={centerWebViewLeft}
+              centerTop={centerTop}
+              centerWebViewWidth={centerWebViewWidth}
+              centerHeight={centerHeight}
+              centerCameraFitScale={centerCameraFitScale}
+              leftSideLeft={leftSideLeft}
+              rightSideLeft={rightSideLeft}
+              sideTop={sideTop}
+              sideWidth={sideWidth}
+              sideHeight={sideHeight}
+              sideClipWidth={sideClipWidth}
+              borderRadius={borderRadius}
+              sideInnerEdgeInset={sideInnerEdgeInset}
+              sideCameraFitScale={sideCameraFitScale}
+              shouldAutoRotate={false}
+              resetSignal={resetSignal}
+              centerRenderQuality={centerRenderQuality}
+              sideRenderQuality={sideRenderQuality}
+              onDoublePressCenter={onDoublePressCenter}
+            />
+          ))
+        : null}
     </>
   );
 }
@@ -507,9 +690,7 @@ export function EffectMediaStage({
   const currentItem = items[safeIndex];
   const previousItem = items[wrapIndex(safeIndex - 1, items.length)];
   const nextItem = items[wrapIndex(safeIndex + 1, items.length)];
-  const requestedCenterWidth = scaleSize(layout?.centerWidth ?? 212);
   const requestedCenterHeight = scaleSize(layout?.centerHeight ?? 430);
-  const requestedSideWidth = scaleSize(layout?.sideWidth ?? 168);
   const requestedSideHeight = scaleSize(layout?.sideHeight ?? 342);
   const counterGap = scaleSize(layout?.counterGap ?? 24);
   const requestedContentHeight = requestedCenterHeight + (showCounter ? counterGap + scaleSize(12) : 0);
@@ -518,10 +699,8 @@ export function EffectMediaStage({
   const maxPreviewHeight = Math.max(0, stageHeight - counterReserveHeight);
   const centerHeight = Math.min(requestedCenterHeight, maxPreviewHeight);
   const centerHeightRatio = requestedCenterHeight > 0 ? centerHeight / requestedCenterHeight : 1;
-  const centerWidth = requestedCenterWidth * centerHeightRatio;
   const sideHeight = Math.min(requestedSideHeight * centerHeightRatio, maxPreviewHeight);
-  const sideHeightRatio = requestedSideHeight > 0 ? sideHeight / requestedSideHeight : 1;
-  const sideWidth = requestedSideWidth * sideHeightRatio;
+  const sideWidth = windowWidth;
   const contentHeight = centerHeight + counterReserveHeight;
   const centeredContentTop = Math.max(0, (stageHeight - contentHeight) / 2);
   const centerTop = layout?.centerTop === undefined ? centeredContentTop : scaleSize(layout.centerTop);
@@ -529,17 +708,29 @@ export function EffectMediaStage({
     layout?.sideTop === undefined
       ? centerTop + Math.max(0, (centerHeight - sideHeight) / 2)
       : scaleSize(layout.sideTop);
-  const centerLeft = (windowWidth - centerWidth) / 2;
-  const sideGap = layout?.sideGap === undefined ? undefined : scaleSize(layout.sideGap);
-  const sideVisibleWidth = scaleSize(layout?.sideVisibleWidth ?? Math.max(20, sideWidth * 0.2));
-  const leftSideLeft = sideGap === undefined ? -sideWidth + sideVisibleWidth : centerLeft - sideGap - sideWidth;
-  const rightSideLeft = sideGap === undefined ? windowWidth - sideVisibleWidth : centerLeft + centerWidth + sideGap;
+  const centerWebViewLeft = 0;
+  const centerWebViewWidth = windowWidth;
+  const centerCameraFitScale = layout?.centerCameraFitScale ?? CENTER_MODEL_CAMERA_FIT_SCALE;
+  const sideCameraFitScale = layout?.sideCameraFitScale ?? SIDE_MODEL_CAMERA_FIT_SCALE;
+  const sideInnerEdgeInset = scaleSize(layout?.sideInnerEdgeInset ?? 4);
+  const sideVisibleClipWidth = clamp(
+    getEstimatedSideModelWidth(sideWidth, sideHeight) * (layout?.sideClipRatio ?? SIDE_MODEL_CLIP_RATIO),
+    scaleSize(18),
+    scaleSize(24)
+  );
+  const sideClipWidth = sideVisibleClipWidth + sideInnerEdgeInset;
+  const leftSideLeft = 0;
+  const rightSideLeft = windowWidth - sideClipWidth;
   const arrowSize = scaleSize(28);
+  const sidePreviewBorderRadius = scaleSize(22);
   const arrowTop = centerTop + centerHeight / 2 - arrowSize / 2;
   const counter = getCatalogEffectMediaModelCounter(items, safeIndex);
   const shouldUseModelPool = items.length > 1 && items.every((item) => item.type === 'model' && item.modelUrl);
   const centerRenderQuality: ModelRenderQuality = shouldUseConservativeModelQuality(windowWidth)
     ? 'performance'
+    : 'high';
+  const sideRenderQuality: ModelRenderQuality = shouldUseConservativeModelQuality(windowWidth)
+    ? 'balanced'
     : 'high';
 
   return (
@@ -554,16 +745,22 @@ export function EffectMediaStage({
         <ModelPreviewPool
           items={items}
           safeIndex={safeIndex}
-          centerLeft={centerLeft}
+          centerWebViewLeft={centerWebViewLeft}
           centerTop={centerTop}
-          centerWidth={centerWidth}
+          centerWebViewWidth={centerWebViewWidth}
           centerHeight={centerHeight}
+          centerCameraFitScale={centerCameraFitScale}
           leftSideLeft={leftSideLeft}
           rightSideLeft={rightSideLeft}
           sideTop={sideTop}
           sideWidth={sideWidth}
           sideHeight={sideHeight}
+          sideClipWidth={sideClipWidth}
+          borderRadius={sidePreviewBorderRadius}
+          sideInnerEdgeInset={sideInnerEdgeInset}
+          sideCameraFitScale={sideCameraFitScale}
           centerRenderQuality={centerRenderQuality}
+          sideRenderQuality={sideRenderQuality}
           onDoublePressCenter={onDoublePressCenter}
         />
       ) : items.length > 1 ? (
@@ -572,28 +769,38 @@ export function EffectMediaStage({
             item={previousItem}
             left={leftSideLeft}
             top={sideTop}
-            width={sideWidth}
+            clipWidth={sideClipWidth}
+            viewerWidth={sideWidth}
             height={sideHeight}
-            renderMode={renderMode}
+            borderRadius={sidePreviewBorderRadius}
+            innerEdgeInset={sideInnerEdgeInset}
+            renderQuality={sideRenderQuality}
+            placement="left"
           />
           <FadingSidePreview
             item={nextItem}
             left={rightSideLeft}
             top={sideTop}
-            width={sideWidth}
+            clipWidth={sideClipWidth}
+            viewerWidth={sideWidth}
             height={sideHeight}
-            renderMode={renderMode}
+            borderRadius={sidePreviewBorderRadius}
+            innerEdgeInset={sideInnerEdgeInset}
+            renderQuality={sideRenderQuality}
+            placement="right"
           />
         </>
       ) : null}
 
       {shouldUseModelPool ? null : (
-        <View style={{ position: 'absolute', left: centerLeft, top: centerTop }}>
+        <View style={{ position: 'absolute', left: centerWebViewLeft, top: centerTop, zIndex: 2, elevation: 2 }}>
           <CenterPreview
             item={currentItem}
-            width={centerWidth}
+            width={centerWebViewWidth}
             height={centerHeight}
+            cameraFitScale={centerCameraFitScale}
             renderQuality={centerRenderQuality}
+            borderRadius={0}
             onDoublePress={onDoublePressCenter}
           />
         </View>

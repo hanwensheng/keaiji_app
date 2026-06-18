@@ -80,7 +80,7 @@ function BrandMark({
 export function DesignPreviewScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth } = useWindowDimensions();
   const { scaleSize } = useDesignScale();
   const params = useLocalSearchParams<{
     sessionId?: string | string[];
@@ -117,13 +117,8 @@ export function DesignPreviewScreen() {
 
   const title = payload?.title?.trim() || '预览';
   const isViewMode = title === '查看';
-  const availableWidth = Math.max(windowWidth - scaleSize(20), scaleSize(220));
-  const availableHeight = Math.max(
-    windowHeight - insets.top - Math.max(insets.bottom, scaleSize(20)) - scaleSize(112),
-    scaleSize(320)
-  );
-  const stageWidth = availableWidth;
-  const stageHeight = availableHeight;
+  const stageWidth = windowWidth;
+  const footerBottom = Math.max(insets.bottom + scaleSize(20), scaleSize(40));
 
   const summaryText = useMemo(() => {
     if (isViewMode) {
@@ -202,16 +197,15 @@ export function DesignPreviewScreen() {
       <View
         style={{
           flex: 1,
-          paddingHorizontal: scaleSize(10),
+          paddingHorizontal: 0,
           paddingTop: scaleSize(10),
-          paddingBottom: scaleSize(12),
           alignItems: 'center',
-          justifyContent: 'center',
+          justifyContent: 'flex-end',
         }}>
         <View
           style={{
             width: stageWidth,
-            height: stageHeight,
+            flex: 1,
             maxWidth: '100%',
             maxHeight: '100%',
             backgroundColor: '#000000',
@@ -242,7 +236,7 @@ export function DesignPreviewScreen() {
               }}
             />
           ) : (
-            <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
               <ActivityIndicator size="small" color="#FFFFFF" />
             </View>
           )}
@@ -255,7 +249,8 @@ export function DesignPreviewScreen() {
             minHeight: scaleSize(72),
             backgroundColor: '#000000',
             paddingHorizontal: scaleSize(18),
-            paddingVertical: scaleSize(16),
+            paddingTop: scaleSize(16),
+            paddingBottom: footerBottom,
             alignItems: 'center',
             justifyContent: 'center',
           }}>

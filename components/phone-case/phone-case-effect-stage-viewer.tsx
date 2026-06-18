@@ -91,6 +91,7 @@ ${viewerBundleSource}
     const { THREE, FBXLoader, GLTFLoader, OBJLoader, OrbitControls, STLLoader } = window.PhoneCaseViewerRuntime;
     const root = document.getElementById('root');
     const scene = new THREE.Scene();
+    const gridScene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -115,7 +116,8 @@ ${viewerBundleSource}
     renderer.domElement.style.display = 'block';
     root.appendChild(renderer.domElement);
 
-    scene.background = new THREE.Color(0x000000);
+    scene.background = null;
+    gridScene.background = new THREE.Color(0x000000);
     scene.add(new THREE.AmbientLight(0xffffff, 0.12));
     scene.add(new THREE.HemisphereLight(0xdde3ea, 0x4c535f, 0.34));
     const keyLight = new THREE.DirectionalLight(0xfff8f0, 0.56);
@@ -324,7 +326,7 @@ ${viewerBundleSource}
 
     function disposeGroundGrid() {
       if (!groundGrid) return;
-      scene.remove(groundGrid);
+      gridScene.remove(groundGrid);
       groundGrid.geometry && groundGrid.geometry.dispose();
       const materials = Array.isArray(groundGrid.material) ? groundGrid.material : [groundGrid.material];
       for (const material of materials) {
@@ -356,7 +358,7 @@ ${viewerBundleSource}
         material.depthTest = true;
         material.toneMapped = false;
       }
-      scene.add(groundGrid);
+      gridScene.add(groundGrid);
     }
 
     function resize() {
@@ -593,6 +595,15 @@ ${viewerBundleSource}
     }
     resize();
 
+    function renderFrame() {
+      renderer.autoClear = true;
+      renderer.render(gridScene, camera);
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(scene, camera);
+      renderer.autoClear = true;
+    }
+
     function animate() {
       requestAnimationFrame(animate);
       controls.update();
@@ -609,7 +620,7 @@ ${viewerBundleSource}
         item.opacity += (target.opacity - item.opacity) * 0.18;
         applyModelOpacity(item, item.opacity);
       }
-      renderer.render(scene, camera);
+      renderFrame();
     }
 
     init();

@@ -38,7 +38,7 @@ function getInitialMediaIndex(value?: string) {
 export function EffectModelPreviewScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { height, scaleSize } = useDesignScale();
+  const { height, scale, scaleSize } = useDesignScale();
   const params = useLocalSearchParams<{
     draftId?: string | string[];
     selectedKey?: string | string[];
@@ -56,13 +56,12 @@ export function EffectModelPreviewScreen() {
   );
   const mediaItems = useMemo(() => buildCatalogEffectMediaItems(selectedEffect, 'mixed'), [selectedEffect]);
   const headerHeight = insets.top + scaleSize(44);
-  const footerBottom = Math.max(insets.bottom, scaleSize(40));
-  const previewStageHeight = scaleSize(579);
-  const labelGap = scaleSize(33);
+  const footerBottom = Math.max(insets.bottom + scaleSize(20), scaleSize(40));
+  const labelGap = scaleSize(12);
   const labelHeight = scaleSize(18);
-  const contentHeight = previewStageHeight + labelGap + labelHeight;
-  const availableHeight = Math.max(scaleSize(640), height - headerHeight - footerBottom);
-  const contentTop = Math.max(0, (availableHeight - contentHeight) / 2);
+  const availableHeight = Math.max(0, height - headerHeight - footerBottom);
+  const previewStageHeight = Math.max(scaleSize(320), availableHeight - labelGap - labelHeight);
+  const previewStageHeightInDesignUnits = previewStageHeight / scale;
 
   useEffect(() => {
     let active = true;
@@ -172,8 +171,9 @@ export function EffectModelPreviewScreen() {
       <View
         style={{
           flex: 1,
-          paddingTop: contentTop,
           alignItems: 'center',
+          justifyContent: 'flex-end',
+          paddingBottom: footerBottom,
         }}>
         <EffectMediaStage
           items={mediaItems}
@@ -184,11 +184,14 @@ export function EffectModelPreviewScreen() {
           renderMode="mixed"
           layout={{
             centerWidth: 300,
-            centerHeight: 579,
+            centerHeight: previewStageHeightInDesignUnits,
             sideWidth: 250,
-            sideHeight: 540,
-            centerTop: 0,
+            sideHeight: previewStageHeightInDesignUnits * 0.93,
             sideVisibleWidth: 46,
+            sideClipRatio: 0.065,
+            sideInnerEdgeInset: 10,
+            centerCameraFitScale: 1.13,
+            sideCameraFitScale: 1.18,
             arrowHorizontalInset: 12,
           }}
         />

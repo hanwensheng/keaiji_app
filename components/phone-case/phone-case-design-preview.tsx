@@ -27,11 +27,13 @@ type PhoneCaseDesignPreviewProps = {
   allowZRotation?: boolean;
   autoRotateOnReady?: boolean;
   cameraFitScale?: number;
+  modelViewportOffsetX?: number;
   resetSignal?: number;
   deferModelMount?: boolean;
   backgroundColor?: string;
-  presentationMode?: 'default' | 'black' | 'blackGrid';
+  presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
   renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
+  suppressModelFallback?: boolean;
   onDoublePress?: () => void;
   emptyText?: string;
   style?: ViewStyle;
@@ -51,11 +53,13 @@ export function PhoneCaseDesignPreview({
   allowZRotation = false,
   autoRotateOnReady = false,
   cameraFitScale,
+  modelViewportOffsetX,
   resetSignal = 0,
   deferModelMount = false,
   backgroundColor = '#FFFFFF',
   presentationMode = 'default',
   renderQuality = 'balanced',
+  suppressModelFallback = false,
   onDoublePress,
   emptyText = '暂无可预览内容',
   style,
@@ -68,9 +72,11 @@ export function PhoneCaseDesignPreview({
   const [modelMountReady, setModelMountReady] = useState(!deferModelMount);
   const [modelFailed, setModelFailed] = useState(false);
   const isBlackPresentation = presentationMode === 'black' || presentationMode === 'blackGrid';
+  const isTransparentPresentation = presentationMode === 'transparent';
   const isTransparentBackground = !isBlackPresentation && isTransparentBackgroundColor(backgroundColor);
-  const loadingIndicatorColor = isTransparentBackground || isBlackPresentation ? '#FFFFFF' : '#222222';
-  const helperTextColor = isTransparentBackground || isBlackPresentation ? 'rgba(255,255,255,0.72)' : 'rgba(34,34,34,0.72)';
+  const resolvedBackgroundColor = isTransparentPresentation ? 'transparent' : backgroundColor;
+  const loadingIndicatorColor = isTransparentBackground || isTransparentPresentation || isBlackPresentation ? '#FFFFFF' : '#222222';
+  const helperTextColor = isTransparentBackground || isTransparentPresentation || isBlackPresentation ? 'rgba(255,255,255,0.72)' : 'rgba(34,34,34,0.72)';
 
   useEffect(() => {
     setModelFailed(false);
@@ -118,7 +124,7 @@ export function PhoneCaseDesignPreview({
           {
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor,
+            backgroundColor: resolvedBackgroundColor,
             overflow: 'hidden',
           },
           style,
@@ -141,6 +147,7 @@ export function PhoneCaseDesignPreview({
         allowZRotation={allowZRotation}
         autoRotateOnReady={autoRotateOnReady}
         cameraFitScale={cameraFitScale}
+        modelViewportOffsetX={modelViewportOffsetX}
         resetSignal={resetSignal}
         backgroundColor={backgroundColor}
         presentationMode={presentationMode}
@@ -182,6 +189,23 @@ export function PhoneCaseDesignPreview({
   const fullFallbackSource: ImageSourcePropType | undefined = fallbackImageUri
     ? { uri: fallbackImageUri }
     : undefined;
+
+  if (modelFailed && suppressModelFallback) {
+    return (
+      <View
+        style={[
+          {
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: resolvedBackgroundColor,
+            overflow: 'hidden',
+          },
+          style,
+        ]}>
+        {children}
+      </View>
+    );
+  }
 
   if (modelFailed && fullFallbackSource) {
     return (
@@ -362,7 +386,7 @@ export function PhoneCaseDesignPreview({
           ]}
         />
       ) : (
-        <Text style={{ color: isTransparentBackground ? '#FFFFFF' : '#222222', fontSize: scaleSize(13), textAlign: 'center' }}>
+        <Text style={{ color: isTransparentBackground || isTransparentPresentation ? '#FFFFFF' : '#222222', fontSize: scaleSize(13), textAlign: 'center' }}>
           {emptyText}
         </Text>
       )}

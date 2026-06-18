@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -145,6 +145,7 @@ export function MyDesignDetailScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ draftId?: string | string[] }>();
   const insets = useSafeAreaInsets();
+  const { width: screenWidth } = useWindowDimensions();
   const { scaleSize } = useDesignScale();
   const [draft, setDraft] = useState<DiyDraft | null>(null);
   const [resolvedBrandLogoUri, setResolvedBrandLogoUri] = useState<string | undefined>();
@@ -229,6 +230,7 @@ export function MyDesignDetailScreen() {
 
     return parts.join('  ');
   }, [draft]);
+  const footerBottom = Math.max(insets.bottom + scaleSize(20), scaleSize(40));
 
   if (!draft) {
     return <View style={{ flex: 1, backgroundColor: '#000000' }} />;
@@ -274,7 +276,7 @@ export function MyDesignDetailScreen() {
         }}>
         <View
           style={{
-            width: scaleSize(295),
+            width: screenWidth,
             height: scaleSize(590),
             alignSelf: 'center',
             marginTop: scaleSize(10),
@@ -310,12 +312,12 @@ export function MyDesignDetailScreen() {
           }}>
           <View
             style={{
-              width: scaleSize(320),
+              width: screenWidth,
               minHeight: scaleSize(72),
               backgroundColor: '#000000',
               paddingHorizontal: scaleSize(18),
               paddingTop: scaleSize(15),
-              paddingBottom: Math.max(insets.bottom, scaleSize(18)),
+              paddingBottom: footerBottom,
               flexDirection: 'row',
               alignItems: 'center',
               // justifyContent: 'space-between',

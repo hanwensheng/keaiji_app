@@ -20,9 +20,10 @@ type PhoneCaseModelViewerProps = {
   allowZRotation?: boolean;
   autoRotateOnReady?: boolean;
   cameraFitScale?: number;
+  modelViewportOffsetX?: number;
   resetSignal?: number;
   backgroundColor?: string;
-  presentationMode?: 'default' | 'black' | 'blackGrid';
+  presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
   renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
   onDoublePress?: () => void;
   style?: ViewStyle;
@@ -106,8 +107,9 @@ function buildModelHtml(params: {
   foregroundTextureUri?: string;
   allowZRotation: boolean;
   cameraFitScale?: number;
+  modelViewportOffsetX?: number;
   backgroundColor: string;
-  presentationMode?: 'default' | 'black' | 'blackGrid';
+  presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
   renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
   modelFallbackUrl?: string;
   viewerBundleSource: string;
@@ -115,7 +117,12 @@ function buildModelHtml(params: {
   const { viewerBundleSource, ...viewerConfig } = params;
   const payload = serialize(viewerConfig);
   const isBlackPresentation = params.presentationMode === 'black' || params.presentationMode === 'blackGrid';
-  const htmlBackgroundColor = isBlackPresentation ? '#000000' : params.backgroundColor;
+  const isTransparentPresentation = params.presentationMode === 'transparent';
+  const htmlBackgroundColor = isTransparentPresentation
+    ? 'transparent'
+    : isBlackPresentation
+      ? '#000000'
+      : params.backgroundColor;
 
   return `<!doctype html>
 <html>
@@ -160,7 +167,7 @@ ${viewerBundleSource}
   <script>
     const config = ${payload};
     let isBlackGridMode = config.presentationMode === 'blackGrid';
-    const isBlackMode = config.presentationMode === 'black' || isBlackGridMode;
+    let isBlackMode = config.presentationMode === 'black' || isBlackGridMode;
     function isLowRenderQuality() {
       return config.renderQuality === 'low';
     }
@@ -188,6 +195,24 @@ ${viewerBundleSource}
       status.textContent = text;
       postViewerMessage('status', { text });
     }
+    function getPresentationBackgroundColor() {
+      if (config.presentationMode === 'transparent') {
+        return 'transparent';
+      }
+
+      if (config.presentationMode === 'black' || config.presentationMode === 'blackGrid') {
+        return '#000000';
+      }
+
+      return config.backgroundColor || '#FFFFFF';
+    }
+    function applyPresentationBackground() {
+      const nextBackground = getPresentationBackgroundColor();
+      document.documentElement.style.background = nextBackground;
+      document.body.style.background = nextBackground;
+      root.style.background = nextBackground;
+      renderer.domElement.style.background = 'transparent';
+    }
     let lastDoublePressNotifiedAt = 0;
     function notifyDoublePress() {
       const now = Date.now();
@@ -203,6 +228,7 @@ ${viewerBundleSource}
     const root = document.getElementById('root');
     const status = document.getElementById('status');
     const scene = new THREE.Scene();
+    const gridScene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
     const renderer = new THREE.WebGLRenderer({
       antialias: !isLowRenderQuality(),
@@ -239,8 +265,24 @@ ${viewerBundleSource}
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
     root.appendChild(renderer.domElement);
+    applyPresentationBackground();
     let lastTapAt = 0;
+    function stopReadyAnimationForUserInput() {
+      if (!autoRotateEnabled && !autoRotateTimer) {
+        return;
+      }
+
+      autoRotateEnabled = false;
+      clearReadyAnimation();
+      hasRunReadyAnimation = true;
+      isInteracting = true;
+      boostRendering(1600);
+    }
     renderer.domElement.addEventListener('dblclick', notifyDoublePress);
+    renderer.domElement.addEventListener('pointerdown', stopReadyAnimationForUserInput);
+    renderer.domElement.addEventListener('touchstart', stopReadyAnimationForUserInput, { passive: true });
+    renderer.domElement.addEventListener('mousedown', stopReadyAnimationForUserInput);
+    renderer.domElement.addEventListener('wheel', stopReadyAnimationForUserInput, { passive: true });
     renderer.domElement.addEventListener('touchend', () => {
       const now = Date.now();
 
@@ -351,7 +393,8 @@ ${viewerBundleSource}
     if (environmentMap) {
       scene.environment = environmentMap;
     }
-    scene.background = isBlackMode ? new THREE.Color(0x000000) : null;
+    scene.background = null;
+    gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
 
     // Lights are intentionally moderate: env map handles IBL for transmission/specular.
     // Direct lights add edge definition and fill in areas the env map misses.
@@ -654,14 +697,16 @@ ${viewerBundleSource}
       const fitHeightDistance = size.y / (2 * Math.tan(verticalFov / 2));
       const fitWidthDistance = size.x / (2 * Math.tan(horizontalFov / 2));
       const fitDepthDistance = size.z * 1.8;
-      const fitScale = config.cameraFitScale || 1.04;
+      const fitScale = config.cameraFitScale || (isBlackMode ? 1.18 : 1.04);
       const distance = Math.max(fitHeightDistance, fitWidthDistance, fitDepthDistance, 1) * fitScale;
 
-      camera.position.set(0, 0, distance * (config.cameraFitScale ? 1 : 1.08));
+      camera.position.set(0, 0, distance * ((config.cameraFitScale || isBlackMode) ? 1 : 1.08));
       camera.near = Math.max(distance / 100, 0.01);
       camera.far = distance * 100;
       camera.updateProjectionMatrix();
-      controls.target.set(0, 0, 0);
+      const viewportOffsetX = Number(config.modelViewportOffsetX || 0);
+      controls.target.set(viewportOffsetX, 0, 0);
+      camera.position.x = viewportOffsetX;
       controls.minDistance = Math.max(distance * 0.36, 0.1);
       controls.maxDistance = distance * 4;
       controls.update();
@@ -673,7 +718,7 @@ ${viewerBundleSource}
         return;
       }
 
-      scene.remove(groundGrid);
+      gridScene.remove(groundGrid);
       if (groundGrid.geometry) {
         groundGrid.geometry.dispose();
       }
@@ -717,7 +762,7 @@ ${viewerBundleSource}
         material.toneMapped = false;
       }
 
-      scene.add(groundGrid);
+      gridScene.add(groundGrid);
     }
 
     function rotateCamera(delta) {
@@ -760,6 +805,7 @@ ${viewerBundleSource}
     }
 
     controls.addEventListener('start', () => {
+      stopReadyAnimationForUserInput();
       isInteracting = true;
       boostRendering(1600);
       glowBoostTarget = Math.max(glowBoostTarget, 0.42);
@@ -774,12 +820,17 @@ ${viewerBundleSource}
       boostRendering(500);
     });
 
-    function animateCameraRotation(delta, duration, done) {
+    function animateCameraRotation(delta, duration, runId, done) {
       boostRendering(duration + 240);
       const startTime = performance.now();
       let previousAngle = 0;
 
       function step(now) {
+        if (runId !== autoRotateRunId || !autoRotateEnabled) {
+          autoRotateTimer = null;
+          return;
+        }
+
         const progress = Math.min((now - startTime) / duration, 1);
         const easedProgress = 1 - Math.pow(1 - progress, 3);
         const nextAngle = delta * easedProgress;
@@ -817,19 +868,19 @@ ${viewerBundleSource}
       const runId = autoRotateRunId;
 
       autoRotateTimer = setTimeout(() => {
-        animateCameraRotation(-Math.PI / 16, 720, () => {
+        animateCameraRotation(-Math.PI / 16, 720, runId, () => {
           if (runId !== autoRotateRunId || !autoRotateEnabled) {
             return;
           }
 
           autoRotateTimer = setTimeout(() => {
-            animateCameraRotation(Math.PI / 8, 820, () => {
+            animateCameraRotation(Math.PI / 8, 820, runId, () => {
               if (runId !== autoRotateRunId || !autoRotateEnabled) {
                 return;
               }
 
               autoRotateTimer = setTimeout(() => {
-                animateCameraRotation(-Math.PI / 16, 460, () => {
+                animateCameraRotation(-Math.PI / 16, 460, runId, () => {
                   if (runId !== autoRotateRunId || !autoRotateEnabled) {
                     return;
                   }
@@ -910,6 +961,10 @@ ${viewerBundleSource}
             config.cameraFitScale = message.cameraFitScale;
           }
 
+          if (typeof message.modelViewportOffsetX === 'number') {
+            config.modelViewportOffsetX = message.modelViewportOffsetX;
+          }
+
           if (typeof message.renderQuality === 'string') {
             config.renderQuality = message.renderQuality;
             applyRenderQualityOptions();
@@ -918,6 +973,10 @@ ${viewerBundleSource}
           if (typeof message.presentationMode === 'string') {
             config.presentationMode = message.presentationMode;
             isBlackGridMode = config.presentationMode === 'blackGrid';
+            isBlackMode = config.presentationMode === 'black' || isBlackGridMode;
+            gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
+            renderer.setClearColor(isBlackMode ? 0x000000 : 0xffffff, isBlackMode ? 1 : 0);
+            applyPresentationBackground();
             if (!isBlackGridMode) {
               disposeGroundGrid();
             }
@@ -1209,11 +1268,20 @@ ${viewerBundleSource}
       loader.load(url, onLoad, undefined, fail);
     }
 
+    function renderFrame() {
+      renderer.autoClear = true;
+      renderer.render(gridScene, camera);
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(scene, camera);
+      renderer.autoClear = true;
+    }
+
     function notifyModelReady(payload) {
       setStatus('模型渲染中...');
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          renderer.render(scene, camera);
+          renderFrame();
           status.style.display = 'none';
           postViewerMessage('model:loaded', payload);
         });
@@ -1342,7 +1410,7 @@ async function init() {
         material.uniforms.uTime.value = elapsed;
         material.uniforms.uGlowBoost.value = Math.min(1, Math.max(0.18, glowBoost));
       }
-      renderer.render(scene, camera);
+      renderFrame();
     }
 
     init();
@@ -1375,6 +1443,7 @@ function PhoneCaseModelViewerBase({
   allowZRotation = false,
   autoRotateOnReady = false,
   cameraFitScale,
+  modelViewportOffsetX = 0,
   resetSignal = 0,
   backgroundColor = '#FFFFFF',
   presentationMode = 'default',
@@ -1386,6 +1455,7 @@ function PhoneCaseModelViewerBase({
   const { scaleSize } = useDesignScale();
   const webViewRef = useRef<WebView>(null);
   const cameraFitScaleRef = useRef(cameraFitScale);
+  const modelViewportOffsetXRef = useRef(modelViewportOffsetX);
   const presentationModeRef = useRef(presentationMode);
   const renderQualityRef = useRef(renderQuality);
   const [viewerBundleSource, setViewerBundleSource] = useState<string>();
@@ -1403,8 +1473,13 @@ function PhoneCaseModelViewerBase({
   }>({});
   const resolvedBackgroundColor = backgroundColor || '#FFFFFF';
   const isBlackPresentation = presentationMode === 'black' || presentationMode === 'blackGrid';
-  const viewerBackgroundColor = isBlackPresentation ? '#000000' : resolvedBackgroundColor;
-  const isTransparentBackground = !isBlackPresentation && isTransparentBackgroundColor(resolvedBackgroundColor);
+  const isTransparentPresentation = presentationMode === 'transparent';
+  const viewerBackgroundColor = isTransparentPresentation
+    ? 'transparent'
+    : isBlackPresentation
+      ? '#000000'
+      : resolvedBackgroundColor;
+  const isTransparentBackground = isTransparentPresentation || (!isBlackPresentation && isTransparentBackgroundColor(resolvedBackgroundColor));
   const overlayBackgroundColor = isBlackPresentation
     ? '#000000'
     : isTransparentBackground
@@ -1414,6 +1489,7 @@ function PhoneCaseModelViewerBase({
   const messageColor = isTransparentBackground || isBlackPresentation ? 'rgba(255,255,255,0.76)' : '#222222';
 
   cameraFitScaleRef.current = cameraFitScale;
+  modelViewportOffsetXRef.current = modelViewportOffsetX;
   presentationModeRef.current = presentationMode;
   renderQualityRef.current = renderQuality;
 
@@ -1472,6 +1548,7 @@ function PhoneCaseModelViewerBase({
       foregroundTextureUri,
       allowZRotation,
       autoRotateOnReady,
+      modelViewportOffsetX,
       presentationMode,
     });
   }, [
@@ -1483,6 +1560,7 @@ function PhoneCaseModelViewerBase({
     caseMaterialTextureUri,
     foregroundTextureUri,
     modelUrl,
+    modelViewportOffsetX,
     presentationMode,
   ]);
 
@@ -1594,6 +1672,7 @@ function PhoneCaseModelViewerBase({
         foregroundTextureUri: resolvedTextures.foregroundTextureUri,
         allowZRotation,
         cameraFitScale: cameraFitScaleRef.current,
+        modelViewportOffsetX: modelViewportOffsetXRef.current,
         backgroundColor: resolvedBackgroundColor,
         presentationMode: presentationModeRef.current,
         renderQuality: renderQualityRef.current,
@@ -1657,11 +1736,12 @@ function PhoneCaseModelViewerBase({
       JSON.stringify({
         type: 'viewer:update-options',
         cameraFitScale,
+        modelViewportOffsetX,
         presentationMode,
         renderQuality,
       })
     );
-  }, [cameraFitScale, modelUrlReady, presentationMode, renderQuality, texturesReady, viewerBundleSource]);
+  }, [cameraFitScale, modelUrlReady, modelViewportOffsetX, presentationMode, renderQuality, texturesReady, viewerBundleSource]);
 
   const handleMessage = (event: WebViewMessageEvent) => {
     try {
@@ -1772,6 +1852,7 @@ function PhoneCaseModelViewerBase({
         }}
         scrollEnabled={false}
         bounces={false}
+        androidLayerType="hardware"
         containerStyle={{ backgroundColor: viewerBackgroundColor }}
         style={{ flex: 1, backgroundColor: viewerBackgroundColor }}
       />
