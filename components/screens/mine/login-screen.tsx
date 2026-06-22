@@ -467,7 +467,6 @@ export function LoginScreen() {
             style={{
               width: scaleSize(80),
               height: scaleSize(80),
-              borderRadius: scaleSize(16),
             }}
             resizeMode="contain"
           />

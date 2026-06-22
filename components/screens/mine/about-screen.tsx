@@ -131,7 +131,6 @@ export function AboutScreen() {
             style={{
               width: scaleSize(86),
               height: scaleSize(86),
-              borderRadius: scaleSize(26),
             }}
             resizeMode="contain"
           />

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import subprocess
+import tempfile
 from pathlib import Path
 from typing import Iterable
 
@@ -11,7 +13,7 @@ IMAGES_DIR = ROOT_DIR / "assets" / "images"
 DESKTOP_DIR = ROOT_DIR / "assets" / "desktop-icons"
 ANDROID_RES_DIR = ROOT_DIR / "android" / "app" / "src" / "main" / "res"
 
-SOURCE_PATH = DESKTOP_DIR / "keaiji-logo-256.png"
+SOURCE_PATH = IMAGES_DIR / "keaiji-logo-source.svg"
 
 
 def to_transparent_square(image: Image.Image) -> Image.Image:
@@ -28,7 +30,32 @@ def to_transparent_square(image: Image.Image) -> Image.Image:
 
 
 def load_master_icon() -> Image.Image:
-    image = to_transparent_square(Image.open(SOURCE_PATH))
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as temp_output:
+        temp_output_path = Path(temp_output.name)
+
+    try:
+        subprocess.run(
+            [
+                "node",
+                "-e",
+                (
+                    "const sharp = require('sharp');"
+                    "sharp(process.argv[1])"
+                    ".resize({ width: 2048, fit: 'contain' })"
+                    ".png()"
+                    ".toFile(process.argv[2])"
+                    ".catch((error) => { console.error(error); process.exit(1); });"
+                ),
+                str(SOURCE_PATH),
+                str(temp_output_path),
+            ],
+            cwd=ROOT_DIR,
+            check=True,
+        )
+        image = to_transparent_square(Image.open(temp_output_path))
+    finally:
+        temp_output_path.unlink(missing_ok=True)
+
     if image.size == (1024, 1024):
         return image
     return image.resize((1024, 1024), Image.Resampling.LANCZOS)
