@@ -778,7 +778,6 @@ export function EffectMediaStage({
           leftSideLeft={leftSideLeft}
           rightSideLeft={rightSideLeft}
           sideTop={sideTop}
-          sideWidth={sideWidth}
           sideHeight={sideHeight}
           sideClipWidth={sideClipWidth}
           borderRadius={sidePreviewBorderRadius}
