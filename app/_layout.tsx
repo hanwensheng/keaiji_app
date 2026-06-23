@@ -136,7 +136,7 @@ export default function RootLayout() {
             <Stack.Screen name="legal-webview" options={{ headerShown: false }} />
             <Stack.Screen name="welcome-gift" options={{ headerShown: false }} />
           </Stack>
-          <StatusBar style="auto" />
+          <StatusBar style="dark" />
           <GlobalToastHost />
         </ThemeProvider>
       </SafeAreaProvider>

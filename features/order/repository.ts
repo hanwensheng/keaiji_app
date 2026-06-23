@@ -467,10 +467,6 @@ function inferOrderStatus(source: Record<string, unknown>): OrderStatus {
     return 'closed';
   }
 
-  if (rawPayStatus === 0) {
-    return 'pending-payment';
-  }
-
   if (rawStatus === 0 || rawStatus === 10) {
     return 'pending-payment';
   }
@@ -501,6 +497,10 @@ function inferOrderStatus(source: Record<string, unknown>): OrderStatus {
 
   if (paidAt) {
     return 'pending-shipment';
+  }
+
+  if (rawPayStatus === 0) {
+    return 'pending-payment';
   }
 
   return 'pending-payment';

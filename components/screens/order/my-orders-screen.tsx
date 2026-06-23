@@ -313,6 +313,8 @@ export function MyOrdersScreen() {
       const nextOrder = await payOrder(nextOrderId);
       const nextStatus = Array.isArray(nextOrder) ? undefined : nextOrder?.status;
       pendingSheetActionRef.current = () => {
+        void refresh({ silent: true }).catch(() => undefined);
+
         if (nextStatus === 'pending-shipment') {
           showToast('支付成功，订单已进入待发货');
           setActiveTab('pending-shipment');

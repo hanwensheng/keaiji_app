@@ -305,13 +305,13 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   }, []);
 
   const handleOpenPrivacyAgreement = useCallback(() => {
-    dismissSheet(SHEET_ID.PRIVACY);
-    requestAnimationFrame(() => router.push('/service-agreement'));
+    router.push('/service-agreement');
+    requestAnimationFrame(() => dismissSheet(SHEET_ID.PRIVACY));
   }, [router]);
 
   const handleOpenPrivacyPolicy = useCallback(() => {
-    dismissSheet(SHEET_ID.PRIVACY);
-    requestAnimationFrame(() => router.push('/privacy-policy'));
+    router.push('/privacy-policy');
+    requestAnimationFrame(() => dismissSheet(SHEET_ID.PRIVACY));
   }, [router]);
 
   const handleCloseDeviceSheet = useCallback(() => {

@@ -817,6 +817,15 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             return;
           }
 
+          const hasForegroundContent = draft
+            ? hasVisibleSceneContent(draft.scenes.foreground.elements)
+            : false;
+          const previewBackgroundTextureUri = isDualMode ? exportImages?.printImg1Uri : undefined;
+          const previewForegroundTextureUri = isDualMode
+            ? hasForegroundContent
+              ? exportImages?.printImg2Uri ?? draft?.summary.printImg2Uri ?? previewBackgroundTextureUri
+              : previewBackgroundTextureUri
+            : exportImages?.printImg1Uri;
           const sessionId = createPreviewSession({
             source: 'editor',
             title: '预览',
@@ -829,12 +838,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             baseTextureUri: draft?.product.caseBackImageUri ?? draft?.product.caseBaseImageUri,
             caseMaterialTextureUri: draft?.product.caseMaterialImageUri,
             maskTextureUri: draft?.product.caseMaskImageUri,
-            backgroundTextureUri: isDualMode ? exportImages?.printImg1Uri : undefined,
+            backgroundTextureUri: previewBackgroundTextureUri,
             backgroundLayerOpacity: 1,
-            foregroundTextureUri:
-              isDualMode
-                ? exportImages?.printImg2Uri ?? draft?.summary.printImg2Uri
-                : exportImages?.printImg1Uri,
+            foregroundTextureUri: previewForegroundTextureUri,
             texturesReady: true,
             allowZRotation: false,
           });

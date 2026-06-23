@@ -51,6 +51,15 @@ export function LegalWebViewScreen() {
                   backgroundColor: '#FFFFFF',
                 }}>
                 <ActivityIndicator size="small" color="#222222" />
+                <Text
+                  style={{
+                    marginTop: scaleSize(8),
+                    color: '#666666',
+                    fontSize: scaleSize(13),
+                    lineHeight: scaleSize(18),
+                  }}>
+                  加载中...
+                </Text>
               </View>
             )}
             style={{ flex: 1, backgroundColor: '#FFFFFF' }}

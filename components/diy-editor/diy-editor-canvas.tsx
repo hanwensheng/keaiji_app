@@ -188,6 +188,16 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         // borderColor: '#CCCCCC',
         overflow: 'visible',
       }}>
+      <GestureDetector gesture={emptyTapGesture}>
+        <View
+          style={{
+            position: 'absolute',
+            inset: -scaleCanvasValue(220),
+            backgroundColor: 'transparent',
+          }}
+        />
+      </GestureDetector>
+
       <View
         pointerEvents="box-none"
         style={{
@@ -296,16 +306,6 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           </View>
         ) : null}
       </View>
-
-      <GestureDetector gesture={emptyTapGesture}>
-        <View
-          style={{
-            position: 'absolute',
-            inset: -scaleCanvasValue(220),
-            backgroundColor: 'transparent',
-          }}
-        />
-      </GestureDetector>
 
       {selectedElement && selectedElement.visible ? (
         <DiyEditorSelectionOverlay

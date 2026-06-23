@@ -1,7 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Asset } from 'expo-asset';
+import { useIsFocused } from '@react-navigation/native';
 import type { ViewStyle } from 'react-native';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 
@@ -252,6 +253,7 @@ ${viewerBundleSource}
     let animationFrameId = 0;
     let lastRenderFrameAt = 0;
     let activeRenderUntil = performance.now() + 2200;
+    let rendererPaused = false;
     const environmentCanvas = document.createElement('canvas');
     const environmentContext = environmentCanvas.getContext('2d');
 
@@ -913,6 +915,18 @@ ${viewerBundleSource}
       runReadyAnimation();
     }
 
+    function setRendererPaused(paused) {
+      rendererPaused = Boolean(paused);
+
+      if (rendererPaused) {
+        clearReadyAnimation();
+        return;
+      }
+
+      boostRendering(900);
+      runReadyAnimation();
+    }
+
     function runViewerCommand(command) {
       if (!currentModel) {
         return;
@@ -953,6 +967,11 @@ ${viewerBundleSource}
 
         if (message.type === 'viewer:command') {
           runViewerCommand(message.command);
+          return;
+        }
+
+        if (message.type === 'viewer:pause') {
+          setRendererPaused(message.paused);
           return;
         }
 
@@ -1390,6 +1409,11 @@ async function init() {
 
     function animate(now) {
       animationFrameId = requestAnimationFrame(animate);
+
+      if (rendererPaused) {
+        return;
+      }
+
       const frameTime = typeof now === 'number' ? now : performance.now();
       const isActiveRender = isInteracting || frameTime < activeRenderUntil || autoRotateTimer !== null;
       const targetFrameInterval = isActiveRender ? getActiveFrameInterval() : getIdleFrameInterval();
@@ -1453,6 +1477,7 @@ function PhoneCaseModelViewerBase({
   onModelStateChange,
 }: PhoneCaseModelViewerProps) {
   const { scaleSize } = useDesignScale();
+  const isFocused = useIsFocused();
   const webViewRef = useRef<WebView>(null);
   const cameraFitScaleRef = useRef(cameraFitScale);
   const modelViewportOffsetXRef = useRef(modelViewportOffsetX);
@@ -1487,11 +1512,22 @@ function PhoneCaseModelViewerBase({
       : resolvedBackgroundColor;
   const indicatorColor = isTransparentBackground || isBlackPresentation ? '#FFFFFF' : '#222222';
   const messageColor = isTransparentBackground || isBlackPresentation ? 'rgba(255,255,255,0.76)' : '#222222';
+  const [isAppActive, setIsAppActive] = useState(AppState.currentState === 'active');
 
   cameraFitScaleRef.current = cameraFitScale;
   modelViewportOffsetXRef.current = modelViewportOffsetX;
   presentationModeRef.current = presentationMode;
   renderQualityRef.current = renderQuality;
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      setIsAppActive(nextState === 'active');
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, []);
 
   const resolveTextureForWebView = (uri?: string) => {
     if (!uri || uri.startsWith('data:')) {
@@ -1742,6 +1778,19 @@ function PhoneCaseModelViewerBase({
       })
     );
   }, [cameraFitScale, modelUrlReady, modelViewportOffsetX, presentationMode, renderQuality, texturesReady, viewerBundleSource]);
+
+  useEffect(() => {
+    if (!viewerBundleSource || !texturesReady || !modelUrlReady) {
+      return;
+    }
+
+    webViewRef.current?.postMessage(
+      JSON.stringify({
+        type: 'viewer:pause',
+        paused: !isFocused || !isAppActive,
+      })
+    );
+  }, [isAppActive, isFocused, modelUrlReady, texturesReady, viewerBundleSource]);
 
   const handleMessage = (event: WebViewMessageEvent) => {
     try {

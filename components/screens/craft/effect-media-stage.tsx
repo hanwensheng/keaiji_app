@@ -228,7 +228,7 @@ function SidePreview({
           }}
         />
       ) : canShowImage && source ? (
-        <Image source={source} resizeMode="contain" style={{ width: '100%', height: '100%' }} />
+        <Image source={source} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
       ) : (
         <View
           style={{
@@ -326,7 +326,7 @@ function CenterPreview({
           overflow: 'hidden',
         }}>
         {source ? (
-          <Image source={source} resizeMode="contain" style={{ width: '100%', height: '100%' }} />
+          <Image source={source} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
         ) : (
           <Text style={{ color: 'rgba(255,255,255,0.62)', fontSize: 12 }}>暂无预览</Text>
         )}
@@ -725,7 +725,10 @@ export function EffectMediaStage({
   const sidePreviewBorderRadius = scaleSize(22);
   const arrowTop = centerTop + centerHeight / 2 - arrowSize / 2;
   const counter = getCatalogEffectMediaModelCounter(items, safeIndex);
-  const shouldUseModelPool = items.length > 1 && items.every((item) => item.type === 'model' && item.modelUrl);
+  const shouldUseModelPool =
+    renderMode === 'model' &&
+    items.length > 1 &&
+    items.every((item) => item.type === 'model' && item.modelUrl);
   const centerRenderQuality: ModelRenderQuality = shouldUseConservativeModelQuality(windowWidth)
     ? 'performance'
     : 'high';
