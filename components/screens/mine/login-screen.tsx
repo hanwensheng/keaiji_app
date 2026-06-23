@@ -91,7 +91,6 @@ function LoginAgreementSheet({
             textAlign: 'center',
             color: '#999999',
             fontSize: scaleSize(16),
-            lineHeight: scaleSize(24),
             fontStyle: 'normal',
             fontWeight: '400',
             includeFontPadding: false,

@@ -162,7 +162,7 @@ export function OrderStatusTabs({
               style={{
                 color: isActive ? '#222222' : '#8E8E8E',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(16),
+                // lineHeight: scaleSize(16),
                 fontWeight: isActive ? '500' : '400',
               }}>
               {item.label}
@@ -275,7 +275,7 @@ export function OrderProductHeader({
             alignSelf: 'flex-end',
             color: rightTopLabel === '待付款' ? '#4F8BF8' : rightTopLabel === '已取消' || rightTopLabel === '交易关闭' ? '#B1B1B1' : '#2C2C2C',
             fontSize: scaleSize(compact ? 14 : 15),
-            lineHeight: scaleSize(compact ? 14 : 20),
+            // lineHeight: scaleSize(compact ? 14 : 20),
             fontWeight: compact ? '400' : '500',
             marginBottom: scaleSize(compact ? 12 : 12),
           }}>
