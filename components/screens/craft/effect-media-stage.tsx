@@ -12,8 +12,7 @@ const CENTER_MODEL_CAMERA_FIT_SCALE = 1.08;
 const SIDE_MODEL_CAMERA_FIT_SCALE = 1.12;
 const SIDE_MODEL_CLIP_RATIO = 0.08;
 const SIDE_MODEL_HEIGHT_TO_WIDTH_RATIO = 0.42;
-const MODEL_STAGE_FADE_IN_MS = 260;
-const MODEL_STAGE_FADE_OUT_MS = 160;
+const MODEL_STAGE_TRANSITION_MS = 320;
 
 type EffectMediaStageProps = {
   items: CatalogEffectMediaItem[];
@@ -393,6 +392,7 @@ function getModelPoolPlacement(index: number, safeIndex: number, length: number)
 function ModelPreviewPoolItem({
   item,
   placement,
+  poolPlacement,
   variant,
   centerWebViewLeft,
   centerTop,
@@ -402,20 +402,19 @@ function ModelPreviewPoolItem({
   leftSideLeft,
   rightSideLeft,
   sideTop,
-  sideWidth,
   sideHeight,
   sideClipWidth,
   borderRadius,
   sideInnerEdgeInset,
   sideCameraFitScale,
   shouldAutoRotate,
-  resetSignal,
   centerRenderQuality,
   sideRenderQuality,
   onDoublePressCenter,
 }: {
   item: CatalogEffectMediaItem;
   placement: ModelPoolPlacement;
+  poolPlacement: ModelPoolPlacement;
   variant: 'center' | 'side';
   centerWebViewLeft: number;
   centerTop: number;
@@ -425,14 +424,12 @@ function ModelPreviewPoolItem({
   leftSideLeft: number;
   rightSideLeft: number;
   sideTop: number;
-  sideWidth: number;
   sideHeight: number;
   sideClipWidth: number;
   borderRadius: number;
   sideInnerEdgeInset: number;
   sideCameraFitScale: number;
   shouldAutoRotate: boolean;
-  resetSignal: number;
   centerRenderQuality: ModelRenderQuality;
   sideRenderQuality: ModelRenderQuality;
   onDoublePressCenter?: () => void;
@@ -447,31 +444,62 @@ function ModelPreviewPoolItem({
   const sideInnerTranslateX = isVisibleSide
     ? getSideModelTranslateX(placement, centerWebViewWidth, sideHeight, sideClipWidth, sideInnerEdgeInset)
     : 0;
+  const hiddenCenterOffset =
+    poolPlacement === 'left'
+      ? -centerWebViewWidth * 0.16
+      : poolPlacement === 'right'
+        ? centerWebViewWidth * 0.16
+        : 0;
+  const hiddenSideLeft = centerWebViewLeft + centerWebViewWidth / 2 - sideClipWidth / 2;
   const targetLeft =
     variant === 'center'
-      ? centerWebViewLeft
+      ? centerWebViewLeft + (isCenter ? 0 : hiddenCenterOffset)
       : placement === 'left'
         ? leftSideLeft
         : placement === 'right'
           ? rightSideLeft
-          : centerWebViewLeft;
+          : hiddenSideLeft;
   const targetTop = variant === 'center' ? centerTop : sideTop;
   const targetOpacity = isCenter || (variant === 'side' && isVisibleSide) ? 1 : 0;
+  const targetScale = isCenter ? 1 : variant === 'center' ? 0.965 : isVisibleSide ? 1 : 0.92;
   const targetTranslateX = targetLeft;
   const targetTranslateY = targetTop;
   const opacity = useRef(new Animated.Value(targetOpacity)).current;
+  const translateX = useRef(new Animated.Value(targetTranslateX)).current;
+  const translateY = useRef(new Animated.Value(targetTranslateY)).current;
+  const scale = useRef(new Animated.Value(targetScale)).current;
   const clipRadiusStyle = variant === 'center'
     ? { borderRadius: 0 }
     : getSideClipRadiusStyle(placement, borderRadius);
 
   useEffect(() => {
-    Animated.timing(opacity, {
-      toValue: targetOpacity,
-      duration: targetOpacity > 0 ? MODEL_STAGE_FADE_IN_MS : MODEL_STAGE_FADE_OUT_MS,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-  }, [opacity, targetOpacity]);
+    Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: targetOpacity,
+        duration: MODEL_STAGE_TRANSITION_MS,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateX, {
+        toValue: targetTranslateX,
+        duration: MODEL_STAGE_TRANSITION_MS,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateY, {
+        toValue: targetTranslateY,
+        duration: MODEL_STAGE_TRANSITION_MS,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(scale, {
+        toValue: targetScale,
+        duration: MODEL_STAGE_TRANSITION_MS,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [opacity, scale, targetOpacity, targetScale, targetTranslateX, targetTranslateY, translateX, translateY]);
 
   return (
     <Animated.View
@@ -489,14 +517,13 @@ function ModelPreviewPoolItem({
         backgroundColor: isHidden || isSideVariant ? 'transparent' : '#000000',
         zIndex: variant === 'center' ? 2 : isVisibleSide ? 8 : 0,
         elevation: variant === 'center' ? 2 : isVisibleSide ? 8 : 0,
-        transform: [{ translateX: targetTranslateX }, { translateY: targetTranslateY }],
+        transform: [{ translateX }, { translateY }, { scale }],
         ...clipRadiusStyle,
       }}>
       <PhoneCaseDesignPreview
         modelUrl={item.type === 'model' ? item.modelUrl : undefined}
         autoRotateOnReady={variant === 'center' && shouldAutoRotate}
         cameraFitScale={variant === 'center' ? centerCameraFitScale : sideCameraFitScale}
-        resetSignal={resetSignal}
         backgroundColor={viewerBackgroundColor}
         presentationMode={variant === 'center' ? 'blackGrid' : 'transparent'}
         renderQuality={variant === 'center' ? centerRenderQuality : sideRenderQuality}
@@ -526,7 +553,6 @@ function ModelPreviewPool({
   leftSideLeft,
   rightSideLeft,
   sideTop,
-  sideWidth,
   sideHeight,
   sideClipWidth,
   borderRadius,
@@ -546,7 +572,6 @@ function ModelPreviewPool({
   leftSideLeft: number;
   rightSideLeft: number;
   sideTop: number;
-  sideWidth: number;
   sideHeight: number;
   sideClipWidth: number;
   borderRadius: number;
@@ -557,7 +582,6 @@ function ModelPreviewPool({
   onDoublePressCenter?: () => void;
 }) {
   const [settledIndex, setSettledIndex] = useState(safeIndex);
-  const [resetSignal, setResetSignal] = useState(0);
   const previousSafeIndexRef = useRef(safeIndex);
 
   useEffect(() => {
@@ -567,7 +591,6 @@ function ModelPreviewPool({
 
     previousSafeIndexRef.current = safeIndex;
     setSettledIndex(-1);
-    setResetSignal((current) => current + 1);
 
     const settleTimer = setTimeout(() => {
       setSettledIndex(safeIndex);
@@ -588,6 +611,7 @@ function ModelPreviewPool({
             key={`${item.key}-center`}
             item={item}
             placement={index === safeIndex ? 'center' : 'hidden'}
+            poolPlacement={placement}
             variant="center"
             centerWebViewLeft={centerWebViewLeft}
             centerTop={centerTop}
@@ -597,14 +621,12 @@ function ModelPreviewPool({
             leftSideLeft={leftSideLeft}
             rightSideLeft={rightSideLeft}
             sideTop={sideTop}
-            sideWidth={sideWidth}
             sideHeight={sideHeight}
             sideClipWidth={sideClipWidth}
             borderRadius={borderRadius}
             sideInnerEdgeInset={sideInnerEdgeInset}
             sideCameraFitScale={sideCameraFitScale}
             shouldAutoRotate={placement === 'center' && index === settledIndex}
-            resetSignal={resetSignal}
             centerRenderQuality={centerRenderQuality}
             sideRenderQuality={sideRenderQuality}
             onDoublePressCenter={onDoublePressCenter}
@@ -619,6 +641,7 @@ function ModelPreviewPool({
             key={`${item.key}-side`}
             item={item}
             placement={placement === 'center' ? 'hidden' : placement}
+            poolPlacement={placement}
             variant="side"
             centerWebViewLeft={centerWebViewLeft}
             centerTop={centerTop}
@@ -628,14 +651,12 @@ function ModelPreviewPool({
             leftSideLeft={leftSideLeft}
             rightSideLeft={rightSideLeft}
             sideTop={sideTop}
-            sideWidth={sideWidth}
             sideHeight={sideHeight}
             sideClipWidth={sideClipWidth}
             borderRadius={borderRadius}
             sideInnerEdgeInset={sideInnerEdgeInset}
             sideCameraFitScale={sideCameraFitScale}
             shouldAutoRotate={false}
-            resetSignal={resetSignal}
             centerRenderQuality={centerRenderQuality}
             sideRenderQuality={sideRenderQuality}
             onDoublePressCenter={onDoublePressCenter}
@@ -643,11 +664,15 @@ function ModelPreviewPool({
         );
       })}
       {items.length === 2
-        ? items.map((item, index) => (
+        ? items.map((item, index) => {
+            const duplicatePlacement = index === wrapIndex(safeIndex - 1, items.length) ? 'left' : 'hidden';
+
+            return (
             <ModelPreviewPoolItem
               key={`${item.key}-side-left-duplicate`}
               item={item}
-              placement={index === wrapIndex(safeIndex - 1, items.length) ? 'left' : 'hidden'}
+              placement={duplicatePlacement}
+              poolPlacement={duplicatePlacement}
               variant="side"
               centerWebViewLeft={centerWebViewLeft}
               centerTop={centerTop}
@@ -657,19 +682,18 @@ function ModelPreviewPool({
               leftSideLeft={leftSideLeft}
               rightSideLeft={rightSideLeft}
               sideTop={sideTop}
-              sideWidth={sideWidth}
               sideHeight={sideHeight}
               sideClipWidth={sideClipWidth}
               borderRadius={borderRadius}
               sideInnerEdgeInset={sideInnerEdgeInset}
               sideCameraFitScale={sideCameraFitScale}
               shouldAutoRotate={false}
-              resetSignal={resetSignal}
               centerRenderQuality={centerRenderQuality}
               sideRenderQuality={sideRenderQuality}
               onDoublePressCenter={onDoublePressCenter}
             />
-          ))
+            );
+          })
         : null}
     </>
   );
@@ -728,7 +752,6 @@ export function EffectMediaStage({
   const isConservativeModelDevice = shouldUseConservativeModelQuality(windowWidth);
   const shouldUseModelPool =
     !isConservativeModelDevice &&
-    renderMode === 'model' &&
     items.length > 1 &&
     items.every((item) => item.type === 'model' && item.modelUrl);
   const shouldRenderSidePreviews = !isConservativeModelDevice && items.length > 1;
