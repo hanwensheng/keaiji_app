@@ -68,7 +68,6 @@ function InviteRecordAction({
           style={{
             color: '#FFFFFF',
             fontSize: scaleSize(13),
-            lineHeight: scaleSize(18),
             fontWeight: '600',
           }}>
           点击领取
@@ -82,7 +81,6 @@ function InviteRecordAction({
       style={{
         color: record.status === 'claimed' ? '#222222' : '#8F8F8F',
         fontSize: scaleSize(15),
-        lineHeight: scaleSize(20),
         fontWeight: record.status === 'claimed' ? '500' : '400',
       }}>
       {record.status === 'claimed' ? '已领取' : '未下单'}
@@ -129,7 +127,6 @@ export function InviteFriendsScreen() {
           style={{
             color: '#222222',
             fontSize: scaleSize(20),
-            lineHeight: scaleSize(28),
             fontWeight: '700',
           }}>
           邀请好友拿津贴
@@ -140,7 +137,6 @@ export function InviteFriendsScreen() {
             marginTop: scaleSize(27),
             color: '#222222',
             fontSize: scaleSize(18),
-            lineHeight: scaleSize(25),
             fontWeight: '700',
           }}>
           邀请须知
@@ -151,7 +147,6 @@ export function InviteFriendsScreen() {
             marginTop: scaleSize(12),
             color: '#777777',
             fontSize: scaleSize(14),
-            lineHeight: scaleSize(22),
           }}>
           每个被邀请用户完成首单后(确认收货)，奖励邀请者和被邀请者同时获得30元服务津贴，每日上限300元
         </Text>
@@ -161,7 +156,6 @@ export function InviteFriendsScreen() {
             marginTop: scaleSize(10),
             color: '#777777',
             fontSize: scaleSize(14),
-            lineHeight: scaleSize(22),
           }}>
           对于存在非正常邀请行为的用户，平台将扣除其相应奖励，情节严重者，平台将取消其邀请资格
         </Text>
@@ -171,7 +165,6 @@ export function InviteFriendsScreen() {
             marginTop: scaleSize(28),
             color: '#222222',
             fontSize: scaleSize(18),
-            lineHeight: scaleSize(25),
             fontWeight: '700',
           }}>
           邀请码
@@ -187,7 +180,6 @@ export function InviteFriendsScreen() {
             style={{
               color: '#8C8C8C',
               fontSize: scaleSize(13),
-              lineHeight: scaleSize(18),
             }}>
             我的邀请码：
           </Text>
@@ -203,7 +195,6 @@ export function InviteFriendsScreen() {
               style={{
                 color: '#222222',
                 fontSize: scaleSize(24),
-                lineHeight: scaleSize(32),
                 fontWeight: '700',
               }}>
               {inviteProgram?.inviteCode ?? '--'}
@@ -226,7 +217,6 @@ export function InviteFriendsScreen() {
                 style={{
                   color: '#222222',
                   fontSize: scaleSize(13),
-                  lineHeight: scaleSize(17),
                   fontWeight: '500',
                 }}>
                 复制
@@ -247,7 +237,6 @@ export function InviteFriendsScreen() {
             style={{
               color: '#8C8C8C',
               fontSize: scaleSize(13),
-              lineHeight: scaleSize(18),
             }}>
             朋友邀请码：
           </Text>
@@ -277,7 +266,6 @@ export function InviteFriendsScreen() {
                   color: '#222222',
                   fontSize: scaleSize(15),
                 }}
-                lineHeight={20}
               />
             </View>
 
@@ -297,7 +285,6 @@ export function InviteFriendsScreen() {
                 style={{
                   color: '#FFFFFF',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(18),
                   fontWeight: '600',
                 }}>
                 确认
@@ -312,7 +299,6 @@ export function InviteFriendsScreen() {
             marginBottom: scaleSize(14),
             color: '#222222',
             fontSize: scaleSize(18),
-            lineHeight: scaleSize(25),
             fontWeight: '700',
           }}>
           邀请记录
@@ -338,7 +324,6 @@ export function InviteFriendsScreen() {
                 style={{
                   color: '#222222',
                   fontSize: scaleSize(18),
-                  lineHeight: scaleSize(24),
                   fontWeight: '700',
                 }}>
                 {inviteProgram?.invitedCount ?? 0}人
@@ -348,7 +333,6 @@ export function InviteFriendsScreen() {
                   marginTop: scaleSize(6),
                   color: '#8A8A8A',
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(17),
                 }}>
                 已邀请人数
               </Text>
@@ -359,7 +343,6 @@ export function InviteFriendsScreen() {
                 style={{
                   color: '#222222',
                   fontSize: scaleSize(18),
-                  lineHeight: scaleSize(24),
                   fontWeight: '700',
                 }}>
                 {inviteProgram?.orderedCount ?? 0}人
@@ -369,7 +352,6 @@ export function InviteFriendsScreen() {
                   marginTop: scaleSize(6),
                   color: '#8A8A8A',
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(17),
                 }}>
                 已下单人数
               </Text>
@@ -387,7 +369,6 @@ export function InviteFriendsScreen() {
                   style={{
                     color: '#222222',
                     fontSize: scaleSize(18),
-                    lineHeight: scaleSize(24),
                     fontWeight: '700',
                   }}>
                   {inviteProgram?.earnedAllowance ?? 0}元
@@ -397,7 +378,6 @@ export function InviteFriendsScreen() {
                     marginLeft: scaleSize(4),
                     color: '#B4B4B4',
                     fontSize: scaleSize(14),
-                    lineHeight: scaleSize(18),
                   }}>
                   ›
                 </Text>
@@ -407,7 +387,6 @@ export function InviteFriendsScreen() {
                   marginTop: scaleSize(6),
                   color: '#8A8A8A',
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(17),
                 }}>
                 已获得服务津贴
               </Text>
@@ -438,7 +417,6 @@ export function InviteFriendsScreen() {
                     style={{
                       color: '#222222',
                       fontSize: scaleSize(18),
-                      lineHeight: scaleSize(24),
                       fontWeight: '500',
                     }}>
                     {record.nickname}
@@ -449,7 +427,6 @@ export function InviteFriendsScreen() {
                       style={{
                         color: '#A1A1A1',
                         fontSize: scaleSize(13),
-                        lineHeight: scaleSize(18),
                       }}>
                       {record.description}
                     </Text>
@@ -460,7 +437,6 @@ export function InviteFriendsScreen() {
                           marginLeft: scaleSize(6),
                           color: '#FF4B4B',
                           fontSize: scaleSize(13),
-                          lineHeight: scaleSize(18),
                         }}>
                         +{record.rewardAmount}元
                       </Text>

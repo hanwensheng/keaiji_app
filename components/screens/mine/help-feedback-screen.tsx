@@ -107,7 +107,6 @@ export function HelpFeedbackScreen() {
           style={{
             color: '#222222',
             fontSize: scaleSize(14),
-            lineHeight: scaleSize(20),
             fontWeight: '700',
             marginBottom: scaleSize(14),
           }}>
@@ -127,7 +126,6 @@ export function HelpFeedbackScreen() {
               paddingBottom: scaleSize(18),
               color: '#222222',
               fontSize: scaleSize(13),
-              lineHeight: scaleSize(20),
               textAlignVertical: 'top',
             }}
             value={content}
@@ -139,7 +137,6 @@ export function HelpFeedbackScreen() {
               alignSelf: 'flex-end',
               color: '#BBBBBB',
               fontSize: scaleSize(12),
-              lineHeight: scaleSize(16),
             }}>
             {content.length} / {MAX_FEEDBACK_LENGTH}
           </Text>
@@ -158,7 +155,6 @@ export function HelpFeedbackScreen() {
               color: '#222222',
               fontSize: scaleSize(13),
             }}
-            lineHeight={18}
             value={contact}
           />
         </MineCard>
@@ -168,7 +164,6 @@ export function HelpFeedbackScreen() {
             marginTop: scaleSize(18),
             color: '#A4A4A4',
             fontSize: scaleSize(12),
-            lineHeight: scaleSize(18),
           }}>
           如有需要，可拨打客服热线
           <Text style={{ color: '#666666', textDecorationLine: 'underline' }}> {servicePhone}</Text>

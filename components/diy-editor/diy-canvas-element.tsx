@@ -99,7 +99,6 @@ const DiyCanvasElementBase = ({
     const textStyle = {
       width: '100%' as const,
       fontSize: element.fontSize * renderScale,
-      lineHeight: element.fontSize * renderScale * 1.25,
       color: element.color,
       textAlign: element.align,
       fontFamily: element.fontFamily,

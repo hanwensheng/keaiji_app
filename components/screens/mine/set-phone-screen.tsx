@@ -107,7 +107,6 @@ export function SetPhoneScreen() {
             style={{
               color: '#222222',
               fontSize: scaleSize(14),
-              lineHeight: scaleSize(20),
               fontWeight: '600',
             }}>
             设置新手机号
@@ -131,7 +130,6 @@ export function SetPhoneScreen() {
                 color: '#222222',
                 fontSize: scaleSize(13),
               }}
-              lineHeight={18}
               value={phone}
             />
           </View>
@@ -157,7 +155,6 @@ export function SetPhoneScreen() {
                 color: '#222222',
                 fontSize: scaleSize(13),
               }}
-              lineHeight={18}
               value={code}
             />
 
@@ -166,7 +163,6 @@ export function SetPhoneScreen() {
                 style={{
                   color: countdown > 0 ? '#B6B6B6' : '#222222',
                   fontSize: scaleSize(13),
-                  lineHeight: scaleSize(18),
                   fontWeight: '500',
                 }}>
                 {countdown > 0 ? `获取验证码（${countdown}s）` : '获取验证码'}
@@ -183,7 +179,6 @@ export function SetPhoneScreen() {
               style={{
                 color: '#B4B4B4',
                 fontSize: scaleSize(12),
-                lineHeight: scaleSize(18),
               }}>
               1、新手机号需未注册过壳爱记会员。若新手机号已注册过壳爱记会员，可选择注销新手机号账号再进行更换。
             </Text>
@@ -191,7 +186,6 @@ export function SetPhoneScreen() {
               style={{
                 color: '#B4B4B4',
                 fontSize: scaleSize(12),
-                lineHeight: scaleSize(18),
               }}>
               2、若有疑问，请联系 {servicePhone}
             </Text>

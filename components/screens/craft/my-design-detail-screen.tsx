@@ -261,7 +261,6 @@ export function MyDesignDetailScreen() {
             marginLeft: scaleSize(8),
             color: '#FFFFFF',
             fontSize: scaleSize(16),
-            lineHeight: scaleSize(18),
             fontWeight: '500',
           }}>
           我的设计
@@ -335,7 +334,6 @@ export function MyDesignDetailScreen() {
                   marginLeft: scaleSize(8),
                   color: 'rgba(255,255,255,0.82)',
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(17),
                 }}>
                 {metaText}
               </Text>

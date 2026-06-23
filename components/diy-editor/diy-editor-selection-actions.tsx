@@ -75,7 +75,6 @@ function ActionItem({ label, active = false, onPress, children }: ActionItemProp
           marginTop: scaleSize(2),
           color,
           fontSize: scaleSize(12),
-          // lineHeight: scaleSize(16),
           fontWeight: active ? '500' : '400',
           textAlign: 'center',
           width: '100%',
@@ -310,7 +309,6 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
                 style={{
                   color: '#222222',
                   fontSize: scaleSize(18),
-                  lineHeight: scaleSize(20),
                   fontWeight: '500',
                 }}>
                 -
@@ -322,7 +320,6 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
                 minWidth: scaleSize(26),
                 color: '#222222',
                 fontSize: scaleSize(13),
-                lineHeight: scaleSize(18),
                 fontWeight: '600',
                 textAlign: 'center',
               }}>
@@ -343,7 +340,6 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
                 style={{
                   color: '#222222',
                   fontSize: scaleSize(18),
-                  lineHeight: scaleSize(20),
                   fontWeight: '500',
                 }}>
                 +
@@ -380,7 +376,6 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
                     style={{
                       color: active ? '#FFFFFF' : '#222222',
                       fontSize: scaleSize(12),
-                      lineHeight: scaleSize(16),
                       fontWeight: preset.fontWeight,
                       fontFamily: preset.fontFamily,
                       includeFontPadding: false,

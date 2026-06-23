@@ -168,7 +168,6 @@ function DiyHelpModal({
             style={{
               color: '#222222',
               fontSize: scaleSize(17),
-              lineHeight: scaleSize(24),
               fontWeight: '600',
               textAlign: 'left',
             }}>
@@ -181,7 +180,6 @@ function DiyHelpModal({
                 style={{
                   color: '#555555',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(21),
                   textAlign: 'left',
                 }}>
                 {line}
@@ -202,7 +200,6 @@ function DiyHelpModal({
               style={{
                 color: '#FFFFFF',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(18),
                 fontWeight: '600',
               }}>
               我知道了
@@ -271,7 +268,6 @@ function DiyLeaveConfirmSheet({
             marginHorizontal: scaleSize(20),
             color: '#222222',
             fontSize: scaleSize(20),
-            // lineHeight: scaleSize(20),
             fontStyle: 'normal',
             fontWeight: '500',
             textAlign: 'center',
@@ -302,7 +298,7 @@ function DiyLeaveConfirmSheet({
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
-              <Text style={{ color: '#222222', fontSize: scaleSize(14), lineHeight: scaleSize(14), fontWeight: '500' }}>
+              <Text style={{ color: '#222222', fontSize: scaleSize(14), fontWeight: '500' }}>
                 继续编辑
               </Text>
             </Pressable>
@@ -316,7 +312,7 @@ function DiyLeaveConfirmSheet({
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
-              <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), lineHeight: scaleSize(14), fontWeight: '500' }}>
+              <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '500' }}>
                 保存并返回
               </Text>
             </Pressable>
@@ -817,13 +813,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             return;
           }
 
-          const hasForegroundContent = draft
-            ? hasVisibleSceneContent(draft.scenes.foreground.elements)
-            : false;
-          const previewBackgroundTextureUri = isDualMode ? exportImages?.printImg1Uri : undefined;
+          const hasForegroundContent = draft ? hasVisibleSceneContent(draft.scenes.foreground.elements) : false;
+          const dualPreviewForegroundTextureUri =
+            exportImages?.printImg2Uri ?? draft?.summary.printImg2Uri;
+          const previewBackgroundTextureUri =
+            isDualMode && !hasForegroundContent ? exportImages?.printImg1Uri : undefined;
           const previewForegroundTextureUri = isDualMode
             ? hasForegroundContent
-              ? exportImages?.printImg2Uri ?? draft?.summary.printImg2Uri ?? previewBackgroundTextureUri
+              ? dualPreviewForegroundTextureUri
               : previewBackgroundTextureUri
             : exportImages?.printImg1Uri;
           const sessionId = createPreviewSession({
@@ -1280,7 +1277,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               marginLeft: scaleSize(38),
               color: '#15171E',
               fontSize: scaleSize(16),
-              lineHeight: scaleSize(52),
               fontWeight: '500',
             }}>
             上传图片DIY
@@ -1574,7 +1570,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                 style={{
                   color: hasEditableContent ? '#222222' : '#A8A8A8',
                   fontSize: scaleEditorSize(14),
-                  lineHeight: scaleEditorSize(14),
                   fontWeight: '400',
                 }}>
                 {isSaving ? '保存中' : '保存'}

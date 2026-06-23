@@ -186,7 +186,6 @@ export function DesignPreviewScreen() {
               right: 0,
               color: '#FFFFFF',
               fontSize: scaleSize(16),
-              lineHeight: scaleSize(22),
               fontWeight: '500',
             }}>
             {title}
@@ -266,7 +265,6 @@ export function DesignPreviewScreen() {
                 style={{
                   color: 'rgba(255,255,255,0.82)',
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(17),
                   textAlign: 'center',
                 }}>
                 {summaryText}
@@ -289,7 +287,6 @@ export function DesignPreviewScreen() {
                   marginLeft: scaleSize(3),
                   color: 'rgba(255,255,255,0.82)',
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(17),
                 }}>
                 {summaryText || '当前预览'}
               </Text>

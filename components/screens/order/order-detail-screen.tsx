@@ -346,7 +346,6 @@ export function OrderDetailScreen() {
             style={{
               color: '#999999',
               fontSize: scaleSize(14),
-              lineHeight: scaleSize(20),
             }}>
             当前订单不存在
           </Text>
@@ -374,7 +373,6 @@ export function OrderDetailScreen() {
                 style={{
                   color: '#222222',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(18),
                 }}>
                 剩
               </Text>
@@ -383,7 +381,6 @@ export function OrderDetailScreen() {
                   marginLeft: scaleSize(2),
                   color: '#FF6E78',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(18),
                   fontWeight: '600',
                 }}>
                 {paymentCountdown ?? '--:--:--'}
@@ -393,7 +390,6 @@ export function OrderDetailScreen() {
                   marginLeft: scaleSize(4),
                   color: '#222222',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(18),
                 }}>
                 支付关闭
               </Text>
@@ -534,7 +530,6 @@ export function OrderDetailScreen() {
                             marginLeft: scaleSize(8),
                             color: '#4A4A4A',
                             fontSize: scaleSize(13),
-                            lineHeight: scaleSize(18),
                           }}>
                           {order.orderNo} 复制
                         </Text>
@@ -566,7 +561,6 @@ export function OrderDetailScreen() {
                             marginLeft: scaleSize(8),
                             color: '#4A4A4A',
                             fontSize: scaleSize(13),
-                            lineHeight: scaleSize(18),
                           }}>
                           {order.orderNo} 复制
                         </Text>
@@ -590,7 +584,6 @@ export function OrderDetailScreen() {
                       style={{
                         color: '#B6B6B6',
                         fontSize: scaleSize(13),
-                        lineHeight: scaleSize(18),
                       }}>
                       更多信息
                     </Text>
@@ -702,7 +695,6 @@ function SingleFooter({
         style={{
           color: '#4A4A4A',
           fontSize: scaleSize(14),
-          lineHeight: scaleSize(14),
         }}>
         {label}
       </Text>
@@ -734,7 +726,6 @@ function PendingReceiveFooter({
         style={{
           color: '#FFFFFF',
           fontSize: scaleSize(14),
-          lineHeight: scaleSize(14),
           fontWeight: '400',
         }}>
         确认收货
@@ -778,7 +769,6 @@ function DoubleFooter({
             style={{
               color: '#4A4A4A',
               fontSize: scaleSize(14),
-              lineHeight: scaleSize(14),
             }}>
             {leftLabel}
           </Text>
@@ -800,7 +790,6 @@ function DoubleFooter({
             style={{
               color: '#FFFFFF',
               fontSize: scaleSize(14),
-              lineHeight: scaleSize(14),
               fontWeight: '400',
             }}>
             {rightLabel}
@@ -852,7 +841,6 @@ function TripleFooter({
                 style={{
                   color: item.variant === 'ghost-red' ? '#FF6E78' : '#4A4A4A',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(14),
                   fontWeight: '400',
                 }}>
                 {item.text}
@@ -982,7 +970,6 @@ function SingleActionSheet({
           textAlign: 'center',
           color: '#222222',
           fontSize: scaleSize(16),
-          lineHeight: scaleSize(24),
           fontWeight: '400',
           includeFontPadding: false,
         }}>
@@ -997,7 +984,7 @@ function SingleActionSheet({
         onPress={onAction}
         variant={actionVariant}
         style={{ marginTop: actionTopSpacing }}
-        textStyle={{ fontSize: scaleSize(16), lineHeight: scaleSize(16), fontWeight: '500' }}
+        textStyle={{ fontSize: scaleSize(16), fontWeight: '500' }}
       />
     </OrderSheetContainer>
   );

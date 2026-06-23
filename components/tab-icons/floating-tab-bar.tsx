@@ -131,7 +131,6 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
                 style={{
                   color: isFocused ? '#333333' : '#8B8B8B',
                   fontSize: scaleSize(10),
-                  lineHeight: scaleSize(12),
                   fontWeight: isFocused ? '500' : '400',
                   textAlign: 'center',
                 }}>

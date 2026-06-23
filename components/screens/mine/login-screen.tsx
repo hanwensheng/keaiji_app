@@ -76,7 +76,6 @@ function LoginAgreementSheet({
             marginHorizontal: scaleSize(20),
             color: '#222222',
             fontSize: scaleSize(20),
-            lineHeight: scaleSize(20),
             fontStyle: 'normal',
             fontWeight: '500',
             textAlign: 'center',
@@ -134,7 +133,6 @@ function LoginAgreementSheet({
               style={{
                 color: '#222222',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(14),
                 fontWeight: '400',
                 includeFontPadding: false,
               }}>
@@ -157,7 +155,6 @@ function LoginAgreementSheet({
               style={{
                 color: '#FFFFFF',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(14),
                 fontWeight: '500',
                 includeFontPadding: false,
               }}>
@@ -475,7 +472,6 @@ export function LoginScreen() {
               marginTop: scaleSize(44),
               color: '#222222',
               fontSize: scaleSize(30),
-              lineHeight: scaleSize(38),
               fontWeight: '700',
             }}>
             {oneTapPhoneLabel}
@@ -486,7 +482,6 @@ export function LoginScreen() {
               marginTop: scaleSize(3),
               color: '#9B9B9B',
               fontSize: scaleSize(12),
-              lineHeight: scaleSize(17),
             }}>
             认证服务由运营商提供
           </Text>
@@ -511,7 +506,6 @@ export function LoginScreen() {
                 style={{
                   color: '#FFFFFF',
                   fontSize: scaleSize(16),
-                  lineHeight: scaleSize(22),
                   fontWeight: '600',
                 }}>
                 {oneTapSubmitting ? '正在拉起认证服务...' : '本机号码一键登录'}
@@ -531,7 +525,6 @@ export function LoginScreen() {
               style={{
                 color: '#666666',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(20),
               }}>
               其他手机号登录
             </Text>
@@ -551,7 +544,6 @@ export function LoginScreen() {
                 style={{
                   color: '#222222',
                   fontSize: scaleSize(13),
-                  lineHeight: scaleSize(18),
                   fontWeight: '600',
                 }}>
                 Web 调试快捷登录
@@ -561,7 +553,6 @@ export function LoginScreen() {
                   marginTop: scaleSize(6),
                   color: '#7A7A7A',
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(18),
                 }}>
                 手机号 {WEB_DEBUG_LOGIN_PHONE}，验证码 {WEB_DEBUG_LOGIN_CODE}
               </Text>
@@ -583,7 +574,6 @@ export function LoginScreen() {
                   style={{
                     color: '#FFFFFF',
                     fontSize: scaleSize(14),
-                    lineHeight: scaleSize(20),
                     fontWeight: '600',
                   }}>
                   {webDebugSubmitting ? '快捷登录中...' : '使用测试账号快捷登录'}
@@ -619,7 +609,6 @@ export function LoginScreen() {
                 marginTop: scaleSize(10),
                 color: '#777777',
                 fontSize: scaleSize(13),
-                lineHeight: scaleSize(18),
               }}>
               微信登录
             </Text>
@@ -641,7 +630,6 @@ export function LoginScreen() {
                 flex: 1,
                 color: '#9A9A9A',
                 fontSize: scaleSize(12),
-                lineHeight: scaleSize(18),
               }}>
               我已阅读并同意
               <Text style={{ color: '#4A4A4A' }} onPress={() => router.push('/service-agreement')}>

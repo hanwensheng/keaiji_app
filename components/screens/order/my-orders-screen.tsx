@@ -136,7 +136,6 @@ function MyOrdersEmptyState() {
           marginTop: scaleSize(10),
           color: '#222222',
           fontSize: scaleSize(14),
-          lineHeight: scaleSize(20),
           fontWeight: '400',
           textAlign: 'center',
         }}>
@@ -465,7 +464,6 @@ export function MyOrdersScreen() {
                 style={{
                   color: '#8A8A8A',
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(16),
                 }}>
                 加载中...
               </Text>
@@ -674,7 +672,6 @@ function PaymentSheet({
             style={{
               color: '#222222',
               fontSize: scaleSize(24),
-              lineHeight: scaleSize(30),
               fontWeight: '700',
             }}>
             ¥
@@ -684,7 +681,6 @@ function PaymentSheet({
               marginLeft: scaleSize(2),
               color: '#222222',
               fontSize: scaleSize(44),
-              lineHeight: scaleSize(48),
               fontWeight: '700',
             }}>
             {payableAmountText}
@@ -832,7 +828,6 @@ function SingleActionSheet({
           textAlign: 'center',
           color: '#222222',
           fontSize: scaleSize(16),
-          lineHeight: scaleSize(24),
           fontWeight: '400',
           includeFontPadding: false,
         }}>
@@ -847,7 +842,7 @@ function SingleActionSheet({
         onPress={onAction}
         variant={actionVariant}
         style={{ marginTop: actionTopSpacing }}
-        textStyle={{ fontSize: scaleSize(16), lineHeight: scaleSize(16), fontWeight: '500' }}
+        textStyle={{ fontSize: scaleSize(16), fontWeight: '500' }}
       />
     </OrderSheetContainer>
   );

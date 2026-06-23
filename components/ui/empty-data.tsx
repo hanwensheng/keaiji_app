@@ -45,7 +45,6 @@ export function EmptyData({
           marginTop: scaleSize(mode === 'network' ? 26 : 20),
           color: '#222222',
           fontSize: scaleSize(16),
-          lineHeight: scaleSize(22),
           fontWeight: '500',
           textAlign: 'center',
         }}>
@@ -58,7 +57,6 @@ export function EmptyData({
             marginTop: scaleSize(8),
             color: '#8A8A8A',
             fontSize: scaleSize(13),
-            lineHeight: scaleSize(20),
             textAlign: 'center',
           }}>
           {description}

@@ -68,7 +68,6 @@ function ContactActionCard({
           marginLeft: scaleSize(12),
           color: '#222222',
           fontSize: scaleSize(13),
-          lineHeight: scaleSize(16),
           fontWeight: '400',
           includeFontPadding: false,
         }}>
@@ -138,7 +137,6 @@ export function ContactServiceSheet({
             style={{
               color: '#222222',
               fontSize: scaleSize(20),
-              lineHeight: scaleSize(20),
               fontStyle: 'normal',
               fontWeight: '500',
               includeFontPadding: false,
@@ -153,7 +151,6 @@ export function ContactServiceSheet({
             textAlign: 'center',
             color: '#222222',
             fontSize: scaleSize(16),
-            lineHeight: scaleSize(24),
             fontWeight: '400',
             includeFontPadding: false,
           }}>

@@ -99,7 +99,6 @@ export function AppToast({
           style={{
             color: '#FFFFFF',
             fontSize: scaleSize(13),
-            lineHeight: scaleSize(18),
             fontWeight: '500',
             textAlign: 'center',
           }}>

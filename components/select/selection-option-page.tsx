@@ -275,7 +275,6 @@ function CurvedTabs({
                   numberOfLines={1}
                   style={{
                     fontSize: scaleSize(16),
-                    lineHeight: scaleSize(22),
                     fontWeight: isActive ? '700' : '500',
                     color: isActive ? '#222222' : '#999999',
                   }}>
@@ -325,7 +324,6 @@ function SecondaryChip({
       <Text
         style={{
           fontSize: scaleSize(12),
-          lineHeight: scaleSize(16),
           color: active ? '#222222' : '#999999',
           fontWeight: active ? '600' : '400',
         }}>
@@ -466,7 +464,6 @@ export function SelectionOptionPage({
               <Text
                 style={{
                   fontSize: scaleSize(18),
-                  lineHeight: scaleSize(24),
                   fontWeight: '700',
                   color: headerTextColor,
                 }}>
@@ -476,7 +473,6 @@ export function SelectionOptionPage({
                 style={{
                   marginTop: scaleSize(2),
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(16),
                   color: secondaryTextColor,
                 }}>
                 {deviceLabel}
@@ -506,7 +502,6 @@ export function SelectionOptionPage({
                 right: 0,
                 color: isDarkPreview ? '#FFFFFF' : '#222222',
                 fontSize: scaleSize(16),
-                lineHeight: scaleSize(22),
                 fontWeight: '500',
               }}>
               {title}
@@ -648,7 +643,6 @@ export function SelectionOptionPage({
               <Text
                 style={{
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(16),
                   fontWeight: '400',
                   color: '#999999',
                 }}>
@@ -742,7 +736,6 @@ export function SelectionOptionPage({
                 style={{
                   flex: 1,
                   fontSize: scaleSize(13),
-                  lineHeight: scaleSize(19),
                   color: '#444444',
                 }}>
                 {selectedOption?.subtitle || emptySubtitle}
@@ -805,7 +798,6 @@ export function SelectionOptionPage({
             <Text
               style={{
                 fontSize: scaleSize(18),
-                lineHeight: scaleSize(24),
                 fontWeight: '700',
                 color: '#FFFFFF',
               }}>

@@ -39,7 +39,6 @@ export function FaqScreen() {
           style={{
             color: '#666666',
             fontSize: scaleSize(13),
-            lineHeight: scaleSize(21),
           }}>
           {faqText}
         </Text>
@@ -54,7 +53,6 @@ export function FaqScreen() {
             style={{
               color: '#999999',
               fontSize: scaleSize(14),
-              lineHeight: scaleSize(20),
             }}>
             暂无常见问题
           </Text>

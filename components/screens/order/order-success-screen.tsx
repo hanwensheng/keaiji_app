@@ -39,7 +39,6 @@ export function OrderSuccessScreen() {
             marginTop: scaleSize(46),
             color: '#222222',
             fontSize: scaleSize(20),
-            lineHeight: scaleSize(28),
             fontWeight: '700',
           }}>
           下单成功
@@ -67,7 +66,6 @@ export function OrderSuccessScreen() {
               style={{
                 color: '#222222',
                 fontSize: scaleSize(16),
-                lineHeight: scaleSize(22),
                 fontWeight: '600',
               }}>
               返回首页

@@ -69,7 +69,6 @@ function MineHomeListRow({
           flex: 1,
           color: "#222222",
           fontSize: scaleSize(13),
-          lineHeight: scaleSize(18),
           fontWeight: "400",
         }}
       >
@@ -221,7 +220,6 @@ export function MineScreen() {
               style={{
                 color: "#999999",
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(20),
               }}
             >
               正在读取账号信息...
@@ -247,7 +245,6 @@ export function MineScreen() {
                 marginTop: scaleSize(20),
                 color: "#222222",
                 fontSize: scaleSize(22),
-                lineHeight: scaleSize(30),
                 fontWeight: "700",
               }}
             >
@@ -259,7 +256,6 @@ export function MineScreen() {
                 marginTop: scaleSize(10),
                 color: "#9B9B9B",
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(20),
                 textAlign: "center",
               }}
             >
@@ -311,7 +307,6 @@ export function MineScreen() {
                   style={{
                     color: "#222222",
                     fontSize: scaleSize(18),
-                    lineHeight: scaleSize(25),
                     fontWeight: "700",
                   }}
                 >
@@ -323,7 +318,6 @@ export function MineScreen() {
                     marginTop: scaleSize(4),
                     color: "#666666",
                     fontSize: scaleSize(12),
-                    lineHeight: scaleSize(17),
                   }}
                 >
                   ID：{loggedInProfile?.userId}
@@ -367,7 +361,6 @@ export function MineScreen() {
                   style={{
                     color: "#222222",
                     fontSize: scaleSize(13),
-                    // lineHeight: scaleSize(21),
                     fontWeight: "400",
                   }}
                 >
@@ -387,7 +380,6 @@ export function MineScreen() {
                     style={{
                       color: "#666666",
                       fontSize: scaleSize(12),
-                      // lineHeight: scaleSize(18),
                     }}
                   >
                     全部
@@ -448,7 +440,6 @@ export function MineScreen() {
                             style={{
                               color: "#FFFFFF",
                               fontSize: scaleSize(8),
-                              lineHeight: scaleSize(9),
                               fontWeight: "600",
                             }}
                           >
@@ -463,7 +454,6 @@ export function MineScreen() {
                         marginTop: scaleSize(MINE_ORDER_STATUS_LABEL_GAP),
                         color: "#222222",
                         fontSize: scaleSize(12),
-                        lineHeight: scaleSize(17),
                       }}
                     >
                       {item.label}

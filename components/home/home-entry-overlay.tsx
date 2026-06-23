@@ -408,7 +408,6 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
                     style={{
                       color: '#222222',
                       fontSize: scaleSize(13),
-                      lineHeight: scaleSize(18),
                       fontWeight: '500',
                     }}>
                     {launchingDesign ? '正在创建设计...' : '正在匹配机型...'}

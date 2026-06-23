@@ -85,7 +85,6 @@ export function DiyEditorSubmitConfirmModal({
               background: 'transparent',
               color: '#999999',
               fontSize: `${scaleSize(16)}px`,
-              lineHeight: `${scaleSize(16)}px`,
               cursor: submitting ? 'default' : 'pointer',
               opacity: submitting ? 0.45 : 1,
               padding: 0,
@@ -98,7 +97,6 @@ export function DiyEditorSubmitConfirmModal({
               margin: `0 ${scaleSize(20)}px`,
               color: '#222222',
               fontSize: `${scaleSize(20)}px`,
-              lineHeight: `${scaleSize(20)}px`,
               fontWeight: 500,
               textAlign: 'center',
             }}>
@@ -112,7 +110,6 @@ export function DiyEditorSubmitConfirmModal({
               marginLeft: `${scaleSize(20)}px`,
               color: '#222222',
               fontSize: `${scaleSize(16)}px`,
-              lineHeight: `${scaleSize(24)}px`,
               fontWeight: 400,
               textAlign: 'center',
             }}>
@@ -216,7 +213,6 @@ export function DiyEditorSubmitConfirmModal({
             marginHorizontal: scaleSize(20),
             color: '#222222',
             fontSize: scaleSize(20),
-            lineHeight: scaleSize(20),
             fontStyle: 'normal',
             fontWeight: '500',
             textAlign: 'center',
@@ -231,7 +227,6 @@ export function DiyEditorSubmitConfirmModal({
             marginHorizontal: scaleSize(20),
             color: '#222222',
             fontSize: scaleSize(16),
-            lineHeight: scaleSize(24),
             fontStyle: 'normal',
             fontWeight: '400',
             textAlign: 'center',
@@ -265,7 +260,7 @@ export function DiyEditorSubmitConfirmModal({
                 justifyContent: 'center',
                 opacity: submitting ? 0.7 : 1,
               }}>
-              <Text style={{ color: '#222222', fontSize: scaleSize(14), lineHeight: scaleSize(14), fontWeight: '500' }}>
+              <Text style={{ color: '#222222', fontSize: scaleSize(14), fontWeight: '500' }}>
                 继续编辑
               </Text>
             </Pressable>
@@ -282,7 +277,7 @@ export function DiyEditorSubmitConfirmModal({
                 justifyContent: 'center',
                 opacity: submitting ? 0.7 : 1,
               }}>
-              <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), lineHeight: scaleSize(14), fontWeight: '500' }}>
+              <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '500' }}>
                 {submitting ? '完成中...' : '完成'}
               </Text>
             </Pressable>

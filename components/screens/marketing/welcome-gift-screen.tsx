@@ -30,7 +30,6 @@ export function WelcomeGiftScreen() {
           style={{
             color: '#999999',
             fontSize: scaleSize(14),
-            lineHeight: scaleSize(20),
           }}>
           暂无礼包数据
         </Text>

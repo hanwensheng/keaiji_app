@@ -37,16 +37,13 @@ export function ThemedText({
 const styles = StyleSheet.create({
   body: {
     fontSize: 16,
-    lineHeight: 24,
   },
   title: {
     fontSize: 28,
     fontWeight: 'bold',
-    lineHeight: 34,
   },
   label: {
     fontSize: 14,
-    lineHeight: 20,
     fontWeight: '600',
   },
 });

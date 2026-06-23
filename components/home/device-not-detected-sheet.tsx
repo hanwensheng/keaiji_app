@@ -31,7 +31,6 @@ export function DeviceNotDetectedSheet({
         marginTop: scaleSize(6),
         color: '#222222',
         fontSize: scaleSize(20),
-        lineHeight: scaleSize(20),
         fontStyle: 'normal',
         fontWeight: '500',
         includeFontPadding: false,
@@ -58,7 +57,6 @@ export function DeviceNotDetectedSheet({
             style={{
               color: '#FFFFFF',
               fontSize: scaleSize(16),
-              lineHeight: scaleSize(20),
               fontWeight: '500',
               includeFontPadding: false,
             }}>

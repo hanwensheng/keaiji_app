@@ -420,7 +420,6 @@ export function DiyImageCropScreen() {
               style={{
                 color: '#FFFFFF',
                 fontSize: scaleSize(16),
-                lineHeight: scaleSize(20),
                 fontWeight: '600',
                 textAlign: 'center',
               }}>
@@ -432,7 +431,6 @@ export function DiyImageCropScreen() {
               marginTop: scaleSize(2),
               color: 'rgba(255,255,255,0.64)',
                 fontSize: scaleSize(11),
-                lineHeight: scaleSize(14),
                 textAlign: 'center',
             }}>
               {mode === 'cutout'
@@ -466,7 +464,6 @@ export function DiyImageCropScreen() {
                 style={{
                   color: hasReadyState ? '#222222' : 'rgba(255,255,255,0.68)',
                   fontSize: scaleSize(13),
-                  lineHeight: scaleSize(16),
                   fontWeight: '600',
                 }}>
                 确认
@@ -664,7 +661,6 @@ export function DiyImageCropScreen() {
                 marginTop: scaleSize(10),
                 color: 'rgba(255,255,255,0.72)',
                   fontSize: scaleSize(13),
-                  lineHeight: scaleSize(18),
               }}>
                 {mode === 'cutout' ? '正在准备抠图裁剪区域...' : '正在准备裁剪画布...'}
               </Text>
@@ -705,7 +701,6 @@ export function DiyImageCropScreen() {
                     style={{
                       color: active ? '#222222' : '#FFFFFF',
                       fontSize: scaleSize(13),
-                      lineHeight: scaleSize(16),
                       fontWeight: active ? '600' : '400',
                     }}>
                     {preset.label}

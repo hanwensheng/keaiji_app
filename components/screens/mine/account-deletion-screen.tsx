@@ -72,7 +72,6 @@ export function AccountDeletionScreen() {
                   marginLeft: scaleSize(10),
                   color: '#A4A4A4',
                   fontSize: scaleSize(13),
-                  lineHeight: scaleSize(18),
                 }}>
                 同意并阅读
               </Text>
@@ -82,7 +81,6 @@ export function AccountDeletionScreen() {
                     marginLeft: scaleSize(4),
                     color: '#666666',
                     fontSize: scaleSize(13),
-                    lineHeight: scaleSize(18),
                     fontWeight: '600',
                   }}>
                   《账号注销协议》
@@ -95,7 +93,6 @@ export function AccountDeletionScreen() {
           style={{
             color: '#222222',
             fontSize: scaleSize(14),
-            lineHeight: scaleSize(20),
             fontWeight: '600',
             marginBottom: scaleSize(18),
           }}>
@@ -113,7 +110,6 @@ export function AccountDeletionScreen() {
               style={{
                 color: '#555555',
                 fontSize: scaleSize(13),
-                lineHeight: scaleSize(18),
                 fontWeight: '600',
               }}>
               账号生成的数据
@@ -123,7 +119,6 @@ export function AccountDeletionScreen() {
                 marginTop: scaleSize(8),
                 color: '#A0A0A0',
                 fontSize: scaleSize(13),
-                lineHeight: scaleSize(19),
               }}>
               在壳爱记中设计的所有作品等创意资产
             </Text>
@@ -134,7 +129,6 @@ export function AccountDeletionScreen() {
               style={{
                 color: '#555555',
                 fontSize: scaleSize(13),
-                lineHeight: scaleSize(18),
                 fontWeight: '600',
               }}>
               账号的基础数据
@@ -144,7 +138,6 @@ export function AccountDeletionScreen() {
                 marginTop: scaleSize(8),
                 color: '#A0A0A0',
                 fontSize: scaleSize(13),
-                lineHeight: scaleSize(19),
               }}>
               壳爱记的头像、用户昵称等
             </Text>
@@ -155,7 +148,6 @@ export function AccountDeletionScreen() {
               style={{
                 color: '#555555',
                 fontSize: scaleSize(13),
-                lineHeight: scaleSize(18),
                 fontWeight: '600',
               }}>
               账号的相关权益
@@ -165,7 +157,6 @@ export function AccountDeletionScreen() {
                 marginTop: scaleSize(8),
                 color: '#A0A0A0',
                 fontSize: scaleSize(13),
-                lineHeight: scaleSize(19),
               }}>
               当前账号所属壳爱记的优惠券、会员身份等，剩余权益不支持退款与折现
             </Text>

@@ -128,7 +128,6 @@ export function DiyEditorPreviewModal({
                 marginLeft: scaleSize(8),
                 color: '#222222',
                 fontSize: scaleSize(16),
-                lineHeight: scaleSize(22),
                 fontWeight: '500',
               }}>
               预览
@@ -212,7 +211,6 @@ export function DiyEditorPreviewModal({
                   marginLeft: scaleSize(8),
                   color: '#3D3D3D',
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(17),
                 }}>
                 {summaryLabel || '当前预览'}
               </Text>

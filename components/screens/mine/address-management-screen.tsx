@@ -110,7 +110,6 @@ export function AddressManagementScreen() {
                 marginTop: scaleSize(12),
                 color: '#8A8A8A',
                 fontSize: scaleSize(13),
-                lineHeight: scaleSize(18),
               }}>
               正在加载收货地址...
             </Text>
@@ -146,7 +145,6 @@ export function AddressManagementScreen() {
                   style={{
                     color: '#2C2C2C',
                     fontSize: scaleSize(13),
-                    lineHeight: scaleSize(19),
                     fontWeight: '500',
                   }}>
                   {address.region}
@@ -164,7 +162,6 @@ export function AddressManagementScreen() {
                     style={{
                       color: '#4E4E4E',
                       fontSize: scaleSize(12),
-                      lineHeight: scaleSize(16),
                     }}>
                     {address.recipientName} {maskPhoneNumber(address.phone)}
                   </Text>
@@ -184,7 +181,6 @@ export function AddressManagementScreen() {
                         style={{
                           color: '#222222',
                           fontSize: scaleSize(9),
-                          lineHeight: scaleSize(11),
                           fontWeight: '500',
                         }}>
                           默认
@@ -198,7 +194,6 @@ export function AddressManagementScreen() {
                         marginLeft: scaleSize(8),
                         color: '#A0A0A0',
                         fontSize: scaleSize(12),
-                        lineHeight: scaleSize(16),
                       }}>
                       点击选择
                     </Text>
@@ -250,7 +245,6 @@ export function AddressManagementScreen() {
                 style={{
                   color: '#B4B6BA',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(14),
                   fontWeight: '400',
                 }}>
                 +添加地址

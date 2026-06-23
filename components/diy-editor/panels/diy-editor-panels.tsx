@@ -221,7 +221,6 @@ function CutoutSheetCloseButton({
         style={{
           color: '#A3A3A3',
           fontSize: scaleSize(15),
-          lineHeight: scaleSize(15),
           fontWeight: '400',
         }}>
         ×
@@ -252,7 +251,6 @@ function CutoutStatusBadge({
         style={{
           color: '#FFFFFF',
           fontSize: scaleSize(11),
-          lineHeight: scaleSize(11),
           fontWeight: '700',
         }}>
         {isSuccess ? '✓' : '×'}
@@ -339,7 +337,6 @@ function CutoutGuideSheetContent({
           style={{
             color: '#222222',
             fontSize: scaleSize(15),
-            lineHeight: scaleSize(18),
             fontWeight: '500',
           }}>
           我知道了
@@ -475,7 +472,6 @@ export function DiyCutoutPanel({
               flex: 1,
               color: '#222222',
               fontSize: scaleSize(18),
-              lineHeight: scaleSize(24),
               fontWeight: '500',
               textAlign: 'center',
             }}>
@@ -533,7 +529,6 @@ export function DiyCutoutPanel({
                   style={{
                     color: '#222222',
                     fontSize: scaleSize(46),
-                    lineHeight: scaleSize(46),
                     fontWeight: '200',
                   }}>
                   +
@@ -721,7 +716,6 @@ export function DiyCutoutResultSheet({
             style={{
               color: '#222222',
               fontSize: scaleSize(20),
-              lineHeight: scaleSize(28),
               fontWeight: '500',
               textAlign: 'center',
             }}>
@@ -734,7 +728,6 @@ export function DiyCutoutResultSheet({
             marginTop: scaleSize(4),
             color: isSuccess ? '#222222' : '#444444',
             fontSize: scaleSize(15),
-            lineHeight: scaleSize(22),
             fontWeight: '400',
             textAlign: 'center',
           }}>
@@ -830,7 +823,6 @@ export function DiyTextPanel({
             paddingVertical: scaleSize(12),
             color: '#222222',
             fontSize: scaleSize(14),
-            lineHeight: scaleSize(20),
           }}
         />
 
@@ -947,7 +939,6 @@ export function DiyStickerPanel({
             style={{
               color: '#999999',
               fontSize: scaleSize(18),
-              lineHeight: scaleSize(18),
               fontWeight: '400',
             }}>
             ×
@@ -998,7 +989,6 @@ export function DiyStickerPanel({
                       style={{
                         color: active ? '#FFFFFF' : '#666666',
                         fontSize: scaleSize(11),
-                        lineHeight: scaleSize(14),
                         fontWeight: active ? '600' : '500',
                       }}>
                       {group.label}
@@ -1063,7 +1053,6 @@ export function DiyStickerPanel({
                 style={{
                   color: '#999999',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(20),
                 }}>
                 暂无贴纸
               </Text>
@@ -1121,7 +1110,6 @@ export function DiyLayersPanel({
             style={{
               color: '#222222',
               fontSize: scaleSize(20),
-              lineHeight: scaleSize(28),
               fontStyle: 'normal',
               fontWeight: '500',
               textAlign: 'center',
@@ -1214,7 +1202,6 @@ export function DiyLayersPanel({
                       style={{
                         color: activeTextColor,
                         fontSize: scaleSize(14),
-                        lineHeight: scaleSize(18),
                         fontWeight: '400',
                       }}>
                       {item.text || '文字'}
@@ -1225,7 +1212,6 @@ export function DiyLayersPanel({
                       style={{
                         color: activeTextColor,
                         fontSize: scaleSize(24),
-                        lineHeight: scaleSize(28),
                       }}>
                       {item.label}
                     </Text>
@@ -1235,7 +1221,6 @@ export function DiyLayersPanel({
                       style={{
                         color: activeTextColor,
                         fontSize: scaleSize(14),
-                        lineHeight: scaleSize(18),
                         fontWeight: '400',
                       }}>
                       {item.name}
@@ -1308,7 +1293,6 @@ export function DiyLayersPanel({
                 style={{
                   color: '#999999',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(20),
                 }}>
                 暂无图层
               </Text>

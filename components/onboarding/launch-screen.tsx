@@ -58,7 +58,6 @@ export function LaunchScreen() {
           marginTop: LAUNCH_SPLASH_IMAGE_SIZE / 2 + LAUNCH_BRAND_TEXT_OFFSET,
           color: '#222222',
           fontSize: 22,
-          lineHeight: 26,
           fontWeight: '600',
           letterSpacing: 2,
         }}>

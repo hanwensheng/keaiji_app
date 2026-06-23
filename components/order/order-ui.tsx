@@ -162,7 +162,6 @@ export function OrderStatusTabs({
               style={{
                 color: isActive ? '#222222' : '#8E8E8E',
                 fontSize: scaleSize(14),
-                // lineHeight: scaleSize(16),
                 fontWeight: isActive ? '500' : '400',
               }}>
               {item.label}
@@ -186,7 +185,6 @@ export function OrderStatusTabs({
                   style={{
                     color: '#FFFFFF',
                     fontSize: scaleSize(9),
-                    lineHeight: scaleSize(10),
                     fontWeight: '600',
                   }}>
                   {badgeCount}
@@ -275,7 +273,6 @@ export function OrderProductHeader({
             alignSelf: 'flex-end',
             color: rightTopLabel === '待付款' ? '#4F8BF8' : rightTopLabel === '已取消' || rightTopLabel === '交易关闭' ? '#B1B1B1' : '#2C2C2C',
             fontSize: scaleSize(compact ? 14 : 15),
-            // lineHeight: scaleSize(compact ? 14 : 20),
             fontWeight: compact ? '400' : '500',
             marginBottom: scaleSize(compact ? 12 : 12),
           }}>
@@ -296,7 +293,6 @@ export function OrderProductHeader({
             style={{
               color: '#2D2D2D',
               fontSize: scaleSize(compact ? 12 : 17),
-              lineHeight: scaleSize(compact ? 12 : 23),
               fontWeight: compact ? '500' : '400',
             }}>
             {order.product.modelName}
@@ -307,7 +303,6 @@ export function OrderProductHeader({
               marginTop: scaleSize(compact ? 16 : 8),
               color: '#4C4C4C',
               fontSize: scaleSize(compact ? 12 : 14),
-              lineHeight: scaleSize(compact ? 12 : 20),
             }}>
             注塑工艺：
             {order.product.effectLabel ?? '-'}
@@ -318,7 +313,6 @@ export function OrderProductHeader({
               marginTop: scaleSize(compact ? 8 : 2),
               color: '#4C4C4C',
               fontSize: scaleSize(compact ? 12 : 14),
-              lineHeight: scaleSize(compact ? 12 : 20),
             }}>
             手机壳材质：
             {order.product.materialLabel ?? '-'}
@@ -336,7 +330,6 @@ export function OrderProductHeader({
             style={{
               color: '#222222',
               fontSize: scaleSize(compact ? 20 : 17),
-              lineHeight: scaleSize(compact ? 20 : 23),
               fontWeight: compact ? '400' : '700',
             }}>
             ¥{formatCurrencyAmount(order.product.unitSalePrice)}
@@ -347,7 +340,6 @@ export function OrderProductHeader({
               marginTop: scaleSize(compact ? 8 : 6),
               color: '#BCBCBC',
               fontSize: scaleSize(compact ? 12 : 14),
-              lineHeight: scaleSize(compact ? 12 : 18),
             }}>
             ×{order.quantity}
           </Text>
@@ -380,7 +372,6 @@ export function OrderProductHeader({
                 marginLeft: resolvedBanner.icon ? scaleSize(compact ? 4 : 5) : 0,
                 color: '#8D8D8D',
                 fontSize: scaleSize(compact ? 12 : 13),
-                lineHeight: scaleSize(compact ? 12 : 18),
               }}>
               {resolvedBanner.text}
             </Text>
@@ -391,7 +382,6 @@ export function OrderProductHeader({
                   marginLeft: resolvedBanner.icon ? scaleSize(compact ? 4 : 5) : 0,
                   color: '#4A4A4A',
                   fontSize: scaleSize(compact ? 12 : 13),
-                  lineHeight: scaleSize(compact ? 12 : 18),
                 }}>
                 {resolvedBanner.primaryText}
               </Text>
@@ -401,7 +391,6 @@ export function OrderProductHeader({
                     marginLeft: scaleSize(8),
                     color: '#8D8D8D',
                     fontSize: scaleSize(compact ? 12 : 13),
-                    lineHeight: scaleSize(compact ? 12 : 18),
                   }}>
                   {resolvedBanner.secondaryText}
                 </Text>
@@ -427,7 +416,6 @@ export function OrderProductHeader({
             style={{
               color: '#8A8A8A',
               fontSize: scaleSize(compact ? 12 : 13),
-              lineHeight: scaleSize(compact ? 12 : 18),
             }}>
             商品好不好，评价一下
           </Text>
@@ -536,7 +524,6 @@ export function OrderInfoRow({
         style={{
           color: '#B6B6B6',
           fontSize: scaleSize(12),
-          lineHeight: scaleSize(14),
         }}>
         {label}
       </Text>
@@ -548,7 +535,6 @@ export function OrderInfoRow({
           style={{
             color: valueColor,
             fontSize: scaleSize(12),
-            lineHeight: scaleSize(14),
             fontWeight: '400',
           }}>
           {value}
@@ -580,7 +566,6 @@ export function OrderMoreInfoToggle({
         style={{
           color: '#7C7C7C',
           fontSize: scaleSize(12),
-          lineHeight: scaleSize(14),
         }}>
         {expanded ? '收起' : '展开'}
       </Text>
@@ -612,7 +597,6 @@ export function OrderPaymentRow({
           marginLeft: scaleSize(8),
           color: '#4E4E4E',
           fontSize: scaleSize(13),
-          lineHeight: scaleSize(18),
           fontWeight: '500',
         }}>
         微信支付
@@ -668,7 +652,6 @@ export function OrderCouponOption({
               style={{
                 color: primaryColor,
             fontSize: scaleSize(13),
-            lineHeight: scaleSize(18),
                 fontWeight: '600',
                 marginRight: scaleSize(2),
               }}>
@@ -678,7 +661,6 @@ export function OrderCouponOption({
               style={{
                 color: primaryColor,
                 fontSize: scaleSize(32),
-                lineHeight: scaleSize(34),
                 fontWeight: '700',
               }}>
               {coupon.discountAmount}
@@ -689,7 +671,6 @@ export function OrderCouponOption({
               marginTop: scaleSize(2),
               color: disabled ? '#C0C0C0' : '#666666',
               fontSize: scaleSize(12),
-              lineHeight: scaleSize(16),
             }}>
             {coupon.amountLabel}
           </Text>
@@ -711,7 +692,6 @@ export function OrderCouponOption({
             style={{
               color: primaryColor,
               fontSize: scaleSize(16),
-              lineHeight: scaleSize(22),
               fontWeight: '600',
             }}>
             {coupon.title}
@@ -721,7 +701,6 @@ export function OrderCouponOption({
               marginTop: scaleSize(4),
               color: disabled ? '#BEBEBE' : '#808080',
               fontSize: scaleSize(13),
-              lineHeight: scaleSize(18),
             }}>
             {coupon.subtitle}
           </Text>
@@ -730,7 +709,6 @@ export function OrderCouponOption({
               marginTop: scaleSize(6),
               color: disabled ? '#C8C8C8' : '#A5A5A5',
               fontSize: scaleSize(13),
-              lineHeight: scaleSize(18),
             }}>
             {coupon.expiryText}
           </Text>
@@ -740,7 +718,6 @@ export function OrderCouponOption({
                 marginTop: scaleSize(8),
                 color: '#B5B5B5',
                 fontSize: scaleSize(12),
-                lineHeight: scaleSize(16),
               }}>
               {description}
             </Text>
@@ -778,7 +755,6 @@ export function OrderAddressSummary({
               style={{
                 color: '#2C2C2C',
                 fontSize: scaleSize(13),
-                lineHeight: scaleSize(18),
                 fontWeight: '500',
               }}>
               {address.region}
@@ -789,7 +765,6 @@ export function OrderAddressSummary({
                 style={{
                   color: '#4B4B4B',
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(16),
                 }}>
                 {address.recipientName} {address.phone.slice(0, 3)}****{address.phone.slice(-4)}
               </Text>
@@ -808,7 +783,6 @@ export function OrderAddressSummary({
                     style={{
                       color: '#FFFFFF',
                       fontSize: scaleSize(9),
-                      lineHeight: scaleSize(11),
                       fontWeight: '500',
                     }}>
                     默认
@@ -827,7 +801,6 @@ export function OrderAddressSummary({
               marginLeft: scaleSize(6),
               color: '#333333',
               fontSize: scaleSize(14),
-              lineHeight: scaleSize(20),
               fontWeight: '500',
             }}>
             {emptyLabel}
@@ -872,7 +845,6 @@ export function OrderDetailTimeline({
                 marginLeft: delivered ? scaleSize(6) : 0,
                 color: '#2C2C2C',
                 fontSize: scaleSize(12),
-                lineHeight: scaleSize(18),
                 fontWeight: '500',
               }}>
               {title}
@@ -884,7 +856,6 @@ export function OrderDetailTimeline({
                   style={{
                     color: '#888888',
                     fontSize: scaleSize(12),
-                    lineHeight: scaleSize(18),
                   }}>
                   详情
                 </Text>
@@ -899,7 +870,6 @@ export function OrderDetailTimeline({
                 marginTop: scaleSize(4),
                 color: '#6A6A6A',
                 fontSize: scaleSize(12),
-                lineHeight: scaleSize(18),
               }}>
               {detail}
             </Text>
@@ -911,7 +881,6 @@ export function OrderDetailTimeline({
                 marginTop: scaleSize(10),
                 color: '#4F4F4F',
                 fontSize: scaleSize(12),
-                lineHeight: scaleSize(20),
               }}>
               {address.region}
               {address.addressLine}
@@ -1043,7 +1012,6 @@ export function OrderSelectionRow({
           flex: 1,
           color: '#222222',
           fontSize: scaleSize(14),
-          // lineHeight: scaleSize(14),
           fontWeight: '400',
           includeFontPadding: false,
         }}>

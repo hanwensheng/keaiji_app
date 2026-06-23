@@ -87,7 +87,6 @@ export const DiyEditorHeader = memo(function DiyEditorHeader({
               style={{
                 color: isBackgroundActive ? '#15171E' : '#999999',
                 fontSize: scaleSize(isBackgroundActive ? 15 : 14),
-                lineHeight: scaleSize(20),
                 fontWeight: isBackgroundActive ? '500' : '400',
               }}>
               1. 设计背景图
@@ -120,7 +119,6 @@ export const DiyEditorHeader = memo(function DiyEditorHeader({
               style={{
                 color: !isBackgroundActive ? '#15171E' : '#999999',
                 fontSize: scaleSize(!isBackgroundActive ? 15 : 14),
-                lineHeight: scaleSize(20),
                 fontWeight: !isBackgroundActive ? '500' : '400',
               }}>
               2. 设计前景图

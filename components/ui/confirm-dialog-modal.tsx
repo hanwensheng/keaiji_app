@@ -77,7 +77,6 @@ export function ConfirmDialogModal({
             style={{
               color: '#222222',
               fontSize: scaleSize(18),
-              lineHeight: scaleSize(24),
               fontWeight: '700',
               textAlign: 'center',
             }}>
@@ -89,7 +88,6 @@ export function ConfirmDialogModal({
               marginTop: scaleSize(24),
               color: '#222222',
               fontSize: scaleSize(16),
-              lineHeight: scaleSize(22),
               fontWeight: '400',
               textAlign: 'center',
             }}>

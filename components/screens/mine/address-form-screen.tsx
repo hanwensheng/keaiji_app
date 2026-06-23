@@ -113,7 +113,6 @@ function AddressFieldRow({
           width: scaleSize(64),
           color: '#2F2F2F',
           fontSize: scaleSize(13),
-          lineHeight: scaleSize(18),
           fontWeight: '500',
         }}>
         {label}
@@ -318,7 +317,6 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                 style={{
                   color: '#666666',
                   fontSize: scaleSize(15),
-                  lineHeight: scaleSize(20),
                   fontWeight: '500',
                 }}>
                 删除
@@ -359,7 +357,6 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                 style={{
                   color: '#777777',
                   fontSize: scaleSize(13),
-                  lineHeight: scaleSize(18),
                 }}>
                 +86
               </Text>
@@ -382,7 +379,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
               onChange={(nextRegion) => updateField('region', nextRegion)}
               placeholder="省、市、区"
               containerStyle={{ height: scaleSize(56) }}
-              textStyle={{ fontSize: scaleSize(13), lineHeight: scaleSize(18) }}
+              textStyle={{ fontSize: scaleSize(13)}}
             />
           </AddressFieldRow>
 
@@ -414,7 +411,6 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                   minHeight: scaleSize(78),
                   color: '#555555',
                   fontSize: scaleSize(13),
-                  lineHeight: scaleSize(21),
                   textAlignVertical: 'top',
                   paddingTop: 0,
                   paddingBottom: 0,
@@ -451,7 +447,6 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                       style={{
                         color: '#1F1F1F',
                         fontSize: scaleSize(13),
-                        lineHeight: scaleSize(16),
                         fontWeight: '500',
                       }}>
                       {parsingClipboard ? '识别中...' : '粘贴并识别'}
@@ -477,7 +472,6 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                         style={{
                           color: '#1F1F1F',
                           fontSize: scaleSize(13),
-                          lineHeight: scaleSize(16),
                           fontWeight: '500',
                         }}>
                         重置
@@ -506,7 +500,6 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                         style={{
                           color: '#1F1F1F',
                           fontSize: scaleSize(13),
-                          lineHeight: scaleSize(16),
                           fontWeight: '500',
                         }}>
                         {parsingClipboard ? '识别中' : '识别'}
@@ -533,7 +526,6 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
               style={{
                 color: '#666666',
                 fontSize: scaleSize(13),
-                lineHeight: scaleSize(17),
                 fontWeight: '500',
               }}>
               地址粘贴解析
@@ -567,7 +559,6 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                 style={{
                   color: '#333333',
                   fontSize: scaleSize(13),
-                  lineHeight: scaleSize(18),
                   fontWeight: '500',
                 }}>
                 设为默认地址
@@ -578,7 +569,6 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                   marginTop: scaleSize(6),
                   color: '#B0B0B0',
                   fontSize: scaleSize(11),
-                  lineHeight: scaleSize(15),
                 }}>
                 提醒：下单时会优先使用该地址
               </Text>
@@ -604,7 +594,6 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
               style={{
                 color: '#999999',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(20),
               }}>
               当前地址不存在或已被删除
             </Text>
@@ -650,7 +639,6 @@ function AddressInlineInput({
         color: '#222222',
         fontSize: scaleSize(13),
       }}
-      lineHeight={18}
     />
   );
 }

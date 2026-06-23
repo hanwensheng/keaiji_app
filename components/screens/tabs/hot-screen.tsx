@@ -125,7 +125,6 @@ export function HotWorksScreen() {
                   style={{
                     color: selected ? "#181818" : "#626262",
                     fontSize: scaleSize(16),
-                    lineHeight: scaleSize(22),
                     fontWeight: selected ? "600" : "400",
                   }}
                 >
@@ -216,7 +215,6 @@ export function HotWorksScreen() {
                     style={{
                       color: "#999999",
                       fontSize: scaleSize(12),
-                      lineHeight: scaleSize(18),
                     }}
                   >
                     暂无预览图
@@ -261,7 +259,6 @@ export function HotWorksScreen() {
                       flexShrink: 1,
                       color: "#303030",
                       fontSize: scaleSize(12),
-                      lineHeight: scaleSize(17),
                       textAlign: "center",
                     }}
                   >
@@ -276,7 +273,6 @@ export function HotWorksScreen() {
                   marginTop: scaleSize(4),
                   color: "#3C3C3C",
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(16),
                   textAlign: "center",
                 }}
               >
@@ -288,7 +284,6 @@ export function HotWorksScreen() {
                   marginTop: scaleSize(2),
                   color: "#3C3C3C",
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(16),
                   textAlign: "center",
                 }}
               >
@@ -314,7 +309,6 @@ export function HotWorksScreen() {
             style={{
               color: "#A4A4A4",
               fontSize: scaleSize(11),
-              lineHeight: scaleSize(15),
             }}
           >
             {/* 加载中... */}

@@ -103,7 +103,6 @@ export const DiyEditorToolbar = memo(function DiyEditorToolbar({
                   marginTop: scaleSize(4),
                   color,
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(12),
                   fontWeight: active ? '500' : '400',
                   textAlign: 'center',
                   width: '100%',

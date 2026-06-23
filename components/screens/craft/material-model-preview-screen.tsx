@@ -212,7 +212,6 @@ export function MaterialModelPreviewScreen() {
               right: 0,
               color: '#222222',
               fontSize: scaleSize(16),
-              lineHeight: scaleSize(22),
               fontWeight: '500',
             }}>
             查看
@@ -314,7 +313,6 @@ export function MaterialModelPreviewScreen() {
               style={{
                 color: '#3D3D3D',
                 fontSize: scaleSize(12),
-                lineHeight: scaleSize(17),
                 textAlign: 'center',
               }}>
               {selectedMaterial.label || '当前预览'}

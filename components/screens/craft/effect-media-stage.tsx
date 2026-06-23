@@ -725,16 +725,15 @@ export function EffectMediaStage({
   const sidePreviewBorderRadius = scaleSize(22);
   const arrowTop = centerTop + centerHeight / 2 - arrowSize / 2;
   const counter = getCatalogEffectMediaModelCounter(items, safeIndex);
+  const isConservativeModelDevice = shouldUseConservativeModelQuality(windowWidth);
   const shouldUseModelPool =
+    !isConservativeModelDevice &&
     renderMode === 'model' &&
     items.length > 1 &&
     items.every((item) => item.type === 'model' && item.modelUrl);
-  const centerRenderQuality: ModelRenderQuality = shouldUseConservativeModelQuality(windowWidth)
-    ? 'performance'
-    : 'high';
-  const sideRenderQuality: ModelRenderQuality = shouldUseConservativeModelQuality(windowWidth)
-    ? 'balanced'
-    : 'high';
+  const shouldRenderSidePreviews = !isConservativeModelDevice && items.length > 1;
+  const centerRenderQuality: ModelRenderQuality = isConservativeModelDevice ? 'performance' : 'high';
+  const sideRenderQuality: ModelRenderQuality = isConservativeModelDevice ? 'balanced' : 'high';
 
   return (
     <View
@@ -766,7 +765,7 @@ export function EffectMediaStage({
           sideRenderQuality={sideRenderQuality}
           onDoublePressCenter={onDoublePressCenter}
         />
-      ) : items.length > 1 ? (
+      ) : shouldRenderSidePreviews ? (
         <>
           <FadingSidePreview
             item={previousItem}
@@ -852,7 +851,6 @@ export function EffectMediaStage({
             top: centerTop + centerHeight + counterGap,
             color: 'rgba(255,255,255,0.72)',
             fontSize: scaleSize(12),
-            lineHeight: scaleSize(12),
             fontWeight: '400',
           }}>
           {counter}

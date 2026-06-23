@@ -133,7 +133,6 @@ function RegionColumn({
           marginBottom: scaleSize(10),
           color: '#9A9A9A',
           fontSize: scaleSize(12),
-          lineHeight: scaleSize(16),
           textAlign: 'center',
         }}>
         {title}
@@ -173,7 +172,6 @@ function RegionColumn({
                   style={{
                     color: selected ? '#FFFFFF' : '#2E2E2E',
                     fontSize: scaleSize(13),
-                    lineHeight: scaleSize(18),
                     fontWeight: selected ? '600' : '400',
                   }}>
                   {item.name}
@@ -292,7 +290,6 @@ export function ChinaRegionPickerSheet({ visible, initialRegionName, onClose, on
               style={{
                 color: '#555555',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(14),
                 fontWeight: '500',
               }}>
               取消
@@ -314,7 +311,6 @@ export function ChinaRegionPickerSheet({ visible, initialRegionName, onClose, on
               style={{
                 color: '#FFFFFF',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(14),
                 fontWeight: '600',
               }}>
               确认

@@ -85,7 +85,6 @@ export function LegalDocumentScreen({
             style={{
               color: '#555555',
               fontSize: scaleSize(13),
-              lineHeight: scaleSize(20),
             }}>
             加载中...
           </Text>
@@ -97,7 +96,6 @@ export function LegalDocumentScreen({
             style={{
               color: '#555555',
               fontSize: scaleSize(13),
-              lineHeight: scaleSize(20),
             }}>
             {intro}
           </Text>
@@ -112,7 +110,6 @@ export function LegalDocumentScreen({
                   style={{
                     color: '#222222',
                     fontSize: scaleSize(14),
-                    lineHeight: scaleSize(20),
                     fontWeight: '500',
                   }}>
                   {section.title}
@@ -123,7 +120,6 @@ export function LegalDocumentScreen({
                     marginTop: scaleSize(6),
                     color: '#777777',
                     fontSize: scaleSize(13),
-                    lineHeight: scaleSize(20),
                   }}>
                   {section.content}
                 </Text>
@@ -161,7 +157,6 @@ function LegalMarkdownText({ content }: { content: string }) {
             style={{
               color: isHeading ? '#222222' : '#555555',
               fontSize: scaleSize(isTopHeading ? 18 : isHeading ? 15 : 13),
-              lineHeight: scaleSize(isTopHeading ? 25 : isHeading ? 22 : 20),
               fontWeight: isHeading ? '600' : '400',
             }}>
             {text}

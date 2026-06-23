@@ -199,7 +199,6 @@ function MyDesignCard({
             style={{
               color: '#222222',
               fontSize: scaleSize(12),
-              lineHeight: scaleSize(14),
               fontWeight: '400',
             }}>
             {item.modelName}
@@ -212,7 +211,6 @@ function MyDesignCard({
             marginTop: scaleSize(3),
             color: '#222222',
             fontSize: scaleSize(13),
-            lineHeight: scaleSize(19),
             fontWeight: '400',
             textAlign: 'center',
           }}>
@@ -225,7 +223,6 @@ function MyDesignCard({
             marginTop: scaleSize(1),
             color: '#222222',
             fontSize: scaleSize(13),
-            lineHeight: scaleSize(19),
             fontWeight: '400',
             textAlign: 'center',
           }}>
@@ -306,7 +303,6 @@ function MyDesignsEmptyState() {
   //         marginTop: scaleSize(22),
   //         color: '#222222',
   //         fontSize: scaleSize(16),
-  //         lineHeight: scaleSize(20),
   //         fontWeight: '500',
   //       }}>
   //       还没有设计作品
@@ -317,7 +313,6 @@ function MyDesignsEmptyState() {
   //         marginTop: scaleSize(8),
   //         color: '#999999',
   //         fontSize: scaleSize(13),
-  //         lineHeight: scaleSize(20),
   //         fontWeight: '400',
   //         textAlign: 'center',
   //       }}>

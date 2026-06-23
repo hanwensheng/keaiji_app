@@ -1483,9 +1483,11 @@ function PhoneCaseModelViewerBase({
   const modelViewportOffsetXRef = useRef(modelViewportOffsetX);
   const presentationModeRef = useRef(presentationMode);
   const renderQualityRef = useRef(renderQuality);
+  const wasViewerActiveRef = useRef(isFocused && AppState.currentState === 'active');
   const [viewerBundleSource, setViewerBundleSource] = useState<string>();
   const [modelReady, setModelReady] = useState(false);
   const [modelFailed, setModelFailed] = useState(false);
+  const [webViewRevision, setWebViewRevision] = useState(0);
   const [texturesReady, setTexturesReady] = useState(false);
   const [modelUrlReady, setModelUrlReady] = useState(false);
   const [resolvedModelUrl, setResolvedModelUrl] = useState(modelUrl);
@@ -1528,6 +1530,23 @@ function PhoneCaseModelViewerBase({
       subscription.remove();
     };
   }, []);
+
+  useEffect(() => {
+    const isViewerActive = isFocused && isAppActive;
+
+    if (isViewerActive && !wasViewerActiveRef.current && viewerBundleSource && texturesReady && modelUrlReady) {
+      debugLog('phone-case-viewer', 'remount after viewer became active', {
+        modelUrl,
+        webViewRevision,
+      });
+      setModelReady(false);
+      setModelFailed(false);
+      onModelStateChange?.('loading');
+      setWebViewRevision((current) => current + 1);
+    }
+
+    wasViewerActiveRef.current = isViewerActive;
+  }, [isAppActive, isFocused, modelUrl, modelUrlReady, onModelStateChange, texturesReady, viewerBundleSource, webViewRevision]);
 
   const resolveTextureForWebView = (uri?: string) => {
     if (!uri || uri.startsWith('data:')) {
@@ -1796,11 +1815,44 @@ function PhoneCaseModelViewerBase({
     try {
       const payload = JSON.parse(event.nativeEvent.data) as {
         type?: string;
-        payload?: { text?: string; message?: string };
+        payload?: {
+          text?: string;
+          message?: string;
+          appliedBackground?: boolean;
+          appliedForeground?: boolean;
+          hasBackgroundTexture?: boolean;
+          hasForegroundTexture?: boolean;
+          meshNames?: string[];
+        };
       };
       // debugLog('phone-case-viewer', 'webview message', payload);
 
       if (payload.type === 'model:loaded') {
+        const expectedBackgroundApplied = Boolean(resolvedTextures.backgroundTextureUri);
+        const expectedForegroundApplied = Boolean(resolvedTextures.foregroundTextureUri);
+        const missingExpectedBackground =
+          expectedBackgroundApplied && payload.payload?.appliedBackground === false;
+        const missingExpectedForeground =
+          expectedForegroundApplied && payload.payload?.appliedForeground === false;
+
+        debugLog('phone-case-viewer', 'model loaded texture state', {
+          modelUrl,
+          expectedBackgroundApplied,
+          expectedForegroundApplied,
+          appliedBackground: payload.payload?.appliedBackground,
+          appliedForeground: payload.payload?.appliedForeground,
+          hasBackgroundTexture: payload.payload?.hasBackgroundTexture,
+          hasForegroundTexture: payload.payload?.hasForegroundTexture,
+          meshNames: payload.payload?.meshNames,
+        }, missingExpectedBackground || missingExpectedForeground ? 'warn' : 'log');
+
+        if (missingExpectedBackground || missingExpectedForeground) {
+          setModelReady(false);
+          setModelFailed(true);
+          onModelStateChange?.('failed');
+          return;
+        }
+
         setModelReady(true);
         setModelFailed(false);
         onModelStateChange?.('loaded');
@@ -1824,6 +1876,14 @@ function PhoneCaseModelViewerBase({
     } catch {
       // debugLog('phone-case-viewer', 'webview message', event.nativeEvent.data);
     }
+  };
+
+  const handleRenderProcessGone = (event: { nativeEvent?: unknown }) => {
+    debugLog('phone-case-viewer', 'webview render process gone', event.nativeEvent, 'error');
+    setModelReady(false);
+    setModelFailed(false);
+    onModelStateChange?.('loading');
+    setWebViewRevision((current) => current + 1);
   };
 
   if (!modelUrl) {
@@ -1879,6 +1939,7 @@ function PhoneCaseModelViewerBase({
   return (
     <View style={[{ overflow: 'hidden', backgroundColor: viewerBackgroundColor }, style]}>
       <WebView
+        key={webViewRevision}
         ref={webViewRef}
         originWhitelist={['*']}
         source={source}
@@ -1899,6 +1960,8 @@ function PhoneCaseModelViewerBase({
         onHttpError={(event) => {
           debugLog('phone-case-viewer', 'webview http error', event.nativeEvent, 'error');
         }}
+        onRenderProcessGone={handleRenderProcessGone}
+        onContentProcessDidTerminate={handleRenderProcessGone}
         scrollEnabled={false}
         bounces={false}
         androidLayerType="hardware"

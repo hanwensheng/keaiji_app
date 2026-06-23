@@ -140,7 +140,6 @@ export function AboutScreen() {
               marginTop: scaleSize(20),
               color: '#222222',
               fontSize: scaleSize(22),
-              lineHeight: scaleSize(28),
               fontWeight: '500',
             }}>
             壳爱记
@@ -158,7 +157,6 @@ export function AboutScreen() {
               style={{
                 color: '#666666',
                 fontSize: scaleSize(13),
-                lineHeight: scaleSize(18),
               }}>
               v{version}
             </Text>
@@ -190,7 +188,6 @@ export function AboutScreen() {
                 style={{
                   color: '#FFFFFF',
                   fontSize: scaleSize(15),
-                  lineHeight: scaleSize(20),
                   fontWeight: '600',
                 }}>
                 {checkingUpdate ? '检查中...' : '检查更新'}
@@ -213,7 +210,6 @@ export function AboutScreen() {
                 style={{
                   color: '#999999',
                   fontSize: scaleSize(15),
-                  lineHeight: scaleSize(20),
                   fontWeight: '500',
                 }}>
                 吐个槽
@@ -233,7 +229,6 @@ export function AboutScreen() {
                   style={{
                     color: '#8A8A8A',
                     fontSize: scaleSize(12),
-                    lineHeight: scaleSize(17),
                   }}>
                   用户协议
                 </Text>
@@ -244,7 +239,6 @@ export function AboutScreen() {
                   style={{
                     color: '#8A8A8A',
                     fontSize: scaleSize(12),
-                    lineHeight: scaleSize(17),
                   }}>
                   隐私政策
                 </Text>
@@ -254,7 +248,6 @@ export function AboutScreen() {
                 style={{
                   color: '#8A8A8A',
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(17),
                 }}>
                 B2-20090059-1624A
               </Text>
@@ -265,7 +258,6 @@ export function AboutScreen() {
                 marginTop: scaleSize(10),
                 color: '#B0B0B0',
                 fontSize: scaleSize(11),
-                lineHeight: scaleSize(16),
                 textAlign: 'center',
               }}>
               Copyright @2018 - 2026 KeAiJi Inc.{'\n'}All Rights Reserved.

@@ -84,7 +84,6 @@ export function BrandSwitchTabs({
                   style={{
                     color: isSelected ? '#222222' : '#999999',
                     fontSize: scaleSize(isSelected ? 14 : 12),
-                    lineHeight: scaleSize(18),
                     fontWeight: isSelected ? '500' : '400',
                     textAlign: 'center',
                     includeFontPadding: false,

@@ -161,7 +161,6 @@ export function PhoneLoginScreen() {
             style={{
               color: '#222222',
               fontSize: scaleSize(28),
-              lineHeight: scaleSize(36),
               fontWeight: '700',
             }}>
             {isWechatBindMode ? '绑定手机号' : '手机号登录'}
@@ -173,7 +172,6 @@ export function PhoneLoginScreen() {
               marginTop: scaleSize(8),
               color: '#8E8E93',
               fontSize: scaleSize(14),
-              lineHeight: scaleSize(20),
               textAlign: 'center',
             }}>
               微信登录前需要先完成手机号绑定
@@ -197,7 +195,6 @@ export function PhoneLoginScreen() {
               style={{
                 color: '#222222',
                 fontSize: scaleSize(16),
-                lineHeight: scaleSize(22),
                 fontWeight: '500',
               }}>
               +86
@@ -223,7 +220,6 @@ export function PhoneLoginScreen() {
                 color: '#222222',
                 fontSize: scaleSize(14),
               }}
-              lineHeight={20}
               value={phone}
             />
           </View>
@@ -258,7 +254,6 @@ export function PhoneLoginScreen() {
                 style={{
                   color: '#666666',
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(18),
                 }}>
                 返回登录方式选择
               </Text>

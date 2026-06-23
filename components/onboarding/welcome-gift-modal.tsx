@@ -87,7 +87,6 @@ export function WelcomeGiftModal({
                     style={{
                       color: '#FF0000',
                       fontSize: scaleSize(20),
-                      lineHeight: scaleSize(26),
                       fontWeight: '700',
                     }}>
                     ¥
@@ -96,7 +95,6 @@ export function WelcomeGiftModal({
                     style={{
                       color: '#FF0000',
                       fontSize: scaleSize(40),
-                      lineHeight: scaleSize(42),
                       fontWeight: '700',
                     }}>
                     50
@@ -116,7 +114,6 @@ export function WelcomeGiftModal({
                     style={{
                       color: '#FF5C68',
                       fontSize: scaleSize(11),
-                      lineHeight: scaleSize(14),
                     }}>
                     新人券
                   </Text>
@@ -137,7 +134,6 @@ export function WelcomeGiftModal({
                   style={{
                     color: '#222222',
                     fontSize: scaleSize(18),
-                    lineHeight: scaleSize(24),
                     fontWeight: '700',
                   }}>
                   恭喜获得新人礼包
@@ -147,7 +143,6 @@ export function WelcomeGiftModal({
                     marginTop: scaleSize(6),
                     color: '#666666',
                     fontSize: scaleSize(13),
-                    lineHeight: scaleSize(18),
                   }}>
                   无使用门槛
                 </Text>
@@ -156,7 +151,6 @@ export function WelcomeGiftModal({
                     marginTop: scaleSize(10),
                     color: '#FF0000',
                     fontSize: scaleSize(14),
-                    lineHeight: scaleSize(18),
                     fontWeight: '600',
                   }}>
                   23:59:59 后过期
@@ -220,7 +214,6 @@ export function WelcomeGiftModal({
                 style={{
                   color: '#595959',
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(17),
                 }}>
                 随便看看
               </Text>

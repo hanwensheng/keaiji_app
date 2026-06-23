@@ -44,7 +44,6 @@ export function CarrierAuthAgreementsScreen() {
           style={{
             color: '#555555',
             fontSize: scaleSize(13),
-            lineHeight: scaleSize(20),
           }}>
           {isResolving
             ? '正在识别当前用于认证的运营商...'
@@ -69,7 +68,6 @@ export function CarrierAuthAgreementsScreen() {
               style={{
                 color: '#FFFFFF',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(20),
                 fontWeight: '500',
               }}>
               重新识别

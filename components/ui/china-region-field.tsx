@@ -48,7 +48,6 @@ export function ChinaRegionField({
           style={{
             color: hasValue ? '#222222' : '#C5C5C5',
             fontSize: scaleSize(16),
-            lineHeight: scaleSize(20),
             ...(textStyle ?? {}),
           }}>
           {hasValue ? value.trim() : placeholder}

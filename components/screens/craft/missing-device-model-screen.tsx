@@ -44,7 +44,6 @@ function InputCard({ label, placeholder, value, onChangeText, scaleSize }: Input
         style={{
           color: '#222222',
           fontSize: scaleSize(14),
-          lineHeight: scaleSize(20),
           fontWeight: '400',
           includeFontPadding: false,
         }}>
@@ -65,7 +64,6 @@ function InputCard({ label, placeholder, value, onChangeText, scaleSize }: Input
           color: '#222222',
           fontSize: scaleSize(12),
         }}
-        lineHeight={14}
       />
     </View>
   );
@@ -173,7 +171,6 @@ export function MissingDeviceModelScreen() {
             style={{
               color: '#222222',
               fontSize: scaleSize(16),
-              lineHeight: scaleSize(22),
               fontWeight: '500',
             }}>
             缺少手机型号登记
@@ -210,7 +207,6 @@ export function MissingDeviceModelScreen() {
               marginTop: scaleSize(20),
               color: '#999999',
               fontSize: scaleSize(12),
-              lineHeight: scaleSize(18),
               fontWeight: '400',
             }}>
             {DESCRIPTION_TEXT}
@@ -237,7 +233,6 @@ export function MissingDeviceModelScreen() {
               style={{
                 color: '#FFFFFF',
                 fontSize: scaleSize(16),
-                lineHeight: scaleSize(20),
                 fontWeight: '500',
               }}>
               {submitting ? '提交中...' : '立即提交'}

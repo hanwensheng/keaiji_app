@@ -286,7 +286,6 @@ function StepCard({
             style={{
               color: titleColor,
               fontSize: scaleSize(12),
-              lineHeight: scaleSize(12),
               fontStyle: 'italic',
               fontWeight: '600',
             }}>
@@ -297,7 +296,6 @@ function StepCard({
               marginLeft: scaleSize(8),
               color: titleColor,
               fontSize: scaleSize(13),
-              lineHeight: scaleSize(18),
               fontWeight: '600',
             }}>
               {title}
@@ -317,7 +315,6 @@ function StepCard({
               style={{
                 color: hasCompletedValue ? '#3A3A3A' : '#8E8E8E',
                 fontSize: scaleSize(12),
-                lineHeight: scaleSize(18),
                 fontWeight: hasCompletedValue ? '500' : '400',
               }}>
               {detailText}
@@ -330,7 +327,6 @@ function StepCard({
                   marginTop: scaleSize(4),
                   color: '#3A3A3A',
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(18),
                 }}>
                 {secondaryValue}
               </Text>
@@ -459,7 +455,6 @@ function CraftBottomActions({
               style={{
                 color: '#15171E',
                 fontSize: scaleSize(15),
-                lineHeight: scaleSize(20),
                 fontWeight: '600',
                 textDecorationLine: 'none',
               }}>
@@ -482,7 +477,6 @@ function CraftBottomActions({
             style={{
               color: '#FFFFFF',
               fontSize: scaleSize(15),
-              lineHeight: scaleSize(20),
               fontWeight: '600',
               textDecorationLine: 'none',
             }}>
@@ -1062,6 +1056,8 @@ export function SelectCraftScreen() {
     setPreviewing(true);
 
     try {
+      const dualPreviewForegroundTextureUri = diySummary?.printImg2Uri;
+      const dualPreviewBackgroundTextureUri = dualPreviewForegroundTextureUri ? undefined : diySummary?.printImg1Uri;
       const sessionId = createPreviewSession({
         source: 'craft',
         title: '预览',
@@ -1074,9 +1070,13 @@ export function SelectCraftScreen() {
         baseTextureUri: previewModelAssets.caseBackImageUri ?? previewModelAssets.caseBaseImageUri,
         caseMaterialTextureUri: previewModelAssets.caseMaterialImageUri,
         maskTextureUri: previewModelAssets.caseMaskImageUri,
-        backgroundTextureUri: previewModelAssets.craftMode === 'dual' ? diySummary?.printImg1Uri : undefined,
+        backgroundTextureUri:
+          previewModelAssets.craftMode === 'dual' ? dualPreviewBackgroundTextureUri : undefined,
         backgroundLayerOpacity: 1,
-        foregroundTextureUri: previewModelAssets.craftMode === 'dual' ? diySummary?.printImg2Uri : diySummary?.printImg1Uri,
+        foregroundTextureUri:
+          previewModelAssets.craftMode === 'dual'
+            ? dualPreviewForegroundTextureUri ?? dualPreviewBackgroundTextureUri
+            : diySummary?.printImg1Uri,
         allowZRotation: false,
       });
 

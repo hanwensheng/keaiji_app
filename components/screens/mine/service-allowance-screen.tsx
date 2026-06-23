@@ -34,7 +34,6 @@ export function ServiceAllowanceScreen() {
                 style={{
                   color: '#8B8B8B',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(20),
                 }}>
                 我的收入
               </Text>
@@ -44,7 +43,6 @@ export function ServiceAllowanceScreen() {
                   marginTop: scaleSize(14),
                   color: '#222222',
                   fontSize: scaleSize(20),
-                  lineHeight: scaleSize(28),
                   fontWeight: '700',
                 }}>
                 ¥ {allowance.toFixed(2)}
@@ -67,7 +65,6 @@ export function ServiceAllowanceScreen() {
                 style={{
                   color: '#FFFFFF',
                   fontSize: scaleSize(16),
-                  lineHeight: scaleSize(20),
                   fontWeight: '600',
                 }}>
                 立即提现

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -80,7 +81,9 @@ export function SelectEffectScreen() {
   const [draftId, setDraftId] = useState<string | null>(pickFirstParam(params.draftId) ?? null);
   const [isHydratingDraft, setIsHydratingDraft] = useState(true);
   const [isLoadingEffects, setIsLoadingEffects] = useState(true);
+  const [stageRemountKey, setStageRemountKey] = useState(0);
   const isOpeningPreviewRef = useRef(false);
+  const shouldRemountStageOnFocusRef = useRef(false);
   const openingPreviewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const selectionOptions = useMemo(() => buildSelectionOptions(effectOptions), [effectOptions]);
@@ -185,6 +188,13 @@ export function SelectEffectScreen() {
     };
   }, []);
 
+  useFocusEffect(() => {
+    if (shouldRemountStageOnFocusRef.current) {
+      shouldRemountStageOnFocusRef.current = false;
+      setStageRemountKey((current) => current + 1);
+    }
+  });
+
   const goBackToCraft = () => {
     if (router.canGoBack()) {
       router.back();
@@ -223,6 +233,7 @@ export function SelectEffectScreen() {
     }
 
     isOpeningPreviewRef.current = true;
+    shouldRemountStageOnFocusRef.current = true;
     router.push({
       pathname: '/effect-model-preview',
       params: {
@@ -297,6 +308,7 @@ export function SelectEffectScreen() {
               }}>
               <View style={{ width: '100%', height: mediaStageHeight }}>
                 <EffectMediaStage
+                  key={stageRemountKey}
                   items={mediaItems}
                   mediaIndex={mediaIndex}
                   onChangeIndex={setMediaIndex}
@@ -356,7 +368,6 @@ export function SelectEffectScreen() {
                       right: scaleSize(20),
                       color: 'rgba(255,255,255,0.72)',
                       fontSize: scaleSize(12),
-                      lineHeight: scaleSize(16),
                       fontWeight: '400',
                     }}>
                     {counter}

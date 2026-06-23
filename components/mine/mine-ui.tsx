@@ -144,7 +144,6 @@ export function MinePageShell({
                   flex: 1,
                   color: '#222222',
                   fontSize: scaleSize(15),
-                  lineHeight: scaleSize(21),
                   fontWeight: '500',
                 }}>
                 {title}
@@ -223,7 +222,6 @@ export function MineSectionTitle({
         marginBottom: scaleSize(marginBottom),
         color: '#222222',
         fontSize: scaleSize(fontSize),
-        lineHeight: scaleSize(fontSize + 6),
         fontWeight: '600',
       }}>
       {children}
@@ -293,7 +291,6 @@ export function MineListRow({
           style={{
             color: titleColor,
             fontSize: scaleSize(titleFontSize),
-            lineHeight: scaleSize(titleFontSize + 5),
             fontWeight: titleFontWeight,
           }}>
           {title}
@@ -305,7 +302,6 @@ export function MineListRow({
               marginTop: scaleSize(4),
               color: '#9B9B9B',
               fontSize: scaleSize(subtitleFontSize),
-              lineHeight: scaleSize(subtitleFontSize + 5),
               fontWeight: '400',
             }}>
             {subtitle}
@@ -318,7 +314,6 @@ export function MineListRow({
           style={{
             color: '#8A8A8A',
             fontSize: scaleSize(rightFontSize),
-            lineHeight: scaleSize(rightFontSize + 4),
             fontWeight: '400',
           }}>
           {rightText}

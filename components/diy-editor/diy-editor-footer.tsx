@@ -63,7 +63,6 @@ export const DiyEditorFooter = memo(function DiyEditorFooter({
               style={{
                 color: '#222222',
                 fontSize: scaleSize(16),
-                lineHeight: scaleSize(20),
                 fontWeight: '500',
               }}>
               预览
@@ -85,7 +84,6 @@ export const DiyEditorFooter = memo(function DiyEditorFooter({
             style={{
               color: '#FFFFFF',
               fontSize: scaleSize(16),
-              lineHeight: scaleSize(20),
               fontWeight: '500',
             }}>
             {submitting ? '正在生成...' : '提交设计'}

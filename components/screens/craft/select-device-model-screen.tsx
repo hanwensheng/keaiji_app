@@ -228,7 +228,6 @@ export function SelectDeviceModelScreen() {
           style={{
             color: '#222222',
             fontSize: scaleSize(16),
-            lineHeight: scaleSize(22),
             fontWeight: '500',
           }}>
           选择手机型号
@@ -247,7 +246,6 @@ export function SelectDeviceModelScreen() {
             style={{
               color: '#222222',
               fontSize: scaleSize(14),
-              lineHeight: scaleSize(16),
               fontWeight: '400',
             }}>
             未找到手机型号？
@@ -291,7 +289,6 @@ export function SelectDeviceModelScreen() {
                   style={{
                     color: '#A0A0A0',
                     fontSize: scaleSize(13),
-                    lineHeight: scaleSize(18),
                   }}>
                   正在加载机型列表...
                 </Text>
@@ -309,7 +306,6 @@ export function SelectDeviceModelScreen() {
                   style={{
                     color: '#A0A0A0',
                     fontSize: scaleSize(13),
-                    lineHeight: scaleSize(18),
                   }}>
                   当前品牌暂无机型数据
                 </Text>
@@ -359,7 +355,6 @@ export function SelectDeviceModelScreen() {
                       style={{
                         color: '#222222',
                         fontSize: scaleSize(13),
-                        lineHeight: scaleSize(16),
                         fontWeight: '400',
                       }}>
                       {isSubmittingCurrentModel ? `${modelName}  处理中...` : modelName}

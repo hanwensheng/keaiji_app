@@ -260,7 +260,6 @@ export function OrderConfirmScreen() {
                   style={{
                     color: '#4B4B4B',
                     fontSize: scaleSize(13),
-                    lineHeight: scaleSize(18),
                     fontWeight: '500',
                   }}>
                   {product?.modelName ?? 'Iphone 17 promax'}
@@ -271,7 +270,6 @@ export function OrderConfirmScreen() {
                     marginTop: scaleSize(8),
                     color: '#5A5A5A',
                     fontSize: scaleSize(12),
-                    lineHeight: scaleSize(17),
                   }}>
                   注塑工艺：
                   {product?.effectLabel ?? '未选择工艺'}
@@ -281,7 +279,6 @@ export function OrderConfirmScreen() {
                     marginTop: scaleSize(4),
                     color: '#5A5A5A',
                     fontSize: scaleSize(12),
-                    lineHeight: scaleSize(17),
                   }}>
                   手机壳材质：
                   {product?.materialLabel ?? '未选择材质'}
@@ -292,7 +289,6 @@ export function OrderConfirmScreen() {
                     style={{
                       color: '#222222',
                       fontSize: scaleSize(16),
-                      lineHeight: scaleSize(20),
                       fontWeight: '700',
                     }}>
                     ¥{formatPrice(product?.unitSalePrice ?? 0)}
@@ -302,7 +298,6 @@ export function OrderConfirmScreen() {
                       marginLeft: scaleSize(8),
                       color: '#C4C4C4',
                       fontSize: scaleSize(12),
-                      lineHeight: scaleSize(16),
                       textDecorationLine: 'line-through',
                     }}>
                     ¥{formatPrice(product?.unitOriginalPrice ?? product?.unitSalePrice ?? 0)}
@@ -330,7 +325,6 @@ export function OrderConfirmScreen() {
                 style={{
                   color: '#C1C1C1',
                   fontSize: scaleSize(13),
-                  lineHeight: scaleSize(18),
                 }}>
                 优惠券
               </Text>
@@ -339,7 +333,6 @@ export function OrderConfirmScreen() {
                 style={{
                   color: '#8A8A8A',
                   fontSize: scaleSize(13),
-                  lineHeight: scaleSize(18),
                 }}>
                 暂无优惠券
               </Text>
@@ -357,7 +350,6 @@ export function OrderConfirmScreen() {
                 style={{
                   color: '#999999',
                   fontSize: scaleSize(13),
-                  lineHeight: scaleSize(18),
                 }}>
                 合计：
               </Text>
@@ -366,7 +358,6 @@ export function OrderConfirmScreen() {
                 style={{
                   color: '#222222',
                   fontSize: scaleSize(16),
-                  lineHeight: scaleSize(20),
                   fontWeight: '700',
                 }}>
                 ¥{formatPrice(payableAmount)}
@@ -408,7 +399,6 @@ function SummaryRow({
         style={{
           color: '#C1C1C1',
           fontSize: scaleSize(13),
-          lineHeight: scaleSize(18),
         }}>
         {label}
       </Text>
@@ -417,7 +407,6 @@ function SummaryRow({
         style={{
           color: '#8A8A8A',
           fontSize: scaleSize(13),
-          lineHeight: scaleSize(18),
         }}>
         {value}
       </Text>

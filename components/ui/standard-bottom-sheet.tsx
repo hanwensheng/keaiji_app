@@ -120,7 +120,6 @@ export function StandardBottomSheet({
               {
                 color: '#222222',
                 fontSize: scaleSize(20),
-                lineHeight: scaleSize(20),
                 fontStyle: 'normal',
                 fontWeight: '500',
                 textAlign: isCentered ? 'center' : 'left',
@@ -139,7 +138,6 @@ export function StandardBottomSheet({
                 marginTop: scaleSize(12),
                 color: '#222222',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(24),
                 fontStyle: 'normal',
                 fontWeight: '400',
                 textAlign: isCentered ? 'center' : 'left',

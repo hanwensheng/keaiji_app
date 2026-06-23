@@ -134,7 +134,6 @@ export function LoginCodeScreen() {
           style={{
             color: '#222222',
             fontSize: scaleSize(28),
-            lineHeight: scaleSize(36),
             fontWeight: '700',
             textAlign: 'center',
           }}>
@@ -147,7 +146,6 @@ export function LoginCodeScreen() {
               marginTop: scaleSize(8),
               color: '#8E8E93',
               fontSize: scaleSize(14),
-              lineHeight: scaleSize(20),
               textAlign: 'center',
             }}>
             {isWechatBindMode ? '输入短信验证码后将自动完成微信登录' : `已发送至 ${maskPhoneNumber(phone)}`}
@@ -178,7 +176,6 @@ export function LoginCodeScreen() {
                   style={{
                     color: '#222222',
                     fontSize: scaleSize(28),
-                    lineHeight: scaleSize(34),
                     fontWeight: '700',
                   }}>
                   {value ?? ''}
@@ -194,7 +191,6 @@ export function LoginCodeScreen() {
             marginTop: scaleSize(18),
             color: error ? '#E5484D' : loading ? '#8E8E93' : 'transparent',
             fontSize: scaleSize(13),
-            lineHeight: scaleSize(18),
             textAlign: 'center',
           }}>
           {error || (loading ? '验证中...' : ' ')}
@@ -238,7 +234,6 @@ export function LoginCodeScreen() {
                       style={{
                         color: '#222222',
                         fontSize: item.key === 'delete' ? scaleSize(18) : scaleSize(24),
-                        lineHeight: item.key === 'delete' ? scaleSize(22) : scaleSize(28),
                         fontWeight: item.key === 'delete' ? '500' : '400',
                       }}>
                       {item.label}
@@ -250,7 +245,6 @@ export function LoginCodeScreen() {
                           marginTop: scaleSize(-2),
                           color: '#5F5F5F',
                           fontSize: scaleSize(8),
-                          lineHeight: scaleSize(10),
                           fontWeight: '500',
                         }}>
                         {item.subLabel}

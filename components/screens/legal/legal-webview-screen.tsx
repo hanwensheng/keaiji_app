@@ -56,7 +56,6 @@ export function LegalWebViewScreen() {
                     marginTop: scaleSize(8),
                     color: '#666666',
                     fontSize: scaleSize(13),
-                    lineHeight: scaleSize(18),
                   }}>
                   加载中...
                 </Text>
@@ -80,7 +79,6 @@ export function LegalWebViewScreen() {
                 style={{
                   color: '#666666',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(22),
                   textAlign: 'center',
                 }}>
                 {loadError}
@@ -100,7 +98,6 @@ export function LegalWebViewScreen() {
             style={{
               color: '#666666',
               fontSize: scaleSize(14),
-              lineHeight: scaleSize(22),
               textAlign: 'center',
             }}>
             协议地址不可用，请稍后重试。

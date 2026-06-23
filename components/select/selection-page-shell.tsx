@@ -219,9 +219,12 @@ function MultiDraftTabs({
         }}>
         {items.map((item, index) => {
           const active = item.draftId === activeDraftId;
+          const isMyDesignsTab = item.type === 'my-designs';
           const activeLabel = item.fullLabel ?? item.label;
-          const inactiveWidth = item.type === 'my-designs' ? scaleSize(96) : scaleSize(98);
-          const inactiveTextWidth = item.type === 'my-designs' ? scaleSize(58) : scaleSize(58);
+          const activeWidth = scaleSize(116);
+          const activeMaxWidth = isMyDesignsTab ? scaleSize(118) : scaleSize(210);
+          const inactiveWidth = isMyDesignsTab ? scaleSize(42) : scaleSize(98);
+          const inactiveTextWidth = scaleSize(58);
 
           return (
             <Pressable
@@ -230,17 +233,18 @@ function MultiDraftTabs({
               style={{
                 position: 'relative',
                 height: active ? scaleSize(48) : scaleSize(42),
-                minWidth: active ? scaleSize(116) : inactiveWidth,
-                maxWidth: active ? scaleSize(210) : inactiveWidth,
+                minWidth: active ? activeWidth : inactiveWidth,
+                maxWidth: active ? activeMaxWidth : inactiveWidth,
                 marginTop: active ? 0 : scaleSize(6),
                 marginRight: scaleSize(2),
-                paddingLeft: active ? scaleSize(14) : scaleSize(16),
-                paddingRight: active ? scaleSize(16) : scaleSize(12),
+                paddingLeft: isMyDesignsTab && !active ? 0 : active ? scaleSize(14) : scaleSize(16),
+                paddingRight: isMyDesignsTab && !active ? 0 : active ? scaleSize(16) : scaleSize(12),
                 borderTopLeftRadius: scaleSize(20),
                 borderTopRightRadius: scaleSize(20),
                 backgroundColor: active ? '#FFFFFF' : 'transparent',
                 flexDirection: 'row',
                 alignItems: 'center',
+                justifyContent: isMyDesignsTab && !active ? 'center' : 'flex-start',
                 overflow: 'visible',
               }}>
               {active ? (
@@ -303,22 +307,23 @@ function MultiDraftTabs({
                 scaleSize={scaleSize}
               />
 
-              <Text
-                numberOfLines={1}
-                ellipsizeMode="tail"
-                style={{
-                  flexShrink: active ? 1 : 0,
-                  width: active ? undefined : inactiveTextWidth,
-                  maxWidth: active ? scaleSize(150) : inactiveTextWidth,
-                  marginLeft: scaleSize(6),
-                  color: active ? '#222222' : '#A5A5A5',
-                  fontSize: scaleSize(12),
-                  lineHeight: scaleSize(16),
-                  fontWeight: active ? '500' : '400',
-                  includeFontPadding: false,
-                }}>
-                {active ? activeLabel : item.label}
-              </Text>
+              {isMyDesignsTab && !active ? null : (
+                <Text
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                  style={{
+                    flexShrink: active ? 1 : 0,
+                    width: active ? undefined : inactiveTextWidth,
+                    maxWidth: active ? scaleSize(150) : inactiveTextWidth,
+                    marginLeft: scaleSize(6),
+                    color: active ? '#222222' : '#A5A5A5',
+                    fontSize: scaleSize(12),
+                    fontWeight: active ? '500' : '400',
+                    includeFontPadding: false,
+                  }}>
+                  {active ? activeLabel : item.label}
+                </Text>
+              )}
             </Pressable>
           );
         })}
@@ -505,7 +510,6 @@ function MoreMenu({
             marginLeft: scaleSize(8),
             color: '#222222',
             fontSize: scaleSize(14),
-            lineHeight: scaleSize(16),
             fontWeight: '400',
           }}>
           切换型号
@@ -526,7 +530,6 @@ function MoreMenu({
             marginLeft: scaleSize(8),
             color: '#222222',
             fontSize: scaleSize(14),
-            lineHeight: scaleSize(16),
             fontWeight: '400',
           }}>
           删除设计
@@ -603,10 +606,8 @@ function SelectionActionSheet({
       bottomPadding={scaleSize(SELECTION_SHEET_BOTTOM_PADDING)}
       showCloseIcon
       titleStyle={{
-        // lineHeight: scaleSize(28),
       }}
       descriptionStyle={{
-        // lineHeight: scaleSize(24),
       }}>
       <View
         style={{
@@ -777,7 +778,6 @@ export function SelectionPageShell({
                 flex: 1,
                 color: '#222222',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(18),
                 fontWeight: '500',
                 includeFontPadding: false,
               }}>
@@ -827,7 +827,6 @@ export function SelectionPageShell({
                 flex: 1,
                 color: '#222222',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(18),
                 fontWeight: '500',
                 includeFontPadding: false,
               }}>

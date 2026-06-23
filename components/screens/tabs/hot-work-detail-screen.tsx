@@ -150,7 +150,6 @@ export function HotWorkDetailScreen() {
             flex: 1,
             color: '#FFFFFF',
             fontSize: scaleSize(16),
-            lineHeight: scaleSize(22),
             fontWeight: '600',
         }}>
           作品详情
@@ -203,7 +202,7 @@ export function HotWorkDetailScreen() {
               alignItems: 'center',
               justifyContent: 'center',
             }}>
-            <Text style={{ color: 'rgba(255,255,255,0.58)', fontSize: scaleSize(14), lineHeight: scaleSize(20) }}>
+            <Text style={{ color: 'rgba(255,255,255,0.58)', fontSize: scaleSize(14)}}>
               暂无预览图
             </Text>
           </View>
@@ -241,7 +240,6 @@ export function HotWorkDetailScreen() {
                 marginLeft: scaleSize(8),
                 color: 'rgba(255,255,255,0.82)',
                 fontSize: scaleSize(12),
-                lineHeight: scaleSize(17),
                 flexShrink: 1,
               }}>
               {[detail?.modelLabel, detail?.craftLabel, detail?.materialLabel].filter(Boolean).join('   ')}

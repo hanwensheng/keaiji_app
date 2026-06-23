@@ -159,7 +159,6 @@ export function OrderReviewScreen() {
             style={{
               color: '#999999',
               fontSize: scaleSize(14),
-              lineHeight: scaleSize(20),
             }}>
             当前订单不存在
           </Text>
@@ -199,7 +198,6 @@ export function OrderReviewScreen() {
                 style={{
                   color: '#222222',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(20),
                   fontWeight: '400',
                 }}>
                 商品评分
@@ -223,7 +221,6 @@ export function OrderReviewScreen() {
                 style={{
                   color: '#FF5B5B',
                   fontSize: scaleSize(12),
-                  lineHeight: scaleSize(16),
                   fontWeight: '400',
                 }}>
                 写真实评价且满10字，返50元现金
@@ -271,7 +268,6 @@ export function OrderReviewScreen() {
                         style={{
                           color: selected ? '#222222' : '#8C8C8C',
                           fontSize: scaleSize(12),
-                          lineHeight: scaleSize(16),
                           fontWeight: '400',
                         }}>
                         {tag}
@@ -291,7 +287,6 @@ export function OrderReviewScreen() {
                   marginTop: scaleSize(12),
                   color: '#555555',
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(20),
                   textAlignVertical: 'top',
                 }}
                 value={content}
@@ -329,7 +324,6 @@ export function OrderReviewScreen() {
                     style={{
                       color: '#FFFFFF',
                       fontSize: scaleSize(10),
-                      lineHeight: scaleSize(14),
                       fontWeight: '500',
                     }}>
                     实物怎么样？
@@ -382,7 +376,6 @@ export function OrderReviewScreen() {
                       style={{
                         color: '#454545',
                         fontSize: scaleSize(12),
-                        lineHeight: scaleSize(12),
                         fontWeight: '500',
                       }}>
                       －
@@ -416,7 +409,6 @@ export function OrderReviewScreen() {
                       style={{
                         color: '#222222',
                         fontSize: scaleSize(34),
-                        lineHeight: scaleSize(34),
                         fontWeight: '300',
                       }}>
                       +
@@ -432,7 +424,6 @@ export function OrderReviewScreen() {
                       style={{
                         color: '#A0A0A0',
                         fontSize: scaleSize(12),
-                        lineHeight: scaleSize(17),
                         fontWeight: '400',
                       }}>
                       上传图片/视频
@@ -442,7 +433,6 @@ export function OrderReviewScreen() {
                         marginTop: scaleSize(4),
                         color: '#A0A0A0',
                         fontSize: scaleSize(12),
-                        lineHeight: scaleSize(17),
                         fontWeight: '400',
                       }}>
                       能更有效帮助其他人哦～
@@ -471,7 +461,6 @@ export function OrderReviewScreen() {
                 marginLeft: scaleSize(10),
                 color: '#9D9D9D',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(18),
               }}>
                 匿名评价
               </Text>
@@ -480,7 +469,6 @@ export function OrderReviewScreen() {
                 marginLeft: scaleSize(6),
                 color: '#7D7D7D',
                 fontSize: scaleSize(14),
-                lineHeight: scaleSize(18),
               }}>
               ⓘ
             </Text>
@@ -510,7 +498,6 @@ function OrderSummaryCard({ order }: { order: OrderRecord }) {
             style={{
               color: '#2F2F2F',
               fontSize: scaleSize(15),
-              lineHeight: scaleSize(21),
               fontWeight: '400',
             }}>
             {order.product.modelName}
@@ -521,7 +508,6 @@ function OrderSummaryCard({ order }: { order: OrderRecord }) {
               marginTop: scaleSize(10),
               color: '#5A5A5A',
               fontSize: scaleSize(12),
-              lineHeight: scaleSize(17),
             }}>
             注塑工艺：
             {order.product.effectLabel}
@@ -531,7 +517,6 @@ function OrderSummaryCard({ order }: { order: OrderRecord }) {
               marginTop: scaleSize(2),
               color: '#5A5A5A',
               fontSize: scaleSize(12),
-              lineHeight: scaleSize(17),
             }}>
             手机壳材质：
             {order.product.materialLabel}
@@ -543,7 +528,6 @@ function OrderSummaryCard({ order }: { order: OrderRecord }) {
             style={{
               color: '#222222',
               fontSize: scaleSize(20),
-              lineHeight: scaleSize(24),
               fontWeight: '700',
             }}>
             ¥{order.payableAmount}
@@ -553,7 +537,6 @@ function OrderSummaryCard({ order }: { order: OrderRecord }) {
               marginTop: scaleSize(6),
               color: '#C3C3C3',
               fontSize: scaleSize(12),
-              lineHeight: scaleSize(16),
             }}>
             ×{order.quantity}
           </Text>
@@ -618,7 +601,6 @@ function ReviewSuccessSheet({
           marginHorizontal: scaleSize(20),
           color: '#222222',
           fontSize: scaleSize(16),
-          lineHeight: scaleSize(24),
           fontWeight: '400',
           textAlign: 'center',
           includeFontPadding: false,
@@ -631,7 +613,6 @@ function ReviewSuccessSheet({
           marginHorizontal: scaleSize(20),
           color: '#222222',
           fontSize: scaleSize(12),
-          lineHeight: scaleSize(12),
           fontWeight: '400',
           textAlign: 'center',
           includeFontPadding: false,
@@ -644,7 +625,6 @@ function ReviewSuccessSheet({
           marginHorizontal: scaleSize(20),
           color: '#222222',
           fontSize: scaleSize(12),
-          lineHeight: scaleSize(12),
           fontWeight: '400',
           textAlign: 'center',
           includeFontPadding: false,
@@ -657,7 +637,7 @@ function ReviewSuccessSheet({
         onPress={onClose}
         variant="outline"
         style={{ marginTop: scaleSize(40) }}
-        textStyle={{ fontSize: scaleSize(16), lineHeight: scaleSize(16), fontWeight: '500' }}
+        textStyle={{ fontSize: scaleSize(16), fontWeight: '500' }}
       />
     </OrderSheetContainer>
   );

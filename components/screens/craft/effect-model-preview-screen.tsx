@@ -160,7 +160,6 @@ export function EffectModelPreviewScreen() {
               right: scaleSize(12),
               color: '#FFFFFF',
               fontSize: scaleSize(16),
-              lineHeight: scaleSize(22),
               fontWeight: '500',
             }}>
             查看
@@ -211,7 +210,6 @@ export function EffectModelPreviewScreen() {
               maxWidth: scaleSize(180),
               color: '#FFFFFF',
               fontSize: scaleSize(12),
-              lineHeight: scaleSize(12),
               fontWeight: '400',
             }}>
             {selectedEffect.label || '当前预览'}

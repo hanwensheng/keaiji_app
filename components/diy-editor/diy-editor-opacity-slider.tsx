@@ -73,7 +73,6 @@ export const DiyEditorOpacitySlider = memo(function DiyEditorOpacitySlider({
         style={{
           color: '#222222',
           fontSize: scaleSize(10),
-          lineHeight: scaleSize(14),
           textAlign: 'center',
         }}>
         {labelText}
@@ -146,7 +145,6 @@ export const DiyEditorOpacitySlider = memo(function DiyEditorOpacitySlider({
         style={{
           color: '#222222',
           fontSize: scaleSize(12),
-          lineHeight: scaleSize(14),
           fontWeight: '500',
           textAlign: 'center',
         }}>

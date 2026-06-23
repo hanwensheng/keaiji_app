@@ -33,7 +33,6 @@ export function CouponsScreen() {
                 marginTop: scaleSize(12),
                 color: '#8A8A8A',
                 fontSize: scaleSize(13),
-                lineHeight: scaleSize(18),
               }}>
               正在加载优惠券...
             </Text>
@@ -73,7 +72,6 @@ export function CouponsScreen() {
                     style={{
                       color: '#222222',
                       fontSize: scaleSize(15),
-                      lineHeight: scaleSize(20),
                       fontWeight: '700',
                       marginRight: scaleSize(2),
                     }}>
@@ -84,7 +82,6 @@ export function CouponsScreen() {
                     style={{
                       color: '#222222',
                       fontSize: scaleSize(34),
-                      lineHeight: scaleSize(40),
                       fontWeight: '700',
                     }}>
                     {coupon.amount}
@@ -96,7 +93,6 @@ export function CouponsScreen() {
                     marginTop: scaleSize(6),
                     color: '#5B5B5B',
                     fontSize: scaleSize(13),
-                    lineHeight: scaleSize(18),
                   }}>
                   {coupon.amountLabel}
                 </Text>
@@ -116,7 +112,6 @@ export function CouponsScreen() {
                   style={{
                     color: '#222222',
                     fontSize: scaleSize(17),
-                    lineHeight: scaleSize(23),
                     fontWeight: '600',
                   }}>
                   {coupon.title}
@@ -127,7 +122,6 @@ export function CouponsScreen() {
                     marginTop: scaleSize(6),
                     color: '#7A7A7A',
                     fontSize: scaleSize(14),
-                    lineHeight: scaleSize(20),
                   }}>
                   {coupon.subtitle}
                 </Text>
@@ -137,7 +131,6 @@ export function CouponsScreen() {
                     marginTop: scaleSize(10),
                     color: '#9C9C9C',
                     fontSize: scaleSize(13),
-                    lineHeight: scaleSize(18),
                   }}>
                   {coupon.expiryText}
                 </Text>
@@ -160,7 +153,6 @@ export function CouponsScreen() {
                   style={{
                     color: '#777777',
                     fontSize: scaleSize(13),
-                    lineHeight: scaleSize(17),
                     fontWeight: '500',
                   }}>
                   使用
