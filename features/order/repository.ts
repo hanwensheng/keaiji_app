@@ -33,10 +33,6 @@ import type {
 const ORDER_RECORDS_STORAGE_KEY = 'order.records.v1';
 const ORDER_PAYMENT_EXPIRATION_MINUTES = 5;
 const ORDER_REFUND_WINDOW_HOURS = 2;
-const ORDER_PAY_STATUS_POLL_ATTEMPTS = 4;
-const ORDER_PAY_STATUS_POLL_INTERVAL_MS = 1500;
-const ORDER_CREATE_PAY_STATUS_POLL_ATTEMPTS = 1;
-const ORDER_CREATE_PAY_STATUS_POLL_INTERVAL_MS = 0;
 const DEVELOPMENT_ORDER_MOCK_ENABLED = Platform.OS === 'web';
 const DEVELOPMENT_ORDER_MOCK_IMAGE =
   'https://chinapass.oss-cn-beijing.aliyuncs.com/country/1760523902752_%E6%B5%8B%E8%AF%95%E5%9B%BE%E7%89%87.jpg';
@@ -1021,36 +1017,20 @@ async function handleWechatPay(
     throw new Error('后端未返回微信支付参数，无法拉起真实支付。');
   }
 
-  await requestWechatPay(payOptions, {
-    waitForResult: false,
+  return requestWechatPay(payOptions, {
+    waitForResult: true,
     resolveOnAppActive: options?.resolveOnAppActive,
   });
 }
 
-async function pollPaidOrderStatus(
-  baseOrder: OrderRecord,
-  options?: {
-    attempts?: number;
-    intervalMs?: number;
-  }
-) {
-  let latestOrder: OrderRecord | null = null;
-  const attempts = Math.max(1, options?.attempts ?? ORDER_PAY_STATUS_POLL_ATTEMPTS);
-  const intervalMs = Math.max(0, options?.intervalMs ?? ORDER_PAY_STATUS_POLL_INTERVAL_MS);
+type WechatPayResult = Awaited<ReturnType<typeof handleWechatPay>>;
 
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    latestOrder = await refreshOrderByIdentity(baseOrder);
-
-    if (latestOrder && latestOrder.status !== 'pending-payment') {
-      return latestOrder;
-    }
-
-    if (attempt < attempts - 1 && intervalMs > 0) {
-      await wait(intervalMs);
-    }
+function getWechatPayResultExtraInfo(result: WechatPayResult) {
+  if ('extraData' in result) {
+    return result.extraData;
   }
 
-  return latestOrder;
+  return result.extraInfo;
 }
 
 async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string): Promise<OrdOrderBean> {
@@ -1171,24 +1151,32 @@ export async function createPaidOrder(input: CreateOrderInput) {
     throw new Error('订单主键缺失，无法发起支付。');
   }
 
-  const payResult = await orderApi.pay(remoteIdentifier);
-  debugOrder('create order pay result', payResult);
+  const payApiResult = await orderApi.pay(remoteIdentifier);
+  debugOrder('create order pay result', payApiResult);
 
-  const payPayload = unwrapApiResult<unknown>(payResult, {
+  const payPayload = unwrapApiResult<unknown>(payApiResult, {
     allowEmpty: true,
     fallbackMessage: '支付失败。',
   });
-  await handleWechatPay(payPayload, {
+  const wechatPayResult = await handleWechatPay(payPayload, {
     resolveOnAppActive: true,
   });
 
-  const paidOrder = await pollPaidOrderStatus(savedOrder, {
-    attempts: ORDER_CREATE_PAY_STATUS_POLL_ATTEMPTS,
-    intervalMs: ORDER_CREATE_PAY_STATUS_POLL_INTERVAL_MS,
-  });
-  const finalOrder = attachDraftIdToOrder(paidOrder ?? savedOrder, phaseOneInput.sourceDraftId);
+  const now = new Date().toISOString();
+  const finalOrder = attachDraftIdToOrder(
+    {
+      ...savedOrder,
+      status: 'pending-shipment',
+      paidAt: now,
+      updatedAt: now,
+    },
+    phaseOneInput.sourceDraftId
+  );
   await mergeOrdersIntoCache([finalOrder]);
-  debugOrder('create order refreshed paid order', finalOrder);
+  debugOrder('create order wechat pay succeeded', {
+    orderId: finalOrder.orderId,
+    extraInfo: getWechatPayResultExtraInfo(wechatPayResult),
+  });
   return finalOrder;
 }
 
@@ -1222,12 +1210,25 @@ export async function payOrder(orderId: string) {
     allowEmpty: true,
     fallbackMessage: '支付失败。',
   });
-  await handleWechatPay(payPayload);
+  const wechatPayResult = await handleWechatPay(payPayload, {
+    resolveOnAppActive: true,
+  });
 
-  const refreshedOrder = await pollPaidOrderStatus(currentOrder);
-  const finalOrder = attachDraftIdToOrder(refreshedOrder ?? currentOrder, currentOrder.product.draftId);
+  const now = new Date().toISOString();
+  const finalOrder = attachDraftIdToOrder(
+    {
+      ...currentOrder,
+      status: 'pending-shipment',
+      paidAt: currentOrder.paidAt ?? now,
+      updatedAt: now,
+    },
+    currentOrder.product.draftId
+  );
   await mergeOrdersIntoCache([finalOrder]);
-  debugOrder('pay order refreshed order', finalOrder);
+  debugOrder('pay order wechat pay succeeded', {
+    orderId: finalOrder.orderId,
+    extraInfo: getWechatPayResultExtraInfo(wechatPayResult),
+  });
   return finalOrder;
 }
 

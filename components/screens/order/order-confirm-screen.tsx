@@ -81,9 +81,10 @@ export function OrderConfirmScreen() {
   const params = useLocalSearchParams<{ draftId?: string | string[]; orderId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
   const { profile } = useAccountProfile();
-  const { orders, createOrder, loading } = useOrders();
+  const { orders, createOrder } = useOrders();
   const { showToast } = useTransientToast();
   const [product, setProduct] = useState<OrderProductSnapshot | null>(null);
+  const [paySubmitting, setPaySubmitting] = useState(false);
   const draftId = pickFirstParam(params.draftId);
   const orderId = pickFirstParam(params.orderId);
   const activeAddress = getDefaultAddress(profile ?? null);
@@ -136,6 +137,10 @@ export function OrderConfirmScreen() {
   const payableAmount = Number((goodsAmount - couponDiscount).toFixed(2));
 
   const handlePayNow = async () => {
+    if (paySubmitting) {
+      return;
+    }
+
     if (!product) {
       showToast('当前商品信息加载中');
       return;
@@ -148,6 +153,7 @@ export function OrderConfirmScreen() {
     }
 
     try {
+      setPaySubmitting(true);
       const nextOrder = await createOrder({
         sourceDraftId: product.draftId,
         quantity,
@@ -181,6 +187,8 @@ export function OrderConfirmScreen() {
       });
     } catch (error) {
       showToast(error instanceof Error ? error.message : '支付失败，请稍后重试');
+    } finally {
+      setPaySubmitting(false);
     }
   };
 
@@ -206,9 +214,9 @@ export function OrderConfirmScreen() {
         bodyPaddingHorizontal={14}
         footer={
           <MinePrimaryButton
-            label={`立即支付 ¥${formatPrice(payableAmount)}`}
+            label={paySubmitting ? '支付中...' : `立即支付 ¥${formatPrice(payableAmount)}`}
             onPress={() => void handlePayNow()}
-            disabled={loading || !hasAddress}
+            disabled={paySubmitting}
           />
         }>
         <ScrollView

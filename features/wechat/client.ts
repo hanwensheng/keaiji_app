@@ -32,6 +32,7 @@ type WechatSdk = {
 const WECHAT_AUTH_TIMEOUT_MS = 120000;
 const WECHAT_PAY_TIMEOUT_MS = 180000;
 const WECHAT_PAY_LAUNCH_TIMEOUT_MS = 2500;
+const WECHAT_PAY_RETURN_GRACE_MS = 5000;
 const WECHAT_RESULT_OK = 0;
 const WECHAT_RESULT_SENT_FAILED = -3;
 const WECHAT_RESULT_USER_CANCEL = -2;
@@ -57,6 +58,15 @@ function maskText(value: string, keepStart = 6, keepEnd = 4) {
   }
 
   return `${value.slice(0, keepStart)}***${value.slice(-keepEnd)}`;
+}
+
+function normalizeWechatPayTimeStamp(value?: number) {
+  if (value === undefined || !Number.isFinite(value)) {
+    return undefined;
+  }
+
+  const normalized = value > 100000000000 ? Math.floor(value / 1000) : Math.floor(value);
+  return normalized > 0 && normalized <= 2147483647 ? normalized : undefined;
 }
 
 function getWechatSdk(): WechatSdk | null {
@@ -338,11 +348,19 @@ export function parseWechatPayOptions(payload: unknown): PayOptions | null {
   const partnerId = readString(source, ['partnerId', 'partnerID', 'partnerid', 'mchId', 'mchid']);
   const prepayId = readString(source, ['prepayId', 'prepayID', 'prepayid', 'prepay_id']);
   const nonceStr = readString(source, ['nonceStr', 'nonceSTR', 'noncestr', 'nonce_str']);
-  const timeStamp = readNumber(source, ['timeStamp', 'timestamp', 'time_stamp', 'time']);
+  const timeStamp = normalizeWechatPayTimeStamp(readNumber(source, ['timeStamp', 'timestamp', 'time_stamp', 'time']));
   const sign = readString(source, ['sign', 'paySign', 'paysign', 'signValue']);
   const packageValue = readString(source, ['package', 'packageValue', 'packageStr', 'packageStrValue', 'pkg']);
 
   if (!partnerId || !prepayId || !nonceStr || !sign || !packageValue || timeStamp === undefined) {
+    debugWechat('parse pay payload missing required fields', {
+      hasPartnerId: Boolean(partnerId),
+      hasPrepayId: Boolean(prepayId),
+      hasNonceStr: Boolean(nonceStr),
+      hasSign: Boolean(sign),
+      hasPackage: Boolean(packageValue),
+      timeStamp,
+    });
     return null;
   }
 
@@ -400,6 +418,11 @@ export async function requestWechatPay(
 
   if (!installed) {
     throw new Error('请先安装微信客户端');
+  }
+
+  if (!wechatSdk.isRegistered) {
+    debugWechat('sdk registration state changed before pay, retry ensure ready');
+    await ensureWechatReady();
   }
 
   debugWechat('send pay request', {
@@ -497,6 +520,18 @@ export async function requestWechatPay(
   }
 
   const payTask = waitForWechatEvent(wechatSdk, 'onPayResult', WECHAT_PAY_TIMEOUT_MS);
+  let appActiveSubscription: RemovableSubscription | null = null;
+  let appActiveTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  const removeAppActiveSubscription = () => {
+    appActiveSubscription?.remove();
+    appActiveSubscription = null;
+
+    if (appActiveTimeoutId) {
+      clearTimeout(appActiveTimeoutId);
+      appActiveTimeoutId = null;
+    }
+  };
+
   try {
     const requestSent = await wechatSdk.pay(options);
     debugWechat('pay request sent', { requestSent, waitForResult });
@@ -505,7 +540,34 @@ export async function requestWechatPay(
       throw new Error('拉起微信支付失败，请稍后重试。');
     }
 
-    const payResult = await payTask.promise;
+    const appActiveTask = resolveOnAppActive
+      ? new Promise<PayResultPayload>((_, reject) => {
+          let didLeaveApp = AppState.currentState !== 'active';
+          appActiveSubscription = AppState.addEventListener('change', (nextState) => {
+            if (nextState !== 'active') {
+              didLeaveApp = true;
+
+              if (appActiveTimeoutId) {
+                clearTimeout(appActiveTimeoutId);
+                appActiveTimeoutId = null;
+              }
+              return;
+            }
+
+            if (!didLeaveApp || appActiveTimeoutId) {
+              return;
+            }
+
+            appActiveTimeoutId = setTimeout(() => {
+              debugWechat('pay returned active without callback', {
+                graceMs: WECHAT_PAY_RETURN_GRACE_MS,
+              });
+              reject(new Error('未收到微信支付结果，请在订单列表确认后重试。'));
+            }, WECHAT_PAY_RETURN_GRACE_MS);
+          });
+        })
+      : null;
+    const payResult = await (appActiveTask ? Promise.race([payTask.promise, appActiveTask]) : payTask.promise);
     debugWechat('pay callback result', payResult);
 
     if (payResult.errorCode !== WECHAT_RESULT_OK) {
@@ -514,6 +576,7 @@ export async function requestWechatPay(
 
     return payResult;
   } finally {
+    removeAppActiveSubscription();
     payTask.dispose();
   }
 }
