@@ -35,6 +35,8 @@ const ORDER_PAYMENT_EXPIRATION_MINUTES = 5;
 const ORDER_REFUND_WINDOW_HOURS = 2;
 const ORDER_PAY_STATUS_POLL_ATTEMPTS = 4;
 const ORDER_PAY_STATUS_POLL_INTERVAL_MS = 1500;
+const ORDER_CREATE_PAY_STATUS_POLL_ATTEMPTS = 1;
+const ORDER_CREATE_PAY_STATUS_POLL_INTERVAL_MS = 0;
 const DEVELOPMENT_ORDER_MOCK_ENABLED = Platform.OS === 'web';
 const DEVELOPMENT_ORDER_MOCK_IMAGE =
   'https://chinapass.oss-cn-beijing.aliyuncs.com/country/1760523902752_%E6%B5%8B%E8%AF%95%E5%9B%BE%E7%89%87.jpg';
@@ -1000,7 +1002,12 @@ function resolveOrderComponentPrices(input: CreateOrderInput, draft: Awaited<Ret
   };
 }
 
-async function handleWechatPay(payload: unknown) {
+async function handleWechatPay(
+  payload: unknown,
+  options?: {
+    resolveOnAppActive?: boolean;
+  }
+) {
   debugOrder('handle wechat pay payload', payload);
 
   if (Platform.OS === 'web') {
@@ -1016,21 +1023,30 @@ async function handleWechatPay(payload: unknown) {
 
   await requestWechatPay(payOptions, {
     waitForResult: false,
+    resolveOnAppActive: options?.resolveOnAppActive,
   });
 }
 
-async function pollPaidOrderStatus(baseOrder: OrderRecord) {
+async function pollPaidOrderStatus(
+  baseOrder: OrderRecord,
+  options?: {
+    attempts?: number;
+    intervalMs?: number;
+  }
+) {
   let latestOrder: OrderRecord | null = null;
+  const attempts = Math.max(1, options?.attempts ?? ORDER_PAY_STATUS_POLL_ATTEMPTS);
+  const intervalMs = Math.max(0, options?.intervalMs ?? ORDER_PAY_STATUS_POLL_INTERVAL_MS);
 
-  for (let attempt = 0; attempt < ORDER_PAY_STATUS_POLL_ATTEMPTS; attempt += 1) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
     latestOrder = await refreshOrderByIdentity(baseOrder);
 
     if (latestOrder && latestOrder.status !== 'pending-payment') {
       return latestOrder;
     }
 
-    if (attempt < ORDER_PAY_STATUS_POLL_ATTEMPTS - 1) {
-      await wait(ORDER_PAY_STATUS_POLL_INTERVAL_MS);
+    if (attempt < attempts - 1 && intervalMs > 0) {
+      await wait(intervalMs);
     }
   }
 
@@ -1162,9 +1178,14 @@ export async function createPaidOrder(input: CreateOrderInput) {
     allowEmpty: true,
     fallbackMessage: '支付失败。',
   });
-  await handleWechatPay(payPayload);
+  await handleWechatPay(payPayload, {
+    resolveOnAppActive: true,
+  });
 
-  const paidOrder = await pollPaidOrderStatus(savedOrder);
+  const paidOrder = await pollPaidOrderStatus(savedOrder, {
+    attempts: ORDER_CREATE_PAY_STATUS_POLL_ATTEMPTS,
+    intervalMs: ORDER_CREATE_PAY_STATUS_POLL_INTERVAL_MS,
+  });
   const finalOrder = attachDraftIdToOrder(paidOrder ?? savedOrder, phaseOneInput.sourceDraftId);
   await mergeOrdersIntoCache([finalOrder]);
   debugOrder('create order refreshed paid order', finalOrder);

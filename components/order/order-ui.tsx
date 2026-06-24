@@ -557,10 +557,18 @@ export function OrderMoreInfoToggle({
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={expanded ? '收起更多信息' : '展开更多信息'}
+      hitSlop={{ top: 12, right: 12, bottom: 12, left: 12 }}
       onPress={onPress}
+      pressRetentionOffset={{ top: 18, right: 18, bottom: 18, left: 18 }}
       style={{
+        minWidth: scaleSize(56),
+        minHeight: scaleSize(32),
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'flex-end',
+        paddingLeft: scaleSize(12),
       }}>
       <Text
         style={{

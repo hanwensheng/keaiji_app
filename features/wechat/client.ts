@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import type {
   AuthResultPayload,
   ExpoWechatModuleEvents,
@@ -13,6 +13,9 @@ type WechatEventName = 'onAuthResult' | 'onPayResult';
 type WechatEventWaitTask<T> = {
   promise: Promise<T>;
   dispose: () => void;
+};
+type RemovableSubscription = {
+  remove: () => void;
 };
 type WechatSdk = {
   isRegistered: boolean;
@@ -370,9 +373,11 @@ export async function requestWechatPay(
   options: PayOptions,
   config?: {
     waitForResult?: boolean;
+    resolveOnAppActive?: boolean;
   }
 ) {
   const waitForResult = config?.waitForResult !== false;
+  const resolveOnAppActive = config?.resolveOnAppActive === true;
 
   if (WECHAT_PAY_SIMULATION_ENABLED) {
     debugWechat('pay simulation enabled', {
@@ -405,9 +410,33 @@ export async function requestWechatPay(
 
   if (!waitForResult) {
     const launchTask = wechatSdk.pay(options);
+    let appActiveSubscription: RemovableSubscription | null = null;
+    const removeAppActiveSubscription = () => {
+      appActiveSubscription?.remove();
+      appActiveSubscription = null;
+    };
+    const appActiveTask = resolveOnAppActive
+      ? new Promise<{ type: 'app-active' }>((resolve) => {
+          let didLeaveApp = AppState.currentState !== 'active';
+          appActiveSubscription = AppState.addEventListener('change', (nextState) => {
+            if (nextState !== 'active') {
+              didLeaveApp = true;
+              return;
+            }
+
+            if (!didLeaveApp) {
+              return;
+            }
+
+            removeAppActiveSubscription();
+            resolve({ type: 'app-active' });
+          });
+        })
+      : null;
     const launchResult = await Promise.race<
       | { type: 'result'; requestSent: boolean }
       | { type: 'error'; error: unknown }
+      | { type: 'app-active' }
       | { type: 'timeout' }
     >([
       launchTask
@@ -419,12 +448,14 @@ export async function requestWechatPay(
           type: 'error' as const,
           error,
         })),
+      ...(appActiveTask ? [appActiveTask] : []),
       new Promise<{ type: 'timeout' }>((resolve) => {
         setTimeout(() => {
           resolve({ type: 'timeout' });
         }, WECHAT_PAY_LAUNCH_TIMEOUT_MS);
       }),
     ]);
+    removeAppActiveSubscription();
 
     if (launchResult.type === 'result') {
       debugWechat('pay request sent', {
@@ -437,6 +468,8 @@ export async function requestWechatPay(
       }
     } else if (launchResult.type === 'error') {
       throw launchResult.error;
+    } else if (launchResult.type === 'app-active') {
+      debugWechat('pay app returned active, continue by server status polling');
     } else {
       debugWechat('pay launch timeout, continue by server status polling', {
         timeoutMs: WECHAT_PAY_LAUNCH_TIMEOUT_MS,
