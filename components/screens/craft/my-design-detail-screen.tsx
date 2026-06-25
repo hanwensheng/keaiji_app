@@ -287,7 +287,7 @@ export function MyDesignDetailScreen() {
             baseTextureUri={draft.product.caseBackImageUri ?? draft.product.caseBaseImageUri}
             caseMaterialTextureUri={draft.product.caseMaterialImageUri}
             backgroundTextureUri={draft.product.craftMode === 'dual' ? draft.summary.printImg1Uri : undefined}
-            backgroundLayerOpacity={draft.summary.backgroundLayerOpacity ?? 1}
+            backgroundLayerOpacity={1}
             foregroundTextureUri={draft.product.craftMode === 'dual' ? draft.summary.printImg2Uri : draft.summary.printImg1Uri}
             fallbackImageUri={previewUri}
             allowZRotation

@@ -1,3 +1,5 @@
+import { Image } from 'react-native';
+
 import { unwrapApiResult } from '@/api';
 import { stickerApi, stickerTypeApi } from '@/api/modules';
 import type { BizStickerBeanVO, BizStickerTypeBeanVO } from '@/api/modules/openapi-types';
@@ -12,6 +14,10 @@ import type { DiyStickerPreset } from './types';
 
 type RemoteStickerPayload = Partial<BizStickerBeanVO> & Record<string, unknown>;
 type RemoteStickerTypePayload = Partial<BizStickerTypeBeanVO> & Record<string, unknown>;
+type StickerStyleEntry = { id: string; label: string; key: string; imageUri?: string };
+
+const STICKER_PAGE_SIZE = 200;
+const STICKER_PREFETCH_LIMIT = 80;
 
 function normalizeStyleKey(value: string) {
   const normalized = value
@@ -21,6 +27,61 @@ function normalizeStyleKey(value: string) {
     .replace(/[^a-z0-9\-_]/g, '');
 
   return normalized || '';
+}
+
+async function listRemoteStickerPresetsByType(typeEntry: StickerStyleEntry, typeIndex: number) {
+  const stickerResult = await stickerApi.findPageBySearch({
+    pageNum: 1,
+    pageSize: STICKER_PAGE_SIZE,
+    stickerTypeId: typeEntry.id,
+  });
+  const stickerPayload = unwrapApiResult<unknown>(stickerResult, {
+    allowEmpty: true,
+    fallbackMessage: '加载贴纸失败。',
+  });
+  const styleLabel = typeEntry.label;
+  const styleKey = typeEntry.key;
+  const styleImageUri = typeEntry.imageUri;
+
+  return extractRemoteArray<RemoteStickerPayload>(stickerPayload)
+    .reduce<DiyStickerPreset[]>((items, item, index) => {
+      const imageUri = normalizeRemoteHttpUrl(
+        readRemoteString(item, ['stickerImage', 'imageUrl', 'img', 'url', 'fileUrl'])
+      );
+
+      if (!imageUri) {
+        return items;
+      }
+
+      const label = readRemoteString(item, ['stickerName', 'name', 'stickerIntro']) || styleLabel;
+      const remoteId = readRemoteId(item, ['pkId', 'stickerId', 'id']);
+
+      items.push({
+        key: `${styleKey}-${remoteId ?? `${typeIndex + 1}-${index + 1}`}`,
+        styleKey,
+        styleLabel,
+        styleImageUri,
+        label,
+        imageUri,
+        color: '#222222',
+      });
+
+      return items;
+    }, []);
+}
+
+function prefetchStickerImages(presets: DiyStickerPreset[]) {
+  const imageUris = Array.from(
+    new Set(
+      presets
+        .flatMap((preset) => [preset.styleImageUri, preset.imageUri])
+        .filter((uri): uri is string => Boolean(uri))
+    )
+  ).slice(0, STICKER_PREFETCH_LIMIT);
+
+  imageUris.forEach((uri) => {
+    void Image.prefetch(uri).catch(() => undefined);
+  });
 }
 
 export async function listRemoteStickerPresets() {
@@ -50,49 +111,11 @@ export async function listRemoteStickerPresets() {
     })
     .filter((item): item is { id: string; label: string; key: string; imageUri?: string } => Boolean(item));
 
-  const mapped: DiyStickerPreset[] = [];
-
-  for (const [typeIndex, typeEntry] of typeEntries.entries()) {
-    const stickerResult = await stickerApi.findPageBySearch({
-      pageNum: 1,
-      pageSize: 200,
-      stickerTypeId: typeEntry.id,
-    });
-    const stickerPayload = unwrapApiResult<unknown>(stickerResult, {
-      allowEmpty: true,
-      fallbackMessage: '加载贴纸失败。',
-    });
-    const styleLabel = typeEntry.label;
-    const styleKey = typeEntry.key;
-    const styleImageUri = typeEntry.imageUri;
-    const stickerItems = extractRemoteArray<RemoteStickerPayload>(stickerPayload)
-      .reduce<DiyStickerPreset[]>((items, item, index) => {
-        const imageUri = normalizeRemoteHttpUrl(
-          readRemoteString(item, ['stickerImage', 'imageUrl', 'img', 'url', 'fileUrl'])
-        );
-
-        if (!imageUri) {
-          return items;
-        }
-
-        const label = readRemoteString(item, ['stickerName', 'name', 'stickerIntro']) || styleLabel;
-        const remoteId = readRemoteId(item, ['pkId', 'stickerId', 'id']);
-
-        items.push({
-          key: `${styleKey}-${remoteId ?? `${typeIndex + 1}-${index + 1}`}`,
-          styleKey,
-          styleLabel,
-          styleImageUri,
-          label,
-          imageUri,
-          color: '#222222',
-        });
-
-        return items;
-      }, []);
-
-    mapped.push(...stickerItems);
-  }
+  const groupedPresets = await Promise.all(
+    typeEntries.map((typeEntry, typeIndex) => listRemoteStickerPresetsByType(typeEntry, typeIndex))
+  );
+  const mapped = groupedPresets.flat();
+  prefetchStickerImages(mapped);
 
   return mapped;
 }

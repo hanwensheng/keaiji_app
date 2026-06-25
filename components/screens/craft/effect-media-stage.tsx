@@ -12,7 +12,7 @@ const CENTER_MODEL_CAMERA_FIT_SCALE = 1.08;
 const SIDE_MODEL_CAMERA_FIT_SCALE = 1.12;
 const SIDE_MODEL_CLIP_RATIO = 0.08;
 const SIDE_MODEL_HEIGHT_TO_WIDTH_RATIO = 0.42;
-const MODEL_STAGE_TRANSITION_MS = 320;
+const CARD_STAGE_TRANSITION_MS = 360;
 
 type EffectMediaStageProps = {
   items: CatalogEffectMediaItem[];
@@ -116,6 +116,23 @@ function getMediaImageSource(item?: CatalogEffectMediaItem): ImageSourcePropType
   return item?.imageUri ? { uri: item.imageUri } : undefined;
 }
 
+function getImageSideItem(item: CatalogEffectMediaItem | undefined, renderMode: CatalogEffectRenderMode) {
+  if (!item || item.type === 'image') {
+    return item;
+  }
+
+  if ((renderMode === 'mixed' || renderMode === 'model') && item.imageUri) {
+    return {
+      key: `${item.key}-image-side`,
+      type: 'image' as const,
+      imageUri: item.imageUri,
+      modelSequenceIndex: item.modelSequenceIndex,
+    };
+  }
+
+  return item;
+}
+
 function BackChevron({ direction, size, color = '#222222' }: { direction: 'left' | 'right'; size: number; color?: string }) {
   return (
     <Svg
@@ -173,6 +190,7 @@ function SidePreview({
   item,
   clipWidth,
   viewerWidth,
+  contentWidth,
   height,
   borderRadius,
   innerEdgeInset,
@@ -183,6 +201,7 @@ function SidePreview({
   item?: CatalogEffectMediaItem;
   clipWidth: number;
   viewerWidth: number;
+  contentWidth: number;
   height: number;
   borderRadius: number;
   innerEdgeInset: number;
@@ -194,6 +213,7 @@ function SidePreview({
   const modelTranslateX = getSideModelTranslateX(placement, viewerWidth, height, clipWidth, innerEdgeInset);
   const canShowImage = item?.type === 'image';
   const sideClipRadiusStyle = getSideClipRadiusStyle(placement, borderRadius);
+  const imageTranslateX = placement === 'left' ? clipWidth - contentWidth : 0;
 
   return (
     <View
@@ -203,7 +223,7 @@ function SidePreview({
         height,
         alignItems: 'flex-start',
         justifyContent: 'center',
-        backgroundColor: '#000000',
+        backgroundColor: canShowImage ? 'transparent' : '#000000',
         overflow: 'hidden',
         opacity,
         ...sideClipRadiusStyle,
@@ -227,7 +247,15 @@ function SidePreview({
           }}
         />
       ) : canShowImage && source ? (
-        <Image source={source} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
+        <Image
+          source={source}
+          resizeMode="cover"
+          style={{
+            width: contentWidth,
+            height: '100%',
+            transform: [{ translateX: imageTranslateX }],
+          }}
+        />
       ) : (
         <View
           style={{
@@ -249,6 +277,7 @@ function FadingSidePreview({
   top,
   clipWidth,
   viewerWidth,
+  contentWidth,
   height,
   borderRadius,
   innerEdgeInset,
@@ -260,6 +289,7 @@ function FadingSidePreview({
   top: number;
   clipWidth: number;
   viewerWidth: number;
+  contentWidth: number;
   height: number;
   borderRadius: number;
   innerEdgeInset: number;
@@ -269,26 +299,80 @@ function FadingSidePreview({
   const opacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    opacity.setValue(0.72);
+    opacity.setValue(0.7);
     Animated.timing(opacity, {
       toValue: 1,
-      duration: 180,
+      duration: CARD_STAGE_TRANSITION_MS,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
   }, [item?.key, opacity]);
 
   return (
-    <Animated.View pointerEvents="none" style={{ position: 'absolute', left, top, opacity, zIndex: 6, elevation: 6 }}>
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left,
+        top,
+        opacity,
+        zIndex: 6,
+        elevation: 6,
+      }}>
       <SidePreview
         item={item}
         clipWidth={clipWidth}
         viewerWidth={viewerWidth}
+        contentWidth={contentWidth}
         height={height}
         borderRadius={borderRadius}
         innerEdgeInset={innerEdgeInset}
         renderQuality={renderQuality}
         placement={placement}
+      />
+    </Animated.View>
+  );
+}
+
+function FadingCenterPreview({
+  item,
+  width,
+  height,
+  cameraFitScale,
+  renderQuality,
+  borderRadius,
+  onDoublePress,
+}: {
+  item?: CatalogEffectMediaItem;
+  width: number;
+  height: number;
+  cameraFitScale: number;
+  renderQuality: ModelRenderQuality;
+  borderRadius: number;
+  onDoublePress?: () => void;
+}) {
+  const opacity = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    opacity.setValue(0);
+    Animated.timing(opacity, {
+      toValue: 1,
+      duration: CARD_STAGE_TRANSITION_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [item?.key, opacity]);
+
+  return (
+    <Animated.View style={{ opacity }}>
+      <CenterPreview
+        item={item}
+        width={width}
+        height={height}
+        cameraFitScale={cameraFitScale}
+        renderQuality={renderQuality}
+        borderRadius={borderRadius}
+        onDoublePress={onDoublePress}
       />
     </Animated.View>
   );
@@ -444,16 +528,10 @@ function ModelPreviewPoolItem({
   const sideInnerTranslateX = isVisibleSide
     ? getSideModelTranslateX(placement, centerWebViewWidth, sideHeight, sideClipWidth, sideInnerEdgeInset)
     : 0;
-  const hiddenCenterOffset =
-    poolPlacement === 'left'
-      ? -centerWebViewWidth * 0.16
-      : poolPlacement === 'right'
-        ? centerWebViewWidth * 0.16
-        : 0;
   const hiddenSideLeft = centerWebViewLeft + centerWebViewWidth / 2 - sideClipWidth / 2;
   const targetLeft =
     variant === 'center'
-      ? centerWebViewLeft + (isCenter ? 0 : hiddenCenterOffset)
+      ? centerWebViewLeft
       : placement === 'left'
         ? leftSideLeft
         : placement === 'right'
@@ -461,53 +539,27 @@ function ModelPreviewPoolItem({
           : hiddenSideLeft;
   const targetTop = variant === 'center' ? centerTop : sideTop;
   const targetOpacity = isCenter || (variant === 'side' && isVisibleSide) ? 1 : 0;
-  const targetScale = isCenter ? 1 : variant === 'center' ? 0.965 : isVisibleSide ? 1 : 0.92;
-  const targetTranslateX = targetLeft;
-  const targetTranslateY = targetTop;
   const opacity = useRef(new Animated.Value(targetOpacity)).current;
-  const translateX = useRef(new Animated.Value(targetTranslateX)).current;
-  const translateY = useRef(new Animated.Value(targetTranslateY)).current;
-  const scale = useRef(new Animated.Value(targetScale)).current;
   const clipRadiusStyle = variant === 'center'
     ? { borderRadius: 0 }
     : getSideClipRadiusStyle(placement, borderRadius);
 
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(opacity, {
-        toValue: targetOpacity,
-        duration: MODEL_STAGE_TRANSITION_MS,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(translateX, {
-        toValue: targetTranslateX,
-        duration: MODEL_STAGE_TRANSITION_MS,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(translateY, {
-        toValue: targetTranslateY,
-        duration: MODEL_STAGE_TRANSITION_MS,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(scale, {
-        toValue: targetScale,
-        duration: MODEL_STAGE_TRANSITION_MS,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [opacity, scale, targetOpacity, targetScale, targetTranslateX, targetTranslateY, translateX, translateY]);
+    Animated.timing(opacity, {
+      toValue: targetOpacity,
+      duration: CARD_STAGE_TRANSITION_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [opacity, targetOpacity]);
 
   return (
     <Animated.View
       pointerEvents={isCenter ? 'auto' : 'none'}
       style={{
         position: 'absolute',
-        left: 0,
-        top: 0,
+        left: targetLeft,
+        top: targetTop,
         width: targetWidth,
         height: targetHeight,
         alignItems: variant === 'center' ? 'center' : 'flex-start',
@@ -517,7 +569,6 @@ function ModelPreviewPoolItem({
         backgroundColor: isHidden || isSideVariant ? 'transparent' : '#000000',
         zIndex: variant === 'center' ? 2 : isVisibleSide ? 8 : 0,
         elevation: variant === 'center' ? 2 : isVisibleSide ? 8 : 0,
-        transform: [{ translateX }, { translateY }, { scale }],
         ...clipRadiusStyle,
       }}>
       <PhoneCaseDesignPreview
@@ -724,7 +775,7 @@ export function EffectMediaStage({
   const centerHeight = Math.min(requestedCenterHeight, maxPreviewHeight);
   const centerHeightRatio = requestedCenterHeight > 0 ? centerHeight / requestedCenterHeight : 1;
   const sideHeight = Math.min(requestedSideHeight * centerHeightRatio, maxPreviewHeight);
-  const sideWidth = windowWidth;
+  const sideWidth = scaleSize(layout?.sideWidth ?? windowWidth);
   const contentHeight = centerHeight + counterReserveHeight;
   const centeredContentTop = Math.max(0, (stageHeight - contentHeight) / 2);
   const centerTop = layout?.centerTop === undefined ? centeredContentTop : scaleSize(layout.centerTop);
@@ -737,11 +788,14 @@ export function EffectMediaStage({
   const centerCameraFitScale = layout?.centerCameraFitScale ?? CENTER_MODEL_CAMERA_FIT_SCALE;
   const sideCameraFitScale = layout?.sideCameraFitScale ?? SIDE_MODEL_CAMERA_FIT_SCALE;
   const sideInnerEdgeInset = scaleSize(layout?.sideInnerEdgeInset ?? 4);
-  const sideVisibleClipWidth = clamp(
-    getEstimatedSideModelWidth(sideWidth, sideHeight) * (layout?.sideClipRatio ?? SIDE_MODEL_CLIP_RATIO),
-    scaleSize(18),
-    scaleSize(24)
-  );
+  const sideVisibleClipWidth =
+    layout?.sideVisibleWidth === undefined
+      ? clamp(
+          getEstimatedSideModelWidth(sideWidth, sideHeight) * (layout?.sideClipRatio ?? SIDE_MODEL_CLIP_RATIO),
+          scaleSize(18),
+          scaleSize(24)
+        )
+      : scaleSize(layout.sideVisibleWidth);
   const sideClipWidth = sideVisibleClipWidth + sideInnerEdgeInset;
   const leftSideLeft = 0;
   const rightSideLeft = windowWidth - sideClipWidth;
@@ -750,11 +804,15 @@ export function EffectMediaStage({
   const arrowTop = centerTop + centerHeight / 2 - arrowSize / 2;
   const counter = getCatalogEffectMediaModelCounter(items, safeIndex);
   const isConservativeModelDevice = shouldUseConservativeModelQuality(windowWidth);
+  const hasModelItems = items.length > 1 && items.every((item) => item.type === 'model' && item.modelUrl);
   const shouldUseModelPool =
+    (renderMode === 'model' || renderMode === 'mixed') &&
     !isConservativeModelDevice &&
-    items.length > 1 &&
-    items.every((item) => item.type === 'model' && item.modelUrl);
-  const shouldRenderSidePreviews = !isConservativeModelDevice && items.length > 1;
+    hasModelItems;
+  const shouldRenderSidePreviews = items.length > 1;
+  const shouldUseImageSidePreviews = renderMode === 'mixed' && !shouldUseModelPool;
+  const previousSideItem = shouldUseImageSidePreviews ? getImageSideItem(previousItem, renderMode) : previousItem;
+  const nextSideItem = shouldUseImageSidePreviews ? getImageSideItem(nextItem, renderMode) : nextItem;
   const centerRenderQuality: ModelRenderQuality = isConservativeModelDevice ? 'performance' : 'high';
   const sideRenderQuality: ModelRenderQuality = isConservativeModelDevice ? 'balanced' : 'high';
 
@@ -790,11 +848,12 @@ export function EffectMediaStage({
       ) : shouldRenderSidePreviews ? (
         <>
           <FadingSidePreview
-            item={previousItem}
+            item={previousSideItem}
             left={leftSideLeft}
             top={sideTop}
             clipWidth={sideClipWidth}
             viewerWidth={sideWidth}
+            contentWidth={sideWidth}
             height={sideHeight}
             borderRadius={sidePreviewBorderRadius}
             innerEdgeInset={sideInnerEdgeInset}
@@ -802,11 +861,12 @@ export function EffectMediaStage({
             placement="left"
           />
           <FadingSidePreview
-            item={nextItem}
+            item={nextSideItem}
             left={rightSideLeft}
             top={sideTop}
             clipWidth={sideClipWidth}
             viewerWidth={sideWidth}
+            contentWidth={sideWidth}
             height={sideHeight}
             borderRadius={sidePreviewBorderRadius}
             innerEdgeInset={sideInnerEdgeInset}
@@ -818,7 +878,7 @@ export function EffectMediaStage({
 
       {shouldUseModelPool ? null : (
         <View style={{ position: 'absolute', left: centerWebViewLeft, top: centerTop, zIndex: 2, elevation: 2 }}>
-          <CenterPreview
+          <FadingCenterPreview
             item={currentItem}
             width={centerWebViewWidth}
             height={centerHeight}

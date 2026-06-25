@@ -171,8 +171,8 @@ export function OrderStatusTabs({
               <View
                 style={{
                   position: 'absolute',
-                  top: scaleSize(5),
-                  right: scaleSize(-13),
+                  top: scaleSize(7),
+                  right: scaleSize(-12),
                   minWidth: scaleSize(14),
                   height: scaleSize(14),
                   borderRadius: 999,

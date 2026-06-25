@@ -1,6 +1,6 @@
 import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import type { ImageSourcePropType } from 'react-native';
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 
 import type { DiyDraftAsset, DiyElement, DiyStickerPreset } from '@/features/diy-editor/types';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
@@ -20,6 +20,9 @@ import {
 
 const CUTOUT_GUIDE_PRESET_IMAGE = require('@/assets/images/cutout-guide-preset-guide.gif');
 const CUTOUT_GUIDE_IMAGE_RATIO = 1125 / 2436;
+const CUTOUT_GUIDE_IMAGE_WIDTH_SCALE = 1.12;
+const CUTOUT_GUIDE_IMAGE_HEIGHT_SCALE = 1;
+const STICKER_IMAGE_RETRY_DELAY_MS = 260;
 
 type CommonPanelProps = {
   /** 是否显示弹层。 */
@@ -170,8 +173,11 @@ function CutoutGuidePresetImage({
 }: {
   height: number;
 }) {
+  const { width: screenWidth } = useDesignScale();
   const [containerWidth, setContainerWidth] = useState(0);
-  const imageHeight = containerWidth > 0 ? containerWidth / CUTOUT_GUIDE_IMAGE_RATIO : height;
+  const imageWidth = screenWidth * CUTOUT_GUIDE_IMAGE_WIDTH_SCALE;
+  const imageHeight = imageWidth > 0 ? (imageWidth / CUTOUT_GUIDE_IMAGE_RATIO) * CUTOUT_GUIDE_IMAGE_HEIGHT_SCALE : height;
+  const imageOffsetLeft = containerWidth > 0 ? -(imageWidth - containerWidth) / 2 : 0;
 
   return (
     <View
@@ -186,14 +192,51 @@ function CutoutGuidePresetImage({
         source={CUTOUT_GUIDE_PRESET_IMAGE}
         resizeMode="stretch"
         style={{
-          width: '100%',
+          width: imageWidth,
           height: imageHeight,
-          marginTop: -(imageHeight - height) * 0.38,
+          marginLeft: imageOffsetLeft,
+          marginTop: -(imageHeight - height) * 0.28,
         }}
       />
     </View>
   );
 }
+
+const RetryableStickerImage = memo(function RetryableStickerImage({
+  uri,
+  sizeRatio,
+}: {
+  uri: string;
+  sizeRatio: string;
+}) {
+  const [retryVersion, setRetryVersion] = useState(0);
+
+  useEffect(() => {
+    setRetryVersion(0);
+    void Image.prefetch(uri).catch(() => undefined);
+  }, [uri]);
+
+  return (
+    <Image
+      key={`${uri}-${retryVersion}`}
+      source={{ uri }}
+      resizeMode="contain"
+      onError={() => {
+        if (retryVersion >= 2) {
+          return;
+        }
+
+        setTimeout(() => {
+          setRetryVersion((current) => (current >= 2 ? current : current + 1));
+        }, STICKER_IMAGE_RETRY_DELAY_MS);
+      }}
+      style={{
+        width: sizeRatio,
+        height: sizeRatio,
+      }}
+    />
+  );
+});
 
 function CutoutSheetCloseButton({
   onPress,
@@ -271,7 +314,8 @@ function CutoutGuideSheetContent({
     minimum: scaleSize(20),
     iosExtra: scaleSize(20),
   });
-  const guideImageHeight = scaleSize(170);
+  const guideCardHeight = scaleSize(330);
+  const guideImageHeight = guideCardHeight * 0.66;
 
   return (
     <View
@@ -285,9 +329,10 @@ function CutoutGuideSheetContent({
       <CutoutSheetCloseButton onPress={onClose} />
       <View
         style={{
-          width: '100%',
+          alignSelf: 'stretch',
+          marginHorizontal: scaleSize(10),
+          height: guideCardHeight,
           marginTop: scaleSize(16),
-          paddingBottom: scaleSize(22),
           borderRadius: scaleSize(28),
           backgroundColor: '#FFFFFF',
           alignItems: 'center',
@@ -301,7 +346,7 @@ function CutoutGuideSheetContent({
         <CutoutGuidePresetImage height={guideImageHeight} />
         <Text
           style={{
-            // marginTop: scaleSize(18),
+            marginTop: scaleSize(30),
             color: '#222222',
             fontSize: scaleSize(18),
             fontWeight: '500',
@@ -976,14 +1021,7 @@ export function DiyStickerPanel({
                     overflow: 'hidden',
                   }}>
                   {group.imageUri ? (
-                    <Image
-                      source={{ uri: group.imageUri }}
-                      resizeMode="contain"
-                      style={{
-                        width: '76%',
-                        height: '76%',
-                      }}
-                    />
+                    <RetryableStickerImage uri={group.imageUri} sizeRatio="76%" />
                   ) : (
                     <Text
                       style={{
@@ -1030,14 +1068,7 @@ export function DiyStickerPanel({
                   justifyContent: 'center',
                   overflow: 'hidden',
                 }}>
-                <Image
-                  source={{ uri: preset.imageUri }}
-                  resizeMode="contain"
-                  style={{
-                    width: '68%',
-                    height: '68%',
-                  }}
-                />
+                <RetryableStickerImage uri={preset.imageUri} sizeRatio="68%" />
               </View>
             </Pressable>
           ))}
