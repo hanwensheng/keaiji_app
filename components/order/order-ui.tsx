@@ -985,7 +985,7 @@ export function OrderRatingStars({
 
         return (
           <Pressable key={starValue} onPress={() => onChange?.(starValue)}>
-            <OrderStarIcon size={scaleSize(22)} filled={starValue <= value} />
+            <OrderStarIcon size={scaleSize(20)} filled={starValue <= value} />
           </Pressable>
         );
       })}

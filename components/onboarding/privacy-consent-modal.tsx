@@ -25,7 +25,7 @@ export function PrivacyConsentModal({
     minimum: scaleSize(20),
     iosExtra: scaleSize(20),
   });
-  const sheetHeight = scaleSize(420);
+  const sheetHeight = scaleSize(440);
   const acceptingRef = useRef(false);
 
   useEffect(() => {
@@ -91,6 +91,7 @@ export function PrivacyConsentModal({
               fontStyle: 'normal',
               fontWeight: '400',
               includeFontPadding: false,
+              lineHeight: 24
             }}>
             感谢你对壳爱记的信任！{'\n'}
             依据监管要求特向你说明如下：{'\n'}
