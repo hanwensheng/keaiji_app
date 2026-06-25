@@ -1,39 +1,81 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Text, View } from 'react-native';
+import { exitApp } from 'keaiji-exit-app';
 
-import { useLaunchGates } from '@/hooks/use-launch-gates';
+import { PrivacyConsentModal } from '@/components/onboarding/privacy-consent-modal';
 
-/**
- * App 启动页。
- * 作为系统 splash 与 home 路由之间的无感衔接帧。
- *
- * 视觉对齐原则：
- * - 背景色与 app.json 中 expo-splash-screen 的 backgroundColor 严格一致。
- * - logo 居中、尺寸严格等于 splash imageWidth（200dp），位置与 splash 完全重合，
- *   避免 "splash 大 logo → launch 小 logo → home" 的缩放跳变。
- * - 设计稿要求保留的 "壳爱记" 文字使用绝对定位放在 logo 下方，不挤占 logo
- *   的中心位置，所以从 splash 切换过来时 logo 不会"上移"产生二次跳动。
- */
+const PRIVACY_ACCEPTED_KEY = 'launch_gate_privacy_accepted';
+
 const LAUNCH_SPLASH_IMAGE_SIZE = 200;
 const LAUNCH_BRAND_TEXT = '壳爱记';
 const LAUNCH_BRAND_TEXT_OFFSET = 24;
 
 export function LaunchScreen() {
   const router = useRouter();
-  const { isReady } = useLaunchGates();
-
-  useFocusEffect(
-    useCallback(() => {
-      return undefined;
-    }, [])
-  );
+  const [checked, setChecked] = useState(false);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [modalVisible, setModalVisible] = useState(false);
+  const acceptingRef = useRef(false);
 
   useEffect(() => {
-    if (isReady) {
+    let active = true;
+    AsyncStorage.getItem(PRIVACY_ACCEPTED_KEY).then((value) => {
+      if (!active) return;
+      if (value === 'true') {
+        setPrivacyAccepted(true);
+      } else {
+        setModalVisible(true);
+      }
+      setChecked(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (checked && privacyAccepted) {
       router.replace('/home');
     }
-  }, [isReady, router]);
+  }, [checked, privacyAccepted, router]);
+
+  const handleAccept = useCallback(async () => {
+    if (acceptingRef.current) return;
+    acceptingRef.current = true;
+    setModalVisible(false);
+    try {
+      await AsyncStorage.setItem(PRIVACY_ACCEPTED_KEY, 'true');
+      setPrivacyAccepted(true);
+    } catch {
+      acceptingRef.current = false;
+      setModalVisible(true);
+    }
+  }, []);
+
+  const handleReject = useCallback(() => {
+    exitApp();
+  }, []);
+
+  // Re-show the modal when returning from a legal page (if still not accepted)
+  useFocusEffect(
+    useCallback(() => {
+      if (checked && !privacyAccepted) {
+        setModalVisible(true);
+      }
+    }, [checked, privacyAccepted])
+  );
+
+  const handleOpenAgreement = useCallback(() => {
+    setModalVisible(false);
+    router.push('/service-agreement');
+  }, [router]);
+
+  const handleOpenPrivacy = useCallback(() => {
+    setModalVisible(false);
+    router.push('/privacy-policy');
+  }, [router]);
 
   return (
     <View
@@ -63,6 +105,14 @@ export function LaunchScreen() {
         }}>
         {LAUNCH_BRAND_TEXT}
       </Text>
+
+      <PrivacyConsentModal
+        visible={modalVisible}
+        onReject={handleReject}
+        onAccept={handleAccept}
+        onOpenAgreement={handleOpenAgreement}
+        onOpenPrivacy={handleOpenPrivacy}
+      />
     </View>
   );
 }

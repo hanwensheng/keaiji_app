@@ -40,8 +40,8 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/desktop-icons/keaiji-logo-256.png",
-          "imageWidth": 200,
+          "image": "./assets/images/splash-blank.png",
+          "imageWidth": 1,
           "resizeMode": "contain",
           "backgroundColor": "#ffffff",
           "dark": {

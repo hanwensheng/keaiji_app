@@ -1,12 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, View } from 'react-native';
-import { exitApp } from 'keaiji-exit-app';
 
 import { DeviceNotDetectedSheet } from '@/components/home/device-not-detected-sheet';
 import { HomeStartPanel } from '@/components/home/home-start-panel';
 import { UnsupportedDeviceSheet } from '@/components/home/unsupported-device-sheet';
-import { PrivacyConsentModal } from '@/components/onboarding/privacy-consent-modal';
 import type { CatalogBrand, CatalogModel } from '@/features/catalog';
 import {
   createDraftFromSupportedDevice,
@@ -21,10 +19,8 @@ import {
 } from '@/features/sheet-queue';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
-import { useLaunchGates } from '@/hooks/use-launch-gates';
 
 const SHEET_ID = {
-  PRIVACY: 'privacy-consent',
   UNSUPPORTED: 'device-unsupported',
   NOT_DETECTED: 'device-not-detected',
 } as const;
@@ -37,15 +33,13 @@ type HomeEntryOverlayProps = {
  * 首页入口覆盖层。
  *
  * 链路说明：
- * 1. 首次进入（无隐私同意）：显示隐私弹窗 → 同意后立即检测机型并弹窗
- * 2. 非首次进入（已同意隐私）：静默检测机型，点击开始创作时根据结果决定弹窗或创建草稿
- * 3. 开始创作：机型支持则创建草稿（防连点），不支持则弹对应弹窗
+ * 1. 进入首页时静默检测机型，点击开始创作时根据结果决定弹窗或创建草稿
+ * 2. 开始创作：机型支持则创建草稿（防连点），不支持则弹对应弹窗
  */
 export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const currentDeviceModel = useCurrentDeviceModel();
-  const { isReady: launchGatesReady, privacyAccepted, acceptPrivacy } = useLaunchGates();
   const { current: currentSheet, isVisible } = useSheetQueue();
 
   const [shouldRenderStartPanel, setShouldRenderStartPanel] = useState(showStartPanel);
@@ -117,19 +111,14 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     });
   }, [showStartPanel, shouldRenderStartPanel, startPanelOpacity, startPanelTranslateY]);
 
-  // 首次进入时显示隐私弹窗
+  // 离开首页时清理弹窗队列
   useEffect(() => {
-    if (!showStartPanel || !launchGatesReady) {
+    if (!showStartPanel) {
       clearSheetQueue();
       lastAutoResolvedModelRef.current = null;
       pendingDeviceCheckRef.current = null;
-      return;
     }
-
-    if (!privacyAccepted) {
-      requestSheet(SHEET_ID.PRIVACY);
-    }
-  }, [showStartPanel, launchGatesReady, privacyAccepted]);
+  }, [showStartPanel]);
 
   // 设备检测核心函数
   const checkDeviceSupport = useCallback(async (deviceModel: string | null, openSheet: boolean): Promise<Awaited<ReturnType<typeof resolveSupportedDeviceByModel>> | null> => {
@@ -176,9 +165,9 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     }
   }, []);
 
-  // 处理待执行的设备检测（隐私同意后触发）
+  // 处理待执行的设备检测（首次进入时触发）以及静默检测
   useEffect(() => {
-    if (!showStartPanel || !launchGatesReady || !privacyAccepted) {
+    if (!showStartPanel) {
       return;
     }
 
@@ -195,16 +184,15 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       return;
     }
 
-    // 静默检测（非首次进入，已同意隐私）
+    // 静默检测
     const currentResolveKey = currentDeviceModel ?? '__null__';
     if (lastAutoResolvedModelRef.current === currentResolveKey) {
       return;
     }
 
     lastAutoResolvedModelRef.current = currentResolveKey;
-    // 静默检测不弹窗，等用户点开始创作再弹
     void checkDeviceSupport(currentDeviceModel, false);
-  }, [checkDeviceSupport, currentDeviceModel, currentSheet, launchGatesReady, privacyAccepted, showStartPanel]);
+  }, [checkDeviceSupport, currentDeviceModel, currentSheet, showStartPanel]);
 
   // 创建草稿
   const createDraftFromMatchedModel = useCallback(async (brand: CatalogBrand, model: CatalogModel) => {
@@ -235,8 +223,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
 
   // 开始创作按钮处理
   const handleStartCreate = useCallback(async (deviceModel: string | null) => {
-    // 基础条件检查
-    if (!launchGatesReady || !privacyAccepted || currentSheet !== null) {
+    if (currentSheet !== null) {
       return;
     }
 
@@ -265,54 +252,16 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     // 状态未知，需要检测
     const result = await checkDeviceSupport(deviceModel, true);
 
-    // 只有检测结果为支持时才创建草稿
     if (result?.status === 'supported') {
       await createDraftFromMatchedModel(result.matched.brand, result.matched.model);
     }
-    // unsupported 和 not-detected 已经在 checkDeviceSupport 中弹窗了
   }, [
     checkDeviceSupport,
     createDraftFromMatchedModel,
     currentSheet,
     deviceSupportStatus,
-    launchGatesReady,
-    privacyAccepted,
     resolvedSupportedDevice,
   ]);
-
-  // 隐私弹窗同意处理
-  const handlePrivacyAccept = useCallback(async () => {
-    // 先记录待执行的设备检测任务
-    pendingDeviceCheckRef.current = { deviceModel: currentDeviceModel, openSheet: true };
-
-    // 关闭隐私弹窗
-    dismissSheet(SHEET_ID.PRIVACY);
-
-    try {
-      // 持久化隐私同意状态
-      await acceptPrivacy();
-      // acceptPrivacy 完成后，privacyAccepted 变为 true
-      // useEffect 会检测到 pendingDeviceCheckRef 并执行设备检测
-    } catch {
-      // 失败时清除待执行任务，重新显示隐私弹窗
-      pendingDeviceCheckRef.current = null;
-      requestSheet(SHEET_ID.PRIVACY);
-    }
-  }, [acceptPrivacy, currentDeviceModel]);
-
-  const handlePrivacyReject = useCallback(() => {
-    exitApp();
-  }, []);
-
-  const handleOpenPrivacyAgreement = useCallback(() => {
-    router.push('/service-agreement');
-    requestAnimationFrame(() => dismissSheet(SHEET_ID.PRIVACY));
-  }, [router]);
-
-  const handleOpenPrivacyPolicy = useCallback(() => {
-    router.push('/privacy-policy');
-    requestAnimationFrame(() => dismissSheet(SHEET_ID.PRIVACY));
-  }, [router]);
 
   const handleCloseDeviceSheet = useCallback(() => {
     dismissSheet();
@@ -430,13 +379,6 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
         visible={isVisible(SHEET_ID.NOT_DETECTED)}
         onClose={handleCloseDeviceSheet}
         onSelectModel={handleSelectDeviceModel}
-      />
-      <PrivacyConsentModal
-        visible={isVisible(SHEET_ID.PRIVACY)}
-        onReject={handlePrivacyReject}
-        onAccept={handlePrivacyAccept}
-        onOpenAgreement={handleOpenPrivacyAgreement}
-        onOpenPrivacy={handleOpenPrivacyPolicy}
       />
     </>
   );
