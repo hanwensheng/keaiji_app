@@ -51,8 +51,6 @@ function mapRemotePopularDesign(input: RemotePopularDesignPayload): HotWorkItem 
   const heatLabel = heatRaw !== undefined ? String(heatRaw) : '';
   const backgroundTextureUri = readRemoteString(input, ['backgroundTexture', 'backgroundTextureUri', 'backgroundImg']);
   const foregroundTextureUri = readRemoteString(input, ['foregroundTexture', 'foregroundTextureUri', 'foregroundImg']);
-  const printImg1Uri = readRemoteString(input, ['printImg1']) || undefined;
-  const printImg2Uri = readRemoteString(input, ['printImg2']) || undefined;
 
   return {
     id,
@@ -88,8 +86,11 @@ function mapRemotePopularDesign(input: RemotePopularDesignPayload): HotWorkItem 
         'caseLink3d',
         'link3d',
       ]) || undefined,
-    backgroundTextureUri: backgroundTextureUri || (printImg2Uri ? printImg1Uri : undefined),
-    foregroundTextureUri: foregroundTextureUri || printImg2Uri || printImg1Uri,
+    // 热门作品详情当前只可靠使用 phoneCaseLink3d 作为模型地址。
+    // printImg1 / printImg2 更偏成品图语义，不能默认当成双层模型贴图，
+    // 否则会误触发通用 3D 预览的分层贴图校验，导致详情页被判定为模型加载失败。
+    backgroundTextureUri: backgroundTextureUri || undefined,
+    foregroundTextureUri: foregroundTextureUri || undefined,
   };
 }
 

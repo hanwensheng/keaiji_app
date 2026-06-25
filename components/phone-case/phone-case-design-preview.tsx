@@ -34,6 +34,7 @@ type PhoneCaseDesignPreviewProps = {
   presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
   renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
   suppressModelFallback?: boolean;
+  hideModelFallbackMessage?: boolean;
   onDoublePress?: () => void;
   emptyText?: string;
   style?: ViewStyle;
@@ -60,6 +61,7 @@ export function PhoneCaseDesignPreview({
   presentationMode = 'default',
   renderQuality = 'balanced',
   suppressModelFallback = false,
+  hideModelFallbackMessage = false,
   onDoublePress,
   emptyText = '暂无可预览内容',
   style,
@@ -230,24 +232,26 @@ export function PhoneCaseDesignPreview({
             imageStyle,
           ]}
         />
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            paddingBottom: scaleSize(14),
-          }}>
-          <Text
+        {hideModelFallbackMessage ? null : (
+          <View
+            pointerEvents="none"
             style={{
-              color: helperTextColor,
-              fontSize: scaleSize(11),
-              textAlign: 'center',
+              position: 'absolute',
+              inset: 0,
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              paddingBottom: scaleSize(14),
             }}>
-            模型加载失败，已切换平面合成预览
-          </Text>
-        </View>
+            <Text
+              style={{
+                color: helperTextColor,
+                fontSize: scaleSize(11),
+                textAlign: 'center',
+              }}>
+              模型加载失败，已切换平面合成预览
+            </Text>
+          </View>
+        )}
         {children}
       </View>
     );
