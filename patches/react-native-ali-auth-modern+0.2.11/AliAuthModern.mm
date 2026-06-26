@@ -474,20 +474,6 @@ RCT_EXPORT_METHOD(getVerifyToken:(double)timeout
     }];
 }
 
-// 预取脱敏手机号
-
-RCT_EXPORT_METHOD(getMaskedPhone:(double)timeout
-                  resolve:(RCTPromiseResolveBlock)resolve
-                  reject:(RCTPromiseRejectBlock)reject)
-{
-    resolve(@{
-        @"supported": @NO,
-        @"vendor": @"",
-        @"errorCode": @"UNSUPPORTED",
-        @"message": @"当前 iOS 原生桥接暂未提供稳定的脱敏手机号读取能力。"
-    });
-}
-
 // 手动隐藏登录loading
 
 RCT_EXPORT_METHOD(hideLoginLoading)

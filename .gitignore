@@ -52,3 +52,7 @@ app-example
 /logs/
 /android_local_backup_*/
 /design/
+
+# native build outputs
+**/build/
+**/.cxx/

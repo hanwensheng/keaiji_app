@@ -550,24 +550,6 @@ class AliAuthModernModule(reactContext: ReactApplicationContext) : NativeAliAuth
             helper.getVerifyToken(timeout.toInt())
         }
 
-    // 预取脱敏手机号
-
-    override fun getMaskedPhone(timeout: Double, promise: Promise) {
-        val helper = mPhoneNumberAuthHelper
-        if (helper == null) {
-            promise.reject("NOT_INITIALIZED", "请先调用 init() 初始化 SDK")
-            return
-        }
-
-        val result = Arguments.createMap().apply {
-            putBoolean("supported", false)
-            putString("vendor", helper.currentCarrierName ?: "")
-            putString("errorCode", "UNSUPPORTED")
-            putString("message", "当前 Android 原生桥接暂未提供稳定的脱敏手机号读取能力。")
-        }
-        promise.resolve(result)
-    }
-
     // 手动隐藏登录loading
 
     override fun hideLoginLoading() {
