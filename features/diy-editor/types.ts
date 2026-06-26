@@ -340,6 +340,16 @@ export type DiyDraft = {
   printImg2Uri?: string;
   /** 下单用印刷图 2 远端地址。 */
   printImg2RemoteUri?: string;
+  /** 工厂 TIFF 本地合成状态。 */
+  factoryTifStatus?: 'idle' | 'generating' | 'ready' | 'failed';
+  /** 工厂 TIFF 本地 URI。 */
+  factoryTifUri?: string;
+  /** 工厂 TIFF 最近生成时间。 */
+  factoryTifGeneratedAt?: string;
+  /** 工厂 TIFF 模板 key。 */
+  factoryTifTemplateKey?: string;
+  /** 工厂 TIFF 最近失败原因。 */
+  factoryTifError?: string;
   /** 等待用户确认是否添加到画布的抠图结果资产 ID。 */
   pendingCutoutAssetId?: string;
   /** 等待确认抠图结果应插入的目标场景。 */

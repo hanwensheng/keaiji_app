@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ScrollView, Text, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Directory, File } from 'expo-file-system';
+import { ScrollView, Share, Text, View } from 'react-native';
 
 import { getAccessToken } from '@/api';
-import { MinePageShell, MinePrimaryButton } from '@/components/mine';
+import { MinePageShell, MinePrimaryButton, MineSecondaryButton } from '@/components/mine';
 import {
   OrderAddressSummary,
   OrderPaymentRow,
@@ -15,6 +17,7 @@ import { useAccountProfile } from '@/features/account';
 import { loadDiyDraft } from '@/features/diy-editor/repository';
 import type { OrderProductSnapshot } from '@/features/order';
 import { useOrders } from '@/features/order';
+import { useFactoryTiffForDraft } from '@/features/factory-tiff';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 import { toSafeRemoteNumber } from '@/utils/remote-data';
@@ -53,7 +56,7 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
     caseMaskImageUri: draft.product.caseMaskImageUri,
     caseModelGlbUri: draft.product.caseModelGlbUri,
     backgroundTextureUri: draft.product.craftMode === 'dual' ? draft.summary.printImg1Uri : undefined,
-    backgroundLayerOpacity: draft.product.craftMode === 'dual' ? draft.summary.backgroundLayerOpacity ?? 1 : 1,
+    backgroundLayerOpacity: 1,
     foregroundTextureUri:
       draft.product.craftMode === 'dual' ? draft.summary.printImg2Uri : draft.summary.printImg1Uri,
     modelName: draft.product.modelName,
@@ -76,6 +79,16 @@ function isOrderPaidStatus(status?: string) {
   return status === 'pending-shipment' || status === 'pending-receive' || status === 'completed';
 }
 
+function createFactoryTiffDownloadName(draftId: string) {
+  const safeDraftId = draftId.replace(/[^a-zA-Z0-9_-]/g, '-');
+  return `factory-${safeDraftId}-${Date.now()}.tif`;
+}
+
+function isPickerCancelled(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return /cancel/i.test(message);
+}
+
 export function OrderConfirmScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ draftId?: string | string[]; orderId?: string | string[] }>();
@@ -87,6 +100,7 @@ export function OrderConfirmScreen() {
   const [paySubmitting, setPaySubmitting] = useState(false);
   const draftId = pickFirstParam(params.draftId);
   const orderId = pickFirstParam(params.orderId);
+  const factoryTiff = useFactoryTiffForDraft(draftId);
   const activeAddress = getDefaultAddress(profile ?? null);
   const hasAddress = Boolean(activeAddress);
   const quantity = 1;
@@ -152,6 +166,18 @@ export function OrderConfirmScreen() {
       return;
     }
 
+    if (draftId && (factoryTiff.status !== 'ready' || !factoryTiff.uri)) {
+      if (factoryTiff.status !== 'generating') {
+        factoryTiff.retry();
+      }
+      showToast(
+        factoryTiff.status === 'failed'
+          ? '工厂文件生成失败，请稍后重试'
+          : '工厂文件合成中，请稍后再试'
+      );
+      return;
+    }
+
     try {
       setPaySubmitting(true);
       const nextOrder = await createOrder({
@@ -204,6 +230,53 @@ export function OrderConfirmScreen() {
     }
 
     router.replace('/mine-orders');
+  };
+
+  const handleDownloadFactoryTiff = async () => {
+    if (!draftId) {
+      showToast('当前订单没有可下载的工厂文件');
+      return;
+    }
+
+    if (factoryTiff.status !== 'ready' || !factoryTiff.uri) {
+      if (factoryTiff.status !== 'generating') {
+        factoryTiff.retry();
+      }
+      showToast('工厂文件合成中，请稍后再试');
+      return;
+    }
+
+    const fileName = createFactoryTiffDownloadName(draftId);
+
+    try {
+      const sourceFile = new File(factoryTiff.uri);
+      const targetDirectory = await Directory.pickDirectoryAsync();
+      const targetFile = targetDirectory.createFile(fileName, 'image/tiff');
+      sourceFile.copy(targetFile);
+      await Clipboard.setStringAsync(targetFile.uri);
+      showToast('工厂文件已保存，路径已复制');
+      return;
+    } catch (error) {
+      if (isPickerCancelled(error)) {
+        return;
+      }
+
+      try {
+        await Share.share({
+          title: '工厂文件',
+          message: factoryTiff.uri,
+          url: factoryTiff.uri,
+        });
+        showToast('工厂文件已生成');
+      } catch {
+        try {
+          await Clipboard.setStringAsync(factoryTiff.uri);
+          showToast('工厂文件路径已复制');
+        } catch {
+          showToast('工厂文件已生成，但路径复制失败');
+        }
+      }
+    }
   };
 
   return (
@@ -381,6 +454,48 @@ export function OrderConfirmScreen() {
             }}>
             <OrderPaymentRow selected onPress={hasAddress ? () => undefined : undefined} />
           </OrderSectionCard>
+
+          {draftId ? (
+            <OrderSectionCard
+              style={{
+                paddingTop: scaleSize(14),
+                paddingBottom: scaleSize(14),
+                opacity: hasAddress ? 1 : 0.42,
+              }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ flex: 1, paddingRight: scaleSize(12) }}>
+                  <Text
+                    style={{
+                      color: '#222222',
+                      fontSize: scaleSize(14),
+                      fontWeight: '600',
+                    }}>
+                    工厂文件
+                  </Text>
+                  <Text
+                    style={{
+                      marginTop: scaleSize(6),
+                      color: '#8A8A8A',
+                      fontSize: scaleSize(12),
+                    }}>
+                    {factoryTiff.status === 'ready' && factoryTiff.uri
+                      ? '已生成，可保存到本机查看'
+                      : factoryTiff.status === 'failed'
+                        ? '生成失败，点击重新合成'
+                        : '正在后台合成'}
+                  </Text>
+                </View>
+                <MineSecondaryButton
+                  label="下载"
+                  onPress={() => void handleDownloadFactoryTiff()}
+                  style={{
+                    width: scaleSize(92),
+                    height: scaleSize(36),
+                  }}
+                />
+              </View>
+            </OrderSectionCard>
+          ) : null}
         </ScrollView>
       </MinePageShell>
     </>

@@ -1,0 +1,10 @@
+{
+  "name": "keaiji-factory-tiff",
+  "version": "1.0.0",
+  "description": "Local factory TIFF compositor for Keaiji.",
+  "main": "index.js",
+  "react-native": "index.js",
+  "types": "index.d.ts",
+  "private": true,
+  "license": "UNLICENSED"
+}

@@ -409,6 +409,11 @@ export function createEmptyDraft(params: {
     printImg1RemoteUri: undefined,
     printImg2Uri: undefined,
     printImg2RemoteUri: undefined,
+    factoryTifStatus: 'idle',
+    factoryTifUri: undefined,
+    factoryTifGeneratedAt: undefined,
+    factoryTifTemplateKey: undefined,
+    factoryTifError: undefined,
     pendingCutoutAssetId: undefined,
     pendingCutoutSceneKey: undefined,
     summary: {

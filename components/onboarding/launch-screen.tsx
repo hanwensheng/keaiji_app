@@ -3,48 +3,14 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Image, Text, View } from "react-native";
 import { exitApp } from "keaiji-exit-app";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 import { PrivacyConsentModal } from "@/components/onboarding/privacy-consent-modal";
 
-import { useDesignScale } from "@/hooks/use-design-scale";
-
 const PRIVACY_ACCEPTED_KEY = "launch_gate_privacy_accepted";
 
+const LAUNCH_SPLASH_IMAGE_SIZE = 200;
 const LAUNCH_BRAND_TEXT = "壳爱记";
-
-function LaunchBackground({
-  width,
-  height,
-}: {
-  width: number;
-  height: number;
-}) {
-  return (
-    <Svg
-      width={width}
-      height={height}
-      viewBox={`0 0 ${width} ${height}`}
-      pointerEvents="none"
-      preserveAspectRatio="none"
-      style={{
-        position: "absolute",
-        left: 0,
-        top: 0,
-        right: 0,
-        bottom: 0,
-      }}>
-      <Defs>
-        <LinearGradient id="launchBackground" x1="0" y1={height} x2="0" y2="0" gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor="#FFFDE5" />
-          <Stop offset="0.2143" stopColor="#FFFDE5" />
-          <Stop offset="0.6791" stopColor="#FFFFFF" />
-        </LinearGradient>
-      </Defs>
-      <Rect x="0" y="0" width={width} height={height} fill="url(#launchBackground)" />
-    </Svg>
-  );
-}
+const LAUNCH_BRAND_TEXT_OFFSET = 24;
 
 export function LaunchScreen() {
   const router = useRouter();
@@ -52,8 +18,6 @@ export function LaunchScreen() {
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const acceptingRef = useRef(false);
-
-  const { scaleSize, width, height } = useDesignScale();
 
   useEffect(() => {
     let active = true;
@@ -104,12 +68,10 @@ export function LaunchScreen() {
   );
 
   const handleOpenAgreement = useCallback(() => {
-    setModalVisible(false);
     router.push("/service-agreement");
   }, [router]);
 
   const handleOpenPrivacy = useCallback(() => {
-    setModalVisible(false);
     router.push("/privacy-policy");
   }, [router]);
 
@@ -119,24 +81,26 @@ export function LaunchScreen() {
         flex: 1,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: "#FFFDE5",
+        backgroundColor: "#FFFFFF",
       }}
     >
-      <LaunchBackground width={width} height={height} />
       <Image
         source={require("@/assets/desktop-icons/keaiji-logo-256.png")}
         resizeMode="contain"
         style={{
-          width: scaleSize(110),
-          height: scaleSize(109),
+          width: LAUNCH_SPLASH_IMAGE_SIZE,
+          height: LAUNCH_SPLASH_IMAGE_SIZE,
         }}
       />
       <Text
         style={{
-          marginTop: scaleSize(20),
-          color: "#000000",
-          fontSize: scaleSize(16),
-          fontWeight: "400",
+          position: "absolute",
+          top: "50%",
+          marginTop: LAUNCH_SPLASH_IMAGE_SIZE / 2 + LAUNCH_BRAND_TEXT_OFFSET,
+          color: "#222222",
+          fontSize: 22,
+          fontWeight: "600",
+          letterSpacing: 2,
         }}
       >
         {LAUNCH_BRAND_TEXT}

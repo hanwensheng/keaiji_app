@@ -71,6 +71,7 @@
     "expo-system-ui": "~6.0.9",
     "expo-wechat": "^0.2.6",
     "keaiji-exit-app": "file:modules/keaiji-exit-app",
+    "keaiji-factory-tiff": "file:modules/keaiji-factory-tiff",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "react-native": "0.81.5",
@@ -105,6 +106,7 @@
       "reactNativeDirectoryCheck": {
         "exclude": [
           "keaiji-exit-app",
+          "keaiji-factory-tiff",
           "react-native-ali-auth-modern"
         ]
       }
