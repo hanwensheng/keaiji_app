@@ -294,6 +294,7 @@ export function MyDesignDetailScreen() {
             autoRotateOnReady
             backgroundColor="#000000"
             presentationMode="blackGrid"
+            modelCacheStrategy="cache-first"
             style={{
               width: '100%',
               height: '100%',

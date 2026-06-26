@@ -11,6 +11,13 @@ const pendingModelDownloadTasks: Array<() => void> = [];
 let activeModelDownloadCount = 0;
 let normalModelDownloadTimer: ReturnType<typeof setTimeout> | null = null;
 
+type ModelCacheStrategy = 'fast' | 'cache-first' | 'smart';
+
+type ResolveCachedModelUriOptions = {
+  strategy?: ModelCacheStrategy;
+  priority?: 'high' | 'normal';
+};
+
 function getModelCacheDirectoryUri() {
   if (IS_WEB || !FileSystem.documentDirectory) {
     return '';
@@ -90,6 +97,8 @@ async function deleteFileIfExists(uri: string) {
 }
 
 async function downloadModelToCache(uri: string) {
+  const startedAt = Date.now();
+
   if (IS_WEB || !isRemoteModelUri(uri)) {
     return uri;
   }
@@ -119,12 +128,12 @@ async function downloadModelToCache(uri: string) {
       to: targetUri,
     });
 
-    debugLog('model-cache', 'downloaded', { uri, cachedUri: targetUri });
+    debugLog('model-cache', 'downloaded', { uri, cachedUri: targetUri, durationMs: Date.now() - startedAt });
 
     return targetUri;
   } catch {
     await deleteFileIfExists(tempUri);
-    debugLog('model-cache', 'download failed', { uri }, 'warn');
+    debugLog('model-cache', 'download failed', { uri, durationMs: Date.now() - startedAt }, 'warn');
 
     return uri;
   }
@@ -215,7 +224,13 @@ export function getCachedModelUriSnapshot(uri?: string | null) {
 }
 
 export function resolveCachedModelUriFast(uri?: string | null) {
+  return resolveCachedModelUri(uri, { strategy: 'fast' });
+}
+
+export function resolveCachedModelUri(uri?: string | null, options?: ResolveCachedModelUriOptions) {
   const normalizedUri = uri?.trim();
+  const strategy = options?.strategy ?? 'cache-first';
+  const priority = options?.priority ?? (strategy === 'fast' ? 'normal' : 'high');
 
   if (!normalizedUri) {
     return Promise.resolve('');
@@ -228,51 +243,31 @@ export function resolveCachedModelUriFast(uri?: string | null) {
   return getExistingCachedModelUri(normalizedUri)
     .then((cachedUri) => {
       if (cachedUri) {
-        debugLog('model-cache', 'fast hit', { uri: normalizedUri, cachedUri });
+        debugLog('model-cache', 'hit', { uri: normalizedUri, cachedUri, strategy });
         return cachedUri;
       }
 
-      debugLog('model-cache', 'fast miss render remote', { uri: normalizedUri });
-      void resolveCachedModelFileUri(normalizedUri, 'normal').catch(() => normalizedUri);
-
-      return normalizedUri;
-    })
-    .catch(() => {
-      debugLog('model-cache', 'fast lookup failed render remote', { uri: normalizedUri }, 'warn');
-      void resolveCachedModelFileUri(normalizedUri, 'normal').catch(() => normalizedUri);
-
-      return normalizedUri;
-    });
-}
-
-export function resolveCachedModelUri(uri?: string | null) {
-  const normalizedUri = uri?.trim();
-
-  if (!normalizedUri) {
-    return Promise.resolve('');
-  }
-
-  if (IS_WEB || !isRemoteModelUri(normalizedUri)) {
-    return Promise.resolve(normalizedUri);
-  }
-
-  return getExistingCachedModelUri(normalizedUri)
-    .then((cachedUri) => {
-      if (cachedUri) {
-        debugLog('model-cache', 'hit', { uri: normalizedUri, cachedUri });
-        return cachedUri;
+      if (strategy === 'fast') {
+        debugLog('model-cache', 'fast miss render remote', { uri: normalizedUri });
+        void resolveCachedModelFileUri(normalizedUri, priority).catch(() => normalizedUri);
+        return normalizedUri;
       }
 
-      debugLog('model-cache', 'miss', { uri: normalizedUri });
-      return resolveCachedModelFileUri(normalizedUri, 'high').catch(() => normalizedUri);
+      debugLog('model-cache', 'miss', { uri: normalizedUri, strategy, priority });
+      return resolveCachedModelFileUri(normalizedUri, priority).catch(() => normalizedUri);
     })
     .catch(() => {
-      debugLog('model-cache', 'lookup failed', { uri: normalizedUri }, 'warn');
-      return resolveCachedModelFileUri(normalizedUri, 'high').catch(() => normalizedUri);
+      debugLog('model-cache', 'lookup failed', { uri: normalizedUri, strategy }, 'warn');
+      if (strategy === 'fast') {
+        void resolveCachedModelFileUri(normalizedUri, priority).catch(() => normalizedUri);
+        return normalizedUri;
+      }
+
+      return resolveCachedModelFileUri(normalizedUri, priority).catch(() => normalizedUri);
     });
 }
 
-export async function prefetchModelUris(uris: Array<string | undefined | null>) {
+export async function prefetchModelUris(uris: Array<string | undefined | null>, priority: 'high' | 'normal' = 'normal') {
   const uniqueUris = Array.from(
     new Set(
       uris
@@ -281,7 +276,7 @@ export async function prefetchModelUris(uris: Array<string | undefined | null>) 
     )
   );
 
-  await Promise.all(uniqueUris.map((uri) => resolveCachedModelFileUri(uri, 'normal').catch(() => uri)));
+  await Promise.all(uniqueUris.map((uri) => resolveCachedModelFileUri(uri, priority).catch(() => uri)));
 }
 
 export async function clearModelCache() {

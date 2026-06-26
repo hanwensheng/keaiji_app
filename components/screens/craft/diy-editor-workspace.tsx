@@ -348,6 +348,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     translateY: 0,
   });
   const exportLayerModeRef = useRef<ExportLayerMode>('composite');
+  const exportCapturePromiseRef = useRef<Promise<{
+    renderedPreviewUri?: string;
+    printImg1Uri?: string;
+    printImg2Uri?: string;
+  } | undefined> | null>(null);
   const selectedElementRef = useRef<DiyElement | undefined>(undefined);
   const canvasViewportGestureRef = useRef<{
     activeCount: number;
@@ -409,6 +414,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     textDraft,
     setTextDraft,
     selectedElement,
+    activeTransformOverride,
     activeScene,
     cutoutLibraryAssets,
     pendingCutoutAsset,
@@ -755,32 +761,41 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   );
 
   const captureOrderPrintImages = useCallback(async (options?: { textureResult?: ExportCaptureResult }) => {
+    if (exportCapturePromiseRef.current) {
+      return exportCapturePromiseRef.current;
+    }
+
     const textureResult = options?.textureResult ?? 'tmpfile';
+    const exportPromise = (async () => {
+      try {
+        await waitForNextFrame(80);
+        const compositeUri = await captureCanvasForExport('composite');
 
-    try {
-      await waitForNextFrame(80);
-      const compositeUri = await captureCanvasForExport('composite');
+        if (!isDualMode) {
+          const foregroundUri = await captureCanvasForExport('foreground', textureResult);
+          return {
+            renderedPreviewUri: compositeUri,
+            printImg1Uri: foregroundUri,
+            printImg2Uri: undefined,
+          };
+        }
 
-      if (!isDualMode) {
+        const backgroundUri = await captureCanvasForExport('background', textureResult);
         const foregroundUri = await captureCanvasForExport('foreground', textureResult);
+
         return {
           renderedPreviewUri: compositeUri,
-          printImg1Uri: foregroundUri,
-          printImg2Uri: undefined,
+          printImg1Uri: backgroundUri,
+          printImg2Uri: foregroundUri,
         };
+      } finally {
+        setExportLayerMode('composite');
+        exportCapturePromiseRef.current = null;
       }
+    })();
 
-      const backgroundUri = await captureCanvasForExport('background', textureResult);
-      const foregroundUri = await captureCanvasForExport('foreground', textureResult);
-
-      return {
-        renderedPreviewUri: compositeUri,
-        printImg1Uri: backgroundUri,
-        printImg2Uri: foregroundUri,
-      };
-    } finally {
-      setExportLayerMode('composite');
-    }
+    exportCapturePromiseRef.current = exportPromise;
+    return exportPromise;
   }, [captureCanvasForExport, isDualMode]);
 
   /**
@@ -1409,6 +1424,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                     backgroundScene={draft.scenes.background}
                     foregroundScene={draft.scenes.foreground}
                     selectedElement={selectedElement}
+                    activeTransformOverride={activeTransformOverride}
                     assetUriMap={assetUriMap}
                     onPressElement={handlePressElement}
                     onPressEmpty={() => selectElement(undefined)}

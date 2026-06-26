@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
@@ -102,7 +102,7 @@ export function DiyEditorSelectionOverlay({
   /**
    * 节流更新函数：限制更新频率到 60fps。
    */
-  const throttledUpdateTransform = (patch: Partial<DiyElement['transform']>) => {
+  const throttledUpdateTransform = useCallback((patch: Partial<DiyElement['transform']>) => {
     const now = Date.now();
     const timeSinceLastUpdate = now - lastUpdateTimeRef.current;
 
@@ -115,22 +115,22 @@ export function DiyEditorSelectionOverlay({
       // 保存待更新的值，等待下次时机
       pendingUpdateRef.current = patch;
     }
-  };
+  }, []);
 
   /**
    * 强制应用待更新的值（手势结束时调用）。
    */
-  const flushPendingUpdate = () => {
+  const flushPendingUpdate = useCallback(() => {
     if (pendingUpdateRef.current) {
       callbacksRef.current.onUpdateTransform(pendingUpdateRef.current);
       pendingUpdateRef.current = null;
     }
-  };
+  }, []);
 
   /**
    * 以当前元素变换作为多指手势快照起点。
    */
-  const beginMultiTouchSession = () => {
+  const beginMultiTouchSession = useCallback(() => {
     const session = multiTouchSessionRef.current;
 
     if (session.activeCount === 0) {
@@ -143,12 +143,12 @@ export function DiyEditorSelectionOverlay({
     }
 
     session.activeCount += 1;
-  };
+  }, []);
 
   /**
    * 根据多指手势累计状态统一计算元素变换，避免平移/缩放/旋转相互覆盖。
    */
-  const applyMultiTouchTransform = () => {
+  const applyMultiTouchTransform = useCallback(() => {
     const session = multiTouchSessionRef.current;
     const snapshot = session.snapshot;
 
@@ -164,19 +164,19 @@ export function DiyEditorSelectionOverlay({
     const nextCenterY =
       snapshot.y + snapshot.height / 2 + session.translateY / scaleValue;
 
-    callbacksRef.current.onUpdateTransform({
+    throttledUpdateTransform({
       width: nextWidth,
       height: nextHeight,
       x: nextCenterX - nextWidth / 2,
       y: nextCenterY - nextHeight / 2,
       rotation: snapshot.rotation + session.rotationDelta,
     });
-  };
+  }, [throttledUpdateTransform]);
 
   /**
    * 结束多指手势会话，最后一个子手势结束时再落一次 onFinishGesture。
    */
-  const finishMultiTouchSession = () => {
+  const finishMultiTouchSession = useCallback(() => {
     const session = multiTouchSessionRef.current;
 
     if (session.activeCount > 0) {
@@ -184,6 +184,7 @@ export function DiyEditorSelectionOverlay({
     }
 
     if (session.activeCount === 0 && session.snapshot) {
+      flushPendingUpdate();
       session.snapshot = null;
       session.scaleRatio = 1;
       session.translateX = 0;
@@ -191,7 +192,7 @@ export function DiyEditorSelectionOverlay({
       session.rotationDelta = 0;
       callbacksRef.current.onFinishGesture();
     }
-  };
+  }, [flushPendingUpdate]);
 
   const multiTouchPanGesture = useMemo(
     () =>
@@ -212,7 +213,7 @@ export function DiyEditorSelectionOverlay({
         .onFinalize(() => {
           finishMultiTouchSession();
         }),
-    [disabled]
+    [applyMultiTouchTransform, beginMultiTouchSession, disabled, finishMultiTouchSession]
   );
 
   const pinchGesture = useMemo(
@@ -230,7 +231,7 @@ export function DiyEditorSelectionOverlay({
         .onFinalize(() => {
           finishMultiTouchSession();
         }),
-    [disabled]
+    [applyMultiTouchTransform, beginMultiTouchSession, disabled, finishMultiTouchSession]
   );
 
   const rotationGesture = useMemo(
@@ -248,7 +249,7 @@ export function DiyEditorSelectionOverlay({
         .onFinalize(() => {
           finishMultiTouchSession();
         }),
-    [disabled]
+    [applyMultiTouchTransform, beginMultiTouchSession, disabled, finishMultiTouchSession]
   );
 
   const dragGesture = useMemo(
@@ -274,7 +275,7 @@ export function DiyEditorSelectionOverlay({
           flushPendingUpdate(); // 确保最后一次更新被应用
           callbacksRef.current.onFinishGesture();
         }),
-    [disabled]
+    [disabled, flushPendingUpdate, throttledUpdateTransform]
   );
 
   const doubleTapGesture = useMemo(
@@ -313,15 +314,16 @@ export function DiyEditorSelectionOverlay({
         })
         .onUpdate((event) => {
           const scaleValue = Math.max(callbacksRef.current.gestureScale, 0.0001);
-          callbacksRef.current.onUpdateTransform({
+          throttledUpdateTransform({
             width: resizeSnapshotRef.current.width + event.translationX / scaleValue,
             height: resizeSnapshotRef.current.height + event.translationY / scaleValue,
           });
         })
         .onFinalize(() => {
+          flushPendingUpdate();
           callbacksRef.current.onFinishGesture();
         }),
-    [disabled]
+    [disabled, flushPendingUpdate, throttledUpdateTransform]
   );
 
   const rotateHandleGesture = useMemo(
@@ -335,14 +337,15 @@ export function DiyEditorSelectionOverlay({
           callbacksRef.current.onBeginGesture();
         })
         .onUpdate((event) => {
-          callbacksRef.current.onUpdateTransform({
+          throttledUpdateTransform({
             rotation: rotateSnapshotRef.current.rotation + event.translationX * 0.8,
           });
         })
         .onFinalize(() => {
+          flushPendingUpdate();
           callbacksRef.current.onFinishGesture();
         }),
-    [disabled]
+    [disabled, flushPendingUpdate, throttledUpdateTransform]
   );
 
   const handleSize = 22;

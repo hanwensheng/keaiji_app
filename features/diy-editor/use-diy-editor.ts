@@ -81,6 +81,11 @@ type GestureSnapshot = {
   draft: DiyDraft;
 };
 
+type ActiveTransformOverride = {
+  elementId: string;
+  transform: DiyElement['transform'];
+};
+
 function createDraftEditSignature(draft: DiyDraft) {
   return JSON.stringify({
     activeScene: draft.activeScene,
@@ -95,6 +100,18 @@ function createDraftEditSignature(draft: DiyDraft) {
     pendingCutoutAssetId: draft.pendingCutoutAssetId,
     pendingCutoutSceneKey: draft.pendingCutoutSceneKey,
   });
+}
+
+function createDraftQuickSignature(draft: DiyDraft) {
+  return [
+    draft.updatedAt,
+    draft.activeScene,
+    draft.assets.length,
+    draft.pendingCutoutAssetId ?? '',
+    draft.pendingCutoutSceneKey ?? '',
+    draft.scenes.background.elements.length,
+    draft.scenes.foreground.elements.length,
+  ].join('|');
 }
 
 function clearDraftRenderedImagesSnapshot(draft: DiyDraft) {
@@ -125,10 +142,12 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   const [historyPast, setHistoryPast] = useState<DiyDraft[]>([]);
   const [historyFuture, setHistoryFuture] = useState<DiyDraft[]>([]);
   const [stickerPresets, setStickerPresets] = useState<DiyStickerPreset[]>([]);
+  const [activeTransformOverride, setActiveTransformOverride] = useState<ActiveTransformOverride | undefined>();
   const draftRef = useRef<DiyDraft | null>(null);
   const lastKnownElementIdsRef = useRef<Set<string>>(new Set());
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gestureSnapshotRef = useRef<GestureSnapshot | null>(null);
+  const activeTransformOverrideRef = useRef<ActiveTransformOverride | undefined>(undefined);
   const hasHydratedRef = useRef(false);
   const saveNowPromiseRef = useRef<Promise<DiyDraft | null> | null>(null);
 
@@ -192,6 +211,8 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    */
   const commitDraftState = useCallback((nextDraft: DiyDraft | null) => {
     draftRef.current = nextDraft;
+    activeTransformOverrideRef.current = undefined;
+    setActiveTransformOverride(undefined);
     setDraft(nextDraft);
   }, []);
 
@@ -384,6 +405,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
           pushHistorySnapshot(previous);
         }
 
+        draftRef.current = nextDraft;
         return nextDraft;
       });
     },
@@ -812,7 +834,73 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         draft: cloneDraft(draftRef.current),
       };
     }
-  }, []);
+
+    if (selectedElement) {
+      const nextOverride = {
+        elementId: selectedElement.id,
+        transform: selectedElement.transform,
+      };
+      activeTransformOverrideRef.current = nextOverride;
+      setActiveTransformOverride(nextOverride);
+    }
+  }, [selectedElement]);
+
+  const resolveTransformPatch = useCallback(
+    (element: DiyElement, patch: TransformPatch) => {
+      const maxWidth = DIY_CANVAS_WIDTH * DIY_MAX_ELEMENT_SCALE;
+      const maxHeight = DIY_CANVAS_HEIGHT * DIY_MAX_ELEMENT_SCALE;
+      const nextWidth = clamp(
+        patch.width ?? element.transform.width,
+        DIY_MIN_ELEMENT_SIZE,
+        maxWidth
+      );
+      const nextHeight = clamp(
+        patch.height ?? element.transform.height,
+        DIY_MIN_ELEMENT_SIZE,
+        maxHeight
+      );
+      const visibleEdgeX = Math.min(DIY_MIN_VISIBLE_EDGE, nextWidth);
+      const visibleEdgeY = Math.min(DIY_MIN_VISIBLE_EDGE, nextHeight);
+      const nextX = clamp(
+        patch.x ?? element.transform.x,
+        -nextWidth + visibleEdgeX,
+        DIY_CANVAS_WIDTH - visibleEdgeX
+      );
+      const nextY = clamp(
+        patch.y ?? element.transform.y,
+        -nextHeight + visibleEdgeY,
+        DIY_CANVAS_HEIGHT - visibleEdgeY
+      );
+
+      return {
+        x: nextX,
+        y: nextY,
+        width: nextWidth,
+        height: nextHeight,
+        rotation: patch.rotation ?? element.transform.rotation,
+        flipX: patch.flipX ?? element.transform.flipX ?? false,
+        flipY: patch.flipY ?? element.transform.flipY ?? false,
+      };
+    },
+    []
+  );
+
+  const updateActiveTransformOverride = useCallback((element: DiyElement, patch: TransformPatch) => {
+    const currentTransform =
+      activeTransformOverrideRef.current?.elementId === element.id
+        ? activeTransformOverrideRef.current.transform
+        : element.transform;
+    const nextElement = {
+      ...element,
+      transform: currentTransform,
+    };
+    const nextOverride = {
+      elementId: element.id,
+      transform: resolveTransformPatch(nextElement, patch),
+    };
+    activeTransformOverrideRef.current = nextOverride;
+    setActiveTransformOverride(nextOverride);
+  }, [resolveTransformPatch]);
 
   /**
    * 更新选中元素的几何信息。
@@ -823,53 +911,9 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         return;
       }
 
-      updateScene(
-        selectedElement.scene,
-        (sceneValue) =>
-          replaceSceneElement(sceneValue, selectedElement.id, (element) => {
-            const maxWidth = DIY_CANVAS_WIDTH * DIY_MAX_ELEMENT_SCALE;
-            const maxHeight = DIY_CANVAS_HEIGHT * DIY_MAX_ELEMENT_SCALE;
-            const nextWidth = clamp(
-              patch.width ?? element.transform.width,
-              DIY_MIN_ELEMENT_SIZE,
-              maxWidth
-            );
-            const nextHeight = clamp(
-              patch.height ?? element.transform.height,
-              DIY_MIN_ELEMENT_SIZE,
-              maxHeight
-            );
-            const visibleEdgeX = Math.min(DIY_MIN_VISIBLE_EDGE, nextWidth);
-            const visibleEdgeY = Math.min(DIY_MIN_VISIBLE_EDGE, nextHeight);
-            const nextX = clamp(
-              patch.x ?? element.transform.x,
-              -nextWidth + visibleEdgeX,
-              DIY_CANVAS_WIDTH - visibleEdgeX
-            );
-            const nextY = clamp(
-              patch.y ?? element.transform.y,
-              -nextHeight + visibleEdgeY,
-              DIY_CANVAS_HEIGHT - visibleEdgeY
-            );
-
-            return {
-              ...element,
-              transform: {
-                x: nextX,
-                y: nextY,
-                width: nextWidth,
-                height: nextHeight,
-                rotation: patch.rotation ?? element.transform.rotation,
-                flipX: patch.flipX ?? element.transform.flipX ?? false,
-                flipY: patch.flipY ?? element.transform.flipY ?? false,
-              },
-              updatedAt: createNowIsoString(),
-            };
-          }),
-        { withHistory: false }
-      );
+      updateActiveTransformOverride(selectedElement, patch);
     },
-    [selectedElement, updateScene]
+    [selectedElement, updateActiveTransformOverride]
   );
 
   /**
@@ -878,18 +922,46 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   const finishElementGesture = useCallback(() => {
     const snapshot = gestureSnapshotRef.current;
     const currentDraft = draftRef.current;
+    const override = activeTransformOverrideRef.current;
+    let nextDraftAfterOverride: DiyDraft | null = currentDraft;
 
     if (snapshot && currentDraft) {
       const before = JSON.stringify(snapshot.draft.scenes);
-      const after = JSON.stringify(currentDraft.scenes);
+      const draftForCompare = override
+        ? (() => {
+            const nextDraft = cloneDraft(currentDraft);
+            const sceneKey = selectedElement?.scene ?? nextDraft.activeScene;
+            nextDraft.scenes[sceneKey] = replaceSceneElement(
+              nextDraft.scenes[sceneKey],
+              override.elementId,
+              (element) => ({
+                ...element,
+                transform: override.transform,
+              })
+            );
+            return nextDraft;
+          })()
+        : currentDraft;
+      const after = JSON.stringify(draftForCompare.scenes);
 
       if (before !== after) {
         pushHistorySnapshot(snapshot.draft);
       }
+
+      if (override) {
+        nextDraftAfterOverride = draftForCompare;
+        clearDraftRenderedImagesSnapshot(nextDraftAfterOverride);
+        nextDraftAfterOverride.updatedAt = createNowIsoString();
+        nextDraftAfterOverride.summary = buildDraftSummary(nextDraftAfterOverride);
+        draftRef.current = nextDraftAfterOverride;
+        setDraft(nextDraftAfterOverride);
+      }
     }
 
+    activeTransformOverrideRef.current = undefined;
+    setActiveTransformOverride(undefined);
     gestureSnapshotRef.current = null;
-  }, [pushHistorySnapshot]);
+  }, [pushHistorySnapshot, selectedElement?.scene]);
 
   /**
    * 删除选中元素。
@@ -1337,9 +1409,12 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       ...latestDraft.scenes.background.elements,
       ...latestDraft.scenes.foreground.elements,
     ].find((element) => !previousElementIds.has(element.id))?.id;
-    const hasEditChanges =
+    const shouldCompareDeep =
       previousDraft !== null &&
       previousDraft.draftId === latestDraft.draftId &&
+      createDraftQuickSignature(previousDraft) !== createDraftQuickSignature(latestDraft);
+    const hasEditChanges =
+      shouldCompareDeep &&
       createDraftEditSignature(previousDraft) !== createDraftEditSignature(latestDraft);
 
     if (hasEditChanges) {
@@ -1388,6 +1463,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     textDraft,
     setTextDraft,
     selectedElement,
+    activeTransformOverride,
     selectedElementSceneKey,
     activeScene,
     cutoutLibraryAssets,

@@ -186,6 +186,7 @@ export function HotWorkDetailScreen() {
               deferModelMount
               backgroundColor="#000000"
               presentationMode="blackGrid"
+              modelCacheStrategy="cache-first"
               hideModelFallbackMessage
               style={{
                 width: '100%',

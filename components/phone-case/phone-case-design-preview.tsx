@@ -33,6 +33,7 @@ type PhoneCaseDesignPreviewProps = {
   backgroundColor?: string;
   presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
   renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
+  modelCacheStrategy?: 'fast' | 'cache-first' | 'smart';
   suppressModelFallback?: boolean;
   hideModelFallbackMessage?: boolean;
   onDoublePress?: () => void;
@@ -60,6 +61,7 @@ export function PhoneCaseDesignPreview({
   backgroundColor = '#FFFFFF',
   presentationMode = 'default',
   renderQuality = 'balanced',
+  modelCacheStrategy = 'fast',
   suppressModelFallback = false,
   hideModelFallbackMessage = false,
   onDoublePress,
@@ -154,6 +156,7 @@ export function PhoneCaseDesignPreview({
         backgroundColor={backgroundColor}
         presentationMode={presentationMode}
         renderQuality={renderQuality}
+        modelCacheStrategy={modelCacheStrategy}
         onDoublePress={onDoublePress}
         style={style}
         onModelStateChange={(state) => {

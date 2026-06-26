@@ -224,6 +224,7 @@ export function DesignPreviewScreen() {
               deferModelMount
               backgroundColor="#000000"
               presentationMode="blackGrid"
+              modelCacheStrategy="cache-first"
               style={{
                 width: '100%',
                 height: '100%',

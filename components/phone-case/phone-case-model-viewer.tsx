@@ -7,7 +7,7 @@ import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 
 import { debugLog } from '@/api';
-import { getModelCacheReadAccessUri, resolveCachedModelUriFast } from '@/features/app-cache/model-cache';
+import { getModelCacheReadAccessUri, resolveCachedModelUri } from '@/features/app-cache/model-cache';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { readFileBase64, readFileText } from '@/utils/file-system';
 
@@ -26,6 +26,7 @@ type PhoneCaseModelViewerProps = {
   backgroundColor?: string;
   presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
   renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
+  modelCacheStrategy?: 'fast' | 'cache-first' | 'smart';
   onDoublePress?: () => void;
   style?: ViewStyle;
   onModelStateChange?: (state: 'loading' | 'loaded' | 'failed') => void;
@@ -744,16 +745,14 @@ ${viewerBundleSource}
       const box = new THREE.Box3().setFromObject(object);
       const size = box.getSize(new THREE.Vector3());
       const maxDimension = Math.max(size.x, size.y, size.z, 1);
+      const gridY = box.min.y - Math.max(size.y * 0.14, maxDimension * 0.055);
       const gridSize = maxDimension * 5.2;
       const divisions = Math.max(28, Math.min(isLowRenderQuality() ? 36 : 64, Math.round(maxDimension * 24)));
       groundGrid = new THREE.GridHelper(gridSize, divisions, 0xffffff, 0xffffff);
       groundGrid.name = 'phone-case-ground-grid';
-      groundGrid.position.set(
-        0,
-        box.min.y - Math.max(size.y * 0.14, maxDimension * 0.055),
-        -Math.max(size.z * 0.42, maxDimension * 0.12)
-      );
+      groundGrid.position.set(0, gridY, -Math.max(size.z * 0.42, maxDimension * 0.12));
       groundGrid.renderOrder = -20;
+      groundGrid.userData.hideBelowY = gridY + Math.max(size.y * 0.04, maxDimension * 0.018);
 
       const gridMaterials = Array.isArray(groundGrid.material) ? groundGrid.material : [groundGrid.material];
       for (const material of gridMaterials) {
@@ -765,6 +764,17 @@ ${viewerBundleSource}
       }
 
       gridScene.add(groundGrid);
+      updateGroundGridVisibility();
+    }
+
+    function updateGroundGridVisibility() {
+      if (!groundGrid) {
+        return;
+      }
+
+      const hideBelowY =
+        typeof groundGrid.userData.hideBelowY === 'number' ? groundGrid.userData.hideBelowY : groundGrid.position.y;
+      groundGrid.visible = camera.position.y > hideBelowY;
     }
 
     function rotateCamera(delta) {
@@ -816,6 +826,7 @@ ${viewerBundleSource}
     controls.addEventListener('change', () => {
       boostRendering(800);
       updateGlowTargetFromControls();
+      updateGroundGridVisibility();
     });
     controls.addEventListener('end', () => {
       isInteracting = false;
@@ -1288,6 +1299,7 @@ ${viewerBundleSource}
     }
 
     function renderFrame() {
+      updateGroundGridVisibility();
       renderer.autoClear = true;
       renderer.render(gridScene, camera);
       renderer.autoClear = false;
@@ -1472,6 +1484,7 @@ function PhoneCaseModelViewerBase({
   backgroundColor = '#FFFFFF',
   presentationMode = 'default',
   renderQuality = 'balanced',
+  modelCacheStrategy = 'fast',
   onDoublePress,
   style,
   onModelStateChange,
@@ -1484,6 +1497,7 @@ function PhoneCaseModelViewerBase({
   const presentationModeRef = useRef(presentationMode);
   const renderQualityRef = useRef(renderQuality);
   const wasViewerActiveRef = useRef(isFocused && AppState.currentState === 'active');
+  const modelLoadStartedAtRef = useRef(Date.now());
   const [viewerBundleSource, setViewerBundleSource] = useState<string>();
   const [modelReady, setModelReady] = useState(false);
   const [modelFailed, setModelFailed] = useState(false);
@@ -1573,9 +1587,14 @@ function PhoneCaseModelViewerBase({
 
   useEffect(() => {
     let cancelled = false;
+    const startedAt = Date.now();
+    modelLoadStartedAtRef.current = startedAt;
     setModelUrlReady(false);
 
-    void resolveCachedModelUriFast(modelUrl)
+    void resolveCachedModelUri(modelUrl, {
+      strategy: modelCacheStrategy === 'smart' ? 'cache-first' : modelCacheStrategy,
+      priority: modelCacheStrategy === 'fast' ? 'normal' : 'high',
+    })
       .then((nextModelUrl) => {
         if (!cancelled) {
           setResolvedModelUrl(nextModelUrl || modelUrl);
@@ -1583,6 +1602,8 @@ function PhoneCaseModelViewerBase({
             sourceUrl: modelUrl,
             resolvedUrl: nextModelUrl || modelUrl,
             cached: Boolean((nextModelUrl || modelUrl).startsWith('file://')),
+            strategy: modelCacheStrategy,
+            durationMs: Date.now() - startedAt,
           });
           setModelUrlReady(true);
         }
@@ -1591,7 +1612,7 @@ function PhoneCaseModelViewerBase({
     return () => {
       cancelled = true;
     };
-  }, [modelUrl]);
+  }, [modelCacheStrategy, modelUrl]);
 
   useEffect(() => {
     debugLog('phone-case-viewer', 'props', {
@@ -1837,6 +1858,7 @@ function PhoneCaseModelViewerBase({
 
         debugLog('phone-case-viewer', 'model loaded texture state', {
           modelUrl,
+          durationMs: Date.now() - modelLoadStartedAtRef.current,
           expectedBackgroundApplied,
           expectedForegroundApplied,
           appliedBackground: payload.payload?.appliedBackground,

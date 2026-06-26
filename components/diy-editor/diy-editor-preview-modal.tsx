@@ -169,6 +169,7 @@ export function DiyEditorPreviewModal({
                 allowZRotation={allowZRotation}
                 autoRotateOnReady
                 deferModelMount
+                modelCacheStrategy="cache-first"
                 style={{
                   width: '100%',
                   height: '100%',

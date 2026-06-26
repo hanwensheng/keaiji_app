@@ -236,6 +236,7 @@ function SidePreview({
           backgroundColor="#000000"
           presentationMode="black"
           renderQuality={renderQuality}
+          modelCacheStrategy="fast"
           suppressModelFallback
           allowZRotation={false}
           style={{
@@ -435,6 +436,7 @@ function CenterPreview({
         backgroundColor="#000000"
         presentationMode="blackGrid"
         renderQuality={renderQuality}
+        modelCacheStrategy="fast"
         suppressModelFallback
         onDoublePress={onDoublePress}
         allowZRotation={false}
@@ -578,6 +580,7 @@ function ModelPreviewPoolItem({
         backgroundColor={viewerBackgroundColor}
         presentationMode={variant === 'center' ? 'blackGrid' : 'transparent'}
         renderQuality={variant === 'center' ? centerRenderQuality : sideRenderQuality}
+        modelCacheStrategy="fast"
         suppressModelFallback
         onDoublePress={variant === 'center' ? onDoublePressCenter : undefined}
         allowZRotation={false}

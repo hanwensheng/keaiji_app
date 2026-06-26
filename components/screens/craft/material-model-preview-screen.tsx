@@ -11,6 +11,26 @@ import { resolveDiyDraftSession } from '@/features/diy-editor/repository';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { pickFirstParam } from '@/utils/route-params';
 
+function getInitialPreviewIndex(value?: string) {
+  const nextIndex = Number(value);
+
+  return Number.isFinite(nextIndex) && nextIndex >= 0 ? Math.floor(nextIndex) : 0;
+}
+
+function resolveMaterialImageUris(material?: CatalogMaterial | null) {
+  if (!material) {
+    return [] as string[];
+  }
+
+  return Array.from(
+    new Set(
+      [material.imageUri, ...material.previewImageUris]
+        .map((uri) => uri?.trim())
+        .filter((uri): uri is string => Boolean(uri))
+    )
+  );
+}
+
 function BackButton({ size }: { size: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -82,10 +102,12 @@ export function MaterialModelPreviewScreen() {
   const params = useLocalSearchParams<{
     draftId?: string | string[];
     selectedKey?: string | string[];
+    previewIndex?: string | string[];
   }>();
   const [draftId, setDraftId] = useState<string | null>(pickFirstParam(params.draftId) ?? null);
   const [materialOptions, setMaterialOptions] = useState<CatalogMaterial[]>([]);
   const [selectedKey, setSelectedKey] = useState(pickFirstParam(params.selectedKey) ?? '');
+  const [previewIndex, setPreviewIndex] = useState(getInitialPreviewIndex(pickFirstParam(params.previewIndex)));
   const [loading, setLoading] = useState(true);
 
   const selectedIndex = useMemo(
@@ -93,7 +115,13 @@ export function MaterialModelPreviewScreen() {
     [materialOptions, selectedKey]
   );
   const selectedMaterial = materialOptions[selectedIndex] ?? materialOptions[0];
-  const fallbackImageUri = selectedMaterial?.imageUri ?? selectedMaterial?.previewImageUris[0];
+  const previewImageUris = useMemo(() => resolveMaterialImageUris(selectedMaterial), [selectedMaterial]);
+  const safePreviewIndex = useMemo(
+    () => Math.min(Math.max(previewIndex, 0), Math.max(previewImageUris.length - 1, 0)),
+    [previewImageUris.length, previewIndex]
+  );
+  const fallbackImageUri =
+    previewImageUris[safePreviewIndex] ?? previewImageUris[0] ?? selectedMaterial?.imageUri ?? selectedMaterial?.previewImageUris[0];
   const arrowButtonSize = scaleSize(28);
   const availableWidth = Math.max(windowWidth - scaleSize(20), scaleSize(220));
   const availableHeight = Math.max(
@@ -140,6 +168,12 @@ export function MaterialModelPreviewScreen() {
     };
   }, [draftId, params.draftId, router]);
 
+  useEffect(() => {
+    if (previewIndex !== safePreviewIndex) {
+      setPreviewIndex(safePreviewIndex);
+    }
+  }, [previewIndex, safePreviewIndex]);
+
   const handleBack = () => {
     if (router.canGoBack()) {
       router.back();
@@ -150,12 +184,12 @@ export function MaterialModelPreviewScreen() {
   };
 
   const handleSelectStep = (direction: -1 | 1) => {
-    if (materialOptions.length <= 1) {
+    if (previewImageUris.length <= 1) {
       return;
     }
 
-    const nextIndex = (selectedIndex + direction + materialOptions.length) % materialOptions.length;
-    setSelectedKey(materialOptions[nextIndex]?.key ?? selectedKey);
+    const nextIndex = (safePreviewIndex + direction + previewImageUris.length) % previewImageUris.length;
+    setPreviewIndex(nextIndex);
   };
 
   if (loading || !selectedMaterial) {
@@ -252,6 +286,7 @@ export function MaterialModelPreviewScreen() {
               fallbackImageUri={fallbackImageUri}
               autoRotateOnReady
               deferModelMount
+              modelCacheStrategy="cache-first"
               allowZRotation={false}
               style={{
                 width: '100%',

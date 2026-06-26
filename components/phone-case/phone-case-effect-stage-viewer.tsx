@@ -345,11 +345,13 @@ ${viewerBundleSource}
 
       const minY = activeItem.model.userData.minY || 0;
       const maxRadius = activeItem.model.userData.baseRadius || 1;
+      const gridY = minY - maxRadius * 0.16;
       const gridSize = maxRadius * 5.2;
       const divisions = Math.max(28, Math.min(64, Math.round(maxRadius * 24)));
       groundGrid = new THREE.GridHelper(gridSize, divisions, 0xffffff, 0xffffff);
-      groundGrid.position.set(0, minY - maxRadius * 0.16, -maxRadius * 0.42);
+      groundGrid.position.set(0, gridY, -maxRadius * 0.42);
       groundGrid.renderOrder = -20;
+      groundGrid.userData.hideBelowY = gridY + maxRadius * 0.05;
       const materials = Array.isArray(groundGrid.material) ? groundGrid.material : [groundGrid.material];
       for (const material of materials) {
         material.transparent = true;
@@ -359,6 +361,17 @@ ${viewerBundleSource}
         material.toneMapped = false;
       }
       gridScene.add(groundGrid);
+      updateGroundGridVisibility();
+    }
+
+    function updateGroundGridVisibility() {
+      if (!groundGrid) {
+        return;
+      }
+
+      const hideBelowY =
+        typeof groundGrid.userData.hideBelowY === 'number' ? groundGrid.userData.hideBelowY : groundGrid.position.y;
+      groundGrid.visible = camera.position.y > hideBelowY;
     }
 
     function resize() {
@@ -386,6 +399,7 @@ ${viewerBundleSource}
       controls.target.set(0, sceneRadius * 0.02, 0);
       controls.update();
       controls.saveState();
+      updateGroundGridVisibility();
     }
 
     function updateLayout(immediate) {
@@ -596,6 +610,7 @@ ${viewerBundleSource}
     resize();
 
     function renderFrame() {
+      updateGroundGridVisibility();
       renderer.autoClear = true;
       renderer.render(gridScene, camera);
       renderer.autoClear = false;

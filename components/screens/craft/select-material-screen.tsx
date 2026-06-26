@@ -260,6 +260,7 @@ export function SelectMaterialScreen() {
             params: {
               ...(draftId ? { draftId } : null),
               ...(selectedMaterial?.key ? { selectedKey: selectedMaterial.key } : null),
+              previewIndex: String(initialPreviewIndex),
             },
           } as Href);
         }}

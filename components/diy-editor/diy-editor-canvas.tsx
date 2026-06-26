@@ -19,6 +19,11 @@ type DiyEditorCanvasProps = {
   foregroundScene: DiyScene;
   /** 当前选中的元素。 */
   selectedElement?: DiyElement;
+  /** 手势中的临时变换，只用于视觉显示，不写入草稿。 */
+  activeTransformOverride?: {
+    elementId: string;
+    transform: DiyElement['transform'];
+  };
   /** 资产 ID 到本地 URI 的映射。 */
   assetUriMap: Record<string, string>;
   /** 点击元素时触发。 */
@@ -72,6 +77,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     backgroundScene,
     foregroundScene,
     selectedElement,
+    activeTransformOverride,
     assetUriMap,
     onPressElement,
     onPressEmpty,
@@ -129,6 +135,13 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     (element: DiyElement, layerOpacity = 1) => {
       const isSelected = selectedElement?.id === element.id;
       const isInteractive = !interactiveSceneKey || element.scene === interactiveSceneKey;
+      const renderElementValue =
+        activeTransformOverride?.elementId === element.id
+          ? {
+              ...element,
+              transform: activeTransformOverride.transform,
+            }
+          : element;
       const assetUri =
         element.type === 'image' || element.type === 'cutout'
           ? assetUriMap[element.assetId]
@@ -137,7 +150,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       return (
         <DiyCanvasElement
           key={element.id}
-          element={element}
+          element={renderElementValue}
           isSelected={isSelected}
           isInteractive={isInteractive}
           renderScale={renderScale}
@@ -150,6 +163,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     },
     [
       selectedElement?.id,
+      activeTransformOverride,
       interactiveSceneKey,
       assetUriMap,
       renderScale,
@@ -164,6 +178,13 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const foregroundElements = foregroundScene.elements
     .filter((item) => item.visible)
     .sort((left, right) => left.zIndex - right.zIndex);
+  const selectedElementForOverlay =
+    selectedElement && activeTransformOverride?.elementId === selectedElement.id
+      ? {
+          ...selectedElement,
+          transform: activeTransformOverride.transform,
+        }
+      : selectedElement;
   const emptyTapGesture = Gesture.Tap()
     .runOnJS(true)
     .maxDuration(260)
@@ -307,21 +328,21 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         ) : null}
       </View>
 
-      {selectedElement && selectedElement.visible ? (
+      {selectedElementForOverlay && selectedElementForOverlay.visible ? (
         <DiyEditorSelectionOverlay
-          element={selectedElement}
+          element={selectedElementForOverlay}
           renderScale={renderScale}
           gestureScale={interactionScale}
           disabled={
-            selectedElement.locked ||
-            (interactiveSceneKey ? selectedElement.scene !== interactiveSceneKey : false)
+            selectedElementForOverlay.locked ||
+            (interactiveSceneKey ? selectedElementForOverlay.scene !== interactiveSceneKey : false)
           }
           onBeginGesture={onBeginGesture}
           onUpdateTransform={onUpdateTransform}
           onFinishGesture={onFinishGesture}
           onDelete={onDeleteSelected}
           onDoubleTap={
-            selectedElement.type === 'text' ? onDoubleTapSelectedText : undefined
+            selectedElementForOverlay.type === 'text' ? onDoubleTapSelectedText : undefined
           }
         />
       ) : null}

@@ -177,8 +177,22 @@ export function SelectEffectScreen() {
       return;
     }
 
-    void prefetchModelUris(mediaItems.map((item) => (item.type === 'model' ? item.modelUrl : undefined)));
-  }, [mediaItems]);
+    const safeIndex = mediaItems.length > 0 ? ((mediaIndex % mediaItems.length) + mediaItems.length) % mediaItems.length : 0;
+    const priorityIndexes = new Set([
+      safeIndex,
+      (safeIndex - 1 + mediaItems.length) % mediaItems.length,
+      (safeIndex + 1) % mediaItems.length,
+    ]);
+    const priorityUris = mediaItems
+      .filter((item, index) => priorityIndexes.has(index) && item.type === 'model')
+      .map((item) => (item.type === 'model' ? item.modelUrl : undefined));
+    const normalUris = mediaItems
+      .filter((item, index) => !priorityIndexes.has(index) && item.type === 'model')
+      .map((item) => (item.type === 'model' ? item.modelUrl : undefined));
+
+    void prefetchModelUris(priorityUris, 'high');
+    void prefetchModelUris(normalUris, 'normal');
+  }, [mediaIndex, mediaItems]);
 
   useEffect(() => {
     return () => {
