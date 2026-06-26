@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -11,7 +11,6 @@ import { initializeAuthSession, registerAuthInterceptorHandlers } from '@/api';
 import { GlobalToastHost } from '@/components/ui/global-toast-host';
 import { getLatestLoginReturnTo } from '@/features/account/login-return-to';
 import { useAppResetSignal } from '@/features/app-cache';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -40,7 +39,6 @@ disableFontScaling(TextInput as FontScalingComponent);
  * 负责挂载主题、状态栏以及全局路由栈。
  */
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
   const appResetVersion = useAppResetSignal();
   const [isAuthSessionReady, setIsAuthSessionReady] = useState(false);
   const [fontsLoaded, fontLoadError] = useFonts({
@@ -86,7 +84,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+        <ThemeProvider value={DefaultTheme}>
           <Stack
             key={appResetVersion}
             screenOptions={{

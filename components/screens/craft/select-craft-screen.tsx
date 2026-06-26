@@ -847,14 +847,13 @@ export function SelectCraftScreen() {
       ? selectedMaterialTitle
       : selectedMaterialTitle || undefined;
   const latestDesignPreviewUri = diySummary?.renderedPreviewUri ?? diySummary?.coverPreviewUri;
-  const designPreviewSource = latestDesignPreviewUri ? { uri: latestDesignPreviewUri } : undefined;
+  const designPreviewSource =
+    diySummary?.hasEditorContent && latestDesignPreviewUri ? { uri: latestDesignPreviewUri } : undefined;
   const hasCompletedEffectStep = Boolean(selectedEffectKey || selectedEffectLabel || diySummary?.hasEffectSelection);
   const hasCompletedMaterialStep = Boolean(
     selectedMaterialKey || selectedMaterialLabel || selectedVariantKey || diySummary?.hasMaterialSelection
   );
-  const hasCompletedEditorStep = Boolean(
-    diySummary?.hasEditorContent || latestDesignPreviewUri || designPreviewSource
-  );
+  const hasCompletedEditorStep = Boolean(diySummary?.hasEditorContent);
   const hasGeneratedPrintImages = Boolean(
     diySummary?.printImg1Uri && (previewModelAssets.craftMode !== 'dual' || diySummary.printImg2Uri)
   );

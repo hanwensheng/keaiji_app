@@ -1,4 +1,6 @@
 /**
- * Native 端直接复用 React Native 提供的主题 hook。
+ * 项目全局固定浅色主题，不跟随系统深浅色切换。
  */
-export { useColorScheme } from 'react-native';
+export function useColorScheme() {
+  return 'light' as const;
+}

@@ -1,22 +1,6 @@
-import { useEffect, useState } from 'react';
-import { useColorScheme as useRNColorScheme } from 'react-native';
-
 /**
- * Web 端为兼容静态渲染而封装的主题 hook。
- * 首屏先返回 light，客户端 hydration 完成后再同步真实系统主题。
+ * Web 端同样固定浅色主题，不跟随系统深浅色切换。
  */
 export function useColorScheme() {
-  const [hasHydrated, setHasHydrated] = useState(false);
-
-  useEffect(() => {
-    setHasHydrated(true);
-  }, []);
-
-  const colorScheme = useRNColorScheme();
-
-  if (hasHydrated) {
-    return colorScheme;
-  }
-
-  return 'light';
+  return 'light' as const;
 }

@@ -97,6 +97,15 @@ function createDraftEditSignature(draft: DiyDraft) {
   });
 }
 
+function clearDraftRenderedImagesSnapshot(draft: DiyDraft) {
+  draft.renderedPreviewUri = undefined;
+  draft.renderedPreviewRemoteUri = undefined;
+  draft.printImg1Uri = undefined;
+  draft.printImg1RemoteUri = undefined;
+  draft.printImg2Uri = undefined;
+  draft.printImg2RemoteUri = undefined;
+}
+
 /**
  * DIY 编辑器核心状态与行为 Hook。
  * 负责草稿加载、自动保存、元素编辑、历史记录、图片导入和提交回填。
@@ -121,6 +130,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gestureSnapshotRef = useRef<GestureSnapshot | null>(null);
   const hasHydratedRef = useRef(false);
+  const saveNowPromiseRef = useRef<Promise<DiyDraft | null> | null>(null);
 
   const normalizeModelName = useCallback((value?: string) => {
     if (!value) {
@@ -366,6 +376,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         const previous = cloneDraft(current);
         const nextDraft = cloneDraft(current);
         mutator(nextDraft);
+        clearDraftRenderedImagesSnapshot(nextDraft);
         nextDraft.updatedAt = createNowIsoString();
         nextDraft.summary = buildDraftSummary(nextDraft);
 
@@ -1128,39 +1139,49 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       return null;
     }
 
-    try {
-      setIsSaving(true);
-      const nextDraft = cloneDraft(currentDraft);
-
-      if (options?.renderedPreviewUri !== undefined) {
-        nextDraft.renderedPreviewUri = options.renderedPreviewUri;
-      }
-      if (options?.renderedPreviewRemoteUri !== undefined) {
-        nextDraft.renderedPreviewRemoteUri = options.renderedPreviewRemoteUri;
-      }
-      if (options?.printImg1Uri !== undefined) {
-        nextDraft.printImg1Uri = options.printImg1Uri;
-      }
-      if (options?.printImg1RemoteUri !== undefined) {
-        nextDraft.printImg1RemoteUri = options.printImg1RemoteUri;
-      }
-      if (options?.printImg2Uri !== undefined) {
-        nextDraft.printImg2Uri = options.printImg2Uri;
-      }
-      if (options?.printImg2RemoteUri !== undefined) {
-        nextDraft.printImg2RemoteUri = options.printImg2RemoteUri;
-      }
-      nextDraft.updatedAt = createNowIsoString();
-
-      const savedDraft = await saveDiyDraft(nextDraft);
-      commitDraftState(savedDraft);
-      return savedDraft;
-    } catch {
-      setErrorMessage('草稿保存失败，请稍后重试。');
-      return null;
-    } finally {
-      setIsSaving(false);
+    if (saveNowPromiseRef.current) {
+      return saveNowPromiseRef.current;
     }
+
+    const savePromise = (async () => {
+      try {
+        setIsSaving(true);
+        const nextDraft = cloneDraft(currentDraft);
+
+        if (options?.renderedPreviewUri !== undefined) {
+          nextDraft.renderedPreviewUri = options.renderedPreviewUri;
+        }
+        if (options?.renderedPreviewRemoteUri !== undefined) {
+          nextDraft.renderedPreviewRemoteUri = options.renderedPreviewRemoteUri;
+        }
+        if (options?.printImg1Uri !== undefined) {
+          nextDraft.printImg1Uri = options.printImg1Uri;
+        }
+        if (options?.printImg1RemoteUri !== undefined) {
+          nextDraft.printImg1RemoteUri = options.printImg1RemoteUri;
+        }
+        if (options?.printImg2Uri !== undefined) {
+          nextDraft.printImg2Uri = options.printImg2Uri;
+        }
+        if (options?.printImg2RemoteUri !== undefined) {
+          nextDraft.printImg2RemoteUri = options.printImg2RemoteUri;
+        }
+        nextDraft.updatedAt = createNowIsoString();
+
+        const savedDraft = await saveDiyDraft(nextDraft);
+        commitDraftState(savedDraft);
+        return savedDraft;
+      } catch {
+        setErrorMessage('草稿保存失败，请稍后重试。');
+        return null;
+      } finally {
+        saveNowPromiseRef.current = null;
+        setIsSaving(false);
+      }
+    })();
+
+    saveNowPromiseRef.current = savePromise;
+    return savePromise;
   }, [commitDraftState]);
 
   /**
@@ -1323,6 +1344,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
 
     if (hasEditChanges) {
       pushHistorySnapshot(previousDraft);
+      setHistoryFuture([]);
     }
 
     commitDraftState(latestDraft);
@@ -1351,11 +1373,6 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
             selectedElementId: undefined,
           };
     });
-    if (!hasEditChanges) {
-      setHistoryPast([]);
-    }
-    setHistoryFuture([]);
-
     return latestDraft;
   }, [commitDraftState, draftId, pushHistorySnapshot]);
 
