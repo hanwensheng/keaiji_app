@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.net.Uri
 import android.util.Base64
+import android.util.Log
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -16,6 +17,7 @@ import com.facebook.react.bridge.ReadableMap
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 import kotlin.math.max
 
@@ -23,6 +25,8 @@ class KeaijiFactoryTiffModule(
   private val reactContext: ReactApplicationContext
 ) : ReactContextBaseJavaModule(reactContext) {
   override fun getName(): String = "KeaijiFactoryTiff"
+
+  private val tag = "KeaijiFactoryTiff"
 
   @ReactMethod
   fun generateFactoryTiff(input: ReadableMap, promise: Promise) {
@@ -40,6 +44,7 @@ class KeaijiFactoryTiffModule(
         return
       }
 
+      Log.i(tag, "generate start width=$width height=$height dpi=$dpi output=${describeUri(outputUri)} foreground=${describeUri(foregroundUri)} background=${describeUri(if (input.hasKey("backgroundImageUri")) input.getString("backgroundImageUri") else null)}")
       val outputFile = fileFromUri(outputUri)
       outputFile.parentFile?.mkdirs()
 
@@ -47,21 +52,25 @@ class KeaijiFactoryTiffModule(
       val canvas = Canvas(bitmap)
       canvas.drawColor(Color.WHITE)
 
-      drawImage(canvas, baseImageUri, RectF(0f, 0f, width.toFloat(), height.toFloat()))
+      drawImage(canvas, baseImageUri, RectF(0f, 0f, width.toFloat(), height.toFloat()), true, "base")
 
       if (input.hasKey("backgroundImageUri") && input.hasKey("backgroundBounds")) {
         drawImage(
           canvas,
           input.getString("backgroundImageUri"),
-          rectFromMap(input.getMap("backgroundBounds")!!)
+          rectFromMap(input.getMap("backgroundBounds")!!),
+          true,
+          "background"
         )
       }
 
-      drawImage(canvas, foregroundUri, rectFromMap(input.getMap("foregroundBounds")!!))
-      drawImage(canvas, guideImageUri, RectF(0f, 0f, width.toFloat(), height.toFloat()))
+      drawImage(canvas, foregroundUri, rectFromMap(input.getMap("foregroundBounds")!!), true, "foreground")
+      drawImage(canvas, guideImageUri, RectF(0f, 0f, width.toFloat(), height.toFloat()), true, "guide")
 
+      Log.i(tag, "write tiff start output=${outputFile.absolutePath}")
       writeCmykTiff(bitmap, outputFile, dpi)
       bitmap.recycle()
+      Log.i(tag, "generate success bytes=${outputFile.length()} output=${outputFile.absolutePath}")
 
       val result = com.facebook.react.bridge.Arguments.createMap()
       result.putString("uri", Uri.fromFile(outputFile).toString())
@@ -71,6 +80,7 @@ class KeaijiFactoryTiffModule(
       result.putString("colorMode", "CMYK")
       promise.resolve(result)
     } catch (error: Throwable) {
+      Log.e(tag, "generate failed: ${error.message}", error)
       promise.reject("factory_tiff_failed", error.message ?: "工厂 TIFF 合成失败。", error)
     }
   }
@@ -83,12 +93,24 @@ class KeaijiFactoryTiffModule(
     return RectF(x, y, x + width, y + height)
   }
 
-  private fun drawImage(canvas: Canvas, uri: String?, bounds: RectF) {
+  private fun drawImage(canvas: Canvas, uri: String?, bounds: RectF, required: Boolean, label: String) {
     if (uri.isNullOrBlank()) {
+      if (required) {
+        throw IOException("工厂 TIFF ${label} 图片地址为空。")
+      }
       return
     }
 
-    val bitmap = decodeBitmap(uri) ?: return
+    Log.i(tag, "decode $label start ${describeUri(uri)} bounds=$bounds")
+    val bitmap = decodeBitmap(uri)
+    if (bitmap == null) {
+      if (required) {
+        throw IOException("工厂 TIFF ${label} 图片解码失败。")
+      }
+      Log.w(tag, "decode $label skipped ${describeUri(uri)}")
+      return
+    }
+    Log.i(tag, "decode $label success ${bitmap.width}x${bitmap.height}")
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     canvas.drawBitmap(bitmap, null, bounds, paint)
     bitmap.recycle()
@@ -114,9 +136,43 @@ class KeaijiFactoryTiffModule(
     return when (parsed.scheme) {
       "content" -> reactContext.contentResolver.openInputStream(parsed)
       "file" -> File(parsed.path ?: return null).inputStream()
-      null, "" -> File(uri).inputStream()
+      null, "" -> openPackagedResourceOrFile(uri)
       else -> reactContext.contentResolver.openInputStream(parsed)
     }
+  }
+
+  private fun openPackagedResourceOrFile(value: String): InputStream? {
+    val file = File(value)
+    if (file.exists()) {
+      return file.inputStream()
+    }
+
+    val resourceName = value.substringBeforeLast('.')
+    val resources = reactContext.resources
+    val packageName = reactContext.packageName
+    val drawableId = resources.getIdentifier(resourceName, "drawable", packageName)
+    if (drawableId != 0) {
+      Log.i(tag, "open packaged drawable resource name=$resourceName id=$drawableId")
+      return resources.openRawResource(drawableId)
+    }
+
+    val rawId = resources.getIdentifier(resourceName, "raw", packageName)
+    if (rawId != 0) {
+      Log.i(tag, "open packaged raw resource name=$resourceName id=$rawId")
+      return resources.openRawResource(rawId)
+    }
+
+    return reactContext.assets.open(value)
+  }
+
+  private fun describeUri(uri: String?): String {
+    if (uri.isNullOrBlank()) {
+      return "empty"
+    }
+
+    val scheme = Uri.parse(uri).scheme ?: "path"
+    val preview = if (uri.length > 120) uri.substring(0, 120) + "..." else uri
+    return "scheme=$scheme length=${uri.length} uri=$preview"
   }
 
   private fun fileFromUri(uri: String): File {

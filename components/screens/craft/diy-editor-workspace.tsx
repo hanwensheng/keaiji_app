@@ -348,11 +348,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     translateY: 0,
   });
   const exportLayerModeRef = useRef<ExportLayerMode>('composite');
-  const exportCapturePromiseRef = useRef<Promise<{
+  const exportCapturePromiseByResultRef = useRef<Map<ExportCaptureResult, Promise<{
     renderedPreviewUri?: string;
     printImg1Uri?: string;
     printImg2Uri?: string;
-  } | undefined> | null>(null);
+  } | undefined>>>(new Map());
   const selectedElementRef = useRef<DiyElement | undefined>(undefined);
   const canvasViewportGestureRef = useRef<{
     activeCount: number;
@@ -761,11 +761,12 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   );
 
   const captureOrderPrintImages = useCallback(async (options?: { textureResult?: ExportCaptureResult }) => {
-    if (exportCapturePromiseRef.current) {
-      return exportCapturePromiseRef.current;
+    const textureResult = options?.textureResult ?? 'tmpfile';
+    const existingPromise = exportCapturePromiseByResultRef.current.get(textureResult);
+    if (existingPromise) {
+      return existingPromise;
     }
 
-    const textureResult = options?.textureResult ?? 'tmpfile';
     const exportPromise = (async () => {
       try {
         await waitForNextFrame(80);
@@ -790,11 +791,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         };
       } finally {
         setExportLayerMode('composite');
-        exportCapturePromiseRef.current = null;
+        exportCapturePromiseByResultRef.current.delete(textureResult);
       }
     })();
 
-    exportCapturePromiseRef.current = exportPromise;
+    exportCapturePromiseByResultRef.current.set(textureResult, exportPromise);
     return exportPromise;
   }, [captureCanvasForExport, isDualMode]);
 

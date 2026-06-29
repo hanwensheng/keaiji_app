@@ -2,6 +2,7 @@ import { Asset } from 'expo-asset';
 import { File, Paths } from 'expo-file-system';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { debugLog } from '@/api';
 import { loadDiyDraft, saveDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyDraft } from '@/features/diy-editor/types';
 
@@ -12,6 +13,19 @@ import type { FactoryTiffJobState, FactoryTiffStatus } from './types';
 export type { FactoryTiffJobState, FactoryTiffStatus } from './types';
 
 const inFlightJobs = new Map<string, Promise<FactoryTiffJobState>>();
+
+function describeUri(uri?: string) {
+  if (!uri) {
+    return { exists: false };
+  }
+
+  return {
+    exists: true,
+    scheme: uri.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/)?.[1] ?? 'path',
+    length: uri.length,
+    preview: uri.length > 160 ? `${uri.slice(0, 160)}...` : uri,
+  };
+}
 
 function createIdleState(): FactoryTiffJobState {
   return {
@@ -141,6 +155,19 @@ async function runFactoryTiffJob(draftId: string): Promise<FactoryTiffJobState> 
     const baseImageUri = await resolveAssetUri(template.baseImageAsset);
     const guideImageUri = await resolveAssetUri(template.guideImageAsset);
     const outputUri = createOutputUri(draftId, template.key);
+    debugLog('factory-tiff', 'start android/native generation', {
+      draftId,
+      craftMode,
+      templateKey: template.key,
+      width: template.width,
+      height: template.height,
+      dpi: template.dpi,
+      baseImageUri: describeUri(baseImageUri),
+      guideImageUri: describeUri(guideImageUri),
+      printImg1Uri: describeUri(printImg1Uri),
+      printImg2Uri: describeUri(printImg2Uri),
+      outputUri: describeUri(outputUri),
+    });
     const result = await generateFactoryTiffNative({
       baseImageUri,
       guideImageUri,
@@ -168,6 +195,11 @@ async function runFactoryTiffJob(draftId: string): Promise<FactoryTiffJobState> 
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : '工厂 TIFF 合成失败。';
+    debugLog('factory-tiff', 'generation failed', {
+      draftId,
+      message,
+      error,
+    }, 'error');
 
     await updateDraftFactoryTiffState(draftId, {
       factoryTifStatus: 'failed',
