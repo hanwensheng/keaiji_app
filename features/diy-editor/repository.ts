@@ -127,7 +127,15 @@ function ensureDraftRootDirectory() {
 /**
  * 确保指定草稿目录与素材目录存在。
  */
-function ensureDraftDirectories(draftId: string) {
+function ensureDraftDirectories(draftId: string):
+  | {
+      draftDirectory: Directory;
+      assetsDirectory: Directory;
+    }
+  | {
+      draftDirectory: null;
+      assetsDirectory: null;
+    } {
   if (IS_WEB) {
     return {
       draftDirectory: null,
@@ -299,11 +307,11 @@ function copyDraftFileToDirectory(params: {
   /** 原文件地址。 */
   sourceUri?: string;
   /** 目标目录。 */
-  directory: Directory;
+  directory: Directory | null;
   /** 目标文件名。 */
   fileName: string;
 }) {
-  if (!params.sourceUri) {
+  if (!params.sourceUri || !params.directory) {
     return undefined;
   }
 

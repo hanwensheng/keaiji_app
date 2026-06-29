@@ -2,12 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 
+import { prefetchDeviceModelAssets } from '@/features/app-cache/model-cache';
 import { listCatalogBrands, listCatalogModelsByBrand } from '@/features/catalog';
 import { normalizeDeviceModelForMatch } from '@/utils/normalize-device-model';
 
 import {
   DIY_CANVAS_HEIGHT,
   DIY_CANVAS_WIDTH,
+  DIY_IMAGE_OVERFLOW_RATIO,
+  DIY_MAX_IMAGE_ELEMENT_SCALE,
   DIY_MAX_ELEMENT_SCALE,
   DIY_MAX_TEXT_FONT_SIZE,
   DIY_MIN_ELEMENT_SIZE,
@@ -150,6 +153,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   const activeTransformOverrideRef = useRef<ActiveTransformOverride | undefined>(undefined);
   const hasHydratedRef = useRef(false);
   const saveNowPromiseRef = useRef<Promise<DiyDraft | null> | null>(null);
+  const addingStickerRef = useRef(false);
 
   const normalizeModelName = useCallback((value?: string) => {
     if (!value) {
@@ -186,6 +190,8 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         if (!targetModel) {
           return sourceDraft;
         }
+
+        void prefetchDeviceModelAssets(targetModel, 'normal');
 
         const patchedDraft = await updateDraftProductSelection(sourceDraft.draftId, {
           brandId: targetBrand.id,
@@ -808,19 +814,34 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    * 新增贴纸元素。
    */
   const addStickerElement = useCallback(
-    (preset: DiyStickerPreset) => {
-      let insertedElementId = '';
-      applyDraftMutation((draftValue) => {
-        const scene = draftValue.scenes[draftValue.activeScene];
-        const nextElement = createStickerElement(draftValue.activeScene, getNextZIndex(scene), preset);
-        insertedElementId = nextElement.id;
-        scene.elements.push(nextElement);
-      });
-      setUiState((current) => ({
-        ...current,
-        activeTool: null,
-        selectedElementId: insertedElementId,
-      }));
+    async (preset: DiyStickerPreset) => {
+      if (addingStickerRef.current) {
+        return;
+      }
+
+      addingStickerRef.current = true;
+      try {
+        const stickerPreset = {
+          ...preset,
+          imageUri: preset.imageUri,
+          cachedImageUri: undefined,
+          cachedStyleImageUri: undefined,
+        };
+        let insertedElementId = '';
+        applyDraftMutation((draftValue) => {
+          const scene = draftValue.scenes[draftValue.activeScene];
+          const nextElement = createStickerElement(draftValue.activeScene, getNextZIndex(scene), stickerPreset);
+          insertedElementId = nextElement.id;
+          scene.elements.push(nextElement);
+        });
+        setUiState((current) => ({
+          ...current,
+          activeTool: null,
+          selectedElementId: insertedElementId,
+        }));
+      } finally {
+        addingStickerRef.current = false;
+      }
     },
     [applyDraftMutation]
   );
@@ -847,8 +868,10 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
 
   const resolveTransformPatch = useCallback(
     (element: DiyElement, patch: TransformPatch) => {
-      const maxWidth = DIY_CANVAS_WIDTH * DIY_MAX_ELEMENT_SCALE;
-      const maxHeight = DIY_CANVAS_HEIGHT * DIY_MAX_ELEMENT_SCALE;
+      const isImageLikeElement = element.type === 'image' || element.type === 'cutout';
+      const maxElementScale = isImageLikeElement ? DIY_MAX_IMAGE_ELEMENT_SCALE : DIY_MAX_ELEMENT_SCALE;
+      const maxWidth = DIY_CANVAS_WIDTH * maxElementScale;
+      const maxHeight = DIY_CANVAS_HEIGHT * maxElementScale;
       const nextWidth = clamp(
         patch.width ?? element.transform.width,
         DIY_MIN_ELEMENT_SIZE,
@@ -859,18 +882,16 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         DIY_MIN_ELEMENT_SIZE,
         maxHeight
       );
+      const imageOverflowX = DIY_CANVAS_WIDTH * DIY_IMAGE_OVERFLOW_RATIO;
+      const imageOverflowY = DIY_CANVAS_HEIGHT * DIY_IMAGE_OVERFLOW_RATIO;
       const visibleEdgeX = Math.min(DIY_MIN_VISIBLE_EDGE, nextWidth);
       const visibleEdgeY = Math.min(DIY_MIN_VISIBLE_EDGE, nextHeight);
-      const nextX = clamp(
-        patch.x ?? element.transform.x,
-        -nextWidth + visibleEdgeX,
-        DIY_CANVAS_WIDTH - visibleEdgeX
-      );
-      const nextY = clamp(
-        patch.y ?? element.transform.y,
-        -nextHeight + visibleEdgeY,
-        DIY_CANVAS_HEIGHT - visibleEdgeY
-      );
+      const minX = isImageLikeElement ? -imageOverflowX : -nextWidth + visibleEdgeX;
+      const maxX = isImageLikeElement ? DIY_CANVAS_WIDTH - nextWidth + imageOverflowX : DIY_CANVAS_WIDTH - visibleEdgeX;
+      const minY = isImageLikeElement ? -imageOverflowY : -nextHeight + visibleEdgeY;
+      const maxY = isImageLikeElement ? DIY_CANVAS_HEIGHT - nextHeight + imageOverflowY : DIY_CANVAS_HEIGHT - visibleEdgeY;
+      const nextX = clamp(patch.x ?? element.transform.x, Math.min(minX, maxX), Math.max(minX, maxX));
+      const nextY = clamp(patch.y ?? element.transform.y, Math.min(minY, maxY), Math.max(minY, maxY));
 
       return {
         x: nextX,

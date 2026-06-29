@@ -1,7 +1,8 @@
-import { forwardRef, memo, useCallback } from 'react';
+import { forwardRef, memo, useCallback, useEffect, useState } from 'react';
 import { Image, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
+import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
 import type { DiyElement, DiyScene } from '@/features/diy-editor/types';
 import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy-editor/constants';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -66,6 +67,8 @@ type DiyEditorCanvasProps = {
   showMagSafeRing?: boolean;
   /** 是否使用透明画布背景，导出 3D 贴图时启用。 */
   transparentBackground?: boolean;
+  /** 是否显示编辑区外的半透明素材预览，仅用于主编辑画布。 */
+  showOverflowPreview?: boolean;
 };
 
 /**
@@ -99,6 +102,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     caseMaskImageUri,
     showMagSafeRing = false,
     transparentBackground = false,
+    showOverflowPreview = false,
   },
   ref
 ) {
@@ -110,11 +114,15 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const scaleCanvasValue = (value: number) => scaleSize(value) * displayScale;
   const outerRadius = scaleCanvasValue(40);
   const innerRadius = scaleCanvasValue(38);
-  const caseBackSource = caseBackImageUri || caseBaseImageUri
-    ? { uri: caseBackImageUri ?? caseBaseImageUri ?? '' }
+  const [resolvedCaseBaseImageUri, setResolvedCaseBaseImageUri] = useState(caseBaseImageUri);
+  const [resolvedCaseBackImageUri, setResolvedCaseBackImageUri] = useState(caseBackImageUri);
+  const [resolvedCaseMaterialImageUri, setResolvedCaseMaterialImageUri] = useState(caseMaterialImageUri);
+  const [resolvedCaseMaskImageUri, setResolvedCaseMaskImageUri] = useState(caseMaskImageUri);
+  const caseBackSource = resolvedCaseBackImageUri || resolvedCaseBaseImageUri
+    ? { uri: resolvedCaseBackImageUri ?? resolvedCaseBaseImageUri ?? '' }
     : PHONE_CASE_IMAGE;
-  const caseMaterialSource = caseMaterialImageUri ? { uri: caseMaterialImageUri } : undefined;
-  const caseMaskSource = caseMaskImageUri ? { uri: caseMaskImageUri } : undefined;
+  const caseMaterialSource = resolvedCaseMaterialImageUri ? { uri: resolvedCaseMaterialImageUri } : undefined;
+  const caseMaskSource = resolvedCaseMaskImageUri ? { uri: resolvedCaseMaskImageUri } : undefined;
   const magSafeRingWidth = canvasWidth * 0.42;
   const magSafeRingHeight = magSafeRingWidth * (394 / 288);
   const magSafeRingLeft = (canvasWidth - magSafeRingWidth) / 2;
@@ -127,6 +135,30 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     (value: number) => scaleSize(value) * displayScale,
     [scaleSize, displayScale]
   );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void Promise.all([
+      resolveCachedDeviceAssetUri(caseBaseImageUri, { strategy: 'fast', priority: 'high' }),
+      resolveCachedDeviceAssetUri(caseBackImageUri, { strategy: 'fast', priority: 'high' }),
+      resolveCachedDeviceAssetUri(caseMaterialImageUri, { strategy: 'fast', priority: 'high' }),
+      resolveCachedDeviceAssetUri(caseMaskImageUri, { strategy: 'fast', priority: 'high' }),
+    ]).then(([baseUri, backUri, materialUri, maskUri]) => {
+      if (cancelled) {
+        return;
+      }
+
+      setResolvedCaseBaseImageUri(baseUri || caseBaseImageUri);
+      setResolvedCaseBackImageUri(backUri || caseBackImageUri);
+      setResolvedCaseMaterialImageUri(materialUri || caseMaterialImageUri);
+      setResolvedCaseMaskImageUri(maskUri || caseMaskImageUri);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [caseBackImageUri, caseBaseImageUri, caseMaskImageUri, caseMaterialImageUri]);
 
   /**
    * 渲染单个画布元素，使用优化的 memo 组件。
@@ -170,6 +202,38 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       stableScaleCanvasValue,
       onPressElement,
     ]
+  );
+
+  const renderOverflowPreviewElement = useCallback(
+    (element: DiyElement, layerOpacity = 1) => {
+      if (element.type !== 'image' && element.type !== 'cutout') {
+        return null;
+      }
+
+      const renderElementValue =
+        activeTransformOverride?.elementId === element.id
+          ? {
+              ...element,
+              transform: activeTransformOverride.transform,
+            }
+          : element;
+
+      return (
+        <DiyCanvasElement
+          key={`overflow-${element.id}`}
+          element={renderElementValue}
+          isSelected={false}
+          isInteractive={false}
+          renderScale={renderScale}
+          layerOpacity={layerOpacity * 0.3}
+          assetUri={assetUriMap[element.assetId]}
+          scaleCanvasValue={stableScaleCanvasValue}
+          onPress={() => {}}
+          disablePress
+        />
+      );
+    },
+    [activeTransformOverride, assetUriMap, renderScale, stableScaleCanvasValue]
   );
 
   const backgroundElements = backgroundScene.elements
@@ -218,6 +282,17 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           }}
         />
       </GestureDetector>
+
+      {showOverflowPreview && !transparentBackground ? (
+        <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
+          {showBackgroundLayer
+            ? backgroundElements.map((element) => renderOverflowPreviewElement(element, backgroundLayerOpacity))
+            : null}
+          {showForegroundLayer
+            ? foregroundElements.map((element) => renderOverflowPreviewElement(element, 1))
+            : null}
+        </View>
+      ) : null}
 
       <View
         pointerEvents="box-none"

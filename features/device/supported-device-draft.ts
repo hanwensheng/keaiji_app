@@ -1,5 +1,6 @@
 import * as Device from 'expo-device';
 
+import { prefetchDeviceModelAssets } from '@/features/app-cache/model-cache';
 import { listCatalogBrands, listCatalogModelsByBrand, type CatalogBrand, type CatalogModel } from '@/features/catalog';
 import {
   createDiyDraft,
@@ -81,6 +82,8 @@ export async function resolveSupportedDeviceByModel(deviceModel: string | null) 
 }
 
 export async function createDraftFromSupportedDevice(brand: CatalogBrand, model: CatalogModel) {
+  void prefetchDeviceModelAssets(model, 'normal');
+
   const modelAssets = buildModelAssets(model);
   const nextDraft = await createDiyDraft({
     modelName: model.name,

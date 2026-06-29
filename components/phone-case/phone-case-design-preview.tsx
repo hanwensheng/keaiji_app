@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import type { ImageSourcePropType, ImageStyle, ViewStyle } from 'react-native';
-import { ActivityIndicator, Image, InteractionManager, Text, View } from 'react-native';
+import { ActivityIndicator, Image, InteractionManager, Pressable, Text, View } from 'react-native';
 import { useEffect, useState } from 'react';
 
+import { debugLog } from '@/api';
+import { refreshCachedModelUri } from '@/features/app-cache/model-cache';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import { PhoneCaseModelViewer } from './phone-case-model-viewer';
@@ -75,6 +77,8 @@ export function PhoneCaseDesignPreview({
   const shouldUseModel = Boolean(modelUrl?.trim());
   const [modelMountReady, setModelMountReady] = useState(!deferModelMount);
   const [modelFailed, setModelFailed] = useState(false);
+  const [retryingModel, setRetryingModel] = useState(false);
+  const [modelRetrySignal, setModelRetrySignal] = useState(0);
   const isBlackPresentation = presentationMode === 'black' || presentationMode === 'blackGrid';
   const isTransparentPresentation = presentationMode === 'transparent';
   const isTransparentBackground = !isBlackPresentation && isTransparentBackgroundColor(backgroundColor);
@@ -121,6 +125,67 @@ export function PhoneCaseDesignPreview({
     presentationMode,
   ]);
 
+  const handleRetryModel = () => {
+    if (!modelUrl || retryingModel) {
+      return;
+    }
+
+    setRetryingModel(true);
+    void refreshCachedModelUri(modelUrl, 'high')
+      .then(() => {
+        setModelFailed(false);
+        setModelMountReady(true);
+        setModelRetrySignal((current) => current + 1);
+      })
+      .catch((error) => {
+        debugLog(
+          'phone-case-design-preview',
+          'retry model failed',
+          { message: error instanceof Error ? error.message : String(error) },
+          'error'
+        );
+        setModelFailed(true);
+      })
+      .finally(() => {
+        setRetryingModel(false);
+      });
+  };
+
+  const renderModelRetryButton = () => {
+    if (!shouldUseModel || !modelFailed) {
+      return null;
+    }
+
+    return (
+      <Pressable
+        accessibilityRole="button"
+        disabled={retryingModel}
+        onPress={handleRetryModel}
+        style={{
+          position: 'absolute',
+          top: scaleSize(10),
+          right: scaleSize(10),
+          minWidth: scaleSize(92),
+          height: scaleSize(32),
+          borderRadius: scaleSize(16),
+          backgroundColor: isBlackPresentation ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.58)',
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: scaleSize(12),
+          zIndex: 20,
+        }}>
+        <Text
+          style={{
+            color: '#FFFFFF',
+            fontSize: scaleSize(12),
+            textAlign: 'center',
+          }}>
+          {retryingModel ? '重试中...' : '↻ 重试模型'}
+        </Text>
+      </Pressable>
+    );
+  };
+
   if (shouldUseModel && !modelFailed && !modelMountReady) {
     return (
       <View
@@ -152,7 +217,7 @@ export function PhoneCaseDesignPreview({
         autoRotateOnReady={autoRotateOnReady}
         cameraFitScale={cameraFitScale}
         modelViewportOffsetX={modelViewportOffsetX}
-        resetSignal={resetSignal}
+        resetSignal={resetSignal + modelRetrySignal}
         backgroundColor={backgroundColor}
         presentationMode={presentationMode}
         renderQuality={renderQuality}
@@ -207,6 +272,7 @@ export function PhoneCaseDesignPreview({
           },
           style,
         ]}>
+        {renderModelRetryButton()}
         {children}
       </View>
     );
@@ -255,6 +321,7 @@ export function PhoneCaseDesignPreview({
             </Text>
           </View>
         )}
+        {renderModelRetryButton()}
         {children}
       </View>
     );
@@ -360,6 +427,7 @@ export function PhoneCaseDesignPreview({
             模型加载失败，已切换平面合成预览
           </Text>
         </View>
+        {renderModelRetryButton()}
         {children}
       </View>
     );
@@ -397,6 +465,7 @@ export function PhoneCaseDesignPreview({
           {emptyText}
         </Text>
       )}
+      {modelFailed ? renderModelRetryButton() : null}
       {children}
     </View>
   );

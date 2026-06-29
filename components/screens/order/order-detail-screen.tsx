@@ -118,6 +118,36 @@ function resolveRefundDeadline(order?: OrderRecord | null) {
   return new Date(paidAtTimestamp + PENDING_SHIPMENT_REFUND_WINDOW_MS).toISOString();
 }
 
+function OrderNoCopyText({ orderNo, onPress }: { orderNo: string; onPress: () => void }) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        marginLeft: scaleSize(8),
+        flexDirection: 'row',
+        alignItems: 'center',
+      }}>
+      <Text
+        style={{
+          color: '#4A4A4A',
+          fontSize: scaleSize(13),
+        }}>
+        {orderNo}{' '}
+      </Text>
+      <Text
+        style={{
+          color: '#4A4A4A',
+          fontSize: scaleSize(13),
+          textDecorationLine: 'underline',
+        }}>
+        复制
+      </Text>
+    </Pressable>
+  );
+}
+
 export function OrderDetailScreen() {
   const router = useRouter();
   const safeBack = useSafeRouterBack('/mine-orders');
@@ -524,16 +554,7 @@ export function OrderDetailScreen() {
                   <OrderInfoRow
                     label="订单编号"
                     rightSlot={
-                      <Pressable onPress={() => void handleCopyOrderNo()}>
-                        <Text
-                          style={{
-                            marginLeft: scaleSize(8),
-                            color: '#4A4A4A',
-                            fontSize: scaleSize(13),
-                          }}>
-                          {order.orderNo} 复制
-                        </Text>
-                      </Pressable>
+                      <OrderNoCopyText orderNo={order.orderNo} onPress={() => void handleCopyOrderNo()} />
                     }
                   />
                   <OrderInfoRow label="下单时间" value={formatDisplayTime(order.createdAt)} />
@@ -555,16 +576,7 @@ export function OrderDetailScreen() {
                   <OrderInfoRow
                     label="订单编号"
                     rightSlot={
-                      <Pressable onPress={() => void handleCopyOrderNo()}>
-                        <Text
-                          style={{
-                            marginLeft: scaleSize(8),
-                            color: '#4A4A4A',
-                            fontSize: scaleSize(13),
-                          }}>
-                          {order.orderNo} 复制
-                        </Text>
-                      </Pressable>
+                      <OrderNoCopyText orderNo={order.orderNo} onPress={() => void handleCopyOrderNo()} />
                     }
                   />
                   <OrderInfoRow label="下单时间" value={formatDisplayTime(order.createdAt)} />

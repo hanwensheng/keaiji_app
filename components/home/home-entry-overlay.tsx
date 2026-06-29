@@ -5,6 +5,7 @@ import { ActivityIndicator, Animated, Easing, View } from 'react-native';
 import { DeviceNotDetectedSheet } from '@/components/home/device-not-detected-sheet';
 import { HomeStartPanel } from '@/components/home/home-start-panel';
 import { UnsupportedDeviceSheet } from '@/components/home/unsupported-device-sheet';
+import { prefetchDeviceModelAssets } from '@/features/app-cache/model-cache';
 import type { CatalogBrand, CatalogModel } from '@/features/catalog';
 import {
   createDraftFromSupportedDevice,
@@ -54,6 +55,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   const startPanelOpacity = useRef(new Animated.Value(showStartPanel ? 1 : 0)).current;
   const startPanelTranslateY = useRef(new Animated.Value(showStartPanel ? 0 : 10)).current;
   const lastAutoResolvedModelRef = useRef<string | null>(null);
+  const lastPrefetchedModelAssetKeyRef = useRef<string | null>(null);
   const matchingDeviceRef = useRef(false);
   const launchingDesignRef = useRef(false);
   const pendingDeviceCheckRef = useRef<{ deviceModel: string | null; openSheet: boolean } | null>(null);
@@ -116,6 +118,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     if (!showStartPanel) {
       clearSheetQueue();
       lastAutoResolvedModelRef.current = null;
+      lastPrefetchedModelAssetKeyRef.current = null;
       pendingDeviceCheckRef.current = null;
     }
   }, [showStartPanel]);
@@ -137,6 +140,20 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
         setResolvedSupportedDevice(result.matched);
         setUnsupportedDeviceModel(null);
         setDeviceSupportStatus('supported');
+        const modelAssetKey = [
+          result.matched.model.id,
+          result.matched.model.name,
+          result.matched.model.caseBaseImageUri,
+          result.matched.model.caseBackImageUri,
+          result.matched.model.caseLineImageUri,
+          result.matched.model.caseMaskImageUri,
+          result.matched.model.caseModelGlbUri,
+        ].join('|');
+
+        if (lastPrefetchedModelAssetKeyRef.current !== modelAssetKey) {
+          lastPrefetchedModelAssetKeyRef.current = modelAssetKey;
+          void prefetchDeviceModelAssets(result.matched.model, 'normal');
+        }
         // 机型支持时不弹窗
         return result;
       }

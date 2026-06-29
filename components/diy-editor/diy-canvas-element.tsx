@@ -20,6 +20,8 @@ type DiyCanvasElementProps = {
   scaleCanvasValue: (value: number) => number;
   /** 点击元素时触发。 */
   onPress: () => void;
+  /** 是否关闭点击交互，仅用于辅助显示层。 */
+  disablePress?: boolean;
 };
 
 /**
@@ -34,6 +36,7 @@ const DiyCanvasElementBase = ({
   assetUri,
   scaleCanvasValue,
   onPress,
+  disablePress = false,
 }: DiyCanvasElementProps) => {
   const baseStyle = {
     position: 'absolute' as const,
@@ -55,9 +58,12 @@ const DiyCanvasElementBase = ({
   if (element.type === 'image' || element.type === 'cutout') {
     const imageSource = assetUri ? { uri: assetUri } : undefined;
 
-    if (isSelected) {
+    if (isSelected || disablePress) {
       return (
-        <View key={element.id} style={baseStyle}>
+        <View
+          key={element.id}
+          pointerEvents={disablePress ? 'none' : 'auto'}
+          style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
           {imageSource ? (
             <Image
               source={imageSource}
@@ -105,9 +111,12 @@ const DiyCanvasElementBase = ({
       fontWeight: element.fontWeight,
     };
 
-    if (isSelected) {
+    if (isSelected || disablePress) {
       return (
-        <View key={element.id} style={baseStyle}>
+        <View
+          key={element.id}
+          pointerEvents={disablePress ? 'none' : 'auto'}
+          style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
           <Text style={textStyle}>{element.text}</Text>
         </View>
       );
@@ -130,9 +139,12 @@ const DiyCanvasElementBase = ({
       return null;
     }
 
-    if (isSelected) {
+    if (isSelected || disablePress) {
       return (
-        <View key={element.id} style={baseStyle}>
+        <View
+          key={element.id}
+          pointerEvents={disablePress ? 'none' : 'auto'}
+          style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
           <Image
             source={{ uri: element.imageUri }}
             resizeMode="contain"
@@ -164,9 +176,12 @@ const DiyCanvasElementBase = ({
   }
 
   // 未知类型
-  if (isSelected) {
+  if (isSelected || disablePress) {
     return (
-      <View key={element.id} style={baseStyle}>
+      <View
+        key={element.id}
+        pointerEvents={disablePress ? 'none' : 'auto'}
+        style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
         <View />
       </View>
     );
@@ -203,6 +218,7 @@ export const DiyCanvasElement = memo(DiyCanvasElementBase, (prev, next) => {
     prev.isInteractive === next.isInteractive &&
     prev.renderScale === next.renderScale &&
     prev.layerOpacity === next.layerOpacity &&
+    prev.disablePress === next.disablePress &&
     prev.assetUri === next.assetUri &&
     // 文字元素特有属性
     (prev.element.type !== 'text' ||

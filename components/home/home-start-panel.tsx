@@ -1,5 +1,7 @@
+import { useEffect, useState } from 'react';
 import { Image, Platform, Pressable, Text, View } from 'react-native';
 
+import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 const PHONE_IMAGE_RATIO = 256 / 480;
@@ -10,7 +12,6 @@ const DESIGN_PHONE_TOP = 148;
 const DESIGN_BUTTON_SIZE = 60;
 const DESIGN_PLUS_WIDTH = 26;
 const DESIGN_PLUS_THICKNESS = 4;
-const DESIGN_LABEL_MARGIN_TOP = 12;
 
 type HomeStartPanelProps = {
   /** 点击开始创作时触发，并回传系统识别到的机型。 */
@@ -40,8 +41,25 @@ export function HomeStartPanel({
   const plusWidth = scaleSize(DESIGN_PLUS_WIDTH);
   const plusThickness = Math.max(scaleSize(DESIGN_PLUS_THICKNESS), 3);
   const buttonTop = scaleSize(DESIGN_BUTTON_TOP - DESIGN_PHONE_TOP);
-  const labelMarginTop = scaleSize(DESIGN_LABEL_MARGIN_TOP);
   const panelOffsetY = scaleSize(18);
+  const [resolvedModelDrawImageUri, setResolvedModelDrawImageUri] = useState(currentModelDrawImageUri);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void resolveCachedDeviceAssetUri(currentModelDrawImageUri, {
+      strategy: 'fast',
+      priority: 'high',
+    }).then((uri) => {
+      if (!cancelled) {
+        setResolvedModelDrawImageUri(uri || currentModelDrawImageUri);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentModelDrawImageUri]);
 
   return (
     <View
@@ -60,7 +78,7 @@ export function HomeStartPanel({
           justifyContent: 'center',
         }}>
         <Image
-          source={currentModelDrawImageUri ? { uri: currentModelDrawImageUri } : DEFAULT_MODEL_DRAW_SOURCE}
+          source={resolvedModelDrawImageUri ? { uri: resolvedModelDrawImageUri } : DEFAULT_MODEL_DRAW_SOURCE}
           style={{
             width: phoneWidth,
             height: phoneHeight,

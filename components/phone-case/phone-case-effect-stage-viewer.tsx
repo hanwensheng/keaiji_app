@@ -1,11 +1,15 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { ViewStyle } from 'react-native';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 
 import { debugLog } from '@/api';
-import { getModelCacheReadAccessUri, resolveCachedModelUri } from '@/features/app-cache/model-cache';
+import {
+  getModelCacheReadAccessUri,
+  refreshCachedModelUri,
+  resolveCachedModelUri,
+} from '@/features/app-cache/model-cache';
 
 import { loadPhoneCaseViewerBundleSource } from './phone-case-model-viewer';
 
@@ -664,6 +668,8 @@ function PhoneCaseEffectStageViewerBase({
   const [modelUrlsReady, setModelUrlsReady] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [webViewRevision, setWebViewRevision] = useState(0);
   const latestActiveIndexRef = useRef(activeIndex);
   latestActiveIndexRef.current = activeIndex;
   const [resolvedModels, setResolvedModels] = useState(models);
@@ -709,21 +715,36 @@ function PhoneCaseEffectStageViewerBase({
         ...item,
         modelFallbackUrl: item.modelUrl,
       }));
-      const activeModel = nextModels[initialActiveIndex];
+      const priorityIndexes = new Set([
+        initialActiveIndex,
+        (initialActiveIndex - 1 + nextModels.length) % nextModels.length,
+        (initialActiveIndex + 1) % nextModels.length,
+      ]);
 
-      if (activeModel?.modelUrl) {
-        activeModel.modelUrl =
-          (await withTimeout(
-            resolveCachedModelUri(activeModel.modelUrl),
-            STAGE_MODEL_CACHE_RESOLVE_TIMEOUT_MS,
-            activeModel.modelUrl
-          )) || activeModel.modelUrl;
-        debugLog('phone-case-effect-stage-viewer', 'resolved active model url', {
-          sourceUrl: activeModel.modelFallbackUrl,
-          resolvedUrl: activeModel.modelUrl,
-          cached: activeModel.modelUrl.startsWith('file://'),
-        });
-      }
+      await Promise.all(
+        nextModels.map(async (model, index) => {
+          if (!model.modelUrl || !priorityIndexes.has(index)) {
+            return;
+          }
+
+          const isActiveModel = index === initialActiveIndex;
+          model.modelUrl =
+            (await withTimeout(
+              resolveCachedModelUri(model.modelUrl, {
+                strategy: isActiveModel ? 'cache-first' : 'fast',
+                priority: isActiveModel ? 'high' : 'normal',
+              }),
+              STAGE_MODEL_CACHE_RESOLVE_TIMEOUT_MS,
+              model.modelUrl
+            )) || model.modelUrl;
+          debugLog('phone-case-effect-stage-viewer', 'resolved stage model url', {
+            sourceUrl: model.modelFallbackUrl,
+            resolvedUrl: model.modelUrl,
+            cached: model.modelUrl.startsWith('file://'),
+            active: isActiveModel,
+          });
+        })
+      );
 
       if (!cancelled) {
         setResolvedModels(nextModels);
@@ -790,11 +811,86 @@ function PhoneCaseEffectStageViewerBase({
     } catch {}
   };
 
+  const handleRetryStageModel = () => {
+    if (retrying) {
+      return;
+    }
+
+    const nextActiveIndex = Math.max(0, Math.min(latestActiveIndexRef.current, Math.max(models.length - 1, 0)));
+    const sourceModel = models[nextActiveIndex] ?? resolvedModels[nextActiveIndex];
+    const sourceUrl = sourceModel?.modelFallbackUrl || sourceModel?.modelUrl;
+
+    setRetrying(true);
+    setLoaded(false);
+    setFailed(false);
+
+    const retryPromise =
+      viewerBundleSource === ''
+        ? loadPhoneCaseViewerBundleSource().then((sourceText) => {
+            setViewerBundleSource(sourceText);
+            return sourceUrl ?? '';
+          })
+        : refreshCachedModelUri(sourceUrl, 'high');
+
+    void retryPromise
+      .then((nextModelUrl) => {
+        if (sourceUrl && nextModelUrl) {
+          setResolvedModels((current) =>
+            current.map((item, index) =>
+              index === nextActiveIndex
+                ? {
+                    ...item,
+                    modelUrl: nextModelUrl,
+                    modelFallbackUrl: sourceUrl,
+                  }
+                : item
+            )
+          );
+        }
+        setModelUrlsReady(true);
+        setWebViewRevision((current) => current + 1);
+      })
+      .catch((error) => {
+        debugLog(
+          'phone-case-effect-stage-viewer',
+          'retry stage model failed',
+          { message: error instanceof Error ? error.message : String(error) },
+          'error'
+        );
+        setFailed(true);
+      })
+      .finally(() => {
+        setRetrying(false);
+      });
+  };
+
+  const renderRetryButton = () => (
+    <Pressable
+      accessibilityRole="button"
+      disabled={retrying}
+      onPress={handleRetryStageModel}
+      style={{
+        minWidth: 112,
+        height: 38,
+        borderRadius: 19,
+        backgroundColor: 'rgba(255,255,255,0.14)',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.28)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 14,
+      }}>
+      <Text style={{ color: 'rgba(255,255,255,0.86)', fontSize: 13, textAlign: 'center' }}>
+        {retrying ? '重试中...' : '↻ 重试模型'}
+      </Text>
+    </Pressable>
+  );
+
   if (!models.length || !viewerBundleSource || !modelUrlsReady) {
     return (
       <View style={[{ alignItems: 'center', justifyContent: 'center', backgroundColor: '#000000' }, style]}>
         {viewerBundleSource === '' ? (
-          <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 13 }}>模型加载失败，请稍后重试</Text>
+          renderRetryButton()
         ) : (
           <ActivityIndicator size="small" color="#FFFFFF" />
         )}
@@ -805,6 +901,7 @@ function PhoneCaseEffectStageViewerBase({
   return (
     <View style={[{ overflow: 'hidden', backgroundColor: '#000000' }, style]}>
       <WebView
+        key={webViewRevision}
         ref={webViewRef}
         originWhitelist={['*']}
         source={source}
@@ -828,7 +925,7 @@ function PhoneCaseEffectStageViewerBase({
       />
       {!loaded ? (
         <View
-          pointerEvents="none"
+          pointerEvents={failed ? 'auto' : 'none'}
           style={{
             position: 'absolute',
             inset: 0,
@@ -837,7 +934,7 @@ function PhoneCaseEffectStageViewerBase({
             backgroundColor: '#000000',
           }}>
           {failed ? (
-            <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 13 }}>模型加载失败，请稍后重试</Text>
+            renderRetryButton()
           ) : (
             <ActivityIndicator size="small" color="#FFFFFF" />
           )}

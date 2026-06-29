@@ -11,7 +11,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { captureRef } from 'react-native-view-shot';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Path } from 'react-native-svg';
 
 import { getAccessToken } from '@/api';
@@ -25,8 +24,6 @@ import {
   DIY_MIN_TEXT_FONT_SIZE,
   DIY_TEXT_FONT_PRESETS,
   DIY_TEXT_FONT_SIZE_STEP,
-  DIY_VIEWPORT_MAX_SCALE,
-  DIY_VIEWPORT_MIN_SCALE,
 } from '@/features/diy-editor/constants';
 import { createPreviewSession } from '@/features/diy-editor/preview-session';
 import { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
@@ -41,7 +38,6 @@ import { DiyEditorHeader } from '@/components/diy-editor/diy-editor-header';
 import { DiyEditorSubmitConfirmModal } from '@/components/diy-editor/diy-editor-submit-confirm-modal';
 import {
   DiyBackIcon,
-  DiyHelpCircleIcon,
   DiyRedoIcon,
   DiySaveIcon,
   DiyUndoIcon,
@@ -60,13 +56,8 @@ import {
   DiyTextPanel,
 } from '@/components/diy-editor/panels/diy-editor-panels';
 
-type CanvasViewport = {
-  scale: number;
-  translateX: number;
-  translateY: number;
-};
-
 type ExportLayerMode = 'composite' | 'foreground' | 'background';
+const HIDDEN_DIY_TOOL_KEYS = new Set<DiyToolKey>(['cutout', 'text', 'sticker']);
 
 function hasVisibleSceneContent(elements: { visible: boolean }[]) {
   return elements.some((item) => item.visible);
@@ -342,11 +333,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const canvasRef = useRef<View>(null);
   const exportCanvasRef = useRef<View>(null);
   const exportTextureAtlasRef = useRef<View>(null);
-  const canvasViewportRef = useRef<CanvasViewport>({
-    scale: 1,
-    translateX: 0,
-    translateY: 0,
-  });
   const exportLayerModeRef = useRef<ExportLayerMode>('composite');
   const exportCapturePromiseByResultRef = useRef<Map<ExportCaptureResult, Promise<{
     renderedPreviewUri?: string;
@@ -354,15 +340,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     printImg2Uri?: string;
   } | undefined>>>(new Map());
   const selectedElementRef = useRef<DiyElement | undefined>(undefined);
-  const canvasViewportGestureRef = useRef<{
-    activeCount: number;
-    baseScale: number;
-    baseTranslateX: number;
-    baseTranslateY: number;
-    pinchScale: number;
-    panX: number;
-    panY: number;
-  } | null>(null);
   const previewRequestTokenRef = useRef(0);
   const previewOpeningRef = useRef(false);
   const [exportLayerMode, setExportLayerMode] = useState<ExportLayerMode>('composite');
@@ -375,11 +352,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
   const [textStyleDraft, setTextStyleDraft] = useState<TextStyleDraft>(DEFAULT_TEXT_STYLE_DRAFT);
   const [editorViewportHeight, setEditorViewportHeight] = useState(0);
-  const [canvasViewport, setCanvasViewport] = useState<CanvasViewport>({
-    scale: 1,
-    translateX: 0,
-    translateY: 0,
-  });
   const modelName = pickFirstParam(params.model)?.trim() || undefined;
   const brandName = pickFirstParam(params.brand)?.trim() || undefined;
   const routeDraftId = pickFirstParam(params.draftId) || undefined;
@@ -480,10 +452,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   );
 
   useEffect(() => {
-    canvasViewportRef.current = canvasViewport;
-  }, [canvasViewport]);
-
-  useEffect(() => {
     selectedElementRef.current = selectedElement;
   }, [selectedElement]);
 
@@ -559,6 +527,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         return undefined;
       }
 
+      if (HIDDEN_DIY_TOOL_KEYS.has('cutout')) {
+        return undefined;
+      }
+
       if (consumedCutoutGuideReturnRef.current === draft.draftId) {
         return undefined;
       }
@@ -568,132 +540,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       openTool('cutout');
       return undefined;
     }, [draft?.draftId, openTool, shouldOpenCutoutGuideFromRoute])
-  );
-
-  const clampCanvasViewport = useCallback(
-    (nextScale: number, nextTranslateX: number, nextTranslateY: number) => {
-      const scale = clampValue(nextScale, DIY_VIEWPORT_MIN_SCALE, DIY_VIEWPORT_MAX_SCALE);
-
-      if (scale <= 1.001) {
-        return {
-          scale: 1,
-          translateX: 0,
-          translateY: 0,
-        };
-      }
-
-      const maxOffsetX = Math.max(0, (canvasRenderWidth * scale - canvasRenderWidth) / 2);
-      const maxOffsetY = Math.max(0, (canvasRenderHeight * scale - canvasRenderHeight) / 2);
-
-      return {
-        scale,
-        translateX: clampValue(nextTranslateX, -maxOffsetX, maxOffsetX),
-        translateY: clampValue(nextTranslateY, -maxOffsetY, maxOffsetY),
-      };
-    },
-    [canvasRenderHeight, canvasRenderWidth]
-  );
-
-  const beginCanvasViewportGesture = useCallback(() => {
-    if (selectedElementRef.current) {
-      return;
-    }
-
-    const currentViewport = canvasViewportRef.current;
-    const session = canvasViewportGestureRef.current;
-
-    if (!session) {
-      canvasViewportGestureRef.current = {
-        activeCount: 1,
-        baseScale: currentViewport.scale,
-        baseTranslateX: currentViewport.translateX,
-        baseTranslateY: currentViewport.translateY,
-        pinchScale: 1,
-        panX: 0,
-        panY: 0,
-      };
-      return;
-    }
-
-    session.activeCount += 1;
-  }, []);
-
-  const applyCanvasViewportGesture = useCallback(() => {
-    const session = canvasViewportGestureRef.current;
-
-    if (!session) {
-      return;
-    }
-
-    setCanvasViewport(
-      clampCanvasViewport(
-        session.baseScale * session.pinchScale,
-        session.baseTranslateX + session.panX,
-        session.baseTranslateY + session.panY
-      )
-    );
-  }, [clampCanvasViewport]);
-
-  const finishCanvasViewportGesture = useCallback(() => {
-    const session = canvasViewportGestureRef.current;
-
-    if (!session) {
-      return;
-    }
-
-    session.activeCount -= 1;
-
-    if (session.activeCount <= 0) {
-      canvasViewportGestureRef.current = null;
-    }
-  }, []);
-
-  const canvasViewportGesture = useMemo(
-    () =>
-      Gesture.Simultaneous(
-        Gesture.Pan()
-          .enabled(!selectedElement)
-          .minPointers(2)
-          .maxPointers(2)
-          .runOnJS(true)
-          .onStart(() => {
-            beginCanvasViewportGesture();
-          })
-          .onUpdate((event) => {
-            const session = canvasViewportGestureRef.current;
-
-            if (!session) {
-              return;
-            }
-
-            session.panX = event.translationX;
-            session.panY = event.translationY;
-            applyCanvasViewportGesture();
-          })
-          .onFinalize(() => {
-            finishCanvasViewportGesture();
-          }),
-        Gesture.Pinch()
-          .enabled(!selectedElement)
-          .runOnJS(true)
-          .onStart(() => {
-            beginCanvasViewportGesture();
-          })
-          .onUpdate((event) => {
-            const session = canvasViewportGestureRef.current;
-
-            if (!session) {
-              return;
-            }
-
-            session.pinchScale = event.scale;
-            applyCanvasViewportGesture();
-          })
-          .onFinalize(() => {
-            finishCanvasViewportGesture();
-          })
-      ),
-    [applyCanvasViewportGesture, beginCanvasViewportGesture, finishCanvasViewportGesture, selectedElement]
   );
 
   /**
@@ -1011,6 +857,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       return;
     }
 
+    if (HIDDEN_DIY_TOOL_KEYS.has('text')) {
+      return;
+    }
+
     setTextDraft(selectedTextElement.text);
     openTool('text');
   }, [openTool, selectedTextElement, setTextDraft]);
@@ -1036,6 +886,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    */
   const handlePressTool = useCallback(
     (tool: DiyToolKey) => {
+      if (HIDDEN_DIY_TOOL_KEYS.has(tool)) {
+        closeTool();
+        return;
+      }
+
       if (uiState.activeTool === tool) {
         closeTool();
         return;
@@ -1403,60 +1258,59 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               left: canvasFrameLeft,
               top: canvasFrameTop,
             }}>
-            <GestureDetector gesture={canvasViewportGesture}>
+            <View
+              style={{
+                width: canvasRenderWidth,
+                height: canvasRenderHeight,
+                overflow: 'visible',
+              }}>
               <View
                 style={{
                   width: canvasRenderWidth,
                   height: canvasRenderHeight,
-                  overflow: 'hidden',
+                  transform: [
+                    { scale: 1 },
+                    { translateX: 0 },
+                    { translateY: 0 },
+                  ],
                 }}>
-                <View
-                  style={{
-                    width: canvasRenderWidth,
-                    height: canvasRenderHeight,
-                    transform: [
-                      { scale: canvasViewport.scale },
-                      { translateX: canvasViewport.translateX },
-                      { translateY: canvasViewport.translateY },
-                    ],
-                  }}>
-                  <DiyEditorCanvas
-                    ref={canvasRef}
-                    backgroundScene={draft.scenes.background}
-                    foregroundScene={draft.scenes.foreground}
-                    selectedElement={selectedElement}
-                    activeTransformOverride={activeTransformOverride}
-                    assetUriMap={assetUriMap}
-                    onPressElement={handlePressElement}
-                    onPressEmpty={() => selectElement(undefined)}
-                    onBeginGesture={beginElementGesture}
-                    onUpdateTransform={updateSelectedTransform}
-                    onFinishGesture={finishElementGesture}
-                    onDeleteSelected={() => {
-                      if (selectedElement) {
-                        deleteElementById(selectedElement.id);
-                      }
-                    }}
-                    onDoubleTapSelectedText={handleOpenSelectedTextEditor}
-                    viewportScale={canvasViewport.scale}
-                    displayScale={canvasDisplayScale}
-                    interactiveSceneKey={draft.activeScene}
-                    showBackgroundLayer={isDualMode}
-                    showForegroundLayer={!isDualMode || draft.activeScene === 'foreground'}
-                    backgroundLayerOpacity={
-                      isDualMode && draft.activeScene === 'foreground'
-                        ? draft.scenes.foreground.backgroundOpacity
-                        : 1
+                <DiyEditorCanvas
+                  ref={canvasRef}
+                  backgroundScene={draft.scenes.background}
+                  foregroundScene={draft.scenes.foreground}
+                  selectedElement={selectedElement}
+                  activeTransformOverride={activeTransformOverride}
+                  assetUriMap={assetUriMap}
+                  onPressElement={handlePressElement}
+                  onPressEmpty={() => selectElement(undefined)}
+                  onBeginGesture={beginElementGesture}
+                  onUpdateTransform={updateSelectedTransform}
+                  onFinishGesture={finishElementGesture}
+                  onDeleteSelected={() => {
+                    if (selectedElement) {
+                      deleteElementById(selectedElement.id);
                     }
-                    showCaseOverlay
-                    caseBaseImageUri={draft.product.caseBaseImageUri}
-                    caseBackImageUri={draft.product.caseBackImageUri}
-                    caseMaskImageUri={draft.product.caseMaskImageUri}
-                    transparentBackground={false}
-                  />
-                </View>
+                  }}
+                  onDoubleTapSelectedText={handleOpenSelectedTextEditor}
+                  viewportScale={1}
+                  displayScale={canvasDisplayScale}
+                  interactiveSceneKey={draft.activeScene}
+                  showBackgroundLayer={isDualMode}
+                  showForegroundLayer={!isDualMode || draft.activeScene === 'foreground'}
+                  backgroundLayerOpacity={
+                    isDualMode && draft.activeScene === 'foreground'
+                      ? draft.scenes.foreground.backgroundOpacity
+                      : 1
+                  }
+                  showCaseOverlay
+                  caseBaseImageUri={draft.product.caseBaseImageUri}
+                  caseBackImageUri={draft.product.caseBackImageUri}
+                  caseMaskImageUri={draft.product.caseMaskImageUri}
+                  transparentBackground={false}
+                  showOverflowPreview
+                />
               </View>
-            </GestureDetector>
+            </View>
           </View>
 
           <View

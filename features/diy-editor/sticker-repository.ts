@@ -1,8 +1,10 @@
-import { Image } from 'react-native';
-
 import { unwrapApiResult } from '@/api';
 import { stickerApi, stickerTypeApi } from '@/api/modules';
 import type { BizStickerBeanVO, BizStickerTypeBeanVO } from '@/api/modules/openapi-types';
+import {
+  prefetchModelUris,
+  resolveCachedDeviceAssetUri,
+} from '@/features/app-cache/model-cache';
 import {
   extractRemoteArray,
   normalizeRemoteHttpUrl,
@@ -70,7 +72,7 @@ async function listRemoteStickerPresetsByType(typeEntry: StickerStyleEntry, type
     }, []);
 }
 
-function prefetchStickerImages(presets: DiyStickerPreset[]) {
+async function withCachedStickerPresetUris(presets: DiyStickerPreset[]) {
   const imageUris = Array.from(
     new Set(
       presets
@@ -79,9 +81,23 @@ function prefetchStickerImages(presets: DiyStickerPreset[]) {
     )
   ).slice(0, STICKER_PREFETCH_LIMIT);
 
-  imageUris.forEach((uri) => {
-    void Image.prefetch(uri).catch(() => undefined);
-  });
+  void prefetchModelUris(imageUris, 'normal', 'image');
+
+  const cachedUriPairs = await Promise.all(
+    imageUris.map(async (uri) => [
+      uri,
+      await resolveCachedDeviceAssetUri(uri, { strategy: 'fast', priority: 'normal' }).catch(() => uri),
+    ] as const)
+  );
+  const cachedUriMap = new Map(cachedUriPairs);
+
+  return presets.map((preset) => ({
+    ...preset,
+    cachedStyleImageUri: preset.styleImageUri
+      ? cachedUriMap.get(preset.styleImageUri) || preset.styleImageUri
+      : undefined,
+    cachedImageUri: cachedUriMap.get(preset.imageUri) || preset.imageUri,
+  }));
 }
 
 export async function listRemoteStickerPresets() {
@@ -96,7 +112,7 @@ export async function listRemoteStickerPresets() {
   });
 
   const typeEntries = extractRemoteArray<RemoteStickerTypePayload>(typePayload)
-    .map((item) => {
+    .reduce<StickerStyleEntry[]>((entries, item) => {
       const id = readRemoteId(item, ['pkId', 'typeId', 'id']);
       const label = readRemoteString(item, ['typeName', 'name']);
       const imageUri = normalizeRemoteHttpUrl(
@@ -104,18 +120,17 @@ export async function listRemoteStickerPresets() {
       );
 
       if (!id || !label) {
-        return null;
+        return entries;
       }
 
-      return { id, label, key: normalizeStyleKey(label) || `type-${id}`, imageUri };
-    })
-    .filter((item): item is { id: string; label: string; key: string; imageUri?: string } => Boolean(item));
+      entries.push({ id, label, key: normalizeStyleKey(label) || `type-${id}`, imageUri });
+      return entries;
+    }, []);
 
   const groupedPresets = await Promise.all(
     typeEntries.map((typeEntry, typeIndex) => listRemoteStickerPresetsByType(typeEntry, typeIndex))
   );
   const mapped = groupedPresets.flat();
-  prefetchStickerImages(mapped);
 
-  return mapped;
+  return withCachedStickerPresetUris(mapped);
 }

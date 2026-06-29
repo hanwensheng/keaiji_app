@@ -44,6 +44,17 @@ export const DIY_MIN_ELEMENT_SIZE = 36;
 export const DIY_MAX_ELEMENT_SCALE = 3;
 
 /**
+ * 图片类元素在编辑器中的最大放大倍数。
+ * 允许素材覆盖手机壳并适当越界预览，但避免拉伸到屏幕外导致操作失控。
+ */
+export const DIY_MAX_IMAGE_ELEMENT_SCALE = 1.75;
+
+/**
+ * 图片类元素允许超出手机壳编辑区的最大比例。
+ */
+export const DIY_IMAGE_OVERFLOW_RATIO = 0.35;
+
+/**
  * 元素拖出画布时至少保留的可视边缘。
  * 避免素材完全跑出画布后无法再选中。
  */

@@ -8,6 +8,10 @@ import type {
 } from '@/components/select/selection-option-page';
 import { SelectionOptionPage } from '@/components/select/selection-option-page';
 import { MATERIAL_VARIANTS } from '@/components/select/select-options';
+import {
+  prefetchModelUris,
+  resolveCachedDeviceAssetUri,
+} from '@/features/app-cache/model-cache';
 import { getCatalogMaterialById, listCatalogMaterials, type CatalogMaterial } from '@/features/catalog';
 import {
   resolveDiyDraftSession,
@@ -62,13 +66,14 @@ export function SelectMaterialScreen() {
   const [draftId, setDraftId] = useState<string | null>(pickFirstParam(params.draftId) ?? null);
   const [isHydratingDraft, setIsHydratingDraft] = useState(true);
   const [isLoadingMaterials, setIsLoadingMaterials] = useState(true);
+  const [cachedMaterialUriMap, setCachedMaterialUriMap] = useState<Record<string, string>>({});
 
   const selectionOptions = useMemo<SelectionOption[]>(
     () =>
       materialOptions
         .reduce<SelectionOption[]>((options, item) => {
           const materialImageUris = resolveMaterialImageUris(item);
-          const previewImages = materialImageUris.map((uri) => ({ uri }));
+          const previewImages = materialImageUris.map((uri) => ({ uri: cachedMaterialUriMap[uri] ?? uri }));
           const image = previewImages[0];
 
           if (!image) {
@@ -85,7 +90,7 @@ export function SelectMaterialScreen() {
 
           return options;
         }, []),
-    [materialOptions]
+    [cachedMaterialUriMap, materialOptions]
   );
   const selectedOption = useMemo(
     () => selectionOptions.find((item) => item.key === selectedKey) ?? selectionOptions[0],
@@ -120,6 +125,20 @@ export function SelectMaterialScreen() {
         }
 
         setMaterialOptions(nextMaterials);
+        const materialUris = Array.from(new Set(nextMaterials.flatMap((item) => resolveMaterialImageUris(item))));
+        void prefetchModelUris(materialUris, 'normal', 'image');
+        void Promise.all(
+          materialUris.map(async (uri) => [
+            uri,
+            await resolveCachedDeviceAssetUri(uri, { strategy: 'fast', priority: 'normal' }).catch(() => uri),
+          ] as const)
+        ).then((pairs) => {
+          if (!isMounted) {
+            return;
+          }
+
+          setCachedMaterialUriMap(Object.fromEntries(pairs));
+        });
       } finally {
         if (isMounted) {
           setIsLoadingMaterials(false);

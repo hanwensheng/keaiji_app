@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { BrandSwitchTabs } from '@/components/device-model/brand-switch-tabs';
+import { prefetchDeviceModelAssets } from '@/features/app-cache/model-cache';
 import { listCatalogBrands, listCatalogModelsByBrand, type CatalogBrand, type CatalogModel } from '@/features/catalog';
 import {
   createDiyDraft,
@@ -144,11 +145,12 @@ export function SelectDeviceModelScreen() {
       return;
     }
 
-    setSubmittingModelId(model.id);
+    setSubmittingModelId(model.id ?? model.name);
     setSelectedModel(model.name);
 
     try {
       const modelAssets = buildModelAssets(model);
+      void prefetchDeviceModelAssets(model, 'normal');
 
       const nextDraft =
         routeMode === 'replace' && routeDraftId

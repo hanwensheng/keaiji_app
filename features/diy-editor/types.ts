@@ -370,10 +370,14 @@ export type DiyStickerPreset = {
   styleLabel?: string;
   /** 风格分组图片。 */
   styleImageUri?: string;
+  /** 风格分组图片本地缓存地址。 */
+  cachedStyleImageUri?: string;
   /** 展示名称。 */
   label: string;
   /** 贴纸远端图片地址。 */
   imageUri: string;
+  /** 贴纸图片本地缓存地址。 */
+  cachedImageUri?: string;
   /** 贴纸颜色。 */
   color: string;
 };

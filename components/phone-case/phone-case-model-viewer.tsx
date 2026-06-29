@@ -2,12 +2,17 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Asset } from 'expo-asset';
 import { useIsFocused } from '@react-navigation/native';
 import type { ViewStyle } from 'react-native';
-import { ActivityIndicator, AppState, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 
 import { debugLog } from '@/api';
-import { getModelCacheReadAccessUri, resolveCachedModelUri } from '@/features/app-cache/model-cache';
+import {
+  getModelCacheReadAccessUri,
+  refreshCachedModelUri,
+  resolveCachedDeviceAssetUri,
+  resolveCachedModelUri,
+} from '@/features/app-cache/model-cache';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { readFileBase64, readFileText } from '@/utils/file-system';
 
@@ -1505,6 +1510,7 @@ function PhoneCaseModelViewerBase({
   const [texturesReady, setTexturesReady] = useState(false);
   const [modelUrlReady, setModelUrlReady] = useState(false);
   const [resolvedModelUrl, setResolvedModelUrl] = useState(modelUrl);
+  const [retryingModel, setRetryingModel] = useState(false);
   const [resolvedTextures, setResolvedTextures] = useState<{
     baseTextureUri?: string;
     caseMaterialTextureUri?: string;
@@ -1571,11 +1577,17 @@ function PhoneCaseModelViewerBase({
       textureDataUriCache.set(
         uri,
         (async () => {
-          if (/^https?:\/\//i.test(uri)) {
-            return fetchTextureAsDataUri(uri);
+          const resolvedUri = await resolveCachedDeviceAssetUri(uri, {
+            strategy: 'fast',
+            priority: 'high',
+          });
+          const textureUri = resolvedUri || uri;
+
+          if (/^https?:\/\//i.test(textureUri)) {
+            return fetchTextureAsDataUri(textureUri);
           }
 
-          const base64 = await readFileBase64(uri);
+          const base64 = await readFileBase64(textureUri);
 
           return `data:${resolveTextureMimeType(uri)};base64,${base64}`;
         })()
@@ -1908,6 +1920,37 @@ function PhoneCaseModelViewerBase({
     setWebViewRevision((current) => current + 1);
   };
 
+  const handleRetryModel = () => {
+    if (retryingModel) {
+      return;
+    }
+
+    setRetryingModel(true);
+    setModelReady(false);
+    setModelFailed(false);
+    onModelStateChange?.('loading');
+
+    void refreshCachedModelUri(modelUrl, 'high')
+      .then((nextModelUrl) => {
+        setResolvedModelUrl(nextModelUrl || modelUrl);
+        setModelUrlReady(true);
+        setWebViewRevision((current) => current + 1);
+      })
+      .catch((error) => {
+        debugLog(
+          'phone-case-viewer',
+          'retry model failed',
+          { message: error instanceof Error ? error.message : String(error) },
+          'error'
+        );
+        setModelFailed(true);
+        onModelStateChange?.('failed');
+      })
+      .finally(() => {
+        setRetryingModel(false);
+      });
+  };
+
   if (!modelUrl) {
     return (
       <View
@@ -1992,7 +2035,7 @@ function PhoneCaseModelViewerBase({
       />
       {!modelReady ? (
         <View
-          pointerEvents="none"
+          pointerEvents={modelFailed ? 'auto' : 'none'}
           style={{
             position: 'absolute',
             inset: 0,
@@ -2004,14 +2047,30 @@ function PhoneCaseModelViewerBase({
           {!modelFailed ? (
             <ActivityIndicator size="small" color={indicatorColor} />
           ) : (
-            <Text
+            <Pressable
+              accessibilityRole="button"
+              disabled={retryingModel}
+              onPress={handleRetryModel}
               style={{
-                color: messageColor,
-                fontSize: scaleSize(13),
-                textAlign: 'center',
+                minWidth: scaleSize(112),
+                height: scaleSize(38),
+                borderRadius: scaleSize(19),
+                backgroundColor: isBlackPresentation ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.08)',
+                borderWidth: 1,
+                borderColor: isBlackPresentation ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.12)',
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: scaleSize(14),
               }}>
-              模型加载失败，请稍后重试
-            </Text>
+              <Text
+                style={{
+                  color: messageColor,
+                  fontSize: scaleSize(13),
+                  textAlign: 'center',
+                }}>
+                {retryingModel ? '重试中...' : '↻ 重试模型'}
+              </Text>
+            </Pressable>
           )}
         </View>
       ) : null}

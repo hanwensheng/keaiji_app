@@ -29,7 +29,7 @@ export const DiyEditorToolbar = memo(function DiyEditorToolbar({
 }: DiyEditorToolbarProps) {
   const { scaleSize } = useDesignScale();
   const { width: windowWidth } = useWindowDimensions();
-  const tools: DiyToolKey[] = ['image', 'cutout', 'text', 'sticker', 'layers'];
+  const tools: DiyToolKey[] = ['image', 'layers'];
   const toolbarWidth = Math.min(scaleSize(345), windowWidth - scaleSize(24));
 
   const renderIcon = (tool: DiyToolKey, color: string) => {

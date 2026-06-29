@@ -1,7 +1,8 @@
 import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import type { ImageSourcePropType } from 'react-native';
+import type { DimensionValue, ImageSourcePropType } from 'react-native';
 import { memo, useEffect, useMemo, useState } from 'react';
 
+import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
 import type { DiyDraftAsset, DiyElement, DiyStickerPreset } from '@/features/diy-editor/types';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -70,7 +71,7 @@ type StickerPanelProps = CommonPanelProps & {
   /** 贴纸列表。 */
   presets: DiyStickerPreset[];
   /** 选择贴纸时触发。 */
-  onSelectSticker: (preset: DiyStickerPreset) => void;
+  onSelectSticker: (preset: DiyStickerPreset) => void | Promise<void>;
 };
 
 type LayersPanelProps = CommonPanelProps & {
@@ -207,19 +208,34 @@ const RetryableStickerImage = memo(function RetryableStickerImage({
   sizeRatio,
 }: {
   uri: string;
-  sizeRatio: string;
+  sizeRatio: DimensionValue;
 }) {
   const [retryVersion, setRetryVersion] = useState(0);
+  const [resolvedUri, setResolvedUri] = useState(uri);
 
   useEffect(() => {
+    let cancelled = false;
+
     setRetryVersion(0);
-    void Image.prefetch(uri).catch(() => undefined);
+    setResolvedUri(uri);
+    void resolveCachedDeviceAssetUri(uri, {
+      strategy: 'fast',
+      priority: 'normal',
+    }).then((cachedUri) => {
+      if (!cancelled && cachedUri) {
+        setResolvedUri(cachedUri);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [uri]);
 
   return (
     <Image
-      key={`${uri}-${retryVersion}`}
-      source={{ uri }}
+      key={`${resolvedUri}-${retryVersion}`}
+      source={{ uri: resolvedUri }}
       resizeMode="contain"
       onError={() => {
         if (retryVersion >= 2) {
@@ -910,7 +926,7 @@ export function DiyStickerPanel({
         (groups, preset) => {
           const key = preset.styleKey ?? 'default';
           const label = preset.styleLabel ?? '全部';
-          const imageUri = preset.styleImageUri;
+          const imageUri = preset.cachedStyleImageUri ?? preset.styleImageUri;
 
           if (!groups.some((item) => item.key === key)) {
             groups.push({ key, label, imageUri });
@@ -1052,7 +1068,7 @@ export function DiyStickerPanel({
           {filteredPresets.map((preset) => (
             <Pressable
               key={preset.key}
-              onPress={() => onSelectSticker(preset)}
+              onPress={() => void onSelectSticker(preset)}
               style={{
                 width: '20%',
                 aspectRatio: 1,
@@ -1068,7 +1084,7 @@ export function DiyStickerPanel({
                   justifyContent: 'center',
                   overflow: 'hidden',
                 }}>
-                <RetryableStickerImage uri={preset.imageUri} sizeRatio="68%" />
+                <RetryableStickerImage uri={preset.cachedImageUri ?? preset.imageUri} sizeRatio="68%" />
               </View>
             </Pressable>
           ))}

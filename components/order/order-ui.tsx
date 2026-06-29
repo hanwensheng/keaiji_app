@@ -425,8 +425,8 @@ export function OrderProductHeader({
                 key={index}
                 size={scaleSize(compact ? 12 : 14)}
                 filled={Boolean(order.review && index < order.review.rating)}
-                color={order.review ? '#FF5C68' : '#D7D7D7'}
-                secondaryColor="#FFFFFF"
+                color={order.review ? '#FF5C68' : '#ABABAB'}
+                secondaryColor="#ABABAB"
               />
             ))}
           </View>
