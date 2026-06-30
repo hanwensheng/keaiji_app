@@ -52,6 +52,7 @@ export function LaunchScreen() {
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const acceptingRef = useRef(false);
+  const openingLegalRef = useRef(false);
 
   const { scaleSize, width, height } = useDesignScale();
 
@@ -97,19 +98,35 @@ export function LaunchScreen() {
   // Re-show the modal when returning from a legal page (if still not accepted)
   useFocusEffect(
     useCallback(() => {
+      if (openingLegalRef.current) {
+        openingLegalRef.current = false;
+        return;
+      }
+
       if (checked && !privacyAccepted) {
         setModalVisible(true);
       }
     }, [checked, privacyAccepted]),
   );
 
+  const openLegalRoute = useCallback(
+    (route: "/service-agreement" | "/privacy-policy") => {
+      openingLegalRef.current = true;
+      setModalVisible(false);
+      requestAnimationFrame(() => {
+        router.push(route);
+      });
+    },
+    [router],
+  );
+
   const handleOpenAgreement = useCallback(() => {
-    router.push("/service-agreement");
-  }, [router]);
+    openLegalRoute("/service-agreement");
+  }, [openLegalRoute]);
 
   const handleOpenPrivacy = useCallback(() => {
-    router.push("/privacy-policy");
-  }, [router]);
+    openLegalRoute("/privacy-policy");
+  }, [openLegalRoute]);
 
   return (
     <View
