@@ -103,7 +103,7 @@ Flags:
   --no-launch                 Install but do not launch
   --no-verify-signature       Skip apksigner check
   --run-lint                  Do not skip Android lintVital tasks
-  --no-prebuild               Fail if android/ does not exist
+  --no-prebuild               Skip Expo prebuild and fail if android/ does not exist
 `);
 }
 
@@ -308,16 +308,15 @@ function readPackageName() {
 
 function ensureAndroidProject(options, env) {
   const gradleWrapper = getGradleWrapper();
-  if (fs.existsSync(gradleWrapper)) {
-    return;
-  }
-
   if (!options.prebuild) {
-    throw new Error('android/gradlew was not found. Run with prebuild enabled or generate android/ first.');
+    if (fs.existsSync(gradleWrapper)) {
+      return;
+    }
+    throw new Error('android/gradlew was not found. Run without --no-prebuild or generate android/ first.');
   }
 
-  log('android/ not found; running Expo prebuild for Android.');
-  run('npx', ['expo', 'prebuild', '--platform', 'android'], { env });
+  log('Regenerating android/ with Expo prebuild --clean.');
+  run('npx', ['expo', 'prebuild', '--platform', 'android', '--clean'], { env });
 }
 
 function getGradleWrapper() {
