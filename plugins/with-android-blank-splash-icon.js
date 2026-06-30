@@ -1,7 +1,6 @@
 const fs = require('fs');
 const path = require('path');
 const {
-  AndroidConfig,
   withAndroidStyles,
   withDangerousMod,
   createRunOncePlugin,
@@ -17,18 +16,40 @@ const BLANK_SPLASH_DRAWABLE_XML = `<shape xmlns:android="http://schemas.android.
 `;
 
 function setSplashAnimatedIcon(styles) {
-  const appTheme = AndroidConfig.Styles.getAppThemeGroup();
-  const splashStyle = AndroidConfig.Styles.assignStyleValue(
-    styles,
-    {
-      name: 'android:windowSplashScreenAnimatedIcon',
-      value: `@drawable/${BLANK_SPLASH_DRAWABLE_NAME}`,
-      parent: { name: 'Theme.App.SplashScreen', parent: 'Theme.SplashScreen' },
-    },
-    appTheme
-  );
+  const resources = styles.resources ?? {};
+  const styleEntries = Array.isArray(resources.style)
+    ? resources.style
+    : resources.style
+      ? [resources.style]
+      : [];
 
-  return splashStyle;
+  const splashStyle = styleEntries.find((entry) => entry?.$?.name === 'Theme.App.SplashScreen');
+  if (!splashStyle) {
+    resources.style = styleEntries;
+    styles.resources = resources;
+    return styles;
+  }
+
+  const items = Array.isArray(splashStyle.item)
+    ? splashStyle.item
+    : splashStyle.item
+      ? [splashStyle.item]
+      : [];
+
+  const iconItem = items.find((entry) => entry?.$?.name === 'windowSplashScreenAnimatedIcon');
+  if (iconItem) {
+    iconItem._ = `@drawable/${BLANK_SPLASH_DRAWABLE_NAME}`;
+  } else {
+    items.push({
+      $: { name: 'windowSplashScreenAnimatedIcon' },
+      _: `@drawable/${BLANK_SPLASH_DRAWABLE_NAME}`,
+    });
+  }
+
+  splashStyle.item = items;
+  resources.style = styleEntries;
+  styles.resources = resources;
+  return styles;
 }
 
 const withBlankSplashDrawable = (config) =>
