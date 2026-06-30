@@ -6,6 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 
 const DEFAULT_CERT_MD5 = '348be95fd171ecf545b29b52c241827f';
+const DEFAULT_ANDROID_KEY_ALIAS = 'keaiji';
+const DEFAULT_ANDROID_KEYSTORE_PATH = path.join(process.cwd(), 'keystore', 'keaiji.keystore');
 const APK_OUTPUT = path.join('android', 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
 
 function parseArgs(argv) {
@@ -83,12 +85,17 @@ Usage:
 
 Environment:
   LOCAL_ANDROID_ENV_FILE      Env file to load, default: .env.production
+                                  Also loads <env-file>.local when present
   LOCAL_ANDROID_APK_DIR       APK copy output directory, default: tmp/local-builds
   LOCAL_GRADLE_HOME           ASCII Gradle cache dir, default: tmp/gradle-home
   LOCAL_ANDROID_TEMP          ASCII temp dir, default: tmp/gradle-temp
   ANDROID_SERIAL              adb device serial
   ANDROID_PACKAGE             Android package id, auto-detected when omitted
   APK_CERT_MD5                Expected signing cert MD5
+  ANDROID_KEYSTORE_PATH       Release keystore path, default: keystore/keaiji.keystore
+  ANDROID_KEYSTORE_PASSWORD   Release keystore password
+  ANDROID_KEY_ALIAS           Release key alias, default: keaiji
+  ANDROID_KEY_PASSWORD        Release key password, defaults to ANDROID_KEYSTORE_PASSWORD
   LOCAL_ANDROID_VERSION_CODE  Override generated Android versionCode
 
 Flags:
@@ -182,10 +189,17 @@ function findJavaHome() {
   return getJavaHomeCandidates().find((candidate) => fs.existsSync(path.join(candidate, 'bin', process.platform === 'win32' ? 'java.exe' : 'java'))) || '';
 }
 
-function loadEnvFile(envFile) {
+function getEnvFiles(envFile) {
+  const envPath = path.resolve(envFile);
+  return envPath.endsWith('.local') ? [envPath] : [envPath, `${envPath}.local`];
+}
+
+function loadEnvFile(envFile, options = {}) {
   const envPath = path.resolve(envFile);
   if (!fs.existsSync(envPath)) {
-    log(`Env file not found; skipping: ${envPath}`);
+    if (!options.optional) {
+      log(`Env file not found; skipping: ${envPath}`);
+    }
     return {};
   }
 
@@ -212,6 +226,16 @@ function loadEnvFile(envFile) {
 
   log(`Loaded env file: ${envPath}`);
   return env;
+}
+
+function loadEnvFiles(envFiles) {
+  return envFiles.reduce(
+    (mergedEnv, envFile, index) => ({
+      ...mergedEnv,
+      ...loadEnvFile(envFile, { optional: index > 0 }),
+    }),
+    {},
+  );
 }
 
 function findAndroidSdkDir() {
@@ -341,7 +365,7 @@ function copyExistingGradleWrapperCache(gradleHome) {
 }
 
 function createBuildEnv(options) {
-  const fileEnv = loadEnvFile(options.envFile);
+  const fileEnv = loadEnvFiles(getEnvFiles(options.envFile));
   const sdkDir = findAndroidSdkDir();
   const javaHome = findJavaHome();
   const env = {
@@ -413,6 +437,64 @@ function parsePositiveInteger(value, label) {
 
 function getGradleBuildFile() {
   return path.join(process.cwd(), 'android', 'app', 'build.gradle');
+}
+
+function prepareReleaseSigningEnv(env) {
+  env.ANDROID_KEYSTORE_PATH = path.resolve(env.ANDROID_KEYSTORE_PATH || DEFAULT_ANDROID_KEYSTORE_PATH);
+  env.ANDROID_KEY_ALIAS = env.ANDROID_KEY_ALIAS || DEFAULT_ANDROID_KEY_ALIAS;
+  env.ANDROID_KEY_PASSWORD = env.ANDROID_KEY_PASSWORD || env.ANDROID_KEYSTORE_PASSWORD || '';
+
+  const missingKeys = [
+    'ANDROID_KEYSTORE_PASSWORD',
+    'ANDROID_KEY_ALIAS',
+    'ANDROID_KEY_PASSWORD',
+  ].filter((key) => !env[key]);
+
+  if (!fs.existsSync(env.ANDROID_KEYSTORE_PATH)) {
+    throw new Error(`Android release keystore was not found: ${env.ANDROID_KEYSTORE_PATH}`);
+  }
+
+  if (missingKeys.length > 0) {
+    throw new Error(
+      `Android release signing is missing: ${missingKeys.join(', ')}. ` +
+        'Put the real values in .env.production.local or export them before building.',
+    );
+  }
+}
+
+function configureReleaseSigning(env) {
+  prepareReleaseSigningEnv(env);
+
+  const gradlePath = getGradleBuildFile();
+  if (!fs.existsSync(gradlePath)) {
+    throw new Error(`Gradle build file was not found: ${gradlePath}`);
+  }
+
+  const releaseSigningConfig = `        release {
+            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH") ?: "../../keystore/keaiji.keystore")
+            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "${DEFAULT_ANDROID_KEY_ALIAS}"
+            keyPassword System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        }
+`;
+
+  let text = fs.readFileSync(gradlePath, 'utf8');
+  if (!/^\s{8}release\s*\{/m.test(text.match(/    signingConfigs \{[\s\S]*?\n    \}/)?.[0] || '')) {
+    const signingConfigsPattern = /(    signingConfigs \{\r?\n        debug \{[\s\S]*?\r?\n        \}\r?\n)(    \})/;
+    if (!signingConfigsPattern.test(text)) {
+      throw new Error(`Could not patch Android signingConfigs in: ${gradlePath}`);
+    }
+    text = text.replace(signingConfigsPattern, `$1${releaseSigningConfig}$2`);
+  }
+
+  const releaseBuildTypePattern = /(    buildTypes \{[\s\S]*?        release \{[\s\S]*?)signingConfig\s+signingConfigs\.\w+/;
+  if (!releaseBuildTypePattern.test(text)) {
+    throw new Error(`Could not patch Android release buildType signingConfig in: ${gradlePath}`);
+  }
+
+  text = text.replace(releaseBuildTypePattern, '$1signingConfig signingConfigs.release');
+  fs.writeFileSync(gradlePath, text);
+  log(`Configured Android release signing: ${path.relative(process.cwd(), env.ANDROID_KEYSTORE_PATH)} / ${env.ANDROID_KEY_ALIAS}`);
 }
 
 function readGradleVersionCode() {
@@ -501,7 +583,8 @@ function verifySignature(apkPath, expectedMd5, env = process.env) {
   const output = `${result.stdout || ''}\n${result.stderr || ''}`;
 
   if (expectedMd5 && !output.toLowerCase().includes(expectedMd5.toLowerCase())) {
-    throw new Error(`APK signature MD5 did not match expected value: ${expectedMd5}`);
+    const actualMd5 = output.match(/certificate MD5 digest:\s*([a-f0-9]+)/i)?.[1] || 'unknown';
+    throw new Error(`APK signature MD5 did not match expected value: ${expectedMd5}; actual: ${actualMd5}`);
   }
 
   log(expectedMd5 ? `APK signature MD5 matched: ${expectedMd5}` : 'APK signature verified.');
@@ -550,6 +633,7 @@ function main() {
   const env = createBuildEnv(options);
   ensureAndroidProject(options, env);
   applyNativePatches(env);
+  configureReleaseSigning(env);
 
   const packageName = options.packageName || readPackageName();
   log(`Package: ${packageName || '(auto-detect failed)'}`);
