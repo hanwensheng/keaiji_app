@@ -52,5 +52,17 @@ module.exports = ({ config }) => {
     });
   }
 
+  const plugins = Array.isArray(expo.plugins) ? [...expo.plugins] : [];
+  const hasBlankSplashPlugin = plugins.some((pluginItem) => {
+    const pluginName = Array.isArray(pluginItem) ? pluginItem[0] : pluginItem;
+    return pluginName === './plugins/with-android-blank-splash-icon';
+  });
+
+  if (!hasBlankSplashPlugin) {
+    plugins.push('./plugins/with-android-blank-splash-icon');
+  }
+
+  expo.plugins = plugins;
+
   return expo;
 };
