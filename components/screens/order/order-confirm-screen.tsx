@@ -110,7 +110,7 @@ export function OrderConfirmScreen() {
       return;
     }
 
-    const fallbackReturnTo = draftId ? `/home?draftId=${encodeURIComponent(draftId)}` : '/home';
+    const fallbackReturnTo = draftId ? `/order-confirm?draftId=${encodeURIComponent(draftId)}` : '/home';
     router.replace({
       pathname: '/mine-login',
       params: {

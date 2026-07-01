@@ -65,7 +65,7 @@ export function getAuthTokens() {
 export async function setAuthTokens(nextTokens: AuthTokens) {
   tokens = {
     accessToken: nextTokens.accessToken ?? null,
-    refreshToken: nextTokens.refreshToken ?? tokens.refreshToken ?? null,
+    refreshToken: nextTokens.refreshToken ?? null,
   };
 
   await storageAdapter?.setTokens?.(getAuthTokens());

@@ -1127,10 +1127,12 @@ export function SelectCraftScreen() {
   ]);
 
   const handleOpenSubmitConfirm = useCallback(() => {
+    const orderConfirmReturnTo = currentDraftId
+      ? `/order-confirm?draftId=${encodeURIComponent(currentDraftId)}`
+      : currentReturnTo || '/home';
+
     if (
-      !requireLogin(
-        currentDraftId ? `/home?draftId=${encodeURIComponent(currentDraftId)}` : currentReturnTo || '/home'
-      )
+      !requireLogin(orderConfirmReturnTo)
     ) {
       return;
     }
@@ -1156,7 +1158,7 @@ export function SelectCraftScreen() {
       router.replace({
         pathname: '/mine-login',
         params: {
-          returnTo: `/home?draftId=${encodeURIComponent(currentDraftId)}`,
+          returnTo: `/order-confirm?draftId=${encodeURIComponent(currentDraftId)}`,
         },
       });
       return;

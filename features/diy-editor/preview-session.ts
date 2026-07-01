@@ -49,12 +49,11 @@ export function buildDiyPreviewTextures({
   }
 
   const shouldUseForeground = hasForegroundContent ?? Boolean(printImg2Uri);
-  const backgroundTextureUri = shouldUseForeground ? undefined : printImg1Uri;
 
   return {
-    backgroundTextureUri,
+    backgroundTextureUri: printImg1Uri,
     backgroundLayerOpacity: 1,
-    foregroundTextureUri: shouldUseForeground ? printImg2Uri : backgroundTextureUri,
+    foregroundTextureUri: shouldUseForeground ? printImg2Uri : printImg1Uri,
   };
 }
 

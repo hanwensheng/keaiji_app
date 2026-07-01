@@ -595,6 +595,7 @@ async function syncProfileAfterLogin(loginData?: LoginVO, seedProfile?: Partial<
     throw new Error('登录失败：后端未返回 token。');
   }
 
+  await clearAuthTokens();
   await setAuthTokens({
     accessToken,
     refreshToken: loginData?.refreshToken ?? null,
