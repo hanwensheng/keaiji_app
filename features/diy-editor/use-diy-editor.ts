@@ -423,6 +423,8 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    */
   const selectedElementSceneKey = selectedElement?.scene;
 
+  const getCurrentDraft = useCallback(() => draftRef.current, []);
+
   /**
    * 更新指定场景数据。
    */
@@ -455,12 +457,14 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         return current;
       }
 
-      return {
+      const nextDraft = {
         ...current,
         activeScene: sceneKey,
         updatedAt: createNowIsoString(),
         summary: buildDraftSummary({ ...current, activeScene: sceneKey }),
       };
+      draftRef.current = nextDraft;
+      return nextDraft;
     });
     setUiState((current) => ({ ...current, selectedElementId: undefined }));
   }, []);
@@ -1486,6 +1490,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     selectedElement,
     activeTransformOverride,
     selectedElementSceneKey,
+    getCurrentDraft,
     activeScene,
     cutoutLibraryAssets,
     pendingCutoutAsset,

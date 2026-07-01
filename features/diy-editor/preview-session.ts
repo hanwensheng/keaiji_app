@@ -20,7 +20,43 @@ export type PreviewSessionPayload = {
   allowZRotation?: boolean;
 };
 
+export type DiyPreviewTextureInput = {
+  craftMode?: 'single' | 'dual' | string;
+  printImg1Uri?: string;
+  printImg2Uri?: string;
+  hasForegroundContent?: boolean;
+};
+
+export type DiyPreviewTextures = {
+  backgroundTextureUri?: string;
+  backgroundLayerOpacity: number;
+  foregroundTextureUri?: string;
+};
+
 const previewSessionStore = new Map<string, PreviewSessionPayload>();
+
+export function buildDiyPreviewTextures({
+  craftMode,
+  printImg1Uri,
+  printImg2Uri,
+  hasForegroundContent,
+}: DiyPreviewTextureInput): DiyPreviewTextures {
+  if (craftMode !== 'dual') {
+    return {
+      backgroundLayerOpacity: 1,
+      foregroundTextureUri: printImg1Uri,
+    };
+  }
+
+  const shouldUseForeground = hasForegroundContent ?? Boolean(printImg2Uri);
+  const backgroundTextureUri = shouldUseForeground ? undefined : printImg1Uri;
+
+  return {
+    backgroundTextureUri,
+    backgroundLayerOpacity: 1,
+    foregroundTextureUri: shouldUseForeground ? printImg2Uri : backgroundTextureUri,
+  };
+}
 
 function buildPreviewSessionId() {
   return `preview_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;

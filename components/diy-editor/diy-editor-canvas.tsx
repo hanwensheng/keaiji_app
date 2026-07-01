@@ -69,6 +69,8 @@ type DiyEditorCanvasProps = {
   transparentBackground?: boolean;
   /** 是否显示编辑区外的半透明素材预览，仅用于主编辑画布。 */
   showOverflowPreview?: boolean;
+  /** 导出贴图时忽略编辑态透明度，预览/下单/tiff 均需要 100% 贴图。 */
+  ignoreElementOpacity?: boolean;
 };
 
 /**
@@ -103,6 +105,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     showMagSafeRing = false,
     transparentBackground = false,
     showOverflowPreview = false,
+    ignoreElementOpacity = false,
   },
   ref
 ) {
@@ -190,6 +193,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           assetUri={assetUri}
           scaleCanvasValue={stableScaleCanvasValue}
           onPress={() => onPressElement(element)}
+          ignoreOpacity={ignoreElementOpacity}
         />
       );
     },
@@ -201,6 +205,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       renderScale,
       stableScaleCanvasValue,
       onPressElement,
+      ignoreElementOpacity,
     ]
   );
 
@@ -230,10 +235,11 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           scaleCanvasValue={stableScaleCanvasValue}
           onPress={() => {}}
           disablePress
+          ignoreOpacity={ignoreElementOpacity}
         />
       );
     },
-    [activeTransformOverride, assetUriMap, renderScale, stableScaleCanvasValue]
+    [activeTransformOverride, assetUriMap, ignoreElementOpacity, renderScale, stableScaleCanvasValue]
   );
 
   const backgroundElements = backgroundScene.elements
@@ -277,7 +283,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         <View
           style={{
             position: 'absolute',
-            inset: -scaleCanvasValue(220),
+            inset: 0,
             backgroundColor: 'transparent',
           }}
         />

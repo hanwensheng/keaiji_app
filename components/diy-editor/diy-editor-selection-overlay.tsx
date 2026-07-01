@@ -4,7 +4,11 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import type { DiyElement } from '@/features/diy-editor/types';
 
-import { DiyDeleteIcon } from './diy-editor-icons';
+import {
+  DiySelectionDeleteHandleIcon,
+  DiySelectionResizeHandleIcon,
+  DiySelectionRotateHandleIcon,
+} from './diy-editor-icons';
 
 type DiyEditorSelectionOverlayProps = {
   /** 当前选中的元素。 */
@@ -348,15 +352,14 @@ export function DiyEditorSelectionOverlay({
     [disabled, flushPendingUpdate, throttledUpdateTransform]
   );
 
-  const handleSize = 22;
-  const deleteHandleSize = 28;
-  const knobStyle = {
-    width: handleSize,
-    height: handleSize,
-    borderRadius: handleSize / 2,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: '#222222',
+  const handleSize = 20;
+  const handleTouchSize = 32;
+  const selectionColor = '#017BF9';
+  const handleStyle = {
+    width: handleTouchSize,
+    height: handleTouchSize,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     position: 'absolute' as const,
   };
 
@@ -376,113 +379,50 @@ export function DiyEditorSelectionOverlay({
             flex: 1,
             backgroundColor: 'transparent',
             borderWidth: 1.5,
-            borderColor: '#1B77F2',
+            borderColor: selectionColor,
             borderStyle: 'dashed',
-            borderRadius: 10,
+            borderRadius: 0,
           }}
-        />
-
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            left: '50%',
-            marginLeft: -0.75,
-            top: -10,
-            width: 1.5,
-            height: 10,
-            backgroundColor: '#1B77F2',
-          }}
-        />
-
-        <View
-          pointerEvents="none"
-          style={[
-            knobStyle,
-            {
-              left: -handleSize / 2,
-              top: -handleSize / 2,
-              width: 12,
-              height: 12,
-              borderRadius: 6,
-              borderColor: '#1B77F2',
-            },
-          ]}
-        />
-
-        <View
-          pointerEvents="none"
-          style={[
-            knobStyle,
-            {
-              right: -handleSize / 2,
-              top: -handleSize / 2,
-              width: 12,
-              height: 12,
-              borderRadius: 6,
-              borderColor: '#1B77F2',
-            },
-          ]}
         />
 
         {onDelete ? (
           <Pressable
             onPress={onDelete}
-            style={{
-              position: 'absolute',
-              right: -deleteHandleSize / 2,
-              top: -deleteHandleSize / 2,
-              width: deleteHandleSize,
-              height: deleteHandleSize,
-              borderRadius: deleteHandleSize / 2,
-              backgroundColor: '#FF5A5F',
-              borderWidth: 2,
-              borderColor: '#FFFFFF',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <DiyDeleteIcon size={16} color="#FFFFFF" />
+            style={[
+              handleStyle,
+              {
+                left: -handleTouchSize / 2,
+                top: -handleTouchSize / 2,
+              },
+            ]}>
+            <DiySelectionDeleteHandleIcon size={handleSize} />
           </Pressable>
         ) : null}
-
-        <GestureDetector gesture={rotateHandleGesture}>
-          <View
-            style={[
-              knobStyle,
-              {
-                left: '50%',
-                marginLeft: -handleSize / 2,
-                top: -handleSize - 10,
-              },
-            ]}
-          />
-        </GestureDetector>
-
-        <View
-          pointerEvents="none"
-          style={[
-            knobStyle,
-            {
-              left: -handleSize / 2,
-              bottom: -handleSize / 2,
-              width: 12,
-              height: 12,
-              borderRadius: 6,
-              borderColor: '#1B77F2',
-            },
-          ]}
-        />
 
         <GestureDetector gesture={resizeGesture}>
           <View
             style={[
-              knobStyle,
+              handleStyle,
               {
-                right: -handleSize / 2,
-                bottom: -handleSize / 2,
+                right: -handleTouchSize / 2,
+                top: -handleTouchSize / 2,
               },
-            ]}
-          />
+            ]}>
+            <DiySelectionResizeHandleIcon size={handleSize} />
+          </View>
+        </GestureDetector>
+
+        <GestureDetector gesture={rotateHandleGesture}>
+          <View
+            style={[
+              handleStyle,
+              {
+                right: -handleTouchSize / 2,
+                bottom: -handleTouchSize / 2,
+              },
+            ]}>
+            <DiySelectionRotateHandleIcon size={handleSize} />
+          </View>
         </GestureDetector>
       </View>
     </GestureDetector>

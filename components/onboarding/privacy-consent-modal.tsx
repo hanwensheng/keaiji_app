@@ -25,7 +25,7 @@ export function PrivacyConsentModal({
     minimum: scaleSize(20),
     iosExtra: scaleSize(20),
   });
-  const sheetHeight = scaleSize(440);
+  const sheetHeight = scaleSize(450);
   const acceptingRef = useRef(false);
 
   useEffect(() => {

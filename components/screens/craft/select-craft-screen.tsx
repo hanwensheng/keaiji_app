@@ -37,7 +37,7 @@ import {
   saveDiyDraft,
   setActiveDiyDraftId,
 } from '@/features/diy-editor/repository';
-import { createPreviewSession } from '@/features/diy-editor/preview-session';
+import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy-editor/preview-session';
 import type { DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy-editor/types';
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
 import { useCurrentRouteReturnTo } from '@/hooks/use-current-route-return-to';
@@ -1041,41 +1041,67 @@ export function SelectCraftScreen() {
   /**
    * 预览当前最新成图。
    */
-  const handlePreviewDesign = useCallback(() => {
+  const handlePreviewDesign = useCallback(async () => {
     if (previewOpeningRef.current) {
       return;
     }
 
-    if (!latestDesignPreviewUri) {
+    const latestDraft = currentDraftId ? await loadDiyDraft(currentDraftId) : null;
+    const nextSummary = latestDraft?.summary ?? diySummary;
+    const nextPreviewAssets = latestDraft
+      ? {
+          caseBackImageUri: latestDraft.product.caseBackImageUri,
+          caseBaseImageUri: latestDraft.product.caseBaseImageUri,
+          caseMaterialImageUri: latestDraft.product.caseMaterialImageUri,
+          caseMaskImageUri: latestDraft.product.caseMaskImageUri,
+          caseModelGlbUri: latestDraft.product.caseModelGlbUri,
+          craftMode: latestDraft.product.craftMode,
+        }
+      : previewModelAssets;
+    const nextDesignPreviewUri = nextSummary?.renderedPreviewUri ?? nextSummary?.coverPreviewUri;
+
+    if (!nextDesignPreviewUri) {
       showToast('暂无可预览内容，请先完成图案设计');
       return;
+    }
+
+    if (latestDraft) {
+      setDiySummary(nextSummary);
+      setPreviewModelAssets(nextPreviewAssets);
+      setCurrentModel(latestDraft.product.modelName);
+      setSelectedEffectKey(latestDraft.product.effectKey ?? null);
+      setSelectedEffectLabel(latestDraft.product.effectLabel ?? null);
+      setSelectedMaterialKey(latestDraft.product.materialKey ?? null);
+      setSelectedMaterialLabel(latestDraft.product.materialLabel ?? null);
+      setSelectedVariantKey(latestDraft.product.materialVariantKey ?? null);
     }
 
     previewOpeningRef.current = true;
     setPreviewing(true);
 
     try {
-      const dualPreviewForegroundTextureUri = diySummary?.printImg2Uri;
-      const dualPreviewBackgroundTextureUri = dualPreviewForegroundTextureUri ? undefined : diySummary?.printImg1Uri;
+      const previewTextures = buildDiyPreviewTextures({
+        craftMode: nextPreviewAssets.craftMode,
+        printImg1Uri: nextSummary?.printImg1Uri,
+        printImg2Uri: nextSummary?.printImg2Uri,
+        hasForegroundContent: nextSummary?.hasForegroundContent,
+      });
       const sessionId = createPreviewSession({
         source: 'craft',
         title: '预览',
-        imageUri: latestDesignPreviewUri,
-        modelUrl: previewModelAssets.caseModelGlbUri,
-        modelName: currentModel,
-        brandName: routeBrand ?? undefined,
-        effectLabel: selectedEffectTitle ?? undefined,
-        materialLabel: materialValue ?? undefined,
-        baseTextureUri: previewModelAssets.caseBackImageUri ?? previewModelAssets.caseBaseImageUri,
-        caseMaterialTextureUri: previewModelAssets.caseMaterialImageUri,
-        maskTextureUri: previewModelAssets.caseMaskImageUri,
-        backgroundTextureUri:
-          previewModelAssets.craftMode === 'dual' ? dualPreviewBackgroundTextureUri : undefined,
-        backgroundLayerOpacity: 1,
-        foregroundTextureUri:
-          previewModelAssets.craftMode === 'dual'
-            ? dualPreviewForegroundTextureUri ?? dualPreviewBackgroundTextureUri
-            : diySummary?.printImg1Uri,
+        imageUri: nextDesignPreviewUri,
+        modelUrl: nextPreviewAssets.caseModelGlbUri,
+        modelName: latestDraft?.product.modelName ?? currentModel,
+        brandName: latestDraft?.product.brandName ?? routeBrand ?? undefined,
+        effectLabel: latestDraft?.product.effectLabel ?? selectedEffectTitle ?? undefined,
+        materialLabel:
+          latestDraft?.product.materialLabel ??
+          (latestDraft?.product.materialVariantLabel ? latestDraft.product.materialVariantLabel : materialValue) ??
+          undefined,
+        baseTextureUri: nextPreviewAssets.caseBackImageUri ?? nextPreviewAssets.caseBaseImageUri,
+        caseMaterialTextureUri: nextPreviewAssets.caseMaterialImageUri,
+        maskTextureUri: nextPreviewAssets.caseMaskImageUri,
+        ...previewTextures,
         allowZRotation: false,
       });
 
@@ -1089,17 +1115,11 @@ export function SelectCraftScreen() {
       showToast('预览打开失败，请稍后重试');
     }
   }, [
+    currentDraftId,
     currentModel,
-    diySummary?.printImg1Uri,
-    diySummary?.printImg2Uri,
-    latestDesignPreviewUri,
+    diySummary,
     materialValue,
-    previewModelAssets.caseBackImageUri,
-    previewModelAssets.caseBaseImageUri,
-    previewModelAssets.caseMaskImageUri,
-    previewModelAssets.caseMaterialImageUri,
-    previewModelAssets.caseModelGlbUri,
-    previewModelAssets.craftMode,
+    previewModelAssets,
     routeBrand,
     router,
     selectedEffectTitle,

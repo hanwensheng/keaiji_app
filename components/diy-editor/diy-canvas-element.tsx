@@ -22,6 +22,8 @@ type DiyCanvasElementProps = {
   onPress: () => void;
   /** 是否关闭点击交互，仅用于辅助显示层。 */
   disablePress?: boolean;
+  /** 导出贴图时忽略编辑态透明度，确保成品贴图始终 100% 不透明。 */
+  ignoreOpacity?: boolean;
 };
 
 /**
@@ -37,14 +39,16 @@ const DiyCanvasElementBase = ({
   scaleCanvasValue,
   onPress,
   disablePress = false,
+  ignoreOpacity = false,
 }: DiyCanvasElementProps) => {
+  const elementOpacity = element.visible ? (ignoreOpacity ? 1 : element.opacity) : 0;
   const baseStyle = {
     position: 'absolute' as const,
     left: element.transform.x * renderScale,
     top: element.transform.y * renderScale,
     width: element.transform.width * renderScale,
     height: element.transform.height * renderScale,
-    opacity: element.visible ? element.opacity : 0,
+    opacity: elementOpacity,
     transform: [
       { scaleX: element.transform.flipX ? -1 : 1 },
       { scaleY: element.transform.flipY ? -1 : 1 },
@@ -63,7 +67,7 @@ const DiyCanvasElementBase = ({
         <View
           key={element.id}
           pointerEvents={disablePress ? 'none' : 'auto'}
-          style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
+          style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
           {imageSource ? (
             <Image
               source={imageSource}
@@ -84,7 +88,7 @@ const DiyCanvasElementBase = ({
         key={element.id}
         disabled={!element.visible || !isInteractive}
         onPress={onPress}
-        style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
+        style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
         {imageSource ? (
           <Image
             source={imageSource}
@@ -116,7 +120,7 @@ const DiyCanvasElementBase = ({
         <View
           key={element.id}
           pointerEvents={disablePress ? 'none' : 'auto'}
-          style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
+          style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
           <Text style={textStyle}>{element.text}</Text>
         </View>
       );
@@ -127,7 +131,7 @@ const DiyCanvasElementBase = ({
         key={element.id}
         disabled={!element.visible || !isInteractive}
         onPress={onPress}
-        style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
+        style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
         <Text style={textStyle}>{element.text}</Text>
       </Pressable>
     );
@@ -144,7 +148,7 @@ const DiyCanvasElementBase = ({
         <View
           key={element.id}
           pointerEvents={disablePress ? 'none' : 'auto'}
-          style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
+          style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
           <Image
             source={{ uri: element.imageUri }}
             resizeMode="contain"
@@ -162,7 +166,7 @@ const DiyCanvasElementBase = ({
         key={element.id}
         disabled={!element.visible || !isInteractive}
         onPress={onPress}
-        style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
+        style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
         <Image
           source={{ uri: element.imageUri }}
           resizeMode="contain"
@@ -181,7 +185,7 @@ const DiyCanvasElementBase = ({
       <View
         key={element.id}
         pointerEvents={disablePress ? 'none' : 'auto'}
-        style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
+        style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
         <View />
       </View>
     );
@@ -192,7 +196,7 @@ const DiyCanvasElementBase = ({
       key={element.id}
       disabled={!element.visible || !isInteractive}
       onPress={onPress}
-      style={[baseStyle, { opacity: (element.visible ? element.opacity : 0) * layerOpacity }]}>
+      style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
       <View />
     </Pressable>
   );
@@ -219,6 +223,7 @@ export const DiyCanvasElement = memo(DiyCanvasElementBase, (prev, next) => {
     prev.renderScale === next.renderScale &&
     prev.layerOpacity === next.layerOpacity &&
     prev.disablePress === next.disablePress &&
+    prev.ignoreOpacity === next.ignoreOpacity &&
     prev.assetUri === next.assetUri &&
     // 文字元素特有属性
     (prev.element.type !== 'text' ||

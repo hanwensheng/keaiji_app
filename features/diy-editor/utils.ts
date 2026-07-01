@@ -346,7 +346,7 @@ export function buildDraftSummary(draft: DiyDraft): DiyDraftSummary {
     hasBackgroundContent,
     hasForegroundContent,
     lastEditedScene: draft.activeScene,
-    backgroundLayerOpacity: draft.product.craftMode === 'dual' ? foregroundScene.backgroundOpacity : 1,
+    backgroundLayerOpacity: 1,
     coverPreviewUri: draft.renderedPreviewUri ?? previewAsset?.uri,
     renderedPreviewUri: draft.renderedPreviewUri,
     renderedPreviewRemoteUri: draft.renderedPreviewRemoteUri,

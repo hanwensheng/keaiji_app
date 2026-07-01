@@ -25,7 +25,7 @@ import {
   DIY_TEXT_FONT_PRESETS,
   DIY_TEXT_FONT_SIZE_STEP,
 } from '@/features/diy-editor/constants';
-import { createPreviewSession } from '@/features/diy-editor/preview-session';
+import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy-editor/preview-session';
 import { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
 import type { DiyElement, DiyTextElement, DiyToolKey } from '@/features/diy-editor/types';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
@@ -334,11 +334,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const exportCanvasRef = useRef<View>(null);
   const exportTextureAtlasRef = useRef<View>(null);
   const exportLayerModeRef = useRef<ExportLayerMode>('composite');
-  const exportCapturePromiseByResultRef = useRef<Map<ExportCaptureResult, Promise<{
-    renderedPreviewUri?: string;
-    printImg1Uri?: string;
-    printImg2Uri?: string;
-  } | undefined>>>(new Map());
   const selectedElementRef = useRef<DiyElement | undefined>(undefined);
   const previewRequestTokenRef = useRef(0);
   const previewOpeningRef = useRef(false);
@@ -388,6 +383,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     selectedElement,
     activeTransformOverride,
     activeScene,
+    getCurrentDraft,
     cutoutLibraryAssets,
     pendingCutoutAsset,
     orderedLayerElements,
@@ -608,41 +604,31 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
   const captureOrderPrintImages = useCallback(async (options?: { textureResult?: ExportCaptureResult }) => {
     const textureResult = options?.textureResult ?? 'tmpfile';
-    const existingPromise = exportCapturePromiseByResultRef.current.get(textureResult);
-    if (existingPromise) {
-      return existingPromise;
-    }
 
-    const exportPromise = (async () => {
-      try {
-        await waitForNextFrame(80);
-        const compositeUri = await captureCanvasForExport('composite');
+    try {
+      await waitForNextFrame(80);
+      const compositeUri = await captureCanvasForExport('composite');
 
-        if (!isDualMode) {
-          const foregroundUri = await captureCanvasForExport('foreground', textureResult);
-          return {
-            renderedPreviewUri: compositeUri,
-            printImg1Uri: foregroundUri,
-            printImg2Uri: undefined,
-          };
-        }
-
-        const backgroundUri = await captureCanvasForExport('background', textureResult);
+      if (!isDualMode) {
         const foregroundUri = await captureCanvasForExport('foreground', textureResult);
-
         return {
           renderedPreviewUri: compositeUri,
-          printImg1Uri: backgroundUri,
-          printImg2Uri: foregroundUri,
+          printImg1Uri: foregroundUri,
+          printImg2Uri: undefined,
         };
-      } finally {
-        setExportLayerMode('composite');
-        exportCapturePromiseByResultRef.current.delete(textureResult);
       }
-    })();
 
-    exportCapturePromiseByResultRef.current.set(textureResult, exportPromise);
-    return exportPromise;
+      const backgroundUri = await captureCanvasForExport('background', textureResult);
+      const foregroundUri = await captureCanvasForExport('foreground', textureResult);
+
+      return {
+        renderedPreviewUri: compositeUri,
+        printImg1Uri: backgroundUri,
+        printImg2Uri: foregroundUri,
+      };
+    } finally {
+      setExportLayerMode('composite');
+    }
   }, [captureCanvasForExport, isDualMode]);
 
   /**
@@ -675,31 +661,29 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             return;
           }
 
-          const hasForegroundContent = draft ? hasVisibleSceneContent(draft.scenes.foreground.elements) : false;
-          const dualPreviewForegroundTextureUri =
-            exportImages?.printImg2Uri ?? draft?.summary.printImg2Uri;
-          const previewBackgroundTextureUri =
-            isDualMode && !hasForegroundContent ? exportImages?.printImg1Uri : undefined;
-          const previewForegroundTextureUri = isDualMode
-            ? hasForegroundContent
-              ? dualPreviewForegroundTextureUri
-              : previewBackgroundTextureUri
-            : exportImages?.printImg1Uri;
+          const latestDraft = getCurrentDraft() ?? draft;
+          const hasForegroundContent = latestDraft
+            ? hasVisibleSceneContent(latestDraft.scenes.foreground.elements)
+            : false;
+          const previewTextures = buildDiyPreviewTextures({
+            craftMode: isDualMode ? 'dual' : 'single',
+            printImg1Uri: exportImages?.printImg1Uri,
+            printImg2Uri: exportImages?.printImg2Uri,
+            hasForegroundContent,
+          });
           const sessionId = createPreviewSession({
             source: 'editor',
             title: '预览',
             imageUri: uri,
-            modelUrl: draft?.product.caseModelGlbUri,
-            modelName: draft?.product.modelName,
-            brandName: draft?.product.brandName,
-            effectLabel: draft?.product.effectLabel,
-            materialLabel: draft?.product.materialLabel,
-            baseTextureUri: draft?.product.caseBackImageUri ?? draft?.product.caseBaseImageUri,
-            caseMaterialTextureUri: draft?.product.caseMaterialImageUri,
-            maskTextureUri: draft?.product.caseMaskImageUri,
-            backgroundTextureUri: previewBackgroundTextureUri,
-            backgroundLayerOpacity: 1,
-            foregroundTextureUri: previewForegroundTextureUri,
+            modelUrl: latestDraft?.product.caseModelGlbUri,
+            modelName: latestDraft?.product.modelName,
+            brandName: latestDraft?.product.brandName,
+            effectLabel: latestDraft?.product.effectLabel,
+            materialLabel: latestDraft?.product.materialLabel,
+            baseTextureUri: latestDraft?.product.caseBackImageUri ?? latestDraft?.product.caseBaseImageUri,
+            caseMaterialTextureUri: latestDraft?.product.caseMaterialImageUri,
+            maskTextureUri: latestDraft?.product.caseMaskImageUri,
+            ...previewTextures,
             texturesReady: true,
             allowZRotation: false,
           });
@@ -718,7 +702,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         }
       })();
     });
-  }, [captureOrderPrintImages, closeAllEditorPopups, draft, isDualMode, pendingCutoutAsset, router]);
+  }, [captureOrderPrintImages, closeAllEditorPopups, draft, getCurrentDraft, isDualMode, pendingCutoutAsset, router]);
 
   const canAdvanceToForeground = !isDualMode || (draft ? hasVisibleSceneContent(draft.scenes.background.elements) : false);
 
@@ -1319,7 +1303,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               position: 'absolute',
               left: -canvasRenderHeight - scaleSize(240),
               top: scaleEditorSize(DIY_CANVAS_FRAME_TOP),
-              opacity: 0,
             }}>
             <View
               ref={exportTextureAtlasRef}
@@ -1356,16 +1339,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                   exportLayerMode === 'foreground' ||
                   (exportLayerMode === 'composite' && (!isDualMode || draft.activeScene === 'foreground'))
                 }
-                backgroundLayerOpacity={
-                  exportLayerMode === 'composite' && isDualMode && draft.activeScene === 'foreground'
-                    ? draft.scenes.foreground.backgroundOpacity
-                    : 1
-                }
+                backgroundLayerOpacity={1}
                 showCaseOverlay={exportLayerMode === 'composite'}
                 caseBaseImageUri={draft.product.caseBaseImageUri}
                 caseBackImageUri={draft.product.caseBackImageUri}
                 caseMaskImageUri={draft.product.caseMaskImageUri}
                 transparentBackground={exportLayerMode !== 'composite'}
+                ignoreElementOpacity
               />
             </View>
           </View>
