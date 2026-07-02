@@ -7,7 +7,7 @@ import { debugLog } from '@/api';
 import { refreshCachedModelUri } from '@/features/app-cache/model-cache';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
-import { PhoneCaseModelViewer } from './phone-case-model-viewer';
+import { hasLoadedPhoneCaseViewerPreview, PhoneCaseModelViewer } from './phone-case-model-viewer';
 
 const FALLBACK_PHONE_SOURCE = require('@/assets/images/default-phone.png');
 
@@ -36,8 +36,10 @@ type PhoneCaseDesignPreviewProps = {
   presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
   renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
   modelCacheStrategy?: 'fast' | 'cache-first' | 'smart';
+  expectModel?: boolean;
   suppressModelFallback?: boolean;
   hideModelFallbackMessage?: boolean;
+  onModelStateChange?: (state: 'loading' | 'loaded' | 'failed') => void;
   onDoublePress?: () => void;
   emptyText?: string;
   style?: ViewStyle;
@@ -64,8 +66,10 @@ export function PhoneCaseDesignPreview({
   presentationMode = 'default',
   renderQuality = 'balanced',
   modelCacheStrategy = 'fast',
+  expectModel = false,
   suppressModelFallback = false,
   hideModelFallbackMessage = false,
+  onModelStateChange,
   onDoublePress,
   emptyText = '暂无可预览内容',
   style,
@@ -75,7 +79,17 @@ export function PhoneCaseDesignPreview({
   const { scaleSize } = useDesignScale();
 
   const shouldUseModel = Boolean(modelUrl?.trim());
-  const [modelMountReady, setModelMountReady] = useState(!deferModelMount);
+  const hasWarmModelPreview =
+    shouldUseModel &&
+    hasLoadedPhoneCaseViewerPreview({
+      modelUrl: modelUrl as string,
+      baseTextureUri,
+      caseMaterialTextureUri,
+      backgroundTextureUri,
+      backgroundLayerOpacity,
+      foregroundTextureUri,
+    });
+  const [modelMountReady, setModelMountReady] = useState(!deferModelMount || hasWarmModelPreview);
   const [modelFailed, setModelFailed] = useState(false);
   const [retryingModel, setRetryingModel] = useState(false);
   const [modelRetrySignal, setModelRetrySignal] = useState(0);
@@ -94,7 +108,7 @@ export function PhoneCaseDesignPreview({
       return;
     }
 
-    if (!deferModelMount) {
+    if (!deferModelMount || hasWarmModelPreview) {
       setModelMountReady(true);
       return;
     }
@@ -115,6 +129,7 @@ export function PhoneCaseDesignPreview({
     };
   }, [
     deferModelMount,
+    hasWarmModelPreview,
     shouldUseModel,
     modelUrl,
     backgroundTextureUri,
@@ -186,6 +201,24 @@ export function PhoneCaseDesignPreview({
     );
   };
 
+  if (expectModel && !shouldUseModel) {
+    return (
+      <View
+        style={[
+          {
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: resolvedBackgroundColor,
+            overflow: 'hidden',
+          },
+          style,
+        ]}>
+        <ActivityIndicator size="small" color={loadingIndicatorColor} />
+        {children}
+      </View>
+    );
+  }
+
   if (shouldUseModel && !modelFailed && !modelMountReady) {
     return (
       <View
@@ -226,6 +259,7 @@ export function PhoneCaseDesignPreview({
         style={style}
         onModelStateChange={(state) => {
           setModelFailed(state === 'failed');
+          onModelStateChange?.(state);
         }}
       />
     );

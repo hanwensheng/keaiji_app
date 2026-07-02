@@ -225,6 +225,7 @@ export function DesignPreviewScreen() {
               backgroundColor="#000000"
               presentationMode="blackGrid"
               modelCacheStrategy="cache-first"
+              expectModel={payload.useModelPreview !== false}
               style={{
                 width: '100%',
                 height: '100%',

@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { EffectMediaStage } from '@/components/screens/craft/effect-media-stage';
 import type { SelectionOption } from '@/components/select/selection-option-page';
 import { SelectionOptionPage } from '@/components/select/selection-option-page';
 import { resolveCraftModeByEffect } from '@/components/select/select-options';
+import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
 import { prefetchModelUris } from '@/features/app-cache/model-cache';
 import {
   buildCatalogEffectMediaItems,
@@ -37,6 +38,23 @@ function FullscreenIcon({ size, color }: { size: number; color: string }) {
       <Path d="M2.5 13.5L6.2 9.8" stroke={color} strokeWidth={1.4} strokeLinecap="round" />
     </Svg>
   );
+}
+
+function CloseIcon({ size, color }: { size: number; color: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M6 6L18 18" stroke={color} strokeWidth={2} strokeLinecap="round" />
+      <Path d="M18 6L6 18" stroke={color} strokeWidth={2} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+function wrapMediaIndex(index: number, length: number) {
+  if (length <= 0) {
+    return 0;
+  }
+
+  return (index + length) % length;
 }
 
 function buildSelectionOptions(effectOptions: CatalogEffect[]) {
@@ -69,7 +87,8 @@ function buildSelectionOptions(effectOptions: CatalogEffect[]) {
  */
 export function SelectEffectScreen() {
   const router = useRouter();
-  const { scaleSize } = useDesignScale();
+  const insets = useSafeAreaInsets();
+  const { height, scale, scaleSize } = useDesignScale();
   const params = useLocalSearchParams<{
     draftId?: string | string[];
     model?: string | string[];
@@ -81,10 +100,8 @@ export function SelectEffectScreen() {
   const [draftId, setDraftId] = useState<string | null>(pickFirstParam(params.draftId) ?? null);
   const [isHydratingDraft, setIsHydratingDraft] = useState(true);
   const [isLoadingEffects, setIsLoadingEffects] = useState(true);
-  const [stageRemountKey, setStageRemountKey] = useState(0);
-  const isOpeningPreviewRef = useRef(false);
-  const shouldRemountStageOnFocusRef = useRef(false);
-  const openingPreviewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [fullscreenVisible, setFullscreenVisible] = useState(false);
+  const [fullscreenMediaIndex, setFullscreenMediaIndex] = useState(0);
 
   const selectionOptions = useMemo(() => buildSelectionOptions(effectOptions), [effectOptions]);
   const selectedOption = useMemo(
@@ -170,6 +187,8 @@ export function SelectEffectScreen() {
 
   useEffect(() => {
     setMediaIndex(0);
+    setFullscreenMediaIndex(0);
+    setFullscreenVisible(false);
   }, [selectedKey]);
 
   useEffect(() => {
@@ -193,21 +212,6 @@ export function SelectEffectScreen() {
     void prefetchModelUris(priorityUris, 'high');
     void prefetchModelUris(normalUris, 'normal');
   }, [mediaIndex, mediaItems]);
-
-  useEffect(() => {
-    return () => {
-      if (openingPreviewTimerRef.current) {
-        clearTimeout(openingPreviewTimerRef.current);
-      }
-    };
-  }, []);
-
-  useFocusEffect(() => {
-    if (shouldRemountStageOnFocusRef.current) {
-      shouldRemountStageOnFocusRef.current = false;
-      setStageRemountKey((current) => current + 1);
-    }
-  });
 
   const goBackToCraft = () => {
     if (router.canGoBack()) {
@@ -241,157 +245,276 @@ export function SelectEffectScreen() {
     goBackToCraft();
   };
 
-  const openEffectModelPreview = () => {
-    if (isOpeningPreviewRef.current) {
+  const openFullscreenPreview = () => {
+    if (!mediaItems.length) {
       return;
     }
 
-    isOpeningPreviewRef.current = true;
-    shouldRemountStageOnFocusRef.current = true;
-    router.push({
-      pathname: '/effect-model-preview',
-      params: {
-        ...(draftId ? { draftId } : null),
-        ...(selectedEffect?.key ? { selectedKey: selectedEffect.key } : null),
-        mediaIndex: String(mediaIndex),
-      },
-    });
+    const nextIndex = wrapMediaIndex(mediaIndex, mediaItems.length);
+    const currentItem = mediaItems[nextIndex];
 
-    if (openingPreviewTimerRef.current) {
-      clearTimeout(openingPreviewTimerRef.current);
+    if (currentItem?.type === 'model') {
+      void prefetchModelUris([currentItem.modelUrl], 'high');
     }
 
-    openingPreviewTimerRef.current = setTimeout(() => {
-      isOpeningPreviewRef.current = false;
-      openingPreviewTimerRef.current = null;
-    }, 800);
+    setFullscreenMediaIndex(nextIndex);
+    setFullscreenVisible(true);
+  };
+
+  const closeFullscreenPreview = () => {
+    setFullscreenVisible(false);
+    setMediaIndex(fullscreenMediaIndex);
   };
 
   const isInitialLoading = isHydratingDraft || isLoadingEffects;
   const hasEffectPreview = selectionOptions.length > 0 && mediaItems.length > 0;
   const disabledMessage = isInitialLoading ? '正在加载效果配置...' : '暂无效果数据';
+  const fullscreenHeaderHeight = insets.top + scaleSize(44);
+  const fullscreenFooterBottom = Math.max(insets.bottom + scaleSize(20), scaleSize(40));
+  const fullscreenLabelGap = scaleSize(12);
+  const fullscreenLabelHeight = scaleSize(18);
+  const fullscreenStageHeight = Math.max(
+    scaleSize(320),
+    height - fullscreenHeaderHeight - fullscreenFooterBottom - fullscreenLabelGap - fullscreenLabelHeight
+  );
+  const fullscreenStageHeightInDesignUnits = fullscreenStageHeight / scale;
 
   return (
-    <SelectionOptionPage
-      title="选择呈现效果"
-      options={selectionOptions}
-      appearance="darkPreview"
-      selectedKey={selectedOption?.key ?? selectionOptions[0]?.key ?? ''}
-      onSelect={setSelectedKey}
-      onBack={goBackToCraft}
-      confirmDisabled={!hasEffectPreview}
-      emptySubtitle={disabledMessage}
-      onConfirm={() => {
-        void handleConfirm();
-      }}
-      renderPreviewStage={({ previewStageHeight }) => (
-        (() => {
-          const controlsHeight = scaleSize(31);
-          const controlsGap = scaleSize(8);
-          const stageAvailableHeight = Math.max(0, previewStageHeight - controlsHeight - controlsGap);
-          const mediaStageHeight = Math.min(scaleSize(510), stageAvailableHeight);
-          const counter = getCatalogEffectMediaModelCounter(mediaItems, mediaIndex);
+    <>
+      <SelectionOptionPage
+        title="选择呈现效果"
+        options={selectionOptions}
+        appearance="darkPreview"
+        selectedKey={selectedOption?.key ?? selectionOptions[0]?.key ?? ''}
+        onSelect={setSelectedKey}
+        onBack={goBackToCraft}
+        confirmDisabled={!hasEffectPreview}
+        emptySubtitle={disabledMessage}
+        onConfirm={() => {
+          void handleConfirm();
+        }}
+        renderPreviewStage={({ previewStageHeight }) => (
+          (() => {
+            const controlsHeight = scaleSize(31);
+            const controlsGap = scaleSize(8);
+            const stageAvailableHeight = Math.max(0, previewStageHeight - controlsHeight - controlsGap);
+            const mediaStageHeight = Math.min(scaleSize(510), stageAvailableHeight);
+            const counter = getCatalogEffectMediaModelCounter(mediaItems, mediaIndex);
 
-          if (!hasEffectPreview) {
+            if (!hasEffectPreview) {
+              return (
+                <View
+                  style={{
+                    flex: 1,
+                    minHeight: previewStageHeight,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  {isInitialLoading ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: scaleSize(14) }}>
+                      暂无效果数据
+                    </Text>
+                  )}
+                </View>
+              );
+            }
+
             return (
               <View
                 style={{
                   flex: 1,
-                  minHeight: previewStageHeight,
+                  minHeight: 0,
+                  justifyContent: 'flex-end',
                   alignItems: 'center',
-                  justifyContent: 'center',
                 }}>
-                {isInitialLoading ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: scaleSize(14) }}>
-                    暂无效果数据
-                  </Text>
-                )}
-              </View>
-            );
-          }
-
-          return (
-            <View
-              style={{
-                flex: 1,
-                minHeight: 0,
-                justifyContent: 'flex-end',
-                alignItems: 'center',
-              }}>
-              <View style={{ width: '100%', height: mediaStageHeight }}>
-                <EffectMediaStage
-                  key={stageRemountKey}
-                  items={mediaItems}
-                  mediaIndex={mediaIndex}
-                  onChangeIndex={setMediaIndex}
-                  stageHeight={mediaStageHeight}
-                  renderMode="mixed"
-                  showCounter={false}
-                  layout={{
-                    centerWidth: 286,
-                    centerHeight: 482,
-                    sideWidth: 236,
-                    sideHeight: 430,
-                    sideVisibleWidth: 48,
-                    counterGap: 8,
-                  }}
-                />
-              </View>
-              <View
-                style={{
-                  width: '100%',
-                  minHeight: controlsHeight,
-                  marginTop: controlsGap,
-                  paddingHorizontal: scaleSize(20),
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                <Pressable
-                  accessibilityRole="button"
-                  hitSlop={10}
-                  onPress={openEffectModelPreview}
+                <View style={{ width: '100%', height: mediaStageHeight }}>
+                  {fullscreenVisible ? (
+                    <View style={{ flex: 1, backgroundColor: '#000000' }} />
+                  ) : (
+                    <EffectMediaStage
+                      items={mediaItems}
+                      mediaIndex={mediaIndex}
+                      onChangeIndex={setMediaIndex}
+                      stageHeight={mediaStageHeight}
+                      renderMode="mixed"
+                      showCounter={false}
+                      sidePreviewMode="image"
+                      activeModelCacheStrategy="smart"
+                      renderActiveOnly
+                      layout={{
+                        centerWidth: 286,
+                        centerHeight: 482,
+                        sideWidth: 236,
+                        sideHeight: 430,
+                        sideVisibleWidth: 48,
+                        counterGap: 8,
+                      }}
+                    />
+                  )}
+                </View>
+                <View
                   style={{
-                    width: scaleSize(91),
-                    height: scaleSize(27),
-                    borderRadius: scaleSize(14),
-                    backgroundColor: 'rgba(255,255,255,0.18)',
+                    width: '100%',
+                    minHeight: controlsHeight,
+                    marginTop: controlsGap,
+                    paddingHorizontal: scaleSize(20),
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}>
-                  <FullscreenIcon size={scaleSize(16)} color="#FFFFFF" />
-                  <Text
+                  <Pressable
+                    accessibilityRole="button"
+                    hitSlop={10}
+                    onPress={openFullscreenPreview}
                     style={{
-                      marginLeft: scaleSize(6),
-                      color: '#FFFFFF',
-                      fontFamily: 'Inter',
-                      fontSize: scaleSize(14),
-                      fontStyle: 'normal',
-                      fontWeight: '400',
+                      width: scaleSize(91),
+                      height: scaleSize(27),
+                      borderRadius: scaleSize(14),
+                      backgroundColor: 'rgba(255,255,255,0.18)',
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                     }}>
-                    全屏
-                  </Text>
-                </Pressable>
-                {counter ? (
-                  <Text
-                    style={{
-                      position: 'absolute',
-                      right: scaleSize(20),
-                      color: 'rgba(255,255,255,0.72)',
-                      fontSize: scaleSize(12),
-                      fontWeight: '400',
-                    }}>
-                    {counter}
-                  </Text>
-                ) : null}
+                    <FullscreenIcon size={scaleSize(16)} color="#FFFFFF" />
+                    <Text
+                      style={{
+                        marginLeft: scaleSize(6),
+                        color: '#FFFFFF',
+                        fontFamily: 'Inter',
+                        fontSize: scaleSize(14),
+                        fontStyle: 'normal',
+                        fontWeight: '400',
+                      }}>
+                      全屏
+                    </Text>
+                  </Pressable>
+                  {counter ? (
+                    <Text
+                      style={{
+                        position: 'absolute',
+                        right: scaleSize(20),
+                        color: 'rgba(255,255,255,0.72)',
+                        fontSize: scaleSize(12),
+                        fontWeight: '400',
+                      }}>
+                      {counter}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            );
+          })()
+        )}
+      />
+
+      {fullscreenVisible ? (
+        <Modal
+          animationType="fade"
+          hardwareAccelerated
+          onRequestClose={closeFullscreenPreview}
+          presentationStyle="fullScreen"
+          statusBarTranslucent
+          visible>
+          <View style={{ flex: 1, backgroundColor: '#000000' }}>
+            <View
+              style={{
+                paddingTop: insets.top,
+                height: fullscreenHeaderHeight,
+                position: 'relative',
+                width: '100%',
+              }}>
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={12}
+                onPress={closeFullscreenPreview}
+                style={{
+                  position: 'absolute',
+                  left: scaleSize(12),
+                  top: insets.top + scaleSize(10),
+                  width: scaleSize(24),
+                  height: scaleSize(24),
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <CloseIcon size={scaleSize(24)} color="#FFFFFF" />
+              </Pressable>
+              <Text
+                numberOfLines={1}
+                style={{
+                  position: 'absolute',
+                  left: scaleSize(42),
+                  top: insets.top + scaleSize(11),
+                  right: scaleSize(12),
+                  color: '#FFFFFF',
+                  fontSize: scaleSize(16),
+                  fontWeight: '500',
+                }}>
+                查看
+              </Text>
+            </View>
+
+            <View
+              style={{
+                flex: 1,
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+                paddingBottom: fullscreenFooterBottom,
+              }}>
+              <EffectMediaStage
+                items={mediaItems}
+                mediaIndex={fullscreenMediaIndex}
+                onChangeIndex={setFullscreenMediaIndex}
+                showCounter={false}
+                stageHeight={fullscreenStageHeight}
+                renderMode="mixed"
+                sidePreviewMode="image"
+                activeModelCacheStrategy="cache-first"
+                activeRenderQuality="high"
+                deferActiveModelMount={false}
+                renderActiveOnly
+                layout={{
+                  centerWidth: 300,
+                  centerHeight: fullscreenStageHeightInDesignUnits,
+                  sideWidth: 250,
+                  sideHeight: fullscreenStageHeightInDesignUnits * 0.86,
+                  sideVisibleWidth: 30,
+                  sideClipRatio: 0.065,
+                  sideInnerEdgeInset: 0,
+                  centerCameraFitScale: 1.13,
+                  sideCameraFitScale: 1.18,
+                  arrowHorizontalInset: 12,
+                }}
+              />
+
+              <View
+                pointerEvents="none"
+                style={{
+                  marginTop: fullscreenLabelGap,
+                  height: fullscreenLabelHeight,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    maxWidth: scaleSize(180),
+                    color: '#FFFFFF',
+                    fontSize: scaleSize(12),
+                    fontWeight: '400',
+                  }}>
+                  {selectedEffect?.label || '当前预览'}
+                </Text>
+                <View style={{ marginLeft: scaleSize(6) }}>
+                  <RotateIndicatorIcon size={scaleSize(16)} color="#FFFFFF" />
+                </View>
               </View>
             </View>
-          );
-        })()
-      )}
-    />
+          </View>
+        </Modal>
+      ) : null}
+    </>
   );
 }

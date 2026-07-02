@@ -42,6 +42,47 @@ type PhoneCaseModelViewerProps = {
 const VIEWER_BUNDLE_ASSET = require('@/assets/phone-case-viewer/phone-case-viewer.bundle');
 let viewerBundleSourcePromise: Promise<string> | null = null;
 const textureDataUriCache = new Map<string, Promise<string | undefined>>();
+const loadedViewerSignatures = new Set<string>();
+
+function buildViewerSignature({
+  modelUrl,
+  baseTextureUri,
+  caseMaterialTextureUri,
+  backgroundTextureUri,
+  backgroundLayerOpacity,
+  foregroundTextureUri,
+}: Pick<
+  PhoneCaseModelViewerProps,
+  | 'modelUrl'
+  | 'baseTextureUri'
+  | 'caseMaterialTextureUri'
+  | 'backgroundTextureUri'
+  | 'backgroundLayerOpacity'
+  | 'foregroundTextureUri'
+>) {
+  return [
+    modelUrl,
+    baseTextureUri ?? '',
+    caseMaterialTextureUri ?? '',
+    backgroundTextureUri ?? '',
+    backgroundLayerOpacity ?? '',
+    foregroundTextureUri ?? '',
+  ].join('|');
+}
+
+export function hasLoadedPhoneCaseViewerPreview(
+  options: Pick<
+    PhoneCaseModelViewerProps,
+    | 'modelUrl'
+    | 'baseTextureUri'
+    | 'caseMaterialTextureUri'
+    | 'backgroundTextureUri'
+    | 'backgroundLayerOpacity'
+    | 'foregroundTextureUri'
+  >
+) {
+  return loadedViewerSignatures.has(buildViewerSignature(options));
+}
 
 export async function loadPhoneCaseViewerBundleSource() {
   if (!viewerBundleSourcePromise) {
@@ -1503,6 +1544,25 @@ function PhoneCaseModelViewerBase({
   const renderQualityRef = useRef(renderQuality);
   const wasViewerActiveRef = useRef(isFocused && AppState.currentState === 'active');
   const modelLoadStartedAtRef = useRef(Date.now());
+  const viewerSignature = useMemo(
+    () =>
+      buildViewerSignature({
+        modelUrl,
+        baseTextureUri,
+        caseMaterialTextureUri,
+        backgroundTextureUri,
+        backgroundLayerOpacity,
+        foregroundTextureUri,
+      }),
+    [
+      backgroundLayerOpacity,
+      backgroundTextureUri,
+      baseTextureUri,
+      caseMaterialTextureUri,
+      foregroundTextureUri,
+      modelUrl,
+    ]
+  );
   const [viewerBundleSource, setViewerBundleSource] = useState<string>();
   const [modelReady, setModelReady] = useState(false);
   const [modelFailed, setModelFailed] = useState(false);
@@ -1887,6 +1947,7 @@ function PhoneCaseModelViewerBase({
           return;
         }
 
+        loadedViewerSignatures.add(viewerSignature);
         setModelReady(true);
         setModelFailed(false);
         onModelStateChange?.('loaded');

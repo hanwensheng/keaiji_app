@@ -170,6 +170,7 @@ export function DiyEditorPreviewModal({
                 autoRotateOnReady
                 deferModelMount
                 modelCacheStrategy="cache-first"
+                expectModel={useModelPreview}
                 style={{
                   width: '100%',
                   height: '100%',
