@@ -857,6 +857,7 @@ export function EffectMediaStage({
         (item): PhoneCaseEffectStageModel => ({
           key: item.key,
           modelUrl: item.type === 'model' ? item.modelUrl ?? '' : '',
+          fallbackImageUri: item.type === 'model' ? item.imageUri : undefined,
         })
       )
     : [];

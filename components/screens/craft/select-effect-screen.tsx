@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -14,7 +14,9 @@ import {
   buildCatalogEffectMediaItems,
   getCatalogEffectById,
   getCatalogEffectMediaModelCounter,
+  listCatalogBrands,
   listCatalogEffects,
+  type CatalogBrand,
   type CatalogEffect,
 } from '@/features/catalog';
 import {
@@ -38,6 +40,73 @@ function FullscreenIcon({ size, color }: { size: number; color: string }) {
       <Path d="M2.5 13.5L6.2 9.8" stroke={color} strokeWidth={1.4} strokeLinecap="round" />
     </Svg>
   );
+}
+
+function normalizeBrandName(value: string | undefined) {
+  const normalized = value?.trim().toLowerCase().replace(/\s+/g, '');
+
+  if (!normalized) {
+    return undefined;
+  }
+
+  if (normalized.includes('华为') || normalized.includes('huawei')) {
+    return 'huawei';
+  }
+
+  if (normalized.includes('苹果') || normalized.includes('apple') || normalized.includes('iphone')) {
+    return 'apple';
+  }
+
+  if (normalized.includes('小米') || normalized.includes('xiaomi') || normalized.includes('redmi')) {
+    return 'xiaomi';
+  }
+
+  if (normalized.includes('荣耀') || normalized.includes('honor')) {
+    return 'honor';
+  }
+
+  if (normalized.includes('三星') || normalized.includes('samsung')) {
+    return 'samsung';
+  }
+
+  return normalized;
+}
+
+function resolveBrandLogoFromCatalog(
+  params: { brandId?: string; brandName?: string },
+  catalogBrands: CatalogBrand[]
+) {
+  const normalizedBrandName = normalizeBrandName(params.brandName);
+
+  if (params.brandId) {
+    const matchedById = catalogBrands.find((brand) => brand.id === params.brandId);
+
+    if (matchedById?.logoUri) {
+      return matchedById.logoUri;
+    }
+  }
+
+  if (!normalizedBrandName) {
+    return undefined;
+  }
+
+  return catalogBrands.find((brand) => normalizeBrandName(brand.label) === normalizedBrandName)?.logoUri;
+}
+
+function BrandMark({
+  brandName,
+  brandLogoUri,
+  size,
+}: {
+  brandName?: string;
+  brandLogoUri?: string;
+  size: number;
+}) {
+  if (brandLogoUri) {
+    return <Image source={{ uri: brandLogoUri }} resizeMode="contain" style={{ width: size, height: size }} />;
+  }
+
+  return null;
 }
 
 function CloseIcon({ size, color }: { size: number; color: string }) {
@@ -102,6 +171,8 @@ export function SelectEffectScreen() {
   const [isLoadingEffects, setIsLoadingEffects] = useState(true);
   const [fullscreenVisible, setFullscreenVisible] = useState(false);
   const [fullscreenMediaIndex, setFullscreenMediaIndex] = useState(0);
+  const [brandName, setBrandName] = useState<string | undefined>(pickFirstParam(params.brand)?.trim() || undefined);
+  const [brandLogoUri, setBrandLogoUri] = useState<string | undefined>();
 
   const selectionOptions = useMemo(() => buildSelectionOptions(effectOptions), [effectOptions]);
   const selectedOption = useMemo(
@@ -167,7 +238,20 @@ export function SelectEffectScreen() {
         return;
       }
 
+      const nextBrandName = nextDraft.product.brandName ?? pickFirstParam(params.brand)?.trim() ?? undefined;
+      const nextBrandId = nextDraft.product.brandId;
+      const catalogBrands = await listCatalogBrands().catch(() => [] as CatalogBrand[]);
+
+      if (!isMounted) {
+        return;
+      }
+
       setDraftId(nextDraft.draftId);
+      setBrandName(nextBrandName);
+      setBrandLogoUri(
+        resolveBrandLogoFromCatalog({ brandId: nextBrandId, brandName: nextBrandName }, catalogBrands) ??
+          nextDraft.product.brandLogoUri
+      );
       setSelectedKey(nextDraft.product.effectKey ?? '');
       setIsHydratingDraft(false);
     }
@@ -499,10 +583,12 @@ export function SelectEffectScreen() {
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
+                <BrandMark brandName={brandName} brandLogoUri={brandLogoUri} size={scaleSize(16)} />
                 <Text
                   numberOfLines={1}
                   style={{
                     maxWidth: scaleSize(180),
+                    marginLeft: scaleSize(5),
                     color: '#FFFFFF',
                     fontSize: scaleSize(12),
                     fontWeight: '400',

@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { ViewStyle } from 'react-native';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 
@@ -17,6 +17,7 @@ export type PhoneCaseEffectStageModel = {
   key: string;
   modelUrl: string;
   modelFallbackUrl?: string;
+  fallbackImageUri?: string;
 };
 
 type PhoneCaseEffectStageViewerProps = {
@@ -1237,6 +1238,45 @@ function PhoneCaseEffectStageViewerBase({
     </Pressable>
   );
 
+  const activeFallbackImageUri =
+    models[Math.max(0, Math.min(latestActiveIndexRef.current, Math.max(models.length - 1, 0)))]?.fallbackImageUri ??
+    resolvedModels[Math.max(0, Math.min(latestActiveIndexRef.current, Math.max(resolvedModels.length - 1, 0)))]
+      ?.fallbackImageUri;
+
+  const renderFallbackImage = () =>
+    activeFallbackImageUri ? (
+      <View
+        style={{
+          position: 'absolute',
+          inset: 0,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: '#000000',
+        }}>
+        <Image
+          source={{ uri: activeFallbackImageUri }}
+          resizeMode="contain"
+          style={{ width: '100%', height: '100%' }}
+        />
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 14,
+            alignItems: 'center',
+          }}>
+          <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 11, textAlign: 'center' }}>
+            模型加载失败，已切换平面预览
+          </Text>
+        </View>
+        <View style={{ position: 'absolute', top: 14, right: 14 }}>{renderRetryButton()}</View>
+      </View>
+    ) : (
+      renderRetryButton()
+    );
+
   if (!models.length || !viewerBundleSource || !modelUrlsReady) {
     return (
       <View style={[{ alignItems: 'center', justifyContent: 'center', backgroundColor: '#000000' }, style]}>
@@ -1285,7 +1325,7 @@ function PhoneCaseEffectStageViewerBase({
             backgroundColor: '#000000',
           }}>
           {failed ? (
-            renderRetryButton()
+            renderFallbackImage()
           ) : (
             <ActivityIndicator size="small" color="#FFFFFF" />
           )}
@@ -1302,7 +1342,7 @@ function PhoneCaseEffectStageViewerBase({
             backgroundColor: activeModelState === 'failed' ? 'rgba(0,0,0,0.36)' : 'rgba(0,0,0,0.16)',
           }}>
           {activeModelState === 'failed' ? (
-            renderRetryButton()
+            renderFallbackImage()
           ) : (
             <ActivityIndicator size="small" color="#FFFFFF" />
           )}

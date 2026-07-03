@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Href } from 'expo-router';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { EffectMediaStage } from '@/components/screens/craft/effect-media-stage';
 import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
-import { buildCatalogEffectMediaItems, listCatalogEffects, type CatalogEffect } from '@/features/catalog';
+import {
+  buildCatalogEffectMediaItems,
+  listCatalogBrands,
+  listCatalogEffects,
+  type CatalogBrand,
+  type CatalogEffect,
+} from '@/features/catalog';
 import { resolveDiyDraftSession } from '@/features/diy-editor/repository';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { pickFirstParam } from '@/utils/route-params';
@@ -32,6 +38,73 @@ function getInitialMediaIndex(value?: string) {
   return Number.isFinite(nextIndex) && nextIndex >= 0 ? Math.floor(nextIndex) : 0;
 }
 
+function normalizeBrandName(value: string | undefined) {
+  const normalized = value?.trim().toLowerCase().replace(/\s+/g, '');
+
+  if (!normalized) {
+    return undefined;
+  }
+
+  if (normalized.includes('华为') || normalized.includes('huawei')) {
+    return 'huawei';
+  }
+
+  if (normalized.includes('苹果') || normalized.includes('apple') || normalized.includes('iphone')) {
+    return 'apple';
+  }
+
+  if (normalized.includes('小米') || normalized.includes('xiaomi') || normalized.includes('redmi')) {
+    return 'xiaomi';
+  }
+
+  if (normalized.includes('荣耀') || normalized.includes('honor')) {
+    return 'honor';
+  }
+
+  if (normalized.includes('三星') || normalized.includes('samsung')) {
+    return 'samsung';
+  }
+
+  return normalized;
+}
+
+function resolveBrandLogoFromCatalog(
+  params: { brandId?: string; brandName?: string },
+  catalogBrands: CatalogBrand[]
+) {
+  const normalizedBrandName = normalizeBrandName(params.brandName);
+
+  if (params.brandId) {
+    const matchedById = catalogBrands.find((brand) => brand.id === params.brandId);
+
+    if (matchedById?.logoUri) {
+      return matchedById.logoUri;
+    }
+  }
+
+  if (!normalizedBrandName) {
+    return undefined;
+  }
+
+  return catalogBrands.find((brand) => normalizeBrandName(brand.label) === normalizedBrandName)?.logoUri;
+}
+
+function BrandMark({
+  brandName,
+  brandLogoUri,
+  size,
+}: {
+  brandName?: string;
+  brandLogoUri?: string;
+  size: number;
+}) {
+  if (brandLogoUri) {
+    return <Image source={{ uri: brandLogoUri }} resizeMode="contain" style={{ width: size, height: size }} />;
+  }
+
+  return null;
+}
+
 /**
  * 效果模型查看页。
  */
@@ -48,6 +121,8 @@ export function EffectModelPreviewScreen() {
   const [effectOptions, setEffectOptions] = useState<CatalogEffect[]>([]);
   const [selectedKey, setSelectedKey] = useState(pickFirstParam(params.selectedKey) ?? '');
   const [mediaIndex, setMediaIndex] = useState(getInitialMediaIndex(pickFirstParam(params.mediaIndex)));
+  const [brandName, setBrandName] = useState<string | undefined>();
+  const [brandLogoUri, setBrandLogoUri] = useState<string | undefined>();
   const [loading, setLoading] = useState(true);
 
   const selectedEffect = useMemo(
@@ -81,13 +156,21 @@ export function EffectModelPreviewScreen() {
         return;
       }
 
-      const nextEffects = await listCatalogEffects();
+      const nextBrandName = nextDraft.product.brandName;
+      const nextBrandId = nextDraft.product.brandId;
+      const catalogBrandsPromise = listCatalogBrands().catch(() => [] as CatalogBrand[]);
+      const [nextEffects, catalogBrands] = await Promise.all([listCatalogEffects(), catalogBrandsPromise]);
 
       if (!active) {
         return;
       }
 
       setDraftId(nextDraft.draftId);
+      setBrandName(nextBrandName);
+      setBrandLogoUri(
+        resolveBrandLogoFromCatalog({ brandId: nextBrandId, brandName: nextBrandName }, catalogBrands) ??
+          nextDraft.product.brandLogoUri
+      );
       setEffectOptions(nextEffects);
       setSelectedKey((current) => current || nextDraft.product.effectKey || nextEffects[0]?.key || '');
       setLoading(false);
@@ -205,10 +288,12 @@ export function EffectModelPreviewScreen() {
             alignItems: 'center',
             justifyContent: 'center',
           }}>
+          <BrandMark brandName={brandName} brandLogoUri={brandLogoUri} size={scaleSize(16)} />
           <Text
             numberOfLines={1}
             style={{
               maxWidth: scaleSize(180),
+              marginLeft: scaleSize(5),
               color: '#FFFFFF',
               fontSize: scaleSize(12),
               fontWeight: '400',
