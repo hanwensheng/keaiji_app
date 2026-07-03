@@ -22,11 +22,17 @@ export type PhoneCaseEffectStageModel = {
 type PhoneCaseEffectStageViewerProps = {
   models: PhoneCaseEffectStageModel[];
   activeIndex: number;
+  cameraFitScale?: number;
+  renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
+  presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
+  preloadRadius?: number;
+  showNeighborModels?: boolean;
+  onModelStateChange?: (index: number, state: 'loading' | 'loaded' | 'failed') => void;
   onDoublePressCenter?: () => void;
   style?: ViewStyle;
 };
 
-const STAGE_MODEL_CACHE_RESOLVE_TIMEOUT_MS = 10000;
+const STAGE_MODEL_CACHE_RESOLVE_TIMEOUT_MS = 800;
 
 function serialize(value: unknown) {
   return JSON.stringify(value).replace(/</g, '\\u003c');
@@ -54,6 +60,11 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallbackValue: T
 function buildEffectStageHtml(params: {
   models: PhoneCaseEffectStageModel[];
   activeIndex: number;
+  cameraFitScale?: number;
+  renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
+  presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
+  preloadRadius: number;
+  showNeighborModels: boolean;
   viewerBundleSource: string;
 }) {
   const { viewerBundleSource, ...viewerConfig } = params;
@@ -86,6 +97,29 @@ ${viewerBundleSource}
   </script>
   <script>
     const config = ${payload};
+    config.renderQuality = config.renderQuality || 'balanced';
+    config.presentationMode = config.presentationMode || 'blackGrid';
+    config.preloadRadius = Math.max(0, Number(config.preloadRadius || 0));
+    config.showNeighborModels = Boolean(config.showNeighborModels);
+    let isBlackGridMode = config.presentationMode === 'blackGrid';
+    let isBlackMode = config.presentationMode === 'black' || isBlackGridMode;
+
+    function isLowRenderQuality() {
+      return config.renderQuality === 'low';
+    }
+    function isHighRenderQuality() {
+      return config.renderQuality === 'high';
+    }
+    function isPerformanceRenderQuality() {
+      return config.renderQuality === 'performance';
+    }
+    function getMaxPixelRatio() {
+      return isLowRenderQuality() ? 1 : isPerformanceRenderQuality() ? 1.15 : isHighRenderQuality() ? 1.8 : 1.5;
+    }
+    function getFrameInterval() {
+      return 1000 / (isLowRenderQuality() ? 18 : isPerformanceRenderQuality() ? 30 : isHighRenderQuality() ? 54 : 45);
+    }
+
     function postViewerMessage(type, payload) {
       try {
         window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ type, payload }));
@@ -97,7 +131,11 @@ ${viewerBundleSource}
     const scene = new THREE.Scene();
     const gridScene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !isLowRenderQuality(),
+      alpha: !isBlackMode,
+      powerPreference: isLowRenderQuality() ? 'low-power' : 'high-performance',
+    });
     const controls = new OrbitControls(camera, renderer.domElement);
     const loadedModels = new Array(config.models.length).fill(null);
     const loadingModelPromises = new Map();
@@ -106,43 +144,124 @@ ${viewerBundleSource}
     let groundGrid = null;
     let lastTapAt = 0;
     let lastDoublePressNotifiedAt = 0;
-    let sceneRadius = 2;
+    let lastRenderFrameAt = 0;
+    let readyAnimationTimer = null;
+    let readyAnimationRunId = 0;
+    const environmentCanvas = document.createElement('canvas');
+    const environmentContext = environmentCanvas.getContext('2d');
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
     renderer.setSize(1, 1, false);
-    renderer.setClearColor(0x000000, 1);
+    renderer.setClearColor(isBlackMode ? 0x000000 : 0xffffff, isBlackMode ? 1 : 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.86;
+    renderer.toneMappingExposure = 0.85;
     renderer.physicallyCorrectLights = true;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
     root.appendChild(renderer.domElement);
 
+    function createStudioEnvironmentMap() {
+      if (!environmentContext) {
+        return null;
+      }
+
+      environmentCanvas.width = 1024;
+      environmentCanvas.height = 512;
+      environmentContext.fillStyle = '#c8cdd4';
+      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
+
+      const skyGrad = environmentContext.createLinearGradient(0, 0, 0, environmentCanvas.height * 0.48);
+      skyGrad.addColorStop(0, '#eef0f2');
+      skyGrad.addColorStop(0.45, '#dde1e6');
+      skyGrad.addColorStop(1, 'rgba(200,205,212,0)');
+      environmentContext.fillStyle = skyGrad;
+      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
+
+      const floorGrad = environmentContext.createLinearGradient(
+        0,
+        environmentCanvas.height * 0.60,
+        0,
+        environmentCanvas.height
+      );
+      floorGrad.addColorStop(0, 'rgba(100,108,120,0)');
+      floorGrad.addColorStop(1, '#626870');
+      environmentContext.fillStyle = floorGrad;
+      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
+
+      const keyPatch = environmentContext.createRadialGradient(
+        environmentCanvas.width * 0.22,
+        environmentCanvas.height * 0.14,
+        10,
+        environmentCanvas.width * 0.22,
+        environmentCanvas.height * 0.14,
+        environmentCanvas.width * 0.30
+      );
+      keyPatch.addColorStop(0, 'rgba(255,253,250,0.88)');
+      keyPatch.addColorStop(0.25, 'rgba(248,250,252,0.50)');
+      keyPatch.addColorStop(1, 'rgba(200,206,214,0)');
+      environmentContext.fillStyle = keyPatch;
+      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
+
+      const fillPatch = environmentContext.createRadialGradient(
+        environmentCanvas.width * 0.76,
+        environmentCanvas.height * 0.20,
+        6,
+        environmentCanvas.width * 0.76,
+        environmentCanvas.height * 0.20,
+        environmentCanvas.width * 0.22
+      );
+      fillPatch.addColorStop(0, 'rgba(238,243,250,0.58)');
+      fillPatch.addColorStop(1, 'rgba(200,206,214,0)');
+      environmentContext.fillStyle = fillPatch;
+      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
+
+      const environmentTexture = new THREE.CanvasTexture(environmentCanvas);
+      environmentTexture.colorSpace = THREE.SRGBColorSpace;
+      environmentTexture.mapping = THREE.EquirectangularReflectionMapping;
+      environmentTexture.needsUpdate = true;
+
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      pmremGenerator.compileEquirectangularShader();
+      const renderTarget = pmremGenerator.fromEquirectangular(environmentTexture);
+      environmentTexture.dispose();
+      pmremGenerator.dispose();
+
+      return renderTarget.texture;
+    }
+
+    const environmentMap = createStudioEnvironmentMap();
+    if (environmentMap) {
+      scene.environment = environmentMap;
+    }
     scene.background = null;
-    gridScene.background = new THREE.Color(0x000000);
-    scene.add(new THREE.AmbientLight(0xffffff, 0.12));
-    scene.add(new THREE.HemisphereLight(0xdde3ea, 0x4c535f, 0.34));
-    const keyLight = new THREE.DirectionalLight(0xfff8f0, 0.56);
-    keyLight.position.set(3.6, 4.8, 5.6);
+    gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
+    scene.add(new THREE.AmbientLight(0xffffff, 0.08));
+    scene.add(new THREE.HemisphereLight(0xdde3ea, 0x626870, 0.32));
+    const keyLight = new THREE.DirectionalLight(0xfff8f0, 0.52);
+    keyLight.position.set(3.2, 4.6, 5.8);
     scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xedf2f8, 0.20);
-    fillLight.position.set(-4.2, 2.4, 3.2);
+    const fillLight = new THREE.DirectionalLight(0xedf2f8, 0.18);
+    fillLight.position.set(-3.8, 2.4, 3.1);
     scene.add(fillLight);
-    const rimLight = new THREE.DirectionalLight(0xffffff, 0.16);
-    rimLight.position.set(0.2, 4.4, -5.8);
+    const rimLight = new THREE.DirectionalLight(0xffffff, 0.10);
+    rimLight.position.set(0.4, 3.8, -5.4);
     scene.add(rimLight);
 
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.18;
+    controls.enabled = !isLowRenderQuality();
+    controls.enableDamping = !isLowRenderQuality();
+    controls.dampingFactor = isLowRenderQuality() ? 0 : 0.18;
     controls.enablePan = false;
-    controls.enableZoom = false;
-    controls.rotateSpeed = 1.15;
-    controls.minPolarAngle = Math.PI / 2 - Math.PI / 5;
-    controls.maxPolarAngle = Math.PI / 2 + Math.PI / 5;
-    controls.minAzimuthAngle = -Math.PI / 2.2;
-    controls.maxAzimuthAngle = Math.PI / 2.2;
+    controls.enableZoom = true;
+    controls.rotateSpeed = 1.45;
+    controls.zoomSpeed = 1.65;
+    controls.minDistance = 0.1;
+    controls.maxDistance = 100;
+    controls.minPolarAngle = Math.PI / 2 - Math.PI / 4;
+    controls.maxPolarAngle = Math.PI / 2 + Math.PI / 4;
+    controls.minAzimuthAngle = -Math.PI / 2;
+    controls.maxAzimuthAngle = Math.PI / 2;
 
     function notifyDoublePress() {
       const now = Date.now();
@@ -153,7 +272,23 @@ ${viewerBundleSource}
       postViewerMessage('viewer:double-press', {});
     }
 
+    function clearReadyAnimation() {
+      if (readyAnimationTimer) {
+        clearTimeout(readyAnimationTimer);
+        readyAnimationTimer = null;
+      }
+      readyAnimationRunId += 1;
+    }
+
+    function stopReadyAnimationForUserInput() {
+      clearReadyAnimation();
+    }
+
     renderer.domElement.addEventListener('dblclick', notifyDoublePress);
+    renderer.domElement.addEventListener('pointerdown', stopReadyAnimationForUserInput);
+    renderer.domElement.addEventListener('touchstart', stopReadyAnimationForUserInput, { passive: true });
+    renderer.domElement.addEventListener('mousedown', stopReadyAnimationForUserInput);
+    renderer.domElement.addEventListener('wheel', stopReadyAnimationForUserInput, { passive: true });
     renderer.domElement.addEventListener('touchend', () => {
       const now = Date.now();
       if (now - lastTapAt <= 320) {
@@ -320,12 +455,32 @@ ${viewerBundleSource}
       const box = new THREE.Box3().setFromObject(model);
       const center = box.getCenter(new THREE.Vector3());
       model.position.sub(center);
+      model.userData.basePosition = { x: model.position.x, y: model.position.y, z: model.position.z };
       const centeredBox = new THREE.Box3().setFromObject(model);
       const size = centeredBox.getSize(new THREE.Vector3());
       const maxDimension = Math.max(size.x, size.y, size.z, 1);
+      model.userData.baseSize = { x: size.x, y: size.y, z: size.z };
       model.userData.baseRadius = maxDimension;
       model.userData.minY = centeredBox.min.y;
       return model;
+    }
+
+    function getModelBasePosition(model) {
+      return model.userData.basePosition || { x: 0, y: 0, z: 0 };
+    }
+
+    function getModelTargetPosition(item) {
+      const basePosition = getModelBasePosition(item.model);
+      const target = item.target || { x: 0, z: 0 };
+      return {
+        x: basePosition.x + target.x,
+        y: basePosition.y,
+        z: basePosition.z + target.z,
+      };
+    }
+
+    function getActiveModelItem() {
+      return loadedModels[activeIndex] || null;
     }
 
     function disposeGroundGrid() {
@@ -341,25 +496,26 @@ ${viewerBundleSource}
 
     function createGroundGrid() {
       disposeGroundGrid();
-      const activeItem = loadedModels[activeIndex] || loadedModels.find(Boolean);
+      const activeItem = getActiveModelItem();
 
-      if (!activeItem) {
+      if (!isBlackGridMode || !activeItem) {
         return;
       }
 
       const minY = activeItem.model.userData.minY || 0;
-      const maxRadius = activeItem.model.userData.baseRadius || 1;
-      const gridY = minY - maxRadius * 0.16;
-      const gridSize = maxRadius * 5.2;
-      const divisions = Math.max(28, Math.min(64, Math.round(maxRadius * 24)));
+      const size = activeItem.model.userData.baseSize || { x: 1, y: 1, z: 1 };
+      const maxDimension = activeItem.model.userData.baseRadius || Math.max(size.x, size.y, size.z, 1);
+      const gridY = minY - Math.max(size.y * 0.14, maxDimension * 0.055);
+      const gridSize = maxDimension * 5.2;
+      const divisions = Math.max(28, Math.min(isLowRenderQuality() ? 36 : 64, Math.round(maxDimension * 24)));
       groundGrid = new THREE.GridHelper(gridSize, divisions, 0xffffff, 0xffffff);
-      groundGrid.position.set(0, gridY, -maxRadius * 0.42);
+      groundGrid.position.set(0, gridY, -Math.max(size.z * 0.42, maxDimension * 0.12));
       groundGrid.renderOrder = -20;
-      groundGrid.userData.hideBelowY = gridY + maxRadius * 0.05;
+      groundGrid.userData.hideBelowY = gridY + Math.max(size.y * 0.04, maxDimension * 0.018);
       const materials = Array.isArray(groundGrid.material) ? groundGrid.material : [groundGrid.material];
       for (const material of materials) {
         material.transparent = true;
-        material.opacity = 0.42;
+        material.opacity = isLowRenderQuality() ? 0.34 : 0.42;
         material.depthWrite = false;
         material.depthTest = true;
         material.toneMapped = false;
@@ -388,22 +544,102 @@ ${viewerBundleSource}
     }
 
     function frameStage() {
-      if (!loadedModels.some(Boolean)) {
+      const activeItem = getActiveModelItem();
+      if (!activeItem) {
         return;
       }
+      const size = activeItem.model.userData.baseSize || { x: 1, y: 1, z: 1 };
       const verticalFov = (camera.fov * Math.PI) / 180;
       const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * Math.max(camera.aspect, 0.01));
-      const fitHeightDistance = sceneRadius * 2.0 / (2 * Math.tan(verticalFov / 2));
-      const fitWidthDistance = sceneRadius * 2.55 / (2 * Math.tan(horizontalFov / 2));
-      const distance = Math.max(fitHeightDistance, fitWidthDistance, sceneRadius * 3.2, 1.6);
-      camera.position.set(0, sceneRadius * 0.05, distance * 1.02);
+      const fitHeightDistance = size.y / (2 * Math.tan(verticalFov / 2));
+      const fitWidthDistance = size.x / (2 * Math.tan(horizontalFov / 2));
+      const fitDepthDistance = size.z * 1.8;
+      const fitScale = config.cameraFitScale || (isBlackMode ? 1.18 : 1.04);
+      const distance = Math.max(fitHeightDistance, fitWidthDistance, fitDepthDistance, 1) * fitScale;
+
+      camera.position.set(0, 0, distance * ((config.cameraFitScale || isBlackMode) ? 1 : 1.08));
       camera.near = Math.max(distance / 100, 0.01);
       camera.far = distance * 100;
       camera.updateProjectionMatrix();
-      controls.target.set(0, sceneRadius * 0.02, 0);
+      controls.target.set(0, 0, 0);
+      controls.minDistance = Math.max(distance * 0.36, 0.1);
+      controls.maxDistance = distance * 4;
       controls.update();
       controls.saveState();
       updateGroundGridVisibility();
+    }
+
+    function rotateCamera(delta) {
+      const offset = camera.position.clone().sub(controls.target);
+      offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), delta);
+      camera.position.copy(controls.target).add(offset);
+      camera.updateProjectionMatrix();
+      controls.update();
+      updateGroundGridVisibility();
+    }
+
+    function animateCameraRotation(delta, duration, runId, done) {
+      const startTime = performance.now();
+      let previousAngle = 0;
+
+      function step(now) {
+        if (runId !== readyAnimationRunId || !getActiveModelItem()) {
+          readyAnimationTimer = null;
+          return;
+        }
+
+        const progress = Math.min((now - startTime) / duration, 1);
+        const easedProgress = 1 - Math.pow(1 - progress, 3);
+        const nextAngle = delta * easedProgress;
+        rotateCamera(nextAngle - previousAngle);
+        previousAngle = nextAngle;
+
+        if (progress < 1) {
+          requestAnimationFrame(step);
+          return;
+        }
+
+        if (done) {
+          done();
+        }
+      }
+
+      requestAnimationFrame(step);
+    }
+
+    function runReadyAnimation() {
+      if (!getActiveModelItem() || isLowRenderQuality()) {
+        return;
+      }
+
+      clearReadyAnimation();
+      const runId = readyAnimationRunId;
+
+      readyAnimationTimer = setTimeout(() => {
+        animateCameraRotation(-Math.PI / 16, 720, runId, () => {
+          if (runId !== readyAnimationRunId) {
+            return;
+          }
+
+          readyAnimationTimer = setTimeout(() => {
+            animateCameraRotation(Math.PI / 8, 820, runId, () => {
+              if (runId !== readyAnimationRunId) {
+                return;
+              }
+
+              readyAnimationTimer = setTimeout(() => {
+                animateCameraRotation(-Math.PI / 16, 460, runId, () => {
+                  if (runId !== readyAnimationRunId) {
+                    return;
+                  }
+
+                  readyAnimationTimer = null;
+                });
+              }, 60);
+            });
+          }, 40);
+        });
+      }, 120);
     }
 
     function updateLayout(immediate) {
@@ -420,7 +656,6 @@ ${viewerBundleSource}
 
         return Math.max(current, item.model.userData.baseRadius || 1);
       }, 1);
-      sceneRadius = maxRadius;
       const sideOffset = maxRadius * 0.68;
       const sideScale = length === 1 ? 0 : 0.68;
 
@@ -438,12 +673,12 @@ ${viewerBundleSource}
           targetScale = 1;
           targetOpacity = 1;
           targetZ = 0;
-        } else if (length > 1 && i === previousIndex) {
+        } else if (config.showNeighborModels && length > 1 && i === previousIndex) {
           targetX = -sideOffset;
           targetScale = sideScale;
           targetOpacity = 0.92;
           targetZ = -maxRadius * 0.26;
-        } else if (length > 1 && i === nextIndex) {
+        } else if (config.showNeighborModels && length > 1 && i === nextIndex) {
           targetX = sideOffset;
           targetScale = sideScale;
           targetOpacity = 0.92;
@@ -451,9 +686,9 @@ ${viewerBundleSource}
         }
 
         item.target = { x: targetX, z: targetZ, scale: targetScale, opacity: targetOpacity };
-        if (immediate) {
-          item.model.position.x = targetX;
-          item.model.position.z = targetZ;
+        if (immediate || !config.showNeighborModels) {
+          const targetPosition = getModelTargetPosition(item);
+          item.model.position.set(targetPosition.x, targetPosition.y, targetPosition.z);
           item.model.scale.setScalar(targetScale);
           item.opacity = targetOpacity;
           item.model.visible = targetOpacity > 0.01;
@@ -543,26 +778,40 @@ ${viewerBundleSource}
       return modelPromise;
     }
 
-    function preloadNeighborModels() {
+    function getPreloadIndexes() {
       const length = config.models.length;
+      const indexes = [];
 
-      if (length <= 1) {
-        return;
+      if (length <= 1 || config.preloadRadius <= 0) {
+        return indexes;
       }
 
-      const neighborIndexes = [
-        wrapIndex(activeIndex - 1, length),
-        wrapIndex(activeIndex + 1, length),
-      ];
+      for (let offset = 1; offset <= config.preloadRadius; offset += 1) {
+        indexes.push(wrapIndex(activeIndex - offset, length));
+        indexes.push(wrapIndex(activeIndex + offset, length));
+      }
 
-      for (const index of neighborIndexes) {
+      return Array.from(new Set(indexes)).filter((index) => index !== activeIndex);
+    }
+
+    function preloadNeighborModels() {
+      for (const index of getPreloadIndexes()) {
         void loadModelAtIndex(index)
           .then(() => {
-            updateLayout(true);
+            if (index === activeIndex) {
+              updateLayout(true);
+              runReadyAnimation();
+            }
+            postViewerMessage('stage:model-loaded', {
+              index,
+              active: index === activeIndex,
+              count: loadedModels.filter(Boolean).length,
+            });
           })
           .catch((error) => {
             postViewerMessage('stage:model-error', {
               index,
+              active: index === activeIndex,
               message: String(error && error.message ? error.message : error || 'load failed'),
             });
           });
@@ -571,12 +820,24 @@ ${viewerBundleSource}
 
     async function init() {
       try {
+        postViewerMessage('stage:model-loading', { index: activeIndex, active: true });
         await loadModelAtIndex(activeIndex);
         updateLayout(true);
         postViewerMessage('stage:loaded', { count: loadedModels.filter(Boolean).length });
+        postViewerMessage('stage:model-loaded', {
+          index: activeIndex,
+          active: true,
+          count: loadedModels.filter(Boolean).length,
+        });
+        runReadyAnimation();
         preloadNeighborModels();
       } catch (error) {
         postViewerMessage('stage:error', { message: String(error && error.message ? error.message : error || 'load failed') });
+        postViewerMessage('stage:model-error', {
+          index: activeIndex,
+          active: true,
+          message: String(error && error.message ? error.message : error || 'load failed'),
+        });
       }
     }
 
@@ -587,18 +848,36 @@ ${viewerBundleSource}
           activeIndex = Math.max(0, Math.min(Number(message.activeIndex || 0), Math.max(loadedModels.length - 1, 0)));
           if (loadedModels[activeIndex]) {
             updateLayout(false);
+            postViewerMessage('stage:model-loaded', {
+              index: activeIndex,
+              active: true,
+              cached: true,
+              count: loadedModels.filter(Boolean).length,
+            });
+            runReadyAnimation();
             preloadNeighborModels();
             return;
           }
 
+          postViewerMessage('stage:model-loading', { index: activeIndex, active: true });
           void loadModelAtIndex(activeIndex)
             .then(() => {
               updateLayout(false);
               postViewerMessage('stage:loaded', { count: loadedModels.filter(Boolean).length });
+              postViewerMessage('stage:model-loaded', {
+                index: activeIndex,
+                active: true,
+                count: loadedModels.filter(Boolean).length,
+              });
+              runReadyAnimation();
               preloadNeighborModels();
             })
             .catch((error) => {
-              postViewerMessage('stage:error', { message: String(error && error.message ? error.message : error || 'load failed') });
+              postViewerMessage('stage:model-error', {
+                index: activeIndex,
+                active: true,
+                message: String(error && error.message ? error.message : error || 'load failed'),
+              });
             });
         }
       } catch (error) {}
@@ -623,8 +902,15 @@ ${viewerBundleSource}
       renderer.autoClear = true;
     }
 
-    function animate() {
+    function animate(now) {
       requestAnimationFrame(animate);
+
+      const frameTime = typeof now === 'number' ? now : performance.now();
+      if (frameTime - lastRenderFrameAt < getFrameInterval()) {
+        return;
+      }
+      lastRenderFrameAt = frameTime;
+
       controls.update();
       for (const item of loadedModels) {
         if (!item) {
@@ -632,8 +918,10 @@ ${viewerBundleSource}
         }
 
         const target = item.target;
-        item.model.position.x += (target.x - item.model.position.x) * 0.16;
-        item.model.position.z += (target.z - item.model.position.z) * 0.16;
+        const targetPosition = getModelTargetPosition(item);
+        item.model.position.x += (targetPosition.x - item.model.position.x) * 0.16;
+        item.model.position.y += (targetPosition.y - item.model.position.y) * 0.16;
+        item.model.position.z += (targetPosition.z - item.model.position.z) * 0.16;
         const nextScale = item.model.scale.x + (target.scale - item.model.scale.x) * 0.16;
         item.model.scale.setScalar(nextScale);
         item.opacity += (target.opacity - item.opacity) * 0.18;
@@ -649,6 +937,7 @@ ${viewerBundleSource}
       if (resizeObserver) {
         resizeObserver.disconnect();
       }
+      clearReadyAnimation();
       document.removeEventListener('message', handleNativeMessage);
       window.removeEventListener('message', handleNativeMessage);
     });
@@ -660,6 +949,12 @@ ${viewerBundleSource}
 function PhoneCaseEffectStageViewerBase({
   models,
   activeIndex,
+  cameraFitScale,
+  renderQuality = 'balanced',
+  presentationMode = 'blackGrid',
+  preloadRadius = 1,
+  showNeighborModels = false,
+  onModelStateChange,
   onDoublePressCenter,
   style,
 }: PhoneCaseEffectStageViewerProps) {
@@ -668,9 +963,11 @@ function PhoneCaseEffectStageViewerBase({
   const [modelUrlsReady, setModelUrlsReady] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [activeModelState, setActiveModelState] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [retrying, setRetrying] = useState(false);
   const [webViewRevision, setWebViewRevision] = useState(0);
   const latestActiveIndexRef = useRef(activeIndex);
+  const loadedModelIndexesRef = useRef<Set<number>>(new Set());
   latestActiveIndexRef.current = activeIndex;
   const [resolvedModels, setResolvedModels] = useState(models);
 
@@ -701,8 +998,10 @@ function PhoneCaseEffectStageViewerBase({
   }, []);
 
   useEffect(() => {
+    loadedModelIndexesRef.current.clear();
     setLoaded(false);
     setFailed(false);
+    setActiveModelState('loading');
   }, [models]);
 
   useEffect(() => {
@@ -731,7 +1030,7 @@ function PhoneCaseEffectStageViewerBase({
           model.modelUrl =
             (await withTimeout(
               resolveCachedModelUri(model.modelUrl, {
-                strategy: isActiveModel ? 'cache-first' : 'fast',
+                strategy: 'fast',
                 priority: isActiveModel ? 'high' : 'normal',
               }),
               STAGE_MODEL_CACHE_RESOLVE_TIMEOUT_MS,
@@ -770,7 +1069,16 @@ function PhoneCaseEffectStageViewerBase({
         activeIndex,
       })
     );
-  }, [activeIndex, loaded, viewerBundleSource]);
+
+    if (loadedModelIndexesRef.current.has(activeIndex)) {
+      setActiveModelState('loaded');
+      onModelStateChange?.(activeIndex, 'loaded');
+      return;
+    }
+
+    setActiveModelState('loading');
+    onModelStateChange?.(activeIndex, 'loading');
+  }, [activeIndex, loaded, onModelStateChange, viewerBundleSource]);
 
   const source = useMemo(
     () => {
@@ -783,17 +1091,28 @@ function PhoneCaseEffectStageViewerBase({
         html: buildEffectStageHtml({
           models: resolvedModels,
           activeIndex: initialActiveIndex,
+          cameraFitScale,
+          renderQuality,
+          presentationMode,
+          preloadRadius,
+          showNeighborModels,
           viewerBundleSource: viewerBundleSource ?? '',
         }),
         baseUrl: getModelCacheReadAccessUri(),
       };
     },
-    [resolvedModels, viewerBundleSource]
+    [cameraFitScale, preloadRadius, presentationMode, renderQuality, resolvedModels, showNeighborModels, viewerBundleSource]
   );
 
   const handleMessage = (event: WebViewMessageEvent) => {
     try {
-      const payload = JSON.parse(event.nativeEvent.data) as { type?: string };
+      const payload = JSON.parse(event.nativeEvent.data) as {
+        type?: string;
+        payload?: {
+          index?: number;
+          active?: boolean;
+        };
+      };
 
       if (payload.type === 'stage:loaded') {
         setLoaded(true);
@@ -803,6 +1122,36 @@ function PhoneCaseEffectStageViewerBase({
       if (payload.type === 'stage:error') {
         setLoaded(false);
         setFailed(true);
+      }
+
+      if (payload.type === 'stage:model-loading' && payload.payload?.active) {
+        const nextIndex = payload.payload.index ?? latestActiveIndexRef.current;
+        setActiveModelState('loading');
+        onModelStateChange?.(nextIndex, 'loading');
+      }
+
+      if (payload.type === 'stage:model-loaded') {
+        const nextIndex = payload.payload?.index ?? latestActiveIndexRef.current;
+        loadedModelIndexesRef.current.add(nextIndex);
+
+        if (payload.payload?.active) {
+          setLoaded(true);
+          setFailed(false);
+          setActiveModelState('loaded');
+        }
+
+        onModelStateChange?.(nextIndex, 'loaded');
+      }
+
+      if (payload.type === 'stage:model-error') {
+        const nextIndex = payload.payload?.index ?? latestActiveIndexRef.current;
+        loadedModelIndexesRef.current.delete(nextIndex);
+
+        if (payload.payload?.active) {
+          setActiveModelState('failed');
+        }
+
+        onModelStateChange?.(nextIndex, 'failed');
       }
 
       if (payload.type === 'viewer:double-press') {
@@ -823,6 +1172,8 @@ function PhoneCaseEffectStageViewerBase({
     setRetrying(true);
     setLoaded(false);
     setFailed(false);
+    setActiveModelState('loading');
+    onModelStateChange?.(nextActiveIndex, 'loading');
 
     const retryPromise =
       viewerBundleSource === ''
@@ -934,6 +1285,23 @@ function PhoneCaseEffectStageViewerBase({
             backgroundColor: '#000000',
           }}>
           {failed ? (
+            renderRetryButton()
+          ) : (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          )}
+        </View>
+      ) : null}
+      {loaded && activeModelState !== 'loaded' ? (
+        <View
+          pointerEvents={activeModelState === 'failed' ? 'auto' : 'none'}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: activeModelState === 'failed' ? 'rgba(0,0,0,0.36)' : 'rgba(0,0,0,0.16)',
+          }}>
+          {activeModelState === 'failed' ? (
             renderRetryButton()
           ) : (
             <ActivityIndicator size="small" color="#FFFFFF" />

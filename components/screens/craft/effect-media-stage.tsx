@@ -3,7 +3,7 @@ import * as Device from 'expo-device';
 import { Animated, Easing, Image, Pressable, Text, View, type ImageSourcePropType } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { PhoneCaseDesignPreview } from '@/components/phone-case';
+import { PhoneCaseDesignPreview, PhoneCaseEffectStageViewer, type PhoneCaseEffectStageModel } from '@/components/phone-case';
 import type { CatalogEffectMediaItem, CatalogEffectRenderMode } from '@/features/catalog';
 import { getCatalogEffectMediaModelCounter } from '@/features/catalog';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -27,6 +27,7 @@ type EffectMediaStageProps = {
   activeRenderQuality?: ModelRenderQuality;
   deferActiveModelMount?: boolean;
   renderActiveOnly?: boolean;
+  preferStageViewer?: boolean;
   layout?: {
     centerWidth: number;
     centerHeight: number;
@@ -790,6 +791,7 @@ export function EffectMediaStage({
   activeRenderQuality,
   deferActiveModelMount = true,
   renderActiveOnly = true,
+  preferStageViewer = false,
   layout,
 }: EffectMediaStageProps) {
   const { width: windowWidth, scaleSize } = useDesignScale();
@@ -850,6 +852,20 @@ export function EffectMediaStage({
   const centerRenderQuality: ModelRenderQuality =
     activeRenderQuality ?? (isConservativeModelDevice ? 'performance' : 'high');
   const sideRenderQuality: ModelRenderQuality = isConservativeModelDevice ? 'balanced' : 'high';
+  const stageViewerModels = hasModelItems
+    ? items.map(
+        (item): PhoneCaseEffectStageModel => ({
+          key: item.key,
+          modelUrl: item.type === 'model' ? item.modelUrl ?? '' : '',
+        })
+      )
+    : [];
+  const shouldUseStageViewer =
+    preferStageViewer &&
+    !shouldUseModelPool &&
+    renderActiveOnly &&
+    hasModelItems &&
+    currentItem?.type === 'model';
 
   return (
     <View
@@ -913,7 +929,25 @@ export function EffectMediaStage({
         </>
       ) : null}
 
-      {shouldUseModelPool ? null : (
+      {shouldUseModelPool ? null : shouldUseStageViewer ? (
+        <View style={{ position: 'absolute', left: centerWebViewLeft, top: centerTop, zIndex: 2, elevation: 2 }}>
+          <PhoneCaseEffectStageViewer
+            models={stageViewerModels}
+            activeIndex={safeIndex}
+            cameraFitScale={centerCameraFitScale}
+            renderQuality={centerRenderQuality}
+            presentationMode="blackGrid"
+            preloadRadius={1}
+            showNeighborModels={false}
+            onDoublePressCenter={onDoublePressCenter}
+            style={{
+              width: centerWebViewWidth,
+              height: centerHeight,
+              backgroundColor: '#000000',
+            }}
+          />
+        </View>
+      ) : (
         <View style={{ position: 'absolute', left: centerWebViewLeft, top: centerTop, zIndex: 2, elevation: 2 }}>
           <FadingCenterPreview
             item={currentItem}

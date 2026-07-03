@@ -181,6 +181,7 @@ export function EffectModelPreviewScreen() {
           showCounter={false}
           stageHeight={previewStageHeight}
           renderMode="mixed"
+          preferStageViewer
           layout={{
             centerWidth: 300,
             centerHeight: previewStageHeightInDesignUnits,

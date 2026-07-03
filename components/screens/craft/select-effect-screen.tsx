@@ -343,6 +343,7 @@ export function SelectEffectScreen() {
                       sidePreviewMode="image"
                       activeModelCacheStrategy="smart"
                       renderActiveOnly
+                      preferStageViewer
                       layout={{
                         centerWidth: 286,
                         centerHeight: 482,
@@ -474,6 +475,7 @@ export function SelectEffectScreen() {
                 activeRenderQuality="high"
                 deferActiveModelMount={false}
                 renderActiveOnly
+                preferStageViewer
                 layout={{
                   centerWidth: 300,
                   centerHeight: fullscreenStageHeightInDesignUnits,
