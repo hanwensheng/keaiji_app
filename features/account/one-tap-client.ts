@@ -44,6 +44,8 @@ const ONE_TAP_BRAND_COLOR = '#222222';
 const ONE_TAP_TEXT_COLOR = '#222222';
 const ONE_TAP_MUTED_TEXT_COLOR = '#9A9A9A';
 const ONE_TAP_LINK_COLOR = '#4A4A4A';
+const ONE_TAP_NETWORK_ERROR_MESSAGE = '运营商认证服务暂不可用，请检查网络后重试，或使用短信验证码登录。';
+const ONE_TAP_FALLBACK_ERROR_MESSAGE = '运营商认证服务暂不可用，请使用短信验证码登录。';
 
 let oneTapInitAttempted = false;
 let currentCarrierAgreement: CarrierAuthAgreement | null = null;
@@ -158,6 +160,32 @@ function isUnsupportedCode(code?: string) {
   return ['600004', '600007', '600008', '600009', '600017'].includes(code);
 }
 
+function normalizeOneTapErrorMessage(source: unknown, fallbackMessage = ONE_TAP_FALLBACK_ERROR_MESSAGE) {
+  const rawMessage =
+    readDeepString(source, ['msg', 'message', 'errorMsg', 'errorMessage']) ||
+    (source instanceof Error ? source.message : '') ||
+    fallbackMessage;
+  const normalizedMessage = rawMessage.trim();
+  const lowerMessage = normalizedMessage.toLowerCase();
+
+  if (
+    lowerMessage.includes('unable to reach the server') ||
+    lowerMessage.includes('network') ||
+    lowerMessage.includes('timed out') ||
+    lowerMessage.includes('timeout') ||
+    lowerMessage.includes('could not connect') ||
+    lowerMessage.includes('failed to connect')
+  ) {
+    return ONE_TAP_NETWORK_ERROR_MESSAGE;
+  }
+
+  if (!normalizedMessage || /^[\x00-\x7F\s.,!?'"():;\-[\]/\\]+$/.test(normalizedMessage)) {
+    return fallbackMessage;
+  }
+
+  return normalizedMessage;
+}
+
 function normalizeTokenPayload(source: unknown): OneTapTokenPayload | null {
   const accessToken = readDeepString(source, ['accessToken', 'token', 'loginToken', 'authToken']);
 
@@ -174,6 +202,18 @@ function normalizeTokenPayload(source: unknown): OneTapTokenPayload | null {
 
 async function invokeMaybeAsync<T = unknown>(value: Promise<T> | T) {
   return await value;
+}
+
+async function quitOneTapLoginPage(module: OneTapNativeModule) {
+  if (typeof module.quitLoginPage !== 'function') {
+    return;
+  }
+
+  try {
+    await invokeMaybeAsync(module.quitLoginPage());
+  } catch {
+    // 关闭授权页失败不影响后续错误提示和降级登录。
+  }
 }
 
 function asBoolean(value: unknown) {
@@ -450,6 +490,8 @@ export async function requestOneTapAccessToken() {
         throw new OneTapLoginError('cancelled', '已取消一键登录');
       }
 
+      await quitOneTapLoginPage(module);
+
       if (isTimeoutCode(errorCode)) {
         throw new OneTapLoginError('timeout', '运营商认证服务响应超时，请使用短信验证码登录。');
       }
@@ -458,7 +500,7 @@ export async function requestOneTapAccessToken() {
         throw new OneTapLoginError('unsupported', '当前网络环境暂不支持本机号码一键登录，请使用短信验证码登录。');
       }
 
-      const message = error instanceof Error ? error.message : '运营商认证服务暂不可用，请使用短信验证码登录。';
+      const message = normalizeOneTapErrorMessage(error);
       throw new OneTapLoginError('failed', message);
     }
 
@@ -488,7 +530,7 @@ export async function requestOneTapAccessToken() {
   try {
     rawResult = await invokeMaybeAsync(tokenInvoker.call(module, ONE_TAP_TIMEOUT_MS));
   } catch (error) {
-    const message = error instanceof Error ? error.message : '一键登录拉起失败';
+    const message = normalizeOneTapErrorMessage(error, '一键登录拉起失败，请使用短信验证码登录。');
     throw new OneTapLoginError('failed', message);
   }
 
@@ -512,8 +554,6 @@ export async function requestOneTapAccessToken() {
     throw new OneTapLoginError('unsupported', '当前网络环境暂不支持本机号码一键登录，请使用短信验证码登录。');
   }
 
-  const errorMessage =
-    readDeepString(rawResult, ['msg', 'message', 'errorMsg', 'errorMessage']) ||
-    '运营商认证服务暂不可用，请使用短信验证码登录。';
+  const errorMessage = normalizeOneTapErrorMessage(rawResult);
   throw new OneTapLoginError('failed', errorMessage);
 }
