@@ -131,10 +131,10 @@ ${viewerBundleSource}
     const root = document.getElementById('root');
     const scene = new THREE.Scene();
     const gridScene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
+    const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
     const renderer = new THREE.WebGLRenderer({
       antialias: !isLowRenderQuality(),
-      alpha: !isBlackMode,
+      alpha: true,
       powerPreference: isLowRenderQuality() ? 'low-power' : 'high-performance',
     });
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -430,6 +430,20 @@ ${viewerBundleSource}
       return loaded.scene || loaded;
     }
 
+    function normalizeObjectName(value) {
+      return String(value || '').trim().toLowerCase();
+    }
+
+    function shouldNormalizeSideMaterial(material) {
+      const materialName = normalizeObjectName(material && material.name);
+
+      if (materialName.includes('logo')) {
+        return false;
+      }
+
+      return materialName.includes('side dark lines') || materialName === 'matte metallic grey';
+    }
+
     function tuneMaterial(node) {
       if (!node.isMesh || !node.material) {
         return;
@@ -439,13 +453,44 @@ ${viewerBundleSource}
         if (!material || typeof material !== 'object') {
           continue;
         }
+
+        if (shouldNormalizeSideMaterial(material)) {
+          const materialName = normalizeObjectName(material && material.name);
+          const targetColor = materialName === 'matte metallic grey' ? 0.62 : 0.58;
+
+          if (material.color) {
+            material.color.setRGB(targetColor, targetColor, targetColor);
+          }
+
+          if (typeof material.metalness === 'number') {
+            material.metalness = Math.min(material.metalness, 0.02);
+          }
+
+          if (typeof material.roughness === 'number') {
+            material.roughness = Math.max(material.roughness, 0.68);
+          }
+        }
+
+        const materialName = normalizeObjectName(material.name);
+        const isCaseShellMaterial =
+          materialName === 'base' ||
+          materialName.includes('材质') ||
+          typeof material.transmission === 'number' ||
+          typeof material.clearcoat === 'number' ||
+          typeof material.specularIntensity === 'number';
+
+        if (!isCaseShellMaterial) {
+          material.needsUpdate = true;
+          continue;
+        }
+
         if (material.specularColor && typeof material.specularColor.r === 'number') {
           material.specularColor.r = Math.min(material.specularColor.r, 1);
           material.specularColor.g = Math.min(material.specularColor.g, 1);
           material.specularColor.b = Math.min(material.specularColor.b, 1);
         }
         if (typeof material.envMapIntensity === 'number') {
-          material.envMapIntensity = Math.min(Math.max(material.envMapIntensity, 0.55), 1.1);
+          material.envMapIntensity = Math.min(Math.max(material.envMapIntensity, 0.6), 1.2);
         }
         material.needsUpdate = true;
       }
@@ -535,12 +580,16 @@ ${viewerBundleSource}
       groundGrid.visible = camera.position.y > hideBelowY;
     }
 
-    function resize() {
+    function syncRendererSize() {
       const width = root.clientWidth || 1;
       const height = root.clientHeight || 1;
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height, false);
+    }
+
+    function resize() {
+      syncRendererSize();
       frameStage();
     }
 
@@ -648,6 +697,7 @@ ${viewerBundleSource}
       if (!length) {
         return;
       }
+      syncRendererSize();
       const previousIndex = wrapIndex(activeIndex - 1, length);
       const nextIndex = wrapIndex(activeIndex + 1, length);
       const maxRadius = loadedModels.reduce((current, item) => {
@@ -719,8 +769,10 @@ ${viewerBundleSource}
     function applyModelOpacity(item, opacity) {
       item.model.visible = opacity > 0.01;
       for (const material of item.materials) {
+        const baseOpacity = typeof material.userData.baseOpacity === 'number' ? material.userData.baseOpacity : 1;
+        const nextOpacity = baseOpacity * opacity;
         material.transparent = opacity < 0.999 || material.userData.wasTransparent;
-        material.opacity = opacity;
+        material.opacity = nextOpacity;
         material.needsUpdate = true;
       }
     }
@@ -744,6 +796,7 @@ ${viewerBundleSource}
             const materials = collectModelMaterials(model);
             for (const material of materials) {
               material.userData.wasTransparent = Boolean(material.transparent);
+              material.userData.baseOpacity = typeof material.opacity === 'number' ? material.opacity : 1;
             }
             resolve({ key: item.key, index, model, materials, target: { x: 0, z: 0, scale: 0, opacity: 0 }, opacity: 0 });
           },
@@ -802,10 +855,12 @@ ${viewerBundleSource}
             if (index === activeIndex) {
               updateLayout(true);
               runReadyAnimation();
+              notifyStageModelLoaded(index, { active: true });
+              return;
             }
             postViewerMessage('stage:model-loaded', {
               index,
-              active: index === activeIndex,
+              active: false,
               count: loadedModels.filter(Boolean).length,
             });
           })
@@ -820,23 +875,23 @@ ${viewerBundleSource}
     }
 
     async function init() {
+      const requestedIndex = activeIndex;
+
       try {
-        postViewerMessage('stage:model-loading', { index: activeIndex, active: true });
-        await loadModelAtIndex(activeIndex);
+        postViewerMessage('stage:model-loading', { index: requestedIndex, active: true });
+        await loadModelAtIndex(requestedIndex);
         updateLayout(true);
         postViewerMessage('stage:loaded', { count: loadedModels.filter(Boolean).length });
-        postViewerMessage('stage:model-loaded', {
-          index: activeIndex,
-          active: true,
-          count: loadedModels.filter(Boolean).length,
-        });
-        runReadyAnimation();
+        notifyStageModelLoaded(requestedIndex, { active: requestedIndex === activeIndex });
+        if (requestedIndex === activeIndex) {
+          runReadyAnimation();
+        }
         preloadNeighborModels();
       } catch (error) {
         postViewerMessage('stage:error', { message: String(error && error.message ? error.message : error || 'load failed') });
         postViewerMessage('stage:model-error', {
-          index: activeIndex,
-          active: true,
+          index: requestedIndex,
+          active: requestedIndex === activeIndex,
           message: String(error && error.message ? error.message : error || 'load failed'),
         });
       }
@@ -848,35 +903,31 @@ ${viewerBundleSource}
         if (message.type === 'stage:set-active') {
           activeIndex = Math.max(0, Math.min(Number(message.activeIndex || 0), Math.max(loadedModels.length - 1, 0)));
           if (loadedModels[activeIndex]) {
+            const requestedIndex = activeIndex;
             updateLayout(false);
-            postViewerMessage('stage:model-loaded', {
-              index: activeIndex,
-              active: true,
-              cached: true,
-              count: loadedModels.filter(Boolean).length,
-            });
+            notifyStageModelLoaded(requestedIndex, { active: true, cached: true });
             runReadyAnimation();
             preloadNeighborModels();
             return;
           }
 
-          postViewerMessage('stage:model-loading', { index: activeIndex, active: true });
-          void loadModelAtIndex(activeIndex)
+          const requestedIndex = activeIndex;
+          postViewerMessage('stage:model-loading', { index: requestedIndex, active: true });
+          void loadModelAtIndex(requestedIndex)
             .then(() => {
+              const isStillActive = requestedIndex === activeIndex;
               updateLayout(false);
               postViewerMessage('stage:loaded', { count: loadedModels.filter(Boolean).length });
-              postViewerMessage('stage:model-loaded', {
-                index: activeIndex,
-                active: true,
-                count: loadedModels.filter(Boolean).length,
-              });
-              runReadyAnimation();
+              notifyStageModelLoaded(requestedIndex, { active: isStillActive });
+              if (isStillActive) {
+                runReadyAnimation();
+              }
               preloadNeighborModels();
             })
             .catch((error) => {
               postViewerMessage('stage:model-error', {
-                index: activeIndex,
-                active: true,
+                index: requestedIndex,
+                active: requestedIndex === activeIndex,
                 message: String(error && error.message ? error.message : error || 'load failed'),
               });
             });
@@ -901,6 +952,25 @@ ${viewerBundleSource}
       renderer.clearDepth();
       renderer.render(scene, camera);
       renderer.autoClear = true;
+    }
+
+    function notifyStageModelLoaded(index, options) {
+      const isActive = Boolean(options && options.active);
+      const cached = Boolean(options && options.cached);
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          syncRendererSize();
+          frameStage();
+          renderFrame();
+          postViewerMessage('stage:model-loaded', {
+            index,
+            active: isActive,
+            cached,
+            count: loadedModels.filter(Boolean).length,
+          });
+        });
+      });
     }
 
     function animate(now) {
@@ -1311,6 +1381,7 @@ function PhoneCaseEffectStageViewerBase({
         }}
         scrollEnabled={false}
         bounces={false}
+        androidLayerType="hardware"
         containerStyle={{ backgroundColor: '#000000' }}
         style={{ flex: 1, backgroundColor: '#000000' }}
       />

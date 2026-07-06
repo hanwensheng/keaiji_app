@@ -6,6 +6,7 @@ import { DeviceNotDetectedSheet } from '@/components/home/device-not-detected-sh
 import { HomeStartPanel } from '@/components/home/home-start-panel';
 import { UnsupportedDeviceSheet } from '@/components/home/unsupported-device-sheet';
 import { prefetchDeviceModelAssets } from '@/features/app-cache/model-cache';
+import { prefetchCatalogEffectModels } from '@/features/catalog/effect-model-prefetch';
 import type { CatalogBrand, CatalogModel } from '@/features/catalog';
 import {
   createDraftFromSupportedDevice,
@@ -120,6 +121,10 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       lastAutoResolvedModelRef.current = null;
       lastPrefetchedModelAssetKeyRef.current = null;
       pendingDeviceCheckRef.current = null;
+      matchingDeviceRef.current = false;
+      launchingDesignRef.current = false;
+      setMatchingDevice(false);
+      setLaunchingDesign(false);
     }
   }, [showStartPanel]);
 
@@ -129,8 +134,9 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       return null;
     }
 
+    const shouldShowBlockingLoading = openSheet;
     matchingDeviceRef.current = true;
-    setMatchingDevice(true);
+    setMatchingDevice(shouldShowBlockingLoading);
     setDeviceSupportStatus('checking');
 
     try {
@@ -153,6 +159,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
         if (lastPrefetchedModelAssetKeyRef.current !== modelAssetKey) {
           lastPrefetchedModelAssetKeyRef.current = modelAssetKey;
           void prefetchDeviceModelAssets(result.matched.model, 'normal');
+          void prefetchCatalogEffectModels('normal');
         }
         // 机型支持时不弹窗
         return result;

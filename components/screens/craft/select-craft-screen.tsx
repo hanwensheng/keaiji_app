@@ -814,9 +814,25 @@ export function SelectCraftScreen() {
     routeTab,
   ]);
 
+  const handleHydrateDraftError = useCallback(() => {
+    setCurrentDraftId(null);
+    setCurrentModel('选择手机型号');
+    setSelectedEffectKey(null);
+    setSelectedEffectLabel(null);
+    setSelectedMaterialKey(null);
+    setSelectedMaterialLabel(null);
+    setSelectedVariantKey(null);
+    setDiySummary(null);
+    setPreviewModelAssets({});
+    setActiveHomePrimaryTab('my-designs');
+    setCreatingDraft(false);
+    setTransitioningMessage(null);
+    setHasResolvedDraftOnce(true);
+  }, []);
+
   useEffect(() => {
-    void hydrateDraft();
-  }, [hydrateDraft]);
+    void hydrateDraft().catch(handleHydrateDraftError);
+  }, [handleHydrateDraftError, hydrateDraft]);
 
   useEffect(() => {
     void hydrateCatalogOptions();
@@ -832,9 +848,9 @@ export function SelectCraftScreen() {
     useCallback(() => {
       previewOpeningRef.current = false;
       setPreviewing(false);
-      void hydrateDraft();
+      void hydrateDraft().catch(handleHydrateDraftError);
       void hydrateCatalogOptions();
-    }, [hydrateCatalogOptions, hydrateDraft])
+    }, [handleHydrateDraftError, hydrateCatalogOptions, hydrateDraft])
   );
 
   const selectedEffectTitle =
