@@ -6,7 +6,7 @@
 
 - Expo 项目：`@caohuiboss/keaiji`
 - iOS Bundle ID：`com.jianxi.keaiji`
-- Apple Team：`85Z33V782J`，`Xunwei Information Technology (Suzhou) Co., Ltd`
+- Apple Team：`PKSZAR4GAJ`，`Henan Jianxi Information Technology Consultancy Services Co., Ltd. (Company/Organization)`
 - 内测构建 profile：`preview-ipa`
 - 带接口日志的内测构建 profile：`preview-ipa-debug`
 - 生产构建 profile：`production`
@@ -46,7 +46,15 @@ How would you like to register your devices? -> Input
 npm run ios:devices
 ```
 
-新增设备后必须重新打包，因为 iOS Ad Hoc 包只支持构建时写入 provisioning profile 的设备。
+新增设备后必须先同步项目正在使用的 Ad Hoc provisioning profile，再重新打包，因为 iOS Ad Hoc 包只支持构建时写入 provisioning profile 的设备。
+
+如果 `ios:local:build` 仍显示旧设备列表，执行：
+
+```bash
+npm run ios:credentials
+```
+
+然后进入 `Build Credentials -> All: Set up all the required credentials to build your project`，勾选新的 iPhone 设备后保存。
 
 ## 打 iOS 测试包
 

@@ -13,6 +13,8 @@ function parseArgs(argv) {
     prebuildOnly: false,
     skipPreflight: false,
     clearCache: false,
+    refreshAdHocProvisioningProfile:
+      process.env.LOCAL_IOS_REFRESH_ADHOC_PROFILE === '1' || process.env.LOCAL_IOS_REFRESH_ADHOC_PROFILE === 'true',
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -36,6 +38,8 @@ function parseArgs(argv) {
       options.skipPreflight = true;
     } else if (arg === '--clear-cache') {
       options.clearCache = true;
+    } else if (arg === '--refresh-ad-hoc-provisioning-profile') {
+      options.refreshAdHocProvisioningProfile = true;
     } else if (arg === '--simulator') {
       options.profile = 'ios-simulator';
     } else if (arg === '--help' || arg === '-h') {
@@ -78,6 +82,8 @@ Flags:
   --prebuild-only         Run native patch + expo prebuild, then stop
   --skip-preflight        Skip local tool checks
   --clear-cache           Pass --clear-cache to EAS local build
+  --refresh-ad-hoc-provisioning-profile
+                         Refresh the managed Ad Hoc provisioning profile from Apple before gathering credentials
 `);
 }
 
@@ -102,6 +108,14 @@ function buildEnv(env = {}) {
     GIT_CONFIG_VALUE_0: 'HTTP/1.1',
     ...env,
   };
+}
+
+function hasAscApiKeyInEnv(env = process.env) {
+  return Boolean(env.EXPO_ASC_API_KEY_PATH && env.EXPO_ASC_KEY_ID && env.EXPO_ASC_ISSUER_ID);
+}
+
+function isManagedAdHocProfile(profile) {
+  return profile === 'preview-ipa' || profile === 'preview-ipa-debug';
 }
 
 function run(command, args, options = {}) {
@@ -334,14 +348,32 @@ function main() {
     '--local',
     '--output',
     options.artifactPath,
-    '--non-interactive',
   ];
 
   if (options.clearCache) {
     easArgs.push('--clear-cache');
   }
 
-  runWithRetry('npx', easArgs, { retries: 1 });
+  const isAdHocProfile = isManagedAdHocProfile(options.profile);
+  const shouldRefreshAdHocProvisioningProfile = options.refreshAdHocProvisioningProfile && isAdHocProfile;
+
+  if (shouldRefreshAdHocProvisioningProfile) {
+    if (!hasAscApiKeyInEnv()) {
+      throw new Error(
+        'Refreshing the Ad Hoc provisioning profile requires App Store Connect API key env vars: EXPO_ASC_API_KEY_PATH, EXPO_ASC_KEY_ID, EXPO_ASC_ISSUER_ID.'
+      );
+    }
+    log('Refreshing managed Ad Hoc provisioning profile before build.');
+    easArgs.push('--refresh-ad-hoc-provisioning-profile');
+  } else if (options.refreshAdHocProvisioningProfile && !isAdHocProfile) {
+    log(`Skipping Ad Hoc provisioning refresh for non-Ad-Hoc profile: ${options.profile}`);
+  }
+
+  easArgs.push('--non-interactive');
+
+  runWithRetry('npx', easArgs, {
+    retries: 1,
+  });
   log(`Artifact: ${options.artifactPath}`);
 }
 
