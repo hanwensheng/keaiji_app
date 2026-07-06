@@ -876,16 +876,33 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       const maxElementScale = isImageLikeElement ? DIY_MAX_IMAGE_ELEMENT_SCALE : DIY_MAX_ELEMENT_SCALE;
       const maxWidth = DIY_CANVAS_WIDTH * maxElementScale;
       const maxHeight = DIY_CANVAS_HEIGHT * maxElementScale;
-      const nextWidth = clamp(
-        patch.width ?? element.transform.width,
-        DIY_MIN_ELEMENT_SIZE,
-        maxWidth
-      );
-      const nextHeight = clamp(
-        patch.height ?? element.transform.height,
-        DIY_MIN_ELEMENT_SIZE,
-        maxHeight
-      );
+      const rawWidth = patch.width ?? element.transform.width;
+      const rawHeight = patch.height ?? element.transform.height;
+      const nextSize = (() => {
+        if (!isImageLikeElement) {
+          return {
+            width: clamp(rawWidth, DIY_MIN_ELEMENT_SIZE, maxWidth),
+            height: clamp(rawHeight, DIY_MIN_ELEMENT_SIZE, maxHeight),
+          };
+        }
+
+        const safeWidth = Math.max(rawWidth, 1);
+        const safeHeight = Math.max(rawHeight, 1);
+        const maxRatio = Math.min(maxWidth / safeWidth, maxHeight / safeHeight, 1);
+        const minRatio = Math.max(
+          DIY_MIN_ELEMENT_SIZE / safeWidth,
+          DIY_MIN_ELEMENT_SIZE / safeHeight,
+          1
+        );
+        const resizeRatio = maxRatio < 1 ? maxRatio : minRatio > 1 ? minRatio : 1;
+
+        return {
+          width: safeWidth * resizeRatio,
+          height: safeHeight * resizeRatio,
+        };
+      })();
+      const nextWidth = nextSize.width;
+      const nextHeight = nextSize.height;
       const imageOverflowX = DIY_CANVAS_WIDTH * DIY_IMAGE_OVERFLOW_RATIO;
       const imageOverflowY = DIY_CANVAS_HEIGHT * DIY_IMAGE_OVERFLOW_RATIO;
       const visibleEdgeX = Math.min(DIY_MIN_VISIBLE_EDGE, nextWidth);

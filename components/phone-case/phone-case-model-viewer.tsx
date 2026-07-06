@@ -634,6 +634,73 @@ ${viewerBundleSource}
       return texture;
     }
 
+    function createLayerCompositeTexture(backgroundLayerTexture, foregroundLayerTexture, backgroundOpacity) {
+      const backgroundSource = getTextureImageSize(backgroundLayerTexture);
+      const foregroundSource = getTextureImageSize(foregroundLayerTexture);
+
+      if (!backgroundSource && !foregroundSource) {
+        return null;
+      }
+
+      if (!backgroundSource) {
+        return foregroundLayerTexture;
+      }
+
+      if (!foregroundSource) {
+        return backgroundLayerTexture;
+      }
+
+      const size = Math.max(
+        backgroundSource.width,
+        backgroundSource.height,
+        foregroundSource.width,
+        foregroundSource.height
+      );
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const context = canvas.getContext('2d');
+
+      if (!context) {
+        return foregroundLayerTexture || backgroundLayerTexture;
+      }
+
+      context.clearRect(0, 0, size, size);
+      context.globalAlpha = Math.min(Math.max(Number(backgroundOpacity ?? 1), 0), 1);
+      context.drawImage(
+        backgroundSource.image,
+        0,
+        0,
+        backgroundSource.width,
+        backgroundSource.height,
+        0,
+        0,
+        size,
+        size
+      );
+      context.globalAlpha = 1;
+      context.drawImage(
+        foregroundSource.image,
+        0,
+        0,
+        foregroundSource.width,
+        foregroundSource.height,
+        0,
+        0,
+        size,
+        size
+      );
+
+      postViewerMessage('texture:composite', {
+        width: size,
+        height: size,
+        hasBackground: Boolean(backgroundSource),
+        hasForeground: Boolean(foregroundSource)
+      });
+
+      return createCanvasTexture(canvas);
+    }
+
     function applyTexture(node, texture, transparent, renderOrder, side, opacity) {
       if (!node.isMesh || !texture || !node.material) {
         return;
@@ -1397,6 +1464,25 @@ async function init() {
             const normalizedSideMaterials = [];
             let appliedBackground = false;
             let appliedForeground = false;
+            let hasBackgroundMesh = false;
+
+            model.traverse((node) => {
+              const name = String(node.name || '').trim().toLowerCase();
+
+              if (name === 'background') {
+                hasBackgroundMesh = true;
+              }
+            });
+
+            const compositeEditableTexture =
+              !hasBackgroundMesh && editableBackgroundTexture && foregroundTexture
+                ? createLayerCompositeTexture(
+                    editableBackgroundTexture,
+                    foregroundTexture,
+                    config.backgroundLayerOpacity
+                  )
+                : null;
+
             model.traverse((node) => {
               const name = String(node.name || '').trim().toLowerCase();
               if (node.isMesh) {
@@ -1424,7 +1510,10 @@ async function init() {
               }
 
               if (name === 'foreground') {
-                const foregroundLayerTexture = foregroundTexture || (!backgroundTexture ? editableBackgroundTexture : null);
+                const foregroundLayerTexture =
+                  compositeEditableTexture ||
+                  foregroundTexture ||
+                  (!hasBackgroundMesh || !backgroundTexture ? editableBackgroundTexture : null);
                 applyTexture(node, foregroundLayerTexture, true, 30, THREE.FrontSide);
                 appliedForeground = Boolean(foregroundLayerTexture);
                 return;
@@ -1442,6 +1531,7 @@ async function init() {
               normalizedSideMaterials,
               appliedBackground,
               appliedForeground,
+              hasBackgroundMesh,
               hasBackgroundTexture: Boolean(backgroundTexture),
               hasForegroundTexture: Boolean(foregroundTexture),
               backgroundTextureSize: backgroundTexture && backgroundTexture.image

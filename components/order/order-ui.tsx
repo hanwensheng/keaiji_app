@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type Dispatch, type PropsWithChildren, type ReactNode, type SetStateAction } from 'react';
-import { Image, Pressable, Text, View, type ImageSourcePropType, type ViewStyle } from 'react-native';
+import { Image, Pressable, Text, View, type ImageResizeMode, type ImageSourcePropType, type ViewStyle } from 'react-native';
 
 import { MineCard, MineCheckCircleIcon, MineCircleIcon, MineChevronDownIcon, MineChevronIcon, MineChevronUpIcon } from '@/components/mine';
 import type { OrderAddressSnapshot, OrderCouponSnapshot, OrderRecord, OrderStatus, OrderTabKey } from '@/features/order';
@@ -211,9 +211,11 @@ export function OrderStatusTabs({
 export function OrderProductPreview({
   previewUri,
   compact = false,
+  resizeMode = 'cover',
 }: {
   previewUri?: string;
   compact?: boolean;
+  resizeMode?: ImageResizeMode;
 }) {
   const { scaleSize } = useDesignScale();
   const source: ImageSourcePropType = previewUri ? { uri: previewUri } : DEFAULT_PHONE_SOURCE;
@@ -221,7 +223,7 @@ export function OrderProductPreview({
   return (
     <Image
       source={source}
-      resizeMode="cover"
+      resizeMode={resizeMode}
       style={{
         width: scaleSize(compact ? 36 : 46),
         height: scaleSize(compact ? 72 : 82),

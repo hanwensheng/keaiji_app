@@ -333,7 +333,7 @@ export function OrderConfirmScreen() {
             }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
               <View pointerEvents="none">
-                <OrderProductPreview previewUri={product?.previewUri} />
+                <OrderProductPreview previewUri={product?.previewUri} resizeMode="contain" />
               </View>
 
               <View style={{ flex: 1, marginLeft: scaleSize(14) }}>

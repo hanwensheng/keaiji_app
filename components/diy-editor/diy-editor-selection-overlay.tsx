@@ -48,6 +48,10 @@ type MultiTouchSession = {
   rotationDelta: number;
 };
 
+function isProportionalResizeElement(element: DiyElement) {
+  return element.type === 'image' || element.type === 'cutout' || element.type === 'sticker';
+}
+
 /**
  * 选中元素时的控制边框与操作手柄。
  * 使用 Gesture Handler 统一承接拖拽、双击、双指缩放/平移/旋转，以及控制手柄操作。
@@ -318,16 +322,38 @@ export function DiyEditorSelectionOverlay({
         })
         .onUpdate((event) => {
           const scaleValue = Math.max(callbacksRef.current.gestureScale, 0.0001);
+          const snapshot = resizeSnapshotRef.current;
+          const deltaX = event.translationX / scaleValue;
+          const deltaY = event.translationY / scaleValue;
+
+          if (isProportionalResizeElement(element)) {
+            const widthRatio = (snapshot.width + deltaX) / Math.max(snapshot.width, 1);
+            const heightRatio = (snapshot.height - deltaY) / Math.max(snapshot.height, 1);
+            const scaleRatio =
+              Math.abs(deltaX) >= Math.abs(deltaY) ? widthRatio : heightRatio;
+            const nextWidth = snapshot.width * scaleRatio;
+            const nextHeight = snapshot.height * scaleRatio;
+
+            throttledUpdateTransform({
+              width: nextWidth,
+              height: nextHeight,
+              y: snapshot.y + snapshot.height - nextHeight,
+            });
+            return;
+          }
+
+          const nextHeight = snapshot.height - deltaY;
           throttledUpdateTransform({
-            width: resizeSnapshotRef.current.width + event.translationX / scaleValue,
-            height: resizeSnapshotRef.current.height + event.translationY / scaleValue,
+            width: snapshot.width + deltaX,
+            height: nextHeight,
+            y: snapshot.y + snapshot.height - nextHeight,
           });
         })
         .onFinalize(() => {
           flushPendingUpdate();
           callbacksRef.current.onFinishGesture();
         }),
-    [disabled, flushPendingUpdate, throttledUpdateTransform]
+    [disabled, element, flushPendingUpdate, throttledUpdateTransform]
   );
 
   const rotateHandleGesture = useMemo(
@@ -342,7 +368,7 @@ export function DiyEditorSelectionOverlay({
         })
         .onUpdate((event) => {
           throttledUpdateTransform({
-            rotation: rotateSnapshotRef.current.rotation + event.translationX * 0.8,
+            rotation: rotateSnapshotRef.current.rotation - event.translationX * 0.8,
           });
         })
         .onFinalize(() => {

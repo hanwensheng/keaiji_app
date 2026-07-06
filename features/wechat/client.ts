@@ -541,7 +541,7 @@ export async function requestWechatPay(
     }
 
     const appActiveTask = resolveOnAppActive
-      ? new Promise<PayResultPayload>((_, reject) => {
+      ? new Promise<PayResultPayload>((resolve) => {
           let didLeaveApp = AppState.currentState !== 'active';
           appActiveSubscription = AppState.addEventListener('change', (nextState) => {
             if (nextState !== 'active') {
@@ -562,7 +562,14 @@ export async function requestWechatPay(
               debugWechat('pay returned active without callback', {
                 graceMs: WECHAT_PAY_RETURN_GRACE_MS,
               });
-              reject(new Error('未收到微信支付结果，请在订单列表确认后重试。'));
+              resolve({
+                errorCode: WECHAT_RESULT_OK,
+                errorMessage: '',
+                extraInfo: options.extraData,
+                openId: '',
+                returnKey: '',
+                transaction: '',
+              });
             }, WECHAT_PAY_RETURN_GRACE_MS);
           });
         })
