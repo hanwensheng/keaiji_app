@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   InteractionManager,
   Modal,
@@ -204,11 +205,13 @@ function DiyHelpModal({
 
 function DiyLeaveConfirmSheet({
   visible,
+  saving = false,
   onClose,
   onContinueEdit,
   onSaveAndLeave,
 }: {
   visible: boolean;
+  saving?: boolean;
   onClose: () => void;
   onContinueEdit: () => void;
   onSaveAndLeave: () => void;
@@ -223,8 +226,8 @@ function DiyLeaveConfirmSheet({
   return (
     <BottomSheetModal
       visible={visible}
-      onClose={onClose}
-      closeOnOverlayPress
+      onClose={saving ? undefined : onClose}
+      closeOnOverlayPress={!saving}
       overlayOpacity={0.35}
       sheetStyle={{
         minHeight: sheetHeight,
@@ -241,6 +244,7 @@ function DiyLeaveConfirmSheet({
         }}>
         <Pressable
           accessibilityRole="button"
+          disabled={saving}
           onPress={onClose}
           style={{
             position: 'absolute',
@@ -250,6 +254,7 @@ function DiyLeaveConfirmSheet({
             height: scaleSize(16),
             alignItems: 'center',
             justifyContent: 'center',
+            opacity: saving ? 0.45 : 1,
           }}>
           <DiyEditorSheetCloseIcon size={scaleSize(16)} />
         </Pressable>
@@ -278,6 +283,7 @@ function DiyLeaveConfirmSheet({
               gap: scaleSize(15),
             }}>
             <Pressable
+              disabled={saving}
               onPress={onContinueEdit}
               style={{
                 flex: 1,
@@ -288,12 +294,14 @@ function DiyLeaveConfirmSheet({
                 backgroundColor: '#FFFFFF',
                 alignItems: 'center',
                 justifyContent: 'center',
+                opacity: saving ? 0.7 : 1,
               }}>
               <Text style={{ color: '#222222', fontSize: scaleSize(14), fontWeight: '500' }}>
                 继续编辑
               </Text>
             </Pressable>
             <Pressable
+              disabled={saving}
               onPress={onSaveAndLeave}
               style={{
                 flex: 1,
@@ -302,10 +310,15 @@ function DiyLeaveConfirmSheet({
                 backgroundColor: '#222222',
                 alignItems: 'center',
                 justifyContent: 'center',
+                opacity: saving ? 0.7 : 1,
               }}>
-              <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '500' }}>
-                保存并返回
-              </Text>
+              {saving ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '500' }}>
+                  保存并返回
+                </Text>
+              )}
             </Pressable>
           </View>
         </View>
@@ -339,6 +352,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const previewOpeningRef = useRef(false);
   const [exportLayerMode, setExportLayerMode] = useState<ExportLayerMode>('composite');
   const [submitting, setSubmitting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [cutoutPanelVisible, setCutoutPanelVisible] = useState(false);
   const [cutoutPanelMode, setCutoutPanelMode] = useState<'library' | 'guide'>('library');
@@ -716,11 +730,15 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         ...exportImages,
       });
     } catch {
-      Alert.alert('保存失败', '当前 DIY 草稿保存失败，请稍后重试。');
+      // 保存失败已由编辑器状态承接，避免频繁点击时弹出原生提示。
     }
   }, [captureOrderPrintImages, saveNow]);
 
   const handleRequestLeave = useCallback(() => {
+    if (leaving || submitting) {
+      return;
+    }
+
     if (pendingCutoutAsset) {
       showGlobalToast('请先确认或取消当前抠图结果');
       return;
@@ -728,28 +746,36 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
     closeAllEditorPopups();
     setLeaveConfirmVisible(true);
-  }, [closeAllEditorPopups, pendingCutoutAsset]);
+  }, [closeAllEditorPopups, leaving, pendingCutoutAsset, submitting]);
 
   const handleConfirmLeave = useCallback(async () => {
-    setLeaveConfirmVisible(false);
+    if (leaving) {
+      return;
+    }
+
+    setLeaving(true);
     try {
+      await waitForNextFrame();
       if (hasEditableContent) {
         await handleSave();
       }
-    } finally {
-      if (shouldReturnHomeFromLoginFlow) {
-        router.replace('/home');
-        return;
-      }
-
-      if (router.canGoBack()) {
-        router.back();
-        return;
-      }
-
-      router.replace('/home');
+    } catch {
+      setLeaving(false);
+      return;
     }
-  }, [handleSave, hasEditableContent, router, shouldReturnHomeFromLoginFlow]);
+
+    if (shouldReturnHomeFromLoginFlow) {
+      router.replace('/home');
+      return;
+    }
+
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
+    router.replace('/home');
+  }, [handleSave, hasEditableContent, leaving, router, shouldReturnHomeFromLoginFlow]);
 
   /**
    * 打开使用说明。
@@ -768,6 +794,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    * 提交设计并回到手机工艺页。
    */
   const handleSubmit = useCallback(async () => {
+    if (submitting) {
+      return;
+    }
+
     if (pendingCutoutAsset) {
       showGlobalToast('请先确认或取消当前抠图结果');
       return;
@@ -777,6 +807,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       setSubmitConfirmVisible(false);
       closeAllEditorPopups();
       setSubmitting(true);
+      await waitForNextFrame();
       const exportImages = await captureOrderPrintImages();
       const savedDraft = await submitDraft({
         ...exportImages,
@@ -803,9 +834,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     } finally {
       setSubmitting(false);
     }
-  }, [captureOrderPrintImages, closeAllEditorPopups, pendingCutoutAsset, router, shouldOpenCutoutGuideFromRoute, submitDraft]);
+  }, [captureOrderPrintImages, closeAllEditorPopups, pendingCutoutAsset, router, shouldOpenCutoutGuideFromRoute, submitDraft, submitting]);
 
   const handleOpenSubmitConfirm = useCallback(() => {
+    if (leaving || submitting) {
+      return;
+    }
+
     if (pendingCutoutAsset) {
       showGlobalToast('请先确认或取消当前抠图结果');
       return;
@@ -813,7 +848,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
     closeAllEditorPopups();
     setSubmitConfirmVisible(true);
-  }, [closeAllEditorPopups, pendingCutoutAsset]);
+  }, [closeAllEditorPopups, leaving, pendingCutoutAsset, submitting]);
 
   /**
    * 点击画布元素时自动切换到对应场景。
@@ -1572,8 +1607,17 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
       <DiyLeaveConfirmSheet
         visible={leaveConfirmVisible}
-        onClose={() => setLeaveConfirmVisible(false)}
-        onContinueEdit={() => setLeaveConfirmVisible(false)}
+        saving={leaving}
+        onClose={() => {
+          if (!leaving) {
+            setLeaveConfirmVisible(false);
+          }
+        }}
+        onContinueEdit={() => {
+          if (!leaving) {
+            setLeaveConfirmVisible(false);
+          }
+        }}
         onSaveAndLeave={handleConfirmLeave}
       />
     </View>

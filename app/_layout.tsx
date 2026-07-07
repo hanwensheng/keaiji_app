@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { initializeAuthSession, registerAuthInterceptorHandlers } from '@/api';
 import { GlobalToastHost } from '@/components/ui/global-toast-host';
+import { NetworkFloatingMonitor } from '@/components/ui/network-floating-monitor';
 import { getLatestLoginReturnTo } from '@/features/account/login-return-to';
 import { useAppResetSignal } from '@/features/app-cache';
 
@@ -136,6 +137,7 @@ export default function RootLayout() {
           </Stack>
           <StatusBar style="dark" />
           <GlobalToastHost />
+          <NetworkFloatingMonitor />
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

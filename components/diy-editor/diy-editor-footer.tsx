@@ -72,6 +72,7 @@ export const DiyEditorFooter = memo(function DiyEditorFooter({
 
         <Pressable
           onPress={onSubmit}
+          disabled={submitting}
           style={{
             width: scaleSize(220),
             height: scaleSize(50),
