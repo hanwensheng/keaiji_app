@@ -4,12 +4,32 @@ import { PanResponder, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type LatencyState = 'checking' | 'online' | 'offline' | 'timeout';
+type LinkProbeState = 'checking' | 'ok' | 'timeout';
+type LinkProbeTarget = {
+  key: string;
+  label: string;
+  url: string;
+  measureSpeed?: boolean;
+};
+type LinkProbeResult = {
+  key: string;
+  latencyMs?: number;
+  speedKbps?: number;
+  state: LinkProbeState;
+};
 
 const WIDGET_WIDTH = 78;
 const WIDGET_HEIGHT = 46;
+const EXPANDED_WIDGET_WIDTH = 184;
+const EXPANDED_WIDGET_HEIGHT = 178;
 const EDGE_PADDING = 10;
-const PROBE_INTERVAL_MS = 5000;
+const PROBE_INTERVAL_MS = 3000;
 const PROBE_TIMEOUT_MS = 3500;
+const LINK_PROBE_INTERVAL_MS = 9000;
+const LINK_PROBE_TIMEOUT_MS = 4500;
+const OSS_PROBE_URL =
+  process.env.EXPO_PUBLIC_NETWORK_MONITOR_OSS_URL?.trim() ||
+  'https://keaiji.oss-cn-beijing.aliyuncs.com/images/1779188128580_base_texture_sample_ipmax_transparent.png';
 
 function shouldShowMonitor() {
   const flag = process.env.EXPO_PUBLIC_NETWORK_MONITOR_ENABLED?.trim().toLowerCase();
@@ -33,6 +53,37 @@ function getProbeBaseUrl() {
   }
 
   return 'https://www.baidu.com/favicon.ico';
+}
+
+function getProbeTargets(): LinkProbeTarget[] {
+  return [
+    {
+      key: 'api',
+      label: '项目接口',
+      url: getProbeBaseUrl(),
+    },
+    {
+      key: 'oss',
+      label: '阿里OSS',
+      url: OSS_PROBE_URL,
+      measureSpeed: true,
+    },
+    {
+      key: 'baidu',
+      label: '百度',
+      url: 'https://www.baidu.com/favicon.ico',
+    },
+    {
+      key: 'tencent',
+      label: '腾讯',
+      url: 'https://www.qq.com/favicon.ico',
+    },
+    {
+      key: 'aliyun',
+      label: '阿里云',
+      url: 'https://www.aliyun.com/favicon.ico',
+    },
+  ];
 }
 
 function withCacheBuster(url: string) {
@@ -138,6 +189,76 @@ function resolveLatencyText(latencyMs: number | null, latencyState: LatencyState
   return latencyMs === null ? '--ms' : `${latencyMs}ms`;
 }
 
+function isDefinitelyOffline(type: string, isConnected: boolean | null) {
+  return type === 'none' || isConnected === false;
+}
+
+function formatSpeed(speedKbps?: number) {
+  if (!speedKbps || !Number.isFinite(speedKbps)) {
+    return '';
+  }
+
+  if (speedKbps >= 1024) {
+    return `${(speedKbps / 1024).toFixed(1)}MB/s`;
+  }
+
+  return `${Math.round(speedKbps)}KB/s`;
+}
+
+function formatProbeValue(result?: LinkProbeResult) {
+  if (!result || result.state === 'checking') {
+    return '测速中';
+  }
+
+  if (result.state === 'timeout') {
+    return '超时';
+  }
+
+  const latencyText = result.latencyMs === undefined ? '--ms' : `${result.latencyMs}ms`;
+  const speedText = formatSpeed(result.speedKbps);
+
+  return speedText ? `${latencyText} ${speedText}` : latencyText;
+}
+
+async function probeLink(target: LinkProbeTarget): Promise<LinkProbeResult> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), LINK_PROBE_TIMEOUT_MS);
+  const startedAt = Date.now();
+
+  try {
+    const response = await fetch(withCacheBuster(target.url), {
+      method: 'GET',
+      headers: target.measureSpeed ? { Range: 'bytes=0-65535' } : { Range: 'bytes=0-2048' },
+      signal: controller.signal,
+    });
+    const latencyMs = Date.now() - startedAt;
+    let speedKbps: number | undefined;
+
+    if (target.measureSpeed) {
+      const contentLength = response.headers.get('content-length');
+      const bytes = contentLength ? Number(contentLength) : undefined;
+
+      if (bytes && Number.isFinite(bytes) && latencyMs > 0) {
+        speedKbps = (bytes / 1024) / (latencyMs / 1000);
+      }
+    }
+
+    return {
+      key: target.key,
+      latencyMs,
+      speedKbps,
+      state: 'ok',
+    };
+  } catch {
+    return {
+      key: target.key,
+      state: 'timeout',
+    };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 export const NetworkFloatingMonitor = memo(function NetworkFloatingMonitor() {
   const enabled = shouldShowMonitor();
   const netInfo = useNetInfo();
@@ -145,6 +266,8 @@ export const NetworkFloatingMonitor = memo(function NetworkFloatingMonitor() {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [latencyState, setLatencyState] = useState<LatencyState>('checking');
+  const [expanded, setExpanded] = useState(false);
+  const [linkProbeResults, setLinkProbeResults] = useState<Record<string, LinkProbeResult>>({});
   const initialPosition = useMemo(
     () => ({
       x: EDGE_PADDING,
@@ -157,17 +280,20 @@ export const NetworkFloatingMonitor = memo(function NetworkFloatingMonitor() {
   const dragStartRef = useRef(position);
   const didPlaceInitialPositionRef = useRef(false);
   const probeBaseUrl = useMemo(() => getProbeBaseUrl(), []);
+  const probeTargets = useMemo(() => getProbeTargets(), []);
+  const widgetWidth = expanded ? EXPANDED_WIDGET_WIDTH : WIDGET_WIDTH;
+  const widgetHeight = expanded ? EXPANDED_WIDGET_HEIGHT : WIDGET_HEIGHT;
 
   const clampPosition = useCallback(
     (x: number, y: number) => ({
-      x: clamp(x, EDGE_PADDING, Math.max(EDGE_PADDING, windowWidth - WIDGET_WIDTH - EDGE_PADDING)),
+      x: clamp(x, EDGE_PADDING, Math.max(EDGE_PADDING, windowWidth - widgetWidth - EDGE_PADDING)),
       y: clamp(
         y,
         insets.top + EDGE_PADDING,
-        Math.max(insets.top + EDGE_PADDING, windowHeight - WIDGET_HEIGHT - insets.bottom - EDGE_PADDING)
+        Math.max(insets.top + EDGE_PADDING, windowHeight - widgetHeight - insets.bottom - EDGE_PADDING)
       ),
     }),
-    [insets.bottom, insets.top, windowHeight, windowWidth]
+    [insets.bottom, insets.top, widgetHeight, widgetWidth, windowHeight, windowWidth]
   );
 
   const updatePosition = useCallback(
@@ -194,6 +320,11 @@ export const NetworkFloatingMonitor = memo(function NetworkFloatingMonitor() {
             dragStartRef.current.y + gestureState.dy
           );
         },
+        onPanResponderRelease: (_, gestureState) => {
+          if (Math.abs(gestureState.dx) <= 2 && Math.abs(gestureState.dy) <= 2) {
+            setExpanded((current) => !current);
+          }
+        },
       }),
     [updatePosition]
   );
@@ -212,6 +343,10 @@ export const NetworkFloatingMonitor = memo(function NetworkFloatingMonitor() {
   }, [initialPosition.x, initialPosition.y, updatePosition]);
 
   useEffect(() => {
+    updatePosition(positionRef.current.x, positionRef.current.y);
+  }, [expanded, updatePosition]);
+
+  useEffect(() => {
     if (!enabled) {
       return;
     }
@@ -225,7 +360,7 @@ export const NetworkFloatingMonitor = memo(function NetworkFloatingMonitor() {
         return;
       }
 
-      if (netInfo.isConnected === false || netInfo.isInternetReachable === false) {
+      if (isDefinitelyOffline(netInfo.type, netInfo.isConnected)) {
         setLatencyMs(null);
         setLatencyState('offline');
         return;
@@ -269,7 +404,63 @@ export const NetworkFloatingMonitor = memo(function NetworkFloatingMonitor() {
         clearInterval(intervalId);
       }
     };
-  }, [enabled, netInfo.isConnected, netInfo.isInternetReachable, netInfo.type, probeBaseUrl]);
+  }, [enabled, netInfo.isConnected, netInfo.type, probeBaseUrl]);
+
+  useEffect(() => {
+    if (!enabled || !expanded) {
+      return;
+    }
+
+    let active = true;
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+    let inFlight = false;
+
+    const probeLinks = async () => {
+      if (inFlight) {
+        return;
+      }
+
+      if (isDefinitelyOffline(netInfo.type, netInfo.isConnected)) {
+        setLinkProbeResults(
+          Object.fromEntries(
+            probeTargets.map((target) => [target.key, { key: target.key, state: 'timeout' as const }])
+          )
+        );
+        return;
+      }
+
+      inFlight = true;
+      setLinkProbeResults((current) => {
+        const nextResults = { ...current };
+        probeTargets.forEach((target) => {
+          nextResults[target.key] = { key: target.key, state: 'checking' };
+        });
+        return nextResults;
+      });
+
+      const results = await Promise.all(probeTargets.map((target) => probeLink(target)));
+
+      if (active) {
+        setLinkProbeResults(
+          Object.fromEntries(results.map((result) => [result.key, result]))
+        );
+      }
+
+      inFlight = false;
+    };
+
+    void probeLinks();
+    intervalId = setInterval(() => {
+      void probeLinks();
+    }, LINK_PROBE_INTERVAL_MS);
+
+    return () => {
+      active = false;
+      if (intervalId) {
+        clearInterval(intervalId);
+      }
+    };
+  }, [enabled, expanded, netInfo.isConnected, netInfo.type, probeTargets]);
 
   if (!enabled) {
     return null;
@@ -284,7 +475,7 @@ export const NetworkFloatingMonitor = memo(function NetworkFloatingMonitor() {
     latencyMs,
     latencyState,
   });
-  const isOffline = latencyState === 'offline' || netInfo.type === 'none';
+  const isOffline = isDefinitelyOffline(netInfo.type, netInfo.isConnected);
   const accentColor =
     isOffline || latencyState === 'timeout'
       ? '#FF5A5F'
@@ -300,8 +491,8 @@ export const NetworkFloatingMonitor = memo(function NetworkFloatingMonitor() {
           position: 'absolute',
           left: position.x,
           top: position.y,
-          width: WIDGET_WIDTH,
-          height: WIDGET_HEIGHT,
+          width: widgetWidth,
+          minHeight: widgetHeight,
           borderRadius: 8,
           backgroundColor: 'rgba(24, 24, 24, 0.82)',
           borderWidth: 1,
@@ -315,9 +506,20 @@ export const NetworkFloatingMonitor = memo(function NetworkFloatingMonitor() {
           shadowRadius: 8,
         }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
-            {networkTypeLabel}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
+            <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
+              {networkTypeLabel}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={{
+                color: 'rgba(255,255,255,0.72)',
+                fontSize: 9,
+                fontWeight: '700',
+              }}>
+              {expanded ? '收起' : '展开'}
+            </Text>
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 13 }}>
             {[0, 1, 2, 3].map((index) => (
               <View
@@ -335,6 +537,43 @@ export const NetworkFloatingMonitor = memo(function NetworkFloatingMonitor() {
         <Text numberOfLines={1} style={{ color: accentColor, fontSize: 12, fontWeight: '700' }}>
           {latencyText}
         </Text>
+        {expanded ? (
+          <View
+            style={{
+              marginTop: 6,
+              paddingTop: 6,
+              borderTopWidth: 1,
+              borderTopColor: 'rgba(255, 255, 255, 0.16)',
+              gap: 5,
+            }}>
+            {probeTargets.map((target) => {
+              const result = linkProbeResults[target.key];
+              const isTimeout = result?.state === 'timeout';
+
+              return (
+                <View
+                  key={target.key}
+                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <Text numberOfLines={1} style={{ flex: 1, color: '#FFFFFF', fontSize: 10, fontWeight: '600' }}>
+                    {target.label}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: isTimeout ? '#FF5A5F' : '#BFECCF',
+                      fontSize: 10,
+                      fontWeight: '700',
+                    }}>
+                    {formatProbeValue(result)}
+                  </Text>
+                </View>
+              );
+            })}
+            <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.55)', fontSize: 9 }}>
+              点击收起，拖动移动
+            </Text>
+          </View>
+        ) : null}
       </View>
     </View>
   );
