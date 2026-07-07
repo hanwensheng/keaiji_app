@@ -83,16 +83,19 @@ export function HomeStartPanel({
           }}
         />
 
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={scaleSize(10)}
-          onPress={() => onStartPress?.(currentDeviceModel)}
+        <View
+          pointerEvents="box-none"
           style={{
             position: 'absolute',
             top: buttonTop,
+            left: 0,
+            right: 0,
             alignItems: 'center',
           }}>
-          <View
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={scaleSize(12)}
+            onPress={() => onStartPress?.(currentDeviceModel)}
             style={{
               width: buttonSize,
               height: buttonSize,
@@ -136,19 +139,30 @@ export function HomeStartPanel({
                 }}
               />
             </View>
-          </View>
+          </Pressable>
 
-          <Text
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={scaleSize(8)}
+            onPress={() => onStartPress?.(currentDeviceModel)}
             style={{
               marginTop: scaleSize(16),
+              minWidth: scaleSize(96),
+              minHeight: scaleSize(28),
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Text
+              style={{
               color: '#222222',
               fontSize: scaleSize(16),
               fontWeight: '500',
               textAlign: 'center',
-            }}>
-            开始创作
-          </Text>
-        </Pressable>
+              }}>
+              开始创作
+            </Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
