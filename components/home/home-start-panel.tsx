@@ -16,8 +16,6 @@ const DESIGN_PLUS_THICKNESS = 4;
 type HomeStartPanelProps = {
   /** 点击开始创作时触发，并回传系统识别到的机型。 */
   onStartPress?: (currentDeviceModel: string | null) => void;
-  /** 首页启动门禁未完成时禁用开始按钮。 */
-  disabled?: boolean;
   /** 当前系统识别到的机型。 */
   currentDeviceModel?: string | null;
   /** 已识别到机型时使用的线稿图。 */
@@ -29,7 +27,6 @@ type HomeStartPanelProps = {
  */
 export function HomeStartPanel({
   onStartPress,
-  disabled = false,
   currentDeviceModel = null,
   currentModelDrawImageUri = null,
 }: HomeStartPanelProps) {
@@ -86,21 +83,21 @@ export function HomeStartPanel({
           }}
         />
 
-        <View
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={scaleSize(10)}
+          onPress={() => onStartPress?.(currentDeviceModel)}
           style={{
             position: 'absolute',
             top: buttonTop,
             alignItems: 'center',
           }}>
-          <Pressable
-            accessibilityRole="button"
-            disabled={disabled}
-            onPress={() => onStartPress?.(currentDeviceModel)}
+          <View
             style={{
               width: buttonSize,
               height: buttonSize,
               borderRadius: buttonSize / 2,
-              backgroundColor: disabled ? '#8B8B8B' : '#222222',
+              backgroundColor: '#222222',
               alignItems: 'center',
               justifyContent: 'center',
               opacity: 1,
@@ -139,7 +136,7 @@ export function HomeStartPanel({
                 }}
               />
             </View>
-          </Pressable>
+          </View>
 
           <Text
             style={{
@@ -151,7 +148,7 @@ export function HomeStartPanel({
             }}>
             开始创作
           </Text>
-        </View>
+        </Pressable>
       </View>
     </View>
   );

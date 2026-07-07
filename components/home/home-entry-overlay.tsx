@@ -46,7 +46,6 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
 
   const [shouldRenderStartPanel, setShouldRenderStartPanel] = useState(showStartPanel);
   const [unsupportedDeviceModel, setUnsupportedDeviceModel] = useState<string | null>(null);
-  const [matchingDevice, setMatchingDevice] = useState(false);
   const [launchingDesign, setLaunchingDesign] = useState(false);
   const [deviceSupportStatus, setDeviceSupportStatus] = useState<
     'idle' | 'checking' | 'supported' | 'unsupported' | 'not-detected'
@@ -125,7 +124,6 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       activeDeviceCheckPromiseRef.current = null;
       matchingDeviceRef.current = false;
       launchingDesignRef.current = false;
-      setMatchingDevice(false);
       setLaunchingDesign(false);
     }
   }, [showStartPanel]);
@@ -136,18 +134,11 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       return null;
     }
 
-    const shouldShowBlockingLoading = openSheet;
-
     if (matchingDeviceRef.current && activeDeviceCheckPromiseRef.current) {
-      if (shouldShowBlockingLoading) {
-        setMatchingDevice(true);
-      }
-
       return activeDeviceCheckPromiseRef.current;
     }
 
     matchingDeviceRef.current = true;
-    setMatchingDevice(shouldShowBlockingLoading);
     setDeviceSupportStatus('checking');
 
     const checkPromise = resolveSupportedDeviceByModel(deviceModel);
@@ -200,7 +191,6 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     } finally {
       matchingDeviceRef.current = false;
       activeDeviceCheckPromiseRef.current = null;
-      setMatchingDevice(false);
     }
   }, []);
 
@@ -260,7 +250,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     }
   }, [router]);
 
-  // 开始创作按钮处理
+  // 开始创作按钮处理：只使用已经静默匹配完成的结果，未知时立刻走未识别链路。
   const handleStartCreate = useCallback(async (deviceModel: string | null) => {
     if (currentSheet !== null) {
       return;
@@ -288,25 +278,9 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       return;
     }
 
-    // 状态未知，需要检测
-    const result = await checkDeviceSupport(deviceModel, true);
-
-    if (result?.status === 'supported') {
-      await createDraftFromMatchedModel(result.matched.brand, result.matched.model);
-      return;
-    }
-
-    if (result?.status === 'unsupported') {
-      setUnsupportedDeviceModel(result.deviceModel ?? null);
-      requestSheet(SHEET_ID.UNSUPPORTED);
-      return;
-    }
-
-    if (result?.status === 'not-detected') {
-      requestSheet(SHEET_ID.NOT_DETECTED);
-    }
+    setUnsupportedDeviceModel(deviceModel);
+    requestSheet(deviceModel ? SHEET_ID.UNSUPPORTED : SHEET_ID.NOT_DETECTED);
   }, [
-    checkDeviceSupport,
     createDraftFromMatchedModel,
     currentSheet,
     deviceSupportStatus,
@@ -332,8 +306,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     requestAnimationFrame(() => router.push('/missing-device-model'));
   }, [router]);
 
-  const isWorking = matchingDevice || launchingDesign;
-  const isDisabled = isWorking || currentSheet !== null;
+  const isWorking = launchingDesign;
 
   return (
     <>
@@ -363,7 +336,6 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
               }}
               currentDeviceModel={currentDeviceModel}
               currentModelDrawImageUri={resolvedSupportedDevice?.model.caseLineImageUri ?? null}
-              disabled={isDisabled}
             />
 
             {isWorking ? (
