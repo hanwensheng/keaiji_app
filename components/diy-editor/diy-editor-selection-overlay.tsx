@@ -398,7 +398,11 @@ export function DiyEditorSelectionOverlay({
           top: element.transform.y * renderScale,
           width: element.transform.width * renderScale,
           height: element.transform.height * renderScale,
-          transform: [{ rotate: `${element.transform.rotation}deg` }],
+          transform: [
+            { scaleX: element.transform.flipX ? -1 : 1 },
+            { scaleY: element.transform.flipY ? -1 : 1 },
+            { rotate: `${element.transform.rotation}deg` },
+          ],
         }}>
         <View
           style={{
