@@ -38,6 +38,7 @@
     "ios:build:prod": "npx eas-cli@latest build -p ios --profile production",
     "ios:local:prebuild": "node scripts/local-build-ios.js --prebuild-only",
     "ios:local:build": "node scripts/local-build-ios.js",
+    "ios:local:build:no-clear": "node scripts/local-build-ios.js --no-clear-cache --no-clean-prebuild",
     "ios:local:simulator": "node scripts/local-build-ios.js --simulator",
     "ios:local:prod": "node scripts/local-build-ios.js --profile production",
     "ios:submit:prod": "npx eas-cli@latest submit -p ios --profile production",

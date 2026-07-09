@@ -10,9 +10,10 @@ function parseArgs(argv) {
     outputDir: process.env.LOCAL_IOS_OUTPUT_DIR || path.join(process.cwd(), 'tmp', 'local-ios-builds'),
     artifactPath: process.env.LOCAL_IOS_ARTIFACT || '',
     runPrebuild: true,
+    cleanPrebuild: process.env.LOCAL_IOS_CLEAN_PREBUILD === '1' || process.env.LOCAL_IOS_CLEAN_PREBUILD === 'true',
     prebuildOnly: false,
     skipPreflight: false,
-    clearCache: false,
+    clearCache: process.env.LOCAL_IOS_CLEAR_CACHE === '1' || process.env.LOCAL_IOS_CLEAR_CACHE === 'true',
     refreshAdHocProvisioningProfile:
       process.env.LOCAL_IOS_REFRESH_ADHOC_PROFILE === '1' || process.env.LOCAL_IOS_REFRESH_ADHOC_PROFILE === 'true',
   };
@@ -32,12 +33,18 @@ function parseArgs(argv) {
       index += 1;
     } else if (arg === '--no-prebuild') {
       options.runPrebuild = false;
+    } else if (arg === '--clean-prebuild') {
+      options.cleanPrebuild = true;
+    } else if (arg === '--no-clean-prebuild') {
+      options.cleanPrebuild = false;
     } else if (arg === '--prebuild-only') {
       options.prebuildOnly = true;
     } else if (arg === '--skip-preflight') {
       options.skipPreflight = true;
     } else if (arg === '--clear-cache') {
       options.clearCache = true;
+    } else if (arg === '--no-clear-cache') {
+      options.clearCache = false;
     } else if (arg === '--refresh-ad-hoc-provisioning-profile') {
       options.refreshAdHocProvisioningProfile = true;
     } else if (arg === '--simulator') {
@@ -79,9 +86,12 @@ Flags:
   --output-dir <dir>      Build artifact directory
   --artifact-path <path>  Exact output artifact path
   --no-prebuild           Skip expo prebuild
+  --clean-prebuild        Pass --clean to expo prebuild. Use only after native config/dependency problems
+  --no-clean-prebuild     Force expo prebuild to keep ios/ and CocoaPods cache
   --prebuild-only         Run native patch + expo prebuild, then stop
   --skip-preflight        Skip local tool checks
   --clear-cache           Pass --clear-cache to EAS local build
+  --no-clear-cache        Force EAS local build to keep cache
   --refresh-ad-hoc-provisioning-profile
                          Refresh the managed Ad Hoc provisioning profile from Apple before gathering credentials
 `);
@@ -326,7 +336,14 @@ function main() {
   run('npm', ['run', 'native:patch']);
 
   if (options.runPrebuild || options.prebuildOnly) {
-    run('npx', ['expo', 'prebuild', '--platform', 'ios']);
+    const prebuildArgs = ['expo', 'prebuild', '--platform', 'ios'];
+    if (options.cleanPrebuild) {
+      prebuildArgs.push('--clean');
+      log('Clean prebuild enabled: ios/ will be regenerated.');
+    } else {
+      log('Clean prebuild disabled: keeping ios/ and CocoaPods cache.');
+    }
+    run('npx', prebuildArgs);
   } else if (!fs.existsSync(path.join(process.cwd(), 'ios'))) {
     throw new Error('ios/ does not exist. Run without --no-prebuild first.');
   }
@@ -352,6 +369,9 @@ function main() {
 
   if (options.clearCache) {
     easArgs.push('--clear-cache');
+    log('EAS local build clear-cache enabled.');
+  } else {
+    log('EAS local build clear-cache disabled.');
   }
 
   const isAdHocProfile = isManagedAdHocProfile(options.profile);
