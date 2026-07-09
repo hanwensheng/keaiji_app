@@ -12,6 +12,13 @@
       "icon": "./assets/images/ios-icon.png",
       "supportsTablet": true,
       "infoPlist": {
+        "CFBundleDevelopmentRegion": "zh-Hans",
+        "CFBundleAllowMixedLocalizations": true,
+        "CFBundleLocalizations": [
+          "zh-Hans",
+          "zh-Hans-CN",
+          "en"
+        ],
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true,
           "NSAllowsLocalNetworking": true
