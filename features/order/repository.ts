@@ -921,11 +921,11 @@ async function resolveOrderPrintImages(draft: DiyDraft | null, fallbackPreviewUr
   }
 
   if (!printImg1) {
-    throw new Error('未找到有效的印刷图，请返回 DIY 编辑器重新提交设计。');
+    throw new Error('未找到有效的印刷图，请返回 DIY 编辑器重新提交制作。');
   }
 
   if (craftMode === 'dual' && !printImg2) {
-    throw new Error('双层工艺需要同时生成背景图和前景图，请返回 DIY 编辑器重新提交设计。');
+    throw new Error('双层工艺需要同时生成背景图和前景图，请返回 DIY 编辑器重新提交制作。');
   }
 
   draft.updatedAt = new Date().toISOString();

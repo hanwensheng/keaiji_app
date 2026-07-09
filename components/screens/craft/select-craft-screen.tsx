@@ -480,7 +480,7 @@ function CraftBottomActions({
               fontWeight: '600',
               textDecorationLine: 'none',
             }}>
-            {submitting ? '提交中...' : '提交设计'}
+            {submitting ? '提交中...' : '提交制作'}
           </Text>
         </Pressable>
       </View>
@@ -1154,7 +1154,7 @@ export function SelectCraftScreen() {
     }
 
     if (!hasGeneratedPrintImages) {
-      showToast('请先进入编辑器点击提交设计，生成下单图');
+      showToast('请先进入编辑器点击提交制作，生成下单图');
       return;
     }
 

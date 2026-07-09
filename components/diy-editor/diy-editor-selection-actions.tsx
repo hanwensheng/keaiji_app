@@ -146,13 +146,13 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
         },
         {
           key: 'front',
-          label: '置顶',
+          label: '置顶层',
           icon: <DiyBringToFrontIcon size={scaleSize(20)} color="#222222" />,
           onPress: onBringToFront,
         },
         {
           key: 'back',
-          label: '置底',
+          label: '置底层',
           icon: <DiySendToBackIcon size={scaleSize(20)} color="#222222" />,
           onPress: onSendToBack,
         },
@@ -182,13 +182,13 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
       },
       {
         key: 'front',
-        label: '置顶',
+        label: '置顶层',
         icon: <DiyBringToFrontIcon size={scaleSize(20)} color="#222222" />,
         onPress: onBringToFront,
       },
       {
         key: 'back',
-        label: '置底',
+        label: '置底层',
         icon: <DiySendToBackIcon size={scaleSize(20)} color="#222222" />,
         onPress: onSendToBack,
       },

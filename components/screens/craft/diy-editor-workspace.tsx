@@ -132,7 +132,7 @@ function DiyHelpModal({
     : [
         '1. 直接在设计界面上传图片、抠图、文字或贴纸。',
         '2. 选中元素后可拖拽、缩放、旋转，也能复制、翻转和调整层级。',
-        '3. 点预览查看成图效果，满意后再提交设计。',
+        '3. 点预览查看成图效果，满意后再提交制作。',
       ];
 
   return (
@@ -791,7 +791,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   }, [closeTool, pendingCutoutAsset]);
 
   /**
-   * 提交设计并回到手机工艺页。
+   * 提交制作并回到手机工艺页。
    */
   const handleSubmit = useCallback(async () => {
     if (submitting) {

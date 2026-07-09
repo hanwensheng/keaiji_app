@@ -21,7 +21,7 @@ function DiyEditorSheetCloseIcon({ size, color = '#999999' }: { size: number; co
 }
 
 /**
- * 提交设计前的确认半屏弹层。
+ * 提交制作前的确认半屏弹层。
  */
 export function DiyEditorSubmitConfirmModal({
   visible,

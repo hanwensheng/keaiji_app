@@ -100,11 +100,11 @@ function resolveRequiredPrintImages(draft: DiyDraft) {
   const printImg2Uri = draft.printImg2Uri ?? draft.summary.printImg2Uri;
 
   if (!printImg1Uri) {
-    throw new Error('未找到有效的印刷图，请返回 DIY 编辑器重新提交设计。');
+    throw new Error('未找到有效的印刷图，请返回 DIY 编辑器重新提交制作。');
   }
 
   if (craftMode === 'dual' && !printImg2Uri) {
-    throw new Error('双层工艺需要同时生成背景图和前景图，请返回 DIY 编辑器重新提交设计。');
+    throw new Error('双层工艺需要同时生成背景图和前景图，请返回 DIY 编辑器重新提交制作。');
   }
 
   return {
@@ -129,7 +129,7 @@ async function runFactoryTiffJob(draftId: string): Promise<FactoryTiffJobState> 
   if (!draft) {
     return {
       status: 'failed',
-      error: '未找到当前设计草稿，请返回重新提交设计。',
+      error: '未找到当前设计草稿，请返回重新提交制作。',
     };
   }
 

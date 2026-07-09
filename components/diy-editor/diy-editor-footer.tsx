@@ -87,7 +87,7 @@ export const DiyEditorFooter = memo(function DiyEditorFooter({
               fontSize: scaleSize(16),
               fontWeight: '500',
             }}>
-            {submitting ? '正在生成...' : '提交设计'}
+            {submitting ? '正在生成...' : '提交制作'}
           </Text>
         </Pressable>
       </View>

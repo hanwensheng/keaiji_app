@@ -32,7 +32,7 @@ type ConfirmActionSheetProps = {
 
 /**
  * 通用的半屏确认弹层。
- * 用于统一承接删除、切换型号、提交设计等二次确认交互。
+ * 用于统一承接删除、切换型号、提交制作等二次确认交互。
  */
 export function ConfirmActionSheet({
   visible,
