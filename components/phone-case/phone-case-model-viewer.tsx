@@ -32,6 +32,7 @@ type PhoneCaseModelViewerProps = {
   presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
   renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
   modelCacheStrategy?: 'fast' | 'cache-first' | 'smart';
+  usingDefaultModel?: boolean;
   onDoublePress?: () => void;
   style?: ViewStyle;
   onModelStateChange?: (state: 'loading' | 'loaded' | 'failed') => void;
@@ -160,6 +161,7 @@ function buildModelHtml(params: {
   presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
   renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
   modelFallbackUrl?: string;
+  usingDefaultModel?: boolean;
   viewerBundleSource: string;
 }) {
   const { viewerBundleSource, ...viewerConfig } = params;
@@ -226,7 +228,7 @@ ${viewerBundleSource}
       return config.renderQuality === 'performance';
     }
     function getMaxPixelRatio() {
-      return isLowRenderQuality() ? 1 : isPerformanceRenderQuality() ? 1.15 : isHighRenderQuality() ? 1.8 : 1.5;
+      return isLowRenderQuality() ? 1 : isPerformanceRenderQuality() ? 1.15 : isHighRenderQuality() ? 2 : 1.5;
     }
     function getActiveFrameInterval() {
       return 1000 / (isLowRenderQuality() ? 12 : isPerformanceRenderQuality() ? 30 : isHighRenderQuality() ? 54 : 45);
@@ -303,12 +305,25 @@ ${viewerBundleSource}
     let rendererPaused = false;
     const environmentCanvas = document.createElement('canvas');
     const environmentContext = environmentCanvas.getContext('2d');
+    const DESIGN_REFERENCE = {
+      environmentIntensity: 1.928,
+      childLightIntensity: 1.0,
+      textureRoughness: 0.3,
+      textureMetalness: 0.0,
+      shellRoughness: 0.0,
+      shellMetalness: 0.28,
+      shellOpacity: 0.22,
+      shellIor: 2.343,
+      hardwareRoughness: 0.313,
+      hardwareMetalness: 0.668,
+    };
+    const DIY_TEXTURE_CONTENT_RATIO = 220 / 460;
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
     renderer.setClearColor(isBlackMode ? 0x000000 : 0xffffff, isBlackMode ? 1 : 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.85;
+    renderer.toneMappingExposure = 0.95;
     renderer.physicallyCorrectLights = true;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -441,6 +456,9 @@ ${viewerBundleSource}
     const environmentMap = createStudioEnvironmentMap();
     if (environmentMap) {
       scene.environment = environmentMap;
+      if ('environmentIntensity' in scene) {
+        scene.environmentIntensity = DESIGN_REFERENCE.environmentIntensity;
+      }
     }
     scene.background = null;
     gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
@@ -450,10 +468,10 @@ ${viewerBundleSource}
     // Ground color of HemisphereLight matches the floor band of the env map (#626870 = 39%).
     scene.add(new THREE.AmbientLight(0xffffff, 0.08));
     scene.add(new THREE.HemisphereLight(0xdde3ea, 0x626870, 0.32));
-    const keyLight = new THREE.DirectionalLight(0xfff8f0, 0.52);
+    const keyLight = new THREE.DirectionalLight(0xfff8f0, DESIGN_REFERENCE.childLightIntensity);
     keyLight.position.set(3.2, 4.6, 5.8);
     scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xedf2f8, 0.18);
+    const fillLight = new THREE.DirectionalLight(0xedf2f8, 0.24);
     fillLight.position.set(-3.8, 2.4, 3.1);
     scene.add(fillLight);
     const rimLight = new THREE.DirectionalLight(0xffffff, 0.10);
@@ -558,10 +576,7 @@ ${viewerBundleSource}
       context.save();
       context.imageSmoothingEnabled = true;
       context.imageSmoothingQuality = 'high';
-      // The GLB's editable UV area is horizontally opposite to the editor canvas.
-      // Flip only the phone-case content region and keep it inside the model UV island.
-      context.translate(modelUvContentWidth, size);
-      context.scale(-1, -1);
+      // clean.glb uses the editor's natural texture direction, so no legacy UV flip is applied.
       context.drawImage(
         image,
         0,
@@ -594,7 +609,46 @@ ${viewerBundleSource}
       return texture;
     }
 
-    function createUvAtlasTexture(sourceTexture, type, coverageMode) {
+    function getMeshUvContentRatio(model, meshName) {
+      const targetName = normalizeObjectName(meshName);
+      let ratio = null;
+
+      if (!model || !targetName) {
+        return null;
+      }
+
+      model.traverse((node) => {
+        if (ratio || !node.isMesh || normalizeObjectName(node.name) !== targetName) {
+          return;
+        }
+
+        const uvAttribute = node.geometry && node.geometry.attributes && node.geometry.attributes.uv;
+        if (!uvAttribute || typeof uvAttribute.count !== 'number') {
+          return;
+        }
+
+        let minU = Infinity;
+        let maxU = -Infinity;
+
+        for (let index = 0; index < uvAttribute.count; index += 1) {
+          const u = uvAttribute.getX(index);
+
+          if (Number.isFinite(u)) {
+            minU = Math.min(minU, u);
+            maxU = Math.max(maxU, u);
+          }
+        }
+
+        const width = maxU - minU;
+        if (Number.isFinite(width) && width > 0 && width <= 1.5) {
+          ratio = Math.min(Math.max(width, 0.05), 1);
+        }
+      });
+
+      return ratio;
+    }
+
+    function createUvAtlasTexture(sourceTexture, type, contentRatio) {
       const source = getTextureImageSize(sourceTexture);
 
       if (!source) {
@@ -613,10 +667,13 @@ ${viewerBundleSource}
       }
 
       const isSquareAtlas = Math.abs(width - height) <= 2;
-      const resolvedCoverageMode = coverageMode || 'editable';
-      const modelUvContentWidth = resolvedCoverageMode === 'back' ? size * 0.962 : size * 0.481;
+      const resolvedContentRatio =
+        Number.isFinite(contentRatio) && contentRatio > 0
+          ? Math.min(Math.max(contentRatio, 0.05), 1)
+          : DIY_TEXTURE_CONTENT_RATIO;
+      const modelUvContentWidth = size * resolvedContentRatio;
       context.clearRect(0, 0, size, size);
-      const atlasInfo = drawTextureIntoAtlas(context, sourceTexture, size, modelUvContentWidth, resolvedCoverageMode);
+      const atlasInfo = drawTextureIntoAtlas(context, sourceTexture, size, modelUvContentWidth, 'editable');
       const texture = createCanvasTexture(canvas);
 
       postViewerMessage('texture:atlas', {
@@ -627,8 +684,9 @@ ${viewerBundleSource}
         atlasWidth: size,
         atlasHeight: size,
         contentWidth: modelUvContentWidth,
+        contentRatio: resolvedContentRatio,
         sourceContentWidth: atlasInfo && atlasInfo.sourceContentWidth,
-        coverageMode: resolvedCoverageMode
+        coverageMode: 'editable'
       });
 
       return texture;
@@ -707,8 +765,11 @@ ${viewerBundleSource}
       }
 
       const resolvedOpacity = Math.min(Math.max(Number(opacity ?? 1), 0), 1);
-      const nextMaterial = new THREE.MeshBasicMaterial({
+      const nextMaterial = new THREE.MeshPhysicalMaterial({
         map: texture,
+        color: 0xffffff,
+        roughness: DESIGN_REFERENCE.textureRoughness,
+        metalness: DESIGN_REFERENCE.textureMetalness,
         transparent: transparent || resolvedOpacity < 1,
         opacity: resolvedOpacity,
         alphaTest: transparent ? 0.01 : 0,
@@ -718,8 +779,11 @@ ${viewerBundleSource}
         polygonOffset: transparent,
         polygonOffsetFactor: transparent ? -2 : 0,
         polygonOffsetUnits: transparent ? -2 : 0,
-        toneMapped: false
+        toneMapped: true
       });
+      if (typeof nextMaterial.envMapIntensity === 'number') {
+        nextMaterial.envMapIntensity = DESIGN_REFERENCE.environmentIntensity;
+      }
       nextMaterial.needsUpdate = true;
 
       if (transparent || resolvedOpacity < 1) {
@@ -805,6 +869,20 @@ ${viewerBundleSource}
       glowMaterials.push(glowMesh.material);
     }
 
+    function getSafeDimension(value, fallback) {
+      return Number.isFinite(value) && value > 0 ? value : fallback;
+    }
+
+    function getSafeMaxDimension(size) {
+      const maxDimension = Math.max(size.x || 0, size.y || 0, size.z || 0);
+      return getSafeDimension(maxDimension, 1);
+    }
+
+    function getSafeFitDistance() {
+      const values = Array.prototype.slice.call(arguments).filter((value) => Number.isFinite(value) && value > 0);
+      return values.length ? Math.max.apply(Math, values) : 1;
+    }
+
     function frameObject(object) {
       const box = new THREE.Box3().setFromObject(object);
       const size = box.getSize(new THREE.Vector3());
@@ -814,7 +892,7 @@ ${viewerBundleSource}
       const fitWidthDistance = size.x / (2 * Math.tan(horizontalFov / 2));
       const fitDepthDistance = size.z * 1.8;
       const fitScale = config.cameraFitScale || (isBlackMode ? 1.18 : 1.04);
-      const distance = Math.max(fitHeightDistance, fitWidthDistance, fitDepthDistance, 1) * fitScale;
+      const distance = getSafeFitDistance(fitHeightDistance, fitWidthDistance, fitDepthDistance) * fitScale;
 
       camera.position.set(0, 0, distance * ((config.cameraFitScale || isBlackMode) ? 1 : 1.08));
       camera.near = Math.max(distance / 100, 0.01);
@@ -823,10 +901,15 @@ ${viewerBundleSource}
       const viewportOffsetX = Number(config.modelViewportOffsetX || 0);
       controls.target.set(viewportOffsetX, 0, 0);
       camera.position.x = viewportOffsetX;
-      controls.minDistance = Math.max(distance * 0.36, 0.1);
+      controls.minDistance = Math.max(distance * 0.36, 0.01);
       controls.maxDistance = distance * 4;
       controls.update();
       controls.saveState();
+
+      return {
+        size: { x: size.x, y: size.y, z: size.z },
+        distance,
+      };
     }
 
     function disposeGroundGrid() {
@@ -857,7 +940,7 @@ ${viewerBundleSource}
       disposeGroundGrid();
       const box = new THREE.Box3().setFromObject(object);
       const size = box.getSize(new THREE.Vector3());
-      const maxDimension = Math.max(size.x, size.y, size.z, 1);
+      const maxDimension = getSafeMaxDimension(size);
       const gridY = box.min.y - Math.max(size.y * 0.14, maxDimension * 0.055);
       const gridSize = maxDimension * 5.2;
       const divisions = Math.max(28, Math.min(isLowRenderQuality() ? 36 : 64, Math.round(maxDimension * 24)));
@@ -1261,7 +1344,22 @@ ${viewerBundleSource}
         }
 
         const materialName = normalizeObjectName(material.name);
+        const nodeName = normalizeObjectName(node.name);
+        const isReferenceShellMaterial = nodeName === 'base' || materialName === 'guijiao_m';
+        const isReferenceHardwareMaterial =
+          materialName === 'promax17_m' ||
+          nodeName === 'beiban' ||
+          nodeName === 'biantiao' ||
+          nodeName === 'dibu' ||
+          nodeName === 'guobiao' ||
+          nodeName.includes('jingtou') ||
+          nodeName === 'jishen' ||
+          nodeName === 'ping_biankuang' ||
+          nodeName === 'pingmu' ||
+          nodeName === 'shanguangdeng';
         const isCaseShellMaterial =
+          isReferenceShellMaterial ||
+          isReferenceHardwareMaterial ||
           materialName === 'base' ||
           materialName.includes('材质') ||
           typeof material.transmission === 'number' ||
@@ -1270,6 +1368,33 @@ ${viewerBundleSource}
 
         if (!isCaseShellMaterial) {
           continue;
+        }
+
+        if (isReferenceShellMaterial) {
+          material.transparent = true;
+          material.opacity = DESIGN_REFERENCE.shellOpacity;
+          material.depthWrite = false;
+          material.roughness = DESIGN_REFERENCE.shellRoughness;
+          material.metalness = DESIGN_REFERENCE.shellMetalness;
+          if (typeof material.ior === 'number') {
+            material.ior = DESIGN_REFERENCE.shellIor;
+          }
+          if (typeof material.transmission === 'number') {
+            material.transmission = Math.max(material.transmission, 0.35);
+          }
+          if (typeof material.clearcoat === 'number') {
+            material.clearcoat = Math.max(material.clearcoat, 0.8);
+          }
+          if (typeof material.clearcoatRoughness === 'number') {
+            material.clearcoatRoughness = Math.min(material.clearcoatRoughness, 0.08);
+          }
+        } else if (isReferenceHardwareMaterial) {
+          if (typeof material.roughness === 'number') {
+            material.roughness = DESIGN_REFERENCE.hardwareRoughness;
+          }
+          if (typeof material.metalness === 'number') {
+            material.metalness = DESIGN_REFERENCE.hardwareMetalness;
+          }
         }
 
         // specularColor from KHR_materials_specular can have per-channel values > 1.0
@@ -1286,7 +1411,9 @@ ${viewerBundleSource}
         // Keep envMapIntensity at a reasonable level; do not set to zero — the env map
         // is the primary light source for IBL-based transmission/specular materials.
         if (typeof material.envMapIntensity === 'number') {
-          material.envMapIntensity = Math.min(Math.max(material.envMapIntensity, 0.6), 1.2);
+          material.envMapIntensity = isReferenceShellMaterial
+            ? DESIGN_REFERENCE.environmentIntensity
+            : Math.min(Math.max(material.envMapIntensity, 0.6), DESIGN_REFERENCE.environmentIntensity);
         }
 
         material.needsUpdate = true;
@@ -1438,9 +1565,6 @@ async function init() {
         loadTexture(config.backgroundTextureUri),
         loadTexture(config.foregroundTextureUri),
       ]);
-      const backgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background', 'back');
-      const editableBackgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background-editable', 'editable');
-      const foregroundTexture = createUvAtlasTexture(rawForegroundTexture, 'foreground', 'editable');
 
       setStatus('模型渲染中...');
       const modelExtension = normalizeModelUrlExtension(config.modelUrl);
@@ -1460,6 +1584,11 @@ async function init() {
             const modelBox = new THREE.Box3().setFromObject(model);
             const modelCenter = modelBox.getCenter(new THREE.Vector3());
             model.position.sub(modelCenter);
+            const backgroundContentRatio = getMeshUvContentRatio(model, 'background') || DIY_TEXTURE_CONTENT_RATIO;
+            const foregroundContentRatio = getMeshUvContentRatio(model, 'foreground') || backgroundContentRatio;
+            const backgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background', backgroundContentRatio);
+            const editableBackgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background-editable', foregroundContentRatio);
+            const foregroundTexture = createUvAtlasTexture(rawForegroundTexture, 'foreground', foregroundContentRatio);
             const meshNames = [];
             const normalizedSideMaterials = [];
             let appliedBackground = false;
@@ -1521,12 +1650,17 @@ async function init() {
             });
 
             scene.add(model);
-            frameObject(model);
+            const frameMetrics = frameObject(model);
             createGroundGridForObject(model);
             boostRendering(2600);
             runReadyAnimation();
             notifyModelReady({
               extension: modelExtension,
+              usingDefaultModel: Boolean(config.usingDefaultModel),
+              modelSize: frameMetrics && frameMetrics.size,
+              cameraDistance: frameMetrics && frameMetrics.distance,
+              backgroundContentRatio,
+              foregroundContentRatio,
               meshNames,
               normalizedSideMaterials,
               appliedBackground,
@@ -1621,6 +1755,7 @@ function PhoneCaseModelViewerBase({
   presentationMode = 'default',
   renderQuality = 'balanced',
   modelCacheStrategy = 'fast',
+  usingDefaultModel = false,
   onDoublePress,
   style,
   onModelStateChange,
@@ -1915,6 +2050,7 @@ function PhoneCaseModelViewerBase({
         presentationMode: presentationModeRef.current,
         renderQuality: renderQualityRef.current,
         modelFallbackUrl: modelUrl,
+        usingDefaultModel,
         viewerBundleSource: viewerBundleSource ?? '',
       }),
       baseUrl: getModelCacheReadAccessUri(),
@@ -1929,6 +2065,7 @@ function PhoneCaseModelViewerBase({
       resolvedTextures.baseTextureUri,
       resolvedTextures.caseMaterialTextureUri,
       resolvedTextures.foregroundTextureUri,
+      usingDefaultModel,
       viewerBundleSource,
     ]
   );
@@ -2006,6 +2143,9 @@ function PhoneCaseModelViewerBase({
           hasBackgroundTexture?: boolean;
           hasForegroundTexture?: boolean;
           meshNames?: string[];
+          usingDefaultModel?: boolean;
+          modelSize?: { x: number; y: number; z: number };
+          cameraDistance?: number;
         };
       };
       // debugLog('phone-case-viewer', 'webview message', payload);
@@ -2027,6 +2167,9 @@ function PhoneCaseModelViewerBase({
           appliedForeground: payload.payload?.appliedForeground,
           hasBackgroundTexture: payload.payload?.hasBackgroundTexture,
           hasForegroundTexture: payload.payload?.hasForegroundTexture,
+          usingDefaultModel: payload.payload?.usingDefaultModel,
+          modelSize: payload.payload?.modelSize,
+          cameraDistance: payload.payload?.cameraDistance,
           meshNames: payload.payload?.meshNames,
         }, missingExpectedBackground || missingExpectedForeground ? 'warn' : 'log');
 

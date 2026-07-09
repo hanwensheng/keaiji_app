@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 
 import { debugLog } from '@/api';
 import { refreshCachedModelUri } from '@/features/app-cache/model-cache';
+import { loadDefaultPhoneCaseModelUri } from '@/features/phone-case/default-model';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import { hasLoadedPhoneCaseViewerPreview, PhoneCaseModelViewer } from './phone-case-model-viewer';
@@ -78,11 +79,15 @@ export function PhoneCaseDesignPreview({
 }: PhoneCaseDesignPreviewProps) {
   const { scaleSize } = useDesignScale();
 
-  const shouldUseModel = Boolean(modelUrl?.trim());
+  const [defaultModelUrl, setDefaultModelUrl] = useState<string>();
+  const normalizedModelUrl = modelUrl?.trim();
+  const shouldUseDefaultModel = !normalizedModelUrl && expectModel;
+  const effectiveModelUrl = normalizedModelUrl || (shouldUseDefaultModel ? defaultModelUrl : undefined);
+  const shouldUseModel = Boolean(effectiveModelUrl?.trim());
   const hasWarmModelPreview =
     shouldUseModel &&
     hasLoadedPhoneCaseViewerPreview({
-      modelUrl: modelUrl as string,
+      modelUrl: effectiveModelUrl as string,
       baseTextureUri,
       caseMaterialTextureUri,
       backgroundTextureUri,
@@ -99,6 +104,39 @@ export function PhoneCaseDesignPreview({
   const resolvedBackgroundColor = isTransparentPresentation ? 'transparent' : backgroundColor;
   const loadingIndicatorColor = isTransparentBackground || isTransparentPresentation || isBlackPresentation ? '#FFFFFF' : '#222222';
   const helperTextColor = isTransparentBackground || isTransparentPresentation || isBlackPresentation ? 'rgba(255,255,255,0.72)' : 'rgba(34,34,34,0.72)';
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!shouldUseDefaultModel) {
+      setDefaultModelUrl(undefined);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    void loadDefaultPhoneCaseModelUri()
+      .then((uri) => {
+        if (!cancelled) {
+          setDefaultModelUrl(uri);
+        }
+      })
+      .catch((error) => {
+        debugLog(
+          'phone-case-design-preview',
+          'load default model failed',
+          { message: error instanceof Error ? error.message : String(error) },
+          'error'
+        );
+        if (!cancelled) {
+          setDefaultModelUrl(undefined);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [shouldUseDefaultModel]);
 
   useEffect(() => {
     setModelFailed(false);
@@ -138,15 +176,16 @@ export function PhoneCaseDesignPreview({
     caseMaterialTextureUri,
     maskTextureUri,
     presentationMode,
+    effectiveModelUrl,
   ]);
 
   const handleRetryModel = () => {
-    if (!modelUrl || retryingModel) {
+    if (!effectiveModelUrl || retryingModel) {
       return;
     }
 
     setRetryingModel(true);
-    void refreshCachedModelUri(modelUrl, 'high')
+    void refreshCachedModelUri(effectiveModelUrl, 'high')
       .then(() => {
         setModelFailed(false);
         setModelMountReady(true);
@@ -237,10 +276,11 @@ export function PhoneCaseDesignPreview({
     );
   }
 
-  if (shouldUseModel && modelUrl && modelMountReady && !modelFailed) {
+  if (shouldUseModel && effectiveModelUrl && modelMountReady && !modelFailed) {
     return (
       <PhoneCaseModelViewer
-        modelUrl={modelUrl}
+        modelUrl={effectiveModelUrl}
+        usingDefaultModel={shouldUseDefaultModel}
         baseTextureUri={baseTextureUri}
         caseMaterialTextureUri={caseMaterialTextureUri}
         backgroundTextureUri={backgroundTextureUri}

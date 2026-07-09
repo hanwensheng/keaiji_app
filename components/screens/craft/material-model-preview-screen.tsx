@@ -287,6 +287,7 @@ export function MaterialModelPreviewScreen() {
               autoRotateOnReady
               deferModelMount
               modelCacheStrategy="cache-first"
+              renderQuality="high"
               expectModel
               allowZRotation={false}
               style={{

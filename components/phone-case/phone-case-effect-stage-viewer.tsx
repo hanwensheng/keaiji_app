@@ -115,7 +115,7 @@ ${viewerBundleSource}
       return config.renderQuality === 'performance';
     }
     function getMaxPixelRatio() {
-      return isLowRenderQuality() ? 1 : isPerformanceRenderQuality() ? 1.15 : isHighRenderQuality() ? 1.8 : 1.5;
+      return isLowRenderQuality() ? 1 : isPerformanceRenderQuality() ? 1.15 : isHighRenderQuality() ? 2 : 1.5;
     }
     function getFrameInterval() {
       return 1000 / (isLowRenderQuality() ? 18 : isPerformanceRenderQuality() ? 30 : isHighRenderQuality() ? 54 : 45);
@@ -496,6 +496,20 @@ ${viewerBundleSource}
       }
     }
 
+    function getSafeDimension(value, fallback) {
+      return Number.isFinite(value) && value > 0 ? value : fallback;
+    }
+
+    function getSafeMaxDimension(size) {
+      const maxDimension = Math.max(size.x || 0, size.y || 0, size.z || 0);
+      return getSafeDimension(maxDimension, 1);
+    }
+
+    function getSafeFitDistance() {
+      const values = Array.prototype.slice.call(arguments).filter((value) => Number.isFinite(value) && value > 0);
+      return values.length ? Math.max.apply(Math, values) : 1;
+    }
+
     function prepareModel(model) {
       model.traverse(tuneMaterial);
       const box = new THREE.Box3().setFromObject(model);
@@ -504,7 +518,7 @@ ${viewerBundleSource}
       model.userData.basePosition = { x: model.position.x, y: model.position.y, z: model.position.z };
       const centeredBox = new THREE.Box3().setFromObject(model);
       const size = centeredBox.getSize(new THREE.Vector3());
-      const maxDimension = Math.max(size.x, size.y, size.z, 1);
+      const maxDimension = getSafeMaxDimension(size);
       model.userData.baseSize = { x: size.x, y: size.y, z: size.z };
       model.userData.baseRadius = maxDimension;
       model.userData.minY = centeredBox.min.y;
@@ -550,7 +564,7 @@ ${viewerBundleSource}
 
       const minY = activeItem.model.userData.minY || 0;
       const size = activeItem.model.userData.baseSize || { x: 1, y: 1, z: 1 };
-      const maxDimension = activeItem.model.userData.baseRadius || Math.max(size.x, size.y, size.z, 1);
+      const maxDimension = getSafeDimension(activeItem.model.userData.baseRadius, getSafeMaxDimension(size));
       const gridY = minY - Math.max(size.y * 0.14, maxDimension * 0.055);
       const gridSize = maxDimension * 5.2;
       const divisions = Math.max(28, Math.min(isLowRenderQuality() ? 36 : 64, Math.round(maxDimension * 24)));
@@ -605,14 +619,14 @@ ${viewerBundleSource}
       const fitWidthDistance = size.x / (2 * Math.tan(horizontalFov / 2));
       const fitDepthDistance = size.z * 1.8;
       const fitScale = config.cameraFitScale || (isBlackMode ? 1.18 : 1.04);
-      const distance = Math.max(fitHeightDistance, fitWidthDistance, fitDepthDistance, 1) * fitScale;
+      const distance = getSafeFitDistance(fitHeightDistance, fitWidthDistance, fitDepthDistance) * fitScale;
 
       camera.position.set(0, 0, distance * ((config.cameraFitScale || isBlackMode) ? 1 : 1.08));
       camera.near = Math.max(distance / 100, 0.01);
       camera.far = distance * 100;
       camera.updateProjectionMatrix();
       controls.target.set(0, 0, 0);
-      controls.minDistance = Math.max(distance * 0.36, 0.1);
+      controls.minDistance = Math.max(distance * 0.36, 0.01);
       controls.maxDistance = distance * 4;
       controls.update();
       controls.saveState();
@@ -705,8 +719,8 @@ ${viewerBundleSource}
           return current;
         }
 
-        return Math.max(current, item.model.userData.baseRadius || 1);
-      }, 1);
+        return Math.max(current, getSafeDimension(item.model.userData.baseRadius, 0));
+      }, 0) || 1;
       const sideOffset = maxRadius * 0.68;
       const sideScale = length === 1 ? 0 : 0.68;
 

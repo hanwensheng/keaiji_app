@@ -92,6 +92,13 @@ export function HotWorkDetailScreen() {
     };
   }, [backgroundTextureUri, brandLogo, brandName, caseBackImageUri, caseModelGlbUri, craftLabel, foregroundTextureUri, heatLabel, id, materialLabel, modelLabel, previewUri, title]);
   const [detail, setDetail] = useState<HotWorkItem | undefined>(fallbackDetail);
+  const shouldExpectModelPreview = Boolean(
+    detail?.caseModelGlbUri ||
+      detail?.caseBackImageUri ||
+      detail?.backgroundTextureUri ||
+      detail?.foregroundTextureUri
+  );
+  const hasPreviewVisual = Boolean(detail?.previewUri || shouldExpectModelPreview);
 
   useEffect(() => {
     let isMounted = true;
@@ -167,7 +174,7 @@ export function HotWorkDetailScreen() {
       </View>
 
       <View style={{ flex: 1, alignItems: 'center', backgroundColor: '#000000' }}>
-        {detail?.previewUri || detail?.caseModelGlbUri ? (
+        {detail && hasPreviewVisual ? (
           <View
             style={{
               width: imageWidth,
@@ -186,7 +193,9 @@ export function HotWorkDetailScreen() {
               deferModelMount
               backgroundColor="#000000"
               presentationMode="blackGrid"
+              renderQuality="high"
               modelCacheStrategy="cache-first"
+              expectModel={shouldExpectModelPreview}
               hideModelFallbackMessage
               style={{
                 width: '100%',

@@ -294,7 +294,9 @@ export function MyDesignDetailScreen() {
             autoRotateOnReady
             backgroundColor="#000000"
             presentationMode="blackGrid"
+            renderQuality="high"
             modelCacheStrategy="cache-first"
+            expectModel
             style={{
               width: '100%',
               height: '100%',
