@@ -354,6 +354,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const [submitting, setSubmitting] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [previewing, setPreviewing] = useState(false);
+  const [overlayHostRevision, setOverlayHostRevision] = useState(0);
   const [cutoutPanelVisible, setCutoutPanelVisible] = useState(false);
   const [cutoutPanelMode, setCutoutPanelMode] = useState<'library' | 'guide'>('library');
   const [helpVisible, setHelpVisible] = useState(false);
@@ -515,9 +516,17 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    */
   useFocusEffect(
     useCallback(() => {
+      previewRequestTokenRef.current += 1;
       previewOpeningRef.current = false;
       setPreviewing(false);
-    }, [])
+      closeAllEditorPopups();
+      setOverlayHostRevision((current) => current + 1);
+
+      return () => {
+        previewRequestTokenRef.current += 1;
+        previewOpeningRef.current = false;
+      };
+    }, [closeAllEditorPopups])
   );
 
   useFocusEffect(
@@ -706,6 +715,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             params: { sessionId },
           });
           didNavigate = true;
+          previewOpeningRef.current = false;
+          setPreviewing(false);
         } catch {
           showGlobalToast('预览生成失败，请稍后重试');
         } finally {
@@ -1324,6 +1335,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                   showCaseOverlay
                   caseBaseImageUri={draft.product.caseBaseImageUri}
                   caseBackImageUri={draft.product.caseBackImageUri}
+                  caseMaterialImageUri={draft.product.caseMaterialImageUri}
                   caseMaskImageUri={draft.product.caseMaskImageUri}
                   transparentBackground={false}
                   showOverflowPreview
@@ -1378,6 +1390,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                 showCaseOverlay={exportLayerMode === 'composite'}
                 caseBaseImageUri={draft.product.caseBaseImageUri}
                 caseBackImageUri={draft.product.caseBackImageUri}
+                caseMaterialImageUri={draft.product.caseMaterialImageUri}
                 caseMaskImageUri={draft.product.caseMaskImageUri}
                 transparentBackground={exportLayerMode !== 'composite'}
                 ignoreElementOpacity
@@ -1529,6 +1542,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
       {uiState.activeTool === 'image' ? (
         <DiyImagePanel
+          key={`image-${overlayHostRevision}`}
           visible
           onClose={closeTool}
           onSelectFromAlbum={addImageFromPicker}
@@ -1536,6 +1550,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       ) : null}
 
       <DiyCutoutPanel
+        key={`cutout-${overlayHostRevision}`}
         visible={cutoutPanelVisible}
         mode={cutoutPanelMode}
         onClose={handleCloseCutoutPanel}
@@ -1552,6 +1567,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
       {uiState.activeTool === 'text' ? (
         <DiyTextPanel
+          key={`text-${overlayHostRevision}`}
           visible
           onClose={closeTool}
           value={textDraft}
@@ -1563,6 +1579,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
       {uiState.activeTool === 'sticker' ? (
         <DiyStickerPanel
+          key={`sticker-${overlayHostRevision}`}
           visible
           onClose={closeTool}
           presets={stickerPresets}
@@ -1572,6 +1589,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
       {uiState.activeTool === 'layers' ? (
         <DiyLayersPanel
+          key={`layers-${overlayHostRevision}`}
           visible
           onClose={closeTool}
           layers={orderedLayerElements}
@@ -1585,6 +1603,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       ) : null}
 
       <DiyCutoutResultSheet
+        key={`cutout-result-${overlayHostRevision}`}
         visible={Boolean(pendingCutoutAsset)}
         previewUri={pendingCutoutPreviewUri}
         onClose={handleBlockedPendingCutoutClose}
@@ -1593,9 +1612,15 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         closeOnOverlayPress={false}
       />
 
-      <DiyHelpModal visible={helpVisible} isDualMode={isDualMode} onClose={() => setHelpVisible(false)} />
+      <DiyHelpModal
+        key={`help-${overlayHostRevision}`}
+        visible={helpVisible}
+        isDualMode={isDualMode}
+        onClose={() => setHelpVisible(false)}
+      />
 
       <DiyEditorSubmitConfirmModal
+        key={`submit-${overlayHostRevision}`}
         visible={submitConfirmVisible}
         submitting={submitting}
         onCancel={() => setSubmitConfirmVisible(false)}
@@ -1606,6 +1631,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       />
 
       <DiyLeaveConfirmSheet
+        key={`leave-${overlayHostRevision}`}
         visible={leaveConfirmVisible}
         saving={leaving}
         onClose={() => {

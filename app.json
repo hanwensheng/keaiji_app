@@ -45,6 +45,12 @@
       "expo-asset",
       "expo-router",
       [
+        "expo-sensors",
+        {
+          "motionPermission": "用于在手机壳模型预览时根据设备倾斜展示多层视差与动态光影效果"
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-blank.png",

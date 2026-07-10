@@ -16,6 +16,8 @@ import {
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { readFileBase64, readFileText } from '@/utils/file-system';
 
+import { PhoneCasePreviewParallaxFrame } from './phone-case-preview-parallax';
+
 type PhoneCaseModelViewerProps = {
   modelUrl: string;
   baseTextureUri?: string;
@@ -33,6 +35,7 @@ type PhoneCaseModelViewerProps = {
   renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
   modelCacheStrategy?: 'fast' | 'cache-first' | 'smart';
   usingDefaultModel?: boolean;
+  parallaxEnabled?: boolean;
   onDoublePress?: () => void;
   style?: ViewStyle;
   onModelStateChange?: (state: 'loading' | 'loaded' | 'failed') => void;
@@ -1756,6 +1759,7 @@ function PhoneCaseModelViewerBase({
   renderQuality = 'balanced',
   modelCacheStrategy = 'fast',
   usingDefaultModel = false,
+  parallaxEnabled = true,
   onDoublePress,
   style,
   onModelStateChange,
@@ -2296,7 +2300,10 @@ function PhoneCaseModelViewerBase({
   }
 
   return (
-    <View style={[{ overflow: 'hidden', backgroundColor: viewerBackgroundColor }, style]}>
+    <PhoneCasePreviewParallaxFrame
+      enabled={parallaxEnabled}
+      style={style}
+      contentStyle={{ backgroundColor: viewerBackgroundColor }}>
       <WebView
         key={webViewRevision}
         ref={webViewRef}
@@ -2368,7 +2375,7 @@ function PhoneCaseModelViewerBase({
           )}
         </View>
       ) : null}
-    </View>
+    </PhoneCasePreviewParallaxFrame>
   );
 }
 

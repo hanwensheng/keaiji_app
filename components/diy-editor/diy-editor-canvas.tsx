@@ -291,12 +291,16 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
 
       {showOverflowPreview && !transparentBackground ? (
         <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
-          {showBackgroundLayer
-            ? backgroundElements.map((element) => renderOverflowPreviewElement(element, backgroundLayerOpacity))
-            : null}
-          {showForegroundLayer
-            ? foregroundElements.map((element) => renderOverflowPreviewElement(element, 1))
-            : null}
+          <View style={{ position: 'absolute', inset: 0 }}>
+            {showBackgroundLayer
+              ? backgroundElements.map((element) => renderOverflowPreviewElement(element, backgroundLayerOpacity))
+              : null}
+          </View>
+          <View style={{ position: 'absolute', inset: 0 }}>
+            {showForegroundLayer
+              ? foregroundElements.map((element) => renderOverflowPreviewElement(element, 1))
+              : null}
+          </View>
         </View>
       ) : null}
 
@@ -330,8 +334,10 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         />
         ) : null}
 
-        {showCaseOverlay ? (
-        <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
+      {showCaseOverlay ? (
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', inset: 0 }}>
           <Image
             source={caseBackSource}
             resizeMode="contain"
@@ -342,44 +348,45 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               height: canvasHeight,
             }}
           />
-          {caseMaterialSource ? (
-            <Image
-              source={caseMaterialSource}
-              resizeMode="contain"
-              style={{
-                position: 'absolute',
-                inset: 0,
-                width: canvasWidth,
-                height: canvasHeight,
-              }}
-            />
-          ) : null}
         </View>
-        ) : null}
+      ) : null}
 
+      {showCaseOverlay && caseMaterialSource ? (
         <View
-          pointerEvents="box-none"
-          style={{
-            position: 'absolute',
-            inset: 0,
-          }}>
-          {showBackgroundLayer
-            ? backgroundElements.map((element) => renderElement(element, backgroundLayerOpacity))
-            : null}
+          pointerEvents="none"
+          style={{ position: 'absolute', inset: 0 }}>
+          <Image
+            source={caseMaterialSource}
+            resizeMode="contain"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: canvasWidth,
+              height: canvasHeight,
+            }}
+          />
         </View>
+      ) : null}
 
+      <View
+        pointerEvents="box-none"
+        style={{ position: 'absolute', inset: 0 }}>
+        {showBackgroundLayer
+          ? backgroundElements.map((element) => renderElement(element, backgroundLayerOpacity))
+          : null}
+      </View>
+
+      <View
+        pointerEvents="box-none"
+        style={{ position: 'absolute', inset: 0 }}>
+        {showForegroundLayer ? foregroundElements.map((element) => renderElement(element, 1)) : null}
+      </View>
+
+      {showCaseOverlay && caseMaskSource ? (
         <View
-          pointerEvents="box-none"
-          style={{
-            position: 'absolute',
-            inset: 0,
-          }}>
-          {showForegroundLayer ? foregroundElements.map((element) => renderElement(element, 1)) : null}
-        </View>
-
-        {showCaseOverlay && caseMaskSource ? (
-          <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
-            <Image
+          pointerEvents="none"
+          style={{ position: 'absolute', inset: 0 }}>
+          <Image
               source={caseMaskSource}
               resizeMode="contain"
               style={{
@@ -389,12 +396,14 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
                 height: canvasHeight,
               }}
             />
-          </View>
+        </View>
         ) : null}
 
-        {showMagSafeRing ? (
-          <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
-            <Image
+      {showMagSafeRing ? (
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', inset: 0 }}>
+          <Image
               source={MAGSAFE_RING_IMAGE}
               resizeMode="contain"
               style={{
@@ -405,27 +414,31 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
                 height: magSafeRingHeight,
               }}
             />
-          </View>
-        ) : null}
+        </View>
+      ) : null}
       </View>
 
       {selectedElementForOverlay && selectedElementForOverlay.visible ? (
-        <DiyEditorSelectionOverlay
-          element={selectedElementForOverlay}
-          renderScale={renderScale}
-          gestureScale={interactionScale}
-          disabled={
-            selectedElementForOverlay.locked ||
-            (interactiveSceneKey ? selectedElementForOverlay.scene !== interactiveSceneKey : false)
-          }
-          onBeginGesture={onBeginGesture}
-          onUpdateTransform={onUpdateTransform}
-          onFinishGesture={onFinishGesture}
-          onDelete={onDeleteSelected}
-          onDoubleTap={
-            selectedElementForOverlay.type === 'text' ? onDoubleTapSelectedText : undefined
-          }
-        />
+        <View
+          pointerEvents="box-none"
+          style={{ position: 'absolute', inset: 0 }}>
+          <DiyEditorSelectionOverlay
+            element={selectedElementForOverlay}
+            renderScale={renderScale}
+            gestureScale={interactionScale}
+            disabled={
+              selectedElementForOverlay.locked ||
+              (interactiveSceneKey ? selectedElementForOverlay.scene !== interactiveSceneKey : false)
+            }
+            onBeginGesture={onBeginGesture}
+            onUpdateTransform={onUpdateTransform}
+            onFinishGesture={onFinishGesture}
+            onDelete={onDeleteSelected}
+            onDoubleTap={
+              selectedElementForOverlay.type === 'text' ? onDoubleTapSelectedText : undefined
+            }
+          />
+        </View>
       ) : null}
     </View>
   );

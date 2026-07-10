@@ -9,6 +9,11 @@ import { loadDefaultPhoneCaseModelUri } from '@/features/phone-case/default-mode
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import { hasLoadedPhoneCaseViewerPreview, PhoneCaseModelViewer } from './phone-case-model-viewer';
+import {
+  PhoneCasePreviewParallaxLayer,
+  PhoneCasePreviewParallaxShadow,
+  usePhoneCasePreviewParallax,
+} from './phone-case-preview-parallax';
 
 const FALLBACK_PHONE_SOURCE = require('@/assets/images/default-phone.png');
 
@@ -38,6 +43,7 @@ type PhoneCaseDesignPreviewProps = {
   renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
   modelCacheStrategy?: 'fast' | 'cache-first' | 'smart';
   expectModel?: boolean;
+  parallaxEnabled?: boolean;
   suppressModelFallback?: boolean;
   hideModelFallbackMessage?: boolean;
   onModelStateChange?: (state: 'loading' | 'loaded' | 'failed') => void;
@@ -68,6 +74,7 @@ export function PhoneCaseDesignPreview({
   renderQuality = 'balanced',
   modelCacheStrategy = 'fast',
   expectModel = false,
+  parallaxEnabled = true,
   suppressModelFallback = false,
   hideModelFallbackMessage = false,
   onModelStateChange,
@@ -104,6 +111,7 @@ export function PhoneCaseDesignPreview({
   const resolvedBackgroundColor = isTransparentPresentation ? 'transparent' : backgroundColor;
   const loadingIndicatorColor = isTransparentBackground || isTransparentPresentation || isBlackPresentation ? '#FFFFFF' : '#222222';
   const helperTextColor = isTransparentBackground || isTransparentPresentation || isBlackPresentation ? 'rgba(255,255,255,0.72)' : 'rgba(34,34,34,0.72)';
+  const parallax = usePhoneCasePreviewParallax(parallaxEnabled);
 
   useEffect(() => {
     let cancelled = false;
@@ -295,6 +303,7 @@ export function PhoneCaseDesignPreview({
         presentationMode={presentationMode}
         renderQuality={renderQuality}
         modelCacheStrategy={modelCacheStrategy}
+        parallaxEnabled={parallaxEnabled}
         onDoublePress={onDoublePress}
         style={style}
         onModelStateChange={(state) => {
@@ -352,7 +361,7 @@ export function PhoneCaseDesignPreview({
     );
   }
 
-  if (modelFailed && fullFallbackSource) {
+  if (modelFailed && fullFallbackSource && !hasCompositeLayers) {
     return (
       <View
         style={[
@@ -364,17 +373,24 @@ export function PhoneCaseDesignPreview({
           },
           style,
         ]}>
-        <Image
-          source={fullFallbackSource}
-          resizeMode="contain"
-          style={[
-            {
-              width: '88%',
-              height: '88%',
-            },
-            imageStyle,
-          ]}
-        />
+        <PhoneCasePreviewParallaxShadow parallax={parallax} />
+        <PhoneCasePreviewParallaxLayer
+          parallax={parallax}
+          distance={4.8}
+          rotationDegrees={0.34}
+          style={{ width: '88%', height: '88%' }}>
+          <Image
+            source={fullFallbackSource}
+            resizeMode="contain"
+            style={[
+              {
+                width: '100%',
+                height: '100%',
+              },
+              imageStyle,
+            ]}
+          />
+        </PhoneCasePreviewParallaxLayer>
         {hideModelFallbackMessage ? null : (
           <View
             pointerEvents="none"
@@ -413,75 +429,101 @@ export function PhoneCaseDesignPreview({
           },
           style,
         ]}>
+        <PhoneCasePreviewParallaxShadow parallax={parallax} />
         {baseSource ? (
-          <Image
-            source={baseSource}
-            resizeMode="contain"
-            style={[
-              {
-                width: '88%',
-                height: '88%',
-              },
-              imageStyle,
-            ]}
-          />
+          <PhoneCasePreviewParallaxLayer
+            parallax={parallax}
+            distance={1.4}
+            rotationDegrees={0.12}
+            style={{ width: '88%', height: '88%' }}>
+            <Image
+              source={baseSource}
+              resizeMode="contain"
+              style={[
+                {
+                  width: '100%',
+                  height: '100%',
+                },
+                imageStyle,
+              ]}
+            />
+          </PhoneCasePreviewParallaxLayer>
         ) : null}
         {caseMaterialLayerSource ? (
-          <Image
-            source={caseMaterialLayerSource}
-            resizeMode="contain"
-            style={[
-              {
-                position: 'absolute',
-                width: '88%',
-                height: '88%',
-                opacity: backgroundLayerOpacity,
-              },
-              imageStyle,
-            ]}
-          />
+          <PhoneCasePreviewParallaxLayer
+            parallax={parallax}
+            distance={3.6}
+            rotationDegrees={0.24}
+            style={{ position: 'absolute', width: '88%', height: '88%', opacity: backgroundLayerOpacity }}>
+            <Image
+              source={caseMaterialLayerSource}
+              resizeMode="contain"
+              style={[
+                {
+                  width: '100%',
+                  height: '100%',
+                },
+                imageStyle,
+              ]}
+            />
+          </PhoneCasePreviewParallaxLayer>
         ) : null}
         {backgroundLayerSource ? (
-          <Image
-            source={backgroundLayerSource}
-            resizeMode="contain"
-            style={[
-              {
-                position: 'absolute',
-                width: '88%',
-                height: '88%',
-              },
-              imageStyle,
-            ]}
-          />
+          <PhoneCasePreviewParallaxLayer
+            parallax={parallax}
+            distance={2.4}
+            rotationDegrees={0.18}
+            style={{ position: 'absolute', width: '88%', height: '88%' }}>
+            <Image
+              source={backgroundLayerSource}
+              resizeMode="contain"
+              style={[
+                {
+                  width: '100%',
+                  height: '100%',
+                },
+                imageStyle,
+              ]}
+            />
+          </PhoneCasePreviewParallaxLayer>
         ) : null}
         {foregroundLayerSource ? (
-          <Image
-            source={foregroundLayerSource}
-            resizeMode="contain"
-            style={[
-              {
-                position: 'absolute',
-                width: '88%',
-                height: '88%',
-              },
-              imageStyle,
-            ]}
-          />
+          <PhoneCasePreviewParallaxLayer
+            parallax={parallax}
+            distance={4.8}
+            rotationDegrees={0.32}
+            style={{ position: 'absolute', width: '88%', height: '88%' }}>
+            <Image
+              source={foregroundLayerSource}
+              resizeMode="contain"
+              style={[
+                {
+                  width: '100%',
+                  height: '100%',
+                },
+                imageStyle,
+              ]}
+            />
+          </PhoneCasePreviewParallaxLayer>
         ) : null}
         {maskLayerSource ? (
-          <Image
-            source={maskLayerSource}
-            resizeMode="contain"
-            style={[
-              {
-                position: 'absolute',
-                width: '88%',
-                height: '88%',
-              },
-              imageStyle,
-            ]}
-          />
+          <PhoneCasePreviewParallaxLayer
+            parallax={parallax}
+            distance={5.8}
+            rotationDegrees={0.4}
+            style={{ position: 'absolute', width: '88%', height: '88%' }}>
+            <Image
+              source={maskLayerSource}
+              resizeMode="contain"
+              style={[
+                {
+                  width: '100%',
+                  height: '100%',
+                },
+                imageStyle,
+              ]}
+            />
+          </PhoneCasePreviewParallaxLayer>
         ) : null}
         <View
           pointerEvents="none"
@@ -523,17 +565,26 @@ export function PhoneCaseDesignPreview({
         style,
       ]}>
       {imageSource ? (
-        <Image
-          source={imageSource}
-          resizeMode="contain"
-          style={[
-            {
-              width: '88%',
-              height: '88%',
-            },
-            imageStyle,
-          ]}
-        />
+        <>
+          <PhoneCasePreviewParallaxShadow parallax={parallax} />
+          <PhoneCasePreviewParallaxLayer
+            parallax={parallax}
+            distance={4.8}
+            rotationDegrees={0.34}
+            style={{ width: '88%', height: '88%' }}>
+            <Image
+              source={imageSource}
+              resizeMode="contain"
+              style={[
+                {
+                  width: '100%',
+                  height: '100%',
+                },
+                imageStyle,
+              ]}
+            />
+          </PhoneCasePreviewParallaxLayer>
+        </>
       ) : (
         <Text style={{ color: isTransparentBackground || isTransparentPresentation ? '#FFFFFF' : '#222222', fontSize: scaleSize(13), textAlign: 'center' }}>
           {emptyText}
