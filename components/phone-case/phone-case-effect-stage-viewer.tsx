@@ -12,7 +12,6 @@ import {
 } from '@/features/app-cache/model-cache';
 
 import { loadPhoneCaseViewerBundleSource } from './phone-case-model-viewer';
-import { PhoneCasePreviewParallaxFrame } from './phone-case-preview-parallax';
 
 export type PhoneCaseEffectStageModel = {
   key: string;
@@ -29,7 +28,6 @@ type PhoneCaseEffectStageViewerProps = {
   presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
   preloadRadius?: number;
   showNeighborModels?: boolean;
-  parallaxEnabled?: boolean;
   onModelStateChange?: (index: number, state: 'loading' | 'loaded' | 'failed') => void;
   onDoublePressCenter?: () => void;
   style?: ViewStyle;
@@ -1041,7 +1039,6 @@ function PhoneCaseEffectStageViewerBase({
   presentationMode = 'blackGrid',
   preloadRadius = 1,
   showNeighborModels = false,
-  parallaxEnabled = true,
   onModelStateChange,
   onDoublePressCenter,
   style,
@@ -1377,10 +1374,7 @@ function PhoneCaseEffectStageViewerBase({
   }
 
   return (
-    <PhoneCasePreviewParallaxFrame
-      enabled={parallaxEnabled}
-      style={style}
-      contentStyle={{ backgroundColor: '#000000' }}>
+    <View style={[{ overflow: 'hidden', backgroundColor: '#000000' }, style]}>
       <WebView
         key={webViewRevision}
         ref={webViewRef}
@@ -1439,7 +1433,7 @@ function PhoneCaseEffectStageViewerBase({
           )}
         </View>
       ) : null}
-    </PhoneCasePreviewParallaxFrame>
+    </View>
   );
 }
 

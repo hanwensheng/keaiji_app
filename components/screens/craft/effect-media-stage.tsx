@@ -249,7 +249,6 @@ function SidePreview({
           modelCacheStrategy="fast"
           suppressModelFallback
           allowZRotation={false}
-          parallaxEnabled={false}
           style={{
             width: viewerWidth,
             height: '100%',
@@ -465,7 +464,6 @@ function CenterPreview({
         suppressModelFallback
         onDoublePress={onDoublePress}
         allowZRotation={false}
-        parallaxEnabled
         style={{
           width: '100%',
           height: '100%',
@@ -611,7 +609,6 @@ function ModelPreviewPoolItem({
         suppressModelFallback
         onDoublePress={variant === 'center' ? onDoublePressCenter : undefined}
         allowZRotation={false}
-        parallaxEnabled={isCenter}
         style={{
           width: variant === 'center' ? '100%' : centerWebViewWidth,
           height: '100%',
