@@ -701,6 +701,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             modelUrl: latestDraft?.product.caseModelGlbUri,
             modelName: latestDraft?.product.modelName,
             brandName: latestDraft?.product.brandName,
+            brandLogoUri: latestDraft?.product.brandLogoUri,
             effectLabel: latestDraft?.product.effectLabel,
             materialLabel: latestDraft?.product.materialLabel,
             baseTextureUri: latestDraft?.product.caseBackImageUri ?? latestDraft?.product.caseBaseImageUri,
@@ -1335,7 +1336,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                   showCaseOverlay
                   caseBaseImageUri={draft.product.caseBaseImageUri}
                   caseBackImageUri={draft.product.caseBackImageUri}
-                  caseMaterialImageUri={draft.product.caseMaterialImageUri}
                   caseMaskImageUri={draft.product.caseMaskImageUri}
                   transparentBackground={false}
                   showOverflowPreview
@@ -1390,7 +1390,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                 showCaseOverlay={exportLayerMode === 'composite'}
                 caseBaseImageUri={draft.product.caseBaseImageUri}
                 caseBackImageUri={draft.product.caseBackImageUri}
-                caseMaterialImageUri={draft.product.caseMaterialImageUri}
                 caseMaskImageUri={draft.product.caseMaskImageUri}
                 transparentBackground={exportLayerMode !== 'composite'}
                 ignoreElementOpacity

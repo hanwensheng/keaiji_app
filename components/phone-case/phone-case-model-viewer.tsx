@@ -274,7 +274,7 @@ ${viewerBundleSource}
       lastDoublePressNotifiedAt = now;
       postViewerMessage('viewer:double-press', {});
     }
-    const { THREE, FBXLoader, GLTFLoader, OBJLoader, OrbitControls, STLLoader } = window.PhoneCaseViewerRuntime;
+    const { THREE, FBXLoader, GLTFLoader, OBJLoader, OrbitControls, RoomEnvironment, STLLoader } = window.PhoneCaseViewerRuntime;
     const root = document.getElementById('root');
     const status = document.getElementById('status');
     const scene = new THREE.Scene();
@@ -303,27 +303,18 @@ ${viewerBundleSource}
     let lastRenderFrameAt = 0;
     let activeRenderUntil = performance.now() + 2200;
     let rendererPaused = false;
-    const environmentCanvas = document.createElement('canvas');
-    const environmentContext = environmentCanvas.getContext('2d');
     const DESIGN_REFERENCE = {
-      environmentIntensity: 1.928,
-      childLightIntensity: 1.0,
-      textureRoughness: 0.3,
-      textureMetalness: 0.0,
-      shellRoughness: 0.0,
-      shellMetalness: 0.28,
-      shellOpacity: 0.22,
-      shellIor: 2.343,
-      hardwareRoughness: 0.313,
-      hardwareMetalness: 0.668,
+      ambientLightIntensity: 0.8,
+      directLightIntensity: 0,
     };
+    const GLTF_VIEWER_EXPOSURE = Math.pow(2, -0.39);
     const DIY_TEXTURE_CONTENT_RATIO = 220 / 460;
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
     renderer.setClearColor(isBlackMode ? 0x000000 : 0xffffff, isBlackMode ? 1 : 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.95;
+    renderer.toneMappingExposure = GLTF_VIEWER_EXPOSURE;
     renderer.physicallyCorrectLights = true;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -376,107 +367,18 @@ ${viewerBundleSource}
       boostRendering(700);
     }
 
-    function createStudioEnvironmentMap() {
-      if (!environmentContext) {
-        return null;
-      }
-
-      // Studio "limbo" equirectangular environment:
-      // - Bright warm sky upper half  → gives specular highlights and illuminates top of case
-      // - Neutral mid-grey body       → base IBL energy, avoids all-white washout
-      // - Moderately dark floor band  → creates bottom-edge contrast that gives shape/depth
-      // This balance is the standard product-photography "limbo" look. Pure-white env washes
-      // out transmission/specular; too-dark env makes the mirror-like surface look black.
-      environmentCanvas.width = 1024;
-      environmentCanvas.height = 512;
-
-      // Base: ~80% studio warm-white — bright enough for IBL, not so bright it blows out
-      environmentContext.fillStyle = '#c8cdd4';
-      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
-
-      // Sky band: fade to near-white at top (studio ceiling / giant softbox)
-      const skyGrad = environmentContext.createLinearGradient(0, 0, 0, environmentCanvas.height * 0.48);
-      skyGrad.addColorStop(0, '#eef0f2');       // 93% at very top
-      skyGrad.addColorStop(0.45, '#dde1e6');    // 87% mid-sky
-      skyGrad.addColorStop(1, 'rgba(200,205,212,0)'); // fade to base
-      environmentContext.fillStyle = skyGrad;
-      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
-
-      // Floor band: moderate dark at bottom — gives the case a "sitting on a surface" depth.
-      // 39% gray is dark enough to create visible contrast without going pitch-black.
-      const floorGrad = environmentContext.createLinearGradient(0, environmentCanvas.height * 0.60, 0, environmentCanvas.height);
-      floorGrad.addColorStop(0, 'rgba(100,108,120,0)');
-      floorGrad.addColorStop(1, '#626870');     // 39% blue-grey floor
-      environmentContext.fillStyle = floorGrad;
-      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
-
-      // Key light patch: upper-left softbox — creates the primary specular hotspot
-      const keyLight = environmentContext.createRadialGradient(
-        environmentCanvas.width * 0.22,
-        environmentCanvas.height * 0.14,
-        10,
-        environmentCanvas.width * 0.22,
-        environmentCanvas.height * 0.14,
-        environmentCanvas.width * 0.30
-      );
-      keyLight.addColorStop(0, 'rgba(255,253,250,0.88)');
-      keyLight.addColorStop(0.25, 'rgba(248,250,252,0.50)');
-      keyLight.addColorStop(1, 'rgba(200,206,214,0)');
-      environmentContext.fillStyle = keyLight;
-      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
-
-      // Fill light patch: softer right-side bounce
-      const fillLight = environmentContext.createRadialGradient(
-        environmentCanvas.width * 0.76,
-        environmentCanvas.height * 0.20,
-        6,
-        environmentCanvas.width * 0.76,
-        environmentCanvas.height * 0.20,
-        environmentCanvas.width * 0.22
-      );
-      fillLight.addColorStop(0, 'rgba(238,243,250,0.58)');
-      fillLight.addColorStop(1, 'rgba(200,206,214,0)');
-      environmentContext.fillStyle = fillLight;
-      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
-
-      const environmentTexture = new THREE.CanvasTexture(environmentCanvas);
-      environmentTexture.colorSpace = THREE.SRGBColorSpace;
-      environmentTexture.mapping = THREE.EquirectangularReflectionMapping;
-      environmentTexture.needsUpdate = true;
-
-      const pmremGenerator = new THREE.PMREMGenerator(renderer);
-      pmremGenerator.compileEquirectangularShader();
-      const renderTarget = pmremGenerator.fromEquirectangular(environmentTexture);
-      environmentTexture.dispose();
-      pmremGenerator.dispose();
-
-      return renderTarget.texture;
-    }
-
-    const environmentMap = createStudioEnvironmentMap();
-    if (environmentMap) {
-      scene.environment = environmentMap;
-      if ('environmentIntensity' in scene) {
-        scene.environmentIntensity = DESIGN_REFERENCE.environmentIntensity;
-      }
-    }
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const neutralEnvironment = new RoomEnvironment();
+    scene.environment = pmremGenerator.fromScene(neutralEnvironment).texture;
+    neutralEnvironment.dispose();
+    pmremGenerator.dispose();
     scene.background = null;
     gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
 
-    // Lights are intentionally moderate: env map handles IBL for transmission/specular.
-    // Direct lights add edge definition and fill in areas the env map misses.
-    // Ground color of HemisphereLight matches the floor band of the env map (#626870 = 39%).
-    scene.add(new THREE.AmbientLight(0xffffff, 0.08));
-    scene.add(new THREE.HemisphereLight(0xdde3ea, 0x626870, 0.32));
-    const keyLight = new THREE.DirectionalLight(0xfff8f0, DESIGN_REFERENCE.childLightIntensity);
+    scene.add(new THREE.AmbientLight(0xffffff, DESIGN_REFERENCE.ambientLightIntensity));
+    const keyLight = new THREE.DirectionalLight(0xffffff, DESIGN_REFERENCE.directLightIntensity);
     keyLight.position.set(3.2, 4.6, 5.8);
     scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xedf2f8, 0.24);
-    fillLight.position.set(-3.8, 2.4, 3.1);
-    scene.add(fillLight);
-    const rimLight = new THREE.DirectionalLight(0xffffff, 0.10);
-    rimLight.position.set(0.4, 3.8, -5.4);
-    scene.add(rimLight);
     let groundGrid = null;
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -484,7 +386,7 @@ ${viewerBundleSource}
     controls.enableDamping = !isLowRenderQuality();
     controls.dampingFactor = isLowRenderQuality() ? 0 : 0.18;
     controls.enablePan = false;
-    controls.enableZoom = true;
+    controls.enableZoom = false;
     controls.rotateSpeed = 1.45;
     controls.zoomSpeed = 1.65;
     controls.minDistance = 0.1;
@@ -765,11 +667,8 @@ ${viewerBundleSource}
       }
 
       const resolvedOpacity = Math.min(Math.max(Number(opacity ?? 1), 0), 1);
-      const nextMaterial = new THREE.MeshPhysicalMaterial({
+      const nextMaterial = new THREE.MeshBasicMaterial({
         map: texture,
-        color: 0xffffff,
-        roughness: DESIGN_REFERENCE.textureRoughness,
-        metalness: DESIGN_REFERENCE.textureMetalness,
         transparent: transparent || resolvedOpacity < 1,
         opacity: resolvedOpacity,
         alphaTest: transparent ? 0.01 : 0,
@@ -779,11 +678,8 @@ ${viewerBundleSource}
         polygonOffset: transparent,
         polygonOffsetFactor: transparent ? -2 : 0,
         polygonOffsetUnits: transparent ? -2 : 0,
-        toneMapped: true
+        toneMapped: false
       });
-      if (typeof nextMaterial.envMapIntensity === 'number') {
-        nextMaterial.envMapIntensity = DESIGN_REFERENCE.environmentIntensity;
-      }
       nextMaterial.needsUpdate = true;
 
       if (transparent || resolvedOpacity < 1) {
@@ -1330,99 +1226,6 @@ ${viewerBundleSource}
       return normalizedMaterials.length > 0 ? normalizedMaterials : null;
     }
 
-    function tunePhysicalMaterial(node) {
-      if (!node.isMesh || !node.material) {
-        return null;
-      }
-
-      const materials = Array.isArray(node.material) ? node.material : [node.material];
-      const tunedMaterials = [];
-
-      for (const material of materials) {
-        if (!material || typeof material !== 'object') {
-          continue;
-        }
-
-        const materialName = normalizeObjectName(material.name);
-        const nodeName = normalizeObjectName(node.name);
-        const isReferenceShellMaterial = nodeName === 'base' || materialName === 'guijiao_m';
-        const isReferenceHardwareMaterial =
-          materialName === 'promax17_m' ||
-          nodeName === 'beiban' ||
-          nodeName === 'biantiao' ||
-          nodeName === 'dibu' ||
-          nodeName === 'guobiao' ||
-          nodeName.includes('jingtou') ||
-          nodeName === 'jishen' ||
-          nodeName === 'ping_biankuang' ||
-          nodeName === 'pingmu' ||
-          nodeName === 'shanguangdeng';
-        const isCaseShellMaterial =
-          isReferenceShellMaterial ||
-          isReferenceHardwareMaterial ||
-          materialName === 'base' ||
-          materialName.includes('材质') ||
-          typeof material.transmission === 'number' ||
-          typeof material.clearcoat === 'number' ||
-          typeof material.specularIntensity === 'number';
-
-        if (!isCaseShellMaterial) {
-          continue;
-        }
-
-        if (isReferenceShellMaterial) {
-          material.transparent = true;
-          material.opacity = DESIGN_REFERENCE.shellOpacity;
-          material.depthWrite = false;
-          material.roughness = DESIGN_REFERENCE.shellRoughness;
-          material.metalness = DESIGN_REFERENCE.shellMetalness;
-          if (typeof material.ior === 'number') {
-            material.ior = DESIGN_REFERENCE.shellIor;
-          }
-          if (typeof material.transmission === 'number') {
-            material.transmission = Math.max(material.transmission, 0.35);
-          }
-          if (typeof material.clearcoat === 'number') {
-            material.clearcoat = Math.max(material.clearcoat, 0.8);
-          }
-          if (typeof material.clearcoatRoughness === 'number') {
-            material.clearcoatRoughness = Math.min(material.clearcoatRoughness, 0.08);
-          }
-        } else if (isReferenceHardwareMaterial) {
-          if (typeof material.roughness === 'number') {
-            material.roughness = DESIGN_REFERENCE.hardwareRoughness;
-          }
-          if (typeof material.metalness === 'number') {
-            material.metalness = DESIGN_REFERENCE.hardwareMetalness;
-          }
-        }
-
-        // specularColor from KHR_materials_specular can have per-channel values > 1.0
-        // (e.g. specularColorFactor = [1.58, 1.58, 1.58] in IPPD-2.glb).
-        // Values above 1.0 act as a gain multiplier on specular highlights, causing the
-        // whole shell to blow out to white. Clamp each channel to 1.0 to preserve the
-        // specular shape while preventing overexposure.
-        if (material.specularColor && typeof material.specularColor.r === 'number') {
-          material.specularColor.r = Math.min(material.specularColor.r, 1.0);
-          material.specularColor.g = Math.min(material.specularColor.g, 1.0);
-          material.specularColor.b = Math.min(material.specularColor.b, 1.0);
-        }
-
-        // Keep envMapIntensity at a reasonable level; do not set to zero — the env map
-        // is the primary light source for IBL-based transmission/specular materials.
-        if (typeof material.envMapIntensity === 'number') {
-          material.envMapIntensity = isReferenceShellMaterial
-            ? DESIGN_REFERENCE.environmentIntensity
-            : Math.min(Math.max(material.envMapIntensity, 0.6), DESIGN_REFERENCE.environmentIntensity);
-        }
-
-        material.needsUpdate = true;
-        tunedMaterials.push(material.name || '');
-      }
-
-      return tunedMaterials.length > 0 ? tunedMaterials : null;
-    }
-
     function createModelLoader(extension) {
       if (extension === 'fbx') {
         return new FBXLoader();
@@ -1622,8 +1425,6 @@ async function init() {
               if (normalizedMaterials) {
                 normalizedSideMaterials.push(...normalizedMaterials);
               }
-              tunePhysicalMaterial(node);
-
               if (name === 'background') {
                 node.visible = Boolean(backgroundTexture);
                 applyTexture(

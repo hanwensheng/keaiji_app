@@ -1109,6 +1109,7 @@ export function SelectCraftScreen() {
         modelUrl: nextPreviewAssets.caseModelGlbUri,
         modelName: latestDraft?.product.modelName ?? currentModel,
         brandName: latestDraft?.product.brandName ?? routeBrand ?? undefined,
+        brandLogoUri: latestDraft?.product.brandLogoUri,
         effectLabel: latestDraft?.product.effectLabel ?? selectedEffectTitle ?? undefined,
         materialLabel:
           latestDraft?.product.materialLabel ??

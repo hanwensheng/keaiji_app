@@ -2,7 +2,6 @@ import { useRef } from 'react';
 import type { ImageSourcePropType } from 'react-native';
 import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
-import { AppleLogo } from '@/components/select/selection-page-shell';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 const MY_DESIGNS_PLACEHOLDER_IMAGE = require('@/assets/images/default-phone.png');
@@ -44,62 +43,19 @@ type MyDesignsPanelProps = {
   onLongPressItem?: (draftId: string) => void;
 };
 
-/**
- * 华为品牌小图标。
- * 这里只用于“我的设计”卡片与详情页的品牌提示。
- */
-function HuaweiMark({ size, color = '#222222' }: { size: number; color?: string }) {
-  const petal = { width: size * 0.22, height: size * 0.38 };
-
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-      {[
-        { top: size * 0.04, left: size * 0.39, rotate: '0deg' },
-        { top: size * 0.16, left: size * 0.18, rotate: '-38deg' },
-        { top: size * 0.16, left: size * 0.6, rotate: '38deg' },
-        { top: size * 0.38, left: size * 0.1, rotate: '-60deg' },
-        { top: size * 0.38, left: size * 0.69, rotate: '60deg' },
-      ].map((item, index) => (
-        <View
-          key={index}
-          style={{
-            position: 'absolute',
-            top: item.top,
-            left: item.left,
-            width: petal.width,
-            height: petal.height,
-            borderRadius: size,
-            backgroundColor: color,
-            transform: [{ rotate: item.rotate }],
-          }}
-        />
-      ))}
-    </View>
-  );
-}
-
-/**
- * 根据品牌渲染设计卡片上的品牌图标。
- */
 function BrandMark({
-  brandName,
   brandLogoUri,
   scaleSize,
 }: {
-  brandName?: string;
   brandLogoUri?: string;
   scaleSize: (value: number) => number;
 }) {
-  if (brandLogoUri) {
+  const normalizedBrandLogoUri = brandLogoUri?.trim();
+
+  if (normalizedBrandLogoUri) {
     return (
       <Image
-        source={{ uri: brandLogoUri }}
+        source={{ uri: normalizedBrandLogoUri }}
         resizeMode="contain"
         style={{
           width: scaleSize(12),
@@ -109,13 +65,7 @@ function BrandMark({
     );
   }
 
-  const normalizedBrand = brandName?.trim().toLowerCase();
-
-  if (normalizedBrand?.includes('华为') || normalizedBrand?.includes('huawei')) {
-    return <HuaweiMark size={scaleSize(12)} color="#222222" />;
-  }
-
-  return <AppleLogo size={scaleSize(12)} color="#222222" />;
+  return null;
 }
 
 /**
@@ -190,7 +140,6 @@ function MyDesignCard({
         }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(3) }}>
           <BrandMark
-            brandName={item.brandName}
             brandLogoUri={item.brandLogoUri}
             scaleSize={scaleSize}
           />

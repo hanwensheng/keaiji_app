@@ -1,9 +1,8 @@
-import { ActivityIndicator, InteractionManager, Modal, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, InteractionManager, Modal, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PhoneCaseDesignPreview } from '@/components/phone-case';
-import { AppleLogo } from '@/components/select/selection-page-shell';
 import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
@@ -18,6 +17,8 @@ type DiyEditorPreviewModalProps = {
   modelUrl?: string;
   /** 机型名称。 */
   modelName?: string;
+  /** 手机品牌接口返回的 Logo。 */
+  brandLogoUri?: string;
   /** 效果名称。 */
   effectLabel?: string;
   /** 材质名称。 */
@@ -52,6 +53,7 @@ export function DiyEditorPreviewModal({
   imageUri,
   modelUrl,
   modelName,
+  brandLogoUri,
   effectLabel,
   materialLabel,
   useModelPreview = true,
@@ -69,6 +71,7 @@ export function DiyEditorPreviewModal({
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const [contentReady, setContentReady] = useState(false);
+  const normalizedBrandLogoUri = brandLogoUri?.trim();
   const summaryLabel = [modelName, effectLabel, materialLabel].filter(Boolean).join('   ');
   const stageAspectRatio = 295 / 590;
   const availableWidth = Math.max(windowWidth - scaleSize(20), scaleSize(220));
@@ -206,12 +209,18 @@ export function DiyEditorPreviewModal({
                 flexDirection: 'row',
                 alignItems: 'center',
               }}>
-              <AppleLogo size={scaleSize(16)} color="#222222" />
+              {normalizedBrandLogoUri ? (
+                <Image
+                  source={{ uri: normalizedBrandLogoUri }}
+                  resizeMode="contain"
+                  style={{ width: scaleSize(16), height: scaleSize(16) }}
+                />
+              ) : null}
               <Text
                 numberOfLines={1}
                 style={{
                   flex: 1,
-                  marginLeft: scaleSize(8),
+                  marginLeft: normalizedBrandLogoUri ? scaleSize(8) : 0,
                   color: '#3D3D3D',
                   fontSize: scaleSize(12),
                 }}>

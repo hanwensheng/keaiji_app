@@ -47,6 +47,16 @@ const WECHAT_PAY_SIMULATION_ENABLED =
 
 let registerTask: Promise<boolean> | null = null;
 let wechatSdkCache: WechatSdk | null | undefined;
+let activeWechatPayTask: Promise<
+  | PayResultPayload
+  | {
+      errorCode: number;
+      errorMessage: string;
+      extraData: string;
+      returnKey: string;
+    }
+> | null = null;
+let nativeWechatPayLaunchTask: Promise<boolean> | null = null;
 
 function debugWechat(label: string, payload?: unknown) {
   debugLog('wechat', label, payload);
@@ -92,6 +102,28 @@ function requireWechatSdk() {
   }
 
   return sdk;
+}
+
+function launchWechatPay(wechatSdk: WechatSdk, options: PayOptions) {
+  if (nativeWechatPayLaunchTask) {
+    throw new Error('微信支付请求仍在处理中，请勿重复支付。');
+  }
+
+  const launchTask = wechatSdk.pay(options);
+  nativeWechatPayLaunchTask = launchTask;
+  void launchTask.then(
+    () => {
+      if (nativeWechatPayLaunchTask === launchTask) {
+        nativeWechatPayLaunchTask = null;
+      }
+    },
+    () => {
+      if (nativeWechatPayLaunchTask === launchTask) {
+        nativeWechatPayLaunchTask = null;
+      }
+    }
+  );
+  return launchTask;
 }
 
 const readString = readRemoteString;
@@ -387,7 +419,7 @@ export function parseWechatPayOptions(payload: unknown): PayOptions | null {
   return payOptions;
 }
 
-export async function requestWechatPay(
+async function performWechatPay(
   options: PayOptions,
   config?: {
     waitForResult?: boolean;
@@ -432,7 +464,7 @@ export async function requestWechatPay(
   });
 
   if (!waitForResult) {
-    const launchTask = wechatSdk.pay(options);
+    const launchTask = launchWechatPay(wechatSdk, options);
     let appActiveSubscription: RemovableSubscription | null = null;
     const removeAppActiveSubscription = () => {
       appActiveSubscription?.remove();
@@ -520,6 +552,7 @@ export async function requestWechatPay(
   }
 
   const payTask = waitForWechatEvent(wechatSdk, 'onPayResult', WECHAT_PAY_TIMEOUT_MS);
+  const launchAppStateSubscriptionRef: { current: RemovableSubscription | null } = { current: null };
   let appActiveSubscription: RemovableSubscription | null = null;
   let appActiveTimeoutId: ReturnType<typeof setTimeout> | null = null;
   const removeAppActiveSubscription = () => {
@@ -533,16 +566,66 @@ export async function requestWechatPay(
   };
 
   try {
-    const requestSent = await wechatSdk.pay(options);
-    debugWechat('pay request sent', { requestSent, waitForResult });
+    const launchTask = launchWechatPay(wechatSdk, options);
+    const appLeftTask = new Promise<{ type: 'app-left' }>((resolve) => {
+      if (AppState.currentState !== 'active') {
+        resolve({ type: 'app-left' });
+        return;
+      }
 
-    if (!requestSent) {
+      launchAppStateSubscriptionRef.current = AppState.addEventListener('change', (nextState) => {
+        if (nextState !== 'active') {
+          resolve({ type: 'app-left' });
+        }
+      });
+    });
+    const launchResult = await Promise.race<
+      | { type: 'result'; requestSent: boolean }
+      | { type: 'error'; error: unknown }
+      | { type: 'app-left' }
+      | { type: 'timeout' }
+    >([
+      launchTask
+        .then((requestSent) => ({ type: 'result' as const, requestSent }))
+        .catch((error: unknown) => ({ type: 'error' as const, error })),
+      appLeftTask,
+      new Promise<{ type: 'timeout' }>((resolve) => {
+        setTimeout(() => resolve({ type: 'timeout' }), WECHAT_PAY_LAUNCH_TIMEOUT_MS);
+      }),
+    ]);
+    launchAppStateSubscriptionRef.current?.remove();
+    launchAppStateSubscriptionRef.current = null;
+
+    if (launchResult.type === 'error') {
+      throw launchResult.error;
+    }
+
+    if (launchResult.type === 'timeout') {
+      throw new Error('拉起微信支付超时，请稍后重试。');
+    }
+
+    if (launchResult.type === 'result' && !launchResult.requestSent) {
       throw new Error('拉起微信支付失败，请稍后重试。');
     }
 
+    debugWechat('pay request launched', launchResult);
+
     const appActiveTask = resolveOnAppActive
-      ? new Promise<PayResultPayload>((resolve) => {
-          let didLeaveApp = AppState.currentState !== 'active';
+      ? new Promise<PayResultPayload>((_, reject) => {
+          let didLeaveApp = launchResult.type === 'app-left' || AppState.currentState !== 'active';
+          const rejectMissingCallback = () => {
+            if (appActiveTimeoutId) {
+              return;
+            }
+
+            appActiveTimeoutId = setTimeout(() => {
+              debugWechat('pay returned active without callback', {
+                graceMs: WECHAT_PAY_RETURN_GRACE_MS,
+              });
+              reject(new Error('未收到微信支付结果，请在订单列表确认后重试。'));
+            }, WECHAT_PAY_RETURN_GRACE_MS);
+          };
+
           appActiveSubscription = AppState.addEventListener('change', (nextState) => {
             if (nextState !== 'active') {
               didLeaveApp = true;
@@ -554,24 +637,16 @@ export async function requestWechatPay(
               return;
             }
 
-            if (!didLeaveApp || appActiveTimeoutId) {
+            if (!didLeaveApp) {
               return;
             }
 
-            appActiveTimeoutId = setTimeout(() => {
-              debugWechat('pay returned active without callback', {
-                graceMs: WECHAT_PAY_RETURN_GRACE_MS,
-              });
-              resolve({
-                errorCode: WECHAT_RESULT_OK,
-                errorMessage: '',
-                extraInfo: options.extraData,
-                openId: '',
-                returnKey: '',
-                transaction: '',
-              });
-            }, WECHAT_PAY_RETURN_GRACE_MS);
+            rejectMissingCallback();
           });
+
+          if (didLeaveApp && AppState.currentState === 'active') {
+            rejectMissingCallback();
+          }
         })
       : null;
     const payResult = await (appActiveTask ? Promise.race([payTask.promise, appActiveTask]) : payTask.promise);
@@ -583,9 +658,31 @@ export async function requestWechatPay(
 
     return payResult;
   } finally {
+    launchAppStateSubscriptionRef.current?.remove();
     removeAppActiveSubscription();
     payTask.dispose();
   }
+}
+
+export function requestWechatPay(
+  options: PayOptions,
+  config?: {
+    waitForResult?: boolean;
+    resolveOnAppActive?: boolean;
+  }
+) {
+  if (activeWechatPayTask) {
+    throw new Error('已有一笔微信支付正在处理中，请勿重复支付。');
+  }
+
+  const payTask = performWechatPay(options, config);
+  activeWechatPayTask = payTask;
+
+  return payTask.finally(() => {
+    if (activeWechatPayTask === payTask) {
+      activeWechatPayTask = null;
+    }
+  });
 }
 
 export type WechatEvents = ExpoWechatModuleEvents;

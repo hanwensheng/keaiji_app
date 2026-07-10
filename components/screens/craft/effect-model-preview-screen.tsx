@@ -90,16 +90,16 @@ function resolveBrandLogoFromCatalog(
 }
 
 function BrandMark({
-  brandName,
   brandLogoUri,
   size,
 }: {
-  brandName?: string;
   brandLogoUri?: string;
   size: number;
 }) {
-  if (brandLogoUri) {
-    return <Image source={{ uri: brandLogoUri }} resizeMode="contain" style={{ width: size, height: size }} />;
+  const normalizedBrandLogoUri = brandLogoUri?.trim();
+
+  if (normalizedBrandLogoUri) {
+    return <Image source={{ uri: normalizedBrandLogoUri }} resizeMode="contain" style={{ width: size, height: size }} />;
   }
 
   return null;
@@ -121,7 +121,6 @@ export function EffectModelPreviewScreen() {
   const [effectOptions, setEffectOptions] = useState<CatalogEffect[]>([]);
   const [selectedKey, setSelectedKey] = useState(pickFirstParam(params.selectedKey) ?? '');
   const [mediaIndex, setMediaIndex] = useState(getInitialMediaIndex(pickFirstParam(params.mediaIndex)));
-  const [brandName, setBrandName] = useState<string | undefined>();
   const [brandLogoUri, setBrandLogoUri] = useState<string | undefined>();
   const [loading, setLoading] = useState(true);
 
@@ -166,7 +165,6 @@ export function EffectModelPreviewScreen() {
       }
 
       setDraftId(nextDraft.draftId);
-      setBrandName(nextBrandName);
       setBrandLogoUri(
         resolveBrandLogoFromCatalog({ brandId: nextBrandId, brandName: nextBrandName }, catalogBrands) ??
           nextDraft.product.brandLogoUri
@@ -288,7 +286,7 @@ export function EffectModelPreviewScreen() {
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <BrandMark brandName={brandName} brandLogoUri={brandLogoUri} size={scaleSize(16)} />
+          <BrandMark brandLogoUri={brandLogoUri} size={scaleSize(16)} />
           <Text
             numberOfLines={1}
             style={{

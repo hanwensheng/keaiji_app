@@ -59,7 +59,7 @@ export function HotWorkDetailScreen() {
   const id = pickFirstParam(params.id);
   const title = pickFirstParam(params.title) || '';
   const brandName = pickFirstParam(params.brandName) || '';
-  const brandLogo = pickFirstParam(params.brandLogo) || '';
+  const brandLogo = pickFirstParam(params.brandLogo)?.trim() || '';
   const modelLabel = pickFirstParam(params.modelLabel) || '';
   const craftLabel = pickFirstParam(params.craftLabel) || '';
   const materialLabel = pickFirstParam(params.materialLabel) || '';

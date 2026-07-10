@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, InteractionManager, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, InteractionManager, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { PhoneCaseDesignPreview } from '@/components/phone-case';
-import { AppleLogo } from '@/components/select/selection-page-shell';
 import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
 import { deletePreviewSession, readPreviewSession, type PreviewSessionPayload } from '@/features/diy-editor/preview-session';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -23,58 +22,6 @@ function BackButton({ size, color = '#222222' }: { size: number; color?: string 
       />
     </Svg>
   );
-}
-
-function HuaweiMark({ size, color = '#222222' }: { size: number; color?: string }) {
-  const petal = { width: size * 0.22, height: size * 0.38 };
-
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-      {[
-        { top: size * 0.04, left: size * 0.39, rotate: '0deg' },
-        { top: size * 0.16, left: size * 0.18, rotate: '-38deg' },
-        { top: size * 0.16, left: size * 0.6, rotate: '38deg' },
-        { top: size * 0.38, left: size * 0.1, rotate: '-60deg' },
-        { top: size * 0.38, left: size * 0.69, rotate: '60deg' },
-      ].map((item, index) => (
-        <View
-          key={index}
-          style={{
-            position: 'absolute',
-            top: item.top,
-            left: item.left,
-            width: petal.width,
-            height: petal.height,
-            borderRadius: size,
-            backgroundColor: color,
-            transform: [{ rotate: item.rotate }],
-          }}
-        />
-      ))}
-    </View>
-  );
-}
-
-function BrandMark({
-  brandName,
-  size,
-}: {
-  brandName?: string;
-  size: number;
-}) {
-  const normalizedBrand = brandName?.trim().toLowerCase();
-
-  if (normalizedBrand?.includes('华为') || normalizedBrand?.includes('huawei')) {
-    return <HuaweiMark size={size} color="#FFFFFF" />;
-  }
-
-  return <AppleLogo size={size} color="#FFFFFF" />;
 }
 
 export function DesignPreviewScreen() {
@@ -143,6 +90,8 @@ export function DesignPreviewScreen() {
   if (!payload) {
     return <View style={{ flex: 1, backgroundColor: '#000000' }} />;
   }
+
+  const brandLogoUri = payload.brandLogoUri?.trim();
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
@@ -283,11 +232,17 @@ export function DesignPreviewScreen() {
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
-              <BrandMark brandName={payload.brandName} size={scaleSize(16)} />
+              {brandLogoUri ? (
+                <Image
+                  source={{ uri: brandLogoUri }}
+                  resizeMode="contain"
+                  style={{ width: scaleSize(16), height: scaleSize(16) }}
+                />
+              ) : null}
               <Text
                 numberOfLines={1}
                 style={{
-                  marginLeft: scaleSize(3),
+                  marginLeft: brandLogoUri ? scaleSize(3) : 0,
                   color: 'rgba(255,255,255,0.82)',
                   fontSize: scaleSize(12),
                 }}>

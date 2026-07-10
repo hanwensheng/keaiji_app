@@ -7,6 +7,7 @@ export type PreviewSessionPayload = {
   modelUrl?: string;
   modelName?: string;
   brandName?: string;
+  brandLogoUri?: string;
   effectLabel?: string;
   materialLabel?: string;
   useModelPreview?: boolean;

@@ -65,24 +65,6 @@ type SelectionSheetAction = {
 };
 
 /**
- * 顶部机型胶囊中使用的苹果 Logo。
- */
-export function AppleLogo({ size, color = '#222222' }: { size: number; color?: string }) {
-  return (
-    <Svg width={size} height={size} viewBox="20 76 16 16" fill="none">
-      <Path
-        d="M33.072 86.56C33.5093 87.1787 34.0107 87.5787 34.576 87.76C34.3307 88.5173 33.9413 89.3067 33.408 90.128C32.5867 91.3653 31.776 91.984 30.976 91.984C30.6773 91.984 30.2347 91.8827 29.648 91.68C29.104 91.4773 28.6293 91.376 28.224 91.376C27.8187 91.376 27.3707 91.4827 26.88 91.696C26.368 91.8987 25.9467 92 25.616 92C24.656 92 23.712 91.184 22.784 89.552C21.856 87.9413 21.392 86.3573 21.392 84.8C21.392 83.36 21.744 82.1813 22.448 81.264C23.1733 80.3467 24.0693 79.888 25.136 79.888C25.3707 79.888 25.632 79.9173 25.92 79.976C26.208 80.0347 26.5067 80.144 26.816 80.304C27.1467 80.4853 27.4187 80.6107 27.632 80.68C27.8453 80.7493 28.0107 80.784 28.128 80.784C28.2667 80.784 28.48 80.752 28.768 80.688C29.056 80.624 29.344 80.5067 29.632 80.336C29.9413 80.1653 30.208 80.0373 30.432 79.952C30.656 79.8667 30.8853 79.824 31.12 79.824C31.8667 79.824 32.5387 80.0267 33.136 80.432C33.456 80.6453 33.7813 80.96 34.112 81.376C33.6213 81.8027 33.264 82.176 33.04 82.496C32.624 83.0933 32.416 83.744 32.416 84.448C32.416 85.2267 32.6347 85.9307 33.072 86.56Z"
-        fill={color}
-      />
-      <Path
-        d="M29.856 79.088C29.4827 79.44 29.1413 79.6693 28.832 79.776C28.7253 79.808 28.5893 79.8373 28.424 79.864C28.2587 79.8907 28.0693 79.9147 27.856 79.936C27.8667 78.9973 28.112 78.1867 28.592 77.504C29.072 76.8213 29.8613 76.352 30.96 76.096C30.9813 76.2027 30.9973 76.2773 31.008 76.32V76.496C31.008 76.88 30.9173 77.312 30.736 77.792C30.544 78.2613 30.2507 78.6933 29.856 79.088Z"
-        fill={color}
-      />
-    </Svg>
-  );
-}
-
-/**
  * “我的设计”固定 tab 使用的五角星图标。
  * 使用 Figma 导出的路径做近似还原，选中时深色，未选中时浅灰。
  */
@@ -100,50 +82,10 @@ function FavoriteStarIcon({ size, color = '#222222' }: { size: number; color?: s
 }
 
 /**
- * 简化版华为图标，用于顶部多手机壳 tab。
- */
-function HuaweiLogo({ size, color = '#9F9F9F' }: { size: number; color?: string }) {
-  const petal = { width: size * 0.22, height: size * 0.38 };
-
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-      {[
-        { top: size * 0.04, left: size * 0.39, rotate: '0deg' },
-        { top: size * 0.16, left: size * 0.18, rotate: '-38deg' },
-        { top: size * 0.16, left: size * 0.6, rotate: '38deg' },
-        { top: size * 0.38, left: size * 0.1, rotate: '-60deg' },
-        { top: size * 0.38, left: size * 0.69, rotate: '60deg' },
-      ].map((item, index) => (
-        <View
-          key={index}
-          style={{
-            position: 'absolute',
-            top: item.top,
-            left: item.left,
-            width: petal.width,
-            height: petal.height,
-            borderRadius: size,
-            backgroundColor: color,
-            transform: [{ rotate: item.rotate }],
-          }}
-        />
-      ))}
-    </View>
-  );
-}
-
-/**
  * 根据品牌渲染顶部 tab 内的小图标。
  */
 function BrandTabIcon({
   type = 'draft',
-  brandName,
   brandLogoUri,
   active,
   scaleSize,
@@ -154,17 +96,17 @@ function BrandTabIcon({
   active: boolean;
   scaleSize: (value: number) => number;
 }) {
-  const normalizedBrand = brandName?.trim().toLowerCase();
   const iconColor = type === 'my-designs' ? '#222222' : active ? '#222222' : '#A8A8A8';
+  const normalizedBrandLogoUri = brandLogoUri?.trim();
 
   if (type === 'my-designs') {
     return <FavoriteStarIcon size={scaleSize(14)} color={iconColor} />;
   }
 
-  if (brandLogoUri) {
+  if (normalizedBrandLogoUri) {
     return (
       <Image
-        source={{ uri: brandLogoUri }}
+        source={{ uri: normalizedBrandLogoUri }}
         resizeMode="contain"
         style={{
           width: scaleSize(14),
@@ -175,11 +117,7 @@ function BrandTabIcon({
     );
   }
 
-  if (normalizedBrand?.includes('华为') || normalizedBrand?.includes('huawei')) {
-    return <HuaweiLogo size={scaleSize(12)} color={iconColor} />;
-  }
-
-  return <AppleLogo size={scaleSize(12)} color={iconColor} />;
+  return null;
 }
 
 /**
@@ -818,9 +756,6 @@ export function SelectionPageShell({
               paddingRight: scaleSize(10),
               gap: scaleSize(4),
             }}>
-            <View style={{ width: scaleSize(18), height: scaleSize(18), alignItems: 'center', justifyContent: 'center' }}>
-              <AppleLogo size={scaleSize(16)} />
-            </View>
             <Text
               numberOfLines={1}
               style={{

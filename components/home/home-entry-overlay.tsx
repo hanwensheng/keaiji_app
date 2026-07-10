@@ -2,7 +2,9 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, View } from 'react-native';
 
+import { DeviceNotDetectedSheet } from '@/components/home/device-not-detected-sheet';
 import { HomeStartPanel } from '@/components/home/home-start-panel';
+import { UnsupportedDeviceSheet } from '@/components/home/unsupported-device-sheet';
 import { prefetchDeviceModelAssets } from '@/features/app-cache/model-cache';
 import { prefetchCatalogEffectModels } from '@/features/catalog/effect-model-prefetch';
 import type { CatalogBrand, CatalogModel } from '@/features/catalog';
@@ -11,9 +13,20 @@ import {
   resolveSupportedDeviceByModel,
   type ResolvedSupportedDevice,
 } from '@/features/device/supported-device-draft';
+import {
+  clearSheetQueue,
+  dismissSheet,
+  requestSheet,
+  useSheetQueue,
+} from '@/features/sheet-queue';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
+
+const SHEET_ID = {
+  UNSUPPORTED: 'device-unsupported',
+  NOT_DETECTED: 'device-not-detected',
+} as const;
 
 type HomeEntryOverlayProps = {
   showStartPanel: boolean;
@@ -32,9 +45,14 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   const tabBarBottomInset = useBottomSafeSpacing({ minimum: scaleSize(30) });
   const tabBarReservedHeight = scaleSize(68) + tabBarBottomInset;
   const currentDeviceModel = useCurrentDeviceModel();
+  const { current: currentSheet, isVisible } = useSheetQueue();
 
   const [shouldRenderStartPanel, setShouldRenderStartPanel] = useState(showStartPanel);
+  const [unsupportedDeviceModel, setUnsupportedDeviceModel] = useState<string | null>(null);
   const [launchingDesign, setLaunchingDesign] = useState(false);
+  const [deviceSupportStatus, setDeviceSupportStatus] = useState<
+    'idle' | 'checking' | 'supported' | 'unsupported' | 'not-detected'
+  >('idle');
   const [resolvedSupportedDevice, setResolvedSupportedDevice] = useState<ResolvedSupportedDevice | null>(null);
 
   const startPanelOpacity = useRef(new Animated.Value(showStartPanel ? 1 : 0)).current;
@@ -101,6 +119,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   // 离开首页时清理弹窗队列
   useEffect(() => {
     if (!showStartPanel) {
+      clearSheetQueue();
       lastAutoResolvedModelRef.current = null;
       lastPrefetchedModelAssetKeyRef.current = null;
       activeDeviceCheckPromiseRef.current = null;
@@ -121,6 +140,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     }
 
     matchingDeviceRef.current = true;
+    setDeviceSupportStatus('checking');
 
     const checkPromise = resolveSupportedDeviceByModel(deviceModel);
     activeDeviceCheckPromiseRef.current = checkPromise;
@@ -130,6 +150,8 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
 
       if (result.status === 'supported') {
         setResolvedSupportedDevice(result.matched);
+        setUnsupportedDeviceModel(null);
+        setDeviceSupportStatus('supported');
         const modelAssetKey = [
           result.matched.model.id,
           result.matched.model.name,
@@ -150,6 +172,15 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       }
 
       setResolvedSupportedDevice(null);
+
+      if (result.status === 'unsupported') {
+        setUnsupportedDeviceModel(result.deviceModel ?? null);
+        setDeviceSupportStatus('unsupported');
+        return result;
+      }
+
+      setUnsupportedDeviceModel(null);
+      setDeviceSupportStatus('not-detected');
       return result;
     } finally {
       matchingDeviceRef.current = false;
@@ -163,6 +194,10 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       return;
     }
 
+    if (currentSheet !== null) {
+      return;
+    }
+
     // 静默检测
     const currentResolveKey = currentDeviceModel ?? '__null__';
     if (lastAutoResolvedModelRef.current === currentResolveKey) {
@@ -172,7 +207,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     lastAutoResolvedModelRef.current = currentResolveKey;
     setResolvedSupportedDevice(null);
     void checkDeviceSupport(currentDeviceModel);
-  }, [checkDeviceSupport, currentDeviceModel, showStartPanel]);
+  }, [checkDeviceSupport, currentDeviceModel, currentSheet, showStartPanel]);
 
   // 创建草稿
   const createDraftFromMatchedModel = useCallback(async (brand: CatalogBrand, model: CatalogModel) => {
@@ -208,18 +243,48 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
       return;
     }
 
+    if (currentSheet !== null) {
+      return;
+    }
+
+    if (deviceSupportStatus === 'unsupported') {
+      requestSheet(SHEET_ID.UNSUPPORTED);
+      return;
+    }
+
+    if (deviceSupportStatus === 'not-detected') {
+      requestSheet(SHEET_ID.NOT_DETECTED);
+      return;
+    }
+
     // 机型已支持，直接创建草稿
     if (resolvedSupportedDevice) {
       await createDraftFromMatchedModel(resolvedSupportedDevice.brand, resolvedSupportedDevice.model);
       return;
     }
 
-    router.push('/select-device-model');
+    setUnsupportedDeviceModel(deviceModel);
+    requestSheet(deviceModel ? SHEET_ID.UNSUPPORTED : SHEET_ID.NOT_DETECTED);
   }, [
     createDraftFromMatchedModel,
+    currentSheet,
+    deviceSupportStatus,
     resolvedSupportedDevice,
-    router,
   ]);
+
+  const handleCloseDeviceSheet = useCallback(() => {
+    dismissSheet();
+  }, []);
+
+  const handleDesignOtherModel = useCallback(() => {
+    dismissSheet();
+    requestAnimationFrame(() => router.push('/select-device-model'));
+  }, [router]);
+
+  const handleRegisterDeviceModelEntry = useCallback(() => {
+    dismissSheet();
+    requestAnimationFrame(() => router.push('/missing-device-model'));
+  }, [router]);
 
   const isWorking = launchingDesign;
 
@@ -305,6 +370,18 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
         </Animated.View>
       ) : null}
 
+      <UnsupportedDeviceSheet
+        visible={isVisible(SHEET_ID.UNSUPPORTED)}
+        currentModel={unsupportedDeviceModel ?? '未识别机型'}
+        onClose={handleCloseDeviceSheet}
+        onRegisterModel={handleRegisterDeviceModelEntry}
+        onDesignOtherModel={handleDesignOtherModel}
+      />
+      <DeviceNotDetectedSheet
+        visible={isVisible(SHEET_ID.NOT_DETECTED)}
+        onClose={handleCloseDeviceSheet}
+        onSelectModel={handleDesignOtherModel}
+      />
     </>
   );
 }

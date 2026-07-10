@@ -1116,6 +1116,21 @@ export async function createPaidOrder(input: CreateOrderInput) {
     throw new Error('请先登录后再下单。');
   }
 
+  const existingPendingOrder = (await readStoredOrderRecords()).find(
+    (order) =>
+      order.status === 'pending-payment' &&
+      order.product.draftId === phaseOneInput.sourceDraftId &&
+      resolveRemoteOrderIdentifier(order) !== undefined
+  );
+
+  if (existingPendingOrder) {
+    debugOrder('reuse pending order for payment', {
+      orderId: existingPendingOrder.orderId,
+      draftId: phaseOneInput.sourceDraftId,
+    });
+    return payOrder(existingPendingOrder.orderId);
+  }
+
   const orderNo = createOrderNo();
   const payload = await buildRemoteCreatePayload(phaseOneInput, orderNo);
   debugOrder('create order request payload', payload);

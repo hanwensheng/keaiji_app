@@ -127,7 +127,7 @@ ${viewerBundleSource}
       } catch (error) {}
     }
 
-    const { THREE, FBXLoader, GLTFLoader, OBJLoader, OrbitControls, STLLoader } = window.PhoneCaseViewerRuntime;
+    const { THREE, FBXLoader, GLTFLoader, OBJLoader, OrbitControls, RoomEnvironment, STLLoader } = window.PhoneCaseViewerRuntime;
     const root = document.getElementById('root');
     const scene = new THREE.Scene();
     const gridScene = new THREE.Scene();
@@ -148,114 +148,42 @@ ${viewerBundleSource}
     let lastRenderFrameAt = 0;
     let readyAnimationTimer = null;
     let readyAnimationRunId = 0;
-    const environmentCanvas = document.createElement('canvas');
-    const environmentContext = environmentCanvas.getContext('2d');
+    const GLTF_VIEWER_REFERENCE = {
+      ambientLightIntensity: 0.8,
+      directLightIntensity: 0,
+      exposure: Math.pow(2, -0.39),
+    };
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
     renderer.setSize(1, 1, false);
     renderer.setClearColor(isBlackMode ? 0x000000 : 0xffffff, isBlackMode ? 1 : 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.85;
+    renderer.toneMappingExposure = GLTF_VIEWER_REFERENCE.exposure;
     renderer.physicallyCorrectLights = true;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
     root.appendChild(renderer.domElement);
 
-    function createStudioEnvironmentMap() {
-      if (!environmentContext) {
-        return null;
-      }
-
-      environmentCanvas.width = 1024;
-      environmentCanvas.height = 512;
-      environmentContext.fillStyle = '#c8cdd4';
-      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
-
-      const skyGrad = environmentContext.createLinearGradient(0, 0, 0, environmentCanvas.height * 0.48);
-      skyGrad.addColorStop(0, '#eef0f2');
-      skyGrad.addColorStop(0.45, '#dde1e6');
-      skyGrad.addColorStop(1, 'rgba(200,205,212,0)');
-      environmentContext.fillStyle = skyGrad;
-      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
-
-      const floorGrad = environmentContext.createLinearGradient(
-        0,
-        environmentCanvas.height * 0.60,
-        0,
-        environmentCanvas.height
-      );
-      floorGrad.addColorStop(0, 'rgba(100,108,120,0)');
-      floorGrad.addColorStop(1, '#626870');
-      environmentContext.fillStyle = floorGrad;
-      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
-
-      const keyPatch = environmentContext.createRadialGradient(
-        environmentCanvas.width * 0.22,
-        environmentCanvas.height * 0.14,
-        10,
-        environmentCanvas.width * 0.22,
-        environmentCanvas.height * 0.14,
-        environmentCanvas.width * 0.30
-      );
-      keyPatch.addColorStop(0, 'rgba(255,253,250,0.88)');
-      keyPatch.addColorStop(0.25, 'rgba(248,250,252,0.50)');
-      keyPatch.addColorStop(1, 'rgba(200,206,214,0)');
-      environmentContext.fillStyle = keyPatch;
-      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
-
-      const fillPatch = environmentContext.createRadialGradient(
-        environmentCanvas.width * 0.76,
-        environmentCanvas.height * 0.20,
-        6,
-        environmentCanvas.width * 0.76,
-        environmentCanvas.height * 0.20,
-        environmentCanvas.width * 0.22
-      );
-      fillPatch.addColorStop(0, 'rgba(238,243,250,0.58)');
-      fillPatch.addColorStop(1, 'rgba(200,206,214,0)');
-      environmentContext.fillStyle = fillPatch;
-      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
-
-      const environmentTexture = new THREE.CanvasTexture(environmentCanvas);
-      environmentTexture.colorSpace = THREE.SRGBColorSpace;
-      environmentTexture.mapping = THREE.EquirectangularReflectionMapping;
-      environmentTexture.needsUpdate = true;
-
-      const pmremGenerator = new THREE.PMREMGenerator(renderer);
-      pmremGenerator.compileEquirectangularShader();
-      const renderTarget = pmremGenerator.fromEquirectangular(environmentTexture);
-      environmentTexture.dispose();
-      pmremGenerator.dispose();
-
-      return renderTarget.texture;
-    }
-
-    const environmentMap = createStudioEnvironmentMap();
-    if (environmentMap) {
-      scene.environment = environmentMap;
-    }
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const neutralEnvironment = new RoomEnvironment();
+    scene.environment = pmremGenerator.fromScene(neutralEnvironment).texture;
+    neutralEnvironment.dispose();
+    pmremGenerator.dispose();
     scene.background = null;
     gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
-    scene.add(new THREE.AmbientLight(0xffffff, 0.08));
-    scene.add(new THREE.HemisphereLight(0xdde3ea, 0x626870, 0.32));
-    const keyLight = new THREE.DirectionalLight(0xfff8f0, 0.52);
-    keyLight.position.set(3.2, 4.6, 5.8);
+    scene.add(new THREE.AmbientLight(0xffffff, GLTF_VIEWER_REFERENCE.ambientLightIntensity));
+    const keyLight = new THREE.DirectionalLight(0xffffff, GLTF_VIEWER_REFERENCE.directLightIntensity);
+    keyLight.position.set(3.6, 4.8, 5.6);
     scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xedf2f8, 0.18);
-    fillLight.position.set(-3.8, 2.4, 3.1);
-    scene.add(fillLight);
-    const rimLight = new THREE.DirectionalLight(0xffffff, 0.10);
-    rimLight.position.set(0.4, 3.8, -5.4);
-    scene.add(rimLight);
 
     controls.enabled = !isLowRenderQuality();
     controls.enableDamping = !isLowRenderQuality();
     controls.dampingFactor = isLowRenderQuality() ? 0 : 0.18;
     controls.enablePan = false;
-    controls.enableZoom = true;
-    controls.rotateSpeed = 1.45;
+    controls.enableZoom = false;
+    controls.rotateSpeed = 1.15;
     controls.zoomSpeed = 1.65;
     controls.minDistance = 0.1;
     controls.maxDistance = 100;
@@ -471,27 +399,6 @@ ${viewerBundleSource}
           }
         }
 
-        const materialName = normalizeObjectName(material.name);
-        const isCaseShellMaterial =
-          materialName === 'base' ||
-          materialName.includes('材质') ||
-          typeof material.transmission === 'number' ||
-          typeof material.clearcoat === 'number' ||
-          typeof material.specularIntensity === 'number';
-
-        if (!isCaseShellMaterial) {
-          material.needsUpdate = true;
-          continue;
-        }
-
-        if (material.specularColor && typeof material.specularColor.r === 'number') {
-          material.specularColor.r = Math.min(material.specularColor.r, 1);
-          material.specularColor.g = Math.min(material.specularColor.g, 1);
-          material.specularColor.b = Math.min(material.specularColor.b, 1);
-        }
-        if (typeof material.envMapIntensity === 'number') {
-          material.envMapIntensity = Math.min(Math.max(material.envMapIntensity, 0.6), 1.2);
-        }
         material.needsUpdate = true;
       }
     }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Directory, File } from 'expo-file-system';
@@ -98,6 +98,7 @@ export function OrderConfirmScreen() {
   const { showToast } = useTransientToast();
   const [product, setProduct] = useState<OrderProductSnapshot | null>(null);
   const [paySubmitting, setPaySubmitting] = useState(false);
+  const paySubmittingRef = useRef(false);
   const draftId = pickFirstParam(params.draftId);
   const orderId = pickFirstParam(params.orderId);
   const factoryTiff = useFactoryTiffForDraft(draftId);
@@ -151,7 +152,7 @@ export function OrderConfirmScreen() {
   const payableAmount = Number((goodsAmount - couponDiscount).toFixed(2));
 
   const handlePayNow = async () => {
-    if (paySubmitting) {
+    if (paySubmittingRef.current) {
       return;
     }
 
@@ -179,6 +180,7 @@ export function OrderConfirmScreen() {
     }
 
     try {
+      paySubmittingRef.current = true;
       setPaySubmitting(true);
       const nextOrder = await createOrder({
         sourceDraftId: product.draftId,
@@ -214,6 +216,7 @@ export function OrderConfirmScreen() {
     } catch (error) {
       showToast(error instanceof Error ? error.message : '支付失败，请稍后重试');
     } finally {
+      paySubmittingRef.current = false;
       setPaySubmitting(false);
     }
   };

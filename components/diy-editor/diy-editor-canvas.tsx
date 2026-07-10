@@ -59,8 +59,6 @@ type DiyEditorCanvasProps = {
   caseBaseImageUri?: string;
   /** 手机真图/背图，显示在用户图层下方。 */
   caseBackImageUri?: string;
-  /** 手机壳材质图，固定覆盖在机型图上方，不参与编辑。 */
-  caseMaterialImageUri?: string;
   /** 手机壳遮罩透明图，显示在最顶层。 */
   caseMaskImageUri?: string;
   /** 是否显示磁吸环覆盖层。 */
@@ -100,7 +98,6 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     showCaseOverlay = true,
     caseBaseImageUri,
     caseBackImageUri,
-    caseMaterialImageUri,
     caseMaskImageUri,
     showMagSafeRing = false,
     transparentBackground = false,
@@ -119,12 +116,10 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const innerRadius = scaleCanvasValue(38);
   const [resolvedCaseBaseImageUri, setResolvedCaseBaseImageUri] = useState(caseBaseImageUri);
   const [resolvedCaseBackImageUri, setResolvedCaseBackImageUri] = useState(caseBackImageUri);
-  const [resolvedCaseMaterialImageUri, setResolvedCaseMaterialImageUri] = useState(caseMaterialImageUri);
   const [resolvedCaseMaskImageUri, setResolvedCaseMaskImageUri] = useState(caseMaskImageUri);
   const caseBackSource = resolvedCaseBackImageUri || resolvedCaseBaseImageUri
     ? { uri: resolvedCaseBackImageUri ?? resolvedCaseBaseImageUri ?? '' }
     : PHONE_CASE_IMAGE;
-  const caseMaterialSource = resolvedCaseMaterialImageUri ? { uri: resolvedCaseMaterialImageUri } : undefined;
   const caseMaskSource = resolvedCaseMaskImageUri ? { uri: resolvedCaseMaskImageUri } : undefined;
   const magSafeRingWidth = canvasWidth * 0.42;
   const magSafeRingHeight = magSafeRingWidth * (394 / 288);
@@ -145,23 +140,21 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     void Promise.all([
       resolveCachedDeviceAssetUri(caseBaseImageUri, { strategy: 'fast', priority: 'high' }),
       resolveCachedDeviceAssetUri(caseBackImageUri, { strategy: 'fast', priority: 'high' }),
-      resolveCachedDeviceAssetUri(caseMaterialImageUri, { strategy: 'fast', priority: 'high' }),
       resolveCachedDeviceAssetUri(caseMaskImageUri, { strategy: 'fast', priority: 'high' }),
-    ]).then(([baseUri, backUri, materialUri, maskUri]) => {
+    ]).then(([baseUri, backUri, maskUri]) => {
       if (cancelled) {
         return;
       }
 
       setResolvedCaseBaseImageUri(baseUri || caseBaseImageUri);
       setResolvedCaseBackImageUri(backUri || caseBackImageUri);
-      setResolvedCaseMaterialImageUri(materialUri || caseMaterialImageUri);
       setResolvedCaseMaskImageUri(maskUri || caseMaskImageUri);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [caseBackImageUri, caseBaseImageUri, caseMaskImageUri, caseMaterialImageUri]);
+  }, [caseBackImageUri, caseBaseImageUri, caseMaskImageUri]);
 
   /**
    * 渲染单个画布元素，使用优化的 memo 组件。
@@ -340,23 +333,6 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           style={{ position: 'absolute', inset: 0 }}>
           <Image
             source={caseBackSource}
-            resizeMode="contain"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: canvasWidth,
-              height: canvasHeight,
-            }}
-          />
-        </View>
-      ) : null}
-
-      {showCaseOverlay && caseMaterialSource ? (
-        <View
-          pointerEvents="none"
-          style={{ position: 'absolute', inset: 0 }}>
-          <Image
-            source={caseMaterialSource}
             resizeMode="contain"
             style={{
               position: 'absolute',
