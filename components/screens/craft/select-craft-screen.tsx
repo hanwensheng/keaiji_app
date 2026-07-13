@@ -5,7 +5,7 @@ import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'rea
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { getAccessToken } from '@/api';
+import { debugLog, getAccessToken } from '@/api';
 import { HomeEntryOverlay } from '@/components/home/home-entry-overlay';
 import { MyDesignsPanel, type MyDesignCardItem } from '@/components/home/my-designs-panel';
 import { SelectionPageShell } from '@/components/select/selection-page-shell';
@@ -34,7 +34,6 @@ import {
   loadDiyDraft,
   readDiyDraftIndex,
   resolveDiyDraftSession,
-  saveDiyDraft,
   setActiveDiyDraftId,
 } from '@/features/diy-editor/repository';
 import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy-editor/preview-session';
@@ -1163,7 +1162,7 @@ export function SelectCraftScreen() {
   }, [currentDraftId, currentReturnTo, hasGeneratedPrintImages, requireLogin, showToast]);
 
   /**
-   * 保存当前草稿预览图并进入下单链路，是否展示到“我的设计”由支付订单决定。
+   * 当前草稿已在编辑器提交时持久化，这里只负责进入下单链路。
    */
   const handleSubmitOrder = useCallback(async () => {
     if (!currentDraftId) {
@@ -1183,41 +1182,28 @@ export function SelectCraftScreen() {
 
     try {
       setSubmitting(true);
-      const currentDraft = await loadDiyDraft(currentDraftId);
-
-      if (!currentDraft) {
-        throw new Error('draft not found');
-      }
-
-      if (latestDesignPreviewUri) {
-        currentDraft.renderedPreviewUri = latestDesignPreviewUri;
-      }
-      currentDraft.updatedAt = new Date().toISOString();
-
-      const savedDraft = await saveDiyDraft(currentDraft);
-      setDiySummary(savedDraft.summary);
-      setPreviewModelAssets({
-        caseBackImageUri: savedDraft.product.caseBackImageUri,
-        caseBaseImageUri: savedDraft.product.caseBaseImageUri,
-        caseMaterialImageUri: savedDraft.product.caseMaterialImageUri,
-        caseMaskImageUri: savedDraft.product.caseMaskImageUri,
-        caseModelGlbUri: savedDraft.product.caseModelGlbUri,
-        craftMode: savedDraft.product.craftMode,
-      });
-      await hydrateDraftTabs();
       setSubmitConfirmVisible(false);
       router.push({
         pathname: '/order-confirm',
         params: {
-          draftId: savedDraft.draftId,
+          draftId: currentDraftId,
         },
       });
-    } catch {
+    } catch (error) {
+      debugLog(
+        'select-craft',
+        'open order confirmation failed',
+        {
+          draftId: currentDraftId,
+          message: error instanceof Error ? error.message : String(error),
+        },
+        'error'
+      );
       showToast('提交失败，请稍后重试');
     } finally {
       setSubmitting(false);
     }
-  }, [currentDraftId, hydrateDraftTabs, latestDesignPreviewUri, router, showToast]);
+  }, [currentDraftId, router, showToast]);
 
   /**
    * 删除当前工艺草稿，并自动切换到下一个可用草稿。

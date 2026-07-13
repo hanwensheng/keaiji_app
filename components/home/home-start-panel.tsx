@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, Platform, Pressable, Text, View } from 'react-native';
 
 import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
 import { useDesignScale } from '@/hooks/use-design-scale';
+
+import { HomeDeviceRecognitionAnimation } from './home-device-recognition-animation';
 
 const PHONE_IMAGE_RATIO = 256 / 480;
 const DEFAULT_MODEL_DRAW_SOURCE = require('@/assets/images/home-start-panel-default-model.png');
@@ -12,6 +14,8 @@ const DESIGN_PHONE_TOP = 148;
 const DESIGN_BUTTON_SIZE = 60;
 const DESIGN_PLUS_WIDTH = 26;
 const DESIGN_PLUS_THICKNESS = 4;
+const ANIMATION_STAGE_WIDTH_RATIO = 1.54;
+const ANIMATION_IMAGE_RATIO = 682 / 1042;
 
 type HomeStartPanelProps = {
   /** 点击开始创作时触发，并回传系统识别到的机型。 */
@@ -20,6 +24,12 @@ type HomeStartPanelProps = {
   currentDeviceModel?: string | null;
   /** 已识别到机型时使用的线稿图。 */
   currentModelDrawImageUri?: string | null;
+  /** 是否展示首次进入的机型识别动画。 */
+  showRecognitionAnimation?: boolean;
+  /** 识别动画或识别过程未结束时隐藏底图。 */
+  hidePhoneImage?: boolean;
+  /** 识别动画坍缩结束。 */
+  onRecognitionAnimationDismissed?: () => void;
 };
 
 /**
@@ -29,10 +39,17 @@ export function HomeStartPanel({
   onStartPress,
   currentDeviceModel = null,
   currentModelDrawImageUri = null,
+  showRecognitionAnimation = false,
+  hidePhoneImage = false,
+  onRecognitionAnimationDismissed,
 }: HomeStartPanelProps) {
   const { height, scale, scaleSize } = useDesignScale();
   const phoneWidth = DESIGN_PHONE_WIDTH * scale;
   const phoneHeight = phoneWidth / PHONE_IMAGE_RATIO;
+  const animationStageWidth = phoneWidth * ANIMATION_STAGE_WIDTH_RATIO;
+  const animationStageHeight = animationStageWidth / ANIMATION_IMAGE_RATIO;
+  const animationStageTop = (phoneHeight - animationStageHeight) / 2;
+  const animationStageLeft = (phoneWidth - animationStageWidth) / 2;
   const panelMinHeight = Math.max(height - 96, 420);
   const buttonSize = scaleSize(DESIGN_BUTTON_SIZE);
   const plusWidth = scaleSize(DESIGN_PLUS_WIDTH);
@@ -40,6 +57,23 @@ export function HomeStartPanel({
   const buttonTop = scaleSize(DESIGN_BUTTON_TOP - DESIGN_PHONE_TOP);
   const panelOffsetY = scaleSize(18);
   const [resolvedModelDrawImageUri, setResolvedModelDrawImageUri] = useState(currentModelDrawImageUri);
+  const [recognitionAnimationReady, setRecognitionAnimationReady] = useState(false);
+  const previousShowRecognitionAnimationRef = useRef(showRecognitionAnimation);
+  const isRecognitionAnimationStarting =
+    showRecognitionAnimation && !previousShowRecognitionAnimationRef.current;
+  const canHidePhoneForRecognitionAnimation =
+    showRecognitionAnimation && recognitionAnimationReady && !isRecognitionAnimationStarting;
+
+  useEffect(() => {
+    previousShowRecognitionAnimationRef.current = showRecognitionAnimation;
+
+    if (showRecognitionAnimation) {
+      setRecognitionAnimationReady(false);
+      return;
+    }
+
+    setRecognitionAnimationReady(true);
+  }, [showRecognitionAnimation]);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,89 +114,103 @@ export function HomeStartPanel({
             width: phoneWidth,
             height: phoneHeight,
             resizeMode: 'contain',
+            opacity: hidePhoneImage || canHidePhoneForRecognitionAnimation ? 0 : 1,
           }}
         />
 
-        <View
-          pointerEvents="box-none"
-          style={{
-            position: 'absolute',
-            top: buttonTop,
-            left: 0,
-            right: 0,
-            alignItems: 'center',
-          }}>
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={scaleSize(12)}
-            onPress={() => onStartPress?.(currentDeviceModel)}
+        {!showRecognitionAnimation ? (
+          <View
+            pointerEvents="box-none"
             style={{
-              width: buttonSize,
-              height: buttonSize,
-              borderRadius: buttonSize / 2,
-              backgroundColor: '#222222',
+              position: 'absolute',
+              top: buttonTop,
+              left: 0,
+              right: 0,
               alignItems: 'center',
-              justifyContent: 'center',
-              opacity: 1,
-              shadowColor: '#000000',
-              shadowOpacity: Platform.OS === 'ios' ? 0.12 : 0.18,
-              shadowRadius: scaleSize(6),
-              shadowOffset: {
-                width: 0,
-                height: scaleSize(2),
-              },
-              elevation: 4,
             }}>
-            <View
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={scaleSize(12)}
+              onPress={() => onStartPress?.(currentDeviceModel)}
               style={{
-                width: plusWidth,
-                height: plusWidth,
+                width: buttonSize,
+                height: buttonSize,
+                borderRadius: buttonSize / 2,
+                backgroundColor: '#222222',
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: 1,
+                shadowColor: '#000000',
+                shadowOpacity: Platform.OS === 'ios' ? 0.12 : 0.18,
+                shadowRadius: scaleSize(6),
+                shadowOffset: {
+                  width: 0,
+                  height: scaleSize(2),
+                },
+                elevation: 4,
+              }}>
+              <View
+                style={{
+                  width: plusWidth,
+                  height: plusWidth,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <View
+                  style={{
+                    position: 'absolute',
+                    width: plusWidth,
+                    height: plusThickness,
+                    borderRadius: plusThickness,
+                    backgroundColor: '#FFFFFF',
+                  }}
+                />
+                <View
+                  style={{
+                    position: 'absolute',
+                    width: plusThickness,
+                    height: plusWidth,
+                    borderRadius: plusThickness,
+                    backgroundColor: '#FFFFFF',
+                  }}
+                />
+              </View>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={scaleSize(8)}
+              onPress={() => onStartPress?.(currentDeviceModel)}
+              style={{
+                marginTop: scaleSize(16),
+                minWidth: scaleSize(96),
+                minHeight: scaleSize(28),
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
-              <View
+              <Text
                 style={{
-                  position: 'absolute',
-                  width: plusWidth,
-                  height: plusThickness,
-                  borderRadius: plusThickness,
-                  backgroundColor: '#FFFFFF',
-                }}
-              />
-              <View
-                style={{
-                  position: 'absolute',
-                  width: plusThickness,
-                  height: plusWidth,
-                  borderRadius: plusThickness,
-                  backgroundColor: '#FFFFFF',
-                }}
-              />
-            </View>
-          </Pressable>
+                  color: '#222222',
+                  fontSize: scaleSize(16),
+                  fontWeight: '500',
+                  textAlign: 'center',
+                }}>
+                开始创作
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
 
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={scaleSize(8)}
-            onPress={() => onStartPress?.(currentDeviceModel)}
-            style={{
-              marginTop: scaleSize(16),
-              minWidth: scaleSize(96),
-              minHeight: scaleSize(28),
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <Text
-              style={{
-              color: '#222222',
-              fontSize: scaleSize(16),
-              fontWeight: '500',
-              textAlign: 'center',
-              }}>
-              开始创作
-            </Text>
-          </Pressable>
-        </View>
+        {showRecognitionAnimation ? (
+          <HomeDeviceRecognitionAnimation
+            width={animationStageWidth}
+            height={animationStageHeight}
+            top={animationStageTop}
+            left={animationStageLeft}
+            onReady={() => setRecognitionAnimationReady(true)}
+            onDismissed={() => onRecognitionAnimationDismissed?.()}
+          />
+        ) : null}
       </View>
     </View>
   );

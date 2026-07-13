@@ -6,6 +6,7 @@ import { MinePageShell, MINE_LOGO_SOURCE } from '@/components/mine';
 import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
 import { clearAllAppCaches, triggerAppReset } from '@/features/app-cache';
 import { checkAppVersion, getCurrentAppVersionDisplay } from '@/features/app-version';
+import { resetDeviceRecognitionAnimationLaunchDecision } from '@/features/home-entry-animation/repository';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
@@ -63,6 +64,7 @@ export function AboutScreen() {
     try {
       setClearingCache(true);
       await clearAllAppCaches();
+      resetDeviceRecognitionAnimationLaunchDecision();
       setCacheDialogVisible(false);
       triggerAppReset();
       router.replace('/');

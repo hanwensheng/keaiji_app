@@ -3,7 +3,7 @@ import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
-import { Text, TextInput } from 'react-native';
+import { Image, Text, TextInput, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -79,7 +79,32 @@ export default function RootLayout() {
   }, []);
 
   if (!isAuthSessionReady || (!fontsLoaded && !fontLoadError)) {
-    return <GestureHandlerRootView style={{ flex: 1 }} />;
+    return (
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <View
+          style={{
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: '#FFFDE5',
+          }}>
+          <Image
+            source={require('@/assets/desktop-icons/keaiji-logo-256.png')}
+            resizeMode="contain"
+            style={{ width: 110, height: 110 }}
+          />
+          <Text
+            style={{
+              marginTop: 20,
+              color: '#000000',
+              fontSize: 16,
+              fontWeight: '400',
+            }}>
+            壳爱记
+          </Text>
+        </View>
+      </GestureHandlerRootView>
+    );
   }
 
   return (

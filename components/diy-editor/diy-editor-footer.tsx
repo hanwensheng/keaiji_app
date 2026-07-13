@@ -26,13 +26,14 @@ export const DiyEditorFooter = memo(function DiyEditorFooter({
 }: DiyEditorFooterProps) {
   const { scaleSize } = useDesignScale();
   const bottomInset = useBottomSafeSpacing({ minimum: scaleSize(24) });
+  const topGap = Math.max(scaleSize(16), 14);
 
   return (
     <View
       style={{
         backgroundColor: '#F2F2F2',
-        minHeight: scaleSize(76) + bottomInset,
-        paddingTop: scaleSize(8),
+        minHeight: scaleSize(68) + topGap + bottomInset,
+        paddingTop: topGap,
         paddingBottom: bottomInset,
       }}>
       <View

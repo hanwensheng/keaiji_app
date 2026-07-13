@@ -22,6 +22,7 @@ import {
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
+import { shouldShowDeviceRecognitionAnimationThisLaunch } from '@/features/home-entry-animation/repository';
 
 const SHEET_ID = {
   UNSUPPORTED: 'device-unsupported',
@@ -54,6 +55,9 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     'idle' | 'checking' | 'supported' | 'unsupported' | 'not-detected'
   >('idle');
   const [resolvedSupportedDevice, setResolvedSupportedDevice] = useState<ResolvedSupportedDevice | null>(null);
+  const [animationDecisionReady, setAnimationDecisionReady] = useState(false);
+  const [showRecognitionAnimation, setShowRecognitionAnimation] = useState(false);
+  const [recognitionAnimationDismissed, setRecognitionAnimationDismissed] = useState(false);
 
   const startPanelOpacity = useRef(new Animated.Value(showStartPanel ? 1 : 0)).current;
   const startPanelTranslateY = useRef(new Animated.Value(showStartPanel ? 0 : 10)).current;
@@ -62,6 +66,30 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   const matchingDeviceRef = useRef(false);
   const launchingDesignRef = useRef(false);
   const activeDeviceCheckPromiseRef = useRef<Promise<Awaited<ReturnType<typeof resolveSupportedDeviceByModel>>> | null>(null);
+  const recognitionAnimationWasShownRef = useRef(false);
+  const recognitionFailureShownRef = useRef(false);
+
+  useEffect(() => {
+    if (!showStartPanel || animationDecisionReady) {
+      return;
+    }
+
+    let cancelled = false;
+
+    void shouldShowDeviceRecognitionAnimationThisLaunch().then((shouldShow) => {
+      if (cancelled) {
+        return;
+      }
+
+      recognitionAnimationWasShownRef.current = shouldShow;
+      setShowRecognitionAnimation(shouldShow);
+      setAnimationDecisionReady(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [animationDecisionReady, showStartPanel]);
 
   // 面板动画
   useEffect(() => {
@@ -209,6 +237,28 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
     void checkDeviceSupport(currentDeviceModel);
   }, [checkDeviceSupport, currentDeviceModel, currentSheet, showStartPanel]);
 
+  useEffect(() => {
+    if (
+      !recognitionAnimationDismissed ||
+      !recognitionAnimationWasShownRef.current ||
+      recognitionFailureShownRef.current ||
+      currentSheet !== null
+    ) {
+      return;
+    }
+
+    if (deviceSupportStatus === 'unsupported') {
+      recognitionFailureShownRef.current = true;
+      requestSheet(SHEET_ID.UNSUPPORTED);
+      return;
+    }
+
+    if (deviceSupportStatus === 'not-detected') {
+      recognitionFailureShownRef.current = true;
+      requestSheet(SHEET_ID.NOT_DETECTED);
+    }
+  }, [currentSheet, deviceSupportStatus, recognitionAnimationDismissed]);
+
   // 创建草稿
   const createDraftFromMatchedModel = useCallback(async (brand: CatalogBrand, model: CatalogModel) => {
     // 使用 ref 防止连点
@@ -316,6 +366,17 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
               }}
               currentDeviceModel={currentDeviceModel}
               currentModelDrawImageUri={resolvedSupportedDevice?.model.caseLineImageUri ?? null}
+              showRecognitionAnimation={showRecognitionAnimation}
+              hidePhoneImage={
+                recognitionAnimationWasShownRef.current &&
+                  recognitionAnimationDismissed &&
+                  deviceSupportStatus === 'checking' &&
+                  !resolvedSupportedDevice
+              }
+              onRecognitionAnimationDismissed={() => {
+                setShowRecognitionAnimation(false);
+                setRecognitionAnimationDismissed(true);
+              }}
             />
 
             {isWorking ? (

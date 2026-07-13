@@ -336,6 +336,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const { scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
   const bottomSafeSpacing = useBottomSafeSpacing({ minimum: scaleSize(24) });
+  const footerTopGap = Math.max(scaleSize(16), 14);
   const requireLogin = useRequireLogin();
   const params = useLocalSearchParams<{
     draftId?: string | string[];
@@ -1502,8 +1503,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           style={{
             backgroundColor: '#F2F2F2',
             // 与 DiyEditorFooter 保持完全一致的容器尺寸，避免切场景时底栏高度跳变。
-            minHeight: scaleSize(76) + bottomSafeSpacing,
-            paddingTop: scaleSize(8),
+            minHeight: scaleSize(68) + footerTopGap + bottomSafeSpacing,
+            paddingTop: footerTopGap,
             paddingBottom: bottomSafeSpacing,
           }}>
           <Pressable
