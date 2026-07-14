@@ -13,6 +13,7 @@ type StoredAnimationState = {
 };
 
 let launchDecisionTask: Promise<boolean> | null = null;
+let launchAnimationConsumed = false;
 
 function parseStoredState(raw: string | null): StoredAnimationState | null {
   if (!raw) {
@@ -88,12 +89,23 @@ async function resolveLaunchDecision() {
 /**
  * 每个 App 进程只计算一次，避免首页重新聚焦或组件重挂载重复计数。
  */
-export function shouldShowDeviceRecognitionAnimationThisLaunch() {
+export async function shouldShowDeviceRecognitionAnimationThisLaunch() {
+  if (launchAnimationConsumed) {
+    return false;
+  }
+
   if (!launchDecisionTask) {
     launchDecisionTask = resolveLaunchDecision().catch(() => false);
   }
 
-  return launchDecisionTask;
+  const shouldShow = await launchDecisionTask;
+
+  if (!shouldShow || launchAnimationConsumed) {
+    return false;
+  }
+
+  launchAnimationConsumed = true;
+  return true;
 }
 
 /**
@@ -102,4 +114,5 @@ export function shouldShowDeviceRecognitionAnimationThisLaunch() {
  */
 export function resetDeviceRecognitionAnimationLaunchDecision() {
   launchDecisionTask = null;
+  launchAnimationConsumed = false;
 }

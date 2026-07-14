@@ -1,4 +1,6 @@
 const INTERNAL_MODEL_CODE_PATTERN = /^[A-Z0-9]{6,}$/;
+const PERSONAL_IDENTIFIER_PATTERN = /^\+?[\d\s-]{5,}$/;
+const EMAIL_ADDRESS_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type DeviceModelAlias = {
   brand?: string;
@@ -51,6 +53,37 @@ export function normalizeDeviceBrandForMatch(value?: string | null) {
   }
 
   return BRAND_ALIASES[normalizedValue] ?? normalizedValue;
+}
+
+/**
+ * Android 的 deviceName 可能来自用户自定义名称或厂商账号，不能直接当作机型。
+ * 保留常见硬件型号格式，只过滤明确属于个人标识或品牌占位值的候选。
+ */
+export function isUsableAndroidDeviceModelCandidate(
+  value?: string | null,
+  brand?: string | null
+) {
+  const trimmedValue = value?.trim();
+
+  if (!trimmedValue) {
+    return false;
+  }
+
+  if (
+    PERSONAL_IDENTIFIER_PATTERN.test(trimmedValue) ||
+    EMAIL_ADDRESS_PATTERN.test(trimmedValue)
+  ) {
+    return false;
+  }
+
+  const normalizedValue = normalizeDeviceModelForMatch(trimmedValue);
+  const normalizedBrand = normalizeDeviceBrandForMatch(brand);
+
+  if (GENERIC_DEVICE_MODEL_NAMES.has(normalizedValue)) {
+    return false;
+  }
+
+  return !normalizedBrand || normalizedValue !== normalizedBrand;
 }
 
 export function isInternalAndroidModelCode(value?: string | null) {

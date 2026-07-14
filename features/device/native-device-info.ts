@@ -1,6 +1,8 @@
 import * as Device from 'expo-device';
 import { NativeModules, Platform } from 'react-native';
 
+import { isUsableAndroidDeviceModelCandidate } from '@/utils/normalize-device-model';
+
 type DeviceInfoNativeModule = {
   getMarketingDeviceName?: () => Promise<string | null>;
   getDeviceModelCandidates?: () => Promise<(string | null)[] | null>;
@@ -22,22 +24,38 @@ function normalizeNativeModelName(value?: string | null) {
   return value?.trim() || null;
 }
 
-export function getExpoDeviceModelCandidates() {
-  return [
-    Device.modelName,
-    Device.deviceName,
-    Device.productName,
-    Device.designName,
-    Device.brand,
-    Device.manufacturer,
-  ].reduce<string[]>((candidates, modelName) => {
-    const normalizedModelName = normalizeNativeModelName(modelName);
+function appendUniqueModelCandidate(candidates: string[], value?: string | null) {
+  const normalizedModelName = normalizeNativeModelName(value);
 
-    if (normalizedModelName && !candidates.includes(normalizedModelName)) {
-      candidates.push(normalizedModelName);
-    }
-    return candidates;
-  }, []);
+  if (!normalizedModelName || candidates.includes(normalizedModelName)) {
+    return;
+  }
+
+  if (
+    Platform.OS === 'android' &&
+    !isUsableAndroidDeviceModelCandidate(
+      normalizedModelName,
+      Device.brand ?? Device.manufacturer
+    )
+  ) {
+    return;
+  }
+
+  candidates.push(normalizedModelName);
+}
+
+export function getExpoDeviceModelCandidates() {
+  const candidates: string[] = [];
+  const expoCandidates =
+    Platform.OS === 'android'
+      ? [Device.modelName]
+      : [Device.modelName, Device.deviceName, Device.productName, Device.designName];
+
+  expoCandidates.forEach((modelName) => {
+    appendUniqueModelCandidate(candidates, modelName);
+  });
+
+  return candidates;
 }
 
 export async function getCurrentDeviceModelCandidates() {
@@ -48,26 +66,17 @@ export async function getCurrentDeviceModelCandidates() {
 
     if (Array.isArray(nativeCandidates)) {
       nativeCandidates.forEach((modelName) => {
-        const normalizedModelName = normalizeNativeModelName(modelName);
-
-        if (normalizedModelName && !candidates.includes(normalizedModelName)) {
-          candidates.push(normalizedModelName);
-        }
+        appendUniqueModelCandidate(candidates, modelName);
       });
     } else {
       const marketingName = await getNativeDeviceInfoModule()?.getMarketingDeviceName?.();
-      const normalizedMarketingName = normalizeNativeModelName(marketingName);
 
-      if (normalizedMarketingName) {
-        candidates.push(normalizedMarketingName);
-      }
+      appendUniqueModelCandidate(candidates, marketingName);
     }
   }
 
   getExpoDeviceModelCandidates().forEach((modelName) => {
-    if (!candidates.includes(modelName)) {
-      candidates.push(modelName);
-    }
+    appendUniqueModelCandidate(candidates, modelName);
   });
 
   return candidates;
