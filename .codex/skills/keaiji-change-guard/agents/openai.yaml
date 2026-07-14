@@ -1,0 +1,4 @@
+interface:
+  display_name: "壳爱记变更守护"
+  short_description: "壳爱记项目需求实现、Bug 修复、影响分析与回归保护工作流"
+  default_prompt: "Use $keaiji-change-guard to implement this change with impact analysis and regression protection."
