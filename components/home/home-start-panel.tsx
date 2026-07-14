@@ -43,13 +43,13 @@ export function HomeStartPanel({
   hidePhoneImage = false,
   onRecognitionAnimationDismissed,
 }: HomeStartPanelProps) {
-  const { height, scale, scaleSize } = useDesignScale();
+  const { width: screenWidth, height, scale, scaleSize } = useDesignScale();
   const phoneWidth = DESIGN_PHONE_WIDTH * scale;
   const phoneHeight = phoneWidth / PHONE_IMAGE_RATIO;
   const animationStageWidth = phoneWidth * ANIMATION_STAGE_WIDTH_RATIO;
   const animationStageHeight = animationStageWidth / ANIMATION_IMAGE_RATIO;
-  const animationStageTop = (phoneHeight - animationStageHeight) / 2;
-  const animationStageLeft = (phoneWidth - animationStageWidth) / 2;
+  const animationStageTop = Math.max((height - animationStageHeight) / 2, 0);
+  const animationStageLeft = Math.max((screenWidth - animationStageWidth) / 2, 0);
   const panelMinHeight = Math.max(height - 96, 420);
   const buttonSize = scaleSize(DESIGN_BUTTON_SIZE);
   const plusWidth = scaleSize(DESIGN_PLUS_WIDTH);
@@ -95,11 +95,12 @@ export function HomeStartPanel({
   return (
     <View
       style={{
+        flex: 1,
+        width: '100%',
         minHeight: panelMinHeight,
         alignItems: 'center',
         justifyContent: 'center',
         paddingVertical: 4,
-        transform: [{ translateY: -panelOffsetY }],
       }}>
       <View
         style={{
@@ -107,6 +108,7 @@ export function HomeStartPanel({
           height: phoneHeight,
           alignItems: 'center',
           justifyContent: 'center',
+          transform: [{ translateY: -panelOffsetY }],
         }}>
         <Image
           source={resolvedModelDrawImageUri ? { uri: resolvedModelDrawImageUri } : DEFAULT_MODEL_DRAW_SOURCE}
@@ -201,17 +203,17 @@ export function HomeStartPanel({
           </View>
         ) : null}
 
-        {showRecognitionAnimation ? (
-          <HomeDeviceRecognitionAnimation
-            width={animationStageWidth}
-            height={animationStageHeight}
-            top={animationStageTop}
-            left={animationStageLeft}
-            onReady={() => setRecognitionAnimationReady(true)}
-            onDismissed={() => onRecognitionAnimationDismissed?.()}
-          />
-        ) : null}
       </View>
+      {showRecognitionAnimation ? (
+        <HomeDeviceRecognitionAnimation
+          width={animationStageWidth}
+          height={animationStageHeight}
+          top={animationStageTop}
+          left={animationStageLeft}
+          onReady={() => setRecognitionAnimationReady(true)}
+          onDismissed={() => onRecognitionAnimationDismissed?.()}
+        />
+      ) : null}
     </View>
   );
 }
