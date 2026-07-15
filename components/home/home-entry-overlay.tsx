@@ -32,6 +32,8 @@ const SHEET_ID = {
   NOT_DETECTED: 'device-not-detected',
 } as const;
 
+const HOME_ENTRY_OVERLAY_Z_INDEX = 160;
+
 type HomeEntryOverlayProps = {
   showStartPanel: boolean;
   onDraftCreated: (draft: DiyDraft) => void;
@@ -365,8 +367,8 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
             right: 0,
             bottom: tabBarReservedHeight,
             left: 0,
-            zIndex: 40,
-            elevation: 12,
+            zIndex: HOME_ENTRY_OVERLAY_Z_INDEX,
+            elevation: HOME_ENTRY_OVERLAY_Z_INDEX,
             opacity: startPanelOpacity,
             transform: [{ translateY: startPanelTranslateY }],
           }}>
