@@ -4,12 +4,15 @@ import * as Application from 'expo-application';
 import { getCurrentAppVersionDisplay } from '@/features/app-version';
 
 const STORAGE_KEY = 'home.device-recognition-animation.v2';
+const LEGACY_STORAGE_KEYS = ['home.device-recognition-animation.v1'];
 const NEW_INSTALL_SHOW_LIMIT = 3;
 const INSTALL_UPDATE_THRESHOLD_MS = 60 * 1000;
+const CURRENT_BEHAVIOR_REVISION = 2;
 
 type StoredAnimationState = {
   openCount: number;
   lastShownVersion: string;
+  behaviorRevision: number;
 };
 
 let launchDecisionTask: Promise<boolean> | null = null;
@@ -34,6 +37,10 @@ function parseStoredState(raw: string | null): StoredAnimationState | null {
     return {
       openCount: Math.max(0, Math.floor(parsed.openCount)),
       lastShownVersion: parsed.lastShownVersion,
+      behaviorRevision:
+        typeof parsed.behaviorRevision === 'number' && Number.isFinite(parsed.behaviorRevision)
+          ? Math.max(0, Math.floor(parsed.behaviorRevision))
+          : 0,
     };
   } catch {
     return null;
@@ -66,6 +73,7 @@ async function resolveLaunchDecision() {
       JSON.stringify({
         openCount: initialOpenCount,
         lastShownVersion: currentVersion,
+        behaviorRevision: CURRENT_BEHAVIOR_REVISION,
       } satisfies StoredAnimationState)
     );
     return true;
@@ -73,13 +81,20 @@ async function resolveLaunchDecision() {
 
   const nextOpenCount = storedState.openCount + 1;
   const isVersionFirstOpen = storedState.lastShownVersion !== currentVersion;
-  const shouldShow = nextOpenCount <= NEW_INSTALL_SHOW_LIMIT || isVersionFirstOpen;
+  const isBehaviorRevisionFirstOpen = storedState.behaviorRevision !== CURRENT_BEHAVIOR_REVISION;
+  const shouldShow =
+    nextOpenCount <= NEW_INSTALL_SHOW_LIMIT ||
+    isVersionFirstOpen ||
+    isBehaviorRevisionFirstOpen;
 
   await AsyncStorage.setItem(
     STORAGE_KEY,
     JSON.stringify({
       openCount: nextOpenCount,
       lastShownVersion: shouldShow ? currentVersion : storedState.lastShownVersion,
+      behaviorRevision: shouldShow
+        ? CURRENT_BEHAVIOR_REVISION
+        : storedState.behaviorRevision,
     } satisfies StoredAnimationState)
   );
 
@@ -115,4 +130,12 @@ export async function shouldShowDeviceRecognitionAnimationThisLaunch() {
 export function resetDeviceRecognitionAnimationLaunchDecision() {
   launchDecisionTask = null;
   launchAnimationConsumed = false;
+}
+
+/**
+ * 清除首页识别动画的持久化计数和本次启动判定。
+ */
+export async function clearDeviceRecognitionAnimationCache() {
+  await AsyncStorage.multiRemove([STORAGE_KEY, ...LEGACY_STORAGE_KEYS]);
+  resetDeviceRecognitionAnimationLaunchDecision();
 }
