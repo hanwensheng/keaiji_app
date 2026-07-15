@@ -1,10 +1,10 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { PhoneCaseDesignPreview } from '@/components/phone-case';
+import { PhoneCaseDesignPreview, PreviewBrandMark } from '@/components/phone-case';
 import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
 import { listCatalogBrands, type CatalogBrand } from '@/features/catalog';
 import { loadDiyDraft } from '@/features/diy-editor/repository';
@@ -26,31 +26,6 @@ function BackIcon({ size, color = '#222222' }: { size: number; color?: string })
       />
     </Svg>
   );
-}
-
-function BrandDetailMark({
-  brandLogoUri,
-  size,
-}: {
-  brandLogoUri?: string;
-  size: number;
-}) {
-  const normalizedBrandLogoUri = brandLogoUri?.trim();
-
-  if (normalizedBrandLogoUri) {
-    return (
-      <Image
-        source={{ uri: normalizedBrandLogoUri }}
-        resizeMode="contain"
-        style={{
-          width: size,
-          height: size,
-        }}
-      />
-    );
-  }
-
-  return null;
 }
 
 /**
@@ -276,7 +251,8 @@ export function MyDesignDetailScreen() {
               // justifyContent: 'space-between',
             }}>
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-              <BrandDetailMark
+              <PreviewBrandMark
+                brandName={draft.product.brandName}
                 brandLogoUri={draft.product.brandLogoUri ?? resolvedBrandLogoUri}
                 size={scaleSize(16)}
               />

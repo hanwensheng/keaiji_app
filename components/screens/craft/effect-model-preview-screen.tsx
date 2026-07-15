@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Href } from 'expo-router';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { PreviewBrandMark } from '@/components/phone-case';
 import { EffectMediaStage } from '@/components/screens/craft/effect-media-stage';
 import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
 import {
@@ -89,22 +90,6 @@ function resolveBrandLogoFromCatalog(
   return catalogBrands.find((brand) => normalizeBrandName(brand.label) === normalizedBrandName)?.logoUri;
 }
 
-function BrandMark({
-  brandLogoUri,
-  size,
-}: {
-  brandLogoUri?: string;
-  size: number;
-}) {
-  const normalizedBrandLogoUri = brandLogoUri?.trim();
-
-  if (normalizedBrandLogoUri) {
-    return <Image source={{ uri: normalizedBrandLogoUri }} resizeMode="contain" style={{ width: size, height: size }} />;
-  }
-
-  return null;
-}
-
 /**
  * 效果模型查看页。
  */
@@ -121,6 +106,7 @@ export function EffectModelPreviewScreen() {
   const [effectOptions, setEffectOptions] = useState<CatalogEffect[]>([]);
   const [selectedKey, setSelectedKey] = useState(pickFirstParam(params.selectedKey) ?? '');
   const [mediaIndex, setMediaIndex] = useState(getInitialMediaIndex(pickFirstParam(params.mediaIndex)));
+  const [brandName, setBrandName] = useState<string | undefined>();
   const [brandLogoUri, setBrandLogoUri] = useState<string | undefined>();
   const [loading, setLoading] = useState(true);
 
@@ -165,6 +151,7 @@ export function EffectModelPreviewScreen() {
       }
 
       setDraftId(nextDraft.draftId);
+      setBrandName(nextBrandName);
       setBrandLogoUri(
         resolveBrandLogoFromCatalog({ brandId: nextBrandId, brandName: nextBrandName }, catalogBrands) ??
           nextDraft.product.brandLogoUri
@@ -286,7 +273,7 @@ export function EffectModelPreviewScreen() {
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <BrandMark brandLogoUri={brandLogoUri} size={scaleSize(16)} />
+          <PreviewBrandMark brandName={brandName} brandLogoUri={brandLogoUri} size={scaleSize(16)} />
           <Text
             numberOfLines={1}
             style={{

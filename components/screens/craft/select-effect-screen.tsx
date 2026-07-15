@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, Image, Modal, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { PreviewBrandMark } from '@/components/phone-case';
 import { EffectMediaStage } from '@/components/screens/craft/effect-media-stage';
 import type { SelectionOption } from '@/components/select/selection-option-page';
 import { SelectionOptionPage } from '@/components/select/selection-option-page';
@@ -93,22 +94,6 @@ function resolveBrandLogoFromCatalog(
   return catalogBrands.find((brand) => normalizeBrandName(brand.label) === normalizedBrandName)?.logoUri;
 }
 
-function BrandMark({
-  brandLogoUri,
-  size,
-}: {
-  brandLogoUri?: string;
-  size: number;
-}) {
-  const normalizedBrandLogoUri = brandLogoUri?.trim();
-
-  if (normalizedBrandLogoUri) {
-    return <Image source={{ uri: normalizedBrandLogoUri }} resizeMode="contain" style={{ width: size, height: size }} />;
-  }
-
-  return null;
-}
-
 function CloseIcon({ size, color }: { size: number; color: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -171,6 +156,7 @@ export function SelectEffectScreen() {
   const [isLoadingEffects, setIsLoadingEffects] = useState(true);
   const [fullscreenVisible, setFullscreenVisible] = useState(false);
   const [fullscreenMediaIndex, setFullscreenMediaIndex] = useState(0);
+  const [brandName, setBrandName] = useState<string | undefined>();
   const [brandLogoUri, setBrandLogoUri] = useState<string | undefined>();
 
   const selectionOptions = useMemo(() => buildSelectionOptions(effectOptions), [effectOptions]);
@@ -246,6 +232,7 @@ export function SelectEffectScreen() {
       }
 
       setDraftId(nextDraft.draftId);
+      setBrandName(nextBrandName);
       setBrandLogoUri(
         resolveBrandLogoFromCatalog({ brandId: nextBrandId, brandName: nextBrandName }, catalogBrands) ??
           nextDraft.product.brandLogoUri
@@ -581,7 +568,7 @@ export function SelectEffectScreen() {
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
-                <BrandMark brandLogoUri={brandLogoUri} size={scaleSize(16)} />
+                <PreviewBrandMark brandName={brandName} brandLogoUri={brandLogoUri} size={scaleSize(16)} />
                 <Text
                   numberOfLines={1}
                   style={{

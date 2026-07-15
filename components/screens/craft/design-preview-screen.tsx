@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, Image, InteractionManager, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, InteractionManager, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { PhoneCaseDesignPreview } from '@/components/phone-case';
+import { PhoneCaseDesignPreview, PreviewBrandMark } from '@/components/phone-case';
 import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
 import { deletePreviewSession, readPreviewSession, type PreviewSessionPayload } from '@/features/diy-editor/preview-session';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -233,10 +233,10 @@ export function DesignPreviewScreen() {
                 justifyContent: 'center',
               }}>
               {brandLogoUri ? (
-                <Image
-                  source={{ uri: brandLogoUri }}
-                  resizeMode="contain"
-                  style={{ width: scaleSize(16), height: scaleSize(16) }}
+                <PreviewBrandMark
+                  brandName={payload.brandName}
+                  brandLogoUri={brandLogoUri}
+                  size={scaleSize(16)}
                 />
               ) : null}
               <Text

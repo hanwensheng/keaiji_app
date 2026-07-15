@@ -1,10 +1,10 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Image, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { PhoneCaseDesignPreview } from '@/components/phone-case';
+import { PhoneCaseDesignPreview, PreviewBrandMark } from '@/components/phone-case';
 import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
 import { getHotWorkDetailById, type HotWorkItem } from '@/features/hot-works/data';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -234,13 +234,10 @@ export function HotWorkDetailScreen() {
           }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', maxWidth: imageWidth - scaleSize(72) }}>
             {detail?.brandLogo ? (
-              <Image
-                source={{ uri: detail.brandLogo }}
-                resizeMode="contain"
-                style={{
-                  width: scaleSize(16),
-                  height: scaleSize(16),
-                }}
+              <PreviewBrandMark
+                brandName={detail.brandName}
+                brandLogoUri={detail.brandLogo}
+                size={scaleSize(16)}
               />
             ) : (
               null
