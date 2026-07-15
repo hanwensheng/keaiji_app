@@ -17,6 +17,10 @@ type DiyEditorSelectionOverlayProps = {
   renderScale: number;
   /** 手势位移换算缩放系数。 */
   gestureScale: number;
+  /** 选中框相对交互承载区的水平原点。 */
+  offsetX?: number;
+  /** 选中框相对交互承载区的垂直原点。 */
+  offsetY?: number;
   /** 是否禁用拖拽。 */
   disabled?: boolean;
   /** 手势开始时触发。 */
@@ -60,6 +64,8 @@ export function DiyEditorSelectionOverlay({
   element,
   renderScale,
   gestureScale,
+  offsetX = 0,
+  offsetY = 0,
   disabled = false,
   onBeginGesture,
   onUpdateTransform,
@@ -394,8 +400,8 @@ export function DiyEditorSelectionOverlay({
       <View
         style={{
           position: 'absolute',
-          left: element.transform.x * renderScale,
-          top: element.transform.y * renderScale,
+          left: offsetX + element.transform.x * renderScale,
+          top: offsetY + element.transform.y * renderScale,
           width: element.transform.width * renderScale,
           height: element.transform.height * renderScale,
           transform: [

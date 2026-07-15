@@ -45,6 +45,14 @@ type DiyEditorCanvasProps = {
   viewportScale?: number;
   /** 视觉显示缩放，仅影响画布在页面里的展示大小。 */
   displayScale?: number;
+  /** 主编辑态交互承载区宽度，默认等于手机壳画布宽度。 */
+  interactionWidth?: number;
+  /** 主编辑态交互承载区高度，默认等于手机壳画布高度。 */
+  interactionHeight?: number;
+  /** 手机壳画布在交互承载区内的水平偏移。 */
+  canvasOffsetX?: number;
+  /** 手机壳画布在交互承载区内的垂直偏移。 */
+  canvasOffsetY?: number;
   /** 当前允许操作的场景。 */
   interactiveSceneKey?: DiyElement['scene'];
   /** 背景场景显示透明度。 */
@@ -91,6 +99,10 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     onDoubleTapSelectedText,
     viewportScale = 1,
     displayScale = 1,
+    interactionWidth,
+    interactionHeight,
+    canvasOffsetX = 0,
+    canvasOffsetY = 0,
     interactiveSceneKey,
     backgroundLayerOpacity = 1,
     showBackgroundLayer = true,
@@ -109,6 +121,8 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const { scaleSize } = useDesignScale();
   const canvasWidth = scaleSize(DIY_CANVAS_WIDTH) * displayScale;
   const canvasHeight = scaleSize(DIY_CANVAS_HEIGHT) * displayScale;
+  const rootWidth = interactionWidth ?? canvasWidth;
+  const rootHeight = interactionHeight ?? canvasHeight;
   const renderScale = canvasWidth / DIY_CANVAS_WIDTH;
   const interactionScale = renderScale * viewportScale;
   const scaleCanvasValue = (value: number) => scaleSize(value) * displayScale;
@@ -215,24 +229,39 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               transform: activeTransformOverride.transform,
             }
           : element;
+      const isSelected = selectedElement?.id === element.id;
+      const isInteractive = !interactiveSceneKey || element.scene === interactiveSceneKey;
 
       return (
         <DiyCanvasElement
           key={`overflow-${element.id}`}
           element={renderElementValue}
-          isSelected={false}
-          isInteractive={false}
+          isSelected={isSelected}
+          isInteractive={isInteractive}
           renderScale={renderScale}
+          offsetX={canvasOffsetX}
+          offsetY={canvasOffsetY}
           layerOpacity={layerOpacity * 0.3}
           assetUri={assetUriMap[element.assetId]}
           scaleCanvasValue={stableScaleCanvasValue}
-          onPress={() => {}}
-          disablePress
+          onPress={() => onPressElement(element)}
+          disablePress={!isInteractive}
           ignoreOpacity={ignoreElementOpacity}
         />
       );
     },
-    [activeTransformOverride, assetUriMap, ignoreElementOpacity, renderScale, stableScaleCanvasValue]
+    [
+      activeTransformOverride,
+      assetUriMap,
+      canvasOffsetX,
+      canvasOffsetY,
+      ignoreElementOpacity,
+      interactiveSceneKey,
+      onPressElement,
+      renderScale,
+      selectedElement?.id,
+      stableScaleCanvasValue,
+    ]
   );
 
   const backgroundElements = backgroundScene.elements
@@ -261,12 +290,12 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     <View
       ref={ref}
       collapsable={false}
+      pointerEvents="box-none"
       renderToHardwareTextureAndroid={transparentBackground}
       needsOffscreenAlphaCompositing={transparentBackground}
       style={{
-        width: canvasWidth,
-        height: canvasHeight,
-        borderRadius: outerRadius,
+        width: rootWidth,
+        height: rootHeight,
         // backgroundColor: transparentBackground ? 'rgba(0,0,0,0)' : '#DDDDDD',
         // borderWidth: transparentBackground ? 0 : 1,
         // borderColor: '#CCCCCC',
@@ -276,20 +305,23 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         <View
           style={{
             position: 'absolute',
-            inset: 0,
+            left: canvasOffsetX,
+            top: canvasOffsetY,
+            width: canvasWidth,
+            height: canvasHeight,
             backgroundColor: 'transparent',
           }}
         />
       </GestureDetector>
 
       {showOverflowPreview && !transparentBackground ? (
-        <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
-          <View style={{ position: 'absolute', inset: 0 }}>
+        <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
+          <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
             {showBackgroundLayer
               ? backgroundElements.map((element) => renderOverflowPreviewElement(element, backgroundLayerOpacity))
               : null}
           </View>
-          <View style={{ position: 'absolute', inset: 0 }}>
+          <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
             {showForegroundLayer
               ? foregroundElements.map((element) => renderOverflowPreviewElement(element, 1))
               : null}
@@ -301,68 +333,65 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         pointerEvents="box-none"
         style={{
           position: 'absolute',
-          inset: 0,
+          left: canvasOffsetX,
+          top: canvasOffsetY,
+          width: canvasWidth,
+          height: canvasHeight,
           borderRadius: outerRadius,
           overflow: 'hidden',
         }}>
         {!transparentBackground ? (
-        <View
-          style={{
-            position: 'absolute',
-            inset: scaleCanvasValue(1),
-            borderRadius: innerRadius,
-            // backgroundColor: 'rgba(255,255,255,0.6)',
-          }}
-        />
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              inset: scaleCanvasValue(1),
+              borderRadius: innerRadius,
+              // backgroundColor: 'rgba(255,255,255,0.6)',
+            }}
+          />
         ) : null}
 
         {!transparentBackground ? (
-        <View
-          style={{
-            position: 'absolute',
-            inset: 0,
-            borderRadius: innerRadius,
-            // backgroundColor: '#FFFFFF',
-          }}
-        />
-        ) : null}
-
-      {showCaseOverlay ? (
-        <View
-          pointerEvents="none"
-          style={{ position: 'absolute', inset: 0 }}>
-          <Image
-            source={caseBackSource}
-            resizeMode="contain"
+          <View
+            pointerEvents="none"
             style={{
               position: 'absolute',
               inset: 0,
-              width: canvasWidth,
-              height: canvasHeight,
+              borderRadius: innerRadius,
+              // backgroundColor: '#FFFFFF',
             }}
           />
+        ) : null}
+
+        {showCaseOverlay ? (
+          <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
+            <Image
+              source={caseBackSource}
+              resizeMode="contain"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: canvasWidth,
+                height: canvasHeight,
+              }}
+            />
+          </View>
+        ) : null}
+
+        <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
+          {showBackgroundLayer
+            ? backgroundElements.map((element) => renderElement(element, backgroundLayerOpacity))
+            : null}
         </View>
-      ) : null}
 
-      <View
-        pointerEvents="box-none"
-        style={{ position: 'absolute', inset: 0 }}>
-        {showBackgroundLayer
-          ? backgroundElements.map((element) => renderElement(element, backgroundLayerOpacity))
-          : null}
-      </View>
+        <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
+          {showForegroundLayer ? foregroundElements.map((element) => renderElement(element, 1)) : null}
+        </View>
 
-      <View
-        pointerEvents="box-none"
-        style={{ position: 'absolute', inset: 0 }}>
-        {showForegroundLayer ? foregroundElements.map((element) => renderElement(element, 1)) : null}
-      </View>
-
-      {showCaseOverlay && caseMaskSource ? (
-        <View
-          pointerEvents="none"
-          style={{ position: 'absolute', inset: 0 }}>
-          <Image
+        {showCaseOverlay && caseMaskSource ? (
+          <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
+            <Image
               source={caseMaskSource}
               resizeMode="contain"
               style={{
@@ -372,14 +401,12 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
                 height: canvasHeight,
               }}
             />
-        </View>
+          </View>
         ) : null}
 
-      {showMagSafeRing ? (
-        <View
-          pointerEvents="none"
-          style={{ position: 'absolute', inset: 0 }}>
-          <Image
+        {showMagSafeRing ? (
+          <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
+            <Image
               source={MAGSAFE_RING_IMAGE}
               resizeMode="contain"
               style={{
@@ -390,8 +417,8 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
                 height: magSafeRingHeight,
               }}
             />
-        </View>
-      ) : null}
+          </View>
+        ) : null}
       </View>
 
       {selectedElementForOverlay && selectedElementForOverlay.visible ? (
@@ -400,13 +427,13 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           style={{
             position: 'absolute',
             inset: 0,
-            borderRadius: outerRadius,
-            overflow: 'hidden',
           }}>
           <DiyEditorSelectionOverlay
             element={selectedElementForOverlay}
             renderScale={renderScale}
             gestureScale={interactionScale}
+            offsetX={canvasOffsetX}
+            offsetY={canvasOffsetY}
             disabled={
               selectedElementForOverlay.locked ||
               (interactiveSceneKey ? selectedElementForOverlay.scene !== interactiveSceneKey : false)

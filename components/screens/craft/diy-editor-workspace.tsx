@@ -1275,6 +1275,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                 position: 'absolute',
                 left: scaleEditorSize(DIY_OPACITY_SLIDER_LEFT),
                 top: opacitySliderTop,
+                zIndex: 1,
                 opacity: draft.activeScene === 'foreground' ? 1 : 0,
               }}>
               <DiyEditorOpacitySlider
@@ -1286,64 +1287,50 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           ) : null}
 
           <View
+            pointerEvents="box-none"
             style={{
               position: 'absolute',
-              left: canvasFrameLeft,
-              top: canvasFrameTop,
+              inset: 0,
             }}>
-            <View
-              style={{
-                width: canvasRenderWidth,
-                height: canvasRenderHeight,
-                overflow: 'visible',
-              }}>
-              <View
-                style={{
-                  width: canvasRenderWidth,
-                  height: canvasRenderHeight,
-                  transform: [
-                    { scale: 1 },
-                    { translateX: 0 },
-                    { translateY: 0 },
-                  ],
-                }}>
-                <DiyEditorCanvas
-                  ref={canvasRef}
-                  backgroundScene={draft.scenes.background}
-                  foregroundScene={draft.scenes.foreground}
-                  selectedElement={selectedElement}
-                  activeTransformOverride={activeTransformOverride}
-                  assetUriMap={assetUriMap}
-                  onPressElement={handlePressElement}
-                  onPressEmpty={() => selectElement(undefined)}
-                  onBeginGesture={beginElementGesture}
-                  onUpdateTransform={updateSelectedTransform}
-                  onFinishGesture={finishElementGesture}
-                  onDeleteSelected={() => {
-                    if (selectedElement) {
-                      deleteElementById(selectedElement.id);
-                    }
-                  }}
-                  onDoubleTapSelectedText={handleOpenSelectedTextEditor}
-                  viewportScale={1}
-                  displayScale={canvasDisplayScale}
-                  interactiveSceneKey={draft.activeScene}
-                  showBackgroundLayer={isDualMode}
-                  showForegroundLayer={!isDualMode || draft.activeScene === 'foreground'}
-                  backgroundLayerOpacity={
-                    isDualMode && draft.activeScene === 'foreground'
-                      ? draft.scenes.foreground.backgroundOpacity
-                      : 1
-                  }
-                  showCaseOverlay
-                  caseBaseImageUri={draft.product.caseBaseImageUri}
-                  caseBackImageUri={draft.product.caseBackImageUri}
-                  caseMaskImageUri={draft.product.caseMaskImageUri}
-                  transparentBackground={false}
-                  showOverflowPreview
-                />
-              </View>
-            </View>
+            <DiyEditorCanvas
+              ref={canvasRef}
+              backgroundScene={draft.scenes.background}
+              foregroundScene={draft.scenes.foreground}
+              selectedElement={selectedElement}
+              activeTransformOverride={activeTransformOverride}
+              assetUriMap={assetUriMap}
+              onPressElement={handlePressElement}
+              onPressEmpty={() => selectElement(undefined)}
+              onBeginGesture={beginElementGesture}
+              onUpdateTransform={updateSelectedTransform}
+              onFinishGesture={finishElementGesture}
+              onDeleteSelected={() => {
+                if (selectedElement) {
+                  deleteElementById(selectedElement.id);
+                }
+              }}
+              onDoubleTapSelectedText={handleOpenSelectedTextEditor}
+              viewportScale={1}
+              displayScale={canvasDisplayScale}
+              interactionWidth={contentWidth}
+              interactionHeight={contentHeight}
+              canvasOffsetX={canvasFrameLeft}
+              canvasOffsetY={canvasFrameTop}
+              interactiveSceneKey={draft.activeScene}
+              showBackgroundLayer={isDualMode}
+              showForegroundLayer={!isDualMode || draft.activeScene === 'foreground'}
+              backgroundLayerOpacity={
+                isDualMode && draft.activeScene === 'foreground'
+                  ? draft.scenes.foreground.backgroundOpacity
+                  : 1
+              }
+              showCaseOverlay
+              caseBaseImageUri={draft.product.caseBaseImageUri}
+              caseBackImageUri={draft.product.caseBackImageUri}
+              caseMaskImageUri={draft.product.caseMaskImageUri}
+              transparentBackground={false}
+              showOverflowPreview
+            />
           </View>
 
           <View

@@ -12,6 +12,10 @@ type DiyCanvasElementProps = {
   isInteractive: boolean;
   /** 渲染缩放系数。 */
   renderScale: number;
+  /** 元素相对交互承载区的水平原点。 */
+  offsetX?: number;
+  /** 元素相对交互承载区的垂直原点。 */
+  offsetY?: number;
   /** 图层透明度。 */
   layerOpacity: number;
   /** 资产 URI（仅图片/抠图元素需要）。 */
@@ -34,6 +38,8 @@ const DiyCanvasElementBase = ({
   isSelected,
   isInteractive,
   renderScale,
+  offsetX = 0,
+  offsetY = 0,
   layerOpacity,
   assetUri,
   scaleCanvasValue,
@@ -44,8 +50,8 @@ const DiyCanvasElementBase = ({
   const elementOpacity = element.visible ? (ignoreOpacity ? 1 : element.opacity) : 0;
   const baseStyle = {
     position: 'absolute' as const,
-    left: element.transform.x * renderScale,
-    top: element.transform.y * renderScale,
+    left: offsetX + element.transform.x * renderScale,
+    top: offsetY + element.transform.y * renderScale,
     width: element.transform.width * renderScale,
     height: element.transform.height * renderScale,
     opacity: elementOpacity,
@@ -225,6 +231,8 @@ export const DiyCanvasElement = memo(DiyCanvasElementBase, (prev, next) => {
     prev.isSelected === next.isSelected &&
     prev.isInteractive === next.isInteractive &&
     prev.renderScale === next.renderScale &&
+    prev.offsetX === next.offsetX &&
+    prev.offsetY === next.offsetY &&
     prev.layerOpacity === next.layerOpacity &&
     prev.disablePress === next.disablePress &&
     prev.ignoreOpacity === next.ignoreOpacity &&
