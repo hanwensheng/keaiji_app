@@ -192,6 +192,23 @@ function buildModelHtml(params: {
     #root {
       position: relative;
     }
+    #fixed-grid {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 46%;
+      display: none;
+      pointer-events: none;
+      opacity: 0.38;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.42) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.42) 1px, transparent 1px);
+      background-size: 30px 30px;
+      -webkit-mask-image: linear-gradient(to top, rgba(0,0,0,0.95), rgba(0,0,0,0.62) 58%, transparent);
+      mask-image: linear-gradient(to top, rgba(0,0,0,0.95), rgba(0,0,0,0.62) 58%, transparent);
+      z-index: 0;
+    }
     #status {
       position: absolute;
       inset: 0;
@@ -202,14 +219,18 @@ function buildModelHtml(params: {
       font-size: 13px;
       text-align: center;
       pointer-events: none;
+      z-index: 2;
     }
     canvas {
+      position: absolute;
+      inset: 0;
       display: block;
+      z-index: 1;
     }
   </style>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root"><div id="fixed-grid"></div></div>
   <div id="status"></div>
   <script>
 ${viewerBundleSource}
@@ -262,6 +283,7 @@ ${viewerBundleSource}
       document.body.style.background = nextBackground;
       root.style.background = nextBackground;
       renderer.domElement.style.background = 'transparent';
+      fixedGrid.style.display = isBlackGridMode ? 'block' : 'none';
     }
     let lastDoublePressNotifiedAt = 0;
     function notifyDoublePress() {
@@ -276,9 +298,9 @@ ${viewerBundleSource}
     }
     const { THREE, FBXLoader, GLTFLoader, OBJLoader, OrbitControls, RoomEnvironment, STLLoader } = window.PhoneCaseViewerRuntime;
     const root = document.getElementById('root');
+    const fixedGrid = document.getElementById('fixed-grid');
     const status = document.getElementById('status');
     const scene = new THREE.Scene();
-    const gridScene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
     const renderer = new THREE.WebGLRenderer({
       antialias: !isLowRenderQuality(),
@@ -311,7 +333,7 @@ ${viewerBundleSource}
     const DIY_TEXTURE_CONTENT_RATIO = 220 / 460;
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
-    renderer.setClearColor(isBlackMode ? 0x000000 : 0xffffff, isBlackMode ? 1 : 0);
+    renderer.setClearColor(isBlackMode ? 0x000000 : 0xffffff, isBlackGridMode ? 0 : isBlackMode ? 1 : 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = GLTF_VIEWER_EXPOSURE;
@@ -373,13 +395,11 @@ ${viewerBundleSource}
     neutralEnvironment.dispose();
     pmremGenerator.dispose();
     scene.background = null;
-    gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
 
     scene.add(new THREE.AmbientLight(0xffffff, DESIGN_REFERENCE.ambientLightIntensity));
     const keyLight = new THREE.DirectionalLight(0xffffff, DESIGN_REFERENCE.directLightIntensity);
     keyLight.position.set(3.2, 4.6, 5.8);
     scene.add(keyLight);
-    let groundGrid = null;
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enabled = !isLowRenderQuality();
@@ -769,11 +789,6 @@ ${viewerBundleSource}
       return Number.isFinite(value) && value > 0 ? value : fallback;
     }
 
-    function getSafeMaxDimension(size) {
-      const maxDimension = Math.max(size.x || 0, size.y || 0, size.z || 0);
-      return getSafeDimension(maxDimension, 1);
-    }
-
     function getSafeFitDistance() {
       const values = Array.prototype.slice.call(arguments).filter((value) => Number.isFinite(value) && value > 0);
       return values.length ? Math.max.apply(Math, values) : 1;
@@ -806,67 +821,6 @@ ${viewerBundleSource}
         size: { x: size.x, y: size.y, z: size.z },
         distance,
       };
-    }
-
-    function disposeGroundGrid() {
-      if (!groundGrid) {
-        return;
-      }
-
-      gridScene.remove(groundGrid);
-      if (groundGrid.geometry) {
-        groundGrid.geometry.dispose();
-      }
-
-      if (groundGrid.material) {
-        const materials = Array.isArray(groundGrid.material) ? groundGrid.material : [groundGrid.material];
-        for (const material of materials) {
-          material.dispose();
-        }
-      }
-
-      groundGrid = null;
-    }
-
-    function createGroundGridForObject(object) {
-      if (!isBlackGridMode || !object) {
-        return;
-      }
-
-      disposeGroundGrid();
-      const box = new THREE.Box3().setFromObject(object);
-      const size = box.getSize(new THREE.Vector3());
-      const maxDimension = getSafeMaxDimension(size);
-      const gridY = box.min.y - Math.max(size.y * 0.14, maxDimension * 0.055);
-      const gridSize = maxDimension * 5.2;
-      const divisions = Math.max(28, Math.min(isLowRenderQuality() ? 36 : 64, Math.round(maxDimension * 24)));
-      groundGrid = new THREE.GridHelper(gridSize, divisions, 0xffffff, 0xffffff);
-      groundGrid.name = 'phone-case-ground-grid';
-      groundGrid.position.set(0, gridY, -Math.max(size.z * 0.42, maxDimension * 0.12));
-      groundGrid.renderOrder = -20;
-      groundGrid.userData.hideBelowY = gridY + Math.max(size.y * 0.04, maxDimension * 0.018);
-
-      const gridMaterials = Array.isArray(groundGrid.material) ? groundGrid.material : [groundGrid.material];
-      for (const material of gridMaterials) {
-        material.transparent = true;
-        material.opacity = isLowRenderQuality() ? 0.34 : 0.42;
-        material.depthWrite = false;
-        material.depthTest = true;
-        material.toneMapped = false;
-      }
-
-      gridScene.add(groundGrid);
-      updateGroundGridVisibility();
-    }
-
-    function updateGroundGridVisibility() {
-      if (!groundGrid) {
-        return;
-      }
-
-      const hideBelowY =
-        typeof groundGrid.userData.hideBelowY === 'number' ? groundGrid.userData.hideBelowY : groundGrid.position.y;
-      groundGrid.visible = camera.position.y > hideBelowY;
     }
 
     function rotateCamera(delta) {
@@ -918,7 +872,6 @@ ${viewerBundleSource}
     controls.addEventListener('change', () => {
       boostRendering(800);
       updateGlowTargetFromControls();
-      updateGroundGridVisibility();
     });
     controls.addEventListener('end', () => {
       isInteracting = false;
@@ -1096,17 +1049,12 @@ ${viewerBundleSource}
             config.presentationMode = message.presentationMode;
             isBlackGridMode = config.presentationMode === 'blackGrid';
             isBlackMode = config.presentationMode === 'black' || isBlackGridMode;
-            gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
-            renderer.setClearColor(isBlackMode ? 0x000000 : 0xffffff, isBlackMode ? 1 : 0);
+            renderer.setClearColor(isBlackMode ? 0x000000 : 0xffffff, isBlackGridMode ? 0 : isBlackMode ? 1 : 0);
             applyPresentationBackground();
-            if (!isBlackGridMode) {
-              disposeGroundGrid();
-            }
           }
 
           if (currentModel) {
             frameObject(currentModel);
-            createGroundGridForObject(currentModel);
             boostRendering(700);
           }
         }
@@ -1342,11 +1290,7 @@ ${viewerBundleSource}
     }
 
     function renderFrame() {
-      updateGroundGridVisibility();
       renderer.autoClear = true;
-      renderer.render(gridScene, camera);
-      renderer.autoClear = false;
-      renderer.clearDepth();
       renderer.render(scene, camera);
       renderer.autoClear = true;
     }
@@ -1452,7 +1396,6 @@ async function init() {
 
             scene.add(model);
             const frameMetrics = frameObject(model);
-            createGroundGridForObject(model);
             boostRendering(2600);
             runReadyAnimation();
             notifyModelReady({
