@@ -233,6 +233,9 @@ home submit
      -> background factory TIFF job
      -> createPaidOrder
         -> resume existing pending order for the same draft when possible
+        -> backfill missing draft brand/model catalog identity
+        -> reuse product IDs and remote print images from the order snapshot for rebuy
+        -> reject requests missing OpenAPI-required product fields
         -> otherwise create remote order
         -> requestWechatPay
      -> paid: order-success
@@ -243,6 +246,8 @@ Payment protection exists at two levels:
 
 - Page refs/state block repeated taps.
 - The order repository searches cached pending orders by `sourceDraftId` before creating another order.
+
+`OrderProductSnapshot` persists brand, model, effect, and material identifiers. Remote order mapping must keep those fields so rebuy does not depend on a local DIY draft. The save boundary validates every OpenAPI-required product field before calling `/v1/ordOrder/save`.
 
 The factory TIFF template is currently only `17PROMAX`: 2367 x 5000, 600 DPI, CMYK. The feature layer de-duplicates in-flight jobs by draft ID and persists status/URI/template/error on the draft. The native module is unavailable in Expo Go and web.
 

@@ -362,9 +362,13 @@ function clearDraftRenderedImages(draft: DiyDraft) {
   draft.printImg2RemoteUri = undefined;
 }
 
-type DiyDraftModelAssetPatch = Pick<
+type DiyDraftModelPatch = Pick<
   DiyDraftProduct,
+  | 'brandId'
+  | 'brandName'
   | 'brandLogoUri'
+  | 'modelId'
+  | 'modelName'
   | 'caseBaseImageUri'
   | 'caseBackImageUri'
   | 'caseMaterialImageUri'
@@ -373,10 +377,10 @@ type DiyDraftModelAssetPatch = Pick<
   | 'caseModelGlbUri'
 >;
 
-function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftModelAssetPatch>) {
+function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftModelPatch>) {
   let changed = false;
   let shouldInvalidateRenderedImages = false;
-  const updateAsset = <Key extends keyof DiyDraftModelAssetPatch>(
+  const updateField = <Key extends keyof DiyDraftModelPatch>(
     key: Key,
     affectsRenderedImages: boolean
   ) => {
@@ -394,13 +398,17 @@ function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftMod
     }
   };
 
-  updateAsset('caseBaseImageUri', true);
-  updateAsset('brandLogoUri', false);
-  updateAsset('caseBackImageUri', true);
-  updateAsset('caseMaterialImageUri', true);
-  updateAsset('caseLineImageUri', false);
-  updateAsset('caseMaskImageUri', true);
-  updateAsset('caseModelGlbUri', true);
+  updateField('brandId', false);
+  updateField('brandName', false);
+  updateField('brandLogoUri', false);
+  updateField('modelId', false);
+  updateField('modelName', false);
+  updateField('caseBaseImageUri', true);
+  updateField('caseBackImageUri', true);
+  updateField('caseMaterialImageUri', true);
+  updateField('caseLineImageUri', false);
+  updateField('caseMaskImageUri', true);
+  updateField('caseModelGlbUri', true);
 
   if (!changed) {
     return false;
@@ -417,7 +425,7 @@ function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftMod
 
 async function refreshDraftModelAssets(
   draft: DiyDraft,
-  patch: Partial<DiyDraftModelAssetPatch>
+  patch: Partial<DiyDraftModelPatch>
 ) {
   if (!applyLatestDraftModelAssets(draft, patch)) {
     return draft;
@@ -767,7 +775,9 @@ async function isDraftIdInCurrentScope(draftId: string) {
  */
 export async function createDiyDraft(params: {
   draftId?: string;
+  brandId?: string;
   modelName: string;
+  modelId?: string;
   brandName?: string;
   brandLogoUri?: string;
   caseBaseImageUri?: string;
@@ -793,7 +803,9 @@ export async function createDiyDraft(params: {
  */
 export async function loadOrCreateDiyDraft(params: {
   draftId?: string;
+  brandId?: string;
   modelName: string;
+  modelId?: string;
   brandName?: string;
   brandLogoUri?: string;
   caseBaseImageUri?: string;
@@ -825,7 +837,9 @@ export async function loadOrCreateDiyDraft(params: {
  */
 export async function resolveDiyDraftSession(params: {
   draftId?: string;
+  brandId?: string;
   modelName?: string;
+  modelId?: string;
   brandName?: string;
   brandLogoUri?: string;
   caseBaseImageUri?: string;
@@ -899,7 +913,9 @@ export async function resolveDiyDraftSession(params: {
 
     if (params.createIfMissing !== false) {
       const createdDraft = await createDiyDraft({
+        brandId: params.brandId,
         modelName: normalizedModelName,
+        modelId: params.modelId,
         brandName: normalizedBrandName,
         brandLogoUri: params.brandLogoUri,
         caseBaseImageUri: params.caseBaseImageUri,

@@ -6,7 +6,6 @@ import { listCatalogBrands, listCatalogModelsByBrand, type CatalogBrand, type Ca
 import {
   createDiyDraft,
   setActiveDiyDraftId,
-  updateDraftProductSelection,
 } from '@/features/diy-editor/repository';
 import {
   getDeviceModelMatchKeys,
@@ -88,18 +87,14 @@ export async function createDraftFromSupportedDevice(brand: CatalogBrand, model:
 
   const modelAssets = buildModelAssets(model);
   const nextDraft = await createDiyDraft({
+    brandId: brand.id,
     modelName: model.name,
+    modelId: model.id,
     brandName: brand.label,
     brandLogoUri: brand.logoUri,
     ...modelAssets,
   });
 
-  await updateDraftProductSelection(nextDraft.draftId, {
-    brandId: brand.id,
-    brandLogoUri: brand.logoUri,
-    modelId: model.id,
-    ...modelAssets,
-  });
   await setActiveDiyDraftId(nextDraft.draftId);
 
   return nextDraft;

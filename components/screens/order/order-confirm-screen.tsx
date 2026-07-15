@@ -45,6 +45,9 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
 
   return {
     draftId: draft.draftId,
+    brandId: draft.product.brandId,
+    brandName: draft.product.brandName,
+    modelId: draft.product.modelId,
     previewUri:
       draft.renderedPreviewRemoteUri ??
       draft.renderedPreviewUri ??
@@ -60,9 +63,17 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
     foregroundTextureUri:
       draft.product.craftMode === 'dual' ? draft.summary.printImg2Uri : draft.summary.printImg1Uri,
     modelName: draft.product.modelName,
+    effectId: draft.product.effectId,
     effectLabel: draft.product.effectLabel,
     effectPrice,
     materialLabel: draft.product.materialLabel,
+    materialId: draft.product.materialId,
+    isRing:
+      draft.product.materialVariantKey === undefined
+        ? undefined
+        : draft.product.materialVariantKey === 'mag-safe'
+          ? 1
+          : 0,
     materialBasePrice,
     materialRingPrice,
     materialPrice,

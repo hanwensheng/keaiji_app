@@ -362,7 +362,9 @@ export function buildDraftSummary(draft: DiyDraft): DiyDraftSummary {
  */
 export function createEmptyDraft(params: {
   draftId?: string;
+  brandId?: string;
   modelName: string;
+  modelId?: string;
   brandName?: string;
   brandLogoUri?: string;
   caseBaseImageUri?: string;
@@ -383,8 +385,10 @@ export function createEmptyDraft(params: {
     updatedAt: now,
     status: 'editing',
     product: {
+      brandId: params.brandId,
       brandName: params.brandName,
       brandLogoUri: params.brandLogoUri,
+      modelId: params.modelId,
       modelName: params.modelName,
       caseBaseImageUri: params.caseBaseImageUri,
       caseBackImageUri: params.caseBackImageUri,

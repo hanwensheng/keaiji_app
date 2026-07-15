@@ -27,6 +27,7 @@ import {
   type CatalogMaterial,
 } from '@/features/catalog';
 import { createDraftFromSupportedDevice, resolveSupportedDeviceByModel } from '@/features/device/supported-device-draft';
+import { backfillDiyDraftCatalogIdentity } from '@/features/diy-editor/catalog-identity';
 import {
   clearActiveDiyDraftId,
   createDiyDraft,
@@ -1043,7 +1044,10 @@ export function SelectCraftScreen() {
         return;
       }
 
-      const currentDraft = currentDraftId ? await loadDiyDraft(currentDraftId) : null;
+      const loadedCurrentDraft = currentDraftId ? await loadDiyDraft(currentDraftId) : null;
+      const currentDraft = loadedCurrentDraft
+        ? await backfillDiyDraftCatalogIdentity(loadedCurrentDraft)
+        : null;
       const nextModelName = currentDraft?.product.modelName ?? currentModel;
       const nextBrandName = currentDraft?.product.brandName;
 
@@ -1055,7 +1059,9 @@ export function SelectCraftScreen() {
       }
 
       const nextDraft = await createDiyDraft({
+        brandId: currentDraft?.product.brandId,
         modelName: nextModelName,
+        modelId: currentDraft?.product.modelId,
         brandName: nextBrandName,
         brandLogoUri: currentDraft?.product.brandLogoUri,
         caseBaseImageUri: currentDraft?.product.caseBaseImageUri,

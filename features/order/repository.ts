@@ -5,6 +5,7 @@ import { apiEnv, debugLog, getAccessToken, unwrapApiResult } from '@/api';
 import { orderApi, orderReviewApi, userRefundApplyApi } from '@/api/modules';
 import type { OrdOrderBean, OrdOrderBeanAO } from '@/api/modules/openapi-types';
 import { getCurrentAccountStorageScope, loadAccountProfile, normalizePhoneNumber } from '@/features/account/repository';
+import { backfillDiyDraftCatalogIdentity } from '@/features/diy-editor/catalog-identity';
 import { loadDiyDraft, saveDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyCraftMode, DiyDraft } from '@/features/diy-editor/types';
 import { uploadImageToRemote } from '@/features/app-cache/upload-repository';
@@ -333,6 +334,7 @@ function normalizeCoupon(coupon?: OrderCouponSnapshot | null): OrderCouponSnapsh
 function normalizeProduct(product: OrderProductSnapshot): OrderProductSnapshot {
   return {
     ...product,
+    modelName: product.modelName?.trim() || '未命名机型',
     unitSalePrice: toSafeNumber(product.unitSalePrice),
     unitOriginalPrice: toSafeNumber(product.unitOriginalPrice),
   };
@@ -602,6 +604,9 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
     quantity,
     product: {
       draftId: readId(raw, ['draftId', 'sourceDraftId', 'diyDraftId']),
+      brandId: readId(raw, ['brandId']),
+      brandName: readString(raw, ['brandName']),
+      modelId: readId(raw, ['modelId']),
       previewUri: readString(raw, ['showImg', 'printImg', 'printImg1', 'printImg2']),
       caseBackImageUri: readString(raw, ['caseBackImage', 'caseBackImageUri', 'caseBackImg', 'phoneBackImage', 'phoneBackImg', 'baseImg', 'baseImage']),
       caseMaterialImageUri: readString(raw, ['caseMaterialImage', 'caseMaterialImageUri', 'caseImg']),
@@ -610,8 +615,11 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
       backgroundTextureUri: backgroundTextureUri || (printImg2Uri ? printImg1Uri : undefined),
       foregroundTextureUri: foregroundTextureUri || printImg2Uri || printImg1Uri,
       modelName: readString(raw, ['modelName']) || '未命名机型',
+      effectId: readId(raw, ['printEffectId', 'effectId']),
       effectLabel: readString(raw, ['printEffectName']),
+      materialId: readId(raw, ['phoneCaseId', 'materialId']),
       materialLabel: readString(raw, ['phoneCaseName']),
+      isRing: readNumber(raw, ['isRing']),
       effectPrice,
       materialPrice,
       unitSalePrice: payableAmount,
@@ -874,16 +882,30 @@ async function uploadOrderPrintImage(input: {
   return uploadResult.showUrl;
 }
 
-async function resolveOrderPrintImages(draft: DiyDraft | null, fallbackPreviewUri?: string) {
+async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderProductSnapshot) {
   if (!draft) {
-    throw new Error('请先完成 DIY 设计并生成有效印刷图后再下单。');
+    const backgroundTextureUri = toRemoteImageUri(product.backgroundTextureUri);
+    const foregroundTextureUri = toRemoteImageUri(product.foregroundTextureUri);
+    const previewUri = toRemoteImageUri(product.previewUri);
+    const printImg1 = backgroundTextureUri ?? foregroundTextureUri ?? previewUri;
+    const printImg2 = backgroundTextureUri ? foregroundTextureUri : undefined;
+
+    if (!printImg1) {
+      throw new Error('该订单缺少可复用的印刷图，请返回原设计重新提交制作。');
+    }
+
+    return {
+      previewUri: previewUri ?? printImg2 ?? printImg1,
+      printImg1,
+      printImg2,
+    };
   }
 
   const craftMode = resolveDraftCraftMode(draft);
   let previewUri =
     toRemoteImageUri(draft.renderedPreviewRemoteUri) ??
     toRemoteImageUri(draft.summary.renderedPreviewRemoteUri) ??
-    toRemoteImageUri(fallbackPreviewUri);
+    toRemoteImageUri(product.previewUri);
 
   if (!previewUri && draft.renderedPreviewUri) {
     const uploadResult = await uploadImageToRemote({
@@ -959,6 +981,10 @@ async function uploadOrderReviewImages(input: SubmitOrderReviewInput) {
 }
 
 function resolveIsRingFromDraft(input: CreateOrderInput, draft: Awaited<ReturnType<typeof loadDiyDraft>>) {
+  if (input.product.isRing === 0 || input.product.isRing === 1) {
+    return input.product.isRing;
+  }
+
   const materialVariantKey = draft?.product.materialVariantKey?.trim().toLowerCase();
   const materialVariantLabel = draft?.product.materialVariantLabel?.trim() ?? '';
   const materialLabel = input.product.materialLabel?.trim() ?? draft?.product.materialLabel?.trim() ?? '';
@@ -968,7 +994,7 @@ function resolveIsRingFromDraft(input: CreateOrderInput, draft: Awaited<ReturnTy
     return 1;
   }
 
-  if (joinedText.includes('磁环') || joinedText.includes('magsafe')) {
+  if (joinedText.includes('磁环') || joinedText.includes('磁吸') || joinedText.includes('magsafe')) {
     return 1;
   }
 
@@ -1034,25 +1060,55 @@ function getWechatPayResultExtraInfo(result: WechatPayResult) {
 }
 
 async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string): Promise<OrdOrderBean> {
-  const draft = input.sourceDraftId ? await loadDiyDraft(input.sourceDraftId) : null;
+  let draft = input.sourceDraftId ? await loadDiyDraft(input.sourceDraftId) : null;
+
+  if (draft) {
+    draft = await backfillDiyDraftCatalogIdentity(draft);
+  }
+
   const isRing = resolveIsRingFromDraft(input, draft);
   const { effectPrice, materialPrice } = resolveOrderComponentPrices(input, draft);
   const goodsAmount = Number(((effectPrice + materialPrice) * input.quantity).toFixed(2));
   const payableAmount = goodsAmount;
-  const printImages = await resolveOrderPrintImages(draft, input.product.previewUri);
 
-  const modelId = toNumericOrStringId(draft?.product.modelId);
-  const brandId = toNumericOrStringId(draft?.product.brandId);
-  const phoneCaseId = toNumericOrStringId(draft?.product.materialId);
-  const printEffectId = toNumericOrStringId(draft?.product.effectId);
+  const modelId = toNumericOrStringId(draft?.product.modelId ?? input.product.modelId);
+  const modelName = draft?.product.modelName?.trim() || input.product.modelName?.trim();
+  const brandId = toNumericOrStringId(draft?.product.brandId ?? input.product.brandId);
+  const brandName = draft?.product.brandName?.trim() || input.product.brandName?.trim();
+  const phoneCaseId = toNumericOrStringId(draft?.product.materialId ?? input.product.materialId);
+  const printEffectId = toNumericOrStringId(draft?.product.effectId ?? input.product.effectId);
+  const missingFields = [
+    !brandId ? '品牌ID' : null,
+    !brandName ? '品牌名称' : null,
+    !modelId ? '机型ID' : null,
+    !modelName || modelName === '未命名机型' ? '机型名称' : null,
+    !phoneCaseId ? '材质ID' : null,
+    !printEffectId ? '呈现效果ID' : null,
+  ].filter((item): item is string => Boolean(item));
+
+  if (
+    !brandId ||
+    !brandName ||
+    !modelId ||
+    !modelName ||
+    modelName === '未命名机型' ||
+    !phoneCaseId ||
+    !printEffectId
+  ) {
+    throw new Error(
+      `订单商品信息不完整（缺少${missingFields.join('、')}），请重新选择手机型号、呈现效果和材质后再试。`
+    );
+  }
+
+  const printImages = await resolveOrderPrintImages(draft, input.product);
 
   return {
     address: `${input.address.region}${input.address.addressLine}`.trim(),
     brandId,
-    brandName: draft?.product.brandName,
+    brandName,
     designPrice: goodsAmount,
     modelId,
-    modelName: input.product.modelName,
+    modelName,
     isRing,
     orderNo,
     orderPrice: goodsAmount,
@@ -1116,12 +1172,14 @@ export async function createPaidOrder(input: CreateOrderInput) {
     throw new Error('请先登录后再下单。');
   }
 
-  const existingPendingOrder = (await readStoredOrderRecords()).find(
-    (order) =>
-      order.status === 'pending-payment' &&
-      order.product.draftId === phaseOneInput.sourceDraftId &&
-      resolveRemoteOrderIdentifier(order) !== undefined
-  );
+  const existingPendingOrder = phaseOneInput.sourceDraftId
+    ? (await readStoredOrderRecords()).find(
+        (order) =>
+          order.status === 'pending-payment' &&
+          order.product.draftId === phaseOneInput.sourceDraftId &&
+          resolveRemoteOrderIdentifier(order) !== undefined
+      )
+    : undefined;
 
   if (existingPendingOrder) {
     debugOrder('reuse pending order for payment', {

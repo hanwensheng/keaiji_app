@@ -180,7 +180,12 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
           return sourceDraft;
         }
 
-        if (sourceDraft.product.caseModelGlbUri && sourceDraft.product.brandLogoUri === targetBrand.logoUri) {
+        if (
+          sourceDraft.product.brandId &&
+          sourceDraft.product.modelId &&
+          sourceDraft.product.caseModelGlbUri &&
+          sourceDraft.product.brandLogoUri === targetBrand.logoUri
+        ) {
           return sourceDraft;
         }
 

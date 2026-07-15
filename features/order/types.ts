@@ -28,6 +28,9 @@ export type OrderCouponSnapshot = {
 
 export type OrderProductSnapshot = {
   draftId?: string;
+  brandId?: string;
+  brandName?: string;
+  modelId?: string;
   previewUri?: string;
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
@@ -37,9 +40,12 @@ export type OrderProductSnapshot = {
   backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
   modelName: string;
+  effectId?: string;
   effectLabel?: string;
   effectPrice?: number;
   materialLabel?: string;
+  materialId?: string;
+  isRing?: number;
   materialBasePrice?: number;
   materialRingPrice?: number;
   materialPrice?: number;

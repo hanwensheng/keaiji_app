@@ -12,7 +12,6 @@ import {
   createDiyDraft,
   replaceDraftDevice,
   setActiveDiyDraftId,
-  updateDraftProductSelection,
 } from '@/features/diy-editor/repository';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -165,7 +164,9 @@ export function SelectDeviceModelScreen() {
               brandName: currentBrand.label,
             })
           : await createDiyDraft({
+              brandId: currentBrand.id,
               modelName: model.name,
+              modelId: model.id,
               brandName: currentBrand.label,
               brandLogoUri: currentBrand.logoUri,
               ...modelAssets,
@@ -175,13 +176,6 @@ export function SelectDeviceModelScreen() {
         setSelectedModel(null);
         return;
       }
-
-      await updateDraftProductSelection(nextDraft.draftId, {
-        brandId: currentBrand.id,
-        brandLogoUri: currentBrand.logoUri,
-        ...modelAssets,
-        modelId: model.id,
-      });
 
       await setActiveDiyDraftId(nextDraft.draftId);
       router.dismissTo('/home' as Href);
