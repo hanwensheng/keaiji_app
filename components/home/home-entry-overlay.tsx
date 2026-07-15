@@ -62,6 +62,9 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
   const [animationDecisionReady, setAnimationDecisionReady] = useState(false);
   const [showRecognitionAnimation, setShowRecognitionAnimation] = useState(false);
   const [recognitionAnimationDismissed, setRecognitionAnimationDismissed] = useState(false);
+  const shouldShowEntryPanel = showStartPanel || showRecognitionAnimation;
+  const shouldRunDeviceRecognition =
+    showStartPanel || showRecognitionAnimation || !animationDecisionReady;
 
   const startPanelOpacity = useRef(new Animated.Value(showStartPanel ? 1 : 0)).current;
   const startPanelTranslateY = useRef(new Animated.Value(showStartPanel ? 0 : 10)).current;
@@ -75,7 +78,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
   const recognitionFailureShownRef = useRef(false);
 
   useEffect(() => {
-    if (!showStartPanel || animationDecisionReady) {
+    if (animationDecisionReady) {
       return;
     }
 
@@ -94,11 +97,11 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
     return () => {
       cancelled = true;
     };
-  }, [animationDecisionReady, showStartPanel]);
+  }, [animationDecisionReady]);
 
   // 面板动画
   useEffect(() => {
-    if (showStartPanel) {
+    if (shouldShowEntryPanel) {
       setShouldRenderStartPanel(true);
       startPanelOpacity.stopAnimation();
       startPanelTranslateY.stopAnimation();
@@ -147,11 +150,11 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
         setShouldRenderStartPanel(false);
       }
     });
-  }, [showStartPanel, shouldRenderStartPanel, startPanelOpacity, startPanelTranslateY]);
+  }, [shouldRenderStartPanel, shouldShowEntryPanel, startPanelOpacity, startPanelTranslateY]);
 
   // 离开首页时清理弹窗队列
   useEffect(() => {
-    if (showStartPanel) {
+    if (shouldRunDeviceRecognition) {
       draftCreatedRef.current = false;
       return;
     }
@@ -163,7 +166,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
     matchingDeviceRef.current = false;
     launchingDesignRef.current = false;
     setLaunchingDesign(false);
-  }, [showStartPanel]);
+  }, [shouldRunDeviceRecognition]);
 
   // 设备检测核心函数
   const checkDeviceSupport = useCallback(async (deviceModel: string | null): Promise<Awaited<ReturnType<typeof resolveSupportedDeviceByModel>> | null> => {
@@ -226,7 +229,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
 
   // 处理待执行的设备检测（首次进入时触发）以及静默检测
   useEffect(() => {
-    if (!showStartPanel) {
+    if (!shouldRunDeviceRecognition) {
       return;
     }
 
@@ -243,7 +246,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
     lastAutoResolvedModelRef.current = currentResolveKey;
     setResolvedSupportedDevice(null);
     void checkDeviceSupport(currentDeviceModel);
-  }, [checkDeviceSupport, currentDeviceModel, currentSheet, showStartPanel]);
+  }, [checkDeviceSupport, currentDeviceModel, currentSheet, shouldRunDeviceRecognition]);
 
   useEffect(() => {
     if (

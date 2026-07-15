@@ -3,7 +3,7 @@ import * as Application from 'expo-application';
 
 import { getCurrentAppVersionDisplay } from '@/features/app-version';
 
-const STORAGE_KEY = 'home.device-recognition-animation.v1';
+const STORAGE_KEY = 'home.device-recognition-animation.v2';
 const NEW_INSTALL_SHOW_LIMIT = 3;
 const INSTALL_UPDATE_THRESHOLD_MS = 60 * 1000;
 

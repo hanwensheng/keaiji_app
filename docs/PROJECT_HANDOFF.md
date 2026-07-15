@@ -117,7 +117,7 @@ SelectCraftScreen
      -> not detected: manual model selection
 ```
 
-The recognition animation is a once-per-launch decision with install/update awareness. Resetting AsyncStorage alone is not enough inside the same JS process; AboutScreen also calls `resetDeviceRecognitionAnimationLaunchDecision()`.
+The recognition animation decision is evaluated once per launch regardless of whether drafts already exist. New installs show it on launches 1-3, launch 4+ stays hidden, and an existing install gets one show after an app version update. The first GIF cycle locks interaction; afterwards any tap/swipe in the animation hotspot runs the collapse before revealing the detected model or opening the failure sheet. Resetting AsyncStorage alone is not enough inside the same JS process; AboutScreen also calls `resetDeviceRecognitionAnimationLaunchDecision()`.
 
 Critical invariant: My Designs is derived from paid-order-linked draft IDs. A draft marked ready is not automatically a design.
 
