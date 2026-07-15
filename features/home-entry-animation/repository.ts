@@ -7,7 +7,7 @@ const STORAGE_KEY = 'home.device-recognition-animation.v2';
 const LEGACY_STORAGE_KEYS = ['home.device-recognition-animation.v1'];
 const NEW_INSTALL_SHOW_LIMIT = 3;
 const INSTALL_UPDATE_THRESHOLD_MS = 60 * 1000;
-const CURRENT_BEHAVIOR_REVISION = 3;
+const CURRENT_BEHAVIOR_REVISION = 4;
 
 type StoredAnimationState = {
   openCount: number;
