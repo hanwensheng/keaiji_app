@@ -26,6 +26,8 @@ type HomeStartPanelProps = {
   currentModelDrawImageUri?: string | null;
   /** 是否展示首次进入的机型识别动画。 */
   showRecognitionAnimation?: boolean;
+  /** 是否仍在读取本次启动的动画展示规则。 */
+  recognitionAnimationDecisionPending?: boolean;
   /** 识别动画或识别过程未结束时隐藏底图。 */
   hidePhoneImage?: boolean;
   /** 识别动画已真实渲染。 */
@@ -42,6 +44,7 @@ export function HomeStartPanel({
   currentDeviceModel = null,
   currentModelDrawImageUri = null,
   showRecognitionAnimation = false,
+  recognitionAnimationDecisionPending = false,
   hidePhoneImage = false,
   onRecognitionAnimationReady,
   onRecognitionAnimationDismissed,
@@ -119,11 +122,16 @@ export function HomeStartPanel({
             width: phoneWidth,
             height: phoneHeight,
             resizeMode: 'contain',
-            opacity: hidePhoneImage || canHidePhoneForRecognitionAnimation ? 0 : 1,
+            opacity:
+              recognitionAnimationDecisionPending ||
+              hidePhoneImage ||
+              canHidePhoneForRecognitionAnimation
+                ? 0
+                : 1,
           }}
         />
 
-        {!showRecognitionAnimation ? (
+        {!recognitionAnimationDecisionPending && !showRecognitionAnimation ? (
           <View
             pointerEvents="box-none"
             style={{

@@ -1,18 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Application from 'expo-application';
 
-import { getCurrentAppVersionDisplay } from '@/features/app-version';
-
-const STORAGE_KEY = 'home.device-recognition-animation.v2';
-const LEGACY_STORAGE_KEYS = ['home.device-recognition-animation.v1'];
+const STORAGE_KEY = 'home.device-recognition-animation.open-count.v1';
+const LEGACY_STORAGE_KEYS = [
+  'home.device-recognition-animation.v2',
+  'home.device-recognition-animation.v1',
+];
 const NEW_INSTALL_SHOW_LIMIT = 3;
-const INSTALL_UPDATE_THRESHOLD_MS = 60 * 1000;
-const CURRENT_BEHAVIOR_REVISION = 6;
 
 type StoredAnimationState = {
   openCount: number;
-  lastShownVersion: string;
-  behaviorRevision: number;
 };
 
 let launchDecisionTask: Promise<boolean> | null = null;
@@ -29,67 +25,25 @@ function parseStoredState(raw: string | null): StoredAnimationState | null {
 
     if (
       typeof parsed.openCount !== 'number' ||
-      !Number.isFinite(parsed.openCount) ||
-      typeof parsed.lastShownVersion !== 'string'
+      !Number.isFinite(parsed.openCount)
     ) {
       return null;
     }
 
     return {
       openCount: Math.max(0, Math.floor(parsed.openCount)),
-      lastShownVersion: parsed.lastShownVersion,
-      behaviorRevision:
-        typeof parsed.behaviorRevision === 'number' && Number.isFinite(parsed.behaviorRevision)
-          ? Math.max(0, Math.floor(parsed.behaviorRevision))
-          : 0,
     };
   } catch {
     return null;
   }
 }
 
-async function isExistingInstallationReceivingUpdate() {
-  try {
-    const [installedAt, updatedAt] = await Promise.all([
-      Application.getInstallationTimeAsync(),
-      Application.getLastUpdateTimeAsync(),
-    ]);
-
-    return updatedAt.getTime() - installedAt.getTime() > INSTALL_UPDATE_THRESHOLD_MS;
-  } catch {
-    return false;
-  }
-}
-
 async function resolveLaunchDecision() {
-  const currentVersion = getCurrentAppVersionDisplay();
   const storedState = parseStoredState(await AsyncStorage.getItem(STORAGE_KEY));
-
-  if (!storedState) {
-    const isExistingInstall = await isExistingInstallationReceivingUpdate();
-    const initialOpenCount = isExistingInstall ? NEW_INSTALL_SHOW_LIMIT + 1 : 1;
-
-    pendingShownState = {
-      openCount: initialOpenCount,
-      lastShownVersion: currentVersion,
-      behaviorRevision: CURRENT_BEHAVIOR_REVISION,
-    };
-    return true;
-  }
-
-  const nextOpenCount = storedState.openCount + 1;
-  const isVersionFirstOpen = storedState.lastShownVersion !== currentVersion;
-  const isBehaviorRevisionFirstOpen = storedState.behaviorRevision !== CURRENT_BEHAVIOR_REVISION;
-  const shouldShow =
-    nextOpenCount <= NEW_INSTALL_SHOW_LIMIT ||
-    isVersionFirstOpen ||
-    isBehaviorRevisionFirstOpen;
+  const nextOpenCount = (storedState?.openCount ?? 0) + 1;
+  const shouldShow = nextOpenCount <= NEW_INSTALL_SHOW_LIMIT;
   const nextState = {
     openCount: nextOpenCount,
-    lastShownVersion: shouldShow ? currentVersion : storedState.lastShownVersion,
-    behaviorRevision: shouldShow
-      ? CURRENT_BEHAVIOR_REVISION
-      : storedState.behaviorRevision,
   } satisfies StoredAnimationState;
 
   if (shouldShow) {
@@ -102,7 +56,7 @@ async function resolveLaunchDecision() {
 }
 
 /**
- * 每个 App 进程只计算一次，避免首页重新聚焦或组件重挂载重复计数。
+ * 每个 App 进程只计算一次；展示成功前持续返回同一决定，避免临时重挂载提前消费。
  */
 export async function shouldShowDeviceRecognitionAnimationThisLaunch() {
   if (launchAnimationConsumed) {
@@ -113,14 +67,7 @@ export async function shouldShowDeviceRecognitionAnimationThisLaunch() {
     launchDecisionTask = resolveLaunchDecision().catch(() => false);
   }
 
-  const shouldShow = await launchDecisionTask;
-
-  if (!shouldShow || launchAnimationConsumed) {
-    return false;
-  }
-
-  launchAnimationConsumed = true;
-  return true;
+  return launchDecisionTask;
 }
 
 /**
@@ -128,6 +75,8 @@ export async function shouldShowDeviceRecognitionAnimationThisLaunch() {
  * iOS 资源偶发加载失败时不能提前消耗次数，否则用户没看到动画但缓存已记为看过。
  */
 export async function commitDeviceRecognitionAnimationShownThisLaunch() {
+  launchAnimationConsumed = true;
+
   if (!pendingShownState) {
     return;
   }

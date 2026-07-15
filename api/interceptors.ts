@@ -139,14 +139,14 @@ function logApiResponse(response: AxiosResponse) {
   const query = response.config.params ?? null;
   const requestBody = response.config.data ?? null;
 
-  console.log(
-    [
-      `[API][RES][${requestId}] ${method} ${url} status=${response.status}`,
-      `query:\n${toDebugJson(query)}`,
-      `requestBody:\n${toDebugJson(requestBody)}`,
-      `response:\n${toDebugJson(response.data ?? null)}`,
-    ].join('\n')
-  );
+  // console.log(
+  //   [
+  //     `[API][RES][${requestId}] ${method} ${url} status=${response.status}`,
+  //     `query:\n${toDebugJson(query)}`,
+  //     `requestBody:\n${toDebugJson(requestBody)}`,
+  //     `response:\n${toDebugJson(response.data ?? null)}`,
+  //   ].join('\n')
+  // );
 }
 
 function logApiError(error: any) {

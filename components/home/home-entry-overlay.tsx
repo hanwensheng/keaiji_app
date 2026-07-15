@@ -398,6 +398,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
               currentDeviceModel={currentDeviceModel}
               currentModelDrawImageUri={resolvedSupportedDevice?.model.caseLineImageUri ?? null}
               showRecognitionAnimation={showRecognitionAnimation}
+              recognitionAnimationDecisionPending={!animationDecisionReady}
               hidePhoneImage={
                 recognitionAnimationWasShownRef.current &&
                   recognitionAnimationDismissed &&

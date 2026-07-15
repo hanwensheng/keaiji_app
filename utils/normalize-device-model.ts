@@ -140,7 +140,6 @@ export function resolveDeviceModelDisplayName(
   options: ResolveDeviceModelDisplayNameOptions = {}
 ) {
   const aliases = new Set<string>();
-  const internalCodes: string[] = [];
   const genericNames: string[] = [];
 
   for (const modelName of modelNames) {
@@ -157,7 +156,6 @@ export function resolveDeviceModelDisplayName(
     });
 
     if (isInternalAndroidModelCode(trimmedValue)) {
-      internalCodes.push(trimmedValue);
       continue;
     }
 
@@ -181,7 +179,7 @@ export function resolveDeviceModelDisplayName(
     return genericNames[0] ?? null;
   }
 
-  return internalCodes[0] ?? null;
+  return null;
 }
 
 type DeviceModelMatchKeyOptions = {

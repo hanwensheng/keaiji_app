@@ -112,6 +112,7 @@ Update documentation in the same change when facts move:
 
 When the user asks for a commit or push:
 
+0. Only commit or push when the current user turn explicitly asks for it. Do not treat an earlier "commit", "push", or "改完直接 push" request as a standing rule for later tasks.
 1. Stage only the files that belong to the requested change.
 2. Use a detailed commit message that makes the bug scope obvious.
 3. The commit subject should state the owning domain and the user-visible outcome.
