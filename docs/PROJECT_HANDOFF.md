@@ -207,6 +207,8 @@ Design preview passes only `sessionId` through the route. The payload is stored 
 
 `PhoneCaseModelViewer` owns model and texture cache resolution, HTML creation, WebView messages, Three.js scene/material behavior, and recovery. It increments `webViewRevision` after returning active/focused or when Android/iOS reports a renderer/content-process loss.
 
+In `blackGrid` mode, both `PhoneCaseModelViewer` and the effect-selection `PhoneCaseEffectStageViewer` render the inclined Three.js ground grid with a separate fixed camera. Model orbit must not move or flatten the grid; review both viewers for grid changes.
+
 Do not add more persistent WebViews to fix a black-screen issue. Trace cache readiness, focus/AppState recovery, viewer messages, and model/material mapping first.
 
 ### 4.5 Order, TIFF, And Payment

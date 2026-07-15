@@ -132,6 +132,7 @@ ${viewerBundleSource}
     const scene = new THREE.Scene();
     const gridScene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
+    const gridCamera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
     const renderer = new THREE.WebGLRenderer({
       antialias: !isLowRenderQuality(),
       alpha: true,
@@ -478,7 +479,6 @@ ${viewerBundleSource}
       groundGrid = new THREE.GridHelper(gridSize, divisions, 0xffffff, 0xffffff);
       groundGrid.position.set(0, gridY, -Math.max(size.z * 0.42, maxDimension * 0.12));
       groundGrid.renderOrder = -20;
-      groundGrid.userData.hideBelowY = gridY + Math.max(size.y * 0.04, maxDimension * 0.018);
       const materials = Array.isArray(groundGrid.material) ? groundGrid.material : [groundGrid.material];
       for (const material of materials) {
         material.transparent = true;
@@ -488,17 +488,12 @@ ${viewerBundleSource}
         material.toneMapped = false;
       }
       gridScene.add(groundGrid);
-      updateGroundGridVisibility();
     }
 
-    function updateGroundGridVisibility() {
-      if (!groundGrid) {
-        return;
-      }
-
-      const hideBelowY =
-        typeof groundGrid.userData.hideBelowY === 'number' ? groundGrid.userData.hideBelowY : groundGrid.position.y;
-      groundGrid.visible = camera.position.y > hideBelowY;
+    function syncFixedGridCamera() {
+      gridCamera.copy(camera);
+      gridCamera.updateProjectionMatrix();
+      gridCamera.updateMatrixWorld(true);
     }
 
     function syncRendererSize() {
@@ -537,7 +532,7 @@ ${viewerBundleSource}
       controls.maxDistance = distance * 4;
       controls.update();
       controls.saveState();
-      updateGroundGridVisibility();
+      syncFixedGridCamera();
     }
 
     function rotateCamera(delta) {
@@ -546,7 +541,6 @@ ${viewerBundleSource}
       camera.position.copy(controls.target).add(offset);
       camera.updateProjectionMatrix();
       controls.update();
-      updateGroundGridVisibility();
     }
 
     function animateCameraRotation(delta, duration, runId, done) {
@@ -866,9 +860,8 @@ ${viewerBundleSource}
     resize();
 
     function renderFrame() {
-      updateGroundGridVisibility();
       renderer.autoClear = true;
-      renderer.render(gridScene, camera);
+      renderer.render(gridScene, gridCamera);
       renderer.autoClear = false;
       renderer.clearDepth();
       renderer.render(scene, camera);
