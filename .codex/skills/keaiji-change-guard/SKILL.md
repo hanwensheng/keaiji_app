@@ -108,5 +108,20 @@ Update documentation in the same change when facts move:
 - Viewer source: generated viewer bundle.
 - Native capability: iOS/Android/JS/types/build configuration.
 
-End with a concise change summary, validation results, and any residual risk.
+## Commit And Push Discipline
 
+When the user asks for a commit or push:
+
+1. Stage only the files that belong to the requested change.
+2. Use a detailed commit message that makes the bug scope obvious.
+3. The commit subject should state the owning domain and the user-visible outcome.
+4. The commit body should summarize:
+   - affected flows or screens,
+   - root cause or first broken boundary,
+   - key fix points in the owning layer,
+   - validation actually completed,
+   - any remaining runtime that still needs device verification.
+5. Do not use vague subjects such as `fix: adjust ui` or `fix: bugfix`.
+6. Before pushing, verify the staged diff still matches the requested scope and does not include unrelated local changes.
+
+End with a concise change summary, validation results, and any residual risk.

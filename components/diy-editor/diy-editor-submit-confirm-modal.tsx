@@ -77,10 +77,10 @@ export function DiyEditorSubmitConfirmModal({
             onClick={onCancel}
             style={{
               position: 'absolute',
-              top: `${scaleSize(24)}px`,
-              right: `${scaleSize(20)}px`,
-              width: `${scaleSize(16)}px`,
-              height: `${scaleSize(16)}px`,
+              top: `${scaleSize(10)}px`,
+              right: `${scaleSize(6)}px`,
+              width: `${scaleSize(44)}px`,
+              height: `${scaleSize(44)}px`,
               border: 'none',
               background: 'transparent',
               color: '#999999',
@@ -88,6 +88,10 @@ export function DiyEditorSubmitConfirmModal({
               cursor: submitting ? 'default' : 'pointer',
               opacity: submitting ? 0.45 : 1,
               padding: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 2,
             }}>
             ×
           </button>
@@ -197,13 +201,14 @@ export function DiyEditorSubmitConfirmModal({
           onPress={onCancel}
           style={{
             position: 'absolute',
-            top: scaleSize(24),
-            right: scaleSize(20),
-            width: scaleSize(16),
-            height: scaleSize(16),
+            top: scaleSize(10),
+            right: scaleSize(6),
+            width: scaleSize(44),
+            height: scaleSize(44),
             alignItems: 'center',
             justifyContent: 'center',
             opacity: submitting ? 0.45 : 1,
+            zIndex: 2,
           }}>
           <DiyEditorSheetCloseIcon size={scaleSize(16)} />
         </Pressable>

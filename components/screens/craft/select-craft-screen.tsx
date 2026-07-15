@@ -37,7 +37,7 @@ import {
   setActiveDiyDraftId,
 } from '@/features/diy-editor/repository';
 import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy-editor/preview-session';
-import type { DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy-editor/types';
+import type { DiyDraft, DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy-editor/types';
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
 import { useCurrentRouteReturnTo } from '@/hooks/use-current-route-return-to';
 import { loadOrderRecords, type OrderRecord } from '@/features/order';
@@ -829,6 +829,47 @@ export function SelectCraftScreen() {
     setHasResolvedDraftOnce(true);
   }, []);
 
+  const handleHomeDraftCreated = useCallback((nextDraft: DiyDraft) => {
+    setCurrentDraftId(nextDraft.draftId);
+    setCurrentModel(nextDraft.product.modelName);
+    setSelectedEffectKey(nextDraft.product.effectKey ?? null);
+    setSelectedEffectLabel(nextDraft.product.effectLabel ?? null);
+    setSelectedMaterialKey(nextDraft.product.materialKey ?? null);
+    setSelectedMaterialLabel(nextDraft.product.materialLabel ?? null);
+    setSelectedVariantKey(nextDraft.product.materialVariantKey ?? null);
+    setDiySummary(nextDraft.summary);
+    setPreviewModelAssets({
+      caseBackImageUri: nextDraft.product.caseBackImageUri,
+      caseBaseImageUri: nextDraft.product.caseBaseImageUri,
+      caseMaterialImageUri: nextDraft.product.caseMaterialImageUri,
+      caseMaskImageUri: nextDraft.product.caseMaskImageUri,
+      caseModelGlbUri: nextDraft.product.caseModelGlbUri,
+      craftMode: nextDraft.product.craftMode,
+    });
+    setActiveHomePrimaryTab('craft');
+    setHasResolvedDraftOnce(true);
+    setDraftTabs((currentItems) => [
+      {
+        draftId: nextDraft.draftId,
+        brandName: nextDraft.product.brandName,
+        brandLogoUri: nextDraft.product.brandLogoUri,
+        modelName: nextDraft.product.modelName,
+        updatedAt: nextDraft.updatedAt,
+        status: nextDraft.status,
+        hasEditorContent: nextDraft.summary.hasEditorContent,
+        coverPreviewUri: nextDraft.summary.coverPreviewUri,
+      },
+      ...currentItems.filter((item) => item.draftId !== nextDraft.draftId),
+    ]);
+    setDraftTabDetails((currentDetails) => ({
+      ...currentDetails,
+      [nextDraft.draftId]: {
+        brandName: nextDraft.product.brandName,
+        brandLogoUri: nextDraft.product.brandLogoUri,
+      },
+    }));
+  }, []);
+
   useEffect(() => {
     void hydrateDraft().catch(handleHydrateDraftError);
   }, [handleHydrateDraftError, hydrateDraft]);
@@ -1421,7 +1462,10 @@ export function SelectCraftScreen() {
 
         </View>
       </SelectionPageShell>
-      <HomeEntryOverlay showStartPanel={showHomeOverlay} />
+      <HomeEntryOverlay
+        showStartPanel={showHomeOverlay}
+        onDraftCreated={handleHomeDraftCreated}
+      />
       {!hasResolvedDraftOnce || creatingDraft || Boolean(transitioningMessage) ? (
         <View
           pointerEvents="auto"

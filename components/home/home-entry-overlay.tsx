@@ -5,6 +5,8 @@ import { ActivityIndicator, Animated, Easing, View } from 'react-native';
 import { DeviceNotDetectedSheet } from '@/components/home/device-not-detected-sheet';
 import { HomeStartPanel } from '@/components/home/home-start-panel';
 import { UnsupportedDeviceSheet } from '@/components/home/unsupported-device-sheet';
+import { showGlobalToast } from '@/components/ui/toast-service';
+import { debugLog } from '@/api';
 import { prefetchDeviceModelAssets } from '@/features/app-cache/model-cache';
 import { prefetchCatalogEffectModels } from '@/features/catalog/effect-model-prefetch';
 import type { CatalogBrand, CatalogModel } from '@/features/catalog';
@@ -13,6 +15,7 @@ import {
   resolveSupportedDeviceByModel,
   type ResolvedSupportedDevice,
 } from '@/features/device/supported-device-draft';
+import type { DiyDraft } from '@/features/diy-editor/types';
 import {
   clearSheetQueue,
   dismissSheet,
@@ -31,6 +34,7 @@ const SHEET_ID = {
 
 type HomeEntryOverlayProps = {
   showStartPanel: boolean;
+  onDraftCreated: (draft: DiyDraft) => void;
 };
 
 /**
@@ -40,7 +44,7 @@ type HomeEntryOverlayProps = {
  * 1. 进入首页时静默检测机型；默认按未匹配处理，匹配成功只缓存结果并预取资源。
  * 2. 开始创作必须由用户手动点击：已匹配则创建草稿，未匹配则进入手动选择机型。
  */
-export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
+export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOverlayProps) {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const tabBarBottomInset = useBottomSafeSpacing({ minimum: scaleSize(30) });
@@ -65,6 +69,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   const lastPrefetchedModelAssetKeyRef = useRef<string | null>(null);
   const matchingDeviceRef = useRef(false);
   const launchingDesignRef = useRef(false);
+  const draftCreatedRef = useRef(false);
   const activeDeviceCheckPromiseRef = useRef<Promise<Awaited<ReturnType<typeof resolveSupportedDeviceByModel>>> | null>(null);
   const recognitionAnimationWasShownRef = useRef(false);
   const recognitionFailureShownRef = useRef(false);
@@ -146,15 +151,18 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
 
   // 离开首页时清理弹窗队列
   useEffect(() => {
-    if (!showStartPanel) {
-      clearSheetQueue();
-      lastAutoResolvedModelRef.current = null;
-      lastPrefetchedModelAssetKeyRef.current = null;
-      activeDeviceCheckPromiseRef.current = null;
-      matchingDeviceRef.current = false;
-      launchingDesignRef.current = false;
-      setLaunchingDesign(false);
+    if (showStartPanel) {
+      draftCreatedRef.current = false;
+      return;
     }
+
+    clearSheetQueue();
+    lastAutoResolvedModelRef.current = null;
+    lastPrefetchedModelAssetKeyRef.current = null;
+    activeDeviceCheckPromiseRef.current = null;
+    matchingDeviceRef.current = false;
+    launchingDesignRef.current = false;
+    setLaunchingDesign(false);
   }, [showStartPanel]);
 
   // 设备检测核心函数
@@ -262,7 +270,7 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
   // 创建草稿
   const createDraftFromMatchedModel = useCallback(async (brand: CatalogBrand, model: CatalogModel) => {
     // 使用 ref 防止连点
-    if (launchingDesignRef.current) {
+    if (launchingDesignRef.current || draftCreatedRef.current) {
       return;
     }
 
@@ -271,25 +279,30 @@ export function HomeEntryOverlay({ showStartPanel }: HomeEntryOverlayProps) {
 
     try {
       const nextDraft = await createDraftFromSupportedDevice(brand, model);
-      router.push({
-        pathname: '/home',
-        params: {
-          draftId: nextDraft.draftId,
-          model: nextDraft.product.modelName,
-          brand: nextDraft.product.brandName,
-        },
-      });
+      draftCreatedRef.current = true;
+      onDraftCreated(nextDraft);
     } catch (error) {
+      debugLog(
+        'home-entry',
+        'create draft from matched model failed',
+        {
+          brandId: brand.id,
+          modelId: model.id,
+          message: error instanceof Error ? error.message : String(error),
+        },
+        'error'
+      );
+      showGlobalToast('创建设计失败，请稍后重试');
+    } finally {
       launchingDesignRef.current = false;
       setLaunchingDesign(false);
-      throw error;
     }
-  }, [router]);
+  }, [onDraftCreated]);
 
   // 开始创作按钮处理：只使用已经静默匹配完成的结果，未知时立刻走未识别链路。
   const handleStartCreate = useCallback(async (deviceModel: string | null) => {
     // 防连点：正在创建时直接返回；正在静默检测时会复用检测结果继续处理本次点击。
-    if (launchingDesignRef.current) {
+    if (launchingDesignRef.current || draftCreatedRef.current) {
       return;
     }
 

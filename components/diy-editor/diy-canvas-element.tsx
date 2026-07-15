@@ -71,6 +71,7 @@ const DiyCanvasElementBase = ({
           {imageSource ? (
             <Image
               source={imageSource}
+              fadeDuration={0}
               style={{
                 width: '100%',
                 height: '100%',
@@ -92,6 +93,7 @@ const DiyCanvasElementBase = ({
         {imageSource ? (
           <Image
             source={imageSource}
+            fadeDuration={0}
             style={{
               width: '100%',
               height: '100%',
@@ -151,6 +153,7 @@ const DiyCanvasElementBase = ({
           style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
           <Image
             source={{ uri: element.imageUri }}
+            fadeDuration={0}
             resizeMode="contain"
             style={{
               width: '100%',
@@ -169,6 +172,7 @@ const DiyCanvasElementBase = ({
         style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
         <Image
           source={{ uri: element.imageUri }}
+          fadeDuration={0}
           resizeMode="contain"
           style={{
             width: '100%',

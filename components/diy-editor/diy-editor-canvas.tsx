@@ -397,7 +397,12 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       {selectedElementForOverlay && selectedElementForOverlay.visible ? (
         <View
           pointerEvents="box-none"
-          style={{ position: 'absolute', inset: 0 }}>
+          style={{
+            position: 'absolute',
+            inset: 0,
+            borderRadius: outerRadius,
+            overflow: 'hidden',
+          }}>
           <DiyEditorSelectionOverlay
             element={selectedElementForOverlay}
             renderScale={renderScale}

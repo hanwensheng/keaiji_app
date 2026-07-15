@@ -248,13 +248,14 @@ function DiyLeaveConfirmSheet({
           onPress={onClose}
           style={{
             position: 'absolute',
-            top: scaleSize(24),
-            right: scaleSize(20),
-            width: scaleSize(16),
-            height: scaleSize(16),
+            top: scaleSize(10),
+            right: scaleSize(6),
+            width: scaleSize(44),
+            height: scaleSize(44),
             alignItems: 'center',
             justifyContent: 'center',
             opacity: saving ? 0.45 : 1,
+            zIndex: 2,
           }}>
           <DiyEditorSheetCloseIcon size={scaleSize(16)} />
         </Pressable>
