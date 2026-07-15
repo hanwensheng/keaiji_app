@@ -249,6 +249,8 @@ Payment protection exists at two levels:
 
 `OrderProductSnapshot` persists brand, model, effect, and material identifiers. Remote order mapping must keep those fields so rebuy does not depend on a local DIY draft. The save boundary validates every OpenAPI-required product field before calling `/v1/ordOrder/save`.
 
+DIY drafts are device-local and survive logout/login. The repository incrementally merges legacy guest/current-account scoped indexes into the device index. Order confirmation re-checks auth and reloads its draft/order snapshot whenever the screen regains focus.
+
 The factory TIFF template is currently only `17PROMAX`: 2367 x 5000, 600 DPI, CMYK. The feature layer de-duplicates in-flight jobs by draft ID and persists status/URI/template/error on the draft. The native module is unavailable in Expo Go and web.
 
 ### 4.6 Account And Mine
@@ -274,8 +276,8 @@ SMS, WeChat, and one-tap login converge on token/profile synchronization and ret
 | --- | --- | --- |
 | Auth tokens | `api/auth-session.ts` | AsyncStorage `auth.tokens.v1` + in-memory auth adapter |
 | Account snapshot | `features/account/repository.ts` | AsyncStorage `account.profile.v1` |
-| Draft index | `features/diy-editor/repository.ts` | AsyncStorage `@keaiji/diy-draft-index` |
-| Active draft | `features/diy-editor/repository.ts` | AsyncStorage `@keaiji/diy-active-draft-id` |
+| Draft index | `features/diy-editor/repository.ts` | Device-local AsyncStorage `@keaiji/diy-draft-index` |
+| Active draft | `features/diy-editor/repository.ts` | Device-local AsyncStorage `@keaiji/diy-active-draft-id` |
 | Draft assets/body | `features/diy-editor/repository.ts` | FileSystem `diy-drafts/` + storage fallback |
 | Orders | `features/order/repository.ts` | Remote API + scoped `order.records.v1:<scope>` cache |
 | Model/texture cache | `features/app-cache/model-cache.ts` | FileSystem document cache |

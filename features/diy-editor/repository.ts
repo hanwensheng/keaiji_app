@@ -194,44 +194,47 @@ async function readLegacyScopedDiyStorageKeys() {
   return Array.from(keys);
 }
 
-async function migrateLegacyScopedDiyStorageIfNeeded() {
-  const [currentIndexRaw, currentActiveDraftId] = await AsyncStorage.multiGet([
-    DIY_DRAFT_INDEX_STORAGE_KEY,
-    DIY_ACTIVE_DRAFT_STORAGE_KEY,
-  ]);
-
-  if (currentIndexRaw?.[1] || currentActiveDraftId?.[1]) {
-    return;
+function parseStoredDiyDraftIndex(raw?: string | null) {
+  if (!raw) {
+    return [] as DiyDraftIndexItem[];
   }
 
-  const legacyKeys = await readLegacyScopedDiyStorageKeys();
-  const legacyEntries = await AsyncStorage.multiGet(legacyKeys);
-  const mergedIndexItems = new Map<string, DiyDraftIndexItem>();
-  let migratedActiveDraftId: string | null = null;
+  try {
+    const parsed = JSON.parse(raw) as DiyDraftIndexItem[];
+    return Array.isArray(parsed) ? parsed.filter((item) => Boolean(item?.draftId)) : [];
+  } catch {
+    return [];
+  }
+}
 
-  legacyEntries.forEach(([key, value]) => {
+async function migrateLegacyScopedDiyStorageIfNeeded() {
+  const legacyKeys = await readLegacyScopedDiyStorageKeys();
+  const entries = new Map(
+    await AsyncStorage.multiGet([
+      DIY_DRAFT_INDEX_STORAGE_KEY,
+      DIY_ACTIVE_DRAFT_STORAGE_KEY,
+      ...legacyKeys,
+    ])
+  );
+  const currentIndexItems = parseStoredDiyDraftIndex(entries.get(DIY_DRAFT_INDEX_STORAGE_KEY));
+  const mergedIndexItems = new Map(currentIndexItems.map((item) => [item.draftId, item]));
+  const currentActiveDraftId = entries.get(DIY_ACTIVE_DRAFT_STORAGE_KEY)?.trim() || null;
+  let migratedActiveDraftId = currentActiveDraftId;
+
+  legacyKeys.forEach((key) => {
+    const value = entries.get(key);
     if (!value) {
       return;
     }
 
     if (key.startsWith(DIY_DRAFT_INDEX_STORAGE_KEY)) {
-      try {
-        const parsedItems = JSON.parse(value) as DiyDraftIndexItem[];
-
-        if (!Array.isArray(parsedItems)) {
+      parseStoredDiyDraftIndex(value).forEach((item) => {
+        if (mergedIndexItems.has(item.draftId)) {
           return;
         }
 
-        parsedItems.forEach((item) => {
-          if (!item?.draftId || mergedIndexItems.has(item.draftId)) {
-            return;
-          }
-
-          mergedIndexItems.set(item.draftId, item);
-        });
-      } catch {
-        // ignore invalid legacy payload
-      }
+        mergedIndexItems.set(item.draftId, item);
+      });
 
       return;
     }
@@ -245,16 +248,20 @@ async function migrateLegacyScopedDiyStorageIfNeeded() {
     }
   });
 
-  if (mergedIndexItems.size > 0) {
+  const nextIndexItems = Array.from(mergedIndexItems.values());
+
+  if (JSON.stringify(currentIndexItems) !== JSON.stringify(nextIndexItems)) {
     await AsyncStorage.setItem(
       DIY_DRAFT_INDEX_STORAGE_KEY,
-      JSON.stringify(Array.from(mergedIndexItems.values()))
+      JSON.stringify(nextIndexItems)
     );
   }
 
-  if (migratedActiveDraftId) {
+  if (!currentActiveDraftId && migratedActiveDraftId && mergedIndexItems.has(migratedActiveDraftId)) {
     await AsyncStorage.setItem(DIY_ACTIVE_DRAFT_STORAGE_KEY, migratedActiveDraftId);
   }
+
+  await AsyncStorage.multiRemove(legacyKeys);
 }
 
 /**
@@ -264,17 +271,7 @@ async function migrateLegacyScopedDiyStorageIfNeeded() {
 async function readStoredDiyDraftIndex() {
   await migrateLegacyScopedDiyStorageIfNeeded();
   const raw = await AsyncStorage.getItem(DIY_DRAFT_INDEX_STORAGE_KEY);
-
-  if (!raw) {
-    return [] as DiyDraftIndexItem[];
-  }
-
-  try {
-    const parsed = JSON.parse(raw) as DiyDraftIndexItem[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  return parseStoredDiyDraftIndex(raw);
 }
 
 /**
@@ -755,7 +752,7 @@ async function loadDiyDraftFile(draftId: string) {
 }
 
 /**
- * 读取当前账号命名空间下的本地草稿。
+ * 读取当前设备草稿索引中的本地草稿。
  */
 export async function loadDiyDraft(draftId: string) {
   if (!(await isDraftIdInCurrentScope(draftId))) {

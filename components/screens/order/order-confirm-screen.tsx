@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Directory, File } from 'expo-file-system';
@@ -117,46 +118,50 @@ export function OrderConfirmScreen() {
   const hasAddress = Boolean(activeAddress);
   const quantity = 1;
 
-  useEffect(() => {
-    if (getAccessToken()) {
-      return;
-    }
+  useFocusEffect(
+    useCallback(() => {
+      if (getAccessToken()) {
+        return;
+      }
 
-    const fallbackReturnTo = draftId ? `/order-confirm?draftId=${encodeURIComponent(draftId)}` : '/home';
-    router.replace({
-      pathname: '/mine-login',
-      params: {
-        returnTo: fallbackReturnTo,
-      },
-    });
-  }, [draftId, router]);
-
-  useEffect(() => {
-    if (!getAccessToken()) {
-      return;
-    }
-
-    let disposed = false;
-
-    if (draftId) {
-      void loadDiyDraft(draftId).then((draft) => {
-        if (!disposed) {
-          setProduct(getProductSourceFromDraft(draft));
-        }
+      const fallbackReturnTo = draftId ? `/order-confirm?draftId=${encodeURIComponent(draftId)}` : '/home';
+      router.replace({
+        pathname: '/mine-login',
+        params: {
+          returnTo: fallbackReturnTo,
+        },
       });
-      return () => {
-        disposed = true;
-      };
-    }
+    }, [draftId, router])
+  );
 
-    if (!orderId) {
-      setProduct(null);
-      return;
-    }
+  useFocusEffect(
+    useCallback(() => {
+      if (!getAccessToken()) {
+        return;
+      }
 
-    const targetOrder = orders.find((item) => item.orderId === orderId);
-    setProduct(targetOrder?.product ?? null);
-  }, [draftId, orderId, orders]);
+      let disposed = false;
+
+      if (draftId) {
+        void loadDiyDraft(draftId).then((draft) => {
+          if (!disposed) {
+            setProduct(getProductSourceFromDraft(draft));
+          }
+        });
+        return () => {
+          disposed = true;
+        };
+      }
+
+      if (!orderId) {
+        setProduct(null);
+        return;
+      }
+
+      const targetOrder = orders.find((item) => item.orderId === orderId);
+      setProduct(targetOrder?.product ?? null);
+    }, [draftId, orderId, orders])
+  );
 
   const goodsAmount = Number(((product?.unitSalePrice ?? 0) * quantity).toFixed(2));
   const couponDiscount = 0;

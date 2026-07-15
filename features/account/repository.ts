@@ -1090,7 +1090,7 @@ export async function addAccountAddress(input: AccountAddressInput) {
 
 /**
  * 返回当前账号专属的本地存储命名空间。
- * DIY 草稿等用户数据必须使用该 scope，避免多个账号共用同一份本地数据。
+ * 订单缓存等账号数据必须使用该 scope，避免多个账号共用同一份本地数据。
  */
 export async function getCurrentAccountStorageScope() {
   const accessToken = getAccessToken();
