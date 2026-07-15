@@ -115,6 +115,7 @@ export default function RootLayout() {
             key={appResetVersion}
             screenOptions={{
               headerShown: false,
+              gestureEnabled: false,
             }}>
             <Stack.Screen name="index" options={{ headerShown: false }} />
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

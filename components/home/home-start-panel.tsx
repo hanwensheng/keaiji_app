@@ -28,6 +28,8 @@ type HomeStartPanelProps = {
   showRecognitionAnimation?: boolean;
   /** 识别动画或识别过程未结束时隐藏底图。 */
   hidePhoneImage?: boolean;
+  /** 识别动画已真实渲染。 */
+  onRecognitionAnimationReady?: () => void;
   /** 识别动画坍缩结束。 */
   onRecognitionAnimationDismissed?: () => void;
 };
@@ -41,6 +43,7 @@ export function HomeStartPanel({
   currentModelDrawImageUri = null,
   showRecognitionAnimation = false,
   hidePhoneImage = false,
+  onRecognitionAnimationReady,
   onRecognitionAnimationDismissed,
 }: HomeStartPanelProps) {
   const { width: screenWidth, height, scale, scaleSize } = useDesignScale();
@@ -210,7 +213,10 @@ export function HomeStartPanel({
           height={animationStageHeight}
           top={animationStageTop}
           left={animationStageLeft}
-          onReady={() => setRecognitionAnimationReady(true)}
+          onReady={() => {
+            setRecognitionAnimationReady(true);
+            onRecognitionAnimationReady?.();
+          }}
           onDismissed={() => onRecognitionAnimationDismissed?.()}
         />
       ) : null}

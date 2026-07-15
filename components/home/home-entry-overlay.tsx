@@ -25,7 +25,10 @@ import {
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
-import { shouldShowDeviceRecognitionAnimationThisLaunch } from '@/features/home-entry-animation/repository';
+import {
+  commitDeviceRecognitionAnimationShownThisLaunch,
+  shouldShowDeviceRecognitionAnimationThisLaunch,
+} from '@/features/home-entry-animation/repository';
 
 const SHEET_ID = {
   UNSUPPORTED: 'device-unsupported',
@@ -77,6 +80,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
   const draftCreatedRef = useRef(false);
   const activeDeviceCheckPromiseRef = useRef<Promise<Awaited<ReturnType<typeof resolveSupportedDeviceByModel>>> | null>(null);
   const recognitionAnimationWasShownRef = useRef(false);
+  const recognitionAnimationShownCommittedRef = useRef(false);
   const recognitionFailureShownRef = useRef(false);
 
   useEffect(() => {
@@ -354,6 +358,15 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
     requestAnimationFrame(() => router.push('/missing-device-model'));
   }, [router]);
 
+  const handleRecognitionAnimationReady = useCallback(() => {
+    if (recognitionAnimationShownCommittedRef.current) {
+      return;
+    }
+
+    recognitionAnimationShownCommittedRef.current = true;
+    void commitDeviceRecognitionAnimationShownThisLaunch().catch(() => undefined);
+  }, []);
+
   const isWorking = launchingDesign;
 
   return (
@@ -391,6 +404,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
                   deviceSupportStatus === 'checking' &&
                   !resolvedSupportedDevice
               }
+              onRecognitionAnimationReady={handleRecognitionAnimationReady}
               onRecognitionAnimationDismissed={() => {
                 setShowRecognitionAnimation(false);
                 setRecognitionAnimationDismissed(true);

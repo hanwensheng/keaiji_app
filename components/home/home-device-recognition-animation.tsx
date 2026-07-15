@@ -1,4 +1,5 @@
 import { Asset } from 'expo-asset';
+import * as FileSystem from 'expo-file-system/legacy';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -7,12 +8,41 @@ import {
   type ImageSourcePropType,
   Platform,
 } from 'react-native';
+import { WebView } from 'react-native-webview';
 
 const AUTO_COLLAPSE_DELAY_MS = 5000;
 const COLLAPSE_DURATION_MS = 420;
 const GIF_PRELOAD_TIMEOUT_MS = 3000;
 const GIF_RENDER_TIMEOUT_MS = 8000;
 const RECOGNITION_GIF_SOURCE = require('@/assets/images/home-device-recognition.gif');
+
+function createIosGifHtml(base64Gif: string) {
+  return `<!doctype html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+    }
+    img {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      object-fit: contain;
+    }
+  </style>
+</head>
+<body>
+  <img src="data:image/gif;base64,${base64Gif}" />
+</body>
+</html>`;
+}
 
 type HomeDeviceRecognitionAnimationProps = {
   width: number;
@@ -32,16 +62,43 @@ export function HomeDeviceRecognitionAnimation({
   onDismissed,
 }: HomeDeviceRecognitionAnimationProps) {
   const [gifLoaded, setGifLoaded] = useState(false);
-  const [gifSource, setGifSource] = useState<ImageSourcePropType | null>(() =>
-    Platform.OS === 'ios' ? RECOGNITION_GIF_SOURCE : null
-  );
+  const [gifSource, setGifSource] = useState<ImageSourcePropType | null>(null);
+  const [iosGifHtml, setIosGifHtml] = useState<string | null>(null);
   const dismissingRef = useRef(false);
   const dismissedRef = useRef(false);
   const progress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (Platform.OS === 'ios') {
-      return;
+      let cancelled = false;
+
+      void Asset.fromModule(RECOGNITION_GIF_SOURCE)
+        .downloadAsync()
+        .then((asset) => {
+          const localUri = asset.localUri ?? asset.uri;
+
+          if (!localUri) {
+            throw new Error('home recognition gif local uri is empty');
+          }
+
+          return FileSystem.readAsStringAsync(localUri, {
+            encoding: FileSystem.EncodingType.Base64,
+          });
+        })
+        .then((base64Gif) => {
+          if (!cancelled) {
+            setIosGifHtml(createIosGifHtml(base64Gif));
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setGifSource(RECOGNITION_GIF_SOURCE);
+          }
+        });
+
+      return () => {
+        cancelled = true;
+      };
     }
 
     let cancelled = false;
@@ -115,6 +172,11 @@ export function HomeDeviceRecognitionAnimation({
     notifyDismissed();
   }, [gifSource, notifyDismissed]);
 
+  const handleIosGifLoadFailed = useCallback(() => {
+    setIosGifHtml(null);
+    setGifSource(RECOGNITION_GIF_SOURCE);
+  }, []);
+
   useEffect(() => {
     if (!gifLoaded) {
       return;
@@ -126,7 +188,7 @@ export function HomeDeviceRecognitionAnimation({
   }, [dismiss, gifLoaded]);
 
   useEffect(() => {
-    if (!gifSource || gifLoaded) {
+    if ((!gifSource && !iosGifHtml) || gifLoaded) {
       return;
     }
 
@@ -135,9 +197,9 @@ export function HomeDeviceRecognitionAnimation({
     }, GIF_RENDER_TIMEOUT_MS);
 
     return () => clearTimeout(renderTimer);
-  }, [gifLoaded, gifSource, notifyDismissed]);
+  }, [gifLoaded, gifSource, iosGifHtml, notifyDismissed]);
 
-  if (!gifSource) {
+  if (!gifSource && !iosGifHtml) {
     return null;
   }
 
@@ -159,13 +221,34 @@ export function HomeDeviceRecognitionAnimation({
         ],
         zIndex: 10,
       }}>
-      <Image
-        onError={handleGifLoadFailed}
-        onLoad={handleGifLoaded}
-        resizeMode="contain"
-        source={gifSource}
-        style={{ width: '100%', height: '100%' }}
-      />
+      {iosGifHtml ? (
+        <WebView
+          originWhitelist={['*']}
+          scrollEnabled={false}
+          bounces={false}
+          javaScriptEnabled={false}
+          showsHorizontalScrollIndicator={false}
+          showsVerticalScrollIndicator={false}
+          source={{ html: iosGifHtml }}
+          onError={handleIosGifLoadFailed}
+          onHttpError={handleIosGifLoadFailed}
+          onLoadEnd={handleGifLoaded}
+          containerStyle={{ backgroundColor: 'transparent' }}
+          style={{
+            width: '100%',
+            height: '100%',
+            backgroundColor: 'transparent',
+          }}
+        />
+      ) : gifSource ? (
+        <Image
+          onError={handleGifLoadFailed}
+          onLoad={handleGifLoaded}
+          resizeMode="contain"
+          source={gifSource}
+          style={{ width: '100%', height: '100%' }}
+        />
+      ) : null}
     </Animated.View>
   );
 }

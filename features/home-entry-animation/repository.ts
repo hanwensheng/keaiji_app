@@ -7,7 +7,7 @@ const STORAGE_KEY = 'home.device-recognition-animation.v2';
 const LEGACY_STORAGE_KEYS = ['home.device-recognition-animation.v1'];
 const NEW_INSTALL_SHOW_LIMIT = 3;
 const INSTALL_UPDATE_THRESHOLD_MS = 60 * 1000;
-const CURRENT_BEHAVIOR_REVISION = 5;
+const CURRENT_BEHAVIOR_REVISION = 6;
 
 type StoredAnimationState = {
   openCount: number;
@@ -17,6 +17,7 @@ type StoredAnimationState = {
 
 let launchDecisionTask: Promise<boolean> | null = null;
 let launchAnimationConsumed = false;
+let pendingShownState: StoredAnimationState | null = null;
 
 function parseStoredState(raw: string | null): StoredAnimationState | null {
   if (!raw) {
@@ -68,14 +69,11 @@ async function resolveLaunchDecision() {
     const isExistingInstall = await isExistingInstallationReceivingUpdate();
     const initialOpenCount = isExistingInstall ? NEW_INSTALL_SHOW_LIMIT + 1 : 1;
 
-    await AsyncStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        openCount: initialOpenCount,
-        lastShownVersion: currentVersion,
-        behaviorRevision: CURRENT_BEHAVIOR_REVISION,
-      } satisfies StoredAnimationState)
-    );
+    pendingShownState = {
+      openCount: initialOpenCount,
+      lastShownVersion: currentVersion,
+      behaviorRevision: CURRENT_BEHAVIOR_REVISION,
+    };
     return true;
   }
 
@@ -86,17 +84,19 @@ async function resolveLaunchDecision() {
     nextOpenCount <= NEW_INSTALL_SHOW_LIMIT ||
     isVersionFirstOpen ||
     isBehaviorRevisionFirstOpen;
+  const nextState = {
+    openCount: nextOpenCount,
+    lastShownVersion: shouldShow ? currentVersion : storedState.lastShownVersion,
+    behaviorRevision: shouldShow
+      ? CURRENT_BEHAVIOR_REVISION
+      : storedState.behaviorRevision,
+  } satisfies StoredAnimationState;
 
-  await AsyncStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify({
-      openCount: nextOpenCount,
-      lastShownVersion: shouldShow ? currentVersion : storedState.lastShownVersion,
-      behaviorRevision: shouldShow
-        ? CURRENT_BEHAVIOR_REVISION
-        : storedState.behaviorRevision,
-    } satisfies StoredAnimationState)
-  );
+  if (shouldShow) {
+    pendingShownState = nextState;
+  } else {
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+  }
 
   return shouldShow;
 }
@@ -124,12 +124,27 @@ export async function shouldShowDeviceRecognitionAnimationThisLaunch() {
 }
 
 /**
+ * 动画真实渲染后再提交展示记录。
+ * iOS 资源偶发加载失败时不能提前消耗次数，否则用户没看到动画但缓存已记为看过。
+ */
+export async function commitDeviceRecognitionAnimationShownThisLaunch() {
+  if (!pendingShownState) {
+    return;
+  }
+
+  const nextState = pendingShownState;
+  pendingShownState = null;
+  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+}
+
+/**
  * 清空“本次启动是否展示”的内存判定。
  * 关于页恢复首次进入状态时会清 AsyncStorage，但模块级 Promise 不会自动重建。
  */
 export function resetDeviceRecognitionAnimationLaunchDecision() {
   launchDecisionTask = null;
   launchAnimationConsumed = false;
+  pendingShownState = null;
 }
 
 /**
