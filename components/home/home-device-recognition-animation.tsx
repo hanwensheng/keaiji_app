@@ -1,4 +1,3 @@
-import { Asset } from 'expo-asset';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -7,10 +6,9 @@ import {
   type ImageSourcePropType,
 } from 'react-native';
 
-const FIRST_CYCLE_DURATION_MS = 5000;
+// GIF 共 143 帧、约 4.77 秒；留出解码余量后再执行坍缩。
+const FIRST_CYCLE_DURATION_MS = 5200;
 const COLLAPSE_DURATION_MS = 420;
-const GIF_PRELOAD_TIMEOUT_MS = 3000;
-const GIF_RENDER_TIMEOUT_MS = 8000;
 const RECOGNITION_GIF_SOURCE = require('@/assets/images/home-device-recognition.gif');
 
 type HomeDeviceRecognitionAnimationProps = {
@@ -31,41 +29,9 @@ export function HomeDeviceRecognitionAnimation({
   onDismissed,
 }: HomeDeviceRecognitionAnimationProps) {
   const [gifLoaded, setGifLoaded] = useState(false);
-  const [gifSource, setGifSource] = useState<ImageSourcePropType | null>(null);
   const dismissingRef = useRef(false);
   const dismissedRef = useRef(false);
   const progress = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    let cancelled = false;
-    let sourceResolved = false;
-    const preloadTimer = setTimeout(() => {
-      if (!cancelled && !sourceResolved) {
-        sourceResolved = true;
-        setGifSource(RECOGNITION_GIF_SOURCE);
-      }
-    }, GIF_PRELOAD_TIMEOUT_MS);
-
-    void Asset.fromModule(RECOGNITION_GIF_SOURCE)
-      .downloadAsync()
-      .then((asset) => {
-        if (!cancelled && !sourceResolved) {
-          sourceResolved = true;
-          setGifSource(asset.localUri ? { uri: asset.localUri } : RECOGNITION_GIF_SOURCE);
-        }
-      })
-      .catch(() => {
-        if (!cancelled && !sourceResolved) {
-          sourceResolved = true;
-          setGifSource(RECOGNITION_GIF_SOURCE);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-      clearTimeout(preloadTimer);
-    };
-  }, []);
 
   const notifyDismissed = useCallback(() => {
     if (dismissedRef.current) {
@@ -84,18 +50,6 @@ export function HomeDeviceRecognitionAnimation({
   const handleGifLoadFailed = useCallback(() => {
     notifyDismissed();
   }, [notifyDismissed]);
-
-  useEffect(() => {
-    if (!gifSource || gifLoaded) {
-      return;
-    }
-
-    const renderTimer = setTimeout(() => {
-      notifyDismissed();
-    }, GIF_RENDER_TIMEOUT_MS);
-
-    return () => clearTimeout(renderTimer);
-  }, [gifLoaded, gifSource, notifyDismissed]);
 
   const dismiss = useCallback(() => {
     if (dismissingRef.current) {
@@ -124,10 +78,6 @@ export function HomeDeviceRecognitionAnimation({
     return () => clearTimeout(timer);
   }, [dismiss, gifLoaded]);
 
-  if (!gifSource) {
-    return null;
-  }
-
   return (
     <Animated.View
       pointerEvents="none"
@@ -151,7 +101,7 @@ export function HomeDeviceRecognitionAnimation({
         onError={handleGifLoadFailed}
         onLoad={handleGifLoaded}
         resizeMode="contain"
-        source={gifSource}
+        source={RECOGNITION_GIF_SOURCE as ImageSourcePropType}
         style={{ width: '100%', height: '100%' }}
       />
     </Animated.View>

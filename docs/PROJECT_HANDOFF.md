@@ -117,7 +117,7 @@ SelectCraftScreen
      -> not detected: manual model selection
 ```
 
-The recognition animation decision is evaluated once per launch regardless of whether drafts already exist. New installs show it on launches 1-3, launch 4+ stays hidden, and an existing install gets one show after an app version update. A stored behavior revision separately grants one corrective show when animation behavior changes without an app-version bump. After the first GIF cycle it automatically collapses before revealing the detected model or opening the failure sheet; the animation layer must not retain touch control. AboutScreen's seven-version-tap reset explicitly awaits `clearDeviceRecognitionAnimationCache()`, which removes current/legacy counters and resets the module-level launch decision.
+The recognition animation decision is evaluated once per launch regardless of whether drafts already exist. New installs show it on launches 1-3, launch 4+ stays hidden, and an existing install gets one show after an app version update. A stored behavior revision separately grants one corrective show when animation behavior changes without an app-version bump. The GIF is a statically bundled asset with a validated 4.77-second first loop; after that loop it automatically collapses before revealing the detected model or opening the failure sheet. The animation layer must not retain touch control. AboutScreen's seven-version-tap reset explicitly awaits `clearDeviceRecognitionAnimationCache()`, which removes current/legacy counters and resets the module-level launch decision.
 
 Critical invariant: My Designs is derived from paid-order-linked draft IDs. A draft marked ready is not automatically a design.
 
