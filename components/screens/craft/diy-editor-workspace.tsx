@@ -1213,6 +1213,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           alignSelf: 'center',
           position: 'relative',
           justifyContent: 'center',
+          overflow: 'hidden',
         }}>
         <View
           style={{

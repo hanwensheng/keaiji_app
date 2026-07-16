@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, InteractionManager, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,6 +35,8 @@ export function DesignPreviewScreen() {
   const sessionId = pickFirstParam(params.sessionId) ?? null;
   const [payload, setPayload] = useState<PreviewSessionPayload | null>(null);
   const [contentReady, setContentReady] = useState(false);
+  const closingRef = useRef(false);
+  const closeFrameRef = useRef<number | null>(null);
 
   useEffect(() => {
     const nextPayload = readPreviewSession(sessionId);
@@ -62,6 +64,14 @@ export function DesignPreviewScreen() {
     };
   }, [payload]);
 
+  useEffect(() => {
+    return () => {
+      if (closeFrameRef.current !== null) {
+        cancelAnimationFrame(closeFrameRef.current);
+      }
+    };
+  }, []);
+
   const title = payload?.title?.trim() || '预览';
   const isViewMode = title === '查看';
   const stageWidth = windowWidth;
@@ -79,12 +89,23 @@ export function DesignPreviewScreen() {
   }, [isViewMode, payload?.effectLabel, payload?.materialLabel, payload?.modelName]);
 
   const handleBack = () => {
-    deletePreviewSession(sessionId);
-
-    if (router.canGoBack()) {
-      router.back();
+    if (closingRef.current) {
       return;
     }
+
+    closingRef.current = true;
+    setContentReady(false);
+    deletePreviewSession(sessionId);
+
+    // Give the native WebView a committed unmount before exposing the editor again.
+    closeFrameRef.current = requestAnimationFrame(() => {
+      closeFrameRef.current = requestAnimationFrame(() => {
+        closeFrameRef.current = null;
+        if (router.canGoBack()) {
+          router.back();
+        }
+      });
+    });
   };
 
   if (!payload) {
