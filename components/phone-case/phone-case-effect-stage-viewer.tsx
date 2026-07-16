@@ -141,9 +141,15 @@ ${viewerBundleSource}
     const controls = new OrbitControls(camera, renderer.domElement);
     const loadedModels = new Array(config.models.length).fill(null);
     const loadingModelPromises = new Map();
+    const queuedModelLoads = new Set();
+    const queuedModelResolvers = new Map();
     let activeIndex = Math.max(0, Math.min(Number(config.activeIndex || 0), Math.max(config.models.length - 1, 0)));
     let resizeObserver = null;
     let groundGrid = null;
+    let preloadTimer = null;
+    let animationFrameId = null;
+    let isModelLoadInProgress = false;
+    let disposed = false;
     let lastTapAt = 0;
     let lastDoublePressNotifiedAt = 0;
     let lastRenderFrameAt = 0;
@@ -720,6 +726,50 @@ ${viewerBundleSource}
       });
     }
 
+    function pickNextModelLoadIndex() {
+      if (queuedModelLoads.has(activeIndex)) {
+        return activeIndex;
+      }
+
+      const nextQueuedIndex = queuedModelLoads.values().next();
+      return nextQueuedIndex.done ? null : nextQueuedIndex.value;
+    }
+
+    function processModelLoadQueue() {
+      if (disposed || isModelLoadInProgress) {
+        return;
+      }
+
+      const index = pickNextModelLoadIndex();
+      if (index === null || index === undefined) {
+        return;
+      }
+
+      const resolver = queuedModelResolvers.get(index);
+      if (!resolver) {
+        queuedModelLoads.delete(index);
+        processModelLoadQueue();
+        return;
+      }
+
+      queuedModelLoads.delete(index);
+      isModelLoadInProgress = true;
+      loadModel(config.models[index], index)
+        .then((modelItem) => {
+          loadedModels[index] = modelItem;
+          resolver.resolve(modelItem);
+        })
+        .catch((error) => {
+          resolver.reject(error);
+        })
+        .finally(() => {
+          loadingModelPromises.delete(index);
+          queuedModelResolvers.delete(index);
+          isModelLoadInProgress = false;
+          processModelLoadQueue();
+        });
+    }
+
     function loadModelAtIndex(index) {
       if (index < 0 || index >= config.models.length) {
         return Promise.resolve(null);
@@ -733,16 +783,13 @@ ${viewerBundleSource}
         return loadingModelPromises.get(index);
       }
 
-      const modelPromise = loadModel(config.models[index], index)
-        .then((modelItem) => {
-          loadedModels[index] = modelItem;
-          return modelItem;
-        })
-        .finally(() => {
-          loadingModelPromises.delete(index);
-        });
+      const modelPromise = new Promise((resolve, reject) => {
+        queuedModelResolvers.set(index, { resolve, reject });
+      });
 
       loadingModelPromises.set(index, modelPromise);
+      queuedModelLoads.add(index);
+      processModelLoadQueue();
 
       return modelPromise;
     }
@@ -789,19 +836,31 @@ ${viewerBundleSource}
       }
     }
 
+    function scheduleNeighborPreload() {
+      if (preloadTimer) {
+        clearTimeout(preloadTimer);
+      }
+
+      // Wait until the user stops switching. First-launch WebView must not parse several GLBs at once.
+      preloadTimer = setTimeout(() => {
+        preloadTimer = null;
+        preloadNeighborModels();
+      }, 700);
+    }
+
     async function init() {
       const requestedIndex = activeIndex;
 
       try {
         postViewerMessage('stage:model-loading', { index: requestedIndex, active: true });
         await loadModelAtIndex(requestedIndex);
-        updateLayout(true);
         postViewerMessage('stage:loaded', { count: loadedModels.filter(Boolean).length });
         notifyStageModelLoaded(requestedIndex, { active: requestedIndex === activeIndex });
         if (requestedIndex === activeIndex) {
+          updateLayout(true);
           runReadyAnimation();
         }
-        preloadNeighborModels();
+        scheduleNeighborPreload();
       } catch (error) {
         postViewerMessage('stage:error', { message: String(error && error.message ? error.message : error || 'load failed') });
         postViewerMessage('stage:model-error', {
@@ -816,13 +875,17 @@ ${viewerBundleSource}
       try {
         const message = JSON.parse(event.data || '{}');
         if (message.type === 'stage:set-active') {
+          if (preloadTimer) {
+            clearTimeout(preloadTimer);
+            preloadTimer = null;
+          }
           activeIndex = Math.max(0, Math.min(Number(message.activeIndex || 0), Math.max(loadedModels.length - 1, 0)));
           if (loadedModels[activeIndex]) {
             const requestedIndex = activeIndex;
             updateLayout(false);
             notifyStageModelLoaded(requestedIndex, { active: true, cached: true });
             runReadyAnimation();
-            preloadNeighborModels();
+            scheduleNeighborPreload();
             return;
           }
 
@@ -831,13 +894,14 @@ ${viewerBundleSource}
           void loadModelAtIndex(requestedIndex)
             .then(() => {
               const isStillActive = requestedIndex === activeIndex;
+              if (!isStillActive) {
+                return;
+              }
               updateLayout(false);
               postViewerMessage('stage:loaded', { count: loadedModels.filter(Boolean).length });
-              notifyStageModelLoaded(requestedIndex, { active: isStillActive });
-              if (isStillActive) {
-                runReadyAnimation();
-              }
-              preloadNeighborModels();
+              notifyStageModelLoaded(requestedIndex, { active: true });
+              runReadyAnimation();
+              scheduleNeighborPreload();
             })
             .catch((error) => {
               postViewerMessage('stage:model-error', {
@@ -888,7 +952,10 @@ ${viewerBundleSource}
     }
 
     function animate(now) {
-      requestAnimationFrame(animate);
+      if (disposed) {
+        return;
+      }
+      animationFrameId = requestAnimationFrame(animate);
 
       const frameTime = typeof now === 'number' ? now : performance.now();
       if (frameTime - lastRenderFrameAt < getFrameInterval()) {
@@ -918,11 +985,35 @@ ${viewerBundleSource}
     init();
     animate();
     window.addEventListener('beforeunload', () => {
+      disposed = true;
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+      }
+      if (preloadTimer) {
+        clearTimeout(preloadTimer);
+      }
       disposeGroundGrid();
       if (resizeObserver) {
         resizeObserver.disconnect();
       }
       clearReadyAnimation();
+      for (const item of loadedModels) {
+        if (!item) {
+          continue;
+        }
+        scene.remove(item.model);
+        item.model.traverse((node) => {
+          if (!node.isMesh) {
+            return;
+          }
+          node.geometry && node.geometry.dispose();
+          const materials = Array.isArray(node.material) ? node.material : [node.material];
+          for (const material of materials) {
+            material && material.dispose && material.dispose();
+          }
+        });
+      }
+      renderer.dispose();
       document.removeEventListener('message', handleNativeMessage);
       window.removeEventListener('message', handleNativeMessage);
     });
@@ -952,6 +1043,7 @@ function PhoneCaseEffectStageViewerBase({
   const [retrying, setRetrying] = useState(false);
   const [webViewRevision, setWebViewRevision] = useState(0);
   const latestActiveIndexRef = useRef(activeIndex);
+  const activeIndexMessageTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadedModelIndexesRef = useRef<Set<number>>(new Set());
   latestActiveIndexRef.current = activeIndex;
   const [resolvedModels, setResolvedModels] = useState(models);
@@ -984,6 +1076,10 @@ function PhoneCaseEffectStageViewerBase({
 
   useEffect(() => {
     loadedModelIndexesRef.current.clear();
+    if (activeIndexMessageTimerRef.current) {
+      clearTimeout(activeIndexMessageTimerRef.current);
+      activeIndexMessageTimerRef.current = null;
+    }
     setLoaded(false);
     setFailed(false);
     setActiveModelState('loading');
@@ -999,11 +1095,7 @@ function PhoneCaseEffectStageViewerBase({
         ...item,
         modelFallbackUrl: item.modelUrl,
       }));
-      const priorityIndexes = new Set([
-        initialActiveIndex,
-        (initialActiveIndex - 1 + nextModels.length) % nextModels.length,
-        (initialActiveIndex + 1) % nextModels.length,
-      ]);
+      const priorityIndexes = new Set([initialActiveIndex]);
 
       await Promise.all(
         nextModels.map(async (model, index) => {
@@ -1048,12 +1140,21 @@ function PhoneCaseEffectStageViewerBase({
       return;
     }
 
-    webViewRef.current?.postMessage(
-      JSON.stringify({
-        type: 'stage:set-active',
-        activeIndex,
-      })
-    );
+    if (activeIndexMessageTimerRef.current) {
+      clearTimeout(activeIndexMessageTimerRef.current);
+    }
+
+    // Native press events can arrive faster than Android WebView can parse a GLB.
+    // Coalescing keeps the final selection while avoiding a burst of stage messages.
+    activeIndexMessageTimerRef.current = setTimeout(() => {
+      activeIndexMessageTimerRef.current = null;
+      webViewRef.current?.postMessage(
+        JSON.stringify({
+          type: 'stage:set-active',
+          activeIndex: latestActiveIndexRef.current,
+        })
+      );
+    }, 80);
 
     if (loadedModelIndexesRef.current.has(activeIndex)) {
       setActiveModelState('loaded');
@@ -1063,7 +1164,23 @@ function PhoneCaseEffectStageViewerBase({
 
     setActiveModelState('loading');
     onModelStateChange?.(activeIndex, 'loading');
+
+    return () => {
+      if (activeIndexMessageTimerRef.current) {
+        clearTimeout(activeIndexMessageTimerRef.current);
+        activeIndexMessageTimerRef.current = null;
+      }
+    };
   }, [activeIndex, loaded, onModelStateChange, viewerBundleSource]);
+
+  useEffect(
+    () => () => {
+      if (activeIndexMessageTimerRef.current) {
+        clearTimeout(activeIndexMessageTimerRef.current);
+      }
+    },
+    []
+  );
 
   const source = useMemo(
     () => {

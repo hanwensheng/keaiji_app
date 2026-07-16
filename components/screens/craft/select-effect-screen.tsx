@@ -274,12 +274,7 @@ export function SelectEffectScreen() {
     const priorityUris = mediaItems
       .filter((item, index) => priorityIndexes.has(index) && item.type === 'model')
       .map((item) => (item.type === 'model' ? item.modelUrl : undefined));
-    const normalUris = mediaItems
-      .filter((item, index) => !priorityIndexes.has(index) && item.type === 'model')
-      .map((item) => (item.type === 'model' ? item.modelUrl : undefined));
-
     void prefetchModelUris(priorityUris, 'high');
-    void prefetchModelUris(normalUris, 'normal');
   }, [mediaIndex, mediaItems]);
 
   const goBackToCraft = () => {
@@ -411,6 +406,7 @@ export function SelectEffectScreen() {
                       showCounter={false}
                       sidePreviewMode="image"
                       activeModelCacheStrategy="smart"
+                      activeRenderQuality="performance"
                       renderActiveOnly
                       preferStageViewer
                       layout={{
