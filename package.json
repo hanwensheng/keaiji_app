@@ -33,6 +33,7 @@
     "android:cloud:install": "node scripts/eas-build-install-android.js",
     "ios:credentials": "npx eas-cli@latest credentials -p ios",
     "ios:devices": "npx eas-cli@latest device:create",
+    "ios:devices:refresh": "npx eas-cli@latest credentials:configure-build -p ios -e preview-ipa",
     "ios:build:test": "npx eas-cli@latest build -p ios --profile preview-ipa",
     "ios:build:test:debug": "npx eas-cli@latest build -p ios --profile preview-ipa-debug",
     "ios:build:prod": "npx eas-cli@latest build -p ios --profile production",

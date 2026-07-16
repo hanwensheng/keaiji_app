@@ -4,6 +4,7 @@ import { Image, type ImageSourcePropType } from 'react-native';
 export const RECOGNITION_GIF_SOURCE = require('@/assets/images/home-device-recognition.gif');
 
 const PRELOAD_RETRY_DELAY_MS = 500;
+const NATIVE_PREFETCH_TIMEOUT_MS = 1800;
 
 type RecognitionGifAsset = {
   source: ImageSourcePropType;
@@ -17,6 +18,14 @@ function wait(ms: number) {
   });
 }
 
+async function prewarmNativeImagePipeline(uri: string) {
+  try {
+    await Promise.race([Image.prefetch(uri), wait(NATIVE_PREFETCH_TIMEOUT_MS)]);
+  } catch {
+    // Rendering still has the final onLoad/onError gate; prewarm must not block launch.
+  }
+}
+
 async function resolveDeviceRecognitionGifAsset(): Promise<RecognitionGifAsset> {
   const asset = await Asset.fromModule(RECOGNITION_GIF_SOURCE).downloadAsync();
   const uri = asset.localUri ?? asset.uri;
@@ -25,11 +34,7 @@ async function resolveDeviceRecognitionGifAsset(): Promise<RecognitionGifAsset> 
     throw new Error('Device recognition GIF has no native URI');
   }
 
-  // The URI rendered on home must first pass through the native image pipeline.
-  const prefetched = await Image.prefetch(uri);
-  if (!prefetched) {
-    throw new Error('Device recognition GIF native prefetch failed');
-  }
+  await prewarmNativeImagePipeline(uri);
 
   return { source: { uri } };
 }
@@ -58,7 +63,7 @@ export async function retryDeviceRecognitionGif(): Promise<RecognitionGifAsset> 
     try {
       return await resolveDeviceRecognitionGifAsset();
     } catch {
-      // Keep the first-launch gate open until native Image accepts the GIF URI.
+      // Keep retrying only when the bundled asset URI itself cannot be resolved.
     }
   }
 }
