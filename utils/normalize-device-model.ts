@@ -12,6 +12,14 @@ const BRAND_ALIASES: Record<string, string> = {
   苹果: 'apple',
 };
 
+const BRAND_MODEL_PREFIXES: Record<string, string[]> = {
+  apple: ['apple', '苹果'],
+  huawei: ['huawei', '华为'],
+  xiaomi: ['xiaomi', 'mi', 'redmi', '小米', '红米'],
+};
+
+const MODEL_CONNECTIVITY_SUFFIXES = ['5g', '4g', '全网通'];
+
 const GENERIC_DEVICE_MODEL_NAMES = new Set([
   'android',
   'ios',
@@ -93,13 +101,40 @@ export function resolveDeviceModelDisplayName(
   return null;
 }
 
-export function getDeviceModelMatchKeys(value?: string | null) {
+type DeviceModelMatchKeyOptions = {
+  brand?: string | null;
+};
+
+export function getDeviceModelMatchKeys(
+  value?: string | null,
+  options: DeviceModelMatchKeyOptions = {}
+) {
   const matchKeys = new Set<string>();
   const normalizedValue = normalizeDeviceModelForMatch(value);
 
-  if (normalizedValue) {
-    matchKeys.add(normalizedValue);
+  if (!normalizedValue) {
+    return matchKeys;
   }
+
+  const normalizedBrand = normalizeDeviceBrandForMatch(options.brand);
+  const prefixes = BRAND_MODEL_PREFIXES[normalizedBrand] ?? [];
+  const valuesToExpand = new Set([normalizedValue]);
+
+  prefixes.forEach((prefix) => {
+    if (normalizedValue.startsWith(prefix) && normalizedValue.length > prefix.length) {
+      valuesToExpand.add(normalizedValue.slice(prefix.length));
+    }
+  });
+
+  valuesToExpand.forEach((candidate) => {
+    matchKeys.add(candidate);
+
+    MODEL_CONNECTIVITY_SUFFIXES.forEach((suffix) => {
+      if (candidate.endsWith(suffix) && candidate.length > suffix.length) {
+        matchKeys.add(candidate.slice(0, -suffix.length));
+      }
+    });
+  });
 
   return matchKeys;
 }

@@ -37,7 +37,12 @@ function normalizeDeviceModelName(...modelNames: (string | null | undefined)[]) 
     }
   }
 
-  return null;
+  return (
+    modelNames.find((modelName) => {
+      const normalizedName = normalizeDeviceModelForMatch(modelName);
+      return Boolean(normalizedName && !GENERIC_DEVICE_NAMES.has(normalizedName));
+    })?.trim() ?? null
+  );
 }
 
 /**

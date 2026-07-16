@@ -34,6 +34,23 @@ function appendUniqueCandidate(candidates: string[], value?: string | null) {
   }
 }
 
+function isSafeDeviceNameCandidate(
+  value: string | null | undefined,
+  brand: string | null
+) {
+  const normalizedValue = normalizeDeviceInfoValue(value);
+  const normalizedBrand = normalizeDeviceInfoValue(brand);
+
+  if (!normalizedValue || !normalizedBrand) {
+    return false;
+  }
+
+  const compactValue = normalizedValue.replace(/[\s_-]+/g, '').toLowerCase();
+  const compactBrand = normalizedBrand.replace(/[\s_-]+/g, '').toLowerCase();
+
+  return compactValue.startsWith(compactBrand) && compactValue !== compactBrand;
+}
+
 export function getDeviceInfoModelCandidates() {
   const deviceInfo = getDeviceInfoModule();
   const candidates: string[] = [];
@@ -74,15 +91,21 @@ export async function getCurrentDeviceIdentity(): Promise<CurrentDeviceIdentity>
   }
 
   if (Platform.OS === 'android') {
-    const [device, product, manufacturer] = await Promise.all([
+    const [device, product, manufacturer, deviceName] = await Promise.all([
       deviceInfo.getDevice().catch(() => 'unknown'),
       deviceInfo.getProduct().catch(() => 'unknown'),
       deviceInfo.getManufacturer().catch(() => 'unknown'),
+      deviceInfo.getDeviceName().catch(() => 'unknown'),
     ]);
 
     appendUniqueCandidate(modelCandidates, device);
     appendUniqueCandidate(modelCandidates, product);
     brand = brand ?? normalizeDeviceInfoValue(manufacturer);
+
+    // Android 设备名可能由用户自定义，仅接受以系统品牌开头的值作为机型候选。
+    if (isSafeDeviceNameCandidate(deviceName, brand)) {
+      appendUniqueCandidate(modelCandidates, deviceName);
+    }
   }
 
   return { brand, modelCandidates };

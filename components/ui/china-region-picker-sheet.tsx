@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { ScrollView } from 'react-native-actions-sheet';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { CHINA_REGION_DATA } from '@/features/account/china-region-data';
 import { useDesignScale } from '@/hooks/use-design-scale';

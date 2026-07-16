@@ -223,7 +223,12 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
       setResolvedSupportedDevice(null);
 
       if (result.status === 'unsupported') {
-        setUnsupportedDeviceModel(result.deviceModel ?? null);
+        const detectedIdentity =
+          result.deviceBrand &&
+          result.deviceModel?.toLowerCase().startsWith(result.deviceBrand.toLowerCase())
+            ? result.deviceModel
+            : [result.deviceBrand, result.deviceModel].filter(Boolean).join(' ');
+        setUnsupportedDeviceModel(detectedIdentity || null);
         setDeviceSupportStatus('unsupported');
         return result;
       }

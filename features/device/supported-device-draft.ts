@@ -9,7 +9,7 @@ import { getCurrentDeviceIdentity } from './device-info';
 import {
   getDeviceModelMatchKeys,
   normalizeDeviceBrandForMatch,
-  normalizeDeviceModelForMatch,
+  resolveDeviceModelDisplayName,
 } from '@/utils/normalize-device-model';
 
 export type ResolvedSupportedDevice = {
@@ -30,10 +30,17 @@ function buildModelAssets(model: CatalogModel) {
 export async function resolveSupportedDeviceByModel(deviceModel: string | null) {
   const deviceIdentity = await getCurrentDeviceIdentity();
   const normalizedDeviceBrand = normalizeDeviceBrandForMatch(deviceIdentity.brand);
+  const detectedDeviceModel =
+    resolveDeviceModelDisplayName([deviceModel, ...deviceIdentity.modelCandidates]) ??
+    deviceModel ??
+    deviceIdentity.modelCandidates[0] ??
+    null;
   const deviceModelMatchKeys = new Set<string>();
 
   [deviceModel, ...deviceIdentity.modelCandidates].forEach((candidate) => {
-    getDeviceModelMatchKeys(candidate).forEach((matchKey) => deviceModelMatchKeys.add(matchKey));
+    getDeviceModelMatchKeys(candidate, { brand: deviceIdentity.brand }).forEach((matchKey) =>
+      deviceModelMatchKeys.add(matchKey)
+    );
   });
 
   if (deviceModelMatchKeys.size === 0) {
@@ -47,7 +54,11 @@ export async function resolveSupportedDeviceByModel(deviceModel: string | null) 
   });
 
   if (normalizedDeviceBrand && !hasBrandCandidate) {
-    return { status: 'not-detected' as const };
+    return {
+      status: 'unsupported' as const,
+      deviceBrand: deviceIdentity.brand,
+      deviceModel: detectedDeviceModel,
+    };
   }
 
   for (const brand of nextBrands) {
@@ -62,8 +73,10 @@ export async function resolveSupportedDeviceByModel(deviceModel: string | null) 
     }
 
     const models = await listCatalogModelsByBrand(brand);
-    const matchedModel = models.find(
-      (model) => deviceModelMatchKeys.has(normalizeDeviceModelForMatch(model.name))
+    const matchedModel = models.find((model) =>
+      Array.from(getDeviceModelMatchKeys(model.name, { brand: brand.label })).some((matchKey) =>
+        deviceModelMatchKeys.has(matchKey)
+      )
     );
 
     if (matchedModel) {
@@ -79,7 +92,8 @@ export async function resolveSupportedDeviceByModel(deviceModel: string | null) 
 
   return {
     status: 'unsupported' as const,
-    deviceModel,
+    deviceBrand: deviceIdentity.brand,
+    deviceModel: detectedDeviceModel,
   };
 }
 
