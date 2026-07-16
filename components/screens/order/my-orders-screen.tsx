@@ -18,7 +18,7 @@ import {
   useCountdownLabel,
 } from '@/components/order';
 import type { OrderRecord, OrderTabKey } from '@/features/order';
-import { getDisplayOrderStatus, useOrderStatusClock, useOrders } from '@/features/order';
+import { getDisplayOrderStatus, isPendingPaymentOrderError, useOrderStatusClock, useOrders } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
 import { useTransientToast } from '@/hooks/use-transient-toast';
@@ -325,6 +325,13 @@ export function MyOrdersScreen() {
       };
       setPaymentOrder(null);
     } catch (error) {
+      if (isPendingPaymentOrderError(error)) {
+        setPaymentOrder(null);
+        setActiveTab('pending-payment');
+        showToast(error.message);
+        return;
+      }
+
       if (isWechatPayCanceled(error)) {
         setPaymentOrder(null);
         showToast('已取消支付，订单仍为待支付');

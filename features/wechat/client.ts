@@ -45,6 +45,19 @@ const WECHAT_AUTH_SIMULATION_ENABLED =
 const WECHAT_PAY_SIMULATION_ENABLED =
   WECHAT_SIMULATION_ALLOWED && process.env.EXPO_PUBLIC_WECHAT_PAY_SIMULATION === '1';
 
+export class WechatPayPendingConfirmationError extends Error {
+  constructor(message = '未收到微信支付结果，请在订单列表确认后重试。') {
+    super(message);
+    this.name = 'WechatPayPendingConfirmationError';
+  }
+}
+
+export function isWechatPayPendingConfirmationError(
+  error: unknown
+): error is WechatPayPendingConfirmationError {
+  return error instanceof WechatPayPendingConfirmationError;
+}
+
 let registerTask: Promise<boolean> | null = null;
 let wechatSdkCache: WechatSdk | null | undefined;
 let activeWechatPayTask: Promise<
@@ -57,6 +70,12 @@ let activeWechatPayTask: Promise<
     }
 > | null = null;
 let nativeWechatPayLaunchTask: Promise<boolean> | null = null;
+
+function releaseNativeWechatPayLaunchTask(task?: Promise<boolean> | null) {
+  if (task && nativeWechatPayLaunchTask === task) {
+    nativeWechatPayLaunchTask = null;
+  }
+}
 
 function debugWechat(label: string, payload?: unknown) {
   debugLog('wechat', label, payload);
@@ -113,14 +132,10 @@ function launchWechatPay(wechatSdk: WechatSdk, options: PayOptions) {
   nativeWechatPayLaunchTask = launchTask;
   void launchTask.then(
     () => {
-      if (nativeWechatPayLaunchTask === launchTask) {
-        nativeWechatPayLaunchTask = null;
-      }
+      releaseNativeWechatPayLaunchTask(launchTask);
     },
     () => {
-      if (nativeWechatPayLaunchTask === launchTask) {
-        nativeWechatPayLaunchTask = null;
-      }
+      releaseNativeWechatPayLaunchTask(launchTask);
     }
   );
   return launchTask;
@@ -565,8 +580,10 @@ async function performWechatPay(
     }
   };
 
+  let launchTask: Promise<boolean> | null = null;
+
   try {
-    const launchTask = launchWechatPay(wechatSdk, options);
+    launchTask = launchWechatPay(wechatSdk, options);
     const appLeftTask = new Promise<{ type: 'app-left' }>((resolve) => {
       if (AppState.currentState !== 'active') {
         resolve({ type: 'app-left' });
@@ -622,7 +639,7 @@ async function performWechatPay(
               debugWechat('pay returned active without callback', {
                 graceMs: WECHAT_PAY_RETURN_GRACE_MS,
               });
-              reject(new Error('未收到微信支付结果，请在订单列表确认后重试。'));
+              reject(new WechatPayPendingConfirmationError());
             }, WECHAT_PAY_RETURN_GRACE_MS);
           };
 
@@ -661,6 +678,9 @@ async function performWechatPay(
     launchAppStateSubscriptionRef.current?.remove();
     removeAppActiveSubscription();
     payTask.dispose();
+    // Some Android SDK versions do not settle pay() after returning from WeChat.
+    // The callback/grace timeout above is terminal for this app-side attempt.
+    releaseNativeWechatPayLaunchTask(launchTask);
   }
 }
 

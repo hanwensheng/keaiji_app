@@ -17,7 +17,7 @@ import type { AccountProfile } from '@/features/account';
 import { useAccountProfile } from '@/features/account';
 import { loadDiyDraft } from '@/features/diy-editor/repository';
 import type { OrderProductSnapshot } from '@/features/order';
-import { useOrders } from '@/features/order';
+import { isPendingPaymentOrderError, useOrders } from '@/features/order';
 import { useFactoryTiffForDraft } from '@/features/factory-tiff';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
@@ -222,14 +222,25 @@ export function OrderConfirmScreen() {
         return;
       }
 
-      showToast('订单已创建，支付确认中，请在订单记录继续支付');
+      showToast('订单未支付，请在待支付订单中继续完成支付');
       router.replace({
-        pathname: '/mine-orders',
+        pathname: '/order-detail',
         params: {
-          tab: nextOrder.status === 'pending-payment' ? 'pending-payment' : 'all',
+          orderId: nextOrder.orderId,
         },
       });
     } catch (error) {
+      if (isPendingPaymentOrderError(error)) {
+        showToast(error.message);
+        router.replace({
+          pathname: '/order-detail',
+          params: {
+            orderId: error.orderId,
+          },
+        });
+        return;
+      }
+
       showToast(error instanceof Error ? error.message : '支付失败，请稍后重试');
     } finally {
       paySubmittingRef.current = false;

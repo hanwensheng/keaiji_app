@@ -9,7 +9,11 @@ import { backfillDiyDraftCatalogIdentity } from '@/features/diy-editor/catalog-i
 import { loadDiyDraft, saveDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyCraftMode, DiyDraft } from '@/features/diy-editor/types';
 import { uploadImageToRemote } from '@/features/app-cache/upload-repository';
-import { parseWechatPayOptions, requestWechatPay } from '@/features/wechat';
+import {
+  isWechatPayPendingConfirmationError,
+  parseWechatPayOptions,
+  requestWechatPay,
+} from '@/features/wechat';
 import {
   extractRemoteArray,
   normalizeRemoteHttpUrl,
@@ -37,6 +41,28 @@ const ORDER_REFUND_WINDOW_HOURS = 2;
 const DEVELOPMENT_ORDER_MOCK_ENABLED = Platform.OS === 'web';
 const DEVELOPMENT_ORDER_MOCK_IMAGE =
   'https://chinapass.oss-cn-beijing.aliyuncs.com/country/1760523902752_%E6%B5%8B%E8%AF%95%E5%9B%BE%E7%89%87.jpg';
+
+export class PendingPaymentOrderError extends Error {
+  readonly orderId: string;
+
+  constructor(orderId: string, message = '订单未支付，请在待支付订单中继续完成支付。') {
+    super(message);
+    this.name = 'PendingPaymentOrderError';
+    this.orderId = orderId;
+  }
+}
+
+export function isPendingPaymentOrderError(error: unknown): error is PendingPaymentOrderError {
+  return error instanceof PendingPaymentOrderError;
+}
+
+function isWechatPayCanceled(error: unknown) {
+  return error instanceof Error && error.message.includes('用户已取消操作');
+}
+
+function shouldKeepOrderPendingAfterWechatError(error: unknown) {
+  return isWechatPayPendingConfirmationError(error) || isWechatPayCanceled(error);
+}
 
 function debugOrder(label: string, payload?: unknown) {
   debugLog('order', label, payload);
@@ -1239,9 +1265,26 @@ export async function createPaidOrder(input: CreateOrderInput) {
     allowEmpty: true,
     fallbackMessage: '支付失败。',
   });
-  const wechatPayResult = await handleWechatPay(payPayload, {
-    resolveOnAppActive: true,
-  });
+  let wechatPayResult: WechatPayResult;
+
+  try {
+    wechatPayResult = await handleWechatPay(payPayload, {
+      resolveOnAppActive: true,
+    });
+  } catch (error) {
+    if (!shouldKeepOrderPendingAfterWechatError(error)) {
+      throw error;
+    }
+
+    debugOrder('create order payment pending confirmation', {
+      orderId: savedOrder.orderId,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    throw new PendingPaymentOrderError(
+      savedOrder.orderId,
+      isWechatPayCanceled(error) ? '已取消支付，订单仍为待支付。' : undefined
+    );
+  }
 
   const now = new Date().toISOString();
   const finalOrder = attachDraftIdToOrder(
@@ -1291,9 +1334,26 @@ export async function payOrder(orderId: string) {
     allowEmpty: true,
     fallbackMessage: '支付失败。',
   });
-  const wechatPayResult = await handleWechatPay(payPayload, {
-    resolveOnAppActive: true,
-  });
+  let wechatPayResult: WechatPayResult;
+
+  try {
+    wechatPayResult = await handleWechatPay(payPayload, {
+      resolveOnAppActive: true,
+    });
+  } catch (error) {
+    if (!shouldKeepOrderPendingAfterWechatError(error)) {
+      throw error;
+    }
+
+    debugOrder('pay order pending confirmation', {
+      orderId: currentOrder.orderId,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    throw new PendingPaymentOrderError(
+      currentOrder.orderId,
+      isWechatPayCanceled(error) ? '已取消支付，订单仍为待支付。' : undefined
+    );
+  }
 
   const now = new Date().toISOString();
   const finalOrder = attachDraftIdToOrder(

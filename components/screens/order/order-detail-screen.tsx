@@ -19,7 +19,7 @@ import {
   useCountdownLabel,
 } from '@/components/order';
 import type { OrderRecord } from '@/features/order';
-import { getDisplayOrderStatus, useOrders } from '@/features/order';
+import { getDisplayOrderStatus, isPendingPaymentOrderError, useOrders } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
 import { useTransientToast } from '@/hooks/use-transient-toast';
@@ -253,6 +253,11 @@ export function OrderDetailScreen() {
         params: { tab: 'pending-payment' },
       });
     } catch (error) {
+      if (isPendingPaymentOrderError(error)) {
+        showToast(error.message);
+        return;
+      }
+
       if (isWechatPayCanceled(error)) {
         showToast('已取消支付，订单仍为待支付');
         return;
@@ -384,16 +389,19 @@ export function OrderDetailScreen() {
     );
   }
 
+  const isPendingPayment = displayStatus === 'pending-payment';
+
   return (
     <>
       <MinePageShell
         title={displayStatus === 'closed' ? '交易关闭' : getDetailTitle(order)}
         onBack={safeBack}
-        backgroundColor={displayStatus === 'completed' ? '#F2F2F2' : displayStatus === 'pending-payment' ? '#FFFFFF' : undefined}
-        bodyPaddingHorizontal={14}
-        leftSlotWidth={displayStatus === 'pending-payment' ? 36 : undefined}
-        rightSlotWidth={displayStatus === 'pending-payment' ? 176 : 36}
-        footerPaddingTop={displayStatus === 'pending-receive' ? 6 : 12}
+        backgroundColor={displayStatus === 'completed' ? '#F2F2F2' : isPendingPayment ? '#F7F7F7' : undefined}
+        bodyPaddingHorizontal={isPendingPayment ? 20 : 14}
+        bodyPaddingTop={isPendingPayment ? 14 : undefined}
+        leftSlotWidth={isPendingPayment ? 28 : undefined}
+        rightSlotWidth={isPendingPayment ? 176 : 36}
+        footerPaddingTop={displayStatus === 'pending-receive' ? 6 : isPendingPayment ? 10 : 12}
         footerBottomMinimum={displayStatus === 'pending-receive' ? 8 : 16}
         footerBackgroundColor={hasFooterActions ? '#FFFFFF' : undefined}
         right={
@@ -470,14 +478,15 @@ export function OrderDetailScreen() {
           bounces={false}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{
-            gap: scaleSize(14),
+            gap: scaleSize(isPendingPayment ? 12 : 14),
             paddingBottom: scaleSize(16),
           }}>
-          {displayStatus === 'pending-payment' ? (
+          {isPendingPayment ? (
             <OrderSectionCard
+              elevated={false}
               style={{
-                paddingTop: scaleSize(6),
-                paddingBottom: scaleSize(6),
+                paddingTop: 0,
+                paddingBottom: 0,
               }}>
               <OrderAddressSummary
                 address={order.address}
@@ -514,8 +523,9 @@ export function OrderDetailScreen() {
           ) : null}
 
           <OrderSectionCard
+            elevated={isPendingPayment ? false : undefined}
             style={{
-              paddingTop: scaleSize(16),
+              paddingTop: scaleSize(isPendingPayment ? 32 : 16),
               paddingBottom: scaleSize(16),
             }}>
             <OrderProductHeader
@@ -539,7 +549,7 @@ export function OrderDetailScreen() {
 
             <View
               style={{
-                marginTop: scaleSize(16),
+                marginTop: scaleSize(isPendingPayment ? 30 : 16),
                 borderTopWidth: 1,
                 borderTopColor: '#F0F0F0',
                 paddingTop: scaleSize(10),
@@ -550,6 +560,14 @@ export function OrderDetailScreen() {
                   <OrderInfoRow label="订单运费" value="免配送费" />
                   <OrderInfoRow label="优惠金额" value={`-¥ ${formatPrice(order.couponDiscount)}`} />
                   <OrderInfoRow label="需付款" value={`¥${formatPrice(order.payableAmount)}`} valueColor="#222222" />
+                  <View
+                    style={{
+                      marginTop: scaleSize(10),
+                      marginBottom: scaleSize(10),
+                      borderTopWidth: 1,
+                      borderTopColor: '#F0F0F0',
+                    }}
+                  />
                   <OrderInfoRow label="发货时间" value="按制作工艺进度预计3天内发货" />
                   <OrderInfoRow
                     label="订单编号"
