@@ -80,7 +80,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
   const draftCreatedRef = useRef(false);
   const activeDeviceCheckPromiseRef = useRef<Promise<Awaited<ReturnType<typeof resolveSupportedDeviceByModel>>> | null>(null);
   const recognitionAnimationWasShownRef = useRef(false);
-  const recognitionAnimationShownCommittedRef = useRef(false);
+  const recognitionAnimationReadyRef = useRef(false);
   const recognitionFailureShownRef = useRef(false);
 
   useEffect(() => {
@@ -359,12 +359,11 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
   }, [router]);
 
   const handleRecognitionAnimationReady = useCallback(() => {
-    if (recognitionAnimationShownCommittedRef.current) {
+    if (recognitionAnimationReadyRef.current) {
       return;
     }
 
-    recognitionAnimationShownCommittedRef.current = true;
-    void commitDeviceRecognitionAnimationShownThisLaunch().catch(() => undefined);
+    recognitionAnimationReadyRef.current = true;
   }, []);
 
   const isWorking = launchingDesign;
@@ -407,6 +406,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
               }
               onRecognitionAnimationReady={handleRecognitionAnimationReady}
               onRecognitionAnimationDismissed={() => {
+                void commitDeviceRecognitionAnimationShownThisLaunch().catch(() => undefined);
                 setShowRecognitionAnimation(false);
                 setRecognitionAnimationDismissed(true);
               }}

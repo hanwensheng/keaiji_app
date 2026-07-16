@@ -121,7 +121,7 @@ function logApiRequest(config: InternalAxiosRequestConfig) {
   console.log(
     [
       `[API][REQ][${config.requestId ?? '-'}] ${method} ${url}`,
-      `headers:\n${toDebugJson(headers)}`,
+      // `headers:\n${toDebugJson(headers)}`,
       `query:\n${toDebugJson(query)}`,
       `body:\n${toDebugJson(body)}`,
     ].join('\n')

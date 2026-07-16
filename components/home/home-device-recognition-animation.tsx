@@ -1,15 +1,18 @@
-import { Asset } from 'expo-asset';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
   Image,
+  type ImageSourcePropType,
 } from 'react-native';
+
+import {
+  preloadDeviceRecognitionGif,
+  retryDeviceRecognitionGif,
+} from '@/features/home-entry-animation/recognition-gif';
 
 const AUTO_COLLAPSE_DELAY_MS = 6000;
 const COLLAPSE_DURATION_MS = 420;
-const GIF_READY_FALLBACK_MS = 600;
-const RECOGNITION_GIF_SOURCE = require('@/assets/images/home-device-recognition.gif');
 
 type HomeDeviceRecognitionAnimationProps = {
   width: number;
@@ -29,13 +32,25 @@ export function HomeDeviceRecognitionAnimation({
   onDismissed,
 }: HomeDeviceRecognitionAnimationProps) {
   const [gifReady, setGifReady] = useState(false);
+  const [gifSource, setGifSource] = useState<ImageSourcePropType | null>(null);
+  const [imageRetryKey, setImageRetryKey] = useState(0);
   const dismissingRef = useRef(false);
   const dismissedRef = useRef(false);
   const readyNotifiedRef = useRef(false);
   const progress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    void Asset.fromModule(RECOGNITION_GIF_SOURCE).downloadAsync().catch(() => undefined);
+    let active = true;
+
+    void preloadDeviceRecognitionGif().then(({ source }) => {
+      if (active) {
+        setGifSource(source);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const notifyDismissed = useCallback(() => {
@@ -75,11 +90,18 @@ export function HomeDeviceRecognitionAnimation({
     onReady?.();
   }, [onReady]);
 
-  useEffect(() => {
-    const timer = setTimeout(markGifReady, GIF_READY_FALLBACK_MS);
+  const retryGifRender = useCallback(() => {
+    if (dismissedRef.current || readyNotifiedRef.current) {
+      return;
+    }
 
-    return () => clearTimeout(timer);
-  }, [markGifReady]);
+    void retryDeviceRecognitionGif().then(({ source }) => {
+      if (!dismissedRef.current && !readyNotifiedRef.current) {
+        setGifSource(source);
+        setImageRetryKey((current) => current + 1);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     if (!gifReady) {
@@ -109,12 +131,16 @@ export function HomeDeviceRecognitionAnimation({
         ],
         zIndex: 10,
       }}>
-      <Image
-        onLoad={markGifReady}
-        resizeMode="contain"
-        source={RECOGNITION_GIF_SOURCE}
-        style={{ width: '100%', height: '100%' }}
-      />
+      {gifSource ? (
+        <Image
+          key={imageRetryKey}
+          onError={retryGifRender}
+          onLoad={markGifReady}
+          resizeMode="contain"
+          source={gifSource}
+          style={{ width: '100%', height: '100%' }}
+        />
+      ) : null}
     </Animated.View>
   );
 }

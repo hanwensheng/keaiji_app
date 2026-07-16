@@ -7,6 +7,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 import { PrivacyConsentModal } from "@/components/onboarding/privacy-consent-modal";
 
+import { preloadDeviceRecognitionGif } from "@/features/home-entry-animation/recognition-gif";
 import { useDesignScale } from "@/hooks/use-design-scale";
 
 const PRIVACY_ACCEPTED_KEY = "launch_gate_privacy_accepted";
@@ -50,6 +51,7 @@ export function LaunchScreen() {
   const router = useRouter();
   const [checked, setChecked] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [recognitionGifReady, setRecognitionGifReady] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const acceptingRef = useRef(false);
 
@@ -57,6 +59,11 @@ export function LaunchScreen() {
 
   useEffect(() => {
     let active = true;
+    void preloadDeviceRecognitionGif().then(() => {
+      if (active) {
+        setRecognitionGifReady(true);
+      }
+    });
     AsyncStorage.getItem(PRIVACY_ACCEPTED_KEY).then((value) => {
       if (!active) return;
       if (value === "true") {
@@ -72,10 +79,10 @@ export function LaunchScreen() {
   }, []);
 
   useEffect(() => {
-    if (checked && privacyAccepted) {
+    if (checked && privacyAccepted && recognitionGifReady) {
       router.replace("/home");
     }
-  }, [checked, privacyAccepted, router]);
+  }, [checked, privacyAccepted, recognitionGifReady, router]);
 
   const handleAccept = useCallback(async () => {
     if (acceptingRef.current) return;
