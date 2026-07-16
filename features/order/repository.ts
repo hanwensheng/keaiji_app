@@ -1161,6 +1161,14 @@ export async function loadOrderRecords() {
   return ordersWithDraftIds;
 }
 
+export async function loadCachedOrderRecords() {
+  if (!getAccessToken()) {
+    return [] as OrderRecord[];
+  }
+
+  return readStoredOrderRecords();
+}
+
 export async function createPaidOrder(input: CreateOrderInput) {
   // 一期联调不接优惠券，统一忽略本地优惠券输入，避免金额与后端口径不一致。
   const phaseOneInput: CreateOrderInput = {

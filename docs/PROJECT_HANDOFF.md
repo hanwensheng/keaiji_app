@@ -99,7 +99,7 @@ Primary files:
 - `components/home/home-entry-overlay.tsx`
 - `components/home/home-device-recognition-animation.tsx`
 - `features/home-entry-animation/repository.ts`
-- `features/device/native-device-info.ts`
+- `features/device/device-info.ts`
 - `features/device/supported-device-draft.ts`
 - `utils/normalize-device-model.ts`
 
@@ -119,7 +119,9 @@ SelectCraftScreen
 
 The recognition animation decision is evaluated once per launch regardless of whether drafts already exist. It only uses the local `home.device-recognition-animation.open-count.v1` `openCount`: launches 1-3 show the animation, and launch 4+ stays hidden. It no longer grants extra shows from app-version changes, install timestamps, or a behavior revision; cross-device/account rules should be added later through backend capability. LaunchScreen downloads the bundled GIF through `features/home-entry-animation/recognition-gif.ts` and obtains its native local URI; `Image.prefetch` is only a bounded prewarm and must not block launch when Android release cannot prefetch a local GIF. A positive decision must remain reusable across transient home remounts and is consumed only after the animation collapses. The model image and creation action stay hidden while the decision is pending. The GIF is rendered from that local URI by the native React Native `Image` path on both platforms; do not replace its real image-ready signal with a WebView HTML load event and do not dismiss the animation from image error events. A render error waits before revalidating and remounting the URI, so it cannot spin synchronously on the module source. It automatically collapses six seconds after the real image load before revealing the detected model or opening the failure sheet. The animation layer must not retain touch control. AboutScreen's seven-version-tap reset explicitly awaits `clearDeviceRecognitionAnimationCache()`, which removes current/legacy counters and resets the module-level launch decision.
 
-Android device detection uses the native `KeaijiDeviceInfo` package in Dev Client/Release to collect market-name system properties and `Build.*` candidates before falling back to `expo-device`. JS normalization must reject personal device names, generic values, and unmatched internal model codes instead of displaying them as real models. Expo Go cannot use the native module and remains a fallback-only environment for this path.
+All ActionSheet-based business overlays go through `components/ui/bottom-sheet-modal.tsx`. Its explicit closed/opening/open/closing phase prevents repeated `show()` calls while the native opening animation has not yet updated `isOpen()`, and a module-level owner allows only one BottomSheet instance to be active at a time. Home device sheets additionally use the synchronous `features/sheet-queue` state and clear that state when the entry overlay unmounts, so stale or rapid taps cannot stack unsupported/not-detected sheets.
+
+Device detection uses `react-native-device-info` as its only source. `getModel()` and `getBrand()` are primary; iOS also uses `getDeviceId()` as a catalog-match fallback, while Android `getDevice()` and `getProduct()` are match-only candidates. Expo Go has no native plugin and must follow the manual model-selection path; there is no `expo-device` or custom-native-module fallback.
 
 Critical invariant: My Designs is derived from paid-order-linked draft IDs. A draft marked ready is not automatically a design.
 
@@ -191,6 +193,8 @@ Export rules:
 
 The editor's overflow layer interaction is bounded by the middle workspace: enlarged images and selection handles remain usable outside the phone-case outline but must not draw over or intercept the header, toolbar, or footer. Design preview must unmount its native 3D WebView before popping the route so the returned editor cannot inherit a stale native touch surface.
 
+The hidden export canvas is a sibling of the clipped interactive viewport, not its child. Dual-layer submit closes the confirmation Sheet first, then captures composite/background/foreground outputs with a native timeout; moving the export host under an `overflow: hidden` ancestor can stall `captureRef`.
+
 ### 4.4 Preview And 3D Rendering
 
 Primary files:
@@ -255,7 +259,7 @@ Payment protection exists at two levels:
 
 `OrderProductSnapshot` persists brand, model, effect, and material identifiers. Remote order mapping must keep those fields so rebuy does not depend on a local DIY draft. The save boundary validates every OpenAPI-required product field before calling `/v1/ordOrder/save`.
 
-DIY drafts are device-local and survive logout/login. The repository incrementally merges legacy guest/current-account scoped indexes into the device index. Order confirmation re-checks auth and reloads its draft/order snapshot whenever the screen regains focus.
+DIY drafts are device-local and survive logout/login. The repository reads only the current device-level index and does not migrate legacy guest/account-scoped indexes. Order confirmation re-checks auth and reloads its draft/order snapshot whenever the screen regains focus.
 
 The factory TIFF template is currently only `17PROMAX`: 2367 x 5000, 600 DPI, CMYK. The feature layer de-duplicates in-flight jobs by draft ID and persists status/URI/template/error on the draft. The native module is unavailable in Expo Go and web.
 

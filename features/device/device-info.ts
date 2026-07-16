@@ -1,0 +1,89 @@
+import { Platform } from 'react-native';
+
+type ReactNativeDeviceInfo = typeof import('react-native-device-info').default;
+
+export type CurrentDeviceIdentity = {
+  brand: string | null;
+  modelCandidates: string[];
+};
+
+function getDeviceInfoModule(): ReactNativeDeviceInfo | null {
+  try {
+    return require('react-native-device-info').default as ReactNativeDeviceInfo;
+  } catch {
+    // Expo Go does not contain this native module. The app must use a Dev Client or native build.
+    return null;
+  }
+}
+
+function normalizeDeviceInfoValue(value?: string | null) {
+  const normalizedValue = value?.trim();
+
+  if (!normalizedValue || normalizedValue.toLowerCase() === 'unknown') {
+    return null;
+  }
+
+  return normalizedValue;
+}
+
+function appendUniqueCandidate(candidates: string[], value?: string | null) {
+  const normalizedValue = normalizeDeviceInfoValue(value);
+
+  if (normalizedValue && !candidates.includes(normalizedValue)) {
+    candidates.push(normalizedValue);
+  }
+}
+
+export function getDeviceInfoModelCandidates() {
+  const deviceInfo = getDeviceInfoModule();
+  const candidates: string[] = [];
+
+  if (!deviceInfo) {
+    return candidates;
+  }
+
+  appendUniqueCandidate(candidates, deviceInfo.getModel());
+
+  if (Platform.OS === 'ios') {
+    appendUniqueCandidate(candidates, deviceInfo.getDeviceId());
+  }
+
+  return candidates;
+}
+
+export function getCurrentDeviceBrand() {
+  const deviceInfo = getDeviceInfoModule();
+
+  if (!deviceInfo) {
+    return null;
+  }
+
+  return (
+    normalizeDeviceInfoValue(deviceInfo.getBrand()) ??
+    normalizeDeviceInfoValue(deviceInfo.getManufacturerSync())
+  );
+}
+
+export async function getCurrentDeviceIdentity(): Promise<CurrentDeviceIdentity> {
+  const deviceInfo = getDeviceInfoModule();
+  const modelCandidates = getDeviceInfoModelCandidates();
+  let brand = getCurrentDeviceBrand();
+
+  if (!deviceInfo) {
+    return { brand, modelCandidates };
+  }
+
+  if (Platform.OS === 'android') {
+    const [device, product, manufacturer] = await Promise.all([
+      deviceInfo.getDevice().catch(() => 'unknown'),
+      deviceInfo.getProduct().catch(() => 'unknown'),
+      deviceInfo.getManufacturer().catch(() => 'unknown'),
+    ]);
+
+    appendUniqueCandidate(modelCandidates, device);
+    appendUniqueCandidate(modelCandidates, product);
+    brand = brand ?? normalizeDeviceInfoValue(manufacturer);
+  }
+
+  return { brand, modelCandidates };
+}

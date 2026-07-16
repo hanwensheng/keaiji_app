@@ -19,6 +19,7 @@ import type { DiyDraft } from '@/features/diy-editor/types';
 import {
   clearSheetQueue,
   dismissSheet,
+  getCurrentSheet,
   requestSheet,
   useSheetQueue,
 } from '@/features/sheet-queue';
@@ -162,16 +163,19 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
   useEffect(() => {
     if (shouldRunDeviceRecognition) {
       draftCreatedRef.current = false;
-      return;
+    } else {
+      clearSheetQueue();
+      lastAutoResolvedModelRef.current = null;
+      lastPrefetchedModelAssetKeyRef.current = null;
+      activeDeviceCheckPromiseRef.current = null;
+      matchingDeviceRef.current = false;
+      launchingDesignRef.current = false;
+      setLaunchingDesign(false);
     }
 
-    clearSheetQueue();
-    lastAutoResolvedModelRef.current = null;
-    lastPrefetchedModelAssetKeyRef.current = null;
-    activeDeviceCheckPromiseRef.current = null;
-    matchingDeviceRef.current = false;
-    launchingDesignRef.current = false;
-    setLaunchingDesign(false);
+    return () => {
+      clearSheetQueue();
+    };
   }, [shouldRunDeviceRecognition]);
 
   // 设备检测核心函数
@@ -239,7 +243,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
       return;
     }
 
-    if (currentSheet !== null) {
+    if (getCurrentSheet() !== null) {
       return;
     }
 
@@ -259,7 +263,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
       !recognitionAnimationDismissed ||
       !recognitionAnimationWasShownRef.current ||
       recognitionFailureShownRef.current ||
-      currentSheet !== null
+      getCurrentSheet() !== null
     ) {
       return;
     }
@@ -315,7 +319,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
       return;
     }
 
-    if (currentSheet !== null) {
+    if (getCurrentSheet() !== null) {
       return;
     }
 
@@ -339,7 +343,6 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
     requestSheet(deviceModel ? SHEET_ID.UNSUPPORTED : SHEET_ID.NOT_DETECTED);
   }, [
     createDraftFromMatchedModel,
-    currentSheet,
     deviceSupportStatus,
     resolvedSupportedDevice,
   ]);

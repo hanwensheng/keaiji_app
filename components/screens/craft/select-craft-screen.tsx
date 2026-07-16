@@ -27,7 +27,6 @@ import {
   type CatalogMaterial,
 } from '@/features/catalog';
 import { createDraftFromSupportedDevice, resolveSupportedDeviceByModel } from '@/features/device/supported-device-draft';
-import { backfillDiyDraftCatalogIdentity } from '@/features/diy-editor/catalog-identity';
 import {
   clearActiveDiyDraftId,
   createDiyDraft,
@@ -41,7 +40,7 @@ import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy-ed
 import type { DiyDraft, DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy-editor/types';
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
 import { useCurrentRouteReturnTo } from '@/hooks/use-current-route-return-to';
-import { loadOrderRecords, type OrderRecord } from '@/features/order';
+import { loadCachedOrderRecords, loadOrderRecords, type OrderRecord } from '@/features/order';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useRequireLogin } from '@/hooks/use-require-login';
@@ -83,6 +82,27 @@ const MY_DESIGNS_TAB_ID = '__my_designs__';
 const HOME_TAB_BAR_FLOATING_HEIGHT = 60;
 const HOME_TAB_BAR_TOP_PADDING = 8;
 const CRAFT_ACTION_TAB_BAR_GAP = 10;
+const HOME_DEVICE_RESOLVE_TIMEOUT_MS = 5000;
+
+async function resolveSupportedDeviceWithTimeout(deviceModel: string | null) {
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+  try {
+    return await Promise.race([
+      resolveSupportedDeviceByModel(deviceModel),
+      new Promise<{ status: 'not-detected' }>((resolve) => {
+        timeoutId = setTimeout(
+          () => resolve({ status: 'not-detected' }),
+          HOME_DEVICE_RESOLVE_TIMEOUT_MS
+        );
+      }),
+    ]);
+  } finally {
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
+  }
+}
 type CraftBottomActionsProps = {
   /** 是否展示底部操作区。 */
   visible: boolean;
@@ -549,6 +569,8 @@ export function SelectCraftScreen() {
     null
   );
   const previewOpeningRef = useRef(false);
+  const hasResolvedDraftOnceRef = useRef(false);
+  const hydrateDraftPromiseRef = useRef<Promise<void> | null>(null);
   /**
    * 顶部 tab 切换时记录最新一次目标 draftId，用于在异步加载回调里
    * 丢弃过期结果，避免快速连续点击多个 tab 时旧加载结果覆盖新状态。
@@ -637,21 +659,26 @@ export function SelectCraftScreen() {
    * 同步本地草稿集合：未支付草稿留在顶部待提交，已支付订单关联草稿进入“我的设计”。
    *
    * 性能要点：
-   * - `readDiyDraftIndex` 内部已对每个草稿做过一次完整文件加载并把 brandName/
-   *   brandLogoUri/coverPreviewUri 写入索引项。pending 草稿展示只需要这些字段，
-   *   因此不再为每个 pending 草稿再 `loadDiyDraft`，避免 N 次重复的 JSON 解析
-   *   与 `buildDraftSummary` 全量聚合（这是多机型工作区切换/新增卡顿的主因）。
+   * - 索引直接提供 pending 草稿展示字段，不读取完整草稿。
    * - paid 草稿仍需要完整草稿来拿 effectLabel/materialLabel/renderedPreviewUri，
    *   索引里没有，保留 loadDiyDraft。
    * - 仅在确实存在缺少 brandLogo 的草稿时才拉取 catalog 品牌列表回填，
    *   常态下整次刷新可以完全跳过这个网络/缓存请求。
-   * - index、订单、catalog、paid 全部并发，不再串行 await。
+   * - 首屏只读取本地订单缓存，远端订单在页面可操作后后台刷新。
    */
-  const hydrateDraftTabs = useCallback(async () => {
-    const [indexItems, orders] = await Promise.all([
-      readDiyDraftIndex(),
-      loadOrderRecords().catch(() => [] as OrderRecord[]),
-    ]);
+  const hydrateDraftTabs = useCallback(async (orderRecords?: OrderRecord[]) => {
+    const indexItems = await readDiyDraftIndex();
+
+    if (indexItems.length === 0) {
+      setDraftTabDetails({});
+      return {
+        paidDraftIds: new Set<string>(),
+        pendingDraftItems: [] as DiyDraftIndexItem[],
+        paidDesignItems: [] as MyDesignCardItem[],
+      };
+    }
+
+    const orders = orderRecords ?? (await loadCachedOrderRecords().catch(() => [] as OrderRecord[]));
 
     const paidDraftIds = new Set(
       orders
@@ -759,6 +786,7 @@ export function SelectCraftScreen() {
       setDiySummary(null);
       setPreviewModelAssets({});
       setActiveHomePrimaryTab('my-designs');
+      hasResolvedDraftOnceRef.current = true;
       setHasResolvedDraftOnce(true);
       return;
     }
@@ -780,6 +808,7 @@ export function SelectCraftScreen() {
       setDiySummary(null);
       setPreviewModelAssets({});
       setActiveHomePrimaryTab('my-designs');
+      hasResolvedDraftOnceRef.current = true;
       setHasResolvedDraftOnce(true);
       return;
     }
@@ -800,12 +829,12 @@ export function SelectCraftScreen() {
       caseModelGlbUri: nextDraft.product.caseModelGlbUri,
       craftMode: nextDraft.product.craftMode,
     });
-    if (!hasResolvedDraftOnce) {
+    if (!hasResolvedDraftOnceRef.current) {
       setActiveHomePrimaryTab(routeTab === 'my-designs' ? 'my-designs' : 'craft');
     }
+    hasResolvedDraftOnceRef.current = true;
     setHasResolvedDraftOnce(true);
   }, [
-    hasResolvedDraftOnce,
     hydrateDraftTabs,
     params.draftId,
     params.model,
@@ -827,6 +856,7 @@ export function SelectCraftScreen() {
     setActiveHomePrimaryTab('my-designs');
     setCreatingDraft(false);
     setTransitioningMessage(null);
+    hasResolvedDraftOnceRef.current = true;
     setHasResolvedDraftOnce(true);
   }, []);
 
@@ -848,6 +878,7 @@ export function SelectCraftScreen() {
       craftMode: nextDraft.product.craftMode,
     });
     setActiveHomePrimaryTab('craft');
+    hasResolvedDraftOnceRef.current = true;
     setHasResolvedDraftOnce(true);
     setDraftTabs((currentItems) => [
       {
@@ -871,8 +902,20 @@ export function SelectCraftScreen() {
     }));
   }, []);
 
-  useEffect(() => {
-    void hydrateDraft().catch(handleHydrateDraftError);
+  const runHydrateDraft = useCallback(() => {
+    if (hydrateDraftPromiseRef.current) {
+      return hydrateDraftPromiseRef.current;
+    }
+
+    const hydratePromise = hydrateDraft()
+      .catch(handleHydrateDraftError)
+      .finally(() => {
+        if (hydrateDraftPromiseRef.current === hydratePromise) {
+          hydrateDraftPromiseRef.current = null;
+        }
+      });
+    hydrateDraftPromiseRef.current = hydratePromise;
+    return hydratePromise;
   }, [handleHydrateDraftError, hydrateDraft]);
 
   useEffect(() => {
@@ -887,11 +930,28 @@ export function SelectCraftScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      let active = true;
       previewOpeningRef.current = false;
       setPreviewing(false);
-      void hydrateDraft().catch(handleHydrateDraftError);
+      void runHydrateDraft();
       void hydrateCatalogOptions();
-    }, [handleHydrateDraftError, hydrateCatalogOptions, hydrateDraft])
+
+      void loadOrderRecords()
+        .then((orders) => hydrateDraftTabs(orders))
+        .then((result) => {
+          if (!active) {
+            return;
+          }
+
+          setDraftTabs(result.pendingDraftItems);
+          setMyDesignItems(result.paidDesignItems);
+        })
+        .catch(() => undefined);
+
+      return () => {
+        active = false;
+      };
+    }, [hydrateCatalogOptions, hydrateDraftTabs, runHydrateDraft])
   );
 
   const selectedEffectTitle =
@@ -1012,7 +1072,7 @@ export function SelectCraftScreen() {
   const handleAddCurrentModelDesign = useCallback(async () => {
     try {
       setCreatingDraft(true);
-      const supportedDeviceResult = await resolveSupportedDeviceByModel(currentDeviceModel);
+      const supportedDeviceResult = await resolveSupportedDeviceWithTimeout(currentDeviceModel);
 
       if (supportedDeviceResult.status === 'supported') {
         const nextDraft = await createDraftFromSupportedDevice(
@@ -1021,84 +1081,49 @@ export function SelectCraftScreen() {
         );
 
         await setActiveDiyDraftId(nextDraft.draftId);
-        setCurrentDraftId(nextDraft.draftId);
-        setCurrentModel(nextDraft.product.modelName);
-        setSelectedEffectKey(nextDraft.product.effectKey ?? null);
-        setSelectedEffectLabel(nextDraft.product.effectLabel ?? null);
-        setSelectedMaterialKey(nextDraft.product.materialKey ?? null);
-        setSelectedMaterialLabel(nextDraft.product.materialLabel ?? null);
-        setSelectedVariantKey(nextDraft.product.materialVariantKey ?? null);
-        setDiySummary(nextDraft.summary);
-        setPreviewModelAssets({
-          caseBackImageUri: nextDraft.product.caseBackImageUri,
-          caseBaseImageUri: nextDraft.product.caseBaseImageUri,
-          caseMaterialImageUri: nextDraft.product.caseMaterialImageUri,
-          caseMaskImageUri: nextDraft.product.caseMaskImageUri,
-          caseModelGlbUri: nextDraft.product.caseModelGlbUri,
-          craftMode: nextDraft.product.craftMode,
-        });
-        setActiveHomePrimaryTab('craft');
-        const tabResult1 = await hydrateDraftTabs();
-        setDraftTabs(tabResult1.pendingDraftItems);
-        setMyDesignItems(tabResult1.paidDesignItems);
+        handleHomeDraftCreated(nextDraft);
+        void hydrateDraftTabs().then((result) => {
+          setDraftTabs(result.pendingDraftItems);
+          setMyDesignItems(result.paidDesignItems);
+        }).catch(() => undefined);
         return;
       }
 
       const loadedCurrentDraft = currentDraftId ? await loadDiyDraft(currentDraftId) : null;
-      const currentDraft = loadedCurrentDraft
-        ? await backfillDiyDraftCatalogIdentity(loadedCurrentDraft)
-        : null;
-      const nextModelName = currentDraft?.product.modelName ?? currentModel;
-      const nextBrandName = currentDraft?.product.brandName;
 
-      if (!nextModelName || nextModelName === '选择手机型号') {
-        setActiveHomePrimaryTab('craft');
-        showToast('当前设备机型暂未识别，请手动选择手机型号');
-        router.push('/select-device-model');
+      if (loadedCurrentDraft) {
+        const nextDraft = await createDiyDraft({
+          brandId: loadedCurrentDraft.product.brandId,
+          modelName: loadedCurrentDraft.product.modelName,
+          modelId: loadedCurrentDraft.product.modelId,
+          brandName: loadedCurrentDraft.product.brandName,
+          brandLogoUri: loadedCurrentDraft.product.brandLogoUri,
+          caseBaseImageUri: loadedCurrentDraft.product.caseBaseImageUri,
+          caseBackImageUri: loadedCurrentDraft.product.caseBackImageUri,
+          caseLineImageUri: loadedCurrentDraft.product.caseLineImageUri,
+          caseMaskImageUri: loadedCurrentDraft.product.caseMaskImageUri,
+          caseModelGlbUri: loadedCurrentDraft.product.caseModelGlbUri,
+          craftMode: 'single',
+        });
+
+        await setActiveDiyDraftId(nextDraft.draftId);
+        handleHomeDraftCreated(nextDraft);
+        void hydrateDraftTabs().then((result) => {
+          setDraftTabs(result.pendingDraftItems);
+          setMyDesignItems(result.paidDesignItems);
+        }).catch(() => undefined);
         return;
       }
 
-      const nextDraft = await createDiyDraft({
-        brandId: currentDraft?.product.brandId,
-        modelName: nextModelName,
-        modelId: currentDraft?.product.modelId,
-        brandName: nextBrandName,
-        brandLogoUri: currentDraft?.product.brandLogoUri,
-        caseBaseImageUri: currentDraft?.product.caseBaseImageUri,
-        caseBackImageUri: currentDraft?.product.caseBackImageUri,
-        caseLineImageUri: currentDraft?.product.caseLineImageUri,
-        caseMaskImageUri: currentDraft?.product.caseMaskImageUri,
-        caseModelGlbUri: currentDraft?.product.caseModelGlbUri,
-        craftMode: 'single',
-      });
-
-      await setActiveDiyDraftId(nextDraft.draftId);
-      setCurrentDraftId(nextDraft.draftId);
-      setCurrentModel(nextDraft.product.modelName);
-      setSelectedEffectKey(nextDraft.product.effectKey ?? null);
-      setSelectedEffectLabel(nextDraft.product.effectLabel ?? null);
-      setSelectedMaterialKey(nextDraft.product.materialKey ?? null);
-      setSelectedMaterialLabel(nextDraft.product.materialLabel ?? null);
-      setSelectedVariantKey(nextDraft.product.materialVariantKey ?? null);
-      setDiySummary(nextDraft.summary);
-      setPreviewModelAssets({
-        caseBackImageUri: nextDraft.product.caseBackImageUri,
-        caseBaseImageUri: nextDraft.product.caseBaseImageUri,
-        caseMaterialImageUri: nextDraft.product.caseMaterialImageUri,
-        caseMaskImageUri: nextDraft.product.caseMaskImageUri,
-        caseModelGlbUri: nextDraft.product.caseModelGlbUri,
-        craftMode: nextDraft.product.craftMode,
-      });
       setActiveHomePrimaryTab('craft');
-      const tabResult2 = await hydrateDraftTabs();
-      setDraftTabs(tabResult2.pendingDraftItems);
-      setMyDesignItems(tabResult2.paidDesignItems);
+      showToast('当前设备机型暂未识别，请手动选择手机型号');
+      router.push('/select-device-model');
     } catch {
       showToast('添加失败，请稍后重试');
     } finally {
       setCreatingDraft(false);
     }
-  }, [currentDeviceModel, currentDraftId, currentModel, hydrateDraftTabs, router, showToast]);
+  }, [currentDeviceModel, currentDraftId, handleHomeDraftCreated, hydrateDraftTabs, router, showToast]);
 
   /**
    * 预览当前最新成图。

@@ -155,45 +155,6 @@ function ensureDraftDirectories(draftId: string):
   };
 }
 
-function sanitizeAccountStorageToken(value: string) {
-  return value.trim().replace(/[^0-9A-Za-z_-]/g, '_').slice(0, 80);
-}
-
-async function readLegacyScopedDiyStorageKeys() {
-  const keys = new Set<string>([
-    `${DIY_DRAFT_INDEX_STORAGE_KEY}:guest`,
-    `${DIY_ACTIVE_DRAFT_STORAGE_KEY}:guest`,
-  ]);
-
-  if (!getAccessToken()) {
-    return Array.from(keys);
-  }
-
-  const accountProfileRaw = await AsyncStorage.getItem('account.profile.v1');
-
-  if (!accountProfileRaw) {
-    return Array.from(keys);
-  }
-
-  try {
-    const accountProfile = JSON.parse(accountProfileRaw) as {
-      userId?: string;
-      phone?: string;
-    };
-    const stableAccountId = accountProfile.userId || accountProfile.phone;
-
-    if (typeof stableAccountId === 'string' && stableAccountId.trim()) {
-      const scope = `user-${sanitizeAccountStorageToken(stableAccountId)}`;
-      keys.add(`${DIY_DRAFT_INDEX_STORAGE_KEY}:${scope}`);
-      keys.add(`${DIY_ACTIVE_DRAFT_STORAGE_KEY}:${scope}`);
-    }
-  } catch {
-    // ignore invalid legacy profile payload
-  }
-
-  return Array.from(keys);
-}
-
 function parseStoredDiyDraftIndex(raw?: string | null) {
   if (!raw) {
     return [] as DiyDraftIndexItem[];
@@ -207,69 +168,11 @@ function parseStoredDiyDraftIndex(raw?: string | null) {
   }
 }
 
-async function migrateLegacyScopedDiyStorageIfNeeded() {
-  const legacyKeys = await readLegacyScopedDiyStorageKeys();
-  const entries = new Map(
-    await AsyncStorage.multiGet([
-      DIY_DRAFT_INDEX_STORAGE_KEY,
-      DIY_ACTIVE_DRAFT_STORAGE_KEY,
-      ...legacyKeys,
-    ])
-  );
-  const currentIndexItems = parseStoredDiyDraftIndex(entries.get(DIY_DRAFT_INDEX_STORAGE_KEY));
-  const mergedIndexItems = new Map(currentIndexItems.map((item) => [item.draftId, item]));
-  const currentActiveDraftId = entries.get(DIY_ACTIVE_DRAFT_STORAGE_KEY)?.trim() || null;
-  let migratedActiveDraftId = currentActiveDraftId;
-
-  legacyKeys.forEach((key) => {
-    const value = entries.get(key);
-    if (!value) {
-      return;
-    }
-
-    if (key.startsWith(DIY_DRAFT_INDEX_STORAGE_KEY)) {
-      parseStoredDiyDraftIndex(value).forEach((item) => {
-        if (mergedIndexItems.has(item.draftId)) {
-          return;
-        }
-
-        mergedIndexItems.set(item.draftId, item);
-      });
-
-      return;
-    }
-
-    if (!migratedActiveDraftId) {
-      const normalizedDraftId = value.trim();
-
-      if (normalizedDraftId) {
-        migratedActiveDraftId = normalizedDraftId;
-      }
-    }
-  });
-
-  const nextIndexItems = Array.from(mergedIndexItems.values());
-
-  if (JSON.stringify(currentIndexItems) !== JSON.stringify(nextIndexItems)) {
-    await AsyncStorage.setItem(
-      DIY_DRAFT_INDEX_STORAGE_KEY,
-      JSON.stringify(nextIndexItems)
-    );
-  }
-
-  if (!currentActiveDraftId && migratedActiveDraftId && mergedIndexItems.has(migratedActiveDraftId)) {
-    await AsyncStorage.setItem(DIY_ACTIVE_DRAFT_STORAGE_KEY, migratedActiveDraftId);
-  }
-
-  await AsyncStorage.multiRemove(legacyKeys);
-}
-
 /**
  * 从持久化存储中读取原始草稿索引。
- * 这里只做反序列化，不做任何有效性修复。
+ * 全新数据结构只使用设备级固定 key，不执行旧账号/访客作用域迁移。
  */
 async function readStoredDiyDraftIndex() {
-  await migrateLegacyScopedDiyStorageIfNeeded();
   const raw = await AsyncStorage.getItem(DIY_DRAFT_INDEX_STORAGE_KEY);
   return parseStoredDiyDraftIndex(raw);
 }
@@ -321,6 +224,10 @@ function copyDraftFileToDirectory(params: {
 
     const targetFile = new File(params.directory, params.fileName);
 
+    if (sourceFile.uri === targetFile.uri) {
+      return targetFile.uri;
+    }
+
     if (targetFile.exists) {
       targetFile.delete();
     }
@@ -330,6 +237,30 @@ function copyDraftFileToDirectory(params: {
   } catch {
     return params.sourceUri;
   }
+}
+
+function persistDraftRenderedImages(draft: DiyDraft, draftDirectory: Directory | null) {
+  if (!draftDirectory) {
+    return;
+  }
+
+  const persistImage = (sourceUri: string | undefined, fileName: string) => {
+    if (!sourceUri || sourceUri.startsWith('data:')) {
+      return sourceUri;
+    }
+
+    return (
+      copyDraftFileToDirectory({
+        sourceUri,
+        directory: draftDirectory,
+        fileName,
+      }) ?? sourceUri
+    );
+  };
+
+  draft.renderedPreviewUri = persistImage(draft.renderedPreviewUri, 'rendered_preview.png');
+  draft.printImg1Uri = persistImage(draft.printImg1Uri, 'print_img_1.png');
+  draft.printImg2Uri = persistImage(draft.printImg2Uri, 'print_img_2.png');
 }
 
 /**
@@ -432,15 +363,12 @@ async function refreshDraftModelAssets(
 }
 
 /**
- * 读取当前账号可用草稿索引，发现无效草稿时直接移除。
+ * 读取当前设备草稿索引。
+ * 索引本身已经包含首页展示所需字段，这里不再逐个解析完整草稿文件，
+ * 避免草稿数量和图片数据量直接阻塞首页与保存链路。
  */
 export async function readDiyDraftIndex() {
   const storedItems = await readStoredDiyDraftIndex();
-
-  if (storedItems.length === 0) {
-    return [] as DiyDraftIndexItem[];
-  }
-
   const nextItems: DiyDraftIndexItem[] = [];
   const seenDraftIds = new Set<string>();
 
@@ -450,15 +378,7 @@ export async function readDiyDraftIndex() {
     }
 
     seenDraftIds.add(item.draftId);
-
-    const draft = await loadDiyDraftFile(item.draftId);
-
-    if (!draft) {
-      deleteDraftDirectory(item.draftId);
-      continue;
-    }
-
-    nextItems.push(buildDraftIndexItem(draft));
+    nextItems.push(item);
   }
 
   if (JSON.stringify(storedItems) !== JSON.stringify(nextItems)) {
@@ -692,7 +612,9 @@ export async function saveDiyDraft(draft: DiyDraft) {
   if (IS_WEB) {
     await AsyncStorage.setItem(getDraftStorageKey(nextDraft.draftId), JSON.stringify(nextDraft));
   } else {
-    ensureDraftDirectories(nextDraft.draftId);
+    const { draftDirectory } = ensureDraftDirectories(nextDraft.draftId);
+    persistDraftRenderedImages(nextDraft, draftDirectory);
+    nextDraft.summary = buildDraftSummary(nextDraft);
     const file = getDraftFile(nextDraft.draftId);
 
     if (!file.exists) {
@@ -1676,10 +1598,8 @@ export async function removeDraftAsset(params: {
  * 同步失败时静默回退，不影响本地编辑链路。
  */
 export async function syncRemoteCutoutLibrary(draftId: string) {
-  const draft = await loadDiyDraft(draftId);
-
-  if (!draft || !getAccessToken()) {
-    return draft;
+  if (!getAccessToken()) {
+    return loadDiyDraft(draftId);
   }
 
   try {
@@ -1697,8 +1617,9 @@ export async function syncRemoteCutoutLibrary(draftId: string) {
       fallbackMessage: '加载抠图库失败。',
     });
     const remoteItems = parseRemoteCutoutItems(payload);
+    const draft = await loadDiyDraft(draftId);
 
-    if (remoteItems.length === 0) {
+    if (!draft || remoteItems.length === 0) {
       return draft;
     }
 
@@ -1742,8 +1663,8 @@ export async function syncRemoteCutoutLibrary(draftId: string) {
     draft.updatedAt = createNowIsoString();
     draft.summary = buildDraftSummary(draft);
 
-    return saveDiyDraft(draft);
-  } catch {
     return draft;
+  } catch {
+    return loadDiyDraft(draftId);
   }
 }

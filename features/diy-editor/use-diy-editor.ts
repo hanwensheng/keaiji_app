@@ -2,10 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 
-import { prefetchDeviceModelAssets } from '@/features/app-cache/model-cache';
-import { listCatalogBrands, listCatalogModelsByBrand } from '@/features/catalog';
-import { normalizeDeviceModelForMatch } from '@/utils/normalize-device-model';
-
 import {
   DIY_CANVAS_HEIGHT,
   DIY_CANVAS_WIDTH,
@@ -154,68 +150,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   const hasHydratedRef = useRef(false);
   const saveNowPromiseRef = useRef<Promise<DiyDraft | null> | null>(null);
   const addingStickerRef = useRef(false);
-
-  const normalizeModelName = useCallback((value?: string) => {
-    if (!value) {
-      return '';
-    }
-
-    return normalizeDeviceModelForMatch(value);
-  }, []);
-
-  const tryBackfillDraftModelAssets = useCallback(
-    async (sourceDraft: DiyDraft) => {
-      const brandNameText = sourceDraft.product.brandName?.trim();
-      const modelNameText = sourceDraft.product.modelName?.trim();
-
-      if (!brandNameText || !modelNameText) {
-        return sourceDraft;
-      }
-
-      try {
-        const brands = await listCatalogBrands();
-        const targetBrand = brands.find((item) => item.label.trim() === brandNameText);
-
-        if (!targetBrand) {
-          return sourceDraft;
-        }
-
-        if (
-          sourceDraft.product.brandId &&
-          sourceDraft.product.modelId &&
-          sourceDraft.product.caseModelGlbUri &&
-          sourceDraft.product.brandLogoUri === targetBrand.logoUri
-        ) {
-          return sourceDraft;
-        }
-
-        const models = await listCatalogModelsByBrand(targetBrand);
-        const targetModel = models.find((item) => normalizeModelName(item.name) === normalizeModelName(modelNameText));
-
-        if (!targetModel) {
-          return sourceDraft;
-        }
-
-        void prefetchDeviceModelAssets(targetModel, 'normal');
-
-        const patchedDraft = await updateDraftProductSelection(sourceDraft.draftId, {
-          brandId: targetBrand.id,
-          brandLogoUri: targetBrand.logoUri,
-          modelId: targetModel.id,
-          caseBaseImageUri: targetModel.caseBaseImageUri ?? targetModel.caseBackImageUri ?? targetModel.iconUri,
-          caseBackImageUri: targetModel.caseBackImageUri ?? targetModel.caseBaseImageUri ?? targetModel.iconUri,
-          caseLineImageUri: targetModel.caseLineImageUri,
-          caseMaskImageUri: targetModel.caseMaskImageUri,
-          caseModelGlbUri: targetModel.caseModelGlbUri,
-        });
-
-        return patchedDraft ?? sourceDraft;
-      } catch {
-        return sourceDraft;
-      }
-    },
-    [normalizeModelName]
-  );
+  const remoteCutoutSyncDraftIdRef = useRef<string | null>(null);
 
   /**
    * 同步更新 state 与 ref，避免异步保存时读取到旧草稿快照。
@@ -284,13 +219,60 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
           return;
         }
 
-        const nextDraftWithLatestAssets = await tryBackfillDraftModelAssets(nextDraft);
-        const nextDraftWithRemoteCutouts = await syncRemoteCutoutLibrary(nextDraftWithLatestAssets.draftId);
-        commitDraftState(nextDraftWithRemoteCutouts ?? nextDraftWithLatestAssets);
+        commitDraftState(nextDraft);
         setTextDraft('');
         setHistoryPast([]);
         setHistoryFuture([]);
         hasHydratedRef.current = true;
+
+        if (remoteCutoutSyncDraftIdRef.current === nextDraft.draftId) {
+          return;
+        }
+
+        remoteCutoutSyncDraftIdRef.current = nextDraft.draftId;
+        void syncRemoteCutoutLibrary(nextDraft.draftId).then((syncedDraft) => {
+          if (!isMounted || !syncedDraft) {
+            return;
+          }
+
+          const currentDraft = draftRef.current;
+
+          if (!currentDraft || currentDraft.draftId !== syncedDraft.draftId) {
+            return;
+          }
+
+          const currentRemoteIds = new Set(
+            currentDraft.assets
+              .filter((asset) => asset.kind === 'cutout-result' && asset.remoteId)
+              .map((asset) => asset.remoteId)
+          );
+          const currentRemoteUris = new Set(
+            currentDraft.assets
+              .filter((asset) => asset.kind === 'cutout-result' && asset.remoteUri)
+              .map((asset) => asset.remoteUri)
+          );
+          const missingRemoteAssets = syncedDraft.assets.filter(
+            (asset) => {
+              if (asset.kind !== 'cutout-result') {
+                return false;
+              }
+
+              const alreadyHasRemoteId = Boolean(asset.remoteId && currentRemoteIds.has(asset.remoteId));
+              const alreadyHasRemoteUri = Boolean(asset.remoteUri && currentRemoteUris.has(asset.remoteUri));
+              return !alreadyHasRemoteId && !alreadyHasRemoteUri;
+            }
+          );
+
+          if (missingRemoteAssets.length === 0) {
+            return;
+          }
+
+          const mergedDraft = cloneDraft(currentDraft);
+          mergedDraft.assets = [...missingRemoteAssets, ...mergedDraft.assets];
+          mergedDraft.updatedAt = createNowIsoString();
+          mergedDraft.summary = buildDraftSummary(mergedDraft);
+          commitDraftState(mergedDraft);
+        }).catch(() => undefined);
       } catch (error) {
         if (!isMounted) {
           return;
@@ -309,7 +291,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     return () => {
       isMounted = false;
     };
-  }, [brandName, commitDraftState, draftId, modelName, tryBackfillDraftModelAssets]);
+  }, [brandName, commitDraftState, draftId, modelName]);
 
   useEffect(() => {
     let mounted = true;

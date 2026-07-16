@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -10,6 +11,7 @@ type DiyEditorSubmitConfirmModalProps = {
   submitting?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
+  onAfterClose?: () => void;
 };
 
 function DiyEditorSheetCloseIcon({ size, color = '#999999' }: { size: number; color?: string }) {
@@ -28,6 +30,7 @@ export function DiyEditorSubmitConfirmModal({
   submitting = false,
   onCancel,
   onConfirm,
+  onAfterClose,
 }: DiyEditorSubmitConfirmModalProps) {
   const { scaleSize } = useDesignScale();
   const sheetHeight = scaleSize(264);
@@ -35,6 +38,14 @@ export function DiyEditorSubmitConfirmModal({
     minimum: scaleSize(20),
     iosExtra: scaleSize(20),
   });
+  const previousVisibleRef = useRef(visible);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' && previousVisibleRef.current && !visible) {
+      onAfterClose?.();
+    }
+    previousVisibleRef.current = visible;
+  }, [onAfterClose, visible]);
 
   if (Platform.OS === 'web') {
     if (!visible) {
@@ -180,6 +191,7 @@ export function DiyEditorSubmitConfirmModal({
     <BottomSheetModal
       visible={visible}
       onClose={submitting ? undefined : onCancel}
+      onAfterClose={onAfterClose}
       closeOnOverlayPress={!submitting}
       overlayOpacity={0.35}
       sheetStyle={{

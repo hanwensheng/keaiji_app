@@ -14,7 +14,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { captureRef } from 'react-native-view-shot';
 import Svg, { Path } from 'react-native-svg';
 
-import { getAccessToken } from '@/api';
+import { debugLog, getAccessToken } from '@/api';
 import {
   DIY_CANVAS_HEIGHT,
   DIY_CANVAS_WIDTH,
@@ -94,10 +94,32 @@ const DIY_OPACITY_SLIDER_LEFT = 6;
 const DIY_OPACITY_SLIDER_GROUP_HEIGHT = 272;
 const DIY_CONTENT_ACTIONS_BOTTOM = 18;
 const EXPORT_LAYER_CAPTURE_DELAY_MS = Platform.OS === 'android' ? 140 : 90;
+const EXPORT_CAPTURE_TIMEOUT_MS = 5000;
+const SAVED_EXPORT_CAPTURE_RESULT: ExportCaptureResult = Platform.OS === 'web' ? 'data-uri' : 'tmpfile';
 
 async function waitForNextFrame(ms = EXPORT_LAYER_CAPTURE_DELAY_MS) {
   await new Promise((resolve) => requestAnimationFrame(resolve));
   await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function captureRefWithTimeout(
+  target: Parameters<typeof captureRef>[0],
+  options: Parameters<typeof captureRef>[1]
+) {
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+  try {
+    return await Promise.race([
+      captureRef(target, options),
+      new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error('DIY export capture timed out')), EXPORT_CAPTURE_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
+  }
 }
 
 function DiyEditorSheetCloseIcon({ size, color = '#999999' }: { size: number; color?: string }) {
@@ -352,6 +374,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const selectedElementRef = useRef<DiyElement | undefined>(undefined);
   const previewRequestTokenRef = useRef(0);
   const previewOpeningRef = useRef(false);
+  const submitAfterSheetCloseRef = useRef(false);
   const [exportLayerMode, setExportLayerMode] = useState<ExportLayerMode>('composite');
   const [submitting, setSubmitting] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -618,7 +641,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         }
       }
 
-      return captureRef(captureTargetRef, {
+      return captureRefWithTimeout(captureTargetRef, {
         format: 'png',
         quality: 1,
         result,
@@ -636,6 +659,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
       if (!isDualMode) {
         const foregroundUri = await captureCanvasForExport('foreground', textureResult);
+
+        if (!compositeUri || !foregroundUri) {
+          throw new Error('single-layer export is incomplete');
+        }
+
         return {
           renderedPreviewUri: compositeUri,
           printImg1Uri: foregroundUri,
@@ -645,6 +673,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
       const backgroundUri = await captureCanvasForExport('background', textureResult);
       const foregroundUri = await captureCanvasForExport('foreground', textureResult);
+
+      if (!compositeUri || !backgroundUri || !foregroundUri) {
+        throw new Error('dual-layer export is incomplete');
+      }
 
       return {
         renderedPreviewUri: compositeUri,
@@ -739,7 +771,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    */
   const handleSave = useCallback(async () => {
     try {
-      const exportImages = await captureOrderPrintImages({ textureResult: 'data-uri' });
+      const exportImages = await captureOrderPrintImages({ textureResult: SAVED_EXPORT_CAPTURE_RESULT });
       await saveNow({
         ...exportImages,
       });
@@ -817,12 +849,16 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       return;
     }
 
+    let submitStage = 'prepare';
+
     try {
       setSubmitConfirmVisible(false);
       closeAllEditorPopups();
       setSubmitting(true);
       await waitForNextFrame();
+      submitStage = 'capture';
       const exportImages = await captureOrderPrintImages();
+      submitStage = 'save';
       const savedDraft = await submitDraft({
         ...exportImages,
       });
@@ -843,12 +879,22 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       }
 
       router.replace('/home');
-    } catch {
+    } catch (error) {
+      debugLog(
+        'diy-editor',
+        'submit failed',
+        {
+          stage: submitStage,
+          mode,
+          message: error instanceof Error ? error.message : String(error),
+        },
+        'error'
+      );
       Alert.alert('生成失败', '当前成图生成失败，请稍后重试。');
     } finally {
       setSubmitting(false);
     }
-  }, [captureOrderPrintImages, closeAllEditorPopups, pendingCutoutAsset, router, shouldOpenCutoutGuideFromRoute, submitDraft, submitting]);
+  }, [captureOrderPrintImages, closeAllEditorPopups, mode, pendingCutoutAsset, router, shouldOpenCutoutGuideFromRoute, submitDraft, submitting]);
 
   const handleOpenSubmitConfirm = useCallback(() => {
     if (leaving || submitting) {
@@ -1128,10 +1174,49 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     [removeCutoutAsset]
   );
 
-  if (isLoading || !draft || !activeScene) {
+  if (isLoading) {
     return (
       <View style={{ flex: 1, backgroundColor: '#F2F2F2', alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ color: '#222222', fontSize: scaleSize(14) }}>正在加载 DIY 编辑器...</Text>
+      </View>
+    );
+  }
+
+  if (!draft || !activeScene) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#F2F2F2' }}>
+        <View
+          style={{
+            paddingTop: insets.top,
+            height: insets.top + scaleSize(52),
+            justifyContent: 'center',
+          }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="返回"
+            hitSlop={12}
+            onPress={() => {
+              if (router.canGoBack()) {
+                router.back();
+              } else {
+                router.replace('/home');
+              }
+            }}
+            style={{
+              marginLeft: scaleSize(14),
+              width: scaleSize(36),
+              height: scaleSize(36),
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <DiyBackIcon size={scaleSize(22)} color="#222222" />
+          </Pressable>
+        </View>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: scaleSize(32) }}>
+          <Text style={{ color: '#222222', fontSize: scaleSize(15), textAlign: 'center' }}>
+            当前设计加载失败，请返回首页重新进入
+          </Text>
+        </View>
       </View>
     );
   }
@@ -1335,59 +1420,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           </View>
 
           <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              left: -canvasRenderHeight - scaleSize(240),
-              top: scaleEditorSize(DIY_CANVAS_FRAME_TOP),
-            }}>
-            <View
-              ref={exportTextureAtlasRef}
-              collapsable={false}
-              renderToHardwareTextureAndroid
-              needsOffscreenAlphaCompositing
-              style={{
-                width: canvasRenderHeight,
-                height: canvasRenderHeight,
-                backgroundColor: 'rgba(0,0,0,0)',
-                overflow: 'hidden',
-                alignItems: 'flex-start',
-                justifyContent: 'flex-start',
-              }}>
-              <DiyEditorCanvas
-                ref={exportCanvasRef}
-                backgroundScene={draft.scenes.background}
-                foregroundScene={draft.scenes.foreground}
-                selectedElement={undefined}
-                assetUriMap={assetUriMap}
-                onPressElement={() => {}}
-                onPressEmpty={() => {}}
-                onBeginGesture={() => {}}
-                onUpdateTransform={() => {}}
-                onFinishGesture={() => {}}
-                viewportScale={1}
-                displayScale={canvasDisplayScale}
-                interactiveSceneKey={undefined}
-                showBackgroundLayer={
-                  exportLayerMode === 'background' ||
-                  (exportLayerMode === 'composite' && isDualMode)
-                }
-                showForegroundLayer={
-                  exportLayerMode === 'foreground' ||
-                  (exportLayerMode === 'composite' && (!isDualMode || draft.activeScene === 'foreground'))
-                }
-                backgroundLayerOpacity={1}
-                showCaseOverlay={exportLayerMode === 'composite'}
-                caseBaseImageUri={draft.product.caseBaseImageUri}
-                caseBackImageUri={draft.product.caseBackImageUri}
-                caseMaskImageUri={draft.product.caseMaskImageUri}
-                transparentBackground={exportLayerMode !== 'composite'}
-                ignoreElementOpacity
-              />
-            </View>
-          </View>
-
-          <View
             style={{
               position: 'absolute',
               left: 0,
@@ -1464,6 +1496,59 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               </Text>
             </Pressable>
           </View>
+        </View>
+      </View>
+
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          left: -canvasRenderHeight - scaleSize(240),
+          top: insets.top + scaleEditorSize(DIY_CANVAS_FRAME_TOP),
+        }}>
+        <View
+          ref={exportTextureAtlasRef}
+          collapsable={false}
+          renderToHardwareTextureAndroid
+          needsOffscreenAlphaCompositing
+          style={{
+            width: canvasRenderHeight,
+            height: canvasRenderHeight,
+            backgroundColor: 'rgba(0,0,0,0)',
+            overflow: 'hidden',
+            alignItems: 'flex-start',
+            justifyContent: 'flex-start',
+          }}>
+          <DiyEditorCanvas
+            ref={exportCanvasRef}
+            backgroundScene={draft.scenes.background}
+            foregroundScene={draft.scenes.foreground}
+            selectedElement={undefined}
+            assetUriMap={assetUriMap}
+            onPressElement={() => {}}
+            onPressEmpty={() => {}}
+            onBeginGesture={() => {}}
+            onUpdateTransform={() => {}}
+            onFinishGesture={() => {}}
+            viewportScale={1}
+            displayScale={canvasDisplayScale}
+            interactiveSceneKey={undefined}
+            showBackgroundLayer={
+              exportLayerMode === 'background' ||
+              (exportLayerMode === 'composite' && isDualMode)
+            }
+            showForegroundLayer={
+              exportLayerMode === 'foreground' ||
+              (exportLayerMode === 'composite' && (!isDualMode || draft.activeScene === 'foreground'))
+            }
+            backgroundLayerOpacity={1}
+            showCaseOverlay={exportLayerMode === 'composite'}
+            caseBaseImageUri={draft.product.caseBaseImageUri}
+            caseBackImageUri={draft.product.caseBackImageUri}
+            caseMaskImageUri={draft.product.caseMaskImageUri}
+            transparentBackground={exportLayerMode !== 'composite'}
+            ignoreElementOpacity
+          />
         </View>
       </View>
 
@@ -1612,9 +1697,20 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         key={`submit-${overlayHostRevision}`}
         visible={submitConfirmVisible}
         submitting={submitting}
-        onCancel={() => setSubmitConfirmVisible(false)}
-        onConfirm={() => {
+        onCancel={() => {
+          submitAfterSheetCloseRef.current = false;
           setSubmitConfirmVisible(false);
+        }}
+        onConfirm={() => {
+          submitAfterSheetCloseRef.current = true;
+          setSubmitConfirmVisible(false);
+        }}
+        onAfterClose={() => {
+          if (!submitAfterSheetCloseRef.current) {
+            return;
+          }
+
+          submitAfterSheetCloseRef.current = false;
           void handleSubmit();
         }}
       />

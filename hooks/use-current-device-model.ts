@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
-import * as Device from 'expo-device';
 
 import {
-  getCurrentDeviceModelCandidates,
-  getExpoDeviceModelCandidates,
-} from '@/features/device/native-device-info';
+  getCurrentDeviceIdentity,
+  getDeviceInfoModelCandidates,
+} from '@/features/device/device-info';
 import {
   normalizeDeviceModelForMatch,
   resolveDeviceModelDisplayName,
@@ -28,9 +27,7 @@ const GENERIC_DEVICE_NAMES = new Set([
  * 将系统返回的机型名称标准化，过滤掉无法区分具体型号的泛化名称。
  */
 function normalizeDeviceModelName(...modelNames: (string | null | undefined)[]) {
-  const normalizedName = resolveDeviceModelDisplayName(modelNames, {
-    brand: Device.brand ?? Device.manufacturer,
-  });
+  const normalizedName = resolveDeviceModelDisplayName(modelNames);
 
   if (normalizedName) {
     const loweredName = normalizeDeviceModelForMatch(normalizedName);
@@ -49,18 +46,18 @@ function normalizeDeviceModelName(...modelNames: (string | null | undefined)[]) 
  */
 export function useCurrentDeviceModel() {
   const [currentDeviceModel, setCurrentDeviceModel] = useState<string | null>(() =>
-    normalizeDeviceModelName(...getExpoDeviceModelCandidates())
+    normalizeDeviceModelName(...getDeviceInfoModelCandidates())
   );
 
   useEffect(() => {
     let mounted = true;
 
-    void getCurrentDeviceModelCandidates().then((modelNames) => {
+    void getCurrentDeviceIdentity().then(({ modelCandidates }) => {
       if (!mounted) {
         return;
       }
 
-      setCurrentDeviceModel(normalizeDeviceModelName(...modelNames));
+      setCurrentDeviceModel(normalizeDeviceModelName(...modelCandidates));
     });
 
     return () => {

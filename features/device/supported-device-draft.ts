@@ -1,5 +1,3 @@
-import * as Device from 'expo-device';
-
 import { prefetchDeviceModelAssets } from '@/features/app-cache/model-cache';
 import { prefetchCatalogEffectModels } from '@/features/catalog/effect-model-prefetch';
 import { listCatalogBrands, listCatalogModelsByBrand, type CatalogBrand, type CatalogModel } from '@/features/catalog';
@@ -7,6 +5,7 @@ import {
   createDiyDraft,
   setActiveDiyDraftId,
 } from '@/features/diy-editor/repository';
+import { getCurrentDeviceIdentity } from './device-info';
 import {
   getDeviceModelMatchKeys,
   normalizeDeviceBrandForMatch,
@@ -29,9 +28,12 @@ function buildModelAssets(model: CatalogModel) {
 }
 
 export async function resolveSupportedDeviceByModel(deviceModel: string | null) {
-  const normalizedDeviceBrand = normalizeDeviceBrandForMatch(Device.brand ?? Device.manufacturer);
-  const deviceModelMatchKeys = getDeviceModelMatchKeys(deviceModel, {
-    brand: normalizedDeviceBrand,
+  const deviceIdentity = await getCurrentDeviceIdentity();
+  const normalizedDeviceBrand = normalizeDeviceBrandForMatch(deviceIdentity.brand);
+  const deviceModelMatchKeys = new Set<string>();
+
+  [deviceModel, ...deviceIdentity.modelCandidates].forEach((candidate) => {
+    getDeviceModelMatchKeys(candidate).forEach((matchKey) => deviceModelMatchKeys.add(matchKey));
   });
 
   if (deviceModelMatchKeys.size === 0) {
