@@ -98,14 +98,15 @@ export async function getCurrentDeviceIdentity(): Promise<CurrentDeviceIdentity>
       deviceInfo.getDeviceName().catch(() => 'unknown'),
     ]);
 
-    appendUniqueCandidate(modelCandidates, device);
-    appendUniqueCandidate(modelCandidates, product);
     brand = brand ?? normalizeDeviceInfoValue(manufacturer);
 
-    // Android 设备名可能由用户自定义，仅接受以系统品牌开头的值作为机型候选。
+    // Android 设备名可能由用户自定义，仅接受以系统品牌开头的值；可信设备名优先于内部代号展示。
     if (isSafeDeviceNameCandidate(deviceName, brand)) {
       appendUniqueCandidate(modelCandidates, deviceName);
     }
+
+    appendUniqueCandidate(modelCandidates, device);
+    appendUniqueCandidate(modelCandidates, product);
   }
 
   return { brand, modelCandidates };

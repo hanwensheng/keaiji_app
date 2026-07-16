@@ -2,8 +2,11 @@ import {
   type ReactNode,
   useEffect,
   useRef,
+  useState,
 } from 'react';
 import {
+  Animated,
+  Easing,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -15,6 +18,12 @@ import {
 } from 'react-native';
 
 const BOTTOM_SHEET_BASE_BOTTOM_PADDING = 0;
+const BOTTOM_SHEET_OPEN_DURATION_MS = 180;
+const BOTTOM_SHEET_CLOSE_DURATION_MS = 150;
+const BOTTOM_SHEET_OPEN_TRANSLATE_Y = 28;
+const BOTTOM_SHEET_CLOSE_TRANSLATE_Y = 18;
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 type BottomSheetModalProps = {
   visible: boolean;
@@ -42,30 +51,138 @@ export function BottomSheetModal({
   sheetStyle,
   keyboardAvoiding = false,
 }: BottomSheetModalProps) {
-  const previousVisibleRef = useRef(visible);
   const visibleRef = useRef(visible);
   const onAfterCloseRef = useRef(onAfterClose);
+  const overlayOpacityRef = useRef(overlayOpacity);
+  const isMountedRef = useRef(visible);
+  const openAfterFrameRef = useRef<ReturnType<typeof requestAnimationFrame> | null>(null);
+  const closeAfterFrameRef = useRef<ReturnType<typeof requestAnimationFrame> | null>(null);
+  const [isMounted, setIsMounted] = useState(visible);
+  const sheetOpacity = useRef(new Animated.Value(0)).current;
+  const sheetTranslateY = useRef(new Animated.Value(BOTTOM_SHEET_OPEN_TRANSLATE_Y)).current;
+  const backdropOpacity = useRef(new Animated.Value(0)).current;
 
   visibleRef.current = visible;
   onAfterCloseRef.current = onAfterClose;
+  overlayOpacityRef.current = overlayOpacity;
 
   useEffect(() => {
-    const wasVisible = previousVisibleRef.current;
-    previousVisibleRef.current = visible;
+    if (visible && closeAfterFrameRef.current) {
+      cancelAnimationFrame(closeAfterFrameRef.current);
+      closeAfterFrameRef.current = null;
+    }
 
-    if (!wasVisible || visible) {
+    sheetOpacity.stopAnimation();
+    sheetTranslateY.stopAnimation();
+    backdropOpacity.stopAnimation();
+
+    if (visible) {
+      const startOpenAnimation = () => {
+        sheetOpacity.setValue(0);
+        sheetTranslateY.setValue(BOTTOM_SHEET_OPEN_TRANSLATE_Y);
+        backdropOpacity.setValue(0);
+
+        const animation = Animated.parallel([
+          Animated.timing(sheetOpacity, {
+            toValue: 1,
+            duration: BOTTOM_SHEET_OPEN_DURATION_MS,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.timing(sheetTranslateY, {
+            toValue: 0,
+            duration: BOTTOM_SHEET_OPEN_DURATION_MS,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.timing(backdropOpacity, {
+            toValue: overlayOpacityRef.current,
+            duration: BOTTOM_SHEET_OPEN_DURATION_MS,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+        ]);
+
+        animation.start();
+        return animation;
+      };
+
+      if (!isMountedRef.current) {
+        isMountedRef.current = true;
+        setIsMounted(true);
+        openAfterFrameRef.current = requestAnimationFrame(() => {
+          openAfterFrameRef.current = null;
+          if (visibleRef.current) {
+            startOpenAnimation();
+          }
+        });
+
+        return () => {
+          if (openAfterFrameRef.current) {
+            cancelAnimationFrame(openAfterFrameRef.current);
+            openAfterFrameRef.current = null;
+          }
+        };
+      }
+
+      const animation = startOpenAnimation();
+      return animation.stop;
+    }
+
+    if (!isMountedRef.current) {
       return;
     }
 
-    // 等待 visible=false 提交到原生层，再执行导航、导出等后续动作。
-    const frame = requestAnimationFrame(() => {
-      if (!visibleRef.current) {
-        onAfterCloseRef.current?.();
+    const animation = Animated.parallel([
+      Animated.timing(sheetOpacity, {
+        toValue: 0,
+        duration: BOTTOM_SHEET_CLOSE_DURATION_MS,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(sheetTranslateY, {
+        toValue: BOTTOM_SHEET_CLOSE_TRANSLATE_Y,
+        duration: BOTTOM_SHEET_CLOSE_DURATION_MS,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(backdropOpacity, {
+        toValue: 0,
+        duration: BOTTOM_SHEET_CLOSE_DURATION_MS,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]);
+
+    animation.start(({ finished }) => {
+      if (!finished || visibleRef.current) {
+        return;
       }
+
+      isMountedRef.current = false;
+      setIsMounted(false);
+      // 等待原生 Modal 从树上撤下，再执行导航、导出等后续动作。
+      closeAfterFrameRef.current = requestAnimationFrame(() => {
+        closeAfterFrameRef.current = null;
+        if (!visibleRef.current) {
+          onAfterCloseRef.current?.();
+        }
+      });
     });
 
-    return () => cancelAnimationFrame(frame);
-  }, [visible]);
+    return animation.stop;
+  }, [backdropOpacity, sheetOpacity, sheetTranslateY, visible]);
+
+  useEffect(() => {
+    return () => {
+      if (closeAfterFrameRef.current) {
+        cancelAnimationFrame(closeAfterFrameRef.current);
+      }
+      if (openAfterFrameRef.current) {
+        cancelAnimationFrame(openAfterFrameRef.current);
+      }
+    };
+  }, []);
 
   const content = (
     <View
@@ -92,18 +209,15 @@ export function BottomSheetModal({
       }}
       statusBarTranslucent
       transparent
-      visible={visible}>
+      visible={isMounted}>
       <View style={styles.root}>
-        <Pressable
+        <AnimatedPressable
           accessibilityRole="button"
           disabled={!closeOnOverlayPress}
           onPress={onClose}
           style={[
             StyleSheet.absoluteFill,
-            {
-              backgroundColor: overlayColor,
-              opacity: overlayOpacity,
-            },
+            { backgroundColor: overlayColor, opacity: backdropOpacity },
           ]}
         />
         {keyboardAvoiding ? (
@@ -111,11 +225,17 @@ export function BottomSheetModal({
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             pointerEvents="box-none"
             style={styles.contentHost}>
-            {content}
+            <Animated.View
+              style={{ opacity: sheetOpacity, transform: [{ translateY: sheetTranslateY }] }}>
+              {content}
+            </Animated.View>
           </KeyboardAvoidingView>
         ) : (
           <View pointerEvents="box-none" style={styles.contentHost}>
-            {content}
+            <Animated.View
+              style={{ opacity: sheetOpacity, transform: [{ translateY: sheetTranslateY }] }}>
+              {content}
+            </Animated.View>
           </View>
         )}
       </View>
