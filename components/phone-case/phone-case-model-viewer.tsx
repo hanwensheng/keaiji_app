@@ -302,11 +302,15 @@ ${viewerBundleSource}
     let activeRenderUntil = performance.now() + 2200;
     let rendererPaused = false;
     let groundGrid = null;
+    let shadowReceiver = null;
     const DESIGN_REFERENCE = {
-      ambientLightIntensity: 0.8,
-      directLightIntensity: 0,
+      ambientLightIntensity: 0.36,
+      directLightIntensity: 3.1,
+      fillLightIntensity: 0.72,
+      environmentIntensity: 0.62,
+      shadowOpacity: isBlackMode ? 0.28 : 0.16,
     };
-    const GLTF_VIEWER_EXPOSURE = Math.pow(2, -0.39);
+    const GLTF_VIEWER_EXPOSURE = Math.pow(2, -0.58);
     const DIY_TEXTURE_CONTENT_RATIO = 220 / 460;
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
@@ -315,6 +319,8 @@ ${viewerBundleSource}
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = GLTF_VIEWER_EXPOSURE;
     renderer.physicallyCorrectLights = true;
+    renderer.shadowMap.enabled = !isLowRenderQuality();
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
@@ -369,6 +375,7 @@ ${viewerBundleSource}
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const neutralEnvironment = new RoomEnvironment();
     scene.environment = pmremGenerator.fromScene(neutralEnvironment).texture;
+    scene.environmentIntensity = DESIGN_REFERENCE.environmentIntensity;
     neutralEnvironment.dispose();
     pmremGenerator.dispose();
     scene.background = null;
@@ -377,7 +384,20 @@ ${viewerBundleSource}
     scene.add(new THREE.AmbientLight(0xffffff, DESIGN_REFERENCE.ambientLightIntensity));
     const keyLight = new THREE.DirectionalLight(0xffffff, DESIGN_REFERENCE.directLightIntensity);
     keyLight.position.set(3.2, 4.6, 5.8);
+    keyLight.castShadow = !isLowRenderQuality();
+    keyLight.shadow.mapSize.set(isHighRenderQuality() ? 1536 : 1024, isHighRenderQuality() ? 1536 : 1024);
+    keyLight.shadow.camera.near = 0.1;
+    keyLight.shadow.camera.far = 60;
+    keyLight.shadow.camera.left = -8;
+    keyLight.shadow.camera.right = 8;
+    keyLight.shadow.camera.top = 8;
+    keyLight.shadow.camera.bottom = -8;
+    keyLight.shadow.bias = -0.00035;
+    keyLight.shadow.normalBias = 0.018;
     scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0xdceaff, DESIGN_REFERENCE.fillLightIntensity);
+    fillLight.position.set(-4.8, 2.2, 2.6);
+    scene.add(fillLight);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enabled = !isLowRenderQuality();
@@ -665,8 +685,10 @@ ${viewerBundleSource}
       }
 
       const resolvedOpacity = Math.min(Math.max(Number(opacity ?? 1), 0), 1);
-      const nextMaterial = new THREE.MeshBasicMaterial({
+      // Design surfaces need to react to the same key light as the case so dual layers retain depth while rotating.
+      const nextMaterial = new THREE.MeshStandardMaterial({
         map: texture,
+        color: 0xffffff,
         transparent: transparent || resolvedOpacity < 1,
         opacity: resolvedOpacity,
         alphaTest: transparent ? 0.01 : 0,
@@ -676,7 +698,8 @@ ${viewerBundleSource}
         polygonOffset: transparent,
         polygonOffsetFactor: transparent ? -2 : 0,
         polygonOffsetUnits: transparent ? -2 : 0,
-        toneMapped: false
+        roughness: 0.7,
+        metalness: 0,
       });
       nextMaterial.needsUpdate = true;
 
@@ -799,6 +822,45 @@ ${viewerBundleSource}
       }
 
       groundGrid = null;
+    }
+
+    function disposeShadowReceiver() {
+      if (!shadowReceiver) {
+        return;
+      }
+
+      scene.remove(shadowReceiver);
+      shadowReceiver.geometry.dispose();
+      shadowReceiver.material.dispose();
+      shadowReceiver = null;
+    }
+
+    function createShadowReceiverForObject(object) {
+      disposeShadowReceiver();
+
+      if (isLowRenderQuality() || !object) {
+        return;
+      }
+
+      const box = new THREE.Box3().setFromObject(object);
+      const size = box.getSize(new THREE.Vector3());
+      const maxDimension = getSafeMaxDimension(size);
+      const receiverSize = maxDimension * 3.2;
+      const receiverY = box.min.y - Math.max(size.y * 0.022, maxDimension * 0.009);
+      const material = new THREE.ShadowMaterial({
+        color: 0x000000,
+        transparent: true,
+        opacity: DESIGN_REFERENCE.shadowOpacity,
+        depthWrite: false,
+      });
+
+      shadowReceiver = new THREE.Mesh(new THREE.PlaneGeometry(receiverSize, receiverSize), material);
+      shadowReceiver.name = 'phone-case-shadow-receiver';
+      shadowReceiver.rotation.x = -Math.PI / 2;
+      shadowReceiver.position.set(0, receiverY, 0);
+      shadowReceiver.receiveShadow = true;
+      shadowReceiver.renderOrder = -10;
+      scene.add(shadowReceiver);
     }
 
     function createGroundGridForObject(object) {
@@ -1409,6 +1471,8 @@ async function init() {
               const name = String(node.name || '').trim().toLowerCase();
               if (node.isMesh) {
                 meshNames.push(node.name || '');
+                node.castShadow = !isLowRenderQuality() && name !== 'background' && name !== 'foreground';
+                node.receiveShadow = true;
               }
 
               const normalizedMaterials = normalizeSideMaterial(node);
@@ -1443,6 +1507,7 @@ async function init() {
             scene.add(model);
             const frameMetrics = frameObject(model);
             createGroundGridForObject(model);
+            createShadowReceiverForObject(model);
             boostRendering(2600);
             runReadyAnimation();
             notifyModelReady({
@@ -1522,6 +1587,8 @@ async function init() {
       if (resizeObserver) {
         resizeObserver.disconnect();
       }
+      disposeShadowReceiver();
+      disposeGroundGrid();
       document.removeEventListener('message', handleNativeMessage);
       window.removeEventListener('message', handleNativeMessage);
     });

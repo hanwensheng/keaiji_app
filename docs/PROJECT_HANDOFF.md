@@ -217,6 +217,8 @@ Design preview passes only `sessionId` through the route. The payload is stored 
 
 In `blackGrid` mode, both `PhoneCaseModelViewer` and the effect-selection `PhoneCaseEffectStageViewer` render the inclined Three.js ground grid with a separate fixed camera. Model orbit must not move or flatten the grid; review both viewers for grid changes.
 
+Both viewers use the same restrained environment/key/fill-light direction so GLB cases do not wash out. `PhoneCaseModelViewer` additionally uses a soft shadow receiver and light-responsive background/foreground materials: when both DIY layers exist, orbiting the model must retain their depth and contrast without changing alpha, UV atlas, or grid-camera behavior.
+
 Do not add more persistent WebViews to fix a black-screen issue. Trace cache readiness, focus/AppState recovery, viewer messages, and model/material mapping first.
 
 ### 4.5 Order, TIFF, And Payment

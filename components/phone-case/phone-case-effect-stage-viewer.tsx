@@ -156,9 +156,11 @@ ${viewerBundleSource}
     let readyAnimationTimer = null;
     let readyAnimationRunId = 0;
     const GLTF_VIEWER_REFERENCE = {
-      ambientLightIntensity: 0.8,
-      directLightIntensity: 0,
-      exposure: Math.pow(2, -0.39),
+      ambientLightIntensity: 0.36,
+      directLightIntensity: 3.1,
+      fillLightIntensity: 0.72,
+      environmentIntensity: 0.62,
+      exposure: Math.pow(2, -0.58),
     };
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
@@ -176,6 +178,7 @@ ${viewerBundleSource}
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const neutralEnvironment = new RoomEnvironment();
     scene.environment = pmremGenerator.fromScene(neutralEnvironment).texture;
+    scene.environmentIntensity = GLTF_VIEWER_REFERENCE.environmentIntensity;
     neutralEnvironment.dispose();
     pmremGenerator.dispose();
     scene.background = null;
@@ -184,6 +187,9 @@ ${viewerBundleSource}
     const keyLight = new THREE.DirectionalLight(0xffffff, GLTF_VIEWER_REFERENCE.directLightIntensity);
     keyLight.position.set(3.6, 4.8, 5.6);
     scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0xdceaff, GLTF_VIEWER_REFERENCE.fillLightIntensity);
+    fillLight.position.set(-4.8, 2.2, 2.6);
+    scene.add(fillLight);
 
     controls.enabled = !isLowRenderQuality();
     controls.enableDamping = !isLowRenderQuality();
@@ -425,7 +431,12 @@ ${viewerBundleSource}
     }
 
     function prepareModel(model) {
-      model.traverse(tuneMaterial);
+      model.traverse((node) => {
+        tuneMaterial(node);
+        if (node.isMesh) {
+          node.receiveShadow = true;
+        }
+      });
       const box = new THREE.Box3().setFromObject(model);
       const center = box.getCenter(new THREE.Vector3());
       model.position.sub(center);
