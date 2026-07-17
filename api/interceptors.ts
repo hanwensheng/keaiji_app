@@ -17,6 +17,7 @@ type RetryableRequestConfig = InternalAxiosRequestConfig & {
 };
 
 let refreshPromise: Promise<string | null> | null = null;
+let authExpiredTask: Promise<void> | null = null;
 const API_SUCCESS_CODE = '10000';
 const API_SUCCESS_CODE_NUMBER = 10000;
 const AUTH_EXPIRED_BUSINESS_CODES = new Set(['3003', '3004', '3005']);
@@ -78,11 +79,25 @@ function toBusinessError(response: AxiosResponse) {
 }
 
 async function handleAuthExpired() {
-  const handlers = getAuthInterceptorHandlers();
+  // Several in-flight requests can fail together. They must result in one logout
+  // and one route replacement instead of repeatedly replacing the login screen.
+  if (!getAccessToken()) {
+    return;
+  }
 
-  showGlobalToast(AUTH_EXPIRED_TOAST_MESSAGE, { dedupeMs: AUTH_EXPIRED_TOAST_DEDUPE_MS });
-  await clearAuthTokens();
-  await handlers.onAuthExpired?.();
+  if (!authExpiredTask) {
+    authExpiredTask = (async () => {
+      const handlers = getAuthInterceptorHandlers();
+
+      showGlobalToast(AUTH_EXPIRED_TOAST_MESSAGE, { dedupeMs: AUTH_EXPIRED_TOAST_DEDUPE_MS });
+      await clearAuthTokens();
+      await handlers.onAuthExpired?.();
+    })().finally(() => {
+      authExpiredTask = null;
+    });
+  }
+
+  await authExpiredTask;
 }
 
 function showBusinessErrorToast(message: string) {

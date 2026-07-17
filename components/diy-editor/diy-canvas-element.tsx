@@ -48,6 +48,10 @@ const DiyCanvasElementBase = ({
   ignoreOpacity = false,
 }: DiyCanvasElementProps) => {
   const elementOpacity = element.visible ? (ignoreOpacity ? 1 : element.opacity) : 0;
+  const pressDisabled = disablePress || isSelected || !element.visible || !isInteractive;
+  // A disabled Pressable still participates in hit testing. In dual-layer mode,
+  // the visible but inactive scene must let blank taps reach the canvas.
+  const pointerEvents = disablePress || !isInteractive ? 'none' : 'auto';
   const baseStyle = {
     position: 'absolute' as const,
     left: offsetX + element.transform.x * renderScale,
@@ -68,32 +72,11 @@ const DiyCanvasElementBase = ({
   if (element.type === 'image' || element.type === 'cutout') {
     const imageSource = assetUri ? { uri: assetUri } : undefined;
 
-    if (isSelected || disablePress) {
-      return (
-        <View
-          key={element.id}
-          pointerEvents={disablePress ? 'none' : 'auto'}
-          style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
-          {imageSource ? (
-            <Image
-              source={imageSource}
-              fadeDuration={0}
-              style={{
-                width: '100%',
-                height: '100%',
-                borderRadius: scaleCanvasValue(10),
-              }}
-              resizeMode={element.contentMode}
-            />
-          ) : null}
-        </View>
-      );
-    }
-
     return (
       <Pressable
         key={element.id}
-        disabled={!element.visible || !isInteractive}
+        disabled={pressDisabled}
+        pointerEvents={pointerEvents}
         onPress={onPress}
         style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
         {imageSource ? (
@@ -123,21 +106,11 @@ const DiyCanvasElementBase = ({
       fontWeight: element.fontWeight,
     };
 
-    if (isSelected || disablePress) {
-      return (
-        <View
-          key={element.id}
-          pointerEvents={disablePress ? 'none' : 'auto'}
-          style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
-          <Text style={textStyle}>{element.text}</Text>
-        </View>
-      );
-    }
-
     return (
       <Pressable
         key={element.id}
-        disabled={!element.visible || !isInteractive}
+        disabled={pressDisabled}
+        pointerEvents={pointerEvents}
         onPress={onPress}
         style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
         <Text style={textStyle}>{element.text}</Text>
@@ -151,29 +124,11 @@ const DiyCanvasElementBase = ({
       return null;
     }
 
-    if (isSelected || disablePress) {
-      return (
-        <View
-          key={element.id}
-          pointerEvents={disablePress ? 'none' : 'auto'}
-          style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
-          <Image
-            source={{ uri: element.imageUri }}
-            fadeDuration={0}
-            resizeMode="contain"
-            style={{
-              width: '100%',
-              height: '100%',
-            }}
-          />
-        </View>
-      );
-    }
-
     return (
       <Pressable
         key={element.id}
-        disabled={!element.visible || !isInteractive}
+        disabled={pressDisabled}
+        pointerEvents={pointerEvents}
         onPress={onPress}
         style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
         <Image
@@ -190,21 +145,11 @@ const DiyCanvasElementBase = ({
   }
 
   // 未知类型
-  if (isSelected || disablePress) {
-    return (
-      <View
-        key={element.id}
-        pointerEvents={disablePress ? 'none' : 'auto'}
-        style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
-        <View />
-      </View>
-    );
-  }
-
   return (
     <Pressable
       key={element.id}
-      disabled={!element.visible || !isInteractive}
+      disabled={pressDisabled}
+      pointerEvents={pointerEvents}
       onPress={onPress}
       style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
       <View />
