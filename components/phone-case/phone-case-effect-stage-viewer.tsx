@@ -33,7 +33,7 @@ type PhoneCaseEffectStageViewerProps = {
   style?: ViewStyle;
 };
 
-const STAGE_MODEL_CACHE_RESOLVE_TIMEOUT_MS = 800;
+const STAGE_MODEL_CACHE_RESOLVE_TIMEOUT_MS = 1200;
 
 function serialize(value: unknown) {
   return JSON.stringify(value).replace(/</g, '\\u003c');
@@ -1132,7 +1132,10 @@ function PhoneCaseEffectStageViewerBase({
           model.modelUrl =
             (await withTimeout(
               resolveCachedModelUri(model.modelUrl, {
-                strategy: 'fast',
+                // The launch prefetch has already queued the initial GLB. Give that local
+                // request a short chance to complete instead of immediately re-downloading
+                // the same file inside WebView.
+                strategy: 'cache-first',
                 priority: isActiveModel ? 'high' : 'normal',
               }),
               STAGE_MODEL_CACHE_RESOLVE_TIMEOUT_MS,

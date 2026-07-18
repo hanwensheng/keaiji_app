@@ -260,6 +260,8 @@ Address selection from order confirmation is an in-memory choice scoped to that 
 
 Guest checkout login must preserve the order-confirm `returnTo` through login method, phone, and SMS-code routes. On success, `returnAfterLogin` dismisses the whole authentication sub-stack before pushing `returnTo`; an order-confirm back action must therefore return to the original craft/home stack, never a login screen.
 
+The select-effect center stage uses one active WebView model. On capable devices it renders at `high`; only the existing small/old/low-memory device threshold may reduce quality. Startup prefetch starts the initial effect GLB at high priority, while remaining assets stay low priority. The stage must resolve the active cached file before allowing a remote fallback, and select-effect sets its neighbor-parse radius to `0` so background GLTF parsing cannot stutter a user's drag gesture.
+
 Payment protection exists at two levels:
 
 - Page refs/state block repeated taps.

@@ -28,6 +28,7 @@ type EffectMediaStageProps = {
   deferActiveModelMount?: boolean;
   renderActiveOnly?: boolean;
   preferStageViewer?: boolean;
+  stagePreloadRadius?: number;
   layout?: {
     centerWidth: number;
     centerHeight: number;
@@ -792,6 +793,7 @@ export function EffectMediaStage({
   deferActiveModelMount = true,
   renderActiveOnly = true,
   preferStageViewer = false,
+  stagePreloadRadius = 1,
   layout,
 }: EffectMediaStageProps) {
   const { width: windowWidth, scaleSize } = useDesignScale();
@@ -938,7 +940,7 @@ export function EffectMediaStage({
             cameraFitScale={centerCameraFitScale}
             renderQuality={centerRenderQuality}
             presentationMode="blackGrid"
-            preloadRadius={1}
+            preloadRadius={stagePreloadRadius}
             showNeighborModels={false}
             onDoublePressCenter={onDoublePressCenter}
             style={{

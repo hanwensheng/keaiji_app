@@ -92,7 +92,9 @@ export function prefetchCatalogSelectionAssets(priority: 'high' | 'normal' = 'no
         // Queue order matters: one large GLB at most may run before card images. The rest
         // stay behind the images so entering the effect/material pages is not blocked by models.
         return Promise.all([
-          prefetchModelUris(initialEffectModelUris, priority, 'model'),
+          // The initial effect model is the first stage asset. Start it immediately so the
+          // five-second entry animation gives it time to finish before the effect page opens.
+          prefetchModelUris(initialEffectModelUris, 'high', 'model'),
           prefetchModelUris(imageUris, priority, 'image'),
           prefetchModelUris(remainingModelUris, priority, 'model'),
         ]);

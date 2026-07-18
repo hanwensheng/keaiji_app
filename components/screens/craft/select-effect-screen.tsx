@@ -445,9 +445,9 @@ export function SelectEffectScreen() {
                       showCounter={false}
                       sidePreviewMode="image"
                       activeModelCacheStrategy="smart"
-                      activeRenderQuality="performance"
                       renderActiveOnly
                       preferStageViewer
+                      stagePreloadRadius={0}
                       layout={{
                         centerWidth: 286,
                         centerHeight: 482,
