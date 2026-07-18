@@ -130,7 +130,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
   const { scaleSize } = useDesignScale();
   const { profile, loading, addAddress, updateAddress, deleteAddress, parseAddressText } = useAccountProfile();
   const [form, setForm] = useState<AccountAddressInput>(EMPTY_ADDRESS_FORM);
-  const [clipboardExpanded, setClipboardExpanded] = useState(true);
+  const [clipboardExpanded, setClipboardExpanded] = useState(false);
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
   const [initialized, setInitialized] = useState(false);
   const [parsingClipboard, setParsingClipboard] = useState(false);
@@ -165,7 +165,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
         clipboardText: currentAddress.clipboardText ?? '',
         isDefault: currentAddress.isDefault,
       });
-      setClipboardExpanded(true);
+      setClipboardExpanded(false);
       setInitialized(true);
       return;
     }
@@ -383,7 +383,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
             />
           </AddressFieldRow>
 
-          <AddressFieldRow label="详细地址" isLast>
+          <AddressFieldRow label="详细地址">
             <AddressInlineInput
               onChangeText={(nextValue) => updateField('addressLine', nextValue)}
               placeholder="小区、门牌号"
@@ -528,7 +528,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                 fontSize: scaleSize(13),
                 fontWeight: '500',
               }}>
-              地址粘贴解析
+              地址粘贴板
             </Text>
             {clipboardExpanded ? (
               <MineChevronUpIcon size={scaleSize(16)} />

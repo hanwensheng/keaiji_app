@@ -1,5 +1,5 @@
 import { prefetchDeviceModelAssets } from '@/features/app-cache/model-cache';
-import { prefetchCatalogEffectModels } from '@/features/catalog/effect-model-prefetch';
+import { prefetchCatalogSelectionAssets } from '@/features/catalog/effect-model-prefetch';
 import { listCatalogBrands, listCatalogModelsByBrand, type CatalogBrand, type CatalogModel } from '@/features/catalog';
 import {
   createDiyDraft,
@@ -31,7 +31,9 @@ export async function resolveSupportedDeviceByModel(deviceModel: string | null) 
   const deviceIdentity = await getCurrentDeviceIdentity();
   const normalizedDeviceBrand = normalizeDeviceBrandForMatch(deviceIdentity.brand);
   const detectedDeviceModel =
-    resolveDeviceModelDisplayName([deviceModel, ...deviceIdentity.modelCandidates]) ??
+    resolveDeviceModelDisplayName([deviceModel, ...deviceIdentity.modelCandidates], {
+      brand: deviceIdentity.brand,
+    }) ??
     deviceModel ??
     deviceIdentity.modelCandidates[0] ??
     null;
@@ -99,7 +101,7 @@ export async function resolveSupportedDeviceByModel(deviceModel: string | null) 
 
 export async function createDraftFromSupportedDevice(brand: CatalogBrand, model: CatalogModel) {
   void prefetchDeviceModelAssets(model, 'normal');
-  void prefetchCatalogEffectModels('normal');
+  void prefetchCatalogSelectionAssets('normal');
 
   const modelAssets = buildModelAssets(model);
   const nextDraft = await createDiyDraft({

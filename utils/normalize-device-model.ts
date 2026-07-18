@@ -35,6 +35,44 @@ function collapseDeviceModelValue(value?: string | null) {
   return value?.replace(/\s+/g, '').replace(/[_-]+/g, '').toLowerCase() ?? '';
 }
 
+/**
+ * 仅整理系统原始名称的展示格式，不参与目录型号别名映射。
+ */
+export function formatDeviceModelDisplayName(value?: string | null, brand?: string | null) {
+  const trimmedValue = value?.trim();
+
+  if (!trimmedValue) {
+    return null;
+  }
+
+  const normalizedBrand = normalizeDeviceBrandForMatch(brand);
+  const prefixes = BRAND_MODEL_PREFIXES[normalizedBrand] ?? [];
+  let displayValue = trimmedValue;
+
+  for (const prefix of prefixes) {
+    if (new RegExp(`^${prefix}[\\s_-]+`, 'i').test(displayValue)) {
+      displayValue = displayValue.replace(new RegExp(`^${prefix}[\\s_-]+`, 'i'), '').trim();
+      break;
+    }
+  }
+
+  const iPhoneMatch = displayValue.match(/^iphone[\s_-]*(\d+)[\s_-]*(mini|plus|pro[\s_-]*max|pro|max)?$/i);
+
+  if (!iPhoneMatch) {
+    return displayValue;
+  }
+
+  const suffix = iPhoneMatch[2]?.replace(/[\s_-]+/g, '').toLowerCase();
+  const suffixLabel =
+    suffix === 'promax'
+      ? 'Pro Max'
+      : suffix
+        ? `${suffix.charAt(0).toUpperCase()}${suffix.slice(1)}`
+        : '';
+
+  return ['iPhone', iPhoneMatch[1], suffixLabel].filter(Boolean).join(' ');
+}
+
 export function normalizeDeviceModelForMatch(value?: string | null) {
   return collapseDeviceModelValue(value);
 }
@@ -69,7 +107,8 @@ export function isInternalAndroidModelCode(value?: string | null) {
 }
 
 export function resolveDeviceModelDisplayName(
-  modelNames: (string | null | undefined)[]
+  modelNames: (string | null | undefined)[],
+  options: { brand?: string | null } = {}
 ) {
   const genericNames: string[] = [];
 
@@ -91,11 +130,11 @@ export function resolveDeviceModelDisplayName(
       continue;
     }
 
-    return trimmedValue;
+    return formatDeviceModelDisplayName(trimmedValue, options.brand) ?? trimmedValue;
   }
 
   if (genericNames.length > 0) {
-    return genericNames[0] ?? null;
+    return formatDeviceModelDisplayName(genericNames[0], options.brand);
   }
 
   return null;

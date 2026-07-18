@@ -774,7 +774,7 @@ export function OrderAddressSummary({
               <Text
                 style={{
                   color: '#4B4B4B',
-                  fontSize: scaleSize(12),
+                  fontSize: scaleSize(13),
                 }}>
                 {address.recipientName} {address.phone.slice(0, 3)}****{address.phone.slice(-4)}
               </Text>

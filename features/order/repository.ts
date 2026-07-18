@@ -44,11 +44,17 @@ const DEVELOPMENT_ORDER_MOCK_IMAGE =
 
 export class PendingPaymentOrderError extends Error {
   readonly orderId: string;
+  readonly paymentCanceled: boolean;
 
-  constructor(orderId: string, message = '订单未支付，请在待支付订单中继续完成支付。') {
+  constructor(
+    orderId: string,
+    options: { paymentCanceled?: boolean; message?: string } = {}
+  ) {
+    const { paymentCanceled = false, message = '订单未支付，请在待支付订单中继续完成支付。' } = options;
     super(message);
     this.name = 'PendingPaymentOrderError';
     this.orderId = orderId;
+    this.paymentCanceled = paymentCanceled;
   }
 }
 
@@ -366,6 +372,48 @@ function normalizeProduct(product: OrderProductSnapshot): OrderProductSnapshot {
   };
 }
 
+function hasProductText(value?: string) {
+  return Boolean(value?.trim());
+}
+
+/**
+ * 订单列表/详情接口不会稳定回传模型与设计素材字段。
+ * 本地已保存的快照包含下单时上传后的资源地址，远端刷新时只能补缺，不能将其覆盖掉。
+ */
+function mergeOrderProductSnapshot(
+  remoteProduct: OrderProductSnapshot,
+  savedProduct?: OrderProductSnapshot
+): OrderProductSnapshot {
+  if (!savedProduct) {
+    return remoteProduct;
+  }
+
+  return {
+    ...remoteProduct,
+    draftId: remoteProduct.draftId ?? savedProduct.draftId,
+    brandId: remoteProduct.brandId ?? savedProduct.brandId,
+    brandName: hasProductText(remoteProduct.brandName) ? remoteProduct.brandName : savedProduct.brandName,
+    modelId: remoteProduct.modelId ?? savedProduct.modelId,
+    modelName:
+      hasProductText(remoteProduct.modelName) && remoteProduct.modelName !== '未命名机型'
+        ? remoteProduct.modelName
+        : savedProduct.modelName,
+    previewUri: remoteProduct.previewUri ?? savedProduct.previewUri,
+    caseBackImageUri: remoteProduct.caseBackImageUri ?? savedProduct.caseBackImageUri,
+    caseMaterialImageUri: remoteProduct.caseMaterialImageUri ?? savedProduct.caseMaterialImageUri,
+    caseMaskImageUri: remoteProduct.caseMaskImageUri ?? savedProduct.caseMaskImageUri,
+    caseModelGlbUri: remoteProduct.caseModelGlbUri ?? savedProduct.caseModelGlbUri,
+    backgroundTextureUri: remoteProduct.backgroundTextureUri ?? savedProduct.backgroundTextureUri,
+    backgroundLayerOpacity: remoteProduct.backgroundLayerOpacity ?? savedProduct.backgroundLayerOpacity,
+    foregroundTextureUri: remoteProduct.foregroundTextureUri ?? savedProduct.foregroundTextureUri,
+    effectId: remoteProduct.effectId ?? savedProduct.effectId,
+    effectLabel: hasProductText(remoteProduct.effectLabel) ? remoteProduct.effectLabel : savedProduct.effectLabel,
+    materialId: remoteProduct.materialId ?? savedProduct.materialId,
+    materialLabel: hasProductText(remoteProduct.materialLabel) ? remoteProduct.materialLabel : savedProduct.materialLabel,
+    isRing: remoteProduct.isRing ?? savedProduct.isRing,
+  };
+}
+
 function normalizeLifecycleTime(value?: string) {
   if (!value) {
     return undefined;
@@ -659,6 +707,7 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
             phone: recipientPhone,
             region: parsedAddress.region,
             addressLine: parsedAddress.addressLine,
+            isDefault: readBoolean(raw, ['isDefault', 'isDefaultAddress', 'addressIsDefault', 'defaultAddress']),
           }
         : undefined,
     coupon:
@@ -755,7 +804,14 @@ async function mergeOrdersIntoCache(nextOrders: OrderRecord[]) {
   }
 
   for (const order of nextOrders) {
-    const mergedOrder = attachDraftIdToOrder(order, resolveCachedDraftId(order, byIdentity));
+    const cachedOrder = byIdentity.get(order.orderId) ?? byIdentity.get(order.orderNo);
+    const mergedOrder = attachDraftIdToOrder(
+      {
+        ...order,
+        product: mergeOrderProductSnapshot(order.product, cachedOrder?.product),
+      },
+      resolveCachedDraftId(order, byIdentity)
+    );
     byIdentity.set(mergedOrder.orderId, mergedOrder);
     byIdentity.set(mergedOrder.orderNo, mergedOrder);
   }
@@ -763,7 +819,14 @@ async function mergeOrdersIntoCache(nextOrders: OrderRecord[]) {
   const merged = Array.from(
     new Map(
       nextOrders.map((order) => {
-        const mergedOrder = attachDraftIdToOrder(order, resolveCachedDraftId(order, byIdentity));
+        const cachedOrder = byIdentity.get(order.orderId) ?? byIdentity.get(order.orderNo);
+        const mergedOrder = attachDraftIdToOrder(
+          {
+            ...order,
+            product: mergeOrderProductSnapshot(order.product, cachedOrder?.product),
+          },
+          resolveCachedDraftId(order, byIdentity)
+        );
         return [mergedOrder.orderId, mergedOrder];
       })
     ).values()
@@ -1180,9 +1243,17 @@ export async function loadOrderRecords() {
   }
 
   const remoteOrdersWithMocks = injectDevelopmentMockOrders(remoteOrders);
-  const ordersWithDraftIds = remoteOrdersWithMocks.map((order) =>
-    attachDraftIdToOrder(order, resolveCachedDraftId(order, cache))
-  );
+  const ordersWithDraftIds = remoteOrdersWithMocks.map((order) => {
+    const cachedOrder = cache.get(order.orderId) ?? cache.get(order.orderNo);
+
+    return attachDraftIdToOrder(
+      {
+        ...order,
+        product: mergeOrderProductSnapshot(order.product, cachedOrder?.product),
+      },
+      resolveCachedDraftId(order, cache)
+    );
+  });
   await saveOrderRecords(ordersWithDraftIds);
   return ordersWithDraftIds;
 }
@@ -1225,6 +1296,14 @@ export async function createPaidOrder(input: CreateOrderInput) {
 
   const orderNo = createOrderNo();
   const payload = await buildRemoteCreatePayload(phaseOneInput, orderNo);
+  const isDualLayerDesign = Boolean(phaseOneInput.product.backgroundTextureUri);
+  const persistedProductSnapshot: OrderProductSnapshot = {
+    ...phaseOneInput.product,
+    previewUri: payload.showImg ?? payload.printImg ?? phaseOneInput.product.previewUri,
+    backgroundTextureUri: isDualLayerDesign ? payload.printImg1 ?? phaseOneInput.product.backgroundTextureUri : undefined,
+    foregroundTextureUri:
+      (isDualLayerDesign ? payload.printImg2 : payload.printImg1) ?? phaseOneInput.product.foregroundTextureUri,
+  };
   debugOrder('create order request payload', payload);
   const saveResult = await orderApi.save(payload);
   debugOrder('create order save result', saveResult);
@@ -1239,7 +1318,20 @@ export async function createPaidOrder(input: CreateOrderInput) {
       ? mapRemoteOrder(savedRemotePayload as Record<string, unknown>)
       : null;
   const savedOrder = savedOrderRaw
-    ? attachDraftIdToOrder(savedOrderRaw, phaseOneInput.sourceDraftId)
+    ? attachDraftIdToOrder(
+        {
+          ...savedOrderRaw,
+          product: mergeOrderProductSnapshot(savedOrderRaw.product, persistedProductSnapshot),
+          // 下单接口未回传默认标识时，保留确认页已选地址的快照，避免待支付详情丢失“默认”。
+          address: savedOrderRaw.address
+            ? {
+                ...savedOrderRaw.address,
+                isDefault: savedOrderRaw.address.isDefault ?? phaseOneInput.address.isDefault,
+              }
+            : phaseOneInput.address,
+        },
+        phaseOneInput.sourceDraftId
+      )
     : null;
 
   if (!savedOrder) {
@@ -1282,7 +1374,7 @@ export async function createPaidOrder(input: CreateOrderInput) {
     });
     throw new PendingPaymentOrderError(
       savedOrder.orderId,
-      isWechatPayCanceled(error) ? '已取消支付，订单仍为待支付。' : undefined
+      { paymentCanceled: isWechatPayCanceled(error) }
     );
   }
 
@@ -1351,7 +1443,7 @@ export async function payOrder(orderId: string) {
     });
     throw new PendingPaymentOrderError(
       currentOrder.orderId,
-      isWechatPayCanceled(error) ? '已取消支付，订单仍为待支付。' : undefined
+      { paymentCanceled: isWechatPayCanceled(error) }
     );
   }
 

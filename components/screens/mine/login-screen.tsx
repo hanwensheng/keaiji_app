@@ -187,6 +187,7 @@ export function LoginScreen() {
   const pendingActionRef = useRef<LoginAction | null>(null);
   const shouldContinueAfterCloseRef = useRef(false);
   const pendingLegalRouteRef = useRef<Href | null>(null);
+  const restoredLoginRef = useRef(false);
   const oneTapPhoneLabel = profile?.phone ? maskPhoneNumber(profile.phone) : '本机号码';
   const bottomSafeSpacing = useBottomSafeSpacing({
     minimum: scaleSize(24),
@@ -238,6 +239,16 @@ export function LoginScreen() {
     setLatestLoginReturnTo(returnTo);
     returnAfterLogin(router, returnTo);
   }, [returnTo, router]);
+
+  // 登录成功后历史栈仍可能回到此页；此时直接恢复原业务页，不能再次要求用户登录。
+  useEffect(() => {
+    if (!profile?.isLoggedIn || restoredLoginRef.current) {
+      return;
+    }
+
+    restoredLoginRef.current = true;
+    replaceAfterLogin();
+  }, [profile?.isLoggedIn, replaceAfterLogin]);
 
   const handleBack = useCallback(() => {
     if (router.canGoBack()) {

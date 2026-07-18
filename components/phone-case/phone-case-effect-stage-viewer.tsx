@@ -170,6 +170,8 @@ ${viewerBundleSource}
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = GLTF_VIEWER_REFERENCE.exposure;
     renderer.physicallyCorrectLights = true;
+    renderer.shadowMap.enabled = !isLowRenderQuality();
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
@@ -185,7 +187,17 @@ ${viewerBundleSource}
     gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
     scene.add(new THREE.AmbientLight(0xffffff, GLTF_VIEWER_REFERENCE.ambientLightIntensity));
     const keyLight = new THREE.DirectionalLight(0xffffff, GLTF_VIEWER_REFERENCE.directLightIntensity);
-    keyLight.position.set(3.6, 4.8, 5.6);
+    keyLight.position.set(3.2, 4.6, 5.8);
+    keyLight.castShadow = !isLowRenderQuality();
+    keyLight.shadow.mapSize.set(isHighRenderQuality() ? 1536 : 1024, isHighRenderQuality() ? 1536 : 1024);
+    keyLight.shadow.camera.near = 0.1;
+    keyLight.shadow.camera.far = 60;
+    keyLight.shadow.camera.left = -8;
+    keyLight.shadow.camera.right = 8;
+    keyLight.shadow.camera.top = 8;
+    keyLight.shadow.camera.bottom = -8;
+    keyLight.shadow.bias = -0.00035;
+    keyLight.shadow.normalBias = 0.018;
     scene.add(keyLight);
     const fillLight = new THREE.DirectionalLight(0xdceaff, GLTF_VIEWER_REFERENCE.fillLightIntensity);
     fillLight.position.set(-4.8, 2.2, 2.6);
@@ -434,6 +446,8 @@ ${viewerBundleSource}
       model.traverse((node) => {
         tuneMaterial(node);
         if (node.isMesh) {
+          const meshName = normalizeObjectName(node.name);
+          node.castShadow = !isLowRenderQuality() && meshName !== 'background' && meshName !== 'foreground';
           node.receiveShadow = true;
         }
       });

@@ -9,6 +9,7 @@ import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
 import { listCatalogBrands, type CatalogBrand } from '@/features/catalog';
 import { loadDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyDraft } from '@/features/diy-editor/types';
+import { loadCachedOrderRecords, type OrderRecord } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 /**
@@ -64,6 +65,19 @@ function resolveBrandLogoFromCatalog(brandName: string | undefined, catalogBrand
   return catalogBrands.find((brand) => brand.label.trim().toLowerCase() === normalizedBrandName)?.logoUri;
 }
 
+function isPaidDesignOrder(order: OrderRecord) {
+  return (
+    Boolean(order.paidAt) ||
+    order.status === 'pending-shipment' ||
+    order.status === 'pending-receive' ||
+    order.status === 'completed'
+  );
+}
+
+function firstAvailableUri(...uris: (string | undefined)[]) {
+  return uris.find((uri) => Boolean(uri?.trim()));
+}
+
 /**
  * 我的设计详情页。
  */
@@ -74,6 +88,7 @@ export function MyDesignDetailScreen() {
   const { width: screenWidth } = useWindowDimensions();
   const { scaleSize } = useDesignScale();
   const [draft, setDraft] = useState<DiyDraft | null>(null);
+  const [orderSnapshot, setOrderSnapshot] = useState<OrderRecord | null>(null);
   const [resolvedBrandLogoUri, setResolvedBrandLogoUri] = useState<string | undefined>();
   const draftId = getSingleParam(params.draftId);
 
@@ -87,27 +102,37 @@ export function MyDesignDetailScreen() {
           return;
         }
 
-        const nextDraft = await loadDiyDraft(draftId);
+        const [nextDraft, cachedOrders] = await Promise.all([
+          loadDiyDraft(draftId),
+          loadCachedOrderRecords().catch(() => [] as OrderRecord[]),
+        ]);
 
         if (cancelled) {
           return;
         }
 
-        if (!nextDraft) {
+        const nextOrderSnapshot = cachedOrders.find(
+          (order) => isPaidDesignOrder(order) && order.product.draftId === draftId
+        );
+
+        if (!nextDraft && !nextOrderSnapshot) {
           router.back();
           return;
         }
 
         setDraft(nextDraft);
-        setResolvedBrandLogoUri(nextDraft.product.brandLogoUri);
+        setOrderSnapshot(nextOrderSnapshot ?? null);
+        const product = nextDraft?.product ?? nextOrderSnapshot?.product;
 
-        if (nextDraft.product.brandLogoUri) {
+        setResolvedBrandLogoUri(nextDraft?.product.brandLogoUri);
+
+        if (nextDraft?.product.brandLogoUri || !product?.brandName) {
           return;
         }
 
         try {
           const catalogBrands = await listCatalogBrands();
-          const nextBrandLogoUri = resolveBrandLogoFromCatalog(nextDraft.product.brandName, catalogBrands);
+          const nextBrandLogoUri = resolveBrandLogoFromCatalog(product.brandName, catalogBrands);
 
           if (!cancelled) {
             setResolvedBrandLogoUri(nextBrandLogoUri);
@@ -127,38 +152,52 @@ export function MyDesignDetailScreen() {
     }, [draftId, router])
   );
 
-  const previewUri = useMemo(() => {
-    if (draft?.renderedPreviewUri) {
-      return draft.renderedPreviewUri;
-    }
-
-    if (draft?.summary.coverPreviewUri) {
-      return draft.summary.coverPreviewUri;
-    }
-
-    return undefined;
-  }, [draft?.renderedPreviewUri, draft?.summary.coverPreviewUri]);
-
+  const product = draft?.product ?? orderSnapshot?.product;
+  const isDualLayerDesign = draft?.product.craftMode === 'dual' || Boolean(orderSnapshot?.product.backgroundTextureUri);
+  const previewUri = firstAvailableUri(
+    draft?.renderedPreviewRemoteUri,
+    draft?.renderedPreviewUri,
+    draft?.summary.renderedPreviewRemoteUri,
+    draft?.summary.renderedPreviewUri,
+    orderSnapshot?.product.previewUri,
+    draft?.summary.coverPreviewUri
+  );
+  const backgroundTextureUri = isDualLayerDesign
+    ? firstAvailableUri(
+        draft?.printImg1RemoteUri,
+        draft?.summary.printImg1RemoteUri,
+        draft?.printImg1Uri,
+        draft?.summary.printImg1Uri,
+        orderSnapshot?.product.backgroundTextureUri
+      )
+    : undefined;
+  const foregroundTextureUri = firstAvailableUri(
+    isDualLayerDesign ? draft?.printImg2RemoteUri : draft?.printImg1RemoteUri,
+    isDualLayerDesign ? draft?.summary.printImg2RemoteUri : draft?.summary.printImg1RemoteUri,
+    isDualLayerDesign ? draft?.printImg2Uri : draft?.printImg1Uri,
+    isDualLayerDesign ? draft?.summary.printImg2Uri : draft?.summary.printImg1Uri,
+    orderSnapshot?.product.foregroundTextureUri
+  );
   const metaText = useMemo(() => {
-    if (!draft) {
+    if (!product) {
       return '';
     }
 
     const craftTextParts = [
-      draft.product.effectLabel,
-      draft.product.materialVariantLabel ?? draft.product.materialLabel,
+      product.effectLabel,
+      draft?.product.materialVariantLabel ?? product.materialLabel,
     ].filter(Boolean);
 
     const parts = [
       craftTextParts.length > 0 ? craftTextParts.join(' ') : '未完成设计配置',
-      formatDraftUpdatedAt(draft.updatedAt),
+      formatDraftUpdatedAt(draft?.updatedAt ?? orderSnapshot?.updatedAt ?? ''),
     ].filter(Boolean);
 
     return parts.join('  ');
-  }, [draft]);
+  }, [draft?.product.materialVariantLabel, draft?.updatedAt, orderSnapshot?.updatedAt, product]);
   const footerBottom = Math.max(insets.bottom + scaleSize(20), scaleSize(40));
 
-  if (!draft) {
+  if (!product) {
     return <View style={{ flex: 1, backgroundColor: '#000000' }} />;
   }
 
@@ -209,12 +248,12 @@ export function MyDesignDetailScreen() {
           }}
         >
           <PhoneCaseDesignPreview
-            modelUrl={draft.product.caseModelGlbUri}
-            baseTextureUri={draft.product.caseBackImageUri ?? draft.product.caseBaseImageUri}
-            caseMaterialTextureUri={draft.product.caseMaterialImageUri}
-            backgroundTextureUri={draft.product.craftMode === 'dual' ? draft.summary.printImg1Uri : undefined}
-            backgroundLayerOpacity={1}
-            foregroundTextureUri={draft.product.craftMode === 'dual' ? draft.summary.printImg2Uri : draft.summary.printImg1Uri}
+            modelUrl={product.caseModelGlbUri}
+            baseTextureUri={product.caseBackImageUri}
+            caseMaterialTextureUri={product.caseMaterialImageUri}
+            backgroundTextureUri={backgroundTextureUri}
+            backgroundLayerOpacity={orderSnapshot?.product.backgroundLayerOpacity ?? draft?.summary.backgroundLayerOpacity ?? 1}
+            foregroundTextureUri={foregroundTextureUri}
             fallbackImageUri={previewUri}
             allowZRotation
             autoRotateOnReady
@@ -252,16 +291,16 @@ export function MyDesignDetailScreen() {
             }}>
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
               <PreviewBrandMark
-                brandName={draft.product.brandName}
-                brandLogoUri={draft.product.brandLogoUri ?? resolvedBrandLogoUri}
+                brandName={product.brandName}
+                brandLogoUri={draft?.product.brandLogoUri ?? resolvedBrandLogoUri}
                 size={scaleSize(16)}
               />
               <Text
                 numberOfLines={2}
                 style={{
                   flex: 1,
-                  marginLeft: (draft.product.brandLogoUri ?? resolvedBrandLogoUri)?.trim() ? scaleSize(8) : 0,
-                  color: 'rgba(255,255,255,0.82)',
+                  marginLeft: (draft?.product.brandLogoUri ?? resolvedBrandLogoUri)?.trim() ? scaleSize(8) : 0,
+                  color: '#FFFFFF',
                   fontSize: scaleSize(12),
                 }}>
                 {metaText}

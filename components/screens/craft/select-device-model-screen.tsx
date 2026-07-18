@@ -7,7 +7,7 @@ import Svg, { Path } from 'react-native-svg';
 import { BrandSwitchTabs } from '@/components/device-model/brand-switch-tabs';
 import { prefetchDeviceModelAssets } from '@/features/app-cache/model-cache';
 import { listCatalogBrands, listCatalogModelsByBrand, type CatalogBrand, type CatalogModel } from '@/features/catalog';
-import { prefetchCatalogEffectModels } from '@/features/catalog/effect-model-prefetch';
+import { prefetchCatalogSelectionAssets } from '@/features/catalog/effect-model-prefetch';
 import {
   createDiyDraft,
   replaceDraftDevice,
@@ -151,7 +151,7 @@ export function SelectDeviceModelScreen() {
     try {
       const modelAssets = buildModelAssets(model);
       void prefetchDeviceModelAssets(model, 'normal');
-      void prefetchCatalogEffectModels('normal');
+      void prefetchCatalogSelectionAssets('normal');
 
       const nextDraft =
         routeMode === 'replace' && routeDraftId

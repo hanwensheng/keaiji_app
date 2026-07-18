@@ -57,12 +57,15 @@ export function useCurrentDeviceModel() {
   useEffect(() => {
     let mounted = true;
 
-    void getCurrentDeviceIdentity().then(({ modelCandidates }) => {
+    void getCurrentDeviceIdentity().then(({ brand, modelCandidates }) => {
       if (!mounted) {
         return;
       }
 
-      setCurrentDeviceModel(normalizeDeviceModelName(...modelCandidates));
+      setCurrentDeviceModel(
+        resolveDeviceModelDisplayName(modelCandidates, { brand }) ??
+          normalizeDeviceModelName(...modelCandidates)
+      );
     });
 
     return () => {

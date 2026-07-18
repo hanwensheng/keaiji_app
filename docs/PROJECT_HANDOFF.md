@@ -69,10 +69,11 @@ The root route does not redirect directly to `/home`. It renders `components/onb
 
 ```text
 read launch_gate_privacy_accepted
+  -> immediately begin GIF + fixed effect/material media prewarm in background
   -> accepted: router.replace('/home')
   -> not accepted: show PrivacyConsentModal
      -> agreement/privacy: hide modal, push legal route, show it again on return
-     -> accept: persist flag, replace home
+     -> accept: persist flag, replace home without waiting for prewarm
      -> reject: keaiji-exit-app
 ```
 
@@ -117,13 +118,13 @@ SelectCraftScreen
      -> not detected: manual model selection
 ```
 
-The recognition animation decision is evaluated once per launch regardless of whether drafts already exist. It only uses the local `home.device-recognition-animation.open-count.v1` `openCount`: launches 1-3 show the animation, and launch 4+ stays hidden. It no longer grants extra shows from app-version changes, install timestamps, or a behavior revision; cross-device/account rules should be added later through backend capability. LaunchScreen downloads the bundled GIF through `features/home-entry-animation/recognition-gif.ts` and obtains its native local URI; `Image.prefetch` is only a bounded prewarm and must not block launch when Android release cannot prefetch a local GIF. A positive decision must remain reusable across transient home remounts and is consumed only after the animation collapses. The model image and creation action stay hidden while the decision is pending. The GIF is rendered from that local URI by the native React Native `Image` path on both platforms; do not replace its real image-ready signal with a WebView HTML load event and do not dismiss the animation from image error events. A render error waits before revalidating and remounting the URI, so it cannot spin synchronously on the module source. It automatically collapses six seconds after the real image load before revealing the detected model or opening the failure sheet. The animation layer must not retain touch control. AboutScreen's seven-version-tap reset explicitly awaits `clearDeviceRecognitionAnimationCache()`, which removes current/legacy counters and resets the module-level launch decision.
+The recognition animation decision is evaluated only when the user reaches the empty-home “开始创作” entry panel. It only uses the local `home.device-recognition-animation.open-count.v1` `openCount`: launches 1-3 show the animation, and launch 4+ stays hidden. Existing drafts, login recovery, order recovery, and device recognition do not participate in that decision. LaunchScreen downloads the bundled GIF through `features/home-entry-animation/recognition-gif.ts` and obtains its native local URI; `Image.prefetch` is only a bounded prewarm and must not block launch when Android release cannot prefetch a local GIF. A positive decision must remain reusable across transient entry-panel remounts and is consumed only after the animation collapses. The model image and creation action stay hidden while the decision is pending. The GIF is rendered from that local URI by the native React Native `Image` path on both platforms; do not replace its real image-ready signal with a WebView HTML load event and do not dismiss the animation from image error events. A render error waits before revalidating and remounting the URI, so it cannot spin synchronously on the module source. It automatically collapses five seconds after the real image load before revealing the detected model or opening the failure sheet. The animation layer must not retain touch control. AboutScreen's seven-version-tap reset explicitly awaits `clearDeviceRecognitionAnimationCache()`, which removes current/legacy counters and resets the module-level launch decision.
 
 All business bottom sheets go through `components/ui/bottom-sheet-modal.tsx`, which is now a controlled React Native `Modal` with native-driven backdrop fade and sheet slide transitions. Do not restore imperative ActionSheet `show/hide` coordination or a module-level owner queue: a missed native callback can leave an invisible modal intercepting every touch while later sheets wait. Navigation, export, and submit work that must happen after dismissal belongs in `onAfterClose`, after the close animation completes. Home device sheets additionally use the synchronous `features/sheet-queue` state and clear it when the entry overlay unmounts.
 
 Device detection uses `react-native-device-info` as its only source. `getModel()` and `getBrand()` are primary; iOS also uses `getDeviceId()`, while Android adds `getDevice()`, `getProduct()`, and a brand-prefixed `getDeviceName()`. Internal Android model codes remain visible as a truthful fallback. Catalog matching normalizes brand prefixes and connectivity suffixes without hardcoded model aliases. Expo Go has no native plugin and must follow the manual model-selection path; there is no `expo-device` or custom-native-module fallback.
 
-Critical invariant: My Designs is derived from paid-order-linked draft IDs. A draft marked ready is not automatically a design.
+Critical invariant: My Designs is derived from paid-order-linked draft IDs. A draft marked ready is not automatically a design. Paid orders retain a model and preview/print-image product snapshot, so My Designs must remain available after a local draft is absent; a surviving draft can only enrich that immutable snapshot.
 
 ### 4.2 Device, Effect, And Material Selection
 
@@ -188,6 +189,7 @@ Export rules:
 
 - Single mode requires `printImg1Uri`.
 - Dual mode requires `printImg1Uri` and `printImg2Uri`.
+- 编辑内容变更清除旧导出图后，工作区会在稳定渲染后自动保存新的合成图和打印图；这只保证重启恢复，不等同于用户点击“提交制作”。
 - Preview texture mapping differs when dual mode has only background content versus both scenes.
 - Draft changes that affect the final image must invalidate stale preview, print, and factory TIFF state.
 
@@ -217,7 +219,7 @@ Design preview passes only `sessionId` through the route. The payload is stored 
 
 In `blackGrid` mode, both `PhoneCaseModelViewer` and the effect-selection `PhoneCaseEffectStageViewer` render the inclined Three.js ground grid with a separate fixed camera. Model orbit must not move or flatten the grid; review both viewers for grid changes.
 
-Both viewers use the same restrained environment/key/fill-light direction so GLB cases do not wash out. `PhoneCaseModelViewer` additionally uses a soft shadow receiver and light-responsive background/foreground materials: when both DIY layers exist, orbiting the model must retain their depth and contrast without changing alpha, UV atlas, or grid-camera behavior.
+Both viewers use the same restrained environment/key/fill-light direction and shadow-map settings so GLB cases do not wash out across effect, material, DIY, design, and work-detail previews. The floor does not receive a model drop shadow. `PhoneCaseModelViewer` additionally maps design textures. When a GLB exposes separate `background` and `foreground` meshes and both DIY textures exist, the foreground is lifted along its averaged normal by a bounded, model-relative amount and uses its alpha map for a soft shadow on the background layer; this gives orbiting a visible layer depth without changing alpha, UV atlas, or grid-camera behavior. Single-layer, missing-mesh, and low-quality paths do not add the lift.
 
 Do not add more persistent WebViews to fix a black-screen issue. Trace cache readiness, focus/AppState recovery, viewer messages, and model/material mapping first.
 
@@ -253,6 +255,10 @@ home submit
      -> paid: order-success
      -> uncertain/pending: mine-orders
 ```
+
+Address selection from order confirmation is an in-memory choice scoped to that confirmation flow; it must not call `setDefaultAddress`. Selecting an address for an existing pending-payment order updates only that order's address snapshot. The address-book default flag can change only through the create/edit address form.
+
+Guest checkout login must preserve the order-confirm `returnTo` through login method, phone, and SMS-code routes. On success, `returnAfterLogin` dismisses the whole authentication sub-stack before pushing `returnTo`; an order-confirm back action must therefore return to the original craft/home stack, never a login screen.
 
 Payment protection exists at two levels:
 

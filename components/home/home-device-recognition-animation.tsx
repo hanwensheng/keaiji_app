@@ -11,7 +11,7 @@ import {
   retryDeviceRecognitionGif,
 } from '@/features/home-entry-animation/recognition-gif';
 
-const AUTO_COLLAPSE_DELAY_MS = 6000;
+const AUTO_COLLAPSE_DELAY_MS = 5000;
 const COLLAPSE_DURATION_MS = 420;
 
 type HomeDeviceRecognitionAnimationProps = {

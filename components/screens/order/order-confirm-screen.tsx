@@ -14,7 +14,7 @@ import {
   OrderSectionCard,
 } from '@/components/order';
 import type { AccountProfile } from '@/features/account';
-import { useAccountProfile } from '@/features/account';
+import { getSelectedOrderAddressId, useAccountProfile } from '@/features/account';
 import { loadDiyDraft } from '@/features/diy-editor/repository';
 import type { OrderProductSnapshot } from '@/features/order';
 import { isPendingPaymentOrderError, useOrders } from '@/features/order';
@@ -59,10 +59,15 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
     caseMaterialImageUri: draft.product.caseMaterialImageUri,
     caseMaskImageUri: draft.product.caseMaskImageUri,
     caseModelGlbUri: draft.product.caseModelGlbUri,
-    backgroundTextureUri: draft.product.craftMode === 'dual' ? draft.summary.printImg1Uri : undefined,
+    backgroundTextureUri:
+      draft.product.craftMode === 'dual'
+        ? draft.printImg1RemoteUri ?? draft.summary.printImg1RemoteUri ?? draft.printImg1Uri ?? draft.summary.printImg1Uri
+        : undefined,
     backgroundLayerOpacity: 1,
     foregroundTextureUri:
-      draft.product.craftMode === 'dual' ? draft.summary.printImg2Uri : draft.summary.printImg1Uri,
+      draft.product.craftMode === 'dual'
+        ? draft.printImg2RemoteUri ?? draft.summary.printImg2RemoteUri ?? draft.printImg2Uri ?? draft.summary.printImg2Uri
+        : draft.printImg1RemoteUri ?? draft.summary.printImg1RemoteUri ?? draft.printImg1Uri ?? draft.summary.printImg1Uri,
     modelName: draft.product.modelName,
     effectId: draft.product.effectId,
     effectLabel: draft.product.effectLabel,
@@ -109,13 +114,17 @@ export function OrderConfirmScreen() {
   const { orders, createOrder } = useOrders();
   const { showToast } = useTransientToast();
   const [product, setProduct] = useState<OrderProductSnapshot | null>(null);
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [paySubmitting, setPaySubmitting] = useState(false);
   const paySubmittingRef = useRef(false);
   const draftId = pickFirstParam(params.draftId);
   const orderId = pickFirstParam(params.orderId);
+  const addressSelectionKey = `order-confirm:${orderId ?? draftId ?? 'new'}`;
   const factoryTiff = useFactoryTiffForDraft(draftId);
-  const activeAddress = getDefaultAddress(profile ?? null);
+  const activeAddress =
+    profile?.addresses.find((address) => address.id === selectedAddressId) ?? getDefaultAddress(profile ?? null);
   const hasAddress = Boolean(activeAddress);
+  const isPayDisabled = paySubmitting || !hasAddress;
   const quantity = 1;
 
   useFocusEffect(
@@ -132,6 +141,12 @@ export function OrderConfirmScreen() {
         },
       });
     }, [draftId, router])
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      setSelectedAddressId(getSelectedOrderAddressId(addressSelectionKey) ?? null);
+    }, [addressSelectionKey])
   );
 
   useFocusEffect(
@@ -178,8 +193,6 @@ export function OrderConfirmScreen() {
     }
 
     if (!activeAddress) {
-      showToast('请先添加收货地址');
-      router.push('/mine-address-create');
       return;
     }
 
@@ -319,7 +332,7 @@ export function OrderConfirmScreen() {
           <MinePrimaryButton
             label={paySubmitting ? '支付中...' : `立即支付 ¥${formatPrice(payableAmount)}`}
             onPress={() => void handlePayNow()}
-            disabled={paySubmitting}
+            disabled={isPayDisabled}
           />
         }>
         <ScrollView
@@ -349,6 +362,8 @@ export function OrderConfirmScreen() {
                   pathname: '/mine-addresses',
                   params: {
                     mode: 'select',
+                    selectionKey: addressSelectionKey,
+                    selectedAddressId: activeAddress?.id,
                   },
                 })
               }

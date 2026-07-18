@@ -374,6 +374,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const selectedElementRef = useRef<DiyElement | undefined>(undefined);
   const previewRequestTokenRef = useRef(0);
   const previewOpeningRef = useRef(false);
+  const previewExportingRef = useRef(false);
   const submitAfterSheetCloseRef = useRef(false);
   const [exportLayerMode, setExportLayerMode] = useState<ExportLayerMode>('composite');
   const [submitting, setSubmitting] = useState(false);
@@ -687,6 +688,78 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       setExportLayerMode('composite');
     }
   }, [captureCanvasForExport, isDualMode]);
+
+  const persistPreviewImagesAfterEdit = useCallback(async () => {
+    const currentDraft = getCurrentDraft() ?? draft;
+
+    if (
+      previewExportingRef.current ||
+      !currentDraft ||
+      (!hasVisibleSceneContent(currentDraft.scenes.background.elements) &&
+        !hasVisibleSceneContent(currentDraft.scenes.foreground.elements))
+    ) {
+      return;
+    }
+
+    const hasRequiredPrintImages =
+      Boolean(currentDraft.printImg1Uri) &&
+      (!isDualMode || Boolean(currentDraft.printImg2Uri));
+
+    if (currentDraft.renderedPreviewUri && hasRequiredPrintImages) {
+      return;
+    }
+
+    previewExportingRef.current = true;
+
+    try {
+      const exportImages = await captureOrderPrintImages({
+        textureResult: SAVED_EXPORT_CAPTURE_RESULT,
+      });
+      await saveNow(exportImages);
+    } catch (error) {
+      debugLog(
+        'diy-editor',
+        'automatic preview persistence failed',
+        { message: error instanceof Error ? error.message : String(error) },
+        'warn'
+      );
+    } finally {
+      previewExportingRef.current = false;
+    }
+  }, [captureOrderPrintImages, draft, getCurrentDraft, isDualMode, saveNow]);
+
+  // 图片/图层变更会清除旧导出图；静置后立即补回持久化图，保证杀进程仍能恢复首页缩略图和 3D 双层贴图。
+  useEffect(() => {
+    if (!draft?.summary.hasEditorContent || previewing || submitting || leaving) {
+      return;
+    }
+
+    const hasRequiredPrintImages =
+      Boolean(draft.printImg1Uri) &&
+      (!isDualMode || Boolean(draft.printImg2Uri));
+
+    if (draft.renderedPreviewUri && hasRequiredPrintImages) {
+      return;
+    }
+
+    const timeoutId = setTimeout(() => {
+      void persistPreviewImagesAfterEdit();
+    }, 650);
+
+    return () => clearTimeout(timeoutId);
+  }, [
+    draft?.draftId,
+    draft?.renderedPreviewUri,
+    draft?.printImg1Uri,
+    draft?.printImg2Uri,
+    draft?.summary.hasEditorContent,
+    draft?.updatedAt,
+    isDualMode,
+    leaving,
+    persistPreviewImagesAfterEdit,
+    previewing,
+    submitting,
+  ]);
 
   /**
    * 打开预览。

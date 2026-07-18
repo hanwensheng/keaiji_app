@@ -34,7 +34,8 @@ async function resolveDeviceRecognitionGifAsset(): Promise<RecognitionGifAsset> 
     throw new Error('Device recognition GIF has no native URI');
   }
 
-  await prewarmNativeImagePipeline(uri);
+  // 首帧必须优先交给原生 Image；预热只优化后续解码，不能延迟用户看到 GIF。
+  void prewarmNativeImagePipeline(uri);
 
   return { source: { uri } };
 }

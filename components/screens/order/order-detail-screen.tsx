@@ -254,12 +254,13 @@ export function OrderDetailScreen() {
       });
     } catch (error) {
       if (isPendingPaymentOrderError(error)) {
-        showToast(error.message);
+        if (!error.paymentCanceled) {
+          showToast(error.message);
+        }
         return;
       }
 
       if (isWechatPayCanceled(error)) {
-        showToast('已取消支付，订单仍为待支付');
         return;
       }
 
@@ -496,6 +497,7 @@ export function OrderDetailScreen() {
                     params: {
                       mode: 'select',
                       orderId: order.orderId,
+                      selectedAddressId: order.address?.id,
                     },
                   })
                 }
@@ -711,7 +713,7 @@ function SingleFooter({
       onPress={onPress}
       style={{
         alignSelf: 'flex-end',
-        minWidth: scaleSize(148),
+        width: scaleSize(184),
         height: scaleSize(36),
         borderRadius: scaleSize(18),
         borderWidth: 1,
@@ -719,7 +721,6 @@ function SingleFooter({
         backgroundColor: '#FFFFFF',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: scaleSize(18),
       }}>
       <Text
         style={{

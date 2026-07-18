@@ -10,7 +10,7 @@ import type { SelectionOption } from '@/components/select/selection-option-page'
 import { SelectionOptionPage } from '@/components/select/selection-option-page';
 import { resolveCraftModeByEffect } from '@/components/select/select-options';
 import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
-import { prefetchModelUris } from '@/features/app-cache/model-cache';
+import { prefetchModelUris, resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
 import {
   buildCatalogEffectMediaItems,
   getCatalogEffectById,
@@ -111,12 +111,26 @@ function wrapMediaIndex(index: number, length: number) {
   return (index + length) % length;
 }
 
-function buildSelectionOptions(effectOptions: CatalogEffect[]) {
+function resolveEffectImageUris(effect?: CatalogEffect | null) {
+  if (!effect) {
+    return [] as string[];
+  }
+
+  return Array.from(
+    new Set(
+      [effect.imageUri, ...effect.previewImageUris]
+        .map((uri) => uri?.trim())
+        .filter((uri): uri is string => Boolean(uri))
+    )
+  );
+}
+
+function buildSelectionOptions(effectOptions: CatalogEffect[], cachedEffectUriMap: Record<string, string>) {
   return effectOptions.reduce<SelectionOption[]>((options, item) => {
-    const primaryImage = item.imageUri ? { uri: item.imageUri } : undefined;
+    const primaryImage = item.imageUri ? { uri: cachedEffectUriMap[item.imageUri] ?? item.imageUri } : undefined;
     const previewImages = [
       ...(primaryImage ? [primaryImage] : []),
-      ...item.previewImageUris.map((uri) => ({ uri })),
+      ...item.previewImageUris.map((uri) => ({ uri: cachedEffectUriMap[uri] ?? uri })),
     ];
     const image = primaryImage ?? previewImages[0];
 
@@ -149,6 +163,7 @@ export function SelectEffectScreen() {
     brand?: string | string[];
   }>();
   const [effectOptions, setEffectOptions] = useState<CatalogEffect[]>([]);
+  const [cachedEffectUriMap, setCachedEffectUriMap] = useState<Record<string, string>>({});
   const [selectedKey, setSelectedKey] = useState('');
   const [mediaIndex, setMediaIndex] = useState(0);
   const [draftId, setDraftId] = useState<string | null>(pickFirstParam(params.draftId) ?? null);
@@ -159,7 +174,10 @@ export function SelectEffectScreen() {
   const [brandName, setBrandName] = useState<string | undefined>();
   const [brandLogoUri, setBrandLogoUri] = useState<string | undefined>();
 
-  const selectionOptions = useMemo(() => buildSelectionOptions(effectOptions), [effectOptions]);
+  const selectionOptions = useMemo(
+    () => buildSelectionOptions(effectOptions, cachedEffectUriMap),
+    [cachedEffectUriMap, effectOptions]
+  );
   const selectedOption = useMemo(
     () => selectionOptions.find((item) => item.key === selectedKey) ?? selectionOptions[0],
     [selectionOptions, selectedKey]
@@ -168,7 +186,14 @@ export function SelectEffectScreen() {
     () => effectOptions.find((item) => item.key === selectedKey) ?? effectOptions[0],
     [effectOptions, selectedKey]
   );
-  const mediaItems = useMemo(() => buildCatalogEffectMediaItems(selectedEffect, 'mixed'), [selectedEffect]);
+  const mediaItems = useMemo(
+    () =>
+      buildCatalogEffectMediaItems(selectedEffect, 'mixed').map((item) => ({
+        ...item,
+        imageUri: item.imageUri ? cachedEffectUriMap[item.imageUri] ?? item.imageUri : undefined,
+      })),
+    [cachedEffectUriMap, selectedEffect]
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -184,6 +209,20 @@ export function SelectEffectScreen() {
         }
 
         setEffectOptions(nextEffects);
+        const effectImageUris = Array.from(
+          new Set(nextEffects.flatMap((effect) => resolveEffectImageUris(effect)))
+        );
+        void prefetchModelUris(effectImageUris, 'normal', 'image');
+        void Promise.all(
+          effectImageUris.map(async (uri) => [
+            uri,
+            await resolveCachedDeviceAssetUri(uri, { strategy: 'fast', priority: 'normal' }).catch(() => uri),
+          ] as const)
+        ).then((pairs) => {
+          if (isMounted) {
+            setCachedEffectUriMap(Object.fromEntries(pairs));
+          }
+        });
       } finally {
         if (isMounted) {
           setIsLoadingEffects(false);

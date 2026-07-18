@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, Text, type TextStyle, type ViewStyle } from 'react-native';
+import { Keyboard, Pressable, Text, type TextStyle, type ViewStyle } from 'react-native';
 
 import { MineChevronDownIcon } from '@/components/mine';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -36,7 +36,10 @@ export function ChinaRegionField({
       <Pressable
         accessibilityRole="button"
         disabled={disabled}
-        onPress={() => setPickerVisible(true)}
+        onPress={() => {
+          Keyboard.dismiss();
+          setPickerVisible(true);
+        }}
         style={{
           height: scaleSize(58),
           flexDirection: 'row',
@@ -58,8 +61,12 @@ export function ChinaRegionField({
       <ChinaRegionPickerSheet
         visible={pickerVisible}
         initialRegionName={value}
-        onClose={() => setPickerVisible(false)}
+        onClose={() => {
+          Keyboard.dismiss();
+          setPickerVisible(false);
+        }}
         onConfirm={(selection) => {
+          Keyboard.dismiss();
           onChange(selection.regionName, selection);
           setPickerVisible(false);
         }}
@@ -67,4 +74,3 @@ export function ChinaRegionField({
     </>
   );
 }
-

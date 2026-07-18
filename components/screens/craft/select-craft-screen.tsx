@@ -660,8 +660,7 @@ export function SelectCraftScreen() {
    *
    * 性能要点：
    * - 索引直接提供 pending 草稿展示字段，不读取完整草稿。
-   * - paid 草稿仍需要完整草稿来拿 effectLabel/materialLabel/renderedPreviewUri，
-   *   索引里没有，保留 loadDiyDraft。
+   * - 已支付设计以订单快照为准，完整草稿存在时补充规格与本地预览；草稿缺失时仍可恢复历史作品。
    * - 仅在确实存在缺少 brandLogo 的草稿时才拉取 catalog 品牌列表回填，
    *   常态下整次刷新可以完全跳过这个网络/缓存请求。
    * - 首屏只读取本地订单缓存，远端订单在页面可操作后后台刷新。
@@ -669,68 +668,71 @@ export function SelectCraftScreen() {
   const hydrateDraftTabs = useCallback(async (orderRecords?: OrderRecord[]) => {
     const indexItems = await readDiyDraftIndex();
 
-    if (indexItems.length === 0) {
-      setDraftTabDetails({});
-      return {
-        paidDraftIds: new Set<string>(),
-        pendingDraftItems: [] as DiyDraftIndexItem[],
-        paidDesignItems: [] as MyDesignCardItem[],
-      };
+    const orders = orderRecords ?? (await loadCachedOrderRecords().catch(() => [] as OrderRecord[]));
+    const paidOrdersByDraftId = new Map<string, OrderRecord>();
+
+    for (const order of orders.filter(isPaidDesignOrder)) {
+      const draftId = order.product.draftId;
+
+      if (draftId && !paidOrdersByDraftId.has(draftId)) {
+        paidOrdersByDraftId.set(draftId, order);
+      }
     }
 
-    const orders = orderRecords ?? (await loadCachedOrderRecords().catch(() => [] as OrderRecord[]));
-
-    const paidDraftIds = new Set(
-      orders
-        .filter(isPaidDesignOrder)
-        .map((order) => order.product.draftId)
-        .filter((draftId): draftId is string => Boolean(draftId))
-    );
+    const paidDraftIds = new Set(paidOrdersByDraftId.keys());
     const pendingDraftItems = indexItems.filter((item) => !paidDraftIds.has(item.draftId));
-    const paidDraftItems = indexItems.filter((item) => paidDraftIds.has(item.draftId));
+    const indexedDraftsById = new Map(indexItems.map((item) => [item.draftId, item]));
 
     // 仅在确实需要回填 logo 时才请求品牌目录，避免每次切换工作区都触发一次。
     const needsBrandLogoFallback =
-      paidDraftItems.some((item) => !item.brandLogoUri) ||
+      Array.from(paidOrdersByDraftId.keys()).some((draftId) => !indexedDraftsById.get(draftId)?.brandLogoUri) ||
       pendingDraftItems.some((item) => !item.brandLogoUri);
     const catalogBrandsPromise: Promise<CatalogBrand[]> = needsBrandLogoFallback
       ? listCatalogBrands().catch(() => [] as CatalogBrand[])
       : Promise.resolve([]);
 
     const paidLoadPromise = Promise.all(
-      paidDraftItems.map(async (item) => {
-        const draft = await loadDiyDraft(item.draftId);
+      Array.from(paidOrdersByDraftId.entries()).map(async ([draftId, order]) => {
+        const draft = await loadDiyDraft(draftId);
 
-        if (!draft) {
-          return null;
-        }
-
-        return { item, draft };
+        return {
+          draftId,
+          order,
+          item: indexedDraftsById.get(draftId),
+          draft,
+        };
       })
     );
 
     const [catalogBrands, paidLoaded] = await Promise.all([catalogBrandsPromise, paidLoadPromise]);
 
-    const paidDesignItems: MyDesignCardItem[] = paidLoaded
-      .filter((entry): entry is { item: DiyDraftIndexItem; draft: NonNullable<Awaited<ReturnType<typeof loadDiyDraft>>> } => entry !== null)
-      .map(({ item, draft }) => ({
-        draftId: draft.draftId,
-        brandName: draft.product.brandName,
-        modelName: draft.product.modelName,
-        compactLabel: buildCompactLabel(draft.product.modelName),
-        effectLabel: draft.product.effectLabel,
-        materialLabel: draft.product.materialLabel,
-        updatedAt: draft.updatedAt,
+    const paidDesignItems: MyDesignCardItem[] = paidLoaded.map(({ draftId, order, item, draft }) => {
+      const product = draft?.product ?? order.product;
+      const modelName = product.modelName || item?.modelName || '未命名机型';
+
+      return {
+        draftId,
+        brandName: product.brandName ?? item?.brandName,
+        modelName,
+        compactLabel: buildCompactLabel(modelName),
+        effectLabel: product.effectLabel,
+        materialLabel: product.materialLabel,
+        materialVariantLabel: draft?.product.materialVariantLabel,
+        updatedAt: draft?.updatedAt ?? order.updatedAt,
         brandLogoUri:
-          draft.product.brandLogoUri ??
-          item.brandLogoUri ??
-          resolveBrandLogoFromCatalog(draft.product.brandName ?? item.brandName, catalogBrands),
+          draft?.product.brandLogoUri ??
+          item?.brandLogoUri ??
+          resolveBrandLogoFromCatalog(product.brandName ?? item?.brandName, catalogBrands),
         previewUri:
-          draft.renderedPreviewUri ??
-          draft.summary.renderedPreviewUri ??
-          draft.summary.coverPreviewUri ??
-          item.coverPreviewUri,
-      }));
+          draft?.renderedPreviewRemoteUri ??
+          draft?.renderedPreviewUri ??
+          draft?.summary.renderedPreviewRemoteUri ??
+          draft?.summary.renderedPreviewUri ??
+          order.product.previewUri ??
+          draft?.summary.coverPreviewUri ??
+          item?.coverPreviewUri,
+      };
+    });
 
     const pendingDraftDetails: Record<string, { brandName?: string; brandLogoUri?: string }> = {};
 

@@ -328,13 +328,14 @@ export function MyOrdersScreen() {
       if (isPendingPaymentOrderError(error)) {
         setPaymentOrder(null);
         setActiveTab('pending-payment');
-        showToast(error.message);
+        if (!error.paymentCanceled) {
+          showToast(error.message);
+        }
         return;
       }
 
       if (isWechatPayCanceled(error)) {
         setPaymentOrder(null);
-        showToast('已取消支付，订单仍为待支付');
         return;
       }
 
@@ -612,7 +613,7 @@ function OrderListCard({
           ) : displayStatus === 'pending-shipment' && canRefundPendingShipment ? (
             <OrderActionButton
               label={displayRefundCountdown ? `申请退款 ${displayRefundCountdown}` : '申请退款'}
-              width={148}
+              width={184}
               onPress={onRefund}
             />
           ) : displayStatus === 'pending-receive' ? (

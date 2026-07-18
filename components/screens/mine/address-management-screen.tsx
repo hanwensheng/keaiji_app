@@ -3,11 +3,15 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { MineCard, MineCheckCircleIcon, MineCircleIcon, MineEditIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
-import { maskPhoneNumber, useAccountProfile } from '@/features/account';
+import {
+  getSelectedOrderAddressId,
+  maskPhoneNumber,
+  setSelectedOrderAddressId,
+  useAccountProfile,
+} from '@/features/account';
 import { updateOrderAddress } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
-import { useTransientToast } from '@/hooks/use-transient-toast';
 
 const ADDRESS_EMPTY_STATE_SVG = `
 <svg width="169" height="159" viewBox="0 0 169 159" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -52,36 +56,51 @@ const ADDRESS_EMPTY_STATE_SVG = `
 export function AddressManagementScreen() {
   const router = useRouter();
   const safeBack = useSafeRouterBack('/mine');
-  const params = useLocalSearchParams<{ mode?: string | string[]; orderId?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    mode?: string | string[];
+    orderId?: string | string[];
+    selectionKey?: string | string[];
+    selectedAddressId?: string | string[];
+  }>();
   const { scaleSize } = useDesignScale();
-  const { profile, loading, setDefaultAddress } = useAccountProfile();
-  const { showToast } = useTransientToast();
+  const { profile, loading } = useAccountProfile();
   const selectionMode = (Array.isArray(params.mode) ? params.mode[0] : params.mode) === 'select';
   const targetOrderId = Array.isArray(params.orderId) ? params.orderId[0] : params.orderId;
+  const selectionKey = Array.isArray(params.selectionKey) ? params.selectionKey[0] : params.selectionKey;
+  const initialSelectedAddressId = Array.isArray(params.selectedAddressId)
+    ? params.selectedAddressId[0]
+    : params.selectedAddressId;
+  const selectedAddressId = selectionKey
+    ? getSelectedOrderAddressId(selectionKey) ?? initialSelectedAddressId
+    : initialSelectedAddressId;
   const addressCount = profile?.addresses.length ?? 0;
   const hasAddresses = addressCount > 0;
 
-  const handleSetDefault = async (addressId: string) => {
+  const handleSelectAddress = async (addressId: string) => {
     const targetAddress = profile?.addresses.find((address) => address.id === addressId);
-    await setDefaultAddress(addressId);
 
-    if (selectionMode && targetOrderId && targetAddress) {
+    if (!targetAddress) {
+      return;
+    }
+
+    if (selectionMode && targetOrderId) {
       await updateOrderAddress(targetOrderId, {
         id: targetAddress.id,
         recipientName: targetAddress.recipientName,
         phone: targetAddress.phone,
         region: targetAddress.region,
         addressLine: targetAddress.addressLine,
-        isDefault: true,
+        isDefault: targetAddress.isDefault,
       });
     }
 
     if (selectionMode) {
+      if (selectionKey) {
+        setSelectedOrderAddressId(selectionKey, addressId);
+      }
       safeBack();
       return;
     }
-
-    showToast('已切换默认收货地址');
   };
 
   return (
@@ -129,7 +148,7 @@ export function AddressManagementScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               {selectionMode ? (
                 <View style={{ marginRight: scaleSize(10) }}>
-                  {address.isDefault ? (
+                  {address.id === selectedAddressId ? (
                     <MineCheckCircleIcon size={scaleSize(18)} />
                   ) : (
                     <MineCircleIcon size={scaleSize(18)} color="#D7D7D7" />
@@ -139,7 +158,14 @@ export function AddressManagementScreen() {
 
               <Pressable
                 accessibilityRole="button"
-                onPress={() => void handleSetDefault(address.id)}
+                onPress={() => {
+                  if (selectionMode) {
+                    void handleSelectAddress(address.id);
+                    return;
+                  }
+
+                  router.push(`/mine-address-edit?addressId=${address.id}`);
+                }}
                 style={{ flex: 1, paddingRight: scaleSize(12) }}>
                 <Text
                   style={{
@@ -188,7 +214,7 @@ export function AddressManagementScreen() {
                       </View>
                     ) : null}
 
-                  {selectionMode && !address.isDefault ? (
+                  {selectionMode ? (
                     <Text
                       style={{
                         marginLeft: scaleSize(8),

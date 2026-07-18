@@ -264,6 +264,30 @@ function persistDraftRenderedImages(draft: DiyDraft, draftDirectory: Directory |
 }
 
 /**
+ * 导出图始终以草稿目录里的副本为准。captureRef 的临时 URI 在杀进程后会失效，
+ * 但旧 JSON 可能仍指向它；恢复时优先回填已成功落盘的固定文件名。
+ */
+function restorePersistedDraftRenderedImages(draft: DiyDraft) {
+  if (IS_WEB) {
+    return;
+  }
+
+  const draftDirectory = getDraftDirectory(draft.draftId);
+  const resolvePersistedUri = (fileName: string, fallbackUri?: string) => {
+    try {
+      const file = new File(draftDirectory, fileName);
+      return file.exists ? file.uri : fallbackUri;
+    } catch {
+      return fallbackUri;
+    }
+  };
+
+  draft.renderedPreviewUri = resolvePersistedUri('rendered_preview.png', draft.renderedPreviewUri);
+  draft.printImg1Uri = resolvePersistedUri('print_img_1.png', draft.printImg1Uri);
+  draft.printImg2Uri = resolvePersistedUri('print_img_2.png', draft.printImg2Uri);
+}
+
+/**
  * 判断草稿 JSON 是否符合当前项目要求的最小结构。
  */
 function isValidDiyDraftShape(parsed?: DiyDraft | null): parsed is DiyDraft {
@@ -665,6 +689,7 @@ async function loadDiyDraftFile(draftId: string) {
       summary: parsed.summary,
     };
 
+    restorePersistedDraftRenderedImages(normalizedDraft);
     normalizedDraft.summary = buildDraftSummary(normalizedDraft);
 
     return normalizedDraft;

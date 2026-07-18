@@ -3,12 +3,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, View } from 'react-native';
 
 import { DeviceNotDetectedSheet } from '@/components/home/device-not-detected-sheet';
+import { HomeDeviceRecognitionAnimation } from '@/components/home/home-device-recognition-animation';
 import { HomeStartPanel } from '@/components/home/home-start-panel';
 import { UnsupportedDeviceSheet } from '@/components/home/unsupported-device-sheet';
 import { showGlobalToast } from '@/components/ui/toast-service';
 import { debugLog } from '@/api';
 import { prefetchDeviceModelAssets } from '@/features/app-cache/model-cache';
-import { prefetchCatalogEffectModels } from '@/features/catalog/effect-model-prefetch';
+import { prefetchCatalogSelectionAssets } from '@/features/catalog/effect-model-prefetch';
 import type { CatalogBrand, CatalogModel } from '@/features/catalog';
 import {
   createDraftFromSupportedDevice,
@@ -30,6 +31,7 @@ import {
   commitDeviceRecognitionAnimationShownThisLaunch,
   shouldShowDeviceRecognitionAnimationThisLaunch,
 } from '@/features/home-entry-animation/repository';
+import { formatDeviceModelDisplayName, normalizeDeviceBrandForMatch } from '@/utils/normalize-device-model';
 
 const SHEET_ID = {
   UNSUPPORTED: 'device-unsupported',
@@ -52,7 +54,7 @@ type HomeEntryOverlayProps = {
  */
 export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOverlayProps) {
   const router = useRouter();
-  const { scaleSize } = useDesignScale();
+  const { width: screenWidth, height: screenHeight, scaleSize } = useDesignScale();
   const tabBarBottomInset = useBottomSafeSpacing({ minimum: scaleSize(30) });
   const tabBarReservedHeight = scaleSize(68) + tabBarBottomInset;
   const currentDeviceModel = useCurrentDeviceModel();
@@ -69,8 +71,8 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
   const [showRecognitionAnimation, setShowRecognitionAnimation] = useState(false);
   const [recognitionAnimationDismissed, setRecognitionAnimationDismissed] = useState(false);
   const shouldShowEntryPanel = showStartPanel || showRecognitionAnimation;
-  const shouldRunDeviceRecognition =
-    showStartPanel || showRecognitionAnimation || !animationDecisionReady;
+  // GIF 只属于“开始创作”空首页；已有草稿的恢复链路不能参与展示决策。
+  const shouldRunDeviceRecognition = showStartPanel;
 
   const startPanelOpacity = useRef(new Animated.Value(showStartPanel ? 1 : 0)).current;
   const startPanelTranslateY = useRef(new Animated.Value(showStartPanel ? 0 : 10)).current;
@@ -85,6 +87,10 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
   const recognitionFailureShownRef = useRef(false);
 
   useEffect(() => {
+    if (!showStartPanel) {
+      return;
+    }
+
     if (animationDecisionReady) {
       return;
     }
@@ -104,7 +110,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
     return () => {
       cancelled = true;
     };
-  }, [animationDecisionReady]);
+  }, [animationDecisionReady, showStartPanel]);
 
   // 面板动画
   useEffect(() => {
@@ -214,7 +220,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
         if (lastPrefetchedModelAssetKeyRef.current !== modelAssetKey) {
           lastPrefetchedModelAssetKeyRef.current = modelAssetKey;
           void prefetchDeviceModelAssets(result.matched.model, 'normal');
-          void prefetchCatalogEffectModels('normal');
+          void prefetchCatalogSelectionAssets('normal');
         }
         // 机型支持时不弹窗
         return result;
@@ -223,11 +229,14 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
       setResolvedSupportedDevice(null);
 
       if (result.status === 'unsupported') {
+        const displayModel = formatDeviceModelDisplayName(result.deviceModel, result.deviceBrand);
         const detectedIdentity =
-          result.deviceBrand &&
-          result.deviceModel?.toLowerCase().startsWith(result.deviceBrand.toLowerCase())
-            ? result.deviceModel
-            : [result.deviceBrand, result.deviceModel].filter(Boolean).join(' ');
+          normalizeDeviceBrandForMatch(result.deviceBrand) === 'apple'
+            ? displayModel
+            : result.deviceBrand &&
+                displayModel?.toLowerCase().startsWith(result.deviceBrand.toLowerCase())
+              ? displayModel
+              : [result.deviceBrand, displayModel].filter(Boolean).join(' ');
         setUnsupportedDeviceModel(detectedIdentity || null);
         setDeviceSupportStatus('unsupported');
         return result;
@@ -265,6 +274,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
 
   useEffect(() => {
     if (
+      !showStartPanel ||
       !recognitionAnimationDismissed ||
       !recognitionAnimationWasShownRef.current ||
       recognitionFailureShownRef.current ||
@@ -283,7 +293,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
       recognitionFailureShownRef.current = true;
       requestSheet(SHEET_ID.NOT_DETECTED);
     }
-  }, [currentSheet, deviceSupportStatus, recognitionAnimationDismissed]);
+  }, [currentSheet, deviceSupportStatus, recognitionAnimationDismissed, showStartPanel]);
 
   // 创建草稿
   const createDraftFromMatchedModel = useCallback(async (brand: CatalogBrand, model: CatalogModel) => {
@@ -375,9 +385,40 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
   }, []);
 
   const isWorking = launchingDesign;
+  const recognitionAnimationWidth = Math.min(screenWidth * 0.96, scaleSize(356));
+  const recognitionAnimationHeight = recognitionAnimationWidth / (600 / 681);
+  const recognitionAnimationTop = Math.max((screenHeight - recognitionAnimationHeight) / 2, 0);
+  const recognitionAnimationLeft = Math.max((screenWidth - recognitionAnimationWidth) / 2, 0);
 
   return (
     <>
+      {showRecognitionAnimation ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+            backgroundColor: '#FFFFFF',
+            zIndex: HOME_ENTRY_OVERLAY_Z_INDEX + 1,
+            elevation: HOME_ENTRY_OVERLAY_Z_INDEX + 1,
+          }}>
+          <HomeDeviceRecognitionAnimation
+            width={recognitionAnimationWidth}
+            height={recognitionAnimationHeight}
+            top={recognitionAnimationTop}
+            left={recognitionAnimationLeft}
+            onReady={handleRecognitionAnimationReady}
+            onDismissed={() => {
+              void commitDeviceRecognitionAnimationShownThisLaunch().catch(() => undefined);
+              setShowRecognitionAnimation(false);
+              setRecognitionAnimationDismissed(true);
+            }}
+          />
+        </View>
+      ) : null}
       {shouldRenderStartPanel ? (
         <Animated.View
           pointerEvents="box-none"
@@ -404,7 +445,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
               }}
               currentDeviceModel={currentDeviceModel}
               currentModelDrawImageUri={resolvedSupportedDevice?.model.caseLineImageUri ?? null}
-              showRecognitionAnimation={showRecognitionAnimation}
+              showRecognitionAnimation={false}
               recognitionAnimationDecisionPending={!animationDecisionReady}
               hidePhoneImage={
                 recognitionAnimationWasShownRef.current &&
@@ -412,12 +453,6 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
                   deviceSupportStatus === 'checking' &&
                   !resolvedSupportedDevice
               }
-              onRecognitionAnimationReady={handleRecognitionAnimationReady}
-              onRecognitionAnimationDismissed={() => {
-                void commitDeviceRecognitionAnimationShownThisLaunch().catch(() => undefined);
-                setShowRecognitionAnimation(false);
-                setRecognitionAnimationDismissed(true);
-              }}
             />
 
             {isWorking ? (

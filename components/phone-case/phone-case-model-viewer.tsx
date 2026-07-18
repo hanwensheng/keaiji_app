@@ -302,13 +302,11 @@ ${viewerBundleSource}
     let activeRenderUntil = performance.now() + 2200;
     let rendererPaused = false;
     let groundGrid = null;
-    let shadowReceiver = null;
     const DESIGN_REFERENCE = {
       ambientLightIntensity: 0.36,
       directLightIntensity: 3.1,
       fillLightIntensity: 0.72,
       environmentIntensity: 0.62,
-      shadowOpacity: isBlackMode ? 0.28 : 0.16,
     };
     const GLTF_VIEWER_EXPOSURE = Math.pow(2, -0.58);
     const DIY_TEXTURE_CONTENT_RATIO = 220 / 460;
@@ -714,6 +712,52 @@ ${viewerBundleSource}
       node.material = nextMaterial;
     }
 
+    function getAverageLocalNormal(node) {
+      const normalAttribute = node && node.geometry && node.geometry.attributes && node.geometry.attributes.normal;
+
+      if (!normalAttribute || !normalAttribute.count) {
+        return null;
+      }
+
+      const normal = new THREE.Vector3();
+      for (let index = 0; index < normalAttribute.count; index += 1) {
+        normal.x += normalAttribute.getX(index);
+        normal.y += normalAttribute.getY(index);
+        normal.z += normalAttribute.getZ(index);
+      }
+
+      return normal.lengthSq() > 0.000001 ? normal.normalize() : null;
+    }
+
+    function separateForegroundLayer(node, modelSize, texture) {
+      if (isLowRenderQuality() || !node || !node.isMesh || !texture) {
+        return 0;
+      }
+
+      const normal = getAverageLocalNormal(node);
+      if (!normal) {
+        return 0;
+      }
+
+      const maxDimension = getSafeMaxDimension(modelSize);
+      const worldLift = Math.min(Math.max(maxDimension * 0.008, 0.0007), 0.00125);
+      const worldScale = node.getWorldScale(new THREE.Vector3());
+      const localScale = Math.max(worldScale.x, worldScale.y, worldScale.z, 0.000001);
+      node.position.addScaledVector(normal, worldLift / localScale);
+
+      // The texture alpha cuts the foreground shadow so only the printed foreground creates depth on the background.
+      node.castShadow = true;
+      node.customDepthMaterial = new THREE.MeshDepthMaterial({
+        map: texture,
+        alphaTest: 0.12,
+        depthPacking: THREE.RGBADepthPacking,
+        side: THREE.FrontSide,
+      });
+      node.customDepthMaterial.needsUpdate = true;
+
+      return worldLift;
+    }
+
     function createGlowMaterial() {
       const material = new THREE.ShaderMaterial({
         transparent: true,
@@ -822,45 +866,6 @@ ${viewerBundleSource}
       }
 
       groundGrid = null;
-    }
-
-    function disposeShadowReceiver() {
-      if (!shadowReceiver) {
-        return;
-      }
-
-      scene.remove(shadowReceiver);
-      shadowReceiver.geometry.dispose();
-      shadowReceiver.material.dispose();
-      shadowReceiver = null;
-    }
-
-    function createShadowReceiverForObject(object) {
-      disposeShadowReceiver();
-
-      if (isLowRenderQuality() || !object) {
-        return;
-      }
-
-      const box = new THREE.Box3().setFromObject(object);
-      const size = box.getSize(new THREE.Vector3());
-      const maxDimension = getSafeMaxDimension(size);
-      const receiverSize = maxDimension * 3.2;
-      const receiverY = box.min.y - Math.max(size.y * 0.022, maxDimension * 0.009);
-      const material = new THREE.ShadowMaterial({
-        color: 0x000000,
-        transparent: true,
-        opacity: DESIGN_REFERENCE.shadowOpacity,
-        depthWrite: false,
-      });
-
-      shadowReceiver = new THREE.Mesh(new THREE.PlaneGeometry(receiverSize, receiverSize), material);
-      shadowReceiver.name = 'phone-case-shadow-receiver';
-      shadowReceiver.rotation.x = -Math.PI / 2;
-      shadowReceiver.position.set(0, receiverY, 0);
-      shadowReceiver.receiveShadow = true;
-      shadowReceiver.renderOrder = -10;
-      scene.add(shadowReceiver);
     }
 
     function createGroundGridForObject(object) {
@@ -1438,7 +1443,9 @@ async function init() {
             currentModel = model;
             const modelBox = new THREE.Box3().setFromObject(model);
             const modelCenter = modelBox.getCenter(new THREE.Vector3());
+            const modelSize = modelBox.getSize(new THREE.Vector3());
             model.position.sub(modelCenter);
+            model.updateMatrixWorld(true);
             const backgroundContentRatio = getMeshUvContentRatio(model, 'background') || DIY_TEXTURE_CONTENT_RATIO;
             const foregroundContentRatio = getMeshUvContentRatio(model, 'foreground') || backgroundContentRatio;
             const backgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background', backgroundContentRatio);
@@ -1449,6 +1456,7 @@ async function init() {
             let appliedBackground = false;
             let appliedForeground = false;
             let hasBackgroundMesh = false;
+            let foregroundLayerLift = 0;
 
             model.traverse((node) => {
               const name = String(node.name || '').trim().toLowerCase();
@@ -1499,6 +1507,9 @@ async function init() {
                   foregroundTexture ||
                   (!hasBackgroundMesh || !backgroundTexture ? editableBackgroundTexture : null);
                 applyTexture(node, foregroundLayerTexture, true, 30, THREE.FrontSide);
+                if (hasBackgroundMesh && backgroundTexture && foregroundTexture) {
+                  foregroundLayerLift = separateForegroundLayer(node, modelSize, foregroundLayerTexture);
+                }
                 appliedForeground = Boolean(foregroundLayerTexture);
                 return;
               }
@@ -1507,7 +1518,6 @@ async function init() {
             scene.add(model);
             const frameMetrics = frameObject(model);
             createGroundGridForObject(model);
-            createShadowReceiverForObject(model);
             boostRendering(2600);
             runReadyAnimation();
             notifyModelReady({
@@ -1522,6 +1532,7 @@ async function init() {
               appliedBackground,
               appliedForeground,
               hasBackgroundMesh,
+              foregroundLayerLift,
               hasBackgroundTexture: Boolean(backgroundTexture),
               hasForegroundTexture: Boolean(foregroundTexture),
               backgroundTextureSize: backgroundTexture && backgroundTexture.image
@@ -1587,7 +1598,6 @@ async function init() {
       if (resizeObserver) {
         resizeObserver.disconnect();
       }
-      disposeShadowReceiver();
       disposeGroundGrid();
       document.removeEventListener('message', handleNativeMessage);
       window.removeEventListener('message', handleNativeMessage);
@@ -2031,12 +2041,8 @@ function PhoneCaseModelViewerBase({
           meshNames: payload.payload?.meshNames,
         }, missingExpectedBackground || missingExpectedForeground ? 'warn' : 'log');
 
-        if (missingExpectedBackground || missingExpectedForeground) {
-          setModelReady(false);
-          setModelFailed(true);
-          onModelStateChange?.('failed');
-          return;
-        }
+        // 双层贴图只能应用到约定的 background/foreground mesh。
+        // 无对应 mesh 的模型仍是有效模型，必须保留模型预览而不是误判为加载失败。
 
         loadedViewerSignatures.add(viewerSignature);
         setModelReady(true);
