@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -76,6 +76,10 @@ function isPaidDesignOrder(order: OrderRecord) {
 
 function firstAvailableUri(...uris: (string | undefined)[]) {
   return uris.find((uri) => Boolean(uri?.trim()));
+}
+
+function formatModelLabel(modelName?: string) {
+  return modelName?.trim() || '未命名机型';
 }
 
 /**
@@ -178,23 +182,8 @@ export function MyDesignDetailScreen() {
     isDualLayerDesign ? draft?.summary.printImg2Uri : draft?.summary.printImg1Uri,
     orderSnapshot?.product.foregroundTextureUri
   );
-  const metaText = useMemo(() => {
-    if (!product) {
-      return '';
-    }
-
-    const craftTextParts = [
-      product.effectLabel,
-      draft?.product.materialVariantLabel ?? product.materialLabel,
-    ].filter(Boolean);
-
-    const parts = [
-      craftTextParts.length > 0 ? craftTextParts.join(' ') : '未完成设计配置',
-      formatDraftUpdatedAt(draft?.updatedAt ?? orderSnapshot?.updatedAt ?? ''),
-    ].filter(Boolean);
-
-    return parts.join('  ');
-  }, [draft?.product.materialVariantLabel, draft?.updatedAt, orderSnapshot?.updatedAt, product]);
+  const materialLabel = draft?.product.materialVariantLabel ?? product?.materialLabel;
+  const updatedAt = formatDraftUpdatedAt(draft?.updatedAt ?? orderSnapshot?.updatedAt ?? '');
   const footerBottom = Math.max(insets.bottom + scaleSize(20), scaleSize(40));
 
   if (!product) {
@@ -232,21 +221,13 @@ export function MyDesignDetailScreen() {
         </Text>
       </View>
 
-      <ScrollView
-        bounces={false}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingBottom: scaleSize(32),
-        }}>
+      <View style={{ flex: 1, alignItems: 'center', backgroundColor: '#000000' }}>
         <View
           style={{
             width: screenWidth,
-            height: scaleSize(590),
-            alignSelf: 'center',
-            marginTop: scaleSize(10),
+            flex: 1,
             backgroundColor: '#000000',
-          }}
-        >
+          }}>
           <PhoneCaseDesignPreview
             modelUrl={product.caseModelGlbUri}
             baseTextureUri={product.caseBackImageUri}
@@ -257,11 +238,13 @@ export function MyDesignDetailScreen() {
             fallbackImageUri={previewUri}
             allowZRotation
             autoRotateOnReady
+            deferModelMount
             backgroundColor="#000000"
             presentationMode="blackGrid"
             renderQuality="high"
             modelCacheStrategy="cache-first"
             expectModel
+            hideModelFallbackMessage
             style={{
               width: '100%',
               height: '100%',
@@ -273,43 +256,62 @@ export function MyDesignDetailScreen() {
 
         <View
           style={{
-            marginTop: scaleSize(8),
-            alignItems: 'center',
-            gap: scaleSize(12),
+            alignSelf: 'stretch',
+            marginHorizontal: scaleSize(18),
+            marginTop: scaleSize(14),
+            marginBottom: footerBottom,
+            minHeight: scaleSize(88),
+            borderRadius: scaleSize(16),
+            backgroundColor: '#F8F8F8',
+            paddingHorizontal: scaleSize(16),
+            paddingVertical: scaleSize(14),
           }}>
-          <View
-            style={{
-              width: screenWidth,
-              minHeight: scaleSize(72),
-              backgroundColor: '#000000',
-              paddingHorizontal: scaleSize(18),
-              paddingTop: scaleSize(15),
-              paddingBottom: footerBottom,
-              flexDirection: 'row',
-              alignItems: 'center',
-              // justifyContent: 'space-between',
-            }}>
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minWidth: 0 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
               <PreviewBrandMark
                 brandName={product.brandName}
                 brandLogoUri={draft?.product.brandLogoUri ?? resolvedBrandLogoUri}
                 size={scaleSize(16)}
               />
               <Text
-                numberOfLines={2}
+                numberOfLines={1}
                 style={{
-                  flex: 1,
+                  flexShrink: 1,
                   marginLeft: (draft?.product.brandLogoUri ?? resolvedBrandLogoUri)?.trim() ? scaleSize(8) : 0,
-                  color: '#FFFFFF',
+                  color: '#222222',
                   fontSize: scaleSize(12),
+                  fontWeight: '500',
                 }}>
-                {metaText}
+                {formatModelLabel(product.modelName)}
               </Text>
             </View>
-            <RotateIndicatorIcon size={scaleSize(20)} color="#FFFFFF" />
+            <View style={{ marginLeft: scaleSize(12), flexShrink: 0 }}>
+              <RotateIndicatorIcon size={scaleSize(20)} color="#222222" />
+            </View>
+          </View>
+
+          <View
+            style={{
+              marginTop: scaleSize(14),
+              flexDirection: 'row',
+              alignItems: 'center',
+              minWidth: 0,
+            }}>
+            <Text
+              numberOfLines={1}
+              style={{ flex: 1, minWidth: 0, color: '#222222', fontSize: scaleSize(12) }}>
+              {[product.effectLabel, materialLabel].filter(Boolean).join('  ') || '未完成设计配置'}
+            </Text>
+            {updatedAt ? (
+              <Text
+                numberOfLines={1}
+                style={{ marginLeft: scaleSize(12), flexShrink: 0, color: '#747474', fontSize: scaleSize(12) }}>
+                {updatedAt}
+              </Text>
+            ) : null}
           </View>
         </View>
-      </ScrollView>
+      </View>
 
     </View>
   );
