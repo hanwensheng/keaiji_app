@@ -257,14 +257,11 @@ export function MyDesignDetailScreen() {
         <View
           style={{
             alignSelf: 'stretch',
-            marginHorizontal: scaleSize(18),
             marginTop: scaleSize(14),
             marginBottom: footerBottom,
-            minHeight: scaleSize(88),
-            borderRadius: scaleSize(16),
-            backgroundColor: '#F8F8F8',
-            paddingHorizontal: scaleSize(16),
-            paddingVertical: scaleSize(14),
+            minHeight: scaleSize(62),
+            paddingHorizontal: scaleSize(18),
+            paddingVertical: scaleSize(8),
           }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minWidth: 0 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
@@ -272,13 +269,14 @@ export function MyDesignDetailScreen() {
                 brandName={product.brandName}
                 brandLogoUri={draft?.product.brandLogoUri ?? resolvedBrandLogoUri}
                 size={scaleSize(16)}
+                color="#FFFFFF"
               />
               <Text
                 numberOfLines={1}
                 style={{
                   flexShrink: 1,
-                  marginLeft: (draft?.product.brandLogoUri ?? resolvedBrandLogoUri)?.trim() ? scaleSize(8) : 0,
-                  color: '#222222',
+                  marginLeft: product.brandName ? scaleSize(8) : 0,
+                  color: '#FFFFFF',
                   fontSize: scaleSize(12),
                   fontWeight: '500',
                 }}>
@@ -286,7 +284,7 @@ export function MyDesignDetailScreen() {
               </Text>
             </View>
             <View style={{ marginLeft: scaleSize(12), flexShrink: 0 }}>
-              <RotateIndicatorIcon size={scaleSize(20)} color="#222222" />
+              <RotateIndicatorIcon size={scaleSize(20)} color="#FFFFFF" />
             </View>
           </View>
 
@@ -295,17 +293,18 @@ export function MyDesignDetailScreen() {
               marginTop: scaleSize(14),
               flexDirection: 'row',
               alignItems: 'center',
+              justifyContent: 'center',
               minWidth: 0,
             }}>
             <Text
               numberOfLines={1}
-              style={{ flex: 1, minWidth: 0, color: '#222222', fontSize: scaleSize(12) }}>
+              style={{ flexShrink: 1, maxWidth: '60%', color: '#FFFFFF', fontSize: scaleSize(12) }}>
               {[product.effectLabel, materialLabel].filter(Boolean).join('  ') || '未完成设计配置'}
             </Text>
             {updatedAt ? (
               <Text
                 numberOfLines={1}
-                style={{ marginLeft: scaleSize(12), flexShrink: 0, color: '#747474', fontSize: scaleSize(12) }}>
+                style={{ marginLeft: scaleSize(16), flexShrink: 0, color: '#FFFFFF', fontSize: scaleSize(12) }}>
                 {updatedAt}
               </Text>
             ) : null}
