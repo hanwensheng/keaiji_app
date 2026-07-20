@@ -17,7 +17,6 @@ import { createButtonLabelStyle } from '@/components/ui/button-text';
 
 import { MineBackIcon, MineChevronIcon } from './mine-icons';
 
-export const MINE_LOGO_SOURCE = require('@/assets/images/keaiji-logo-source.png');
 export const MINE_AVATAR_SOURCE = require('@/assets/images/mine-avatar.png');
 
 type MinePageShellProps = PropsWithChildren<{

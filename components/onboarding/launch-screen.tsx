@@ -1,11 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Image, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { exitApp } from "keaiji-exit-app";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 import { PrivacyConsentModal } from "@/components/onboarding/privacy-consent-modal";
+import { BrandLogo } from "@/components/ui/brand-logo";
 
 import { prefetchCatalogSelectionAssets } from "@/features/catalog/effect-model-prefetch";
 import { preloadDeviceRecognitionGif } from "@/features/home-entry-animation/recognition-gif";
@@ -15,39 +15,6 @@ const PRIVACY_ACCEPTED_KEY = "launch_gate_privacy_accepted";
 
 const LAUNCH_BRAND_TEXT = "壳爱记";
 
-function LaunchBackground({
-  width,
-  height,
-}: {
-  width: number;
-  height: number;
-}) {
-  return (
-    <Svg
-      width={width}
-      height={height}
-      viewBox={`0 0 ${width} ${height}`}
-      pointerEvents="none"
-      preserveAspectRatio="none"
-      style={{
-        position: "absolute",
-        left: 0,
-        top: 0,
-        right: 0,
-        bottom: 0,
-      }}>
-      <Defs>
-        <LinearGradient id="launchBackground" x1="0" y1={height} x2="0" y2="0" gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor="#FFFDE5" />
-          <Stop offset="0.2143" stopColor="#FFFDE5" />
-          <Stop offset="0.6791" stopColor="#FFFFFF" />
-        </LinearGradient>
-      </Defs>
-      <Rect x="0" y="0" width={width} height={height} fill="url(#launchBackground)" />
-    </Svg>
-  );
-}
-
 export function LaunchScreen() {
   const router = useRouter();
   const [checked, setChecked] = useState(false);
@@ -55,7 +22,7 @@ export function LaunchScreen() {
   const [modalVisible, setModalVisible] = useState(false);
   const acceptingRef = useRef(false);
 
-  const { scaleSize, width, height } = useDesignScale();
+  const { scaleSize } = useDesignScale();
 
   useEffect(() => {
     let active = true;
@@ -132,23 +99,17 @@ export function LaunchScreen() {
         flex: 1,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: "#FFFDE5",
+        backgroundColor: "#FFFFFF",
       }}
     >
-      <LaunchBackground width={width} height={height} />
-      <Image
-        source={require("@/assets/desktop-icons/keaiji-logo-256.png")}
-        resizeMode="contain"
-        style={{
-          width: scaleSize(110),
-          height: scaleSize(109),
-        }}
-      />
+      <BrandLogo size={scaleSize(80)} />
       <Text
         style={{
-          marginTop: scaleSize(20),
+          marginTop: scaleSize(16),
           color: "#000000",
-          fontSize: scaleSize(16),
+          fontSize: scaleSize(14),
+          letterSpacing: scaleSize(2),
+          fontFamily: "PingFang SC",
           fontWeight: "400",
         }}
       >

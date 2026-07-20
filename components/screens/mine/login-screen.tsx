@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
-import { BackHandler, Image, Platform, Pressable, Text, View } from 'react-native';
+import { BackHandler, Platform, Pressable, Text, View } from 'react-native';
 
-import { MineCheckbox, MinePageShell, MINE_LOGO_SOURCE, MineWechatIcon } from '@/components/mine';
+import { MineCheckbox, MinePageShell, MineWechatIcon } from '@/components/mine';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import {
   CARRIER_AUTH_AGREEMENT_FALLBACK_LABEL,
@@ -469,14 +470,7 @@ export function LoginScreen() {
             alignItems: 'center',
             paddingTop: scaleSize(150),
           }}>
-          <Image
-            source={MINE_LOGO_SOURCE}
-            style={{
-              width: scaleSize(80),
-              height: scaleSize(80),
-            }}
-            resizeMode="contain"
-          />
+          <BrandLogo size={scaleSize(80)} />
 
           <Text
             style={{

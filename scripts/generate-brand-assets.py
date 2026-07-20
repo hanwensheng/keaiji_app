@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import subprocess
-import tempfile
 from pathlib import Path
 from typing import Iterable
 
@@ -13,7 +11,10 @@ IMAGES_DIR = ROOT_DIR / "assets" / "images"
 DESKTOP_DIR = ROOT_DIR / "assets" / "desktop-icons"
 ANDROID_RES_DIR = ROOT_DIR / "android" / "app" / "src" / "main" / "res"
 
-SOURCE_PATH = IMAGES_DIR / "keaiji-logo-source.svg"
+# The rounded crop from the supplied LOGO 1080 source is the canonical artwork.
+SOURCE_PATH = IMAGES_DIR / "brand-logo-rounded.png"
+ICON_BACKGROUND_COLOR = (29, 30, 32)
+ANDROID_ADAPTIVE_SAFE_SCALE = 2 / 3
 
 
 def to_transparent_square(image: Image.Image) -> Image.Image:
@@ -30,31 +31,7 @@ def to_transparent_square(image: Image.Image) -> Image.Image:
 
 
 def load_master_icon() -> Image.Image:
-    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as temp_output:
-        temp_output_path = Path(temp_output.name)
-
-    try:
-        subprocess.run(
-            [
-                "node",
-                "-e",
-                (
-                    "const sharp = require('sharp');"
-                    "sharp(process.argv[1])"
-                    ".resize({ width: 2048, fit: 'contain' })"
-                    ".png()"
-                    ".toFile(process.argv[2])"
-                    ".catch((error) => { console.error(error); process.exit(1); });"
-                ),
-                str(SOURCE_PATH),
-                str(temp_output_path),
-            ],
-            cwd=ROOT_DIR,
-            check=True,
-        )
-        image = to_transparent_square(Image.open(temp_output_path))
-    finally:
-        temp_output_path.unlink(missing_ok=True)
+    image = to_transparent_square(Image.open(SOURCE_PATH))
 
     if image.size == (1024, 1024):
         return image
@@ -72,13 +49,22 @@ def save_opaque_icon(
     path: Path,
     *,
     size: int = 1024,
-    background_color: tuple[int, int, int] = (255, 255, 255),
+    background_color: tuple[int, int, int] = ICON_BACKGROUND_COLOR,
 ) -> None:
     output = image.convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
     background = Image.new("RGBA", output.size, (*background_color, 255))
     background.alpha_composite(output)
     path.parent.mkdir(parents=True, exist_ok=True)
     background.convert("RGB").save(path)
+
+
+def to_android_adaptive_foreground(image: Image.Image, size: int) -> Image.Image:
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    icon_size = round(size * ANDROID_ADAPTIVE_SAFE_SCALE)
+    icon = image.convert("RGBA").resize((icon_size, icon_size), Image.Resampling.LANCZOS)
+    offset = (size - icon_size) // 2
+    canvas.alpha_composite(icon, (offset, offset))
+    return canvas
 
 
 def save_desktop_icons(image: Image.Image) -> None:
@@ -102,7 +88,7 @@ def save_android_native_icons(image: Image.Image) -> None:
 
     for path in iter_android_bitmap_targets("ic_launcher_foreground.webp", "ic_launcher_monochrome.webp"):
         width, _ = Image.open(path).size
-        save_resized(image, path, width, format_name="WEBP")
+        to_android_adaptive_foreground(image, width).save(path, format="WEBP")
 
     for path in iter_android_bitmap_targets("splashscreen_logo.png"):
         width, _ = Image.open(path).size
@@ -122,8 +108,8 @@ def main() -> None:
     save_opaque_icon(master, IMAGES_DIR / "icon.png")
     master.save(IMAGES_DIR / "keaiji-logo-source.png")
     master.save(IMAGES_DIR / "splash-icon.png")
-    master.save(IMAGES_DIR / "android-icon-foreground.png")
-    master.save(IMAGES_DIR / "android-icon-monochrome.png")
+    to_android_adaptive_foreground(master, 1024).save(IMAGES_DIR / "android-icon-foreground.png")
+    to_android_adaptive_foreground(master, 1024).save(IMAGES_DIR / "android-icon-monochrome.png")
 
     save_resized(master, IMAGES_DIR / "favicon.png", 256)
     save_desktop_icons(master)

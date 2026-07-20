@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Image, Linking, Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 
-import { MinePageShell, MINE_LOGO_SOURCE } from '@/components/mine';
+import { MinePageShell } from '@/components/mine';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
 import { clearAllAppCaches, triggerAppReset } from '@/features/app-cache';
 import { checkAppVersion, getCurrentAppVersionDisplay } from '@/features/app-version';
@@ -128,14 +129,7 @@ export function AboutScreen() {
             alignItems: 'center',
             paddingTop: scaleSize(76),
           }}>
-          <Image
-            source={MINE_LOGO_SOURCE}
-            style={{
-              width: scaleSize(86),
-              height: scaleSize(86),
-            }}
-            resizeMode="contain"
-          />
+          <BrandLogo size={scaleSize(86)} />
 
           <Text
             style={{

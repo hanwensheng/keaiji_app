@@ -3,12 +3,13 @@ import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
-import { Image, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { initializeAuthSession, registerAuthInterceptorHandlers } from '@/api';
 import { GlobalToastHost } from '@/components/ui/global-toast-host';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import { NetworkFloatingMonitor } from '@/components/ui/network-floating-monitor';
 import { getLatestLoginReturnTo } from '@/features/account/login-return-to';
 import { useAppResetSignal } from '@/features/app-cache';
@@ -88,11 +89,7 @@ export default function RootLayout() {
             justifyContent: 'center',
             backgroundColor: '#FFFDE5',
           }}>
-          <Image
-            source={require('@/assets/desktop-icons/keaiji-logo-256.png')}
-            resizeMode="contain"
-            style={{ width: 110, height: 110 }}
-          />
+          <BrandLogo size={110} />
           <Text
             style={{
               marginTop: 20,
