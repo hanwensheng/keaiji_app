@@ -14,7 +14,7 @@ import {
   OrderSectionCard,
 } from '@/components/order';
 import type { AccountProfile } from '@/features/account';
-import { getSelectedOrderAddressId, useAccountProfile } from '@/features/account';
+import { useAccountProfile, useSelectedOrderAddressId } from '@/features/account';
 import { loadDiyDraft } from '@/features/diy-editor/repository';
 import type { OrderProductSnapshot } from '@/features/order';
 import { isPendingPaymentOrderError, useOrders } from '@/features/order';
@@ -114,12 +114,12 @@ export function OrderConfirmScreen() {
   const { orders, createOrder } = useOrders();
   const { showToast } = useTransientToast();
   const [product, setProduct] = useState<OrderProductSnapshot | null>(null);
-  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [paySubmitting, setPaySubmitting] = useState(false);
   const paySubmittingRef = useRef(false);
   const draftId = pickFirstParam(params.draftId);
   const orderId = pickFirstParam(params.orderId);
   const addressSelectionKey = `order-confirm:${orderId ?? draftId ?? 'new'}`;
+  const selectedAddressId = useSelectedOrderAddressId(addressSelectionKey);
   const factoryTiff = useFactoryTiffForDraft(draftId);
   const activeAddress =
     profile?.addresses.find((address) => address.id === selectedAddressId) ?? getDefaultAddress(profile ?? null);
@@ -141,12 +141,6 @@ export function OrderConfirmScreen() {
         },
       });
     }, [draftId, router])
-  );
-
-  useFocusEffect(
-    useCallback(() => {
-      setSelectedAddressId(getSelectedOrderAddressId(addressSelectionKey) ?? null);
-    }, [addressSelectionKey])
   );
 
   useFocusEffect(

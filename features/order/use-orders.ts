@@ -11,6 +11,7 @@ import {
   payOrder as payOrderRepo,
   refreshOrderDetail as refreshOrderDetailRepo,
   requestOrderRefund as requestOrderRefundRepo,
+  subscribeToOrderRecordUpdates,
   submitOrderReview as submitOrderReviewRepo,
   updateOrderAddress as updateOrderAddressRepo,
 } from './repository';
@@ -28,6 +29,13 @@ export function useOrders() {
   useEffect(() => {
     ordersRef.current = orders;
   }, [orders]);
+
+  useEffect(() =>
+    subscribeToOrderRecordUpdates((nextOrder) => {
+      setOrders((current) =>
+        current.map((order) => (order.orderId === nextOrder.orderId ? nextOrder : order))
+      );
+    }), []);
 
   const refresh = useCallback(async (options?: { silent?: boolean }) => {
     const shouldKeepCurrentContent = options?.silent && ordersRef.current && ordersRef.current.length > 0;

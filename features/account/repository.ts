@@ -23,6 +23,19 @@ import type {
 } from './types';
 
 const ACCOUNT_PROFILE_STORAGE_KEY = 'account.profile.v1';
+const ACCOUNT_PROFILE_LISTENERS = new Set<(profile: AccountProfile) => void>();
+
+export function subscribeToAccountProfileUpdates(listener: (profile: AccountProfile) => void) {
+  ACCOUNT_PROFILE_LISTENERS.add(listener);
+
+  return () => {
+    ACCOUNT_PROFILE_LISTENERS.delete(listener);
+  };
+}
+
+function notifyAccountProfileUpdated(profile: AccountProfile) {
+  ACCOUNT_PROFILE_LISTENERS.forEach((listener) => listener(profile));
+}
 type RemoteUserPayload = Partial<LoginVO> & Record<string, unknown>;
 type RemoteAddressPayload = Partial<AppUserAddressBeanVO> & Record<string, unknown>;
 
@@ -516,6 +529,7 @@ export async function loadAccountProfile() {
  */
 export async function saveAccountProfile(profile: AccountProfile) {
   await AsyncStorage.setItem(ACCOUNT_PROFILE_STORAGE_KEY, JSON.stringify(profile));
+  notifyAccountProfileUpdated(profile);
   return profile;
 }
 

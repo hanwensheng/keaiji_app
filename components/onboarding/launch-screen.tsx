@@ -6,6 +6,7 @@ import { exitApp } from "keaiji-exit-app";
 
 import { PrivacyConsentModal } from "@/components/onboarding/privacy-consent-modal";
 import { BrandLogo } from "@/components/ui/brand-logo";
+import { preloadPhoneCaseViewerBundle } from "@/components/phone-case/phone-case-model-viewer";
 
 import { prefetchCatalogSelectionAssets } from "@/features/catalog/effect-model-prefetch";
 import { preloadDeviceRecognitionGif } from "@/features/home-entry-animation/recognition-gif";
@@ -28,6 +29,7 @@ export function LaunchScreen() {
     let active = true;
     // Fixed selection media starts warming at launch without delaying privacy or the first route.
     void preloadDeviceRecognitionGif();
+    void preloadPhoneCaseViewerBundle();
     void prefetchCatalogSelectionAssets('normal');
     AsyncStorage.getItem(PRIVACY_ACCEPTED_KEY).then((value) => {
       if (!active) return;

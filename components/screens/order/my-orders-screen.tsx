@@ -7,6 +7,8 @@ import { MinePageShell } from '@/components/mine';
 import {
   getOrderStatusLabel,
   OrderActionButton,
+  OrderCountdownActionButton,
+  OrderPaymentCountdownButton,
   OrderSheetButton,
   OrderSheetContainer,
   OrderSheetDualActions,
@@ -569,7 +571,6 @@ function OrderListCard({
   const resolvedRefundDeadline = resolveRefundDeadline(order);
   const displayRefundCountdown = useCountdownLabel(resolvedRefundDeadline);
   const canRefundPendingShipment = displayStatus === 'pending-shipment' && isFutureTime(resolvedRefundDeadline);
-  const paymentActionLabel = paymentCountdown && displayStatus === 'pending-payment' ? `去支付 ${paymentCountdown}` : '去支付';
   const banner =
     displayStatus === 'pending-payment'
       ? {
@@ -608,12 +609,12 @@ function OrderListCard({
           displayStatus === 'pending-payment' ? (
             <>
               <OrderActionButton label="取消订单" width={88} onPress={onCancel} />
-              <OrderActionButton label={paymentActionLabel} width={134} variant="filled" onPress={onPay} />
+              <OrderPaymentCountdownButton countdown={paymentCountdown} onPress={onPay} />
             </>
           ) : displayStatus === 'pending-shipment' && canRefundPendingShipment ? (
-            <OrderActionButton
-              label={displayRefundCountdown ? `申请退款 ${displayRefundCountdown}` : '申请退款'}
-              width={184}
+            <OrderCountdownActionButton
+              label="申请退款"
+              countdown={displayRefundCountdown}
               onPress={onRefund}
             />
           ) : displayStatus === 'pending-receive' ? (

@@ -7,6 +7,8 @@ import { MinePageShell } from '@/components/mine';
 import {
   OrderActionButton,
   OrderAddressSummary,
+  OrderCountdownActionButton,
+  OrderPaymentCountdownButton,
   OrderDetailTimeline,
   OrderInfoRow,
   OrderMoreInfoToggle,
@@ -167,8 +169,6 @@ export function OrderDetailScreen() {
     (displayStatus === 'pending-shipment' && canRefundPendingShipment) ||
     displayStatus === 'pending-receive' ||
     displayStatus === 'completed';
-  const paymentActionLabel =
-    displayStatus === 'pending-payment' && paymentCountdown ? `去支付 ${paymentCountdown}` : '去支付';
   const [expanded, setExpanded] = useState(false);
   const [cancelVisible, setCancelVisible] = useState(false);
   const [cancelReason, setCancelReason] = useState('暂时不需要这个商品');
@@ -420,7 +420,7 @@ export function OrderDetailScreen() {
                   marginLeft: scaleSize(2),
                   color: '#FF6E78',
                   fontSize: scaleSize(14),
-                  fontWeight: '600',
+                  fontWeight: '400',
                 }}>
                 {paymentCountdown ?? '--:--:--'}
               </Text>
@@ -439,13 +439,13 @@ export function OrderDetailScreen() {
           displayStatus === 'pending-payment' ? (
             <DoubleFooter
               leftLabel="取消订单"
-              rightLabel={paySubmitting ? '支付中...' : paymentActionLabel}
+              rightCountdown={paymentCountdown}
               onLeft={() => setCancelVisible(true)}
               onRight={() => void handlePay()}
               disabled={paySubmitting}
             />
           ) : displayStatus === 'pending-shipment' && canRefundPendingShipment ? (
-            <SingleFooter label={refundCountdown ? `申请退款 ${refundCountdown}` : '申请退款'} onPress={() => setRefundVisible(true)} />
+            <RefundFooter countdown={refundCountdown} onPress={() => setRefundVisible(true)} />
           ) : displayStatus === 'pending-receive' ? (
             <PendingReceiveFooter onPress={() => setConfirmReceiveVisible(true)} />
           ) : displayStatus === 'completed' ? (
@@ -699,37 +699,17 @@ function formatDisplayTime(value?: string) {
   ].join(' ');
 }
 
-function SingleFooter({
-  label,
+function RefundFooter({
+  countdown,
   onPress,
 }: {
-  label: string;
+  countdown?: string | null;
   onPress: () => void;
 }) {
-  const { scaleSize } = useDesignScale();
-
   return (
-    <Pressable
-      onPress={onPress}
-      style={{
-        alignSelf: 'flex-end',
-        width: scaleSize(184),
-        height: scaleSize(36),
-        borderRadius: scaleSize(18),
-        borderWidth: 1,
-        borderColor: '#D8D8D8',
-        backgroundColor: '#FFFFFF',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-      <Text
-        style={{
-          color: '#4A4A4A',
-          fontSize: scaleSize(14),
-        }}>
-        {label}
-      </Text>
-    </Pressable>
+    <View style={{ alignItems: 'flex-end' }}>
+      <OrderCountdownActionButton label="申请退款" countdown={countdown} onPress={onPress} />
+    </View>
   );
 }
 
@@ -767,13 +747,13 @@ function PendingReceiveFooter({
 
 function DoubleFooter({
   leftLabel,
-  rightLabel,
+  rightCountdown,
   onLeft,
   onRight,
   disabled = false,
 }: {
   leftLabel: string;
-  rightLabel: string;
+  rightCountdown?: string | null;
   onLeft: () => void;
   onRight: () => void;
   disabled?: boolean;
@@ -805,28 +785,7 @@ function DoubleFooter({
           </Text>
         </Pressable>
       </View>
-      <View style={{ width: scaleSize(134) }}>
-        <Pressable
-          disabled={disabled}
-          onPress={onRight}
-          style={{
-            height: scaleSize(36),
-            borderRadius: scaleSize(18),
-            backgroundColor: '#222222',
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: disabled ? 0.55 : 1,
-          }}>
-          <Text
-            style={{
-              color: '#FFFFFF',
-              fontSize: scaleSize(14),
-              fontWeight: '400',
-            }}>
-            {rightLabel}
-          </Text>
-        </Pressable>
-      </View>
+      <OrderPaymentCountdownButton countdown={rightCountdown} onPress={onRight} disabled={disabled} />
     </View>
   );
 }

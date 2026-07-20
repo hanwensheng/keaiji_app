@@ -97,6 +97,11 @@ export async function loadPhoneCaseViewerBundleSource() {
   return viewerBundleSourcePromise;
 }
 
+/** Warms the bundled Three.js runtime before a 3D WebView mounts. */
+export function preloadPhoneCaseViewerBundle() {
+  return loadPhoneCaseViewerBundleSource().catch(() => undefined);
+}
+
 function serialize(value: unknown) {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }

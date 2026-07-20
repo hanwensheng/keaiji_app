@@ -28,6 +28,7 @@ type PhoneCaseEffectStageViewerProps = {
   presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
   preloadRadius?: number;
   showNeighborModels?: boolean;
+  paused?: boolean;
   onModelStateChange?: (index: number, state: 'loading' | 'loaded' | 'failed') => void;
   onDoublePressCenter?: () => void;
   style?: ViewStyle;
@@ -66,6 +67,7 @@ function buildEffectStageHtml(params: {
   presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
   preloadRadius: number;
   showNeighborModels: boolean;
+  paused?: boolean;
   viewerBundleSource: string;
 }) {
   const { viewerBundleSource, ...viewerConfig } = params;
@@ -102,6 +104,7 @@ ${viewerBundleSource}
     config.presentationMode = config.presentationMode || 'blackGrid';
     config.preloadRadius = Math.max(0, Number(config.preloadRadius || 0));
     config.showNeighborModels = Boolean(config.showNeighborModels);
+    config.paused = Boolean(config.paused);
     let isBlackGridMode = config.presentationMode === 'blackGrid';
     let isBlackMode = config.presentationMode === 'black' || isBlackGridMode;
 
@@ -495,20 +498,18 @@ ${viewerBundleSource}
 
     function createGroundGrid() {
       disposeGroundGrid();
-      const activeItem = getActiveModelItem();
 
-      if (!isBlackGridMode || !activeItem) {
+      if (!isBlackGridMode) {
         return;
       }
 
-      const minY = activeItem.model.userData.minY || 0;
-      const size = activeItem.model.userData.baseSize || { x: 1, y: 1, z: 1 };
-      const maxDimension = getSafeDimension(activeItem.model.userData.baseRadius, getSafeMaxDimension(size));
-      const gridY = minY - Math.max(size.y * 0.14, maxDimension * 0.055);
-      const gridSize = maxDimension * 5.2;
-      const divisions = Math.max(28, Math.min(isLowRenderQuality() ? 36 : 64, Math.round(maxDimension * 24)));
+      // The grid is a fixed stage, not a model-derived floor. It must keep the
+      // exact same position, size, and perspective while each model loads/moves.
+      const gridY = -1.72;
+      const gridSize = 8.8;
+      const divisions = isLowRenderQuality() ? 36 : 56;
       groundGrid = new THREE.GridHelper(gridSize, divisions, 0xffffff, 0xffffff);
-      groundGrid.position.set(0, gridY, -Math.max(size.z * 0.42, maxDimension * 0.12));
+      groundGrid.position.set(0, gridY, -0.5);
       groundGrid.renderOrder = -20;
       const materials = Array.isArray(groundGrid.material) ? groundGrid.material : [groundGrid.material];
       for (const material of materials) {
@@ -521,8 +522,11 @@ ${viewerBundleSource}
       gridScene.add(groundGrid);
     }
 
-    function syncFixedGridCamera() {
-      gridCamera.copy(camera);
+    function frameFixedGridCamera() {
+      gridCamera.position.set(0, 0.4, 6.2);
+      gridCamera.near = 0.01;
+      gridCamera.far = 100;
+      gridCamera.lookAt(0, -0.8, 0);
       gridCamera.updateProjectionMatrix();
       gridCamera.updateMatrixWorld(true);
     }
@@ -532,6 +536,8 @@ ${viewerBundleSource}
       const height = root.clientHeight || 1;
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      gridCamera.aspect = width / height;
+      frameFixedGridCamera();
       renderer.setSize(width, height, false);
     }
 
@@ -543,6 +549,12 @@ ${viewerBundleSource}
     function frameStage() {
       const activeItem = getActiveModelItem();
       if (!activeItem) {
+        camera.position.set(0, 0.4, 6.2);
+        camera.near = 0.01;
+        camera.far = 100;
+        camera.updateProjectionMatrix();
+        controls.target.set(0, -0.8, 0);
+        controls.update();
         return;
       }
       const size = activeItem.model.userData.baseSize || { x: 1, y: 1, z: 1 };
@@ -563,7 +575,6 @@ ${viewerBundleSource}
       controls.maxDistance = distance * 4;
       controls.update();
       controls.saveState();
-      syncFixedGridCamera();
     }
 
     function rotateCamera(delta) {
@@ -604,7 +615,7 @@ ${viewerBundleSource}
     }
 
     function runReadyAnimation() {
-      if (!getActiveModelItem() || isLowRenderQuality()) {
+      if (config.paused || !getActiveModelItem() || isLowRenderQuality()) {
         return;
       }
 
@@ -692,7 +703,6 @@ ${viewerBundleSource}
         }
       }
 
-      createGroundGrid();
       frameStage();
     }
 
@@ -947,6 +957,10 @@ ${viewerBundleSource}
       resizeObserver.observe(root);
     }
     resize();
+    createGroundGrid();
+    frameStage();
+    renderFrame();
+    postViewerMessage('stage:ready', {});
 
     function renderFrame() {
       renderer.autoClear = true;
@@ -1008,7 +1022,9 @@ ${viewerBundleSource}
     }
 
     init();
-    animate();
+    if (!config.paused) {
+      animate();
+    }
     window.addEventListener('beforeunload', () => {
       disposed = true;
       if (animationFrameId) {
@@ -1055,6 +1071,7 @@ function PhoneCaseEffectStageViewerBase({
   presentationMode = 'blackGrid',
   preloadRadius = 1,
   showNeighborModels = false,
+  paused = false,
   onModelStateChange,
   onDoublePressCenter,
   style,
@@ -1063,6 +1080,7 @@ function PhoneCaseEffectStageViewerBase({
   const [viewerBundleSource, setViewerBundleSource] = useState<string>();
   const [modelUrlsReady, setModelUrlsReady] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [stageReady, setStageReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [activeModelState, setActiveModelState] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [retrying, setRetrying] = useState(false);
@@ -1106,6 +1124,7 @@ function PhoneCaseEffectStageViewerBase({
       activeIndexMessageTimerRef.current = null;
     }
     setLoaded(false);
+    setStageReady(false);
     setFailed(false);
     setActiveModelState('loading');
   }, [models]);
@@ -1226,12 +1245,13 @@ function PhoneCaseEffectStageViewerBase({
           presentationMode,
           preloadRadius,
           showNeighborModels,
+          paused,
           viewerBundleSource: viewerBundleSource ?? '',
         }),
         baseUrl: getModelCacheReadAccessUri(),
       };
     },
-    [cameraFitScale, preloadRadius, presentationMode, renderQuality, resolvedModels, showNeighborModels, viewerBundleSource]
+    [cameraFitScale, paused, preloadRadius, presentationMode, renderQuality, resolvedModels, showNeighborModels, viewerBundleSource]
   );
 
   const handleMessage = (event: WebViewMessageEvent) => {
@@ -1247,6 +1267,10 @@ function PhoneCaseEffectStageViewerBase({
       if (payload.type === 'stage:loaded') {
         setLoaded(true);
         setFailed(false);
+      }
+
+      if (payload.type === 'stage:ready') {
+        setStageReady(true);
       }
 
       if (payload.type === 'stage:error') {
@@ -1444,7 +1468,7 @@ function PhoneCaseEffectStageViewerBase({
         containerStyle={{ backgroundColor: '#000000' }}
         style={{ flex: 1, backgroundColor: '#000000' }}
       />
-      {!loaded ? (
+      {!loaded && !stageReady ? (
         <View
           pointerEvents={failed ? 'auto' : 'none'}
           style={{

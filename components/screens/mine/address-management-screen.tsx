@@ -9,7 +9,7 @@ import {
   setSelectedOrderAddressId,
   useAccountProfile,
 } from '@/features/account';
-import { updateOrderAddress } from '@/features/order';
+import { updateOrderAddress, useOrders } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
 
@@ -50,6 +50,14 @@ const ADDRESS_EMPTY_STATE_SVG = `
 </svg>
 `;
 
+function normalizeAddressPart(value?: string) {
+  return value?.trim().replace(/\s+/g, '') ?? '';
+}
+
+function normalizeAddressPhone(value?: string) {
+  return value?.replace(/\D/g, '') ?? '';
+}
+
 /**
  * 地址管理页。
  */
@@ -64,15 +72,27 @@ export function AddressManagementScreen() {
   }>();
   const { scaleSize } = useDesignScale();
   const { profile, loading } = useAccountProfile();
+  const { orders } = useOrders();
   const selectionMode = (Array.isArray(params.mode) ? params.mode[0] : params.mode) === 'select';
   const targetOrderId = Array.isArray(params.orderId) ? params.orderId[0] : params.orderId;
   const selectionKey = Array.isArray(params.selectionKey) ? params.selectionKey[0] : params.selectionKey;
   const initialSelectedAddressId = Array.isArray(params.selectedAddressId)
     ? params.selectedAddressId[0]
     : params.selectedAddressId;
+  const targetOrder = targetOrderId ? orders.find((order) => order.orderId === targetOrderId) : undefined;
+  const matchedOrderAddressId = targetOrder?.address
+    ? profile?.addresses.find((address) =>
+        normalizeAddressPhone(address.phone) === normalizeAddressPhone(targetOrder.address?.phone) &&
+        normalizeAddressPart(address.recipientName) === normalizeAddressPart(targetOrder.address?.recipientName) &&
+        normalizeAddressPart(address.region) === normalizeAddressPart(targetOrder.address?.region) &&
+        normalizeAddressPart(address.addressLine) === normalizeAddressPart(targetOrder.address?.addressLine)
+      )?.id
+    : undefined;
   const selectedAddressId = selectionKey
     ? getSelectedOrderAddressId(selectionKey) ?? initialSelectedAddressId
-    : initialSelectedAddressId;
+    : profile?.addresses.some((address) => address.id === initialSelectedAddressId)
+      ? initialSelectedAddressId
+      : matchedOrderAddressId;
   const addressCount = profile?.addresses.length ?? 0;
   const hasAddresses = addressCount > 0;
 

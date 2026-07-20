@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type Dispatch, type PropsWithChildren, type ReactNode, type SetStateAction } from 'react';
 import { Image, Pressable, Text, View, type ImageResizeMode, type ImageSourcePropType, type ViewStyle } from 'react-native';
+import { SvgXml } from 'react-native-svg';
 
 import { MineCard, MineCheckCircleIcon, MineCircleIcon, MineChevronDownIcon, MineChevronIcon, MineChevronUpIcon } from '@/components/mine';
 import type { OrderAddressSnapshot, OrderCouponSnapshot, OrderRecord, OrderStatus, OrderTabKey } from '@/features/order';
@@ -17,6 +18,10 @@ import {
 } from './order-icons';
 
 const DEFAULT_PHONE_SOURCE = require('@/assets/images/default-phone.png');
+const DEFAULT_ADDRESS_BADGE_SVG = `
+<svg width="28" height="14" viewBox="0 0 28 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M0 7C0 3.13401 3.13401 0 7 0H21C24.866 0 28 3.13401 28 7C28 10.866 24.866 14 21 14H0V7Z" fill="#222222"/>
+</svg>`;
 const COUNTDOWN_SUBSCRIBERS = new Set<Dispatch<SetStateAction<number>>>();
 let countdownTicker: ReturnType<typeof setInterval> | null = null;
 
@@ -332,7 +337,7 @@ export function OrderProductHeader({
             style={{
               color: '#222222',
               fontSize: scaleSize(compact ? 20 : 17),
-              fontWeight: compact ? '400' : '700',
+              fontWeight: compact ? '600' : '700',
             }}>
             ¥{formatCurrencyAmount(order.product.unitSalePrice)}
           </Text>
@@ -498,6 +503,117 @@ export function OrderActionButton({
         })}>
         {label}
       </Text>
+    </Pressable>
+  );
+}
+
+/** Keeps the refund countdown in a fixed slot while its seconds change. */
+export function OrderCountdownActionButton({
+  label,
+  countdown,
+  onPress,
+  width = 184,
+}: {
+  label: string;
+  countdown?: string | null;
+  onPress?: () => void;
+  width?: number;
+}) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        width: scaleSize(width),
+        height: scaleSize(36),
+        borderRadius: scaleSize(18),
+        borderWidth: 1,
+        borderColor: '#D0D0D0',
+        backgroundColor: '#FFFFFF',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          columnGap: scaleSize(8),
+        }}>
+        <Text
+        style={createButtonLabelStyle({
+          color: '#4A4A4A',
+          fontSize: scaleSize(14),
+          fontWeight: '400',
+        })}>
+        {label}
+        </Text>
+        <View style={{ width: scaleSize(64), alignItems: 'center' }}>
+        <Text
+          numberOfLines={1}
+          style={[
+            createButtonLabelStyle({ color: '#4A4A4A', fontSize: scaleSize(14), fontWeight: '400' }),
+            { width: '100%', textAlign: 'center', fontVariant: ['tabular-nums'] },
+          ]}>
+          {countdown ?? '--:--:--'}
+        </Text>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+/** Pending-payment buttons reserve a tabular countdown slot so seconds never shift the label. */
+export function OrderPaymentCountdownButton({
+  countdown,
+  onPress,
+  disabled = false,
+  width = 134,
+}: {
+  countdown?: string | null;
+  onPress?: () => void;
+  disabled?: boolean;
+  width?: number;
+}) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <Pressable
+      disabled={disabled}
+      onPress={onPress}
+      style={{
+        width: scaleSize(width),
+        height: scaleSize(36),
+        borderRadius: scaleSize(18),
+        backgroundColor: '#222222',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: disabled ? 0.55 : 1,
+      }}>
+      {disabled ? (
+        <Text style={createButtonLabelStyle({ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '400' })}>
+          支付中...
+        </Text>
+      ) : (
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: scaleSize(6) }}>
+            <Text style={createButtonLabelStyle({ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '400' })}>
+              去支付
+            </Text>
+            <View style={{ width: scaleSize(60), alignItems: 'center' }}>
+              <Text
+                style={[
+                  createButtonLabelStyle({ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '400' }),
+                  { width: '100%', textAlign: 'center', fontVariant: ['tabular-nums'] },
+                ]}>
+                {countdown ?? '--:--:--'}
+              </Text>
+            </View>
+          </View>
+        </>
+      )}
     </Pressable>
   );
 }
@@ -763,37 +879,41 @@ export function OrderAddressSummary({
           <View style={{ flex: 1 }}>
             <Text
               style={{
-                color: '#2C2C2C',
-                fontSize: scaleSize(13),
-                fontWeight: '500',
+                color: '#222222',
+                fontSize: scaleSize(12),
+                fontWeight: '400',
+                lineHeight: scaleSize(12),
               }}>
               {address.region}
               {address.addressLine}
             </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: scaleSize(6) }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: scaleSize(12) }}>
               <Text
                 style={{
-                  color: '#4B4B4B',
-                  fontSize: scaleSize(13),
+                  color: '#222222',
+                  fontSize: scaleSize(12),
+                  fontWeight: '500',
+                  lineHeight: scaleSize(12),
                 }}>
                 {address.recipientName} {address.phone.slice(0, 3)}****{address.phone.slice(-4)}
               </Text>
               {address.isDefault ? (
                 <View
                   style={{
-                    marginLeft: scaleSize(8),
-                    paddingHorizontal: scaleSize(8),
-                    height: scaleSize(16),
-                    borderRadius: 999,
-                    backgroundColor: '#222222',
+                    marginLeft: scaleSize(4),
+                    width: scaleSize(28),
+                    height: scaleSize(14),
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}>
+                  <SvgXml xml={DEFAULT_ADDRESS_BADGE_SVG} width={scaleSize(28)} height={scaleSize(14)} />
                   <Text
                     style={{
+                      position: 'absolute',
                       color: '#FFFFFF',
-                      fontSize: scaleSize(9),
-                      fontWeight: '500',
+                      fontSize: scaleSize(10),
+                      fontWeight: '400',
+                      lineHeight: scaleSize(12),
                     }}>
                     默认
                   </Text>

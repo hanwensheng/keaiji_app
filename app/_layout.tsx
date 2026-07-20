@@ -1,5 +1,5 @@
 import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack, router } from 'expo-router';
+import { Stack, router, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { initializeAuthSession, registerAuthInterceptorHandlers } from '@/api';
 import { GlobalToastHost } from '@/components/ui/global-toast-host';
 import { BrandLogo } from '@/components/ui/brand-logo';
+import { HomeEffectStageWarmup } from '@/components/home/home-effect-stage-warmup';
 import { NetworkFloatingMonitor } from '@/components/ui/network-floating-monitor';
 import { getLatestLoginReturnTo } from '@/features/account/login-return-to';
 import { useAppResetSignal } from '@/features/app-cache';
@@ -42,7 +43,9 @@ disableFontScaling(TextInput as FontScalingComponent);
  */
 export default function RootLayout() {
   const appResetVersion = useAppResetSignal();
+  const segments = useSegments();
   const [isAuthSessionReady, setIsAuthSessionReady] = useState(false);
+  const [hasVisitedHome, setHasVisitedHome] = useState(false);
   const [fontsLoaded, fontLoadError] = useFonts({
     'SmileySans-Oblique': require('@/assets/fonts/diy-commercial/SmileySans-Oblique.ttf'),
     'SourceHanSansSC-Regular': require('@/assets/fonts/diy-commercial/SourceHanSansSC-Regular.otf'),
@@ -78,6 +81,12 @@ export default function RootLayout() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (segments.join('/').includes('home')) {
+      setHasVisitedHome(true);
+    }
+  }, [segments]);
 
   if (!isAuthSessionReady || (!fontsLoaded && !fontLoadError)) {
     return (
@@ -158,6 +167,7 @@ export default function RootLayout() {
             <Stack.Screen name="legal-webview" options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="welcome-gift" options={{ headerShown: false }} />
           </Stack>
+          {hasVisitedHome ? <HomeEffectStageWarmup /> : null}
           <StatusBar style="dark" />
           <GlobalToastHost />
           <NetworkFloatingMonitor />

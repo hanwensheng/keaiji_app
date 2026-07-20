@@ -16,6 +16,7 @@ import {
   loginWithSmsCode,
   logoutAccount,
   requestSmsLoginCode,
+  subscribeToAccountProfileUpdates,
   parseAddressByServer,
   setDefaultAddress,
   setWechatBinding,
@@ -36,6 +37,8 @@ export function useAccountProfile() {
   useEffect(() => {
     profileRef.current = profile;
   }, [profile]);
+
+  useEffect(() => subscribeToAccountProfileUpdates(setProfile), []);
 
   const refresh = useCallback(async (options?: { silent?: boolean }) => {
     const shouldKeepCurrentContent = options?.silent && profileRef.current !== null;

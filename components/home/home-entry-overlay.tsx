@@ -70,8 +70,9 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
   const [animationDecisionReady, setAnimationDecisionReady] = useState(false);
   const [showRecognitionAnimation, setShowRecognitionAnimation] = useState(false);
   const [recognitionAnimationDismissed, setRecognitionAnimationDismissed] = useState(false);
-  const shouldShowEntryPanel = showStartPanel || showRecognitionAnimation;
-  // GIF 只属于“开始创作”空首页；已有草稿的恢复链路不能参与展示决策。
+  // 恢复既有草稿时只覆盖 GIF，不能在坍缩瞬间露出空白的开始创作面板。
+  const shouldShowEntryPanel = showStartPanel;
+  // GIF 在每次首页冷启动都按本地次数规则判定；已有草稿只影响后续首页内容，不能跳过本轮展示。
   const shouldRunDeviceRecognition = showStartPanel;
 
   const startPanelOpacity = useRef(new Animated.Value(showStartPanel ? 1 : 0)).current;
@@ -87,10 +88,6 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
   const recognitionFailureShownRef = useRef(false);
 
   useEffect(() => {
-    if (!showStartPanel) {
-      return;
-    }
-
     if (animationDecisionReady) {
       return;
     }
@@ -110,7 +107,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
     return () => {
       cancelled = true;
     };
-  }, [animationDecisionReady, showStartPanel]);
+  }, [animationDecisionReady]);
 
   // 面板动画
   useEffect(() => {

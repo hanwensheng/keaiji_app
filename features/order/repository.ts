@@ -41,6 +41,19 @@ const ORDER_REFUND_WINDOW_HOURS = 2;
 const DEVELOPMENT_ORDER_MOCK_ENABLED = Platform.OS === 'web';
 const DEVELOPMENT_ORDER_MOCK_IMAGE =
   'https://chinapass.oss-cn-beijing.aliyuncs.com/country/1760523902752_%E6%B5%8B%E8%AF%95%E5%9B%BE%E7%89%87.jpg';
+const ORDER_RECORD_LISTENERS = new Set<(order: OrderRecord) => void>();
+
+export function subscribeToOrderRecordUpdates(listener: (order: OrderRecord) => void) {
+  ORDER_RECORD_LISTENERS.add(listener);
+
+  return () => {
+    ORDER_RECORD_LISTENERS.delete(listener);
+  };
+}
+
+function notifyOrderRecordUpdated(order: OrderRecord) {
+  ORDER_RECORD_LISTENERS.forEach((listener) => listener(order));
+}
 
 export class PendingPaymentOrderError extends Error {
   readonly orderId: string;
@@ -412,6 +425,16 @@ function mergeOrderProductSnapshot(
     materialLabel: hasProductText(remoteProduct.materialLabel) ? remoteProduct.materialLabel : savedProduct.materialLabel,
     isRing: remoteProduct.isRing ?? savedProduct.isRing,
   };
+}
+
+function resolveRefreshedOrderAddress(remoteOrder: OrderRecord, cachedOrder?: OrderRecord) {
+  // Address changes for an unpaid order are local until payment completes. The order API
+  // still returns its original address, so do not let a focus refresh roll the choice back.
+  if (remoteOrder.status === 'pending-payment' && cachedOrder?.address) {
+    return cachedOrder.address;
+  }
+
+  return remoteOrder.address ?? cachedOrder?.address;
 }
 
 function normalizeLifecycleTime(value?: string) {
@@ -809,6 +832,7 @@ async function mergeOrdersIntoCache(nextOrders: OrderRecord[]) {
       {
         ...order,
         product: mergeOrderProductSnapshot(order.product, cachedOrder?.product),
+        address: resolveRefreshedOrderAddress(order, cachedOrder),
       },
       resolveCachedDraftId(order, byIdentity)
     );
@@ -824,6 +848,7 @@ async function mergeOrdersIntoCache(nextOrders: OrderRecord[]) {
           {
             ...order,
             product: mergeOrderProductSnapshot(order.product, cachedOrder?.product),
+            address: resolveRefreshedOrderAddress(order, cachedOrder),
           },
           resolveCachedDraftId(order, byIdentity)
         );
@@ -1250,6 +1275,7 @@ export async function loadOrderRecords() {
       {
         ...order,
         product: mergeOrderProductSnapshot(order.product, cachedOrder?.product),
+        address: resolveRefreshedOrderAddress(order, cachedOrder),
       },
       resolveCachedDraftId(order, cache)
     );
@@ -1326,7 +1352,7 @@ export async function createPaidOrder(input: CreateOrderInput) {
           address: savedOrderRaw.address
             ? {
                 ...savedOrderRaw.address,
-                isDefault: savedOrderRaw.address.isDefault ?? phaseOneInput.address.isDefault,
+                isDefault: Boolean(savedOrderRaw.address.isDefault || phaseOneInput.address.isDefault),
               }
             : phaseOneInput.address,
         },
@@ -1473,10 +1499,15 @@ export async function updateOrderAddress(orderId: string, address: OrderAddressS
     return null;
   }
 
-  return normalizeOrderRecord({
+  const nextOrder = normalizeOrderRecord({
     ...currentOrder,
     address: normalizeAddress(address),
+    updatedAt: new Date().toISOString(),
   });
+
+  await mergeOrdersIntoCache([nextOrder]);
+  notifyOrderRecordUpdated(nextOrder);
+  return nextOrder;
 }
 
 export async function cancelPendingPaymentOrder(orderId: string) {
