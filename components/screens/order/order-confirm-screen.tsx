@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, usePreventRemove } from '@react-navigation/native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Directory, File } from 'expo-file-system';
@@ -182,6 +182,8 @@ export function OrderConfirmScreen() {
   const couponDiscount = 0;
   const payableAmount = Number((goodsAmount - couponDiscount).toFixed(2));
 
+  usePreventRemove(paySubmitting, () => undefined);
+
   const handlePayNow = async () => {
     if (paySubmittingRef.current) {
       return;
@@ -262,6 +264,9 @@ export function OrderConfirmScreen() {
   };
 
   const handleBack = () => {
+    if (paySubmittingRef.current) {
+      return;
+    }
     if (router.canGoBack()) {
       router.back();
       return;

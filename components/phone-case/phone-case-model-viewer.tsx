@@ -303,12 +303,12 @@ ${viewerBundleSource}
     let rendererPaused = false;
     let groundGrid = null;
     const DESIGN_REFERENCE = {
-      ambientLightIntensity: 0.36,
-      directLightIntensity: 3.1,
-      fillLightIntensity: 0.72,
-      environmentIntensity: 0.62,
+      ambientLightIntensity: 0.8,
+      directLightIntensity: 0,
+      fillLightIntensity: 0,
+      environmentIntensity: 1,
     };
-    const GLTF_VIEWER_EXPOSURE = Math.pow(2, -0.58);
+    const GLTF_VIEWER_EXPOSURE = Math.pow(2, -0.39);
     const DIY_TEXTURE_CONTENT_RATIO = 220 / 460;
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));

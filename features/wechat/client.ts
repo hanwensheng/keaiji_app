@@ -293,11 +293,16 @@ export async function ensureWechatReady() {
     });
   }
 
-  const registered = await registerTask;
+  let registered = false;
+  try {
+    registered = await registerTask;
+  } catch {
+    throw new Error('微信服务暂不可用，请稍后重试。');
+  }
   debugWechat('register result', { registered });
 
   if (!registered) {
-    throw new Error('微信 SDK 初始化失败，请检查 appId 和 universalLink 配置。');
+    throw new Error('微信服务暂不可用，请稍后重试。');
   }
 
   return wechatSdk;

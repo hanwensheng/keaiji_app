@@ -144,10 +144,10 @@ export default function RootLayout() {
             <Stack.Screen name="mine-address-create" options={{ headerShown: false }} />
             <Stack.Screen name="mine-address-edit" options={{ headerShown: false }} />
             <Stack.Screen name="mine-orders" options={{ headerShown: false }} />
-            <Stack.Screen name="order-confirm" options={{ headerShown: false, gestureEnabled: false }} />
+            <Stack.Screen name="order-confirm" options={{ headerShown: false, gestureEnabled: true }} />
             <Stack.Screen name="order-detail" options={{ headerShown: false }} />
             <Stack.Screen name="order-review" options={{ headerShown: false, gestureEnabled: false }} />
-            <Stack.Screen name="order-success" options={{ headerShown: false, gestureEnabled: false }} />
+            <Stack.Screen name="order-success" options={{ headerShown: false, gestureEnabled: true }} />
             <Stack.Screen name="mine-set-phone-verify" options={{ headerShown: false }} />
             <Stack.Screen name="mine-set-phone" options={{ headerShown: false }} />
             <Stack.Screen name="mine-account-deletion" options={{ headerShown: false }} />

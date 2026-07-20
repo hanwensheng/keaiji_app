@@ -168,6 +168,10 @@ function normalizeOneTapErrorMessage(source: unknown, fallbackMessage = ONE_TAP_
   const normalizedMessage = rawMessage.trim();
   const lowerMessage = normalizedMessage.toLowerCase();
 
+  if (lowerMessage.includes('init') || lowerMessage.includes('初始化')) {
+    return '一键登录服务暂不可用，请使用短信验证码登录。';
+  }
+
   if (
     lowerMessage.includes('unable to reach the server') ||
     lowerMessage.includes('network') ||
