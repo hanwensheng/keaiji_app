@@ -79,18 +79,16 @@ export function BrandSwitchTabs({
                 />
               ) : null}
 
-              (
-                <Text
-                  style={{
-                    color: isSelected ? '#222222' : '#999999',
-                    fontSize: scaleSize(isSelected ? 14 : 12),
-                    fontWeight: isSelected ? '500' : '400',
-                    textAlign: 'center',
-                    includeFontPadding: false,
-                  }}>
-                  {item.label}
-                </Text>
-              )
+              <Text
+                style={{
+                  color: isSelected ? '#222222' : '#999999',
+                  fontSize: scaleSize(isSelected ? 14 : 12),
+                  fontWeight: isSelected ? '500' : '400',
+                  textAlign: 'center',
+                  includeFontPadding: false,
+                }}>
+                {item.label}
+              </Text>
             </Pressable>
           );
         })}
