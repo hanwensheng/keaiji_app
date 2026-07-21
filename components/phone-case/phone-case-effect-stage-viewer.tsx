@@ -28,7 +28,6 @@ type PhoneCaseEffectStageViewerProps = {
   presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
   preloadRadius?: number;
   showNeighborModels?: boolean;
-  paused?: boolean;
   onModelStateChange?: (index: number, state: 'loading' | 'loaded' | 'failed') => void;
   onDoublePressCenter?: () => void;
   style?: ViewStyle;
@@ -67,7 +66,6 @@ function buildEffectStageHtml(params: {
   presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
   preloadRadius: number;
   showNeighborModels: boolean;
-  paused?: boolean;
   viewerBundleSource: string;
 }) {
   const { viewerBundleSource, ...viewerConfig } = params;
@@ -104,7 +102,6 @@ ${viewerBundleSource}
     config.presentationMode = config.presentationMode || 'blackGrid';
     config.preloadRadius = Math.max(0, Number(config.preloadRadius || 0));
     config.showNeighborModels = Boolean(config.showNeighborModels);
-    config.paused = Boolean(config.paused);
     let isBlackGridMode = config.presentationMode === 'blackGrid';
     let isBlackMode = config.presentationMode === 'black' || isBlackGridMode;
 
@@ -615,7 +612,7 @@ ${viewerBundleSource}
     }
 
     function runReadyAnimation() {
-      if (config.paused || !getActiveModelItem() || isLowRenderQuality()) {
+      if (!getActiveModelItem() || isLowRenderQuality()) {
         return;
       }
 
@@ -1022,9 +1019,7 @@ ${viewerBundleSource}
     }
 
     init();
-    if (!config.paused) {
-      animate();
-    }
+    animate();
     window.addEventListener('beforeunload', () => {
       disposed = true;
       if (animationFrameId) {
@@ -1071,7 +1066,6 @@ function PhoneCaseEffectStageViewerBase({
   presentationMode = 'blackGrid',
   preloadRadius = 1,
   showNeighborModels = false,
-  paused = false,
   onModelStateChange,
   onDoublePressCenter,
   style,
@@ -1245,13 +1239,12 @@ function PhoneCaseEffectStageViewerBase({
           presentationMode,
           preloadRadius,
           showNeighborModels,
-          paused,
           viewerBundleSource: viewerBundleSource ?? '',
         }),
         baseUrl: getModelCacheReadAccessUri(),
       };
     },
-    [cameraFitScale, paused, preloadRadius, presentationMode, renderQuality, resolvedModels, showNeighborModels, viewerBundleSource]
+    [cameraFitScale, preloadRadius, presentationMode, renderQuality, resolvedModels, showNeighborModels, viewerBundleSource]
   );
 
   const handleMessage = (event: WebViewMessageEvent) => {

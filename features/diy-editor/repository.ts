@@ -244,8 +244,13 @@ function persistDraftRenderedImages(draft: DiyDraft, draftDirectory: Directory |
     return;
   }
 
-  const persistImage = (sourceUri: string | undefined, fileName: string) => {
+  const persistImage = (sourceUri: string | undefined, filePrefix: string) => {
     if (!sourceUri || sourceUri.startsWith('data:')) {
+      return sourceUri;
+    }
+
+    // Reusing one file URI makes React Native Image and the WebView texture cache retain stale pixels.
+    if (sourceUri.startsWith(draftDirectory.uri)) {
       return sourceUri;
     }
 
@@ -253,19 +258,19 @@ function persistDraftRenderedImages(draft: DiyDraft, draftDirectory: Directory |
       copyDraftFileToDirectory({
         sourceUri,
         directory: draftDirectory,
-        fileName,
+        fileName: `${filePrefix}_${Date.now()}${resolveAssetExtension({ uri: sourceUri })}`,
       }) ?? sourceUri
     );
   };
 
-  draft.renderedPreviewUri = persistImage(draft.renderedPreviewUri, 'rendered_preview.png');
-  draft.printImg1Uri = persistImage(draft.printImg1Uri, 'print_img_1.png');
-  draft.printImg2Uri = persistImage(draft.printImg2Uri, 'print_img_2.png');
+  draft.renderedPreviewUri = persistImage(draft.renderedPreviewUri, 'rendered_preview');
+  draft.printImg1Uri = persistImage(draft.printImg1Uri, 'print_img_1');
+  draft.printImg2Uri = persistImage(draft.printImg2Uri, 'print_img_2');
 }
 
 /**
- * 导出图始终以草稿目录里的副本为准。captureRef 的临时 URI 在杀进程后会失效，
- * 但旧 JSON 可能仍指向它；恢复时优先回填已成功落盘的固定文件名。
+ * 导出图始终以草稿目录里的版本化副本为准。captureRef 的临时 URI 在杀进程后会失效，
+ * 旧草稿才回退到历史固定文件名。
  */
 function restorePersistedDraftRenderedImages(draft: DiyDraft) {
   if (IS_WEB) {
@@ -273,10 +278,17 @@ function restorePersistedDraftRenderedImages(draft: DiyDraft) {
   }
 
   const draftDirectory = getDraftDirectory(draft.draftId);
-  const resolvePersistedUri = (fileName: string, fallbackUri?: string) => {
+  const resolvePersistedUri = (legacyFileName: string, fallbackUri?: string) => {
     try {
-      const file = new File(draftDirectory, fileName);
-      return file.exists ? file.uri : fallbackUri;
+      if (fallbackUri) {
+        const currentFile = new File(fallbackUri);
+        if (currentFile.exists) {
+          return currentFile.uri;
+        }
+      }
+
+      const legacyFile = new File(draftDirectory, legacyFileName);
+      return legacyFile.exists ? legacyFile.uri : fallbackUri;
     } catch {
       return fallbackUri;
     }

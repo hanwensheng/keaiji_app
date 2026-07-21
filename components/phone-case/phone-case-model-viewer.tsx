@@ -688,8 +688,8 @@ ${viewerBundleSource}
       }
 
       const resolvedOpacity = Math.min(Math.max(Number(opacity ?? 1), 0), 1);
-      // Design surfaces need to react to the same key light as the case so dual layers retain depth while rotating.
-      const nextMaterial = new THREE.MeshStandardMaterial({
+      // Keep DIY pixels identical to the editor; only the case body participates in scene lighting.
+      const nextMaterial = new THREE.MeshBasicMaterial({
         map: texture,
         color: 0xffffff,
         transparent: transparent || resolvedOpacity < 1,
@@ -701,8 +701,8 @@ ${viewerBundleSource}
         polygonOffset: transparent,
         polygonOffsetFactor: transparent ? -2 : 0,
         polygonOffsetUnits: transparent ? -2 : 0,
-        roughness: 0.7,
-        metalness: 0,
+        toneMapped: false,
+        premultipliedAlpha: false,
       });
       nextMaterial.needsUpdate = true;
 

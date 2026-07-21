@@ -2,14 +2,13 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
-import { MineCard, MineCheckCircleIcon, MineCircleIcon, MineEditIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
+import { MineCard, MineEditIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
 import {
-  getSelectedOrderAddressId,
   maskPhoneNumber,
   setSelectedOrderAddressId,
   useAccountProfile,
 } from '@/features/account';
-import { updateOrderAddress, useOrders } from '@/features/order';
+import { updateOrderAddress } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
 
@@ -50,13 +49,11 @@ const ADDRESS_EMPTY_STATE_SVG = `
 </svg>
 `;
 
-function normalizeAddressPart(value?: string) {
-  return value?.trim().replace(/\s+/g, '') ?? '';
-}
-
-function normalizeAddressPhone(value?: string) {
-  return value?.replace(/\D/g, '') ?? '';
-}
+const DEFAULT_ADDRESS_BADGE_SVG = `
+<svg width="28" height="14" viewBox="0 0 28 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M0 7C0 3.13401 3.13401 0 7 0H21C24.866 0 28 3.13401 28 7C28 10.866 24.866 14 21 14H0V7Z" fill="#222222"/>
+</svg>
+`;
 
 /**
  * 地址管理页。
@@ -68,31 +65,12 @@ export function AddressManagementScreen() {
     mode?: string | string[];
     orderId?: string | string[];
     selectionKey?: string | string[];
-    selectedAddressId?: string | string[];
   }>();
   const { scaleSize } = useDesignScale();
   const { profile, loading } = useAccountProfile();
-  const { orders } = useOrders();
   const selectionMode = (Array.isArray(params.mode) ? params.mode[0] : params.mode) === 'select';
   const targetOrderId = Array.isArray(params.orderId) ? params.orderId[0] : params.orderId;
   const selectionKey = Array.isArray(params.selectionKey) ? params.selectionKey[0] : params.selectionKey;
-  const initialSelectedAddressId = Array.isArray(params.selectedAddressId)
-    ? params.selectedAddressId[0]
-    : params.selectedAddressId;
-  const targetOrder = targetOrderId ? orders.find((order) => order.orderId === targetOrderId) : undefined;
-  const matchedOrderAddressId = targetOrder?.address
-    ? profile?.addresses.find((address) =>
-        normalizeAddressPhone(address.phone) === normalizeAddressPhone(targetOrder.address?.phone) &&
-        normalizeAddressPart(address.recipientName) === normalizeAddressPart(targetOrder.address?.recipientName) &&
-        normalizeAddressPart(address.region) === normalizeAddressPart(targetOrder.address?.region) &&
-        normalizeAddressPart(address.addressLine) === normalizeAddressPart(targetOrder.address?.addressLine)
-      )?.id
-    : undefined;
-  const selectedAddressId = selectionKey
-    ? getSelectedOrderAddressId(selectionKey) ?? initialSelectedAddressId
-    : profile?.addresses.some((address) => address.id === initialSelectedAddressId)
-      ? initialSelectedAddressId
-      : matchedOrderAddressId;
   const addressCount = profile?.addresses.length ?? 0;
   const hasAddresses = addressCount > 0;
 
@@ -127,13 +105,24 @@ export function AddressManagementScreen() {
     <>
       <MinePageShell
         title="收货地址"
+        titleFontSize={16}
         onBack={safeBack}
         bodyPaddingHorizontal={20}
         bodyPaddingTop={12}
         scrollable={hasAddresses}
-        footerBottomMinimum={30}
+        backgroundColor="#F7F7F7"
+        footerBottomMinimum={0}
+        footerPaddingTop={8}
+        footerBackgroundColor="#FFFFFF"
         footer={
-          hasAddresses ? <MinePrimaryButton label="新增收货地址" onPress={() => router.push('/mine-address-create')} /> : undefined
+          hasAddresses ? (
+            <MinePrimaryButton
+              label="新增收获地址"
+              labelFontWeight="500"
+              onPress={() => router.push('/mine-address-create')}
+              style={{ height: scaleSize(50) }}
+            />
+          ) : undefined
         }>
         {loading ? (
           <View
@@ -160,22 +149,12 @@ export function AddressManagementScreen() {
             key={address.id}
             style={{
               marginBottom: scaleSize(12),
-              borderRadius: scaleSize(8),
+              height: scaleSize(84),
+              borderRadius: scaleSize(16),
               paddingHorizontal: scaleSize(16),
-              paddingTop: scaleSize(14),
-              paddingBottom: scaleSize(14),
+              justifyContent: 'center',
             }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              {selectionMode ? (
-                <View style={{ marginRight: scaleSize(10) }}>
-                  {address.id === selectedAddressId ? (
-                    <MineCheckCircleIcon size={scaleSize(18)} />
-                  ) : (
-                    <MineCircleIcon size={scaleSize(18)} color="#D7D7D7" />
-                  )}
-                </View>
-              ) : null}
-
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
@@ -188,10 +167,12 @@ export function AddressManagementScreen() {
                 }}
                 style={{ flex: 1, paddingRight: scaleSize(12) }}>
                 <Text
+                  numberOfLines={1}
                   style={{
-                    color: '#2C2C2C',
-                    fontSize: scaleSize(13),
-                    fontWeight: '500',
+                    color: '#222222',
+                    fontSize: scaleSize(12),
+                    fontWeight: '400',
+                    lineHeight: scaleSize(12),
                   }}>
                   {address.region}
                   {address.addressLine}
@@ -199,15 +180,17 @@ export function AddressManagementScreen() {
 
                 <View
                   style={{
-                    marginTop: scaleSize(7),
+                    marginTop: scaleSize(8),
                     flexDirection: 'row',
                     alignItems: 'center',
                     flexWrap: 'wrap',
                   }}>
                   <Text
                     style={{
-                      color: '#4E4E4E',
+                      color: '#222222',
                       fontSize: scaleSize(12),
+                      fontWeight: '500',
+                      lineHeight: scaleSize(12),
                     }}>
                     {address.recipientName} {maskPhoneNumber(address.phone)}
                   </Text>
@@ -215,35 +198,28 @@ export function AddressManagementScreen() {
                   {address.isDefault ? (
                     <View
                       style={{
-                        marginLeft: scaleSize(7),
-                        paddingHorizontal: scaleSize(7),
-                        height: scaleSize(17),
-                        borderRadius: 999,
-                        backgroundColor: '#F3F3F3',
+                        marginLeft: scaleSize(4),
+                        width: scaleSize(28),
+                        height: scaleSize(14),
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}>
+                      <SvgXml
+                        xml={DEFAULT_ADDRESS_BADGE_SVG}
+                        width={scaleSize(28)}
+                        height={scaleSize(14)}
+                        style={{ position: 'absolute' }}
+                      />
                       <Text
                         style={{
-                          color: '#222222',
-                          fontSize: scaleSize(9),
-                          fontWeight: '500',
+                          color: '#FFFFFF',
+                          fontSize: scaleSize(10),
+                          fontWeight: '400',
                         }}>
                           默认
                         </Text>
                       </View>
                     ) : null}
-
-                  {selectionMode ? (
-                    <Text
-                      style={{
-                        marginLeft: scaleSize(8),
-                        color: '#A0A0A0',
-                        fontSize: scaleSize(12),
-                      }}>
-                      点击选择
-                    </Text>
-                  ) : null}
                 </View>
               </Pressable>
 
@@ -251,12 +227,12 @@ export function AddressManagementScreen() {
                 accessibilityRole="button"
                 onPress={() => router.push(`/mine-address-edit?addressId=${address.id}`)}
                 style={{
-                  width: scaleSize(28),
-                  height: scaleSize(28),
+                  width: scaleSize(20),
+                  height: scaleSize(20),
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
-                <MineEditIcon size={scaleSize(16)} />
+                <MineEditIcon size={scaleSize(20)} color="#222222" />
               </Pressable>
             </View>
           </MineCard>

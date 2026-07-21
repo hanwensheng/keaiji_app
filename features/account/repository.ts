@@ -227,7 +227,14 @@ function mapRemoteAddress(input: RemoteAddressPayload): AccountAddress {
     recipientName: readString(input, ['name', 'recipient', 'recipientName', 'receiver', 'consignee', 'userName']),
     phone: normalizePhoneNumber(readString(input, ['phone', 'recipientPhone', 'receiverPhone', 'mobile'])),
     clipboardText: readString(input, ['clipboardText', 'raw_address']),
-    isDefault: readBoolean(input, ['isDefault', 'defaultAddress']),
+    isDefault: readBoolean(input, [
+      'isDefault',
+      'defaultAddress',
+      'isDefaultAddress',
+      'addressIsDefault',
+      'defaultFlag',
+      'defaultStatus',
+    ]),
   });
 }
 
@@ -449,12 +456,24 @@ async function fetchRemoteAddresses(userId?: string) {
   });
   const remoteList = extractRemoteAddressList(payload);
 
-  return normalizeAddresses(remoteList.map((item) => mapRemoteAddress(item)));
+  return remoteList.map((item) => mapRemoteAddress(item));
 }
 
 async function withRemoteAddresses(profile: AccountProfile) {
   try {
-    const addresses = await fetchRemoteAddresses(profile.userId);
+    const remoteAddresses = await fetchRemoteAddresses(profile.userId);
+    const remoteDefaultAddressId = remoteAddresses.find((address) => address.isDefault)?.id;
+    const localDefaultAddressId = profile.addresses.find((address) => address.isDefault)?.id;
+    const shouldPreserveLocalDefault =
+      !remoteDefaultAddressId &&
+      Boolean(localDefaultAddressId && remoteAddresses.some((address) => address.id === localDefaultAddressId));
+    const addresses = shouldPreserveLocalDefault
+      ? remoteAddresses.map((address) => ({
+          ...address,
+          isDefault: address.id === localDefaultAddressId,
+        }))
+      : normalizeAddresses(remoteAddresses);
+
     return mergeAccountProfile({
       ...profile,
       addresses,

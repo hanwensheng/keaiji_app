@@ -1,4 +1,6 @@
+import { usePreventRemove } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
+import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { MinePageShell } from '@/components/mine';
@@ -8,14 +10,31 @@ import { useDesignScale } from '@/hooks/use-design-scale';
 export function OrderSuccessScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
+  const [allowRemove, setAllowRemove] = useState(false);
+  const returningRef = useRef(false);
+
   const goBackToMyDesigns = () => {
-    router.replace({
-      pathname: '/home',
-      params: {
-        tab: 'my-designs',
-      },
+    if (returningRef.current) {
+      return;
+    }
+
+    returningRef.current = true;
+    setAllowRemove(true);
+    requestAnimationFrame(() => {
+      router.replace({
+        pathname: '/home',
+        params: {
+          tab: 'my-designs',
+        },
+      });
     });
   };
+
+  // A native edge swipe normally pops to the stale underlying home instance.
+  // Route it through the same replace path as the visible back controls.
+  usePreventRemove(!allowRemove, () => {
+    goBackToMyDesigns();
+  });
 
   return (
     <MinePageShell

@@ -42,6 +42,14 @@ npx tsc --noEmit
 
 For UI changes, verify affected flows on the relevant target: Expo Go, Dev Client, Android, iOS, or WebView viewer. Add screenshots for visual PRs.
 
+## Mandatory Change Workflow
+
+For every user request to fix a bug, repair an issue, add a requirement, add/change a feature, implement a flow, or alter app behavior, load and follow `.codex/skills/keaiji-change-guard/SKILL.md` before analysis or edits. The user does not need to explicitly name the skill. Skip it only when the user explicitly says `禁用 keaiji-change-guard` or `不要使用 keaiji-change-guard`.
+
+Pair that workflow with `.codex/skills/keaiji-simulator-e2e/SKILL.md` by default. Use Computer Use to run the applicable Simulator validation after implementation, including visual evidence for UI changes and the guest/SMS routes for user-flow changes. Skip Simulator only when the user explicitly disables it, the task is documentation/comments only, or the Simulator is objectively unavailable; state the exact skipped check and why.
+
+Do not treat a small diff, passing type checks, or a previous successful Simulator run as a reason to omit the paired workflow. For native/configuration/assets changes, rebuild the development client before Simulator verification; for JS-only changes, use the existing development client and Metro.
+
 ## Commit & Pull Request Guidelines
 
 Recent history uses short messages such as `feat: 优化舞台展示效果`. Prefer concise Conventional Commit-style prefixes (`feat:`, `fix:`, `chore:`) followed by a specific Chinese or English summary.

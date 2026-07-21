@@ -21,6 +21,7 @@ export const MINE_AVATAR_SOURCE = require('@/assets/images/mine-avatar.png');
 
 type MinePageShellProps = PropsWithChildren<{
   title: string;
+  titleFontSize?: number;
   right?: ReactNode;
   leftSlotWidth?: number;
   rightSlotWidth?: number;
@@ -44,6 +45,7 @@ type MinePageShellProps = PropsWithChildren<{
  */
 export function MinePageShell({
   title,
+  titleFontSize = 15,
   right,
   leftSlotWidth,
   rightSlotWidth = 36,
@@ -142,7 +144,7 @@ export function MinePageShell({
                 style={{
                   flex: 1,
                   color: '#222222',
-                  fontSize: scaleSize(15),
+                  fontSize: scaleSize(titleFontSize),
                   fontWeight: '500',
                 }}>
                 {title}
@@ -331,12 +333,19 @@ type MineActionButtonProps = {
   onPress?: () => void;
   disabled?: boolean;
   style?: ViewStyle;
+  labelFontWeight?: TextStyle['fontWeight'];
 };
 
 /**
  * 黑色主按钮。
  */
-export function MinePrimaryButton({ label, onPress, disabled = false, style }: MineActionButtonProps) {
+export function MinePrimaryButton({
+  label,
+  onPress,
+  disabled = false,
+  style,
+  labelFontWeight = '600',
+}: MineActionButtonProps) {
   const { scaleSize } = useDesignScale();
 
   return (
@@ -357,7 +366,7 @@ export function MinePrimaryButton({ label, onPress, disabled = false, style }: M
         style={createButtonLabelStyle({
           color: '#FFFFFF',
           fontSize: scaleSize(16),
-          fontWeight: '600',
+          fontWeight: labelFontWeight,
         })}>
         {label}
       </Text>

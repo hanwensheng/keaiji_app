@@ -1,33 +1,54 @@
 import { useSyncExternalStore } from 'react';
 
-const selectedAddressIds = new Map<string, string>();
-const selectionListeners = new Set<() => void>();
+type AddressSelectionStore = {
+  selectedAddressIds: Map<string, string>;
+  selectionListeners: Set<() => void>;
+};
+
+const ADDRESS_SELECTION_STORE_KEY = '__keaijiOrderAddressSelectionStore__';
+
+function getAddressSelectionStore(): AddressSelectionStore {
+  const globalScope = globalThis as typeof globalThis & {
+    [ADDRESS_SELECTION_STORE_KEY]?: AddressSelectionStore;
+  };
+
+  if (!globalScope[ADDRESS_SELECTION_STORE_KEY]) {
+    globalScope[ADDRESS_SELECTION_STORE_KEY] = {
+      selectedAddressIds: new Map<string, string>(),
+      selectionListeners: new Set<() => void>(),
+    };
+  }
+
+  return globalScope[ADDRESS_SELECTION_STORE_KEY];
+}
+
+const addressSelectionStore = getAddressSelectionStore();
 
 function subscribeToAddressSelections(listener: () => void) {
-  selectionListeners.add(listener);
+  addressSelectionStore.selectionListeners.add(listener);
 
   return () => {
-    selectionListeners.delete(listener);
+    addressSelectionStore.selectionListeners.delete(listener);
   };
 }
 
 function notifyAddressSelectionChanged() {
-  selectionListeners.forEach((listener) => listener());
+  addressSelectionStore.selectionListeners.forEach((listener) => listener());
 }
 
 /**
  * Address selection is an in-memory order-confirmation choice, never an address-book mutation.
  */
 export function getSelectedOrderAddressId(selectionKey: string) {
-  return selectedAddressIds.get(selectionKey);
+  return addressSelectionStore.selectedAddressIds.get(selectionKey);
 }
 
 export function setSelectedOrderAddressId(selectionKey: string, addressId: string) {
-  if (selectedAddressIds.get(selectionKey) === addressId) {
+  if (addressSelectionStore.selectedAddressIds.get(selectionKey) === addressId) {
     return;
   }
 
-  selectedAddressIds.set(selectionKey, addressId);
+  addressSelectionStore.selectedAddressIds.set(selectionKey, addressId);
   notifyAddressSelectionChanged();
 }
 
