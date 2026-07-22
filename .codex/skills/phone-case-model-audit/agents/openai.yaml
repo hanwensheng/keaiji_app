@@ -1,0 +1,4 @@
+interface:
+  display_name: "手机壳模型验收"
+  short_description: "对比手机壳GLB与17PM基线，定位渲染差异并输出验收结论"
+  default_prompt: "Use $phone-case-model-audit to inspect this GLB against the Keaiji 17PM baseline."
