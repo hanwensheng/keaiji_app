@@ -307,7 +307,9 @@ ${viewerBundleSource}
     let activeRenderUntil = performance.now() + 2200;
     let rendererPaused = false;
     let groundGrid = null;
-    const GLTF_VIEWER_EXPOSURE = Math.pow(2, -0.39);
+    // Keep the printed artwork un-tonemapped, while giving the physical shell enough
+    // exposure to read as a clear, well-lit product rather than a grey silhouette.
+    const GLTF_VIEWER_EXPOSURE = 0.82;
     const DIY_TEXTURE_CONTENT_RATIO = 220 / 460;
     const environmentCanvas = document.createElement('canvas');
     const environmentContext = environmentCanvas.getContext('2d');
@@ -380,19 +382,19 @@ ${viewerBundleSource}
       // that become hard white reflections on transparent and metallic case materials.
       environmentCanvas.width = 1024;
       environmentCanvas.height = 512;
-      environmentContext.fillStyle = '#c8cdd4';
+      environmentContext.fillStyle = '#cbd2db';
       environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
 
       const skyGradient = environmentContext.createLinearGradient(0, 0, 0, environmentCanvas.height * 0.48);
-      skyGradient.addColorStop(0, '#eef0f2');
-      skyGradient.addColorStop(0.45, '#dde1e6');
-      skyGradient.addColorStop(1, 'rgba(200,205,212,0)');
+      skyGradient.addColorStop(0, '#f1f4f7');
+      skyGradient.addColorStop(0.45, '#dde4eb');
+      skyGradient.addColorStop(1, 'rgba(203,210,219,0)');
       environmentContext.fillStyle = skyGradient;
       environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
 
       const floorGradient = environmentContext.createLinearGradient(0, environmentCanvas.height * 0.6, 0, environmentCanvas.height);
-      floorGradient.addColorStop(0, 'rgba(100,108,120,0)');
-      floorGradient.addColorStop(1, '#626870');
+      floorGradient.addColorStop(0, 'rgba(105,117,132,0)');
+      floorGradient.addColorStop(1, '#6e7988');
       environmentContext.fillStyle = floorGradient;
       environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
 
@@ -423,6 +425,38 @@ ${viewerBundleSource}
       environmentContext.fillStyle = fillLight;
       environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
 
+      // Broad arc lights keep the case highlight rounded while avoiding the rectangular panel
+      // reflections produced by the default room environment.
+      environmentContext.save();
+      environmentContext.lineCap = 'round';
+      environmentContext.lineWidth = environmentCanvas.width * 0.082;
+      environmentContext.shadowColor = 'rgba(255,252,246,0.5)';
+      environmentContext.shadowBlur = environmentCanvas.width * 0.064;
+      environmentContext.strokeStyle = 'rgba(255,252,246,0.4)';
+      environmentContext.beginPath();
+      environmentContext.arc(
+        environmentCanvas.width * 0.26,
+        environmentCanvas.height * 0.2,
+        environmentCanvas.width * 0.23,
+        Math.PI * 0.76,
+        Math.PI * 1.58
+      );
+      environmentContext.stroke();
+      environmentContext.lineWidth = environmentCanvas.width * 0.058;
+      environmentContext.shadowColor = 'rgba(225,235,248,0.38)';
+      environmentContext.shadowBlur = environmentCanvas.width * 0.048;
+      environmentContext.strokeStyle = 'rgba(225,235,248,0.28)';
+      environmentContext.beginPath();
+      environmentContext.arc(
+        environmentCanvas.width * 0.76,
+        environmentCanvas.height * 0.24,
+        environmentCanvas.width * 0.18,
+        Math.PI * 1.16,
+        Math.PI * 1.9
+      );
+      environmentContext.stroke();
+      environmentContext.restore();
+
       const environmentTexture = new THREE.CanvasTexture(environmentCanvas);
       environmentTexture.colorSpace = THREE.SRGBColorSpace;
       environmentTexture.mapping = THREE.EquirectangularReflectionMapping;
@@ -439,13 +473,14 @@ ${viewerBundleSource}
     const environmentMap = createStudioEnvironmentMap();
     if (environmentMap) {
       scene.environment = environmentMap;
+      scene.environmentIntensity = 1.02;
     }
     scene.background = null;
     gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.08));
-    scene.add(new THREE.HemisphereLight(0xdde3ea, 0x626870, 0.32));
-    const keyLight = new THREE.DirectionalLight(0xfff8f0, 0.52);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.06));
+    scene.add(new THREE.HemisphereLight(0xf8fbff, 0x7d8998, 0.3));
+    const keyLight = new THREE.DirectionalLight(0xfff8f0, 0.74);
     keyLight.position.set(3.2, 4.6, 5.8);
     keyLight.castShadow = !isLowRenderQuality();
     keyLight.shadow.mapSize.set(isHighRenderQuality() ? 1536 : 1024, isHighRenderQuality() ? 1536 : 1024);
@@ -458,12 +493,24 @@ ${viewerBundleSource}
     keyLight.shadow.bias = -0.00035;
     keyLight.shadow.normalBias = 0.018;
     scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xedf2f8, 0.18);
+    const fillLight = new THREE.DirectionalLight(0xedf2f8, 0.22);
     fillLight.position.set(-3.8, 2.4, 3.1);
     scene.add(fillLight);
-    const rimLight = new THREE.DirectionalLight(0xffffff, 0.1);
+    const rimLight = new THREE.DirectionalLight(0xffffff, 0.28);
     rimLight.position.set(0.4, 3.8, -5.4);
     scene.add(rimLight);
+    // External, heavily feathered spotlights make the studio arc reflections move naturally
+    // over the shell as the user rotates it. They are lights in the scene, never emissive UI effects.
+    const arcKeySpot = new THREE.SpotLight(0xfffaf4, 180, 0, Math.PI * 0.26, 0.92, 1.6);
+    arcKeySpot.position.set(4.6, 5.8, 7.2);
+    arcKeySpot.target.position.set(0, 0, 0);
+    scene.add(arcKeySpot);
+    scene.add(arcKeySpot.target);
+    const arcFillSpot = new THREE.SpotLight(0xe3efff, 68, 0, Math.PI * 0.22, 0.94, 1.8);
+    arcFillSpot.position.set(-4.4, 3.8, 4.8);
+    arcFillSpot.target.position.set(0, -0.4, 0);
+    scene.add(arcFillSpot);
+    scene.add(arcFillSpot.target);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enabled = !isLowRenderQuality();
@@ -1352,6 +1399,44 @@ ${viewerBundleSource}
       return normalizedMaterials.length > 0 ? normalizedMaterials : null;
     }
 
+    function enhanceStudioReflectionMaterial(node) {
+      const nodeName = normalizeObjectName(node && node.name);
+
+      if (!node || !node.isMesh || nodeName === 'background' || nodeName === 'foreground' || !node.material) {
+        return;
+      }
+
+      const materials = Array.isArray(node.material) ? node.material : [node.material];
+      for (const material of materials) {
+        if (!material || shouldNormalizeSideMaterial(material) || typeof material.roughness !== 'number') {
+          continue;
+        }
+
+        // Let the rounded environment arcs read on the shell, without affecting print surfaces.
+        // The bundled 17 Pro Max shell uses a nearly-white baked base texture. Tint only this
+        // physical shell material so its contours remain readable under the black presentation.
+        if (normalizeObjectName(material.name) === 'promax17_m' && material.color) {
+          material.color.setRGB(0.88, 0.9, 0.93);
+        }
+        material.roughness = Math.min(material.roughness, 0.16);
+        if (typeof material.envMapIntensity === 'number') {
+          material.envMapIntensity = Math.max(material.envMapIntensity, 1.5);
+        }
+        if (typeof material.clearcoat === 'number') {
+          material.clearcoat = Math.max(material.clearcoat, 0.82);
+        }
+        if (typeof material.clearcoatRoughness === 'number') {
+          material.clearcoatRoughness = Math.min(material.clearcoatRoughness, 0.12);
+        }
+        if (material.isMeshPhysicalMaterial && typeof material.transmission === 'number' && material.transmission > 0) {
+          material.transmission = Math.max(material.transmission, 0.88);
+          material.thickness = Math.max(Number(material.thickness) || 0, 0.12);
+          material.ior = 1.46;
+        }
+        material.needsUpdate = true;
+      }
+    }
+
     function createModelLoader(extension) {
       if (extension === 'fbx') {
         return new FBXLoader();
@@ -1555,6 +1640,7 @@ async function init() {
               if (normalizedMaterials) {
                 normalizedSideMaterials.push(...normalizedMaterials);
               }
+              enhanceStudioReflectionMaterial(node);
               if (name === 'background') {
                 node.visible = Boolean(backgroundTexture);
                 applyTexture(
