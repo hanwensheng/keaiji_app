@@ -276,7 +276,7 @@ ${viewerBundleSource}
       lastDoublePressNotifiedAt = now;
       postViewerMessage('viewer:double-press', {});
     }
-    const { THREE, FBXLoader, GLTFLoader, OBJLoader, OrbitControls, RoomEnvironment, STLLoader } = window.PhoneCaseViewerRuntime;
+    const { THREE, FBXLoader, GLTFLoader, OBJLoader, OrbitControls, STLLoader } = window.PhoneCaseViewerRuntime;
     const root = document.getElementById('root');
     const status = document.getElementById('status');
     const scene = new THREE.Scene();
@@ -307,14 +307,10 @@ ${viewerBundleSource}
     let activeRenderUntil = performance.now() + 2200;
     let rendererPaused = false;
     let groundGrid = null;
-    const DESIGN_REFERENCE = {
-      ambientLightIntensity: 0.8,
-      directLightIntensity: 0,
-      fillLightIntensity: 0,
-      environmentIntensity: 1,
-    };
     const GLTF_VIEWER_EXPOSURE = Math.pow(2, -0.39);
     const DIY_TEXTURE_CONTENT_RATIO = 220 / 460;
+    const environmentCanvas = document.createElement('canvas');
+    const environmentContext = environmentCanvas.getContext('2d');
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
     renderer.setClearColor(isBlackMode ? 0x000000 : 0xffffff, isBlackMode ? 1 : 0);
@@ -375,17 +371,81 @@ ${viewerBundleSource}
       boostRendering(700);
     }
 
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const neutralEnvironment = new RoomEnvironment();
-    scene.environment = pmremGenerator.fromScene(neutralEnvironment).texture;
-    scene.environmentIntensity = DESIGN_REFERENCE.environmentIntensity;
-    neutralEnvironment.dispose();
-    pmremGenerator.dispose();
+    function createStudioEnvironmentMap() {
+      if (!environmentContext) {
+        return null;
+      }
+
+      // Use broad, soft studio gradients. RoomEnvironment contains rectangular panels
+      // that become hard white reflections on transparent and metallic case materials.
+      environmentCanvas.width = 1024;
+      environmentCanvas.height = 512;
+      environmentContext.fillStyle = '#c8cdd4';
+      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
+
+      const skyGradient = environmentContext.createLinearGradient(0, 0, 0, environmentCanvas.height * 0.48);
+      skyGradient.addColorStop(0, '#eef0f2');
+      skyGradient.addColorStop(0.45, '#dde1e6');
+      skyGradient.addColorStop(1, 'rgba(200,205,212,0)');
+      environmentContext.fillStyle = skyGradient;
+      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
+
+      const floorGradient = environmentContext.createLinearGradient(0, environmentCanvas.height * 0.6, 0, environmentCanvas.height);
+      floorGradient.addColorStop(0, 'rgba(100,108,120,0)');
+      floorGradient.addColorStop(1, '#626870');
+      environmentContext.fillStyle = floorGradient;
+      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
+
+      const keyLight = environmentContext.createRadialGradient(
+        environmentCanvas.width * 0.22,
+        environmentCanvas.height * 0.14,
+        10,
+        environmentCanvas.width * 0.22,
+        environmentCanvas.height * 0.14,
+        environmentCanvas.width * 0.3
+      );
+      keyLight.addColorStop(0, 'rgba(255,253,250,0.88)');
+      keyLight.addColorStop(0.25, 'rgba(248,250,252,0.5)');
+      keyLight.addColorStop(1, 'rgba(200,206,214,0)');
+      environmentContext.fillStyle = keyLight;
+      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
+
+      const fillLight = environmentContext.createRadialGradient(
+        environmentCanvas.width * 0.76,
+        environmentCanvas.height * 0.2,
+        6,
+        environmentCanvas.width * 0.76,
+        environmentCanvas.height * 0.2,
+        environmentCanvas.width * 0.22
+      );
+      fillLight.addColorStop(0, 'rgba(238,243,250,0.58)');
+      fillLight.addColorStop(1, 'rgba(200,206,214,0)');
+      environmentContext.fillStyle = fillLight;
+      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
+
+      const environmentTexture = new THREE.CanvasTexture(environmentCanvas);
+      environmentTexture.colorSpace = THREE.SRGBColorSpace;
+      environmentTexture.mapping = THREE.EquirectangularReflectionMapping;
+      environmentTexture.needsUpdate = true;
+
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      pmremGenerator.compileEquirectangularShader();
+      const renderTarget = pmremGenerator.fromEquirectangular(environmentTexture);
+      environmentTexture.dispose();
+      pmremGenerator.dispose();
+      return renderTarget.texture;
+    }
+
+    const environmentMap = createStudioEnvironmentMap();
+    if (environmentMap) {
+      scene.environment = environmentMap;
+    }
     scene.background = null;
     gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
 
-    scene.add(new THREE.AmbientLight(0xffffff, DESIGN_REFERENCE.ambientLightIntensity));
-    const keyLight = new THREE.DirectionalLight(0xffffff, DESIGN_REFERENCE.directLightIntensity);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.08));
+    scene.add(new THREE.HemisphereLight(0xdde3ea, 0x626870, 0.32));
+    const keyLight = new THREE.DirectionalLight(0xfff8f0, 0.52);
     keyLight.position.set(3.2, 4.6, 5.8);
     keyLight.castShadow = !isLowRenderQuality();
     keyLight.shadow.mapSize.set(isHighRenderQuality() ? 1536 : 1024, isHighRenderQuality() ? 1536 : 1024);
@@ -398,9 +458,12 @@ ${viewerBundleSource}
     keyLight.shadow.bias = -0.00035;
     keyLight.shadow.normalBias = 0.018;
     scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xdceaff, DESIGN_REFERENCE.fillLightIntensity);
-    fillLight.position.set(-4.8, 2.2, 2.6);
+    const fillLight = new THREE.DirectionalLight(0xedf2f8, 0.18);
+    fillLight.position.set(-3.8, 2.4, 3.1);
     scene.add(fillLight);
+    const rimLight = new THREE.DirectionalLight(0xffffff, 0.1);
+    rimLight.position.set(0.4, 3.8, -5.4);
+    scene.add(rimLight);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enabled = !isLowRenderQuality();
