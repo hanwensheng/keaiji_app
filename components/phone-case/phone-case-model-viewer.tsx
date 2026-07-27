@@ -41,7 +41,12 @@ type PhoneCaseModelViewerProps = {
 // Metro assets are still loaded through require in React Native.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const VIEWER_BUNDLE_ASSET = require('@/assets/phone-case-viewer/phone-case-viewer.bundle');
+// CC0 studio HDRI from Poly Haven. It is intentionally kept local so metallic PBR
+// materials render consistently without relying on a third-party viewer or network.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const STUDIO_ENVIRONMENT_ASSET = require('@/assets/phone-case-viewer/studio-small-09-1k.hdr');
 let viewerBundleSourcePromise: Promise<string> | null = null;
+let studioEnvironmentDataUriPromise: Promise<string> | null = null;
 const textureDataUriCache = new Map<string, Promise<string | undefined>>();
 const loadedViewerSignatures = new Set<string>();
 
@@ -97,9 +102,25 @@ export async function loadPhoneCaseViewerBundleSource() {
   return viewerBundleSourcePromise;
 }
 
+export function loadPhoneCaseStudioEnvironmentDataUri() {
+  if (!studioEnvironmentDataUriPromise) {
+    studioEnvironmentDataUriPromise = (async () => {
+      const asset = Asset.fromModule(STUDIO_ENVIRONMENT_ASSET);
+      await asset.downloadAsync();
+      const base64 = await readFileBase64(asset.localUri ?? asset.uri);
+      return `data:image/vnd.radiance;base64,${base64}`;
+    })();
+  }
+
+  return studioEnvironmentDataUriPromise;
+}
+
 /** Warms the bundled Three.js runtime before a 3D WebView mounts. */
 export function preloadPhoneCaseViewerBundle() {
-  return loadPhoneCaseViewerBundleSource().catch(() => undefined);
+  return Promise.all([
+    loadPhoneCaseViewerBundleSource(),
+    loadPhoneCaseStudioEnvironmentDataUri(),
+  ]).then(() => undefined).catch(() => undefined);
 }
 
 function serialize(value: unknown) {
@@ -167,6 +188,7 @@ function buildModelHtml(params: {
   renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
   modelFallbackUrl?: string;
   usingDefaultModel?: boolean;
+  studioEnvironmentDataUri: string;
   viewerBundleSource: string;
 }) {
   const { viewerBundleSource, ...viewerConfig } = params;
@@ -276,7 +298,7 @@ ${viewerBundleSource}
       lastDoublePressNotifiedAt = now;
       postViewerMessage('viewer:double-press', {});
     }
-    const { THREE, FBXLoader, GLTFLoader, OBJLoader, OrbitControls, STLLoader } = window.PhoneCaseViewerRuntime;
+    const { THREE, FBXLoader, GLTFLoader, OBJLoader, OrbitControls, HDRLoader, RoomEnvironment, STLLoader } = window.PhoneCaseViewerRuntime;
     const root = document.getElementById('root');
     const status = document.getElementById('status');
     const scene = new THREE.Scene();
@@ -295,13 +317,7 @@ ${viewerBundleSource}
     let autoRotateEnabled = false;
     let autoRotateRunId = 0;
     let hasRunReadyAnimation = false;
-    const glowMaterials = [];
     let isInteracting = false;
-    let glowBoost = 0;
-    let glowBoostTarget = 0;
-    let lastControlSampleTime = performance.now();
-    let lastAzimuthAngle = 0;
-    let lastPolarAngle = 0;
     let animationFrameId = 0;
     let lastRenderFrameAt = 0;
     let activeRenderUntil = performance.now() + 2200;
@@ -309,10 +325,8 @@ ${viewerBundleSource}
     let groundGrid = null;
     // Keep the printed artwork un-tonemapped, while giving the physical shell enough
     // exposure to read as a clear, well-lit product rather than a grey silhouette.
-    const GLTF_VIEWER_EXPOSURE = 0.82;
+    const GLTF_VIEWER_EXPOSURE = 0.78;
     const DIY_TEXTURE_CONTENT_RATIO = 220 / 460;
-    const environmentCanvas = document.createElement('canvas');
-    const environmentContext = environmentCanvas.getContext('2d');
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
     renderer.setClearColor(isBlackMode ? 0x000000 : 0xffffff, isBlackMode ? 1 : 0);
@@ -373,144 +387,50 @@ ${viewerBundleSource}
       boostRendering(700);
     }
 
-    function createStudioEnvironmentMap() {
-      if (!environmentContext) {
-        return null;
-      }
+    let environmentRenderTarget = null;
 
-      // Use broad, soft studio gradients. RoomEnvironment contains rectangular panels
-      // that become hard white reflections on transparent and metallic case materials.
-      environmentCanvas.width = 1024;
-      environmentCanvas.height = 512;
-      environmentContext.fillStyle = '#cbd2db';
-      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
-
-      const skyGradient = environmentContext.createLinearGradient(0, 0, 0, environmentCanvas.height * 0.48);
-      skyGradient.addColorStop(0, '#f1f4f7');
-      skyGradient.addColorStop(0.45, '#dde4eb');
-      skyGradient.addColorStop(1, 'rgba(203,210,219,0)');
-      environmentContext.fillStyle = skyGradient;
-      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
-
-      const floorGradient = environmentContext.createLinearGradient(0, environmentCanvas.height * 0.6, 0, environmentCanvas.height);
-      floorGradient.addColorStop(0, 'rgba(105,117,132,0)');
-      floorGradient.addColorStop(1, '#6e7988');
-      environmentContext.fillStyle = floorGradient;
-      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
-
-      const keyLight = environmentContext.createRadialGradient(
-        environmentCanvas.width * 0.22,
-        environmentCanvas.height * 0.14,
-        10,
-        environmentCanvas.width * 0.22,
-        environmentCanvas.height * 0.14,
-        environmentCanvas.width * 0.3
-      );
-      keyLight.addColorStop(0, 'rgba(255,253,250,0.88)');
-      keyLight.addColorStop(0.25, 'rgba(248,250,252,0.5)');
-      keyLight.addColorStop(1, 'rgba(200,206,214,0)');
-      environmentContext.fillStyle = keyLight;
-      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
-
-      const fillLight = environmentContext.createRadialGradient(
-        environmentCanvas.width * 0.76,
-        environmentCanvas.height * 0.2,
-        6,
-        environmentCanvas.width * 0.76,
-        environmentCanvas.height * 0.2,
-        environmentCanvas.width * 0.22
-      );
-      fillLight.addColorStop(0, 'rgba(238,243,250,0.58)');
-      fillLight.addColorStop(1, 'rgba(200,206,214,0)');
-      environmentContext.fillStyle = fillLight;
-      environmentContext.fillRect(0, 0, environmentCanvas.width, environmentCanvas.height);
-
-      // Broad arc lights keep the case highlight rounded while avoiding the rectangular panel
-      // reflections produced by the default room environment.
-      environmentContext.save();
-      environmentContext.lineCap = 'round';
-      environmentContext.lineWidth = environmentCanvas.width * 0.082;
-      environmentContext.shadowColor = 'rgba(255,252,246,0.5)';
-      environmentContext.shadowBlur = environmentCanvas.width * 0.064;
-      environmentContext.strokeStyle = 'rgba(255,252,246,0.4)';
-      environmentContext.beginPath();
-      environmentContext.arc(
-        environmentCanvas.width * 0.26,
-        environmentCanvas.height * 0.2,
-        environmentCanvas.width * 0.23,
-        Math.PI * 0.76,
-        Math.PI * 1.58
-      );
-      environmentContext.stroke();
-      environmentContext.lineWidth = environmentCanvas.width * 0.058;
-      environmentContext.shadowColor = 'rgba(225,235,248,0.38)';
-      environmentContext.shadowBlur = environmentCanvas.width * 0.048;
-      environmentContext.strokeStyle = 'rgba(225,235,248,0.28)';
-      environmentContext.beginPath();
-      environmentContext.arc(
-        environmentCanvas.width * 0.76,
-        environmentCanvas.height * 0.24,
-        environmentCanvas.width * 0.18,
-        Math.PI * 1.16,
-        Math.PI * 1.9
-      );
-      environmentContext.stroke();
-      environmentContext.restore();
-
-      const environmentTexture = new THREE.CanvasTexture(environmentCanvas);
-      environmentTexture.colorSpace = THREE.SRGBColorSpace;
-      environmentTexture.mapping = THREE.EquirectangularReflectionMapping;
-      environmentTexture.needsUpdate = true;
-
+    async function setupStudioEnvironment() {
       const pmremGenerator = new THREE.PMREMGenerator(renderer);
-      pmremGenerator.compileEquirectangularShader();
-      const renderTarget = pmremGenerator.fromEquirectangular(environmentTexture);
-      environmentTexture.dispose();
-      pmremGenerator.dispose();
-      return renderTarget.texture;
+      try {
+        const response = await fetch(config.studioEnvironmentDataUri);
+        if (!response.ok) {
+          throw new Error('studio environment unavailable');
+        }
+        const textureData = new HDRLoader().parse(await response.arrayBuffer());
+        const texture = new THREE.DataTexture(
+          textureData.data,
+          textureData.width,
+          textureData.height,
+          THREE.RGBAFormat,
+          textureData.type
+        );
+        texture.colorSpace = THREE.LinearSRGBColorSpace;
+        texture.minFilter = THREE.LinearFilter;
+        texture.magFilter = THREE.LinearFilter;
+        texture.generateMipmaps = false;
+        texture.flipY = true;
+        texture.mapping = THREE.EquirectangularReflectionMapping;
+        texture.needsUpdate = true;
+        environmentRenderTarget = pmremGenerator.fromEquirectangular(texture);
+        scene.environment = environmentRenderTarget.texture;
+        scene.environmentIntensity = 1.15;
+        texture.dispose();
+      } catch (error) {
+        // Keep a local Three.js fallback if a bundled asset is unexpectedly unavailable.
+        const fallbackEnvironment = new RoomEnvironment();
+        environmentRenderTarget = pmremGenerator.fromScene(fallbackEnvironment);
+        scene.environment = environmentRenderTarget.texture;
+        scene.environmentIntensity = 1;
+        fallbackEnvironment.dispose();
+        postViewerMessage('viewer:environment-fallback', { message: String(error && error.message ? error.message : error) });
+      } finally {
+        pmremGenerator.dispose();
+      }
     }
 
-    const environmentMap = createStudioEnvironmentMap();
-    if (environmentMap) {
-      scene.environment = environmentMap;
-      scene.environmentIntensity = 1.02;
-    }
     scene.background = null;
     gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
-
-    scene.add(new THREE.AmbientLight(0xffffff, 0.06));
-    scene.add(new THREE.HemisphereLight(0xf8fbff, 0x7d8998, 0.3));
-    const keyLight = new THREE.DirectionalLight(0xfff8f0, 0.74);
-    keyLight.position.set(3.2, 4.6, 5.8);
-    keyLight.castShadow = !isLowRenderQuality();
-    keyLight.shadow.mapSize.set(isHighRenderQuality() ? 1536 : 1024, isHighRenderQuality() ? 1536 : 1024);
-    keyLight.shadow.camera.near = 0.1;
-    keyLight.shadow.camera.far = 60;
-    keyLight.shadow.camera.left = -8;
-    keyLight.shadow.camera.right = 8;
-    keyLight.shadow.camera.top = 8;
-    keyLight.shadow.camera.bottom = -8;
-    keyLight.shadow.bias = -0.00035;
-    keyLight.shadow.normalBias = 0.018;
-    scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xedf2f8, 0.22);
-    fillLight.position.set(-3.8, 2.4, 3.1);
-    scene.add(fillLight);
-    const rimLight = new THREE.DirectionalLight(0xffffff, 0.28);
-    rimLight.position.set(0.4, 3.8, -5.4);
-    scene.add(rimLight);
-    // External, heavily feathered spotlights make the studio arc reflections move naturally
-    // over the shell as the user rotates it. They are lights in the scene, never emissive UI effects.
-    const arcKeySpot = new THREE.SpotLight(0xfffaf4, 180, 0, Math.PI * 0.26, 0.92, 1.6);
-    arcKeySpot.position.set(4.6, 5.8, 7.2);
-    arcKeySpot.target.position.set(0, 0, 0);
-    scene.add(arcKeySpot);
-    scene.add(arcKeySpot.target);
-    const arcFillSpot = new THREE.SpotLight(0xe3efff, 68, 0, Math.PI * 0.22, 0.94, 1.8);
-    arcFillSpot.position.set(-4.4, 3.8, 4.8);
-    arcFillSpot.target.position.set(0, -0.4, 0);
-    scene.add(arcFillSpot);
-    scene.add(arcFillSpot.target);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.16));
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enabled = !isLowRenderQuality();
@@ -873,78 +793,6 @@ ${viewerBundleSource}
       return worldLift;
     }
 
-    function createGlowMaterial() {
-      const material = new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        depthTest: true,
-        side: THREE.FrontSide,
-        blending: THREE.AdditiveBlending,
-        toneMapped: false,
-        uniforms: {
-          uTime: { value: 0 },
-          uGlowBoost: { value: 0 },
-          uGlowColor: { value: new THREE.Color(0xf6fbff) },
-        },
-        vertexShader:
-          [
-            'varying vec3 vWorldNormal;',
-            'varying vec3 vWorldPosition;',
-            '',
-            'void main() {',
-            '  vec4 worldPosition = modelMatrix * vec4(position, 1.0);',
-            '  vWorldPosition = worldPosition.xyz;',
-            '  vWorldNormal = normalize(mat3(modelMatrix) * normal);',
-            '  gl_Position = projectionMatrix * viewMatrix * worldPosition;',
-            '}',
-          ].join('\\n'),
-        fragmentShader:
-          [
-            'uniform float uTime;',
-            'uniform float uGlowBoost;',
-            'uniform vec3 uGlowColor;',
-            'varying vec3 vWorldNormal;',
-            'varying vec3 vWorldPosition;',
-            '',
-            'void main() {',
-            '  vec3 viewDirection = normalize(cameraPosition - vWorldPosition);',
-            '  float fresnel = pow(1.0 - max(dot(normalize(vWorldNormal), viewDirection), 0.0), 1.45);',
-            '  float sweep = 0.5 + 0.5 * sin((vWorldPosition.y * 22.0) + (vWorldPosition.x * 12.0) + (uTime * 2.2));',
-            '  float edgeMask = smoothstep(0.03, 0.72, fresnel);',
-            '  float glow = edgeMask * (0.22 + (uGlowBoost * 0.48)) * (0.84 + sweep * 0.4);',
-            '',
-            '  if (glow <= 0.001) {',
-            '    discard;',
-            '  }',
-            '',
-            '  gl_FragColor = vec4(uGlowColor, glow);',
-            '}',
-          ].join('\\n'),
-      });
-      material.polygonOffset = true;
-      material.polygonOffsetFactor = -4;
-      material.polygonOffsetUnits = -4;
-
-      return material;
-    }
-
-    function attachGlowOverlay(node, renderOrder) {
-      if (!node.isMesh || !node.geometry) {
-        return;
-      }
-
-      const glowMesh = new THREE.Mesh(node.geometry, createGlowMaterial());
-      glowMesh.renderOrder = renderOrder + 2;
-      glowMesh.position.copy(node.position);
-      glowMesh.rotation.copy(node.rotation);
-      glowMesh.scale.copy(node.scale);
-      glowMesh.frustumCulled = node.frustumCulled;
-      glowMesh.raycast = () => null;
-      glowMesh.name = (node.name || 'mesh') + '__glow';
-      node.add(glowMesh);
-      glowMaterials.push(glowMesh.material);
-    }
-
     function getSafeDimension(value, fallback) {
       return Number.isFinite(value) && value > 0 ? value : fallback;
     }
@@ -1065,33 +913,13 @@ ${viewerBundleSource}
       controls.update();
     }
 
-    function updateGlowTargetFromControls() {
-      const now = performance.now();
-      const azimuth = controls.getAzimuthalAngle();
-      const polar = controls.getPolarAngle();
-      const deltaTime = Math.max(now - lastControlSampleTime, 16);
-      const deltaAngle =
-        Math.abs(azimuth - lastAzimuthAngle) +
-        Math.abs(polar - lastPolarAngle);
-      const normalizedVelocity = Math.min((deltaAngle / deltaTime) * 108, 1);
-      const nextTarget = Math.max(0.2, normalizedVelocity);
-
-      glowBoostTarget = Math.max(glowBoostTarget, nextTarget);
-      lastControlSampleTime = now;
-      lastAzimuthAngle = azimuth;
-      lastPolarAngle = polar;
-    }
-
     controls.addEventListener('start', () => {
       stopReadyAnimationForUserInput();
       isInteracting = true;
       boostRendering(1600);
-      glowBoostTarget = Math.max(glowBoostTarget, 0.42);
-      updateGlowTargetFromControls();
     });
     controls.addEventListener('change', () => {
       boostRendering(800);
-      updateGlowTargetFromControls();
     });
     controls.addEventListener('end', () => {
       isInteracting = false;
@@ -1354,89 +1182,6 @@ ${viewerBundleSource}
       return String(value || '').trim().toLowerCase();
     }
 
-    function shouldNormalizeSideMaterial(material) {
-      const materialName = normalizeObjectName(material && material.name);
-
-      if (materialName.includes('logo')) {
-        return false;
-      }
-
-      return materialName.includes('side dark lines') || materialName === 'matte metallic grey';
-    }
-
-    function normalizeSideMaterial(node) {
-      if (!node.isMesh || !node.material) {
-        return null;
-      }
-
-      const materials = Array.isArray(node.material) ? node.material : [node.material];
-      const normalizedMaterials = [];
-
-      for (const material of materials) {
-        if (!shouldNormalizeSideMaterial(material)) {
-          continue;
-        }
-
-        const materialName = normalizeObjectName(material && material.name);
-        const targetColor = materialName === 'matte metallic grey' ? 0.62 : 0.58;
-
-        if (material.color) {
-          material.color.setRGB(targetColor, targetColor, targetColor);
-        }
-
-        if (typeof material.metalness === 'number') {
-          material.metalness = Math.min(material.metalness, 0.02);
-        }
-
-        if (typeof material.roughness === 'number') {
-          material.roughness = Math.max(material.roughness, 0.68);
-        }
-
-        material.needsUpdate = true;
-        normalizedMaterials.push(material.name || '');
-      }
-
-      return normalizedMaterials.length > 0 ? normalizedMaterials : null;
-    }
-
-    function enhanceStudioReflectionMaterial(node) {
-      const nodeName = normalizeObjectName(node && node.name);
-
-      if (!node || !node.isMesh || nodeName === 'background' || nodeName === 'foreground' || !node.material) {
-        return;
-      }
-
-      const materials = Array.isArray(node.material) ? node.material : [node.material];
-      for (const material of materials) {
-        if (!material || shouldNormalizeSideMaterial(material) || typeof material.roughness !== 'number') {
-          continue;
-        }
-
-        // Let the rounded environment arcs read on the shell, without affecting print surfaces.
-        // The bundled 17 Pro Max shell uses a nearly-white baked base texture. Tint only this
-        // physical shell material so its contours remain readable under the black presentation.
-        if (normalizeObjectName(material.name) === 'promax17_m' && material.color) {
-          material.color.setRGB(0.88, 0.9, 0.93);
-        }
-        material.roughness = Math.min(material.roughness, 0.16);
-        if (typeof material.envMapIntensity === 'number') {
-          material.envMapIntensity = Math.max(material.envMapIntensity, 1.5);
-        }
-        if (typeof material.clearcoat === 'number') {
-          material.clearcoat = Math.max(material.clearcoat, 0.82);
-        }
-        if (typeof material.clearcoatRoughness === 'number') {
-          material.clearcoatRoughness = Math.min(material.clearcoatRoughness, 0.12);
-        }
-        if (material.isMeshPhysicalMaterial && typeof material.transmission === 'number' && material.transmission > 0) {
-          material.transmission = Math.max(material.transmission, 0.88);
-          material.thickness = Math.max(Number(material.thickness) || 0, 0.12);
-          material.ior = 1.46;
-        }
-        material.needsUpdate = true;
-      }
-    }
-
     function createModelLoader(extension) {
       if (extension === 'fbx') {
         return new FBXLoader();
@@ -1573,6 +1318,7 @@ ${viewerBundleSource}
     }
 
 async function init() {
+      await setupStudioEnvironment();
       setStatus('贴图加载中...');
       const [rawBackgroundTexture, rawForegroundTexture] = await Promise.all([
         loadTexture(config.backgroundTextureUri),
@@ -1605,7 +1351,6 @@ async function init() {
             const editableBackgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background-editable', foregroundContentRatio);
             const foregroundTexture = createUvAtlasTexture(rawForegroundTexture, 'foreground', foregroundContentRatio);
             const meshNames = [];
-            const normalizedSideMaterials = [];
             let appliedBackground = false;
             let appliedForeground = false;
             let hasBackgroundMesh = false;
@@ -1636,11 +1381,8 @@ async function init() {
                 node.receiveShadow = true;
               }
 
-              const normalizedMaterials = normalizeSideMaterial(node);
-              if (normalizedMaterials) {
-                normalizedSideMaterials.push(...normalizedMaterials);
-              }
-              enhanceStudioReflectionMaterial(node);
+              // Preserve the GLB author's PBR materials. Only printable meshes below are
+              // replaced with unlit source-color textures for DIY fidelity.
               if (name === 'background') {
                 node.visible = Boolean(backgroundTexture);
                 applyTexture(
@@ -1682,7 +1424,6 @@ async function init() {
               backgroundContentRatio,
               foregroundContentRatio,
               meshNames,
-              normalizedSideMaterials,
               appliedBackground,
               appliedForeground,
               hasBackgroundMesh,
@@ -1727,16 +1468,6 @@ async function init() {
 
       lastRenderFrameAt = frameTime;
       controls.update();
-      glowBoostTarget *= isInteracting ? 0.97 : 0.94;
-      glowBoost += (glowBoostTarget - glowBoost) * (isInteracting ? 0.26 : 0.12);
-      const elapsed = performance.now() * 0.001;
-      for (const material of glowMaterials) {
-        if (!material || !material.uniforms) {
-          continue;
-        }
-        material.uniforms.uTime.value = elapsed;
-        material.uniforms.uGlowBoost.value = Math.min(1, Math.max(0.18, glowBoost));
-      }
       renderFrame();
     }
 
@@ -1753,6 +1484,9 @@ async function init() {
         resizeObserver.disconnect();
       }
       disposeGroundGrid();
+      if (environmentRenderTarget) {
+        environmentRenderTarget.dispose();
+      }
       document.removeEventListener('message', handleNativeMessage);
       window.removeEventListener('message', handleNativeMessage);
     });
@@ -1811,6 +1545,7 @@ function PhoneCaseModelViewerBase({
     ]
   );
   const [viewerBundleSource, setViewerBundleSource] = useState<string>();
+  const [studioEnvironmentDataUri, setStudioEnvironmentDataUri] = useState<string>();
   const [modelReady, setModelReady] = useState(false);
   const [modelFailed, setModelFailed] = useState(false);
   const [webViewRevision, setWebViewRevision] = useState(0);
@@ -2032,12 +1767,17 @@ function PhoneCaseModelViewerBase({
   useEffect(() => {
     let mounted = true;
 
-    loadPhoneCaseViewerBundleSource()
-      .then((sourceText) => {
-        if (mounted) {
-          setViewerBundleSource(sourceText);
-          debugLog('phone-case-viewer', 'bundle loaded', { length: sourceText.length });
+    Promise.all([loadPhoneCaseViewerBundleSource(), loadPhoneCaseStudioEnvironmentDataUri()])
+      .then(([sourceText, environmentDataUri]) => {
+        if (!mounted) {
+          return;
         }
+        setViewerBundleSource(sourceText);
+        setStudioEnvironmentDataUri(environmentDataUri);
+        debugLog('phone-case-viewer', 'viewer runtime loaded', {
+          bundleLength: sourceText.length,
+          environmentBytes: environmentDataUri.length,
+        });
       })
       .catch((error) => {
         if (mounted) {
@@ -2073,6 +1813,7 @@ function PhoneCaseModelViewerBase({
         renderQuality: renderQualityRef.current,
         modelFallbackUrl: modelUrl,
         usingDefaultModel,
+        studioEnvironmentDataUri: studioEnvironmentDataUri ?? '',
         viewerBundleSource: viewerBundleSource ?? '',
       }),
       baseUrl: getModelCacheReadAccessUri(),
@@ -2087,6 +1828,7 @@ function PhoneCaseModelViewerBase({
       resolvedTextures.baseTextureUri,
       resolvedTextures.caseMaterialTextureUri,
       resolvedTextures.foregroundTextureUri,
+      studioEnvironmentDataUri,
       usingDefaultModel,
       viewerBundleSource,
     ]
@@ -2109,7 +1851,7 @@ function PhoneCaseModelViewerBase({
     return () => {
       clearTimeout(timer);
     };
-  }, [autoRotateOnReady, resolvedModelUrl, texturesReady, viewerBundleSource]);
+  }, [autoRotateOnReady, resolvedModelUrl, studioEnvironmentDataUri, texturesReady, viewerBundleSource]);
 
   useEffect(() => {
     if (!viewerBundleSource || !texturesReady || resetSignal <= 0) {
@@ -2122,10 +1864,10 @@ function PhoneCaseModelViewerBase({
         command: 'reset',
       })
     );
-  }, [resolvedModelUrl, resetSignal, texturesReady, viewerBundleSource]);
+  }, [resolvedModelUrl, resetSignal, studioEnvironmentDataUri, texturesReady, viewerBundleSource]);
 
   useEffect(() => {
-    if (!viewerBundleSource || !texturesReady || !modelUrlReady) {
+    if (!viewerBundleSource || !studioEnvironmentDataUri || !texturesReady || !modelUrlReady) {
       return;
     }
 
@@ -2138,10 +1880,19 @@ function PhoneCaseModelViewerBase({
         renderQuality,
       })
     );
-  }, [cameraFitScale, modelUrlReady, modelViewportOffsetX, presentationMode, renderQuality, texturesReady, viewerBundleSource]);
+  }, [
+    cameraFitScale,
+    modelUrlReady,
+    modelViewportOffsetX,
+    presentationMode,
+    renderQuality,
+    studioEnvironmentDataUri,
+    texturesReady,
+    viewerBundleSource,
+  ]);
 
   useEffect(() => {
-    if (!viewerBundleSource || !texturesReady || !modelUrlReady) {
+    if (!viewerBundleSource || !studioEnvironmentDataUri || !texturesReady || !modelUrlReady) {
       return;
     }
 
@@ -2151,7 +1902,7 @@ function PhoneCaseModelViewerBase({
         paused: !isFocused || !isAppActive,
       })
     );
-  }, [isAppActive, isFocused, modelUrlReady, texturesReady, viewerBundleSource]);
+  }, [isAppActive, isFocused, modelUrlReady, studioEnvironmentDataUri, texturesReady, viewerBundleSource]);
 
   const handleMessage = (event: WebViewMessageEvent) => {
     try {
@@ -2211,6 +1962,10 @@ function PhoneCaseModelViewerBase({
       }
 
       if (payload.type === 'model:error') {
+        debugLog('phone-case-viewer', 'webview model load failed', {
+          modelUrl,
+          message: payload.payload?.message,
+        }, 'error');
         setModelReady(false);
         setModelFailed(true);
         onModelStateChange?.('failed');

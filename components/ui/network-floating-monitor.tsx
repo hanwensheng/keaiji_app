@@ -91,6 +91,27 @@ function withCacheBuster(url: string) {
   return `${url}${separator}networkProbe=${Date.now()}`;
 }
 
+async function fetchWithHardTimeout(url: string, init: RequestInit, timeoutMs: number) {
+  const controller = new AbortController();
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+  try {
+    return await Promise.race([
+      fetch(url, { ...init, signal: controller.signal }),
+      new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(() => {
+          controller.abort();
+          reject(new Error('network probe timed out'));
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
+  }
+}
+
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
@@ -221,16 +242,17 @@ function formatProbeValue(result?: LinkProbeResult) {
 }
 
 async function probeLink(target: LinkProbeTarget): Promise<LinkProbeResult> {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), LINK_PROBE_TIMEOUT_MS);
   const startedAt = Date.now();
 
   try {
-    const response = await fetch(withCacheBuster(target.url), {
-      method: 'GET',
-      headers: target.measureSpeed ? { Range: 'bytes=0-65535' } : { Range: 'bytes=0-2048' },
-      signal: controller.signal,
-    });
+    const response = await fetchWithHardTimeout(
+      withCacheBuster(target.url),
+      {
+        method: 'GET',
+        headers: target.measureSpeed ? { Range: 'bytes=0-65535' } : { Range: 'bytes=0-2048' },
+      },
+      LINK_PROBE_TIMEOUT_MS
+    );
     const latencyMs = Date.now() - startedAt;
     let speedKbps: number | undefined;
 
@@ -254,8 +276,6 @@ async function probeLink(target: LinkProbeTarget): Promise<LinkProbeResult> {
       key: target.key,
       state: 'timeout',
     };
-  } finally {
-    clearTimeout(timeoutId);
   }
 }
 
@@ -367,16 +387,11 @@ export const NetworkFloatingMonitor = memo(function NetworkFloatingMonitor() {
       }
 
       inFlight = true;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
       const startedAt = Date.now();
 
       try {
         setLatencyState((state) => (state === 'online' ? state : 'checking'));
-        await fetch(withCacheBuster(probeBaseUrl), {
-          method: 'GET',
-          signal: controller.signal,
-        });
+        await fetchWithHardTimeout(withCacheBuster(probeBaseUrl), { method: 'GET' }, PROBE_TIMEOUT_MS);
 
         if (active) {
           setLatencyMs(Date.now() - startedAt);
@@ -388,7 +403,6 @@ export const NetworkFloatingMonitor = memo(function NetworkFloatingMonitor() {
           setLatencyState('timeout');
         }
       } finally {
-        clearTimeout(timeoutId);
         inFlight = false;
       }
     };
