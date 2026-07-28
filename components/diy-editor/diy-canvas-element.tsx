@@ -86,7 +86,6 @@ const DiyCanvasElementBase = ({
             style={{
               width: '100%',
               height: '100%',
-              borderRadius: scaleCanvasValue(10),
             }}
             resizeMode={element.contentMode}
           />

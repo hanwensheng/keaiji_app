@@ -337,8 +337,9 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           top: canvasOffsetY,
           width: canvasWidth,
           height: canvasHeight,
-          borderRadius: outerRadius,
-          overflow: 'hidden',
+          // 导出前景/背景贴图时必须保留原始矩形像素，不能把圆角烘焙进 PNG。
+          borderRadius: transparentBackground ? 0 : outerRadius,
+          overflow: transparentBackground ? 'visible' : 'hidden',
         }}>
         {!transparentBackground ? (
           <View
