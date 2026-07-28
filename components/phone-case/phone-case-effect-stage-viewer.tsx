@@ -158,10 +158,10 @@ ${viewerBundleSource}
     let readyAnimationRunId = 0;
     const GLTF_VIEWER_REFERENCE = {
       ambientLightIntensity: 0.8,
-      directLightIntensity: 0,
-      fillLightIntensity: 0,
-      environmentIntensity: 1.15,
-      exposure: 0.78,
+      directLightIntensity: 3.2,
+      fillLightIntensity: 1,
+      environmentIntensity: 0.8,
+      exposure: 1.2,
     };
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
@@ -180,6 +180,16 @@ ${viewerBundleSource}
 
     let environmentRenderTarget = null;
 
+    function neutralizeHdrColors(textureData) {
+      const data = textureData.data;
+      for (let index = 0; index < data.length; index += 4) {
+        const luminance = data[index] * 0.2126 + data[index + 1] * 0.7152 + data[index + 2] * 0.0722;
+        data[index] = luminance;
+        data[index + 1] = luminance;
+        data[index + 2] = luminance;
+      }
+    }
+
     async function setupStudioEnvironment() {
       const pmremGenerator = new THREE.PMREMGenerator(renderer);
       try {
@@ -187,14 +197,9 @@ ${viewerBundleSource}
         if (!response.ok) {
           throw new Error('studio environment unavailable');
         }
-        const textureData = new HDRLoader().parse(await response.arrayBuffer());
-        const texture = new THREE.DataTexture(
-          textureData.data,
-          textureData.width,
-          textureData.height,
-          THREE.RGBAFormat,
-          textureData.type
-        );
+        const textureData = new HDRLoader().setDataType(THREE.FloatType).parse(await response.arrayBuffer());
+        neutralizeHdrColors(textureData);
+        const texture = new THREE.DataTexture(textureData.data, textureData.width, textureData.height, THREE.RGBAFormat, textureData.type);
         texture.colorSpace = THREE.LinearSRGBColorSpace;
         texture.minFilter = THREE.LinearFilter;
         texture.magFilter = THREE.LinearFilter;
@@ -233,7 +238,7 @@ ${viewerBundleSource}
     keyLight.shadow.bias = -0.00035;
     keyLight.shadow.normalBias = 0.018;
     scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xdceaff, GLTF_VIEWER_REFERENCE.fillLightIntensity);
+    const fillLight = new THREE.DirectionalLight(0xffffff, GLTF_VIEWER_REFERENCE.fillLightIntensity);
     fillLight.position.set(-4.8, 2.2, 2.6);
     scene.add(fillLight);
 

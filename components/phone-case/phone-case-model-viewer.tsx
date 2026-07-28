@@ -41,8 +41,8 @@ type PhoneCaseModelViewerProps = {
 // Metro assets are still loaded through require in React Native.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const VIEWER_BUNDLE_ASSET = require('@/assets/phone-case-viewer/phone-case-viewer.bundle');
-// CC0 studio HDRI from Poly Haven. It is intentionally kept local so metallic PBR
-// materials render consistently without relying on a third-party viewer or network.
+// The HDR keeps broad studio highlights. Its color is neutralized inside WebView so
+// white device bodies do not inherit the source scene's green/grey tint.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const STUDIO_ENVIRONMENT_ASSET = require('@/assets/phone-case-viewer/studio-small-09-1k.hdr');
 let viewerBundleSourcePromise: Promise<string> | null = null;
@@ -117,10 +117,9 @@ export function loadPhoneCaseStudioEnvironmentDataUri() {
 
 /** Warms the bundled Three.js runtime before a 3D WebView mounts. */
 export function preloadPhoneCaseViewerBundle() {
-  return Promise.all([
-    loadPhoneCaseViewerBundleSource(),
-    loadPhoneCaseStudioEnvironmentDataUri(),
-  ]).then(() => undefined).catch(() => undefined);
+  return Promise.all([loadPhoneCaseViewerBundleSource(), loadPhoneCaseStudioEnvironmentDataUri()])
+    .then(() => undefined)
+    .catch(() => undefined);
 }
 
 function serialize(value: unknown) {
@@ -325,7 +324,7 @@ ${viewerBundleSource}
     let groundGrid = null;
     // Keep the printed artwork un-tonemapped, while giving the physical shell enough
     // exposure to read as a clear, well-lit product rather than a grey silhouette.
-    const GLTF_VIEWER_EXPOSURE = 0.78;
+    const GLTF_VIEWER_EXPOSURE = 1.2;
     const DIY_TEXTURE_CONTENT_RATIO = 220 / 460;
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
@@ -389,6 +388,16 @@ ${viewerBundleSource}
 
     let environmentRenderTarget = null;
 
+    function neutralizeHdrColors(textureData) {
+      const data = textureData.data;
+      for (let index = 0; index < data.length; index += 4) {
+        const luminance = data[index] * 0.2126 + data[index + 1] * 0.7152 + data[index + 2] * 0.0722;
+        data[index] = luminance;
+        data[index + 1] = luminance;
+        data[index + 2] = luminance;
+      }
+    }
+
     async function setupStudioEnvironment() {
       const pmremGenerator = new THREE.PMREMGenerator(renderer);
       try {
@@ -396,7 +405,8 @@ ${viewerBundleSource}
         if (!response.ok) {
           throw new Error('studio environment unavailable');
         }
-        const textureData = new HDRLoader().parse(await response.arrayBuffer());
+        const textureData = new HDRLoader().setDataType(THREE.FloatType).parse(await response.arrayBuffer());
+        neutralizeHdrColors(textureData);
         const texture = new THREE.DataTexture(
           textureData.data,
           textureData.width,
@@ -413,10 +423,9 @@ ${viewerBundleSource}
         texture.needsUpdate = true;
         environmentRenderTarget = pmremGenerator.fromEquirectangular(texture);
         scene.environment = environmentRenderTarget.texture;
-        scene.environmentIntensity = 1.15;
+        scene.environmentIntensity = 0.8;
         texture.dispose();
       } catch (error) {
-        // Keep a local Three.js fallback if a bundled asset is unexpectedly unavailable.
         const fallbackEnvironment = new RoomEnvironment();
         environmentRenderTarget = pmremGenerator.fromScene(fallbackEnvironment);
         scene.environment = environmentRenderTarget.texture;
@@ -430,7 +439,14 @@ ${viewerBundleSource}
 
     scene.background = null;
     gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
-    scene.add(new THREE.AmbientLight(0xffffff, 0.16));
+    // Neutral front illumination keeps white device bodies light without adding a color cast.
+    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 3.2);
+    keyLight.position.set(3.2, 4.6, 5.8);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0xffffff, 1);
+    fillLight.position.set(-4.8, 2.2, 2.6);
+    scene.add(fillLight);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enabled = !isLowRenderQuality();
@@ -1774,10 +1790,7 @@ function PhoneCaseModelViewerBase({
         }
         setViewerBundleSource(sourceText);
         setStudioEnvironmentDataUri(environmentDataUri);
-        debugLog('phone-case-viewer', 'viewer runtime loaded', {
-          bundleLength: sourceText.length,
-          environmentBytes: environmentDataUri.length,
-        });
+        debugLog('phone-case-viewer', 'viewer runtime loaded', { bundleLength: sourceText.length });
       })
       .catch((error) => {
         if (mounted) {
