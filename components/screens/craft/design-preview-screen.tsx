@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, InteractionManager, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -109,13 +110,18 @@ export function DesignPreviewScreen() {
   };
 
   if (!payload) {
-    return <View style={{ flex: 1, backgroundColor: '#000000' }} />;
+    return (
+      <View style={{ flex: 1, backgroundColor: '#000000' }}>
+        <StatusBar style="light" />
+      </View>
+    );
   }
 
   const brandLogoUri = payload.brandLogoUri?.trim();
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
+      <StatusBar style="light" />
       <View
         style={{
           paddingTop: insets.top,

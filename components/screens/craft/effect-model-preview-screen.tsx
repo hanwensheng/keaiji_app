@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Href } from 'expo-router';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -186,6 +187,7 @@ export function EffectModelPreviewScreen() {
   if (loading || !selectedEffect || mediaItems.length === 0) {
     return (
       <View style={{ flex: 1, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center' }}>
+        <StatusBar style="light" />
         <ActivityIndicator size="small" color="#FFFFFF" />
       </View>
     );
@@ -193,6 +195,7 @@ export function EffectModelPreviewScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
+      <StatusBar style="light" />
       <View
         style={{
           paddingTop: insets.top,

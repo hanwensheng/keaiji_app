@@ -1,6 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -187,11 +188,16 @@ export function MyDesignDetailScreen() {
   const footerBottom = Math.max(insets.bottom + scaleSize(20), scaleSize(40));
 
   if (!product) {
-    return <View style={{ flex: 1, backgroundColor: '#000000' }} />;
+    return (
+      <View style={{ flex: 1, backgroundColor: '#000000' }}>
+        <StatusBar style="light" />
+      </View>
+    );
   }
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
+      <StatusBar style="light" />
       <View
         style={{
           paddingTop: insets.top + scaleSize(10),
@@ -215,7 +221,9 @@ export function MyDesignDetailScreen() {
             marginLeft: scaleSize(8),
             color: '#FFFFFF',
             fontSize: scaleSize(16),
+            lineHeight: scaleSize(24),
             fontWeight: '500',
+            includeFontPadding: false,
           }}>
           我的设计
         </Text>

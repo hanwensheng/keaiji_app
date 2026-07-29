@@ -979,7 +979,6 @@ export function EffectMediaStage({
             <ArrowButton
               direction="left"
               size={arrowSize}
-              dark
               onPress={() => onChangeIndex(wrapIndex(safeIndex - 1, items.length))}
             />
           </View>
@@ -994,7 +993,6 @@ export function EffectMediaStage({
             <ArrowButton
               direction="right"
               size={arrowSize}
-              dark
               onPress={() => onChangeIndex(wrapIndex(safeIndex + 1, items.length))}
             />
           </View>

@@ -534,7 +534,7 @@ export function OrderDetailScreen() {
               order={order}
               compact
               bottomActions={
-                displayStatus === 'pending-shipment' || displayStatus === 'pending-receive' || displayStatus === 'completed' ? (
+                displayStatus === 'pending-receive' || displayStatus === 'completed' ? (
                   <OrderActionButton
                     label="再买一单"
                     size="large"
@@ -605,7 +605,7 @@ export function OrderDetailScreen() {
                   {expanded && order.trackingNumber ? <OrderInfoRow label="快递单号" value={order.trackingNumber} /> : null}
                   {expanded && order.shippedAt ? <OrderInfoRow label="发货时间" value={formatDisplayTime(order.shippedAt)} /> : null}
                   {expanded && order.completedAt ? <OrderInfoRow label="成交时间" value={formatDisplayTime(order.completedAt)} /> : null}
-                  {/* {expanded ? <OrderInfoRow label="支付方式" value="微信支付" /> : null} */}
+                  {expanded ? <OrderInfoRow label="支付方式" value="微信支付" /> : null}
                   <View
                     style={{
                       minHeight: scaleSize(32),

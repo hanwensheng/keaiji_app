@@ -117,7 +117,7 @@ export function AddressManagementScreen() {
         footer={
           hasAddresses ? (
             <MinePrimaryButton
-              label="新增收获地址"
+              label="新增收货地址"
               labelFontWeight="500"
               onPress={() => router.push('/mine-address-create')}
               style={{ height: scaleSize(50) }}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -523,6 +524,7 @@ export function SelectEffectScreen() {
           statusBarTranslucent
           visible>
           <View style={{ flex: 1, backgroundColor: '#000000' }}>
+            <StatusBar style="light" />
             <View
               style={{
                 paddingTop: insets.top,

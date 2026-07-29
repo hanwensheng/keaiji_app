@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -132,6 +133,7 @@ export function HotWorkDetailScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
+      <StatusBar style="light" />
       <View
         style={{
           paddingTop: insets.top + scaleSize(10),

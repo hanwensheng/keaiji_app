@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ImageLoadEventData, ImageSourcePropType, LayoutChangeEvent, NativeSyntheticEvent } from 'react-native';
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -445,6 +446,7 @@ export function SelectionOptionPage({
 
   return (
     <View style={{ flex: 1, backgroundColor: pageBackgroundColor }}>
+      <StatusBar style={isDarkPreview ? 'light' : 'dark'} />
       <View
         style={{
           paddingTop: insets.top,
@@ -452,20 +454,26 @@ export function SelectionOptionPage({
           paddingBottom: deviceLabel ? scaleSize(6) : 0,
         }}>
         {deviceLabel ? (
-          <>
+          <View
+            style={{
+              minHeight: scaleSize(58),
+              flexDirection: 'row',
+              alignItems: 'center',
+            }}>
             <BackButton size={scaleSize(24)} onPress={onBack} color={headerTextColor} />
             <View
               style={{
                 marginLeft: scaleSize(8),
-                paddingTop: scaleSize(10),
-                minHeight: scaleSize(52),
+                flex: 1,
                 justifyContent: 'center',
               }}>
               <Text
                 style={{
                   fontSize: scaleSize(18),
+                  lineHeight: scaleSize(24),
                   fontWeight: '700',
                   color: headerTextColor,
+                  includeFontPadding: false,
                 }}>
                 {title}
               </Text>
@@ -473,36 +481,32 @@ export function SelectionOptionPage({
                 style={{
                   marginTop: scaleSize(2),
                   fontSize: scaleSize(12),
+                  lineHeight: scaleSize(16),
                   color: secondaryTextColor,
+                  includeFontPadding: false,
                 }}>
                 {deviceLabel}
               </Text>
             </View>
-          </>
+          </View>
         ) : (
           <View
             style={{
               height: scaleSize(44),
-              position: 'relative',
               width: '100%',
+              flexDirection: 'row',
+              alignItems: 'center',
             }}>
-            <View
-              style={{
-                position: 'absolute',
-                left: 0,
-                top: scaleSize(10),
-              }}>
-              <BackButton size={scaleSize(24)} onPress={onBack} color={headerTextColor} />
-            </View>
+            <BackButton size={scaleSize(24)} onPress={onBack} color={headerTextColor} />
             <Text
               style={{
-                position: 'absolute',
-                left: scaleSize(26),
-                top: scaleSize(11),
-                right: 0,
+                marginLeft: scaleSize(2),
+                flex: 1,
                 color: isDarkPreview ? '#FFFFFF' : '#222222',
                 fontSize: scaleSize(16),
+                lineHeight: scaleSize(24),
                 fontWeight: '500',
+                includeFontPadding: false,
               }}>
               {title}
             </Text>

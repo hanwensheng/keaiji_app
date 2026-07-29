@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Animated,
+  Easing,
   InteractionManager,
   Modal,
   Platform,
@@ -70,6 +72,37 @@ type TextStyleDraft = Pick<
   'color' | 'fontPresetKey' | 'fontFamily' | 'fontWeight' | 'fontSize'
 >;
 
+function DiySaveLoadingIndicator({ size }: { size: number }) {
+  const rotation = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.timing(rotation, {
+        toValue: 1,
+        duration: 760,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    );
+
+    animation.start();
+    return () => animation.stop();
+  }, [rotation]);
+
+  const rotate = rotation.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+
+  return (
+    <Animated.View style={{ width: size, height: size, transform: [{ rotate }] }}>
+      <Svg width={size} height={size} viewBox="0 0 14 14" fill="none">
+        <Path d="M7 1.25a5.75 5.75 0 1 0 5.75 5.75" stroke="#222222" strokeWidth={1.5} strokeLinecap="round" />
+      </Svg>
+    </Animated.View>
+  );
+}
+
 const DEFAULT_TEXT_FONT_PRESET =
   DIY_TEXT_FONT_PRESETS.find((item) => item.key === DIY_DEFAULT_TEXT_FONT_PRESET_KEY) ??
   DIY_TEXT_FONT_PRESETS[0];
@@ -96,6 +129,7 @@ const DIY_CONTENT_ACTIONS_BOTTOM = 18;
 const EXPORT_LAYER_CAPTURE_DELAY_MS = Platform.OS === 'android' ? 140 : 90;
 const EXPORT_CAPTURE_TIMEOUT_MS = 5000;
 const SAVED_EXPORT_CAPTURE_RESULT: ExportCaptureResult = Platform.OS === 'web' ? 'data-uri' : 'tmpfile';
+const MANUAL_SAVE_MIN_LOADING_MS = 1000;
 
 async function waitForNextFrame(ms = EXPORT_LAYER_CAPTURE_DELAY_MS) {
   await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -375,11 +409,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const previewRequestTokenRef = useRef(0);
   const previewOpeningRef = useRef(false);
   const previewExportingRef = useRef(false);
+  const manualSaveInFlightRef = useRef(false);
   const submitAfterSheetCloseRef = useRef(false);
   const [exportLayerMode, setExportLayerMode] = useState<ExportLayerMode>('composite');
   const [submitting, setSubmitting] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [previewing, setPreviewing] = useState(false);
+  const [manualSaveLoading, setManualSaveLoading] = useState(false);
   const [overlayHostRevision, setOverlayHostRevision] = useState(0);
   const [cutoutPanelVisible, setCutoutPanelVisible] = useState(false);
   const [cutoutPanelMode, setCutoutPanelMode] = useState<'library' | 'guide'>('library');
@@ -487,6 +523,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       ),
     [draft]
   );
+  const isSaveButtonLoading = isSaving || manualSaveLoading;
+  const isSaveButtonDisabled = !hasEditableContent || isSaveButtonLoading;
 
   useEffect(() => {
     selectedElementRef.current = selectedElement;
@@ -715,7 +753,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       const exportImages = await captureOrderPrintImages({
         textureResult: SAVED_EXPORT_CAPTURE_RESULT,
       });
-      await saveNow(exportImages);
+      await saveNow({
+        ...exportImages,
+        showSavingIndicator: false,
+      });
     } catch (error) {
       debugLog(
         'diy-editor',
@@ -842,7 +883,19 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   /**
    * 立即保存。
    */
-  const handleSave = useCallback(async () => {
+  const handleSave = useCallback(async (options?: { showLoading?: boolean }) => {
+    const showLoading = options?.showLoading !== false;
+
+    if (showLoading && manualSaveInFlightRef.current) {
+      return;
+    }
+
+    const startedAt = Date.now();
+    if (showLoading) {
+      manualSaveInFlightRef.current = true;
+      setManualSaveLoading(true);
+    }
+
     try {
       const exportImages = await captureOrderPrintImages({ textureResult: SAVED_EXPORT_CAPTURE_RESULT });
       await saveNow({
@@ -850,6 +903,17 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       });
     } catch {
       // 保存失败已由编辑器状态承接，避免频繁点击时弹出原生提示。
+    } finally {
+      if (showLoading) {
+        const remainingLoadingMs = MANUAL_SAVE_MIN_LOADING_MS - (Date.now() - startedAt);
+
+        if (remainingLoadingMs > 0) {
+          await new Promise<void>((resolve) => setTimeout(resolve, remainingLoadingMs));
+        }
+
+        manualSaveInFlightRef.current = false;
+        setManualSaveLoading(false);
+      }
     }
   }, [captureOrderPrintImages, saveNow]);
 
@@ -876,7 +940,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     try {
       await waitForNextFrame();
       if (hasEditableContent) {
-        await handleSave();
+        await handleSave({ showLoading: false });
       }
     } catch {
       setLeaving(false);
@@ -1541,8 +1605,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             </Pressable>
 
             <Pressable
-              disabled={!hasEditableContent || isSaving}
-              onPress={handleSave}
+              disabled={isSaveButtonDisabled}
+              onPress={() => void handleSave()}
               style={{
                 width: scaleEditorSize(70),
                 height: scaleEditorSize(32),
@@ -1557,16 +1621,23 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                 shadowRadius: scaleEditorSize(12),
                 shadowOffset: { width: 0, height: scaleEditorSize(6) },
                 elevation: 3,
+                opacity: isSaveButtonDisabled ? 0.65 : 1,
               }}>
-              <DiySaveIcon size={scaleEditorSize(16)} color={hasEditableContent ? '#222222' : '#A8A8A8'} />
-              <Text
-                style={{
-                  color: hasEditableContent ? '#222222' : '#A8A8A8',
-                  fontSize: scaleEditorSize(14),
-                  fontWeight: '400',
-                }}>
-                {isSaving ? '保存中' : '保存'}
-              </Text>
+              {isSaveButtonLoading ? (
+                <DiySaveLoadingIndicator size={scaleEditorSize(14)} />
+              ) : (
+                <>
+                  <DiySaveIcon size={scaleEditorSize(16)} color={hasEditableContent ? '#222222' : '#A8A8A8'} />
+                  <Text
+                    style={{
+                      color: hasEditableContent ? '#222222' : '#A8A8A8',
+                      fontSize: scaleEditorSize(14),
+                      fontWeight: '400',
+                    }}>
+                    保存
+                  </Text>
+                </>
+              )}
             </Pressable>
           </View>
         </View>

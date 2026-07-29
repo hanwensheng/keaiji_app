@@ -634,12 +634,12 @@ function OrderListCard({
                 <OrderActionButton label="去评价" width={88} onPress={onReview} />
               </>
             )
-          ) : (
+          ) : displayStatus === 'cancelled' || displayStatus === 'closed' ? (
             <>
               <OrderActionButton label="删除订单" width={88} onPress={onDelete} />
               <OrderActionButton label="再次购买" width={88} variant="filled" onPress={onRebuy} />
             </>
-          )
+          ) : null
         }
       />
     </OrderSectionCard>
@@ -676,12 +676,13 @@ function PaymentSheet({
       contentStyle={{ backgroundColor: '#F2F2F2' }}
       sheetStyle={{ backgroundColor: '#F2F2F2' }}>
       <View style={{ alignItems: 'center' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
           <Text
             style={{
               color: '#222222',
               fontSize: scaleSize(24),
               fontWeight: '700',
+              includeFontPadding: false,
             }}>
             ¥
           </Text>
@@ -691,6 +692,7 @@ function PaymentSheet({
               color: '#222222',
               fontSize: scaleSize(44),
               fontWeight: '700',
+              includeFontPadding: false,
             }}>
             {payableAmountText}
           </Text>

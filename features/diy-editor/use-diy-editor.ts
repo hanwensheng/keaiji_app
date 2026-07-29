@@ -1233,6 +1233,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     printImg2Uri?: string;
     renderedPreviewRemoteUri?: string;
     renderedPreviewUri?: string;
+    showSavingIndicator?: boolean;
   }) => {
     const currentDraft = draftRef.current;
 
@@ -1244,9 +1245,12 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       return saveNowPromiseRef.current;
     }
 
+    const shouldShowSavingIndicator = options?.showSavingIndicator !== false;
     const savePromise = (async () => {
       try {
-        setIsSaving(true);
+        if (shouldShowSavingIndicator) {
+          setIsSaving(true);
+        }
         const nextDraft = cloneDraft(currentDraft);
 
         if (options?.renderedPreviewUri !== undefined) {
@@ -1277,7 +1281,9 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         return null;
       } finally {
         saveNowPromiseRef.current = null;
-        setIsSaving(false);
+        if (shouldShowSavingIndicator) {
+          setIsSaving(false);
+        }
       }
     })();
 
