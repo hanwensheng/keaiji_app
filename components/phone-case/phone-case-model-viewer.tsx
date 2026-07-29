@@ -41,12 +41,7 @@ type PhoneCaseModelViewerProps = {
 // Metro assets are still loaded through require in React Native.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const VIEWER_BUNDLE_ASSET = require('@/assets/phone-case-viewer/phone-case-viewer.bundle');
-// The HDR keeps broad studio highlights. Its color is neutralized inside WebView so
-// white device bodies do not inherit the source scene's green/grey tint.
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const STUDIO_ENVIRONMENT_ASSET = require('@/assets/phone-case-viewer/studio-small-09-1k.hdr');
 let viewerBundleSourcePromise: Promise<string> | null = null;
-let studioEnvironmentDataUriPromise: Promise<string> | null = null;
 const textureDataUriCache = new Map<string, Promise<string | undefined>>();
 const loadedViewerSignatures = new Set<string>();
 
@@ -102,24 +97,9 @@ export async function loadPhoneCaseViewerBundleSource() {
   return viewerBundleSourcePromise;
 }
 
-export function loadPhoneCaseStudioEnvironmentDataUri() {
-  if (!studioEnvironmentDataUriPromise) {
-    studioEnvironmentDataUriPromise = (async () => {
-      const asset = Asset.fromModule(STUDIO_ENVIRONMENT_ASSET);
-      await asset.downloadAsync();
-      const base64 = await readFileBase64(asset.localUri ?? asset.uri);
-      return `data:image/vnd.radiance;base64,${base64}`;
-    })();
-  }
-
-  return studioEnvironmentDataUriPromise;
-}
-
 /** Warms the bundled Three.js runtime before a 3D WebView mounts. */
 export function preloadPhoneCaseViewerBundle() {
-  return Promise.all([loadPhoneCaseViewerBundleSource(), loadPhoneCaseStudioEnvironmentDataUri()])
-    .then(() => undefined)
-    .catch(() => undefined);
+  return loadPhoneCaseViewerBundleSource().then(() => undefined).catch(() => undefined);
 }
 
 function serialize(value: unknown) {
@@ -187,7 +167,6 @@ function buildModelHtml(params: {
   renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
   modelFallbackUrl?: string;
   usingDefaultModel?: boolean;
-  studioEnvironmentDataUri: string;
   viewerBundleSource: string;
 }) {
   const { viewerBundleSource, ...viewerConfig } = params;
@@ -297,7 +276,7 @@ ${viewerBundleSource}
       lastDoublePressNotifiedAt = now;
       postViewerMessage('viewer:double-press', {});
     }
-    const { THREE, FBXLoader, GLTFLoader, OBJLoader, OrbitControls, HDRLoader, RoomEnvironment, STLLoader } = window.PhoneCaseViewerRuntime;
+    const { THREE, FBXLoader, GLTFLoader, OBJLoader, OrbitControls, RoomEnvironment, STLLoader } = window.PhoneCaseViewerRuntime;
     const root = document.getElementById('root');
     const status = document.getElementById('status');
     const scene = new THREE.Scene();
@@ -322,9 +301,7 @@ ${viewerBundleSource}
     let activeRenderUntil = performance.now() + 2200;
     let rendererPaused = false;
     let groundGrid = null;
-    // Keep the printed artwork un-tonemapped, while giving the physical shell enough
-    // exposure to read as a clear, well-lit product rather than a grey silhouette.
-    const GLTF_VIEWER_EXPOSURE = 1.2;
+    const GLTF_VIEWER_EXPOSURE = Math.pow(2, -0.39);
     const DIY_TEXTURE_CONTENT_RATIO = 220 / 460;
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
@@ -386,65 +363,21 @@ ${viewerBundleSource}
       boostRendering(700);
     }
 
-    let environmentRenderTarget = null;
-
-    function neutralizeHdrColors(textureData) {
-      const data = textureData.data;
-      for (let index = 0; index < data.length; index += 4) {
-        const luminance = data[index] * 0.2126 + data[index + 1] * 0.7152 + data[index + 2] * 0.0722;
-        data[index] = luminance;
-        data[index + 1] = luminance;
-        data[index + 2] = luminance;
-      }
-    }
-
-    async function setupStudioEnvironment() {
-      const pmremGenerator = new THREE.PMREMGenerator(renderer);
-      try {
-        const response = await fetch(config.studioEnvironmentDataUri);
-        if (!response.ok) {
-          throw new Error('studio environment unavailable');
-        }
-        const textureData = new HDRLoader().setDataType(THREE.FloatType).parse(await response.arrayBuffer());
-        neutralizeHdrColors(textureData);
-        const texture = new THREE.DataTexture(
-          textureData.data,
-          textureData.width,
-          textureData.height,
-          THREE.RGBAFormat,
-          textureData.type
-        );
-        texture.colorSpace = THREE.LinearSRGBColorSpace;
-        texture.minFilter = THREE.LinearFilter;
-        texture.magFilter = THREE.LinearFilter;
-        texture.generateMipmaps = false;
-        texture.flipY = true;
-        texture.mapping = THREE.EquirectangularReflectionMapping;
-        texture.needsUpdate = true;
-        environmentRenderTarget = pmremGenerator.fromEquirectangular(texture);
-        scene.environment = environmentRenderTarget.texture;
-        scene.environmentIntensity = 0.8;
-        texture.dispose();
-      } catch (error) {
-        const fallbackEnvironment = new RoomEnvironment();
-        environmentRenderTarget = pmremGenerator.fromScene(fallbackEnvironment);
-        scene.environment = environmentRenderTarget.texture;
-        scene.environmentIntensity = 1;
-        fallbackEnvironment.dispose();
-        postViewerMessage('viewer:environment-fallback', { message: String(error && error.message ? error.message : error) });
-      } finally {
-        pmremGenerator.dispose();
-      }
-    }
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnvironment = new RoomEnvironment();
+    const environmentRenderTarget = pmremGenerator.fromScene(roomEnvironment);
+    scene.environment = environmentRenderTarget.texture;
+    scene.environmentIntensity = 1;
+    roomEnvironment.dispose();
+    pmremGenerator.dispose();
 
     scene.background = null;
     gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
-    // Neutral front illumination keeps white device bodies light without adding a color cast.
     scene.add(new THREE.AmbientLight(0xffffff, 0.8));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 3.2);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0);
     keyLight.position.set(3.2, 4.6, 5.8);
     scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xffffff, 1);
+    const fillLight = new THREE.DirectionalLight(0xdceaff, 0);
     fillLight.position.set(-4.8, 2.2, 2.6);
     scene.add(fillLight);
 
@@ -1334,7 +1267,6 @@ ${viewerBundleSource}
     }
 
 async function init() {
-      await setupStudioEnvironment();
       setStatus('贴图加载中...');
       const [rawBackgroundTexture, rawForegroundTexture] = await Promise.all([
         loadTexture(config.backgroundTextureUri),
@@ -1500,9 +1432,7 @@ async function init() {
         resizeObserver.disconnect();
       }
       disposeGroundGrid();
-      if (environmentRenderTarget) {
-        environmentRenderTarget.dispose();
-      }
+      environmentRenderTarget.dispose();
       document.removeEventListener('message', handleNativeMessage);
       window.removeEventListener('message', handleNativeMessage);
     });
@@ -1561,7 +1491,6 @@ function PhoneCaseModelViewerBase({
     ]
   );
   const [viewerBundleSource, setViewerBundleSource] = useState<string>();
-  const [studioEnvironmentDataUri, setStudioEnvironmentDataUri] = useState<string>();
   const [modelReady, setModelReady] = useState(false);
   const [modelFailed, setModelFailed] = useState(false);
   const [webViewRevision, setWebViewRevision] = useState(0);
@@ -1783,13 +1712,12 @@ function PhoneCaseModelViewerBase({
   useEffect(() => {
     let mounted = true;
 
-    Promise.all([loadPhoneCaseViewerBundleSource(), loadPhoneCaseStudioEnvironmentDataUri()])
-      .then(([sourceText, environmentDataUri]) => {
+    loadPhoneCaseViewerBundleSource()
+      .then((sourceText) => {
         if (!mounted) {
           return;
         }
         setViewerBundleSource(sourceText);
-        setStudioEnvironmentDataUri(environmentDataUri);
         debugLog('phone-case-viewer', 'viewer runtime loaded', { bundleLength: sourceText.length });
       })
       .catch((error) => {
@@ -1826,7 +1754,6 @@ function PhoneCaseModelViewerBase({
         renderQuality: renderQualityRef.current,
         modelFallbackUrl: modelUrl,
         usingDefaultModel,
-        studioEnvironmentDataUri: studioEnvironmentDataUri ?? '',
         viewerBundleSource: viewerBundleSource ?? '',
       }),
       baseUrl: getModelCacheReadAccessUri(),
@@ -1841,7 +1768,6 @@ function PhoneCaseModelViewerBase({
       resolvedTextures.baseTextureUri,
       resolvedTextures.caseMaterialTextureUri,
       resolvedTextures.foregroundTextureUri,
-      studioEnvironmentDataUri,
       usingDefaultModel,
       viewerBundleSource,
     ]
@@ -1864,7 +1790,7 @@ function PhoneCaseModelViewerBase({
     return () => {
       clearTimeout(timer);
     };
-  }, [autoRotateOnReady, resolvedModelUrl, studioEnvironmentDataUri, texturesReady, viewerBundleSource]);
+  }, [autoRotateOnReady, resolvedModelUrl, texturesReady, viewerBundleSource]);
 
   useEffect(() => {
     if (!viewerBundleSource || !texturesReady || resetSignal <= 0) {
@@ -1877,10 +1803,10 @@ function PhoneCaseModelViewerBase({
         command: 'reset',
       })
     );
-  }, [resolvedModelUrl, resetSignal, studioEnvironmentDataUri, texturesReady, viewerBundleSource]);
+  }, [resolvedModelUrl, resetSignal, texturesReady, viewerBundleSource]);
 
   useEffect(() => {
-    if (!viewerBundleSource || !studioEnvironmentDataUri || !texturesReady || !modelUrlReady) {
+    if (!viewerBundleSource || !texturesReady || !modelUrlReady) {
       return;
     }
 
@@ -1899,13 +1825,12 @@ function PhoneCaseModelViewerBase({
     modelViewportOffsetX,
     presentationMode,
     renderQuality,
-    studioEnvironmentDataUri,
     texturesReady,
     viewerBundleSource,
   ]);
 
   useEffect(() => {
-    if (!viewerBundleSource || !studioEnvironmentDataUri || !texturesReady || !modelUrlReady) {
+    if (!viewerBundleSource || !texturesReady || !modelUrlReady) {
       return;
     }
 
@@ -1915,7 +1840,7 @@ function PhoneCaseModelViewerBase({
         paused: !isFocused || !isAppActive,
       })
     );
-  }, [isAppActive, isFocused, modelUrlReady, studioEnvironmentDataUri, texturesReady, viewerBundleSource]);
+  }, [isAppActive, isFocused, modelUrlReady, texturesReady, viewerBundleSource]);
 
   const handleMessage = (event: WebViewMessageEvent) => {
     try {

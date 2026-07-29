@@ -11,7 +11,7 @@ import {
   resolveCachedModelUri,
 } from '@/features/app-cache/model-cache';
 
-import { loadPhoneCaseStudioEnvironmentDataUri, loadPhoneCaseViewerBundleSource } from './phone-case-model-viewer';
+import { loadPhoneCaseViewerBundleSource } from './phone-case-model-viewer';
 
 export type PhoneCaseEffectStageModel = {
   key: string;
@@ -66,7 +66,6 @@ function buildEffectStageHtml(params: {
   presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
   preloadRadius: number;
   showNeighborModels: boolean;
-  studioEnvironmentDataUri: string;
   viewerBundleSource: string;
 }) {
   const { viewerBundleSource, ...viewerConfig } = params;
@@ -128,7 +127,7 @@ ${viewerBundleSource}
       } catch (error) {}
     }
 
-    const { THREE, FBXLoader, GLTFLoader, OBJLoader, OrbitControls, HDRLoader, RoomEnvironment, STLLoader } = window.PhoneCaseViewerRuntime;
+    const { THREE, FBXLoader, GLTFLoader, OBJLoader, OrbitControls, RoomEnvironment, STLLoader } = window.PhoneCaseViewerRuntime;
     const root = document.getElementById('root');
     const scene = new THREE.Scene();
     const gridScene = new THREE.Scene();
@@ -158,10 +157,10 @@ ${viewerBundleSource}
     let readyAnimationRunId = 0;
     const GLTF_VIEWER_REFERENCE = {
       ambientLightIntensity: 0.8,
-      directLightIntensity: 3.2,
-      fillLightIntensity: 1,
-      environmentIntensity: 0.8,
-      exposure: 1.2,
+      directLightIntensity: 0,
+      fillLightIntensity: 0,
+      environmentIntensity: 1,
+      exposure: Math.pow(2, -0.39),
     };
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
@@ -178,50 +177,13 @@ ${viewerBundleSource}
     renderer.domElement.style.display = 'block';
     root.appendChild(renderer.domElement);
 
-    let environmentRenderTarget = null;
-
-    function neutralizeHdrColors(textureData) {
-      const data = textureData.data;
-      for (let index = 0; index < data.length; index += 4) {
-        const luminance = data[index] * 0.2126 + data[index + 1] * 0.7152 + data[index + 2] * 0.0722;
-        data[index] = luminance;
-        data[index + 1] = luminance;
-        data[index + 2] = luminance;
-      }
-    }
-
-    async function setupStudioEnvironment() {
-      const pmremGenerator = new THREE.PMREMGenerator(renderer);
-      try {
-        const response = await fetch(config.studioEnvironmentDataUri);
-        if (!response.ok) {
-          throw new Error('studio environment unavailable');
-        }
-        const textureData = new HDRLoader().setDataType(THREE.FloatType).parse(await response.arrayBuffer());
-        neutralizeHdrColors(textureData);
-        const texture = new THREE.DataTexture(textureData.data, textureData.width, textureData.height, THREE.RGBAFormat, textureData.type);
-        texture.colorSpace = THREE.LinearSRGBColorSpace;
-        texture.minFilter = THREE.LinearFilter;
-        texture.magFilter = THREE.LinearFilter;
-        texture.generateMipmaps = false;
-        texture.flipY = true;
-        texture.mapping = THREE.EquirectangularReflectionMapping;
-        texture.needsUpdate = true;
-        environmentRenderTarget = pmremGenerator.fromEquirectangular(texture);
-        scene.environment = environmentRenderTarget.texture;
-        scene.environmentIntensity = GLTF_VIEWER_REFERENCE.environmentIntensity;
-        texture.dispose();
-      } catch (error) {
-        const fallbackEnvironment = new RoomEnvironment();
-        environmentRenderTarget = pmremGenerator.fromScene(fallbackEnvironment);
-        scene.environment = environmentRenderTarget.texture;
-        scene.environmentIntensity = 1;
-        fallbackEnvironment.dispose();
-        postViewerMessage('stage:environment-fallback', { message: String(error && error.message ? error.message : error) });
-      } finally {
-        pmremGenerator.dispose();
-      }
-    }
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnvironment = new RoomEnvironment();
+    const environmentRenderTarget = pmremGenerator.fromScene(roomEnvironment);
+    scene.environment = environmentRenderTarget.texture;
+    scene.environmentIntensity = GLTF_VIEWER_REFERENCE.environmentIntensity;
+    roomEnvironment.dispose();
+    pmremGenerator.dispose();
     scene.background = null;
     gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
     scene.add(new THREE.AmbientLight(0xffffff, GLTF_VIEWER_REFERENCE.ambientLightIntensity));
@@ -238,7 +200,7 @@ ${viewerBundleSource}
     keyLight.shadow.bias = -0.00035;
     keyLight.shadow.normalBias = 0.018;
     scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xffffff, GLTF_VIEWER_REFERENCE.fillLightIntensity);
+    const fillLight = new THREE.DirectionalLight(0xdceaff, GLTF_VIEWER_REFERENCE.fillLightIntensity);
     fillLight.position.set(-4.8, 2.2, 2.6);
     scene.add(fillLight);
 
@@ -881,7 +843,6 @@ ${viewerBundleSource}
       const requestedIndex = activeIndex;
 
       try {
-        await setupStudioEnvironment();
         postViewerMessage('stage:model-loading', { index: requestedIndex, active: true });
         await loadModelAtIndex(requestedIndex);
         postViewerMessage('stage:loaded', { count: loadedModels.filter(Boolean).length });
@@ -1027,9 +988,7 @@ ${viewerBundleSource}
         clearTimeout(preloadTimer);
       }
       disposeGroundGrid();
-      if (environmentRenderTarget) {
-        environmentRenderTarget.dispose();
-      }
+      environmentRenderTarget.dispose();
       if (resizeObserver) {
         resizeObserver.disconnect();
       }
@@ -1073,7 +1032,6 @@ function PhoneCaseEffectStageViewerBase({
 }: PhoneCaseEffectStageViewerProps) {
   const webViewRef = useRef<WebView>(null);
   const [viewerBundleSource, setViewerBundleSource] = useState<string>();
-  const [studioEnvironmentDataUri, setStudioEnvironmentDataUri] = useState<string>();
   const [modelUrlsReady, setModelUrlsReady] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [stageReady, setStageReady] = useState(false);
@@ -1090,13 +1048,12 @@ function PhoneCaseEffectStageViewerBase({
   useEffect(() => {
     let mounted = true;
 
-    Promise.all([loadPhoneCaseViewerBundleSource(), loadPhoneCaseStudioEnvironmentDataUri()])
-      .then(([sourceText, environmentDataUri]) => {
+    loadPhoneCaseViewerBundleSource()
+      .then((sourceText) => {
         if (!mounted) {
           return;
         }
         setViewerBundleSource(sourceText);
-        setStudioEnvironmentDataUri(environmentDataUri);
       })
       .catch((error) => {
         if (mounted) {
@@ -1243,7 +1200,6 @@ function PhoneCaseEffectStageViewerBase({
           presentationMode,
           preloadRadius,
           showNeighborModels,
-          studioEnvironmentDataUri: studioEnvironmentDataUri ?? '',
           viewerBundleSource: viewerBundleSource ?? '',
         }),
         baseUrl: getModelCacheReadAccessUri(),
@@ -1256,7 +1212,6 @@ function PhoneCaseEffectStageViewerBase({
       renderQuality,
       resolvedModels,
       showNeighborModels,
-      studioEnvironmentDataUri,
       viewerBundleSource,
     ]
   );
@@ -1445,7 +1400,7 @@ function PhoneCaseEffectStageViewerBase({
       renderRetryButton()
     );
 
-  if (!models.length || !viewerBundleSource || !studioEnvironmentDataUri || !modelUrlsReady) {
+  if (!models.length || !viewerBundleSource || !modelUrlsReady) {
     return (
       <View style={[{ alignItems: 'center', justifyContent: 'center', backgroundColor: '#000000' }, style]}>
         {viewerBundleSource === '' ? (
