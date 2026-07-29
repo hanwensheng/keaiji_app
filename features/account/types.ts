@@ -119,6 +119,8 @@ export type AccountProfile = {
   personalizedRecommendationEnabled: boolean;
   /** 是否已绑定微信。 */
   wechatBound: boolean;
+  /** 是否已提交账号注销申请，申请生效前可撤销。 */
+  deletionRequested: boolean;
   /** 地址列表。 */
   addresses: AccountAddress[];
   /** 优惠券列表。 */

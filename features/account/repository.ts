@@ -76,6 +76,7 @@ const DEFAULT_PROFILE: AccountProfile = {
   notificationsEnabled: true,
   personalizedRecommendationEnabled: false,
   wechatBound: false,
+  deletionRequested: false,
   addresses: [],
   coupons: [],
   inviteProgram: {
@@ -291,6 +292,13 @@ function mapRemoteProfile(input: RemoteUserPayload, current?: Partial<AccountPro
   const countryId =
     readId(input, ['countryId']) || current?.countryId || DEFAULT_PROFILE.countryId;
   const wechatOpenId = readString(input, ['wechatOpenId']);
+  const deletionRequested = readRemoteBoolean(input, [
+    'userOff',
+    'isUserOff',
+    'userOffRequested',
+    'deletionRequested',
+    'cancellationRequested',
+  ]);
 
   return {
     isLoggedIn: true,
@@ -300,6 +308,7 @@ function mapRemoteProfile(input: RemoteUserPayload, current?: Partial<AccountPro
     userId,
     phone,
     wechatBound: Boolean(wechatOpenId) || Boolean(current?.wechatBound),
+    deletionRequested: deletionRequested ?? Boolean(current?.deletionRequested),
   };
 }
 
@@ -1260,14 +1269,45 @@ export async function deleteAccountAddress(addressId: string) {
 }
 
 /**
- * 账号注销后清理登录状态和敏感绑定。
+ * 提交账号注销申请。服务端注销生效前保留登录态，用户可撤销申请。
  */
-export async function deleteAccountPermanently() {
-  const nextProfile = await updateAccountProfile((current) => ({
-    ...current,
-    isLoggedIn: false,
-    wechatBound: false,
-  }));
-  await clearAuthTokens();
-  return nextProfile;
+export async function requestAccountDeletion() {
+  if (!getAccessToken()) {
+    throw new Error('登录已失效，请重新登录后再试。');
+  }
+
+  const result = await authApi.userOff({
+    skipAuthRefresh: true,
+  });
+  assertApiResult(result, '提交注销申请失败，请稍后重试。');
+
+  const current = await readStoredAccountProfile();
+  return saveAccountProfile(
+    mergeAccountProfile({
+      ...current,
+      deletionRequested: true,
+    })
+  );
+}
+
+/**
+ * 撤销尚未生效的账号注销申请。
+ */
+export async function cancelAccountDeletion() {
+  if (!getAccessToken()) {
+    throw new Error('登录已失效，请重新登录后再试。');
+  }
+
+  const result = await authApi.cancelUserOff({
+    skipAuthRefresh: true,
+  });
+  assertApiResult(result, '取消注销失败，请稍后重试。');
+
+  const current = await readStoredAccountProfile();
+  return saveAccountProfile(
+    mergeAccountProfile({
+      ...current,
+      deletionRequested: false,
+    })
+  );
 }
