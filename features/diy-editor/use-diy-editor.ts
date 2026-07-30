@@ -510,13 +510,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     }
 
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (!permission.granted) {
-        setErrorMessage('请先允许访问系统相册，再选择需要编辑的图片。');
-        return;
-      }
-
+      // iOS PHPicker lets users choose photos without granting whole-library access.
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: false,
@@ -567,13 +561,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     }
 
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (!permission.granted) {
-        setErrorMessage('请先允许访问系统相册，再选择需要抠图的照片。');
-        return;
-      }
-
+      // Keep the same picker behavior as image import for limited-library users.
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: false,

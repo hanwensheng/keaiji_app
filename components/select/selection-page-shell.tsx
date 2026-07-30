@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
@@ -136,6 +136,48 @@ function MultiDraftTabs({
   scaleSize: (value: number) => number;
   top: number;
 }) {
+  const tabScrollRef = useRef<ScrollView>(null);
+  const tabLayoutsRef = useRef(new Map<string, { x: number; width: number }>());
+  const scrollOffsetRef = useRef(0);
+  const viewportWidthRef = useRef(0);
+  const [tabLayoutVersion, setTabLayoutVersion] = useState(0);
+  const revealInset = scaleSize(8);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      if (!activeDraftId) {
+        return;
+      }
+
+      const activeLayout = tabLayoutsRef.current.get(activeDraftId);
+      const viewportWidth = viewportWidthRef.current;
+
+      if (!activeLayout || viewportWidth <= 0) {
+        return;
+      }
+
+      const currentOffset = scrollOffsetRef.current;
+      const visibleStart = currentOffset + revealInset;
+      const visibleEnd = currentOffset + viewportWidth - revealInset;
+      const activeEnd = activeLayout.x + activeLayout.width;
+      let nextOffset = currentOffset;
+
+      if (activeLayout.x < visibleStart) {
+        nextOffset = activeLayout.x - revealInset;
+      } else if (activeEnd > visibleEnd) {
+        nextOffset = activeEnd - viewportWidth + revealInset;
+      }
+
+      const boundedOffset = Math.max(0, nextOffset);
+
+      if (Math.abs(boundedOffset - currentOffset) > 1) {
+        tabScrollRef.current?.scrollTo({ x: boundedOffset, animated: true });
+      }
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [activeDraftId, items, revealInset, tabLayoutVersion]);
+
   return (
     <View
       style={{
@@ -148,8 +190,21 @@ function MultiDraftTabs({
         justifyContent: 'flex-end',
       }}>
       <ScrollView
+        ref={tabScrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
+        onLayout={(event) => {
+          const nextViewportWidth = event.nativeEvent.layout.width;
+
+          if (Math.abs(viewportWidthRef.current - nextViewportWidth) > 1) {
+            viewportWidthRef.current = nextViewportWidth;
+            setTabLayoutVersion((version) => version + 1);
+          }
+        }}
+        onScroll={(event) => {
+          scrollOffsetRef.current = event.nativeEvent.contentOffset.x;
+        }}
+        scrollEventThrottle={16}
         contentContainerStyle={{
           alignItems: 'flex-end',
           paddingLeft: scaleSize(0),
@@ -167,7 +222,22 @@ function MultiDraftTabs({
           return (
             <Pressable
               key={item.draftId}
-              onPress={() => onSelectTab?.(item.draftId)}
+              onLayout={(event) => {
+                const { x, width } = event.nativeEvent.layout;
+                const currentLayout = tabLayoutsRef.current.get(item.draftId);
+
+                if (
+                  !currentLayout ||
+                  Math.abs(currentLayout.x - x) > 1 ||
+                  Math.abs(currentLayout.width - width) > 1
+                ) {
+                  tabLayoutsRef.current.set(item.draftId, { x, width });
+                  setTabLayoutVersion((version) => version + 1);
+                }
+              }}
+              onPress={() => {
+                onSelectTab?.(item.draftId);
+              }}
               style={{
                 position: 'relative',
                 height: active ? scaleSize(48) : scaleSize(42),

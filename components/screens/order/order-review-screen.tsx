@@ -96,14 +96,7 @@ export function OrderReviewScreen() {
     }
 
     try {
-      const permission =
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (!permission.granted) {
-        showToast("请先允许访问系统相册");
-        return;
-      }
-
+      // iOS displays the system picker even when whole-library access was declined.
       const remainingCount = REVIEW_IMAGE_LIMIT - reviewImages.length;
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],

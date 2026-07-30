@@ -4,7 +4,7 @@ import { Image, Pressable, Text, View } from "react-native";
 
 import {
   ContactServiceSheet,
-  MINE_AVATAR_SOURCE,
+  MINE_AVATAR_PLACEHOLDER_SOURCE,
   MineChevronIcon,
   MineCompletedOrderIcon,
   MinePendingPaymentIcon,
@@ -81,9 +81,16 @@ function MineHomeListRow({
 
 function MineAvatar({ size, avatarUrl }: { size: number; avatarUrl?: string }) {
   const imageSize = size * 1.08;
-  const source = avatarUrl?.trim()
-    ? { uri: avatarUrl.trim() }
-    : MINE_AVATAR_SOURCE;
+  const normalizedAvatarUrl = avatarUrl?.trim();
+  const [hasAvatarLoadError, setHasAvatarLoadError] = useState(false);
+
+  useEffect(() => {
+    setHasAvatarLoadError(false);
+  }, [normalizedAvatarUrl]);
+
+  const source = normalizedAvatarUrl && !hasAvatarLoadError
+    ? { uri: normalizedAvatarUrl }
+    : MINE_AVATAR_PLACEHOLDER_SOURCE;
 
   return (
     <View
@@ -105,6 +112,7 @@ function MineAvatar({ size, avatarUrl }: { size: number; avatarUrl?: string }) {
           borderRadius: imageSize / 2,
         }}
         resizeMode="cover"
+        onError={() => setHasAvatarLoadError(true)}
       />
     </View>
   );

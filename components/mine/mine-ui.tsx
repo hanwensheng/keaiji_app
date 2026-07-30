@@ -18,6 +18,7 @@ import { createButtonLabelStyle } from '@/components/ui/button-text';
 import { MineBackIcon, MineChevronIcon } from './mine-icons';
 
 export const MINE_AVATAR_SOURCE = require('@/assets/images/mine-avatar.png');
+export const MINE_AVATAR_PLACEHOLDER_SOURCE = require('@/assets/images/mine-avatar-placeholder.png');
 
 type MinePageShellProps = PropsWithChildren<{
   title: string;

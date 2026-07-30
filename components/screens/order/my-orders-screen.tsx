@@ -196,6 +196,12 @@ export function MyOrdersScreen() {
   );
   const visibleOrders = useMemo(() => getTabOrders(orders, activeTab), [activeTab, orders]);
 
+  const handleChangeTab = (nextTab: OrderTabKey) => {
+    setActiveTab(nextTab);
+    // A status tab is also an explicit sync action, so recovered networks get fresh orders immediately.
+    void refresh({ silent: true }).catch(() => undefined);
+  };
+
   const handleRefresh = async () => {
     if (refreshing) {
       return;
@@ -409,7 +415,7 @@ export function MyOrdersScreen() {
         bodyPaddingTop={0}
         scrollable={false}>
         <View style={{ backgroundColor: '#F2F2F2', paddingHorizontal: scaleSize(20) }}>
-          <OrderStatusTabs activeTab={activeTab} counts={counts} onChange={setActiveTab} />
+          <OrderStatusTabs activeTab={activeTab} counts={counts} onChange={handleChangeTab} />
         </View>
 
         <ScrollView

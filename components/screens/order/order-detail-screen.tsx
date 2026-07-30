@@ -343,13 +343,13 @@ export function OrderDetailScreen() {
 
   const handleCopyOrderNo = async () => {
     if (!order?.orderNo) {
-      showToast('暂无可复制的订单号');
+      showToast('暂无可复制的订单编号');
       return;
     }
 
     try {
       await Clipboard.setStringAsync(order.orderNo);
-      showToast('订单号已复制');
+      showToast('订单编号已复制');
     } catch {
       showToast('复制失败，请稍后重试');
     }
@@ -407,28 +407,45 @@ export function OrderDetailScreen() {
         footerBackgroundColor={hasFooterActions ? '#FFFFFF' : undefined}
         right={
           displayStatus === 'pending-payment' ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' }}>
+            <View
+              style={{
+                width: scaleSize(176),
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+              }}>
               <Text
                 style={{
+                  width: scaleSize(14),
                   color: '#222222',
                   fontSize: scaleSize(14),
+                  lineHeight: scaleSize(20),
+                  includeFontPadding: false,
                 }}>
                 剩
               </Text>
-              <Text
-                style={{
-                  marginLeft: scaleSize(2),
-                  color: '#FF6E78',
-                  fontSize: scaleSize(14),
-                  fontWeight: '400',
-                }}>
-                {paymentCountdown ?? '--:--:--'}
-              </Text>
+              <View style={{ width: scaleSize(60), marginLeft: scaleSize(2), alignItems: 'center' }}>
+                <Text
+                  style={{
+                    width: '100%',
+                    color: '#FF6E78',
+                    fontSize: scaleSize(14),
+                    lineHeight: scaleSize(20),
+                    fontWeight: '400',
+                    textAlign: 'center',
+                    fontVariant: ['tabular-nums'],
+                    includeFontPadding: false,
+                  }}>
+                  {paymentCountdown ?? '--:--:--'}
+                </Text>
+              </View>
               <Text
                 style={{
                   marginLeft: scaleSize(4),
                   color: '#222222',
                   fontSize: scaleSize(14),
+                  lineHeight: scaleSize(20),
+                  includeFontPadding: false,
                 }}>
                 支付关闭
               </Text>

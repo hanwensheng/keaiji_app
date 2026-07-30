@@ -170,7 +170,7 @@ function parseStoredDiyDraftIndex(raw?: string | null) {
 
 /**
  * 从持久化存储中读取原始草稿索引。
- * 全新数据结构只使用设备级固定 key，不执行旧账号/访客作用域迁移。
+ * 第一代生产包只使用设备级固定 key，不兼容历史账号/访客作用域。
  */
 async function readStoredDiyDraftIndex() {
   const raw = await AsyncStorage.getItem(DIY_DRAFT_INDEX_STORAGE_KEY);
@@ -350,7 +350,9 @@ function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftMod
   ) => {
     const nextValue = patch[key];
 
-    if (nextValue === undefined || nextValue === draft.product[key]) {
+    // Existing drafts are product snapshots. Catalog refreshes may rotate remote URLs,
+    // but must not invalidate a user's persisted editor output or home thumbnail.
+    if (nextValue === undefined || draft.product[key] !== undefined) {
       return;
     }
 
