@@ -150,7 +150,7 @@ export default function RootLayout() {
             <Stack.Screen name="order-success" options={{ headerShown: false, gestureEnabled: true }} />
             <Stack.Screen name="mine-set-phone-verify" options={{ headerShown: false }} />
             <Stack.Screen name="mine-set-phone" options={{ headerShown: false }} />
-            <Stack.Screen name="mine-account-deletion" options={{ headerShown: false }} />
+            <Stack.Screen name="mine-account-deletion" options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="service-agreement" options={{ headerShown: false }} />
             <Stack.Screen name="privacy-policy" options={{ headerShown: false }} />
             <Stack.Screen name="account-deletion-agreement" options={{ headerShown: false }} />

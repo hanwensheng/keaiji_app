@@ -11,6 +11,7 @@ import {
 } from '@/api';
 import { authApi, userAddressApi, userApi } from '@/api/modules';
 import type { AppUserAddressBean, AppUserAddressBeanVO, AppUserMinBean, LoginVO } from '@/api/modules/openapi-types';
+import { clearAccountLocalData } from '@/features/app-cache/repository';
 import { requestOneTapAccessToken } from '@/features/account/one-tap-client';
 import { extractRemoteArray, readRemoteBoolean, readRemoteId, readRemoteString } from '@/utils/remote-data';
 
@@ -76,7 +77,6 @@ const DEFAULT_PROFILE: AccountProfile = {
   notificationsEnabled: true,
   personalizedRecommendationEnabled: false,
   wechatBound: false,
-  deletionRequested: false,
   addresses: [],
   coupons: [],
   inviteProgram: {
@@ -292,14 +292,6 @@ function mapRemoteProfile(input: RemoteUserPayload, current?: Partial<AccountPro
   const countryId =
     readId(input, ['countryId']) || current?.countryId || DEFAULT_PROFILE.countryId;
   const wechatOpenId = readString(input, ['wechatOpenId']);
-  const deletionRequested = readRemoteBoolean(input, [
-    'userOff',
-    'isUserOff',
-    'userOffRequested',
-    'deletionRequested',
-    'cancellationRequested',
-  ]);
-
   return {
     isLoggedIn: true,
     nickname,
@@ -308,7 +300,6 @@ function mapRemoteProfile(input: RemoteUserPayload, current?: Partial<AccountPro
     userId,
     phone,
     wechatBound: Boolean(wechatOpenId) || Boolean(current?.wechatBound),
-    deletionRequested: deletionRequested ?? Boolean(current?.deletionRequested),
   };
 }
 
@@ -1269,9 +1260,9 @@ export async function deleteAccountAddress(addressId: string) {
 }
 
 /**
- * 提交账号注销申请。服务端注销生效前保留登录态，用户可撤销申请。
+ * 注销账号。后端确认成功后清理账号级本地数据，保留设备级模型缓存。
  */
-export async function requestAccountDeletion() {
+export async function deleteAccount() {
   if (!getAccessToken()) {
     throw new Error('登录已失效，请重新登录后再试。');
   }
@@ -1279,35 +1270,12 @@ export async function requestAccountDeletion() {
   const result = await authApi.userOff({
     skipAuthRefresh: true,
   });
-  assertApiResult(result, '提交注销申请失败，请稍后重试。');
+  assertApiResult(result, '注销失败，请稍后重试。');
 
-  const current = await readStoredAccountProfile();
-  return saveAccountProfile(
-    mergeAccountProfile({
-      ...current,
-      deletionRequested: true,
-    })
-  );
-}
+  await clearAuthTokens();
+  await clearAccountLocalData();
 
-/**
- * 撤销尚未生效的账号注销申请。
- */
-export async function cancelAccountDeletion() {
-  if (!getAccessToken()) {
-    throw new Error('登录已失效，请重新登录后再试。');
-  }
-
-  const result = await authApi.cancelUserOff({
-    skipAuthRefresh: true,
-  });
-  assertApiResult(result, '取消注销失败，请稍后重试。');
-
-  const current = await readStoredAccountProfile();
-  return saveAccountProfile(
-    mergeAccountProfile({
-      ...current,
-      deletionRequested: false,
-    })
-  );
+  const next = mergeAccountProfile();
+  notifyAccountProfileUpdated(next);
+  return next;
 }

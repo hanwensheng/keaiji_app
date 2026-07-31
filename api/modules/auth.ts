@@ -18,10 +18,6 @@ export const authApi = {
     return http.post<ApiResult<void>>('/bind/wx', payload, config);
   },
 
-  cancelUserOff(config?: ApiRequestConfig) {
-    return http.get<ApiResult>('/cancel/userOff', config);
-  },
-
   getUserInfo(config?: ApiRequestConfig) {
     return http.get<ApiResult<Record<string, unknown>>>('/getUserInfo', config);
   },

@@ -308,6 +308,8 @@ SMS, WeChat, and one-tap login converge on token/profile synchronization and ret
 | Recognition animation | `features/home-entry-animation/repository.ts` | AsyncStorage + module-level decision promise |
 | Factory TIFF | `features/factory-tiff` | cache file + draft status fields |
 
+账号注销为最终操作：倒计时确认后调用 `/userOff`，成功后清理 auth token、账号快照、订单缓存、DIY 草稿索引与 `diy-drafts/`，再替换到登录页。模型/纹理缓存、启动协议和机型识别动画属于设备级缓存，不随账号注销清理；后端当前不再提供取消注销接口。
+
 ## 6. Business Invariants To Protect
 
 1. Editor submit saves the design; it does not place or pay for an order.

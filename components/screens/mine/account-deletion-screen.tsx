@@ -16,7 +16,7 @@ const ACCOUNT_DELETION_AGREEMENT_ROUTE = '/account-deletion-agreement' as Href;
 export function AccountDeletionScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
-  const { profile, requestAccountDeletion, cancelAccountDeletion, loading } = useAccountProfile();
+  const { deleteAccount, loading } = useAccountProfile();
   const { showToast } = useTransientToast();
   const [agreed, setAgreed] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
@@ -46,8 +46,6 @@ export function AccountDeletionScreen() {
     };
   }, [confirmVisible]);
 
-  const deletionRequested = profile?.deletionRequested ?? false;
-
   const handleAccountDeletion = async () => {
     if (accountDeletionActionInFlightRef.current) {
       return;
@@ -56,16 +54,13 @@ export function AccountDeletionScreen() {
     accountDeletionActionInFlightRef.current = true;
 
     try {
-      if (deletionRequested) {
-        await cancelAccountDeletion();
-        showToast('已取消注销申请');
-      } else {
-        await requestAccountDeletion();
-        showToast('注销申请已提交');
-      }
+      await deleteAccount();
       setConfirmVisible(false);
+      showToast('注销成功');
+      router.dismissAll();
+      router.replace('/mine-login');
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '操作失败，请稍后重试');
+      showToast(error instanceof Error ? error.message : '注销失败，请稍后重试');
     } finally {
       accountDeletionActionInFlightRef.current = false;
     }
@@ -80,41 +75,39 @@ export function AccountDeletionScreen() {
         footer={
           <View>
             <MinePrimaryButton
-              label={deletionRequested ? '取消注销' : '确认注销'}
+              label="确认注销"
               onPress={() => setConfirmVisible(true)}
-              disabled={!deletionRequested && !agreed}
+              disabled={!agreed}
             />
 
-            {!deletionRequested ? (
-              <View
+            <View
+              style={{
+                marginTop: scaleSize(16),
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <MineCheckbox checked={agreed} onPress={() => setAgreed((current) => !current)} />
+              <Text
                 style={{
-                  marginTop: scaleSize(16),
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  marginLeft: scaleSize(10),
+                  color: '#A4A4A4',
+                  fontSize: scaleSize(13),
                 }}>
-                <MineCheckbox checked={agreed} onPress={() => setAgreed((current) => !current)} />
+                同意并阅读
+              </Text>
+              <Pressable onPress={() => router.push(ACCOUNT_DELETION_AGREEMENT_ROUTE)}>
                 <Text
                   style={{
-                    marginLeft: scaleSize(10),
-                    color: '#A4A4A4',
+                    marginLeft: scaleSize(4),
+                    color: '#666666',
                     fontSize: scaleSize(13),
+                    fontWeight: '600',
                   }}>
-                  同意并阅读
+                  《账号注销协议》
                 </Text>
-                <Pressable onPress={() => router.push(ACCOUNT_DELETION_AGREEMENT_ROUTE)}>
-                  <Text
-                    style={{
-                      marginLeft: scaleSize(4),
-                      color: '#666666',
-                      fontSize: scaleSize(13),
-                      fontWeight: '600',
-                    }}>
-                    《账号注销协议》
-                  </Text>
-                </Pressable>
-              </View>
-            ) : null}
+              </Pressable>
+            </View>
           </View>
         }>
         <Text
@@ -124,7 +117,7 @@ export function AccountDeletionScreen() {
             fontWeight: '600',
             marginBottom: scaleSize(18),
           }}>
-          {deletionRequested ? '已提交注销申请，可在生效前取消：' : '注销账号将包含以下信息，请仔细确认：'}
+          注销账号将包含以下信息，请仔细确认：
         </Text>
 
         <MineCard
@@ -194,18 +187,16 @@ export function AccountDeletionScreen() {
 
       <ConfirmDialogModal
         visible={confirmVisible}
-        title={deletionRequested ? '确认取消注销申请？' : '注销后账号将无法找回！'}
+        title="注销后账号将无法找回！"
         message=""
         cancelLabel="取消"
-        confirmLabel={
-          deletionRequested ? '确定取消' : countdown > 0 ? `${countdown}s 确定注销` : '确定注销'
-        }
+        confirmLabel={countdown > 0 ? `${countdown}s 确定注销` : '确定注销'}
         onCancel={() => setConfirmVisible(false)}
         onConfirm={() => void handleAccountDeletion()}
         loading={loading}
-        loadingLabel={deletionRequested ? '取消中...' : '注销中...'}
+        loadingLabel="注销中..."
         dismissible={!loading}
-        confirmDisabled={!deletionRequested && countdown > 0}
+        confirmDisabled={countdown > 0}
       />
     </>
   );

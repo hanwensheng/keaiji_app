@@ -6,9 +6,9 @@ import {
   addAccountAddress,
   appendMockAddress,
   bindWechatPhoneAndLogin,
-  cancelAccountDeletion,
   changeAccountPhoneNumber,
   claimInviteAllowance,
+  deleteAccount,
   deleteAccountAddress,
   loadAccountProfile,
   loginWithWechatAuth,
@@ -16,7 +16,6 @@ import {
   loginWithSmsCode,
   logoutAccount,
   requestSmsLoginCode,
-  requestAccountDeletion,
   subscribeToAccountProfileUpdates,
   parseAddressByServer,
   setDefaultAddress,
@@ -127,7 +126,6 @@ export function useAccountProfile() {
     claimInviteAllowance: (recordId: string) => mutate(() => claimInviteAllowance(recordId)),
     updateProfile: (updater: Parameters<typeof updateAccountProfile>[0]) =>
       mutate(() => updateAccountProfile(updater)),
-    requestAccountDeletion: () => mutate(() => requestAccountDeletion()),
-    cancelAccountDeletion: () => mutate(() => cancelAccountDeletion()),
+    deleteAccount: () => mutate(() => deleteAccount()),
   };
 }
