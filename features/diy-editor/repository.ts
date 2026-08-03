@@ -324,6 +324,8 @@ function clearDraftRenderedImages(draft: DiyDraft) {
   draft.printImg1RemoteUri = undefined;
   draft.printImg2Uri = undefined;
   draft.printImg2RemoteUri = undefined;
+  draft.showModelUri = undefined;
+  draft.showModelSignature = undefined;
 }
 
 type DiyDraftModelPatch = Pick<

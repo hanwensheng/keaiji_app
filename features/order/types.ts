@@ -36,6 +36,8 @@ export type OrderProductSnapshot = {
   caseMaterialImageUri?: string;
   caseMaskImageUri?: string;
   caseModelGlbUri?: string;
+  /** 下单时导出的最终展示模型，已含当前 DIY 贴图。 */
+  showModelUri?: string;
   backgroundTextureUri?: string;
   backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
@@ -89,6 +91,7 @@ export type OrderRecord = {
   shippedAt?: string;
   completedAt?: string;
   updatedAt: string;
+  addressUpdateNum?: number;
   review?: OrderReview;
 };
 
@@ -98,6 +101,8 @@ export type CreateOrderInput = {
   product: OrderProductSnapshot;
   address: OrderAddressSnapshot;
   coupon?: OrderCouponSnapshot;
+  /** 已导出的本地 GLB 或复购订单已有的远端展示模型 URL。 */
+  compiledShowModelUri?: string;
 };
 
 export type SubmitOrderReviewInput = {

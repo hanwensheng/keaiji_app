@@ -12,6 +12,9 @@ import type {
   AppUserCutoutImgBean,
   AppUserCutoutImgBeanAO,
   AppUserCutoutImgBeanVO,
+  AppUserDesignBean,
+  AppUserDesignBeanAO,
+  AppUserDesignBeanVO,
   AppUserFeedbackBean,
   AppUserMinBean,
   AppUserPhoneModelBean,
@@ -65,6 +68,35 @@ export const userAddressApi = {
 
   update(payload: AppUserAddressBean, config?: ApiRequestConfig) {
     return http.post<ApiResult>('/v1/appUserAddress/update', payload, config);
+  },
+};
+
+/**
+ * 我的设计接口。
+ */
+export const userDesignApi = {
+  deleteById(pkId: ApiId, config?: ApiRequestConfig) {
+    return http.post<ApiResult>(`/v1/appUserDesign/deleteById/${pkId}`, undefined, config);
+  },
+
+  findAllBySearch(payload: AppUserDesignBeanAO, config?: ApiRequestConfig) {
+    return http.post<ApiResult<AppUserDesignBeanVO[]>>(
+      '/v1/appUserDesign/findAllBySearch',
+      payload,
+      config
+    );
+  },
+
+  findById(pkId: ApiId, config?: ApiRequestConfig) {
+    return http.get<ApiResult<AppUserDesignBean>>(`/v1/appUserDesign/findById/${pkId}`, config);
+  },
+
+  findPageBySearch(payload: AppUserDesignBeanAO, config?: ApiRequestConfig) {
+    return http.post<ApiResult<AppUserDesignBeanVO[]>>(
+      '/v1/appUserDesign/findPageBySearch',
+      payload,
+      config
+    );
   },
 };
 

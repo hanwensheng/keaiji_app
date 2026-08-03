@@ -11,6 +11,7 @@ import { initializeAuthSession, registerAuthInterceptorHandlers } from '@/api';
 import { GlobalToastHost } from '@/components/ui/global-toast-host';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { NetworkFloatingMonitor } from '@/components/ui/network-floating-monitor';
+import { OrderShowModelExportManager } from '@/components/order/order-show-model-export-manager';
 import { getLatestLoginReturnTo } from '@/features/account/login-return-to';
 import { useAppResetSignal } from '@/features/app-cache';
 
@@ -161,6 +162,7 @@ export default function RootLayout() {
           <StatusBar style="dark" />
           <GlobalToastHost />
           <NetworkFloatingMonitor />
+          <OrderShowModelExportManager />
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

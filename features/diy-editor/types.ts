@@ -340,6 +340,10 @@ export type DiyDraft = {
   printImg2Uri?: string;
   /** 下单用印刷图 2 远端地址。 */
   printImg2RemoteUri?: string;
+  /** 订单展示用最终 GLB 的远端地址，已包含当前前后景贴图。 */
+  showModelUri?: string;
+  /** 用于避免将旧设计的异步导出结果回写到已更新草稿。 */
+  showModelSignature?: string;
   /** 工厂 TIFF 本地合成状态。 */
   factoryTifStatus?: 'idle' | 'generating' | 'ready' | 'failed';
   /** 工厂 TIFF 本地 URI。 */

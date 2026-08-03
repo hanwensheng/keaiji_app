@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { MinePageShell } from '@/components/mine';
+import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
 import {
   OrderActionButton,
   OrderAddressSummary,
@@ -21,12 +22,19 @@ import {
   useCountdownLabel,
 } from '@/components/order';
 import type { OrderRecord } from '@/features/order';
-import { getDisplayOrderStatus, isPendingPaymentOrderError, useOrders } from '@/features/order';
+import {
+  canOpenOrderAddressEditor,
+  canUpdateOrderAddress,
+  getDisplayOrderStatus,
+  isPendingPaymentOrderError,
+  useOrders,
+} from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
 const PENDING_SHIPMENT_REFUND_WINDOW_MS = 2 * 60 * 60 * 1000;
+const PENDING_SHIPMENT_TIMELINE_TITLE = '预计 今天下午 完成定制发货，后天送达';
 
 function pickFirstParam(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value;
@@ -178,6 +186,7 @@ export function OrderDetailScreen() {
   const [confirmReceiveVisible, setConfirmReceiveVisible] = useState(false);
   const [paySubmitting, setPaySubmitting] = useState(false);
   const [sheetSubmitting, setSheetSubmitting] = useState(false);
+  const [addressLimitVisible, setAddressLimitVisible] = useState(false);
   const pendingSheetActionRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -338,6 +347,28 @@ export function OrderDetailScreen() {
       showToast(error instanceof Error ? error.message : '确认收货失败，请稍后重试');
     } finally {
       setSheetSubmitting(false);
+    }
+  };
+
+  const handleOpenAddressEdit = () => {
+    if (!order) {
+      return;
+    }
+
+    if (canUpdateOrderAddress(order)) {
+      router.push({
+        pathname: '/mine-addresses',
+        params: {
+          mode: 'order-edit',
+          orderId: order.orderId,
+          selectedAddressId: order.address?.id,
+        },
+      });
+      return;
+    }
+
+    if (canOpenOrderAddressEditor(order)) {
+      setAddressLimitVisible(true);
     }
   };
 
@@ -508,16 +539,8 @@ export function OrderDetailScreen() {
               }}>
               <OrderAddressSummary
                 address={order.address}
-                onPress={() =>
-                  router.push({
-                    pathname: '/mine-addresses',
-                    params: {
-                      mode: 'select',
-                      orderId: order.orderId,
-                      selectedAddressId: order.address?.id,
-                    },
-                  })
-                }
+                onAction={canOpenOrderAddressEditor(order) ? handleOpenAddressEdit : undefined}
+                showChevron
               />
             </OrderSectionCard>
           ) : displayStatus === 'pending-shipment' || displayStatus === 'pending-receive' ? (
@@ -529,7 +552,7 @@ export function OrderDetailScreen() {
               <OrderDetailTimeline
                 title={
                   displayStatus === 'pending-shipment'
-                    ? (order.logisticsSummary ?? '商品正在定制中，请耐心等待发货')
+                    ? PENDING_SHIPMENT_TIMELINE_TITLE
                     : renderPendingReceiveLogisticsTitle(order)
                 }
                 detail={displayStatus === 'pending-receive' ? buildLogisticsDetail(order) : undefined}
@@ -537,6 +560,7 @@ export function OrderDetailScreen() {
                 showMore={displayStatus === 'pending-receive'}
                 onPressMore={() => void handleViewLogistics()}
                 address={order.address}
+                onAction={canOpenOrderAddressEditor(order) ? handleOpenAddressEdit : undefined}
               />
             </OrderSectionCard>
           ) : null}
@@ -681,6 +705,16 @@ export function OrderDetailScreen() {
         onClose={closeRefundSuccessSheet}
         onAfterClose={runPendingSheetAction}
         onAction={closeRefundSuccessSheet}
+      />
+
+      <ConfirmDialogModal
+        visible={addressLimitVisible}
+        title="无法修改地址"
+        message="该订单收货地址仅可修改一次，当前已达到修改上限。"
+        cancelLabel="我知道了"
+        confirmLabel="我知道了"
+        onCancel={() => setAddressLimitVisible(false)}
+        onConfirm={() => setAddressLimitVisible(false)}
       />
 
       <SingleActionSheet

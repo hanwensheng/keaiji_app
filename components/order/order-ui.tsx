@@ -9,6 +9,7 @@ import { createButtonLabelStyle } from '@/components/ui/button-text';
 
 import {
   OrderAddressAddIcon,
+  OrderAddressEditButton,
   OrderCustomizingBannerIcon,
   OrderCustomizingIcon,
   OrderDeliveredIcon,
@@ -860,10 +861,14 @@ export function OrderAddressSummary({
   address,
   onPress,
   emptyLabel = '添加收货地址',
+  onAction,
+  showChevron = Boolean(onPress),
 }: {
   address?: OrderRecord['address'];
   onPress?: () => void;
   emptyLabel?: string;
+  onAction?: () => void;
+  showChevron?: boolean;
 }) {
   const { scaleSize } = useDesignScale();
 
@@ -921,7 +926,19 @@ export function OrderAddressSummary({
               ) : null}
             </View>
           </View>
-          <MineChevronIcon size={scaleSize(18)} color="#A7A7A7" />
+          {onAction ? (
+            <Pressable
+              accessibilityLabel="修改地址"
+              hitSlop={8}
+              onPress={(event) => {
+                event.stopPropagation();
+                onAction();
+              }}
+              style={{ marginLeft: scaleSize(12), paddingVertical: scaleSize(6) }}>
+              <OrderAddressEditButton />
+            </Pressable>
+          ) : null}
+          {showChevron ? <MineChevronIcon size={scaleSize(18)} color="#A7A7A7" /> : null}
         </View>
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
@@ -948,6 +965,7 @@ export function OrderDetailTimeline({
   showMore = false,
   onPressMore,
   delivered = false,
+  onAction,
 }: {
   title: ReactNode;
   detail?: string;
@@ -955,6 +973,7 @@ export function OrderDetailTimeline({
   showMore?: boolean;
   onPressMore?: () => void;
   delivered?: boolean;
+  onAction?: () => void;
 }) {
   const { scaleSize } = useDesignScale();
 
@@ -1006,17 +1025,23 @@ export function OrderDetailTimeline({
           ) : null}
 
           {address ? (
-            <Text
-              style={{
-                marginTop: scaleSize(10),
-                color: '#4F4F4F',
-                fontSize: scaleSize(12),
-              }}>
-              {address.region}
-              {address.addressLine}
-              {'\n'}
-              {address.recipientName} {address.phone.slice(0, 3)}****{address.phone.slice(-4)}
-            </Text>
+            <View style={{ marginTop: scaleSize(10), flexDirection: 'row', alignItems: 'flex-end' }}>
+              <Text style={{ flex: 1, color: '#4F4F4F', fontSize: scaleSize(12) }}>
+                {address.region}
+                {address.addressLine}
+                {'\n'}
+                {address.recipientName} {address.phone.slice(0, 3)}****{address.phone.slice(-4)}
+              </Text>
+              {onAction ? (
+                <Pressable
+                  accessibilityLabel="修改地址"
+                  hitSlop={8}
+                  onPress={onAction}
+                  style={{ paddingVertical: scaleSize(4) }}>
+                  <OrderAddressEditButton />
+                </Pressable>
+              ) : null}
+            </View>
           ) : null}
         </View>
       </View>

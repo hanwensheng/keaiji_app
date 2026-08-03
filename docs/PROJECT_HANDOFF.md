@@ -59,6 +59,7 @@ Responsibilities:
 - Restores auth with `initializeAuthSession()` before rendering navigation.
 - Registers the auth-expired redirect to `/mine-login` with the latest `returnTo`.
 - Mounts `GestureHandlerRootView`, `SafeAreaProvider`, navigation theme, root Stack, status bar, global toast, and network monitor.
+- Mounts the silent `OrderShowModelExportManager`: it exports/uploads a best-effort order display GLB after order confirmation opens, retries at most five times, and never blocks payment.
 - Uses the app reset signal as the Stack key so the hidden cache-reset action rebuilds navigation state.
 
 The root loading view is separate from the first-route launch screen. Keep both states coherent when changing branding or startup behavior.
@@ -256,11 +257,15 @@ home submit
      -> uncertain/pending: mine-orders
 ```
 
-Address selection from order confirmation is an in-memory choice scoped to that confirmation flow; it must not call `setDefaultAddress`. Selecting an address for an existing pending-payment order updates only that order's address snapshot. The address-book default flag can change only through the create/edit address form.
+Address selection from order confirmation is an in-memory choice scoped to that confirmation flow; it must not call `setDefaultAddress`. The address-book default flag can change only through the create/edit address form.
+
+For an existing order, pending-payment and pending-shipment address cards show the edit icon. With `addressUpdateNum < 1`, it routes to `/mine-addresses?mode=order-edit&orderId=<id>&selectedAddressId=<id>`; otherwise it explains that the one allowed change has been used. This mode reuses address CRUD, displays the selected radio state, and calls `updateOrderAddress` only after the user presses `提交修改` and confirms the production warning. A successful update must refresh the order snapshot and must never mutate the address-book default flag.
 
 Guest checkout login must preserve the order-confirm `returnTo` through login method, phone, and SMS-code routes. On success, `returnAfterLogin` dismisses the whole authentication sub-stack before pushing `returnTo`; an order-confirm back action must therefore return to the original craft/home stack, never a login screen.
 
 The select-effect center stage uses one active WebView model. On capable devices it renders at `high`; only the existing small/old/low-memory device threshold may reduce quality. Launch preloads the viewer bundle, while startup prefetch starts the initial effect GLB at high priority and remaining assets stay low priority. Do not add a hidden or persistent root WebView as a warmup: iOS native WebViews can outlive a side-swipe transition and intercept the returned screen's touches. The stage must resolve the active cached file before allowing a remote fallback, immediately render its fixed independent grid, and then parse only the active model; select-effect sets its neighbor-parse radius to `0` so background GLTF parsing cannot stutter a user's drag gesture. The grid camera and geometry must never be rebuilt from a model's bounds or copied from the interactive model camera.
+
+Both the home My Designs tab and My Orders list use native `RefreshControl` for pull-to-refresh. Keep vertical bounce enabled even for short or empty lists; each pull must call the remote list repository and retain current cards while the native spinner and title animate. Do not convert this into a local-cache-only reload.
 
 Native splash content is intentionally blank. The Expo splash plugin must use `assets/images/splash-blank.png` at `1px` on a white background; Android `MainActivity` and `Theme.App.SplashScreen` render only this blank resource, while iOS LaunchScreen remains a platform-required blank storyboard. The React `LaunchScreen` is the only user-visible startup presentation.
 

@@ -1,8 +1,18 @@
+import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
-import { MineCard, MineEditIcon, MinePageShell, MinePrimaryButton } from '@/components/mine';
+import {
+  MineCard,
+  MineCheckCircleIcon,
+  MineCircleIcon,
+  MineEditIcon,
+  MinePageShell,
+  MinePrimaryButton,
+} from '@/components/mine';
+import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
+import { showGlobalToast } from '@/components/ui/toast-service';
 import {
   maskPhoneNumber,
   setSelectedOrderAddressId,
@@ -60,19 +70,40 @@ const DEFAULT_ADDRESS_BADGE_SVG = `
  */
 export function AddressManagementScreen() {
   const router = useRouter();
-  const safeBack = useSafeRouterBack('/mine');
   const params = useLocalSearchParams<{
     mode?: string | string[];
     orderId?: string | string[];
     selectionKey?: string | string[];
+    selectedAddressId?: string | string[];
   }>();
   const { scaleSize } = useDesignScale();
   const { profile, loading } = useAccountProfile();
-  const selectionMode = (Array.isArray(params.mode) ? params.mode[0] : params.mode) === 'select';
+  const mode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
+  const selectionMode = mode === 'select';
+  const orderEditMode = mode === 'order-edit';
   const targetOrderId = Array.isArray(params.orderId) ? params.orderId[0] : params.orderId;
+  const safeBack = useSafeRouterBack(
+    orderEditMode && targetOrderId
+      ? `/order-detail?orderId=${encodeURIComponent(targetOrderId)}`
+      : '/mine'
+  );
   const selectionKey = Array.isArray(params.selectionKey) ? params.selectionKey[0] : params.selectionKey;
+  const initialSelectedAddressId = Array.isArray(params.selectedAddressId)
+    ? params.selectedAddressId[0]
+    : params.selectedAddressId;
+  const [selectedAddressId, setSelectedAddressId] = useState(initialSelectedAddressId);
+  const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const addressCount = profile?.addresses.length ?? 0;
   const hasAddresses = addressCount > 0;
+
+  useEffect(() => {
+    if (!orderEditMode || selectedAddressId || !profile?.addresses.length) {
+      return;
+    }
+
+    setSelectedAddressId(profile.addresses.find((address) => address.isDefault)?.id ?? profile.addresses[0]?.id);
+  }, [orderEditMode, profile?.addresses, selectedAddressId]);
 
   const handleSelectAddress = async (addressId: string) => {
     const targetAddress = profile?.addresses.find((address) => address.id === addressId);
@@ -81,15 +112,9 @@ export function AddressManagementScreen() {
       return;
     }
 
-    if (selectionMode && targetOrderId) {
-      await updateOrderAddress(targetOrderId, {
-        id: targetAddress.id,
-        recipientName: targetAddress.recipientName,
-        phone: targetAddress.phone,
-        region: targetAddress.region,
-        addressLine: targetAddress.addressLine,
-        isDefault: targetAddress.isDefault,
-      });
+    if (orderEditMode) {
+      setSelectedAddressId(addressId);
+      return;
     }
 
     if (selectionMode) {
@@ -101,29 +126,123 @@ export function AddressManagementScreen() {
     }
   };
 
+  const handleSubmitOrderAddress = async () => {
+    if (!targetOrderId) {
+      showGlobalToast('订单信息已失效，请返回订单页重试');
+      return;
+    }
+
+    const targetAddress = profile?.addresses.find((address) => address.id === selectedAddressId);
+
+    if (!targetAddress) {
+      showGlobalToast('请选择需要使用的收货地址');
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      await updateOrderAddress(targetOrderId, {
+        id: targetAddress.id,
+        recipientName: targetAddress.recipientName,
+        phone: targetAddress.phone,
+        region: targetAddress.region,
+        addressLine: targetAddress.addressLine,
+        isDefault: targetAddress.isDefault,
+      });
+      setSubmitConfirmVisible(false);
+      showGlobalToast('收货地址已修改');
+      safeBack();
+    } catch (error) {
+      showGlobalToast(error instanceof Error ? error.message : '修改收货地址失败，请稍后重试');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCreateAddress = () => {
+    const returnTo = orderEditMode && targetOrderId
+      ? `/mine-addresses?mode=order-edit&orderId=${encodeURIComponent(targetOrderId)}&selectedAddressId=${encodeURIComponent(selectedAddressId ?? '')}`
+      : undefined;
+
+    router.push({
+      pathname: '/mine-address-create',
+      params: returnTo ? { returnTo } : undefined,
+    });
+  };
+
+  const handleEditAddress = (addressId: string) => {
+    const returnTo = orderEditMode && targetOrderId
+      ? `/mine-addresses?mode=order-edit&orderId=${encodeURIComponent(targetOrderId)}&selectedAddressId=${encodeURIComponent(selectedAddressId ?? '')}`
+      : undefined;
+
+    router.push({
+      pathname: '/mine-address-edit',
+      params: {
+        addressId,
+        ...(returnTo ? { returnTo } : {}),
+      },
+    });
+  };
+
   return (
     <>
       <MinePageShell
-        title="收货地址"
+        title={orderEditMode ? '修改地址' : '收货地址'}
         titleFontSize={16}
         onBack={safeBack}
         bodyPaddingHorizontal={20}
         bodyPaddingTop={12}
-        scrollable={hasAddresses}
+        scrollable={hasAddresses || orderEditMode}
         backgroundColor="#F7F7F7"
         footerBottomMinimum={0}
         footerPaddingTop={8}
         footerBackgroundColor="#FFFFFF"
         footer={
-          hasAddresses ? (
+          orderEditMode ? (
+            <View style={{ flexDirection: 'row', gap: scaleSize(14) }}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={handleCreateAddress}
+                disabled={submitting}
+                style={{
+                  flex: 1,
+                  height: scaleSize(50),
+                  borderRadius: scaleSize(25),
+                  borderWidth: 1,
+                  borderColor: '#B8B8B8',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: submitting ? 0.55 : 1,
+                }}>
+                <Text style={{ color: '#222222', fontSize: scaleSize(14), fontWeight: '500' }}>新建地址</Text>
+              </Pressable>
+              <MinePrimaryButton
+                label={submitting ? '提交中...' : '提交修改'}
+                labelFontWeight="500"
+                disabled={submitting || !selectedAddressId}
+                onPress={() => setSubmitConfirmVisible(true)}
+                style={{ flex: 1, height: scaleSize(50) }}
+              />
+            </View>
+          ) : hasAddresses ? (
             <MinePrimaryButton
               label="新增收货地址"
               labelFontWeight="500"
-              onPress={() => router.push('/mine-address-create')}
+              onPress={handleCreateAddress}
               style={{ height: scaleSize(50) }}
             />
           ) : undefined
         }>
+        {orderEditMode ? (
+          <View style={{ marginBottom: scaleSize(20) }}>
+            <Text style={{ color: '#222222', fontSize: scaleSize(14), fontWeight: '500' }}>
+              发货前最多修改一次地址
+            </Text>
+            <Text style={{ marginTop: scaleSize(10), color: '#8B8B8B', fontSize: scaleSize(12) }}>
+              订单进入生产后，将无法自行修改地址
+            </Text>
+          </View>
+        ) : null}
         {loading ? (
           <View
             style={{
@@ -155,15 +274,31 @@ export function AddressManagementScreen() {
               justifyContent: 'center',
             }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              {orderEditMode ? (
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: selectedAddressId === address.id }}
+                  hitSlop={8}
+                  onPress={() => {
+                    void handleSelectAddress(address.id);
+                  }}
+                  style={{ width: scaleSize(20), marginRight: scaleSize(10) }}>
+                  {selectedAddressId === address.id ? (
+                    <MineCheckCircleIcon size={scaleSize(16)} />
+                  ) : (
+                    <MineCircleIcon size={scaleSize(16)} color="#D9D9D9" />
+                  )}
+                </Pressable>
+              ) : null}
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
-                  if (selectionMode) {
+                  if (selectionMode || orderEditMode) {
                     void handleSelectAddress(address.id);
                     return;
                   }
 
-                  router.push(`/mine-address-edit?addressId=${address.id}`);
+                  handleEditAddress(address.id);
                 }}
                 style={{ flex: 1, paddingRight: scaleSize(12) }}>
                 <Text
@@ -225,7 +360,7 @@ export function AddressManagementScreen() {
 
               <Pressable
                 accessibilityRole="button"
-                onPress={() => router.push(`/mine-address-edit?addressId=${address.id}`)}
+                onPress={() => handleEditAddress(address.id)}
                 style={{
                   width: scaleSize(20),
                   height: scaleSize(20),
@@ -248,7 +383,7 @@ export function AddressManagementScreen() {
             <SvgXml xml={ADDRESS_EMPTY_STATE_SVG} width={scaleSize(169)} height={scaleSize(159)} />
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.push('/mine-address-create')}
+              onPress={handleCreateAddress}
               style={{
                 marginTop: scaleSize(46),
                 width: scaleSize(129),
@@ -275,6 +410,21 @@ export function AddressManagementScreen() {
           </View>
         ) : null}
       </MinePageShell>
+
+      <ConfirmDialogModal
+        visible={submitConfirmVisible}
+        title="确认修改地址？"
+        message="订单进入生产后，将无法自行修改地址，请确认收货信息无误。"
+        cancelLabel="取消"
+        confirmLabel="确认提交"
+        loading={submitting}
+        loadingLabel="提交中..."
+        dismissible={!submitting}
+        onCancel={() => setSubmitConfirmVisible(false)}
+        onConfirm={() => {
+          void handleSubmitOrderAddress();
+        }}
+      />
     </>
   );
 }

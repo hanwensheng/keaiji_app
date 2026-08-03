@@ -40,7 +40,8 @@ import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy-ed
 import type { DiyDraft, DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy-editor/types';
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
 import { useCurrentRouteReturnTo } from '@/hooks/use-current-route-return-to';
-import { loadCachedOrderRecords, loadOrderRecords, type OrderRecord } from '@/features/order';
+import { deleteUserDesignById, loadUserDesigns } from '@/features/my-designs';
+import { loadCachedOrderRecords } from '@/features/order';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useRequireLogin } from '@/hooks/use-require-login';
@@ -127,7 +128,7 @@ type CraftBottomActionsProps = {
  * `my-designs` 对应固定“我的设计”tab，`craft` 对应具体某个设计壳工作区。
  */
 type HomePrimaryTabKey = 'my-designs' | 'craft';
-type MyDesignPendingAction = { type: 'delete'; draftId: string };
+type MyDesignPendingAction = { type: 'delete'; designId: string };
 
 /**
  * 读取单个路由参数，兼容字符串数组。
@@ -408,15 +409,6 @@ function buildCompactLabel(modelName: string) {
   );
 }
 
-function isPaidDesignOrder(order: OrderRecord) {
-  return (
-    Boolean(order.paidAt) ||
-    order.status === 'pending-shipment' ||
-    order.status === 'pending-receive' ||
-    order.status === 'completed'
-  );
-}
-
 /**
  * 工艺页三步完成后的底部操作区。
  */
@@ -559,6 +551,8 @@ export function SelectCraftScreen() {
   const [draftTabs, setDraftTabs] = useState<DiyDraftIndexItem[]>([]);
   const [draftTabDetails, setDraftTabDetails] = useState<Record<string, { brandName?: string; brandLogoUri?: string }>>({});
   const [myDesignItems, setMyDesignItems] = useState<MyDesignCardItem[]>([]);
+  const [myDesignLoadError, setMyDesignLoadError] = useState(false);
+  const [myDesignRefreshing, setMyDesignRefreshing] = useState(false);
   const [hasResolvedDraftOnce, setHasResolvedDraftOnce] = useState(false);
   const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -587,7 +581,7 @@ export function SelectCraftScreen() {
         type: 'draft' as const,
       }));
 
-      if (myDesignItems.length === 0) {
+      if (myDesignItems.length === 0 && !myDesignLoadError) {
         return tabs;
       }
 
@@ -601,7 +595,7 @@ export function SelectCraftScreen() {
         ...tabs.filter((item) => item.draftId !== MY_DESIGNS_TAB_ID),
       ];
     },
-    [draftHeaderTabs, myDesignItems.length]
+    [draftHeaderTabs, myDesignItems.length, myDesignLoadError]
   );
 
   const selectedEffectPreviewSource = useMemo(() => {
@@ -656,83 +650,34 @@ export function SelectCraftScreen() {
   }, []);
 
   /**
-   * 同步本地草稿集合：未支付草稿留在顶部待提交，已支付订单关联草稿进入“我的设计”。
-   *
-   * 性能要点：
-   * - 索引直接提供 pending 草稿展示字段，不读取完整草稿。
-   * - 已支付设计以订单快照为准，完整草稿存在时补充规格与本地预览；草稿缺失时仍可恢复历史作品。
-   * - 仅在确实存在缺少 brandLogo 的草稿时才拉取 catalog 品牌列表回填，
-   *   常态下整次刷新可以完全跳过这个网络/缓存请求。
-   * - 首屏只读取本地订单缓存，远端订单在页面可操作后后台刷新。
+   * 同步本地创作工作区。订单已支付的草稿不再作为可编辑工作区展示；
+   * “我的设计”只由远端 appUserDesign 接口提供。
    */
-  const hydrateDraftTabs = useCallback(async (orderRecords?: OrderRecord[]) => {
-    const indexItems = await readDiyDraftIndex();
-
-    const orders = orderRecords ?? (await loadCachedOrderRecords().catch(() => [] as OrderRecord[]));
-    const paidOrdersByDraftId = new Map<string, OrderRecord>();
-
-    for (const order of orders.filter(isPaidDesignOrder)) {
-      const draftId = order.product.draftId;
-
-      if (draftId && !paidOrdersByDraftId.has(draftId)) {
-        paidOrdersByDraftId.set(draftId, order);
-      }
-    }
-
-    const paidDraftIds = new Set(paidOrdersByDraftId.keys());
+  const hydrateDraftTabs = useCallback(async () => {
+    const [indexItems, cachedOrders] = await Promise.all([
+      readDiyDraftIndex(),
+      loadCachedOrderRecords().catch(() => []),
+    ]);
+    const paidDraftIds = new Set(
+      cachedOrders
+        .filter((order) => (
+          order.status === 'pending-shipment' ||
+          order.status === 'pending-receive' ||
+          order.status === 'completed'
+        ))
+        .map((order) => order.product.draftId)
+        .filter((draftId): draftId is string => Boolean(draftId))
+    );
     const pendingDraftItems = indexItems.filter((item) => !paidDraftIds.has(item.draftId));
-    const indexedDraftsById = new Map(indexItems.map((item) => [item.draftId, item]));
 
     // 仅在确实需要回填 logo 时才请求品牌目录，避免每次切换工作区都触发一次。
     const needsBrandLogoFallback =
-      Array.from(paidOrdersByDraftId.keys()).some((draftId) => !indexedDraftsById.get(draftId)?.brandLogoUri) ||
       pendingDraftItems.some((item) => !item.brandLogoUri);
     const catalogBrandsPromise: Promise<CatalogBrand[]> = needsBrandLogoFallback
       ? listCatalogBrands().catch(() => [] as CatalogBrand[])
       : Promise.resolve([]);
 
-    const paidLoadPromise = Promise.all(
-      Array.from(paidOrdersByDraftId.entries()).map(async ([draftId, order]) => {
-        const draft = await loadDiyDraft(draftId);
-
-        return {
-          draftId,
-          order,
-          item: indexedDraftsById.get(draftId),
-          draft,
-        };
-      })
-    );
-
-    const [catalogBrands, paidLoaded] = await Promise.all([catalogBrandsPromise, paidLoadPromise]);
-
-    const paidDesignItems: MyDesignCardItem[] = paidLoaded.map(({ draftId, order, item, draft }) => {
-      const product = draft?.product ?? order.product;
-      const modelName = product.modelName || item?.modelName || '未命名机型';
-
-      return {
-        draftId,
-        brandName: product.brandName ?? item?.brandName,
-        modelName,
-        compactLabel: buildCompactLabel(modelName),
-        effectLabel: product.effectLabel,
-        materialLabel: product.materialLabel,
-        materialVariantLabel: draft?.product.materialVariantLabel,
-        updatedAt: draft?.updatedAt ?? order.updatedAt,
-        brandLogoUri:
-          draft?.product.brandLogoUri ??
-          item?.brandLogoUri ??
-          resolveBrandLogoFromCatalog(product.brandName ?? item?.brandName, catalogBrands),
-        previewUri:
-          draft?.renderedPreviewRemoteUri ??
-          draft?.renderedPreviewUri ??
-          draft?.summary.renderedPreviewRemoteUri ??
-          draft?.summary.renderedPreviewUri ??
-          order.product.previewUri ??
-          draft?.summary.coverPreviewUri ??
-          item?.coverPreviewUri,
-      };
-    });
+    const catalogBrands = await catalogBrandsPromise;
 
     const pendingDraftDetails: Record<string, { brandName?: string; brandLogoUri?: string }> = {};
 
@@ -747,11 +692,48 @@ export function SelectCraftScreen() {
     setDraftTabDetails(pendingDraftDetails);
 
     return {
-      paidDraftIds,
       pendingDraftItems,
-      paidDesignItems,
     };
   }, []);
+
+  const hydrateMyDesigns = useCallback(async () => {
+    if (!getAccessToken()) {
+      setMyDesignItems([]);
+      setMyDesignLoadError(false);
+      return;
+    }
+
+    try {
+      const designs = await loadUserDesigns();
+      setMyDesignItems(designs.map((design) => ({
+        designId: design.id,
+        brandName: design.brandName,
+        modelName: design.modelName,
+        compactLabel: buildCompactLabel(design.modelName),
+        effectLabel: design.effectLabel,
+        materialLabel: design.materialLabel,
+        updatedAt: design.updatedAt,
+        previewUri: design.showImg,
+      })));
+      setMyDesignLoadError(false);
+    } catch {
+      setMyDesignItems([]);
+      setMyDesignLoadError(true);
+    }
+  }, []);
+
+  const handleRefreshMyDesigns = useCallback(async () => {
+    if (myDesignRefreshing) {
+      return;
+    }
+
+    try {
+      setMyDesignRefreshing(true);
+      await hydrateMyDesigns();
+    } finally {
+      setMyDesignRefreshing(false);
+    }
+  }, [hydrateMyDesigns, myDesignRefreshing]);
 
   /**
    * 读取当前会话草稿。
@@ -777,7 +759,6 @@ export function SelectCraftScreen() {
 
       const nextDraftTabsResult = await hydrateDraftTabs();
       setDraftTabs(nextDraftTabsResult.pendingDraftItems);
-      setMyDesignItems(nextDraftTabsResult.paidDesignItems);
       setCurrentDraftId(null);
       setCurrentModel('选择手机型号');
       setSelectedEffectKey(null);
@@ -794,26 +775,7 @@ export function SelectCraftScreen() {
     }
 
     const nextDraftTabsResult = await hydrateDraftTabs();
-    const paidDraftIds = nextDraftTabsResult.paidDraftIds;
     setDraftTabs(nextDraftTabsResult.pendingDraftItems);
-    setMyDesignItems(nextDraftTabsResult.paidDesignItems);
-
-    if (paidDraftIds.has(nextDraft.draftId)) {
-      await clearActiveDiyDraftId();
-      setCurrentDraftId(null);
-      setCurrentModel('选择手机型号');
-      setSelectedEffectKey(null);
-      setSelectedEffectLabel(null);
-      setSelectedMaterialKey(null);
-      setSelectedMaterialLabel(null);
-      setSelectedVariantKey(null);
-      setDiySummary(null);
-      setPreviewModelAssets({});
-      setActiveHomePrimaryTab('my-designs');
-      hasResolvedDraftOnceRef.current = true;
-      setHasResolvedDraftOnce(true);
-      return;
-    }
 
     setCurrentDraftId(nextDraft.draftId);
     setCurrentModel(nextDraft.product.modelName);
@@ -932,28 +894,17 @@ export function SelectCraftScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      let active = true;
       previewOpeningRef.current = false;
       setPreviewing(false);
       void runHydrateDraft();
       void hydrateCatalogOptions();
 
-      void loadOrderRecords()
-        .then((orders) => hydrateDraftTabs(orders))
-        .then((result) => {
-          if (!active) {
-            return;
-          }
-
-          setDraftTabs(result.pendingDraftItems);
-          setMyDesignItems(result.paidDesignItems);
-        })
-        .catch(() => undefined);
+      void hydrateMyDesigns();
 
       return () => {
-        active = false;
+        // The hydrate functions own their cancellation/identity checks.
       };
-    }, [hydrateCatalogOptions, hydrateDraftTabs, runHydrateDraft])
+    }, [hydrateCatalogOptions, hydrateMyDesigns, runHydrateDraft])
   );
 
   const selectedEffectTitle =
@@ -978,7 +929,12 @@ export function SelectCraftScreen() {
   );
   const hasCompletedCraftSteps = hasCompletedEffectStep && hasCompletedMaterialStep && hasCompletedEditorStep;
   const craftTabActive = activeHomePrimaryTab === 'craft' && Boolean(currentDraftId);
-  const showHomeOverlay = hasResolvedDraftOnce && !currentDraftId && draftTabs.length === 0 && myDesignItems.length === 0;
+  const showHomeOverlay =
+    hasResolvedDraftOnce &&
+    !currentDraftId &&
+    draftTabs.length === 0 &&
+    myDesignItems.length === 0 &&
+    !myDesignLoadError;
   const myDesignActionSheetConfig = useMemo(() => {
     if (myDesignPendingAction?.type === 'delete') {
       return {
@@ -1086,7 +1042,6 @@ export function SelectCraftScreen() {
         handleHomeDraftCreated(nextDraft);
         void hydrateDraftTabs().then((result) => {
           setDraftTabs(result.pendingDraftItems);
-          setMyDesignItems(result.paidDesignItems);
         }).catch(() => undefined);
         return;
       }
@@ -1112,7 +1067,6 @@ export function SelectCraftScreen() {
         handleHomeDraftCreated(nextDraft);
         void hydrateDraftTabs().then((result) => {
           setDraftTabs(result.pendingDraftItems);
-          setMyDesignItems(result.paidDesignItems);
         }).catch(() => undefined);
         return;
       }
@@ -1293,7 +1247,6 @@ export function SelectCraftScreen() {
       const nextDraftTabsResult = await hydrateDraftTabs();
       const remainingDrafts = nextDraftTabsResult.pendingDraftItems;
       setDraftTabs(nextDraftTabsResult.pendingDraftItems);
-      setMyDesignItems(nextDraftTabsResult.paidDesignItems);
 
       if (remainingDrafts[0]?.draftId) {
         await setActiveDiyDraftId(remainingDrafts[0].draftId);
@@ -1327,8 +1280,8 @@ export function SelectCraftScreen() {
 
     try {
       setTransitioningMessage('正在整理我的设计');
-      await deleteDiyDraft(myDesignPendingAction.draftId);
-      await hydrateDraft();
+      await deleteUserDesignById(myDesignPendingAction.designId);
+      await hydrateMyDesigns();
       showToast('已删除设计');
     } catch {
       showToast('删除失败，请稍后重试');
@@ -1336,7 +1289,7 @@ export function SelectCraftScreen() {
       setTransitioningMessage(null);
       setMyDesignPendingAction(null);
     }
-  }, [hydrateDraft, myDesignPendingAction, showToast]);
+  }, [hydrateMyDesigns, myDesignPendingAction, showToast]);
 
   return (
     <>
@@ -1373,24 +1326,33 @@ export function SelectCraftScreen() {
           {activeHomePrimaryTab === 'my-designs' && !showHomeOverlay ? (
             <MyDesignsPanel
               items={myDesignItems}
-              onPressItem={(draftId) => {
+              errorMessage={myDesignLoadError ? '我的设计加载失败，请检查网络后重试。' : null}
+              refreshing={myDesignRefreshing}
+              onRefresh={() => {
+                void handleRefreshMyDesigns();
+              }}
+              onRetry={() => {
+                void handleRefreshMyDesigns();
+              }}
+              onPressItem={(designId) => {
                 router.push({
                   pathname: '/my-design-detail',
                   params: {
-                    draftId,
+                    designId,
                   },
                 });
               }}
-              onLongPressItem={(draftId) => {
+              onLongPressItem={(designId) => {
                 setMyDesignPendingAction({
                   type: 'delete',
-                  draftId,
+                  designId,
                 });
               }}
             />
           ) : currentDraftId ? (
             <ScrollView
-              bounces={false}
+              bounces
+              alwaysBounceVertical
               showsVerticalScrollIndicator={false}
               style={{
                 flex: 1,

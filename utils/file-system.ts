@@ -191,3 +191,23 @@ export async function readFileBase64(uri: string) {
 
   return commaIndex >= 0 ? dataUrl.slice(commaIndex + 1) : dataUrl;
 }
+
+export async function writeBase64File(params: {
+  base64: string;
+  directory?: string;
+  fileName: string;
+}) {
+  if (IS_WEB) {
+    return `data:application/octet-stream;base64,${params.base64}`;
+  }
+
+  const directory = `${LegacyFileSystem.documentDirectory}${params.directory ?? 'temporary-assets'}/`;
+  await LegacyFileSystem.makeDirectoryAsync(directory, { intermediates: true });
+  const uri = `${directory}${params.fileName}`;
+
+  await LegacyFileSystem.writeAsStringAsync(uri, params.base64, {
+    encoding: LegacyFileSystem.EncodingType.Base64,
+  });
+
+  return uri;
+}

@@ -209,7 +209,7 @@ export function MyOrdersScreen() {
 
     try {
       setRefreshing(true);
-      await refresh();
+      await refresh({ silent: true });
     } catch {
       // toast handled by hook error message effect
     } finally {
@@ -419,10 +419,20 @@ export function MyOrdersScreen() {
         </View>
 
         <ScrollView
-          bounces={false}
+          bounces
+          alwaysBounceVertical
           showsVerticalScrollIndicator={false}
           style={{ flex: 1 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void handleRefresh()} tintColor="#222222" />}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void handleRefresh()}
+              tintColor="#222222"
+              colors={['#222222']}
+              title={refreshing ? '正在更新订单' : undefined}
+              titleColor="#777777"
+            />
+          }
           scrollEventThrottle={16}
           onScroll={(event) => {
             const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
@@ -617,12 +627,12 @@ function OrderListCard({
               <OrderActionButton label="取消订单" width={88} onPress={onCancel} />
               <OrderPaymentCountdownButton countdown={paymentCountdown} onPress={onPay} />
             </>
-          ) : displayStatus === 'pending-shipment' && canRefundPendingShipment ? (
-            <OrderCountdownActionButton
-              label="申请退款"
-              countdown={displayRefundCountdown}
-              onPress={onRefund}
-            />
+          ) : displayStatus === 'pending-shipment' ? (
+            <>
+              {canRefundPendingShipment ? (
+                <OrderCountdownActionButton label="申请退款" countdown={displayRefundCountdown} onPress={onRefund} />
+              ) : null}
+            </>
           ) : displayStatus === 'pending-receive' ? (
             <>
               <OrderActionButton label="查看物流" width={88} onPress={onViewLogistics} />

@@ -5,6 +5,7 @@ import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 
 window.PhoneCaseViewerRuntime = {
   THREE,
@@ -14,4 +15,5 @@ window.PhoneCaseViewerRuntime = {
   OrbitControls,
   RoomEnvironment,
   STLLoader,
+  GLTFExporter,
 };

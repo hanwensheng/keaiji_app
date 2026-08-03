@@ -3027,6 +3027,57 @@
         "security": []
       }
     },
+    "/v1/ordOrder/updateDeliveryInfo": {
+      "post": {
+        "summary": "修改收货信息",
+        "deprecated": false,
+        "description": "发货前的订单可修改收货信息",
+        "operationId": "updateDeliveryInfoUsingPOST",
+        "tags": [
+          "订单"
+        ],
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "token",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrdOrderUpdateAO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "201": { "description": "Created", "headers": {} },
+          "401": { "description": "Unauthorized", "headers": {} },
+          "403": { "description": "Forbidden", "headers": {} },
+          "404": { "description": "Not Found", "headers": {} }
+        },
+        "security": []
+      }
+    },
     "/v1/ordOrder/confirmReceipt/{pkId}": {
       "post": {
         "summary": "确认收货",
@@ -5233,6 +5284,10 @@
             "description": "显示用图",
             "example": "显示用图"
           },
+          "showModel": {
+            "type": "string",
+            "description": "最终展示模型 GLB 地址"
+          },
           "userEmail": {
             "type": "string",
             "description": "用户email",
@@ -5353,6 +5408,10 @@
             "type": "string",
             "description": "显示用图",
             "example": "显示用图"
+          },
+          "showModel": {
+            "type": "string",
+            "description": "最终展示模型 GLB 地址"
           },
           "userEmail": {
             "type": "string",
@@ -6820,6 +6879,12 @@
           "showImg"
         ],
         "properties": {
+          "addressUpdateNum": {
+            "type": "integer",
+            "format": "int32",
+            "description": "收货地址已修改次数",
+            "example": 0
+          },
           "address": {
             "type": "string",
             "description": "收货地址（组装地址信息存入）",
@@ -7033,10 +7098,23 @@
             "description": "退款申请时间",
             "example": "2023-02-15 13:38:37"
           },
+          "addressUpdateNum": {
+            "type": "integer",
+            "format": "int32",
+            "description": "收货地址已修改次数"
+          },
           "showImg": {
             "type": "string",
             "description": "显示用图",
             "example": "http://xianshi.com"
+          },
+          "showModel": {
+            "type": "string",
+            "description": "最终展示模型 GLB 地址"
+          },
+          "showModel": {
+            "type": "string",
+            "description": "最终展示模型 GLB 地址"
           },
           "trackingNumber": {
             "type": "string",
@@ -7315,10 +7393,19 @@
             "description": "退款申请时间",
             "example": "2023-02-15 13:38:37"
           },
+          "addressUpdateNum": {
+            "type": "integer",
+            "format": "int32",
+            "description": "收货地址已修改次数"
+          },
           "showImg": {
             "type": "string",
             "description": "显示用图",
             "example": "http://xianshi.com"
+          },
+          "showModel": {
+            "type": "string",
+            "description": "最终展示模型 GLB 地址"
           },
           "trackingNumber": {
             "type": "string",
@@ -7348,6 +7435,32 @@
           }
         },
         "title": "OrdOrderBeanVO"
+      },
+      "OrdOrderUpdateAO": {
+        "type": "object",
+        "required": [
+          "pkId"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "收货地址"
+          },
+          "pkId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "订单ID"
+          },
+          "recipient": {
+            "type": "string",
+            "description": "收件人"
+          },
+          "recipientPhone": {
+            "type": "string",
+            "description": "收件人联系方式"
+          }
+        },
+        "title": "OrdOrderUpdateAO"
       },
       "OrdOrderReviewBean": {
         "type": "object",

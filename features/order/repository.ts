@@ -8,7 +8,8 @@ import { getCurrentAccountStorageScope, loadAccountProfile, normalizePhoneNumber
 import { backfillDiyDraftCatalogIdentity } from '@/features/diy-editor/catalog-identity';
 import { loadDiyDraft, saveDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyCraftMode, DiyDraft } from '@/features/diy-editor/types';
-import { uploadImageToRemote } from '@/features/app-cache/upload-repository';
+import { uploadAssetToRemote, uploadImageToRemote } from '@/features/app-cache/upload-repository';
+import { deleteFileIfExists } from '@/utils/file-system';
 import {
   isWechatPayPendingConfirmationError,
   parseWechatPayOptions,
@@ -73,6 +74,18 @@ export class PendingPaymentOrderError extends Error {
 
 export function isPendingPaymentOrderError(error: unknown): error is PendingPaymentOrderError {
   return error instanceof PendingPaymentOrderError;
+}
+
+export function canUpdateOrderAddress(order: Pick<OrderRecord, 'status' | 'addressUpdateNum'>) {
+  return (
+    canOpenOrderAddressEditor(order) &&
+    (order.addressUpdateNum ?? 0) < 1
+  );
+}
+
+/** Pending orders keep an entry point so a consumed quota can explain why it is unavailable. */
+export function canOpenOrderAddressEditor(order: Pick<OrderRecord, 'status'>) {
+  return order.status === 'pending-payment' || order.status === 'pending-shipment';
 }
 
 function isWechatPayCanceled(error: unknown) {
@@ -416,6 +429,7 @@ function mergeOrderProductSnapshot(
     caseMaterialImageUri: remoteProduct.caseMaterialImageUri ?? savedProduct.caseMaterialImageUri,
     caseMaskImageUri: remoteProduct.caseMaskImageUri ?? savedProduct.caseMaskImageUri,
     caseModelGlbUri: remoteProduct.caseModelGlbUri ?? savedProduct.caseModelGlbUri,
+    showModelUri: remoteProduct.showModelUri ?? savedProduct.showModelUri,
     backgroundTextureUri: remoteProduct.backgroundTextureUri ?? savedProduct.backgroundTextureUri,
     backgroundLayerOpacity: remoteProduct.backgroundLayerOpacity ?? savedProduct.backgroundLayerOpacity,
     foregroundTextureUri: remoteProduct.foregroundTextureUri ?? savedProduct.foregroundTextureUri,
@@ -428,12 +442,6 @@ function mergeOrderProductSnapshot(
 }
 
 function resolveRefreshedOrderAddress(remoteOrder: OrderRecord, cachedOrder?: OrderRecord) {
-  // Address changes for an unpaid order are local until payment completes. The order API
-  // still returns its original address, so do not let a focus refresh roll the choice back.
-  if (remoteOrder.status === 'pending-payment' && cachedOrder?.address) {
-    return cachedOrder.address;
-  }
-
   return remoteOrder.address ?? cachedOrder?.address;
 }
 
@@ -709,6 +717,7 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
       caseMaterialImageUri: readString(raw, ['caseMaterialImage', 'caseMaterialImageUri', 'caseImg']),
       caseMaskImageUri: readString(raw, ['caseMaskImage', 'caseMaskImageUri', 'caseMaskImg', 'phoneMaskImage', 'phoneMaskImg', 'maskImg', 'maskImage']),
       caseModelGlbUri: readString(raw, ['caseModelGlb', 'caseModelGlbUri', 'caseGlb', 'caseGlbUri', 'modelGlb', 'modelGlbUri', 'modelLink3d', 'phoneCaseLink3d', 'caseLink3d', 'link3d']),
+      showModelUri: readString(raw, ['showModel']),
       backgroundTextureUri: backgroundTextureUri || (printImg2Uri ? printImg1Uri : undefined),
       foregroundTextureUri: foregroundTextureUri || printImg2Uri || printImg1Uri,
       modelName: readString(raw, ['modelName']) || '未命名机型',
@@ -762,6 +771,7 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
     shippedAt,
     completedAt,
     updatedAt,
+    addressUpdateNum: Math.max(0, readNumber(raw, ['addressUpdateNum']) ?? 0),
     review,
   });
 }
@@ -1074,6 +1084,37 @@ async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderPro
   };
 }
 
+async function resolveOrderShowModel(input: CreateOrderInput) {
+  const sourceUri = input.compiledShowModelUri ?? input.product.showModelUri;
+  const remoteUri = normalizeRemoteHttpUrl(sourceUri);
+
+  if (remoteUri) {
+    return remoteUri;
+  }
+
+  if (!sourceUri) {
+    return undefined;
+  }
+
+  try {
+    const uploadResult = await uploadAssetToRemote({
+      uri: sourceUri,
+      fileName: `order-show-model-${Date.now()}.glb`,
+      contentType: 'model/gltf-binary',
+    });
+
+    return uploadResult.showUrl;
+  } catch (error) {
+    debugOrder('show model upload skipped', {
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return undefined;
+  } finally {
+    // The exported GLB is an order-scoped temporary asset. Its OSS copy is the durable source.
+    deleteFileIfExists(sourceUri);
+  }
+}
+
 async function uploadOrderReviewImages(input: SubmitOrderReviewInput) {
   const imageAssets = input.imageAssets ?? [];
 
@@ -1215,6 +1256,7 @@ async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string
   }
 
   const printImages = await resolveOrderPrintImages(draft, input.product);
+  const showModel = await resolveOrderShowModel(input);
 
   return {
     address: `${input.address.region}${input.address.addressLine}`.trim(),
@@ -1240,6 +1282,7 @@ async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string
     recipient: input.address.recipientName,
     recipientPhone: normalizePhoneNumber(input.address.phone),
     showImg: printImages.previewUri,
+    showModel,
   };
 }
 
@@ -1329,6 +1372,7 @@ export async function createPaidOrder(input: CreateOrderInput) {
     backgroundTextureUri: isDualLayerDesign ? payload.printImg1 ?? phaseOneInput.product.backgroundTextureUri : undefined,
     foregroundTextureUri:
       (isDualLayerDesign ? payload.printImg2 : payload.printImg1) ?? phaseOneInput.product.foregroundTextureUri,
+    showModelUri: payload.showModel ?? phaseOneInput.product.showModelUri,
   };
   debugOrder('create order request payload', payload);
   const saveResult = await orderApi.save(payload);
@@ -1499,14 +1543,60 @@ export async function updateOrderAddress(orderId: string, address: OrderAddressS
     return null;
   }
 
+  if (!canUpdateOrderAddress(currentOrder)) {
+    throw new Error('该订单收货地址仅可修改一次，当前已达到修改上限。');
+  }
+
+  if (!getAccessToken()) {
+    throw new Error('请先登录后再修改收货地址。');
+  }
+
+  const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(currentOrder));
+
+  if (remoteIdentifier === undefined) {
+    throw new Error('当前订单缺少远端主键，无法修改收货地址。');
+  }
+
+  const normalizedAddress = normalizeAddress(address);
+
+  if (!normalizedAddress) {
+    throw new Error('收货地址不能为空。');
+  }
+  try {
+    const result = await orderApi.updateDeliveryInfo({
+      pkId: remoteIdentifier,
+      recipient: normalizedAddress.recipientName,
+      recipientPhone: normalizePhoneNumber(normalizedAddress.phone),
+      address: `${normalizedAddress.region}${normalizedAddress.addressLine}`.trim(),
+    });
+
+    unwrapApiResult(result, {
+      allowEmpty: true,
+      fallbackMessage: '修改收货地址失败。',
+    });
+  } catch (error) {
+    // Production may have started between rendering the action and submitting it.
+    // Refresh so UI immediately obeys the server-authoritative status/count.
+    await refreshOrderByIdentity(currentOrder);
+    throw error;
+  }
+
   const nextOrder = normalizeOrderRecord({
     ...currentOrder,
-    address: normalizeAddress(address),
+    address: normalizedAddress,
+    addressUpdateNum: (currentOrder.addressUpdateNum ?? 0) + 1,
     updatedAt: new Date().toISOString(),
   });
 
   await mergeOrdersIntoCache([nextOrder]);
   notifyOrderRecordUpdated(nextOrder);
+  // The write endpoint is the success boundary. A delayed detail query must not turn a
+  // completed address update into a false user-facing failure.
+  void refreshOrderByIdentity(nextOrder).then((refreshedOrder) => {
+    if (refreshedOrder) {
+      notifyOrderRecordUpdated(refreshedOrder);
+    }
+  });
   return nextOrder;
 }
 

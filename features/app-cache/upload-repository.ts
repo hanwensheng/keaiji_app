@@ -3,14 +3,15 @@ import { authApi } from '@/api/modules';
 import type { SecureImageUploadData } from '@/api/modules/openapi-types';
 import { readFileBytes } from '@/utils/file-system';
 
-type UploadImageInput = {
+type UploadAssetInput = {
   contentType?: string | null;
   fileName?: string | null;
   objectName?: string;
+  signal?: AbortSignal;
   uri: string;
 };
 
-type UploadImageResult = {
+type UploadAssetResult = {
   objectName: string;
   showUrl: string;
   uploadUrl: string;
@@ -44,6 +45,10 @@ function guessExtension(contentType?: string | null, fileName?: string | null) {
     return '.webp';
   }
 
+  if (contentType?.includes('gltf-binary')) {
+    return '.glb';
+  }
+
   return '.jpg';
 }
 
@@ -64,6 +69,10 @@ function normalizeContentType(contentType?: string | null, fileName?: string | n
     return 'image/webp';
   }
 
+  if (extension === '.glb') {
+    return 'model/gltf-binary';
+  }
+
   return 'image/jpeg';
 }
 
@@ -77,7 +86,9 @@ function buildDefaultObjectName(contentType?: string | null, fileName?: string |
     .toLowerCase();
   const baseName = normalizedBaseName || 'upload';
 
-  return `app/img/${Date.now()}-${baseName}${extension}`;
+  const folder = contentType?.includes('gltf-binary') || extension === '.glb' ? 'app/model' : 'app/img';
+
+  return `${folder}/${Date.now()}-${baseName}${extension}`;
 }
 
 function extractSingleUploadPayload(data?: SecureImageUploadData | null) {
@@ -94,7 +105,7 @@ function extractSingleUploadPayload(data?: SecureImageUploadData | null) {
   };
 }
 
-export async function uploadImageToRemote(input: UploadImageInput): Promise<UploadImageResult> {
+export async function uploadAssetToRemote(input: UploadAssetInput): Promise<UploadAssetResult> {
   const objectName = normalizeObjectNameSegment(
     input.objectName?.trim() || buildDefaultObjectName(input.contentType, input.fileName)
   );
@@ -116,9 +127,10 @@ export async function uploadImageToRemote(input: UploadImageInput): Promise<Uplo
 
   const response = await fetch(uploadUrl, {
     method: 'PUT',
+    signal: input.signal,
     headers: {
       'Content-Type': contentType,
-      'x-oss-content-length-range': '1,10485760',
+      'x-oss-content-length-range': '1,52428800',
       'x-oss-forbid-overwrite': 'true',
     },
     body: fileBytes,
@@ -126,7 +138,7 @@ export async function uploadImageToRemote(input: UploadImageInput): Promise<Uplo
 
   if (!response.ok) {
     const errorText = await response.text().catch(() => '');
-    throw new Error(errorText?.trim() || `图片上传失败 (${response.status})。`);
+    throw new Error(errorText?.trim() || `资源上传失败 (${response.status})。`);
   }
 
   return {
@@ -135,3 +147,6 @@ export async function uploadImageToRemote(input: UploadImageInput): Promise<Uplo
     uploadUrl,
   };
 }
+
+/** @deprecated Use uploadAssetToRemote for images and binary assets. */
+export const uploadImageToRemote = uploadAssetToRemote;

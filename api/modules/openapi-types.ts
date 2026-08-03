@@ -181,6 +181,7 @@ export type AppUserDesignBean = {
   printImg1?: string;
   printImg2?: string;
   showImg?: string;
+  showModel?: string;
   userEmail?: string;
   userId?: ApiId;
   userImg?: string;
@@ -207,6 +208,7 @@ export type AppUserDesignBeanVO = {
   printImg1?: string;
   printImg2?: string;
   showImg?: string;
+  showModel?: string;
   userEmail?: string;
   userId?: ApiId;
   userImg?: string;
@@ -425,6 +427,7 @@ export type OrdCouponBeanVO = {
 
 export type OrdOrderBean = {
   address?: string;
+  addressUpdateNum?: number;
   brandId: ApiId;
   brandName: string;
   cancelTime?: string;
@@ -465,6 +468,7 @@ export type OrdOrderBean = {
   recipientPhone?: string;
   refundTime?: string;
   showImg: string;
+  showModel?: string;
   trackingNumber?: string;
   userEmail?: string;
   userId?: ApiId;
@@ -482,6 +486,7 @@ export type OrdOrderBeanAO = {
 
 export type OrdOrderBeanVO = {
   address?: string;
+  addressUpdateNum?: number;
   brandId?: ApiId;
   brandName?: string;
   cancelTime?: string;
@@ -522,11 +527,22 @@ export type OrdOrderBeanVO = {
   recipientPhone?: string;
   refundTime?: string;
   showImg?: string;
+  showModel?: string;
   trackingNumber?: string;
   userEmail?: string;
   userId?: ApiId;
   userImg?: string;
   userName?: string;
+};
+
+/**
+ * 发货前修改订单收货快照。
+ */
+export type OrdOrderUpdateAO = {
+  address?: string;
+  pkId: ApiId;
+  recipient?: string;
+  recipientPhone?: string;
 };
 
 export type OrdOrderReviewBean = {

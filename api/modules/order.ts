@@ -9,6 +9,7 @@ import type {
   OrdOrderBean,
   OrdOrderBeanAO,
   OrdOrderBeanVO,
+  OrdOrderUpdateAO,
   OrdOrderReviewBean,
   OrdOrderReviewBeanAO,
   OrdOrderReviewBeanVO,
@@ -67,6 +68,10 @@ export const orderApi = {
 
   save(payload: OrdOrderBean, config?: ApiRequestConfig) {
     return http.post<ApiResult>('/v1/ordOrder/save', payload, config);
+  },
+
+  updateDeliveryInfo(payload: OrdOrderUpdateAO, config?: ApiRequestConfig) {
+    return http.post<ApiResult>('/v1/ordOrder/updateDeliveryInfo', payload, config);
   },
 };
 

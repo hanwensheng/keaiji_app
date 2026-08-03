@@ -19,7 +19,6 @@ import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
 import { showGlobalToast } from '@/components/ui/toast-service';
 import { normalizePhoneNumber, type AccountAddressInput, useAccountProfile } from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
-import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
 
 type AddressFormMode = 'create' | 'edit';
 
@@ -125,8 +124,11 @@ function AddressFieldRow({
 
 function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
   const router = useRouter();
-  const safeBack = useSafeRouterBack('/mine-addresses');
-  const params = useLocalSearchParams<{ addressId?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    addressId?: string | string[];
+    returnTo?: string | string[];
+  }>();
+  const returnTo = pickFirstParam(params.returnTo);
   const { scaleSize } = useDesignScale();
   const { profile, loading, addAddress, updateAddress, deleteAddress, parseAddressText } = useAccountProfile();
   const [form, setForm] = useState<AccountAddressInput>(EMPTY_ADDRESS_FORM);
@@ -139,6 +141,20 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
     () => profile?.addresses.find((address) => address.id === addressId) ?? null,
     [addressId, profile?.addresses]
   );
+
+  const navigateBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
+    if (returnTo) {
+      router.replace(returnTo as never);
+      return;
+    }
+
+    router.replace('/mine-addresses');
+  };
   const normalizedPhone = normalizePhoneNumber(form.phone);
   const submitDisabled =
     loading ||
@@ -284,12 +300,12 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
 
     if (mode === 'edit' && addressId) {
       await updateAddress(addressId, payload);
-      safeBack();
+      navigateBack();
       return;
     }
 
     await addAddress(payload);
-    safeBack();
+    navigateBack();
   };
 
   const handleDelete = async () => {
@@ -299,14 +315,14 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
 
     await deleteAddress(addressId);
     setDeleteDialogVisible(false);
-    safeBack();
+    navigateBack();
   };
 
   return (
     <>
       <MinePageShell
         title={mode === 'edit' ? '编辑收货地址' : '新增收货地址'}
-        onBack={safeBack}
+        onBack={navigateBack}
         bodyPaddingHorizontal={20}
         bodyPaddingTop={12}
         rightSlotWidth={mode === 'edit' ? 52 : 36}

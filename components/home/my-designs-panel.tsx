@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import type { ImageSourcePropType } from 'react-native';
-import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { useDesignScale } from '@/hooks/use-design-scale';
 
@@ -10,8 +10,8 @@ const MY_DESIGNS_PLACEHOLDER_IMAGE = require('@/assets/images/default-phone.png'
  * “我的设计”列表页中的单个设计卡片数据。
  */
 export type MyDesignCardItem = {
-  /** 草稿 ID。 */
-  draftId: string;
+  /** 远端“我的设计”主键。 */
+  designId: string;
   /** 手机品牌。 */
   brandName?: string;
   /** 手机品牌接口返回的 logo。 */
@@ -30,17 +30,19 @@ export type MyDesignCardItem = {
   updatedAt: string;
   /** 优先展示的预览图。 */
   previewUri?: string;
-  /** 只读设计（例如远端历史记录），不支持复制/长按删除。 */
-  readOnly?: boolean;
 };
 
 type MyDesignsPanelProps = {
   /** 设计卡片集合。 */
   items: MyDesignCardItem[];
   /** 点击卡片时触发。 */
-  onPressItem?: (draftId: string) => void;
+  onPressItem?: (designId: string) => void;
   /** 长按卡片时触发删除。 */
-  onLongPressItem?: (draftId: string) => void;
+  onLongPressItem?: (designId: string) => void;
+  errorMessage?: string | null;
+  onRetry?: () => void;
+  refreshing?: boolean;
+  onRefresh?: () => void;
 };
 
 function BrandMark({
@@ -79,8 +81,8 @@ function MyDesignCard({
 }: {
   item: MyDesignCardItem;
   cardWidth: number;
-  onPress?: (draftId: string) => void;
-  onLongPress?: (draftId: string) => void;
+  onPress?: (designId: string) => void;
+  onLongPress?: (designId: string) => void;
 }) {
   const { scaleSize } = useDesignScale();
   const hasTriggeredLongPressRef = useRef(false);
@@ -92,12 +94,8 @@ function MyDesignCard({
     <Pressable
       delayLongPress={280}
       onLongPress={() => {
-        if (item.readOnly) {
-          return;
-        }
-
         hasTriggeredLongPressRef.current = true;
-        onLongPress?.(item.draftId);
+        onLongPress?.(item.designId);
       }}
       onPress={() => {
         if (hasTriggeredLongPressRef.current) {
@@ -105,7 +103,7 @@ function MyDesignCard({
           return;
         }
 
-        onPress?.(item.draftId);
+        onPress?.(item.designId);
       }}
       style={{
         width: cardWidth,
@@ -278,6 +276,10 @@ export function MyDesignsPanel({
   items,
   onPressItem,
   onLongPressItem,
+  errorMessage,
+  onRetry,
+  refreshing = false,
+  onRefresh,
 }: MyDesignsPanelProps) {
   const { scaleSize } = useDesignScale();
   const { width } = useWindowDimensions();
@@ -285,30 +287,49 @@ export function MyDesignsPanel({
   const columnGap = scaleSize(15);
   const cardWidth = (width - horizontalPadding * 2 - columnGap) / 2;
 
-  if (items.length === 0) {
-    return <MyDesignsEmptyState />;
-  }
-
   return (
     <ScrollView
-      bounces={false}
+      bounces
+      alwaysBounceVertical
       showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          tintColor="#222222"
+          colors={['#222222']}
+          title={refreshing ? '正在更新' : undefined}
+          titleColor="#777777"
+        />
+      }
       contentContainerStyle={{
+        flexGrow: 1,
         paddingHorizontal: horizontalPadding,
         paddingTop: scaleSize(24),
         paddingBottom: scaleSize(118),
       }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: columnGap, rowGap: scaleSize(14) }}>
-        {items.map((item) => (
-          <MyDesignCard
-            key={item.draftId}
-            item={item}
-            cardWidth={cardWidth}
-            onPress={onPressItem}
-            onLongPress={onLongPressItem}
-          />
-        ))}
-      </View>
+      {items.length > 0 ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: columnGap, rowGap: scaleSize(14) }}>
+          {items.map((item) => (
+            <MyDesignCard
+              key={item.designId}
+              item={item}
+              cardWidth={cardWidth}
+              onPress={onPressItem}
+              onLongPress={onLongPressItem}
+            />
+          ))}
+        </View>
+      ) : errorMessage ? (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: scaleSize(32) }}>
+          <Text style={{ color: '#777777', fontSize: scaleSize(14), textAlign: 'center' }}>{errorMessage}</Text>
+          <Pressable onPress={onRetry} style={{ marginTop: scaleSize(14), paddingHorizontal: scaleSize(18), paddingVertical: scaleSize(9), borderRadius: scaleSize(18), backgroundColor: '#222222' }}>
+            <Text style={{ color: '#FFFFFF', fontSize: scaleSize(13) }}>重新加载</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <MyDesignsEmptyState />
+      )}
     </ScrollView>
   );
 }
