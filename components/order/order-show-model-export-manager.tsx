@@ -40,13 +40,15 @@ export function OrderShowModelExportManager() {
     return () => clearTimeout(timeout);
   }, [job]);
 
-  if (!job) {
+  // Upload and retry stages do not need a renderer. Unmount it immediately after the
+  // GLB bytes are produced so a hidden Three.js WebView cannot consume GPU/CPU time.
+  if (!job || job.status !== 'exporting') {
     return null;
   }
 
   return (
     <PhoneCaseModelExporter
-      requestId={job.status === 'exporting' ? job.requestId : null}
+      requestId={job.requestId}
       modelUrl={job.modelUrl}
       baseTextureUri={job.baseTextureUri}
       caseMaterialTextureUri={job.caseMaterialTextureUri}
