@@ -445,6 +445,12 @@ function resolveRefreshedOrderAddress(remoteOrder: OrderRecord, cachedOrder?: Or
   return remoteOrder.address ?? cachedOrder?.address;
 }
 
+function resolveRefreshedOrderAddressUpdateNum(remoteOrder: OrderRecord, cachedOrder?: OrderRecord) {
+  // The backend currently returns null for some historical orders. A successful local
+  // update must never be downgraded back to zero by that incomplete refresh payload.
+  return Math.max(remoteOrder.addressUpdateNum ?? 0, cachedOrder?.addressUpdateNum ?? 0);
+}
+
 function normalizeLifecycleTime(value?: string) {
   if (!value) {
     return undefined;
@@ -843,6 +849,7 @@ async function mergeOrdersIntoCache(nextOrders: OrderRecord[]) {
         ...order,
         product: mergeOrderProductSnapshot(order.product, cachedOrder?.product),
         address: resolveRefreshedOrderAddress(order, cachedOrder),
+        addressUpdateNum: resolveRefreshedOrderAddressUpdateNum(order, cachedOrder),
       },
       resolveCachedDraftId(order, byIdentity)
     );
@@ -859,6 +866,7 @@ async function mergeOrdersIntoCache(nextOrders: OrderRecord[]) {
             ...order,
             product: mergeOrderProductSnapshot(order.product, cachedOrder?.product),
             address: resolveRefreshedOrderAddress(order, cachedOrder),
+            addressUpdateNum: resolveRefreshedOrderAddressUpdateNum(order, cachedOrder),
           },
           resolveCachedDraftId(order, byIdentity)
         );

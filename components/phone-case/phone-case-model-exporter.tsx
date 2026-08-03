@@ -34,7 +34,7 @@ export function PhoneCaseModelExporter({
     completedRequestRef.current = null;
   }, [requestId]);
 
-  if (!modelUrl?.trim()) {
+  if (!requestId || !modelUrl?.trim()) {
     return null;
   }
 
