@@ -129,16 +129,16 @@ export async function uploadAssetToRemote(input: UploadAssetInput): Promise<Uplo
     method: 'PUT',
     signal: input.signal,
     headers: {
+      // The server signs Content-Type only. Adding unsigned x-oss-* headers changes
+      // the canonical request and makes OSS reject the upload with SignatureDoesNotMatch.
       'Content-Type': contentType,
-      'x-oss-content-length-range': '1,52428800',
-      'x-oss-forbid-overwrite': 'true',
     },
     body: fileBytes,
   });
 
   if (!response.ok) {
-    const errorText = await response.text().catch(() => '');
-    throw new Error(errorText?.trim() || `资源上传失败 (${response.status})。`);
+    // OSS returns an XML document containing request diagnostics. Never surface it to users.
+    throw new Error('资源上传失败，请稍后重试。');
   }
 
   return {

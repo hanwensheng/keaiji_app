@@ -1,7 +1,7 @@
 {
   "name": "keaiji_app",
   "main": "expo-router/entry",
-  "version": "1.0.6",
+  "version": "1.0.8",
   "scripts": {
     "postinstall": "node scripts/patch-ali-auth-modern.js",
     "native:patch": "node scripts/patch-ali-auth-modern.js --strict",
