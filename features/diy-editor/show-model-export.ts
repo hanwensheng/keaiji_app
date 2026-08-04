@@ -24,6 +24,11 @@ type DiyShowModelExportJob = DiyShowModelExportSource & {
   status: 'queued' | 'exporting' | 'retry-waiting';
 };
 
+type PersistedJobQueue = {
+  activeJob?: Partial<DiyShowModelExportJob> | null;
+  queuedJobs?: Partial<DiyShowModelExportJob>[];
+};
+
 const MAX_RETRY_COUNT = 5;
 export const DIY_SHOW_MODEL_EXPORT_TIMEOUT_MS = 90000;
 const STORAGE_KEY = 'diy.show-model-export-job.v2';
@@ -179,14 +184,14 @@ export function restoreDiyShowModelExportJob() {
         return;
       }
 
-      const parsed = JSON.parse(raw) as
-        | Partial<DiyShowModelExportJob>
-        | { activeJob?: Partial<DiyShowModelExportJob> | null; queuedJobs?: Partial<DiyShowModelExportJob>[] };
-      const persistedActive = 'activeJob' in parsed ? parsed.activeJob : parsed;
+      const parsed = JSON.parse(raw) as Partial<DiyShowModelExportJob> | PersistedJobQueue;
+      const isQueueStorage = 'activeJob' in parsed || 'queuedJobs' in parsed;
+      const queueStorage = isQueueStorage ? (parsed as PersistedJobQueue) : null;
+      const persistedActive = queueStorage ? queueStorage.activeJob : (parsed as Partial<DiyShowModelExportJob>);
       const restoredActive = persistedActive ? parsePersistedJob(persistedActive) : null;
       const restoredQueue =
-        'queuedJobs' in parsed && Array.isArray(parsed.queuedJobs)
-          ? parsed.queuedJobs
+        queueStorage && Array.isArray(queueStorage.queuedJobs)
+          ? queueStorage.queuedJobs
               .map((job) => parsePersistedJob(job))
               .filter((job): job is DiyShowModelExportJob => Boolean(job))
           : [];
