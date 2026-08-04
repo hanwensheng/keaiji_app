@@ -129,9 +129,11 @@ export async function uploadAssetToRemote(input: UploadAssetInput): Promise<Uplo
     method: 'PUT',
     signal: input.signal,
     headers: {
-      // The server signs Content-Type only. Adding unsigned x-oss-* headers changes
-      // the canonical request and makes OSS reject the upload with SignatureDoesNotMatch.
+      // The backend includes all three headers in the OSS signature. They must match
+      // exactly or OSS rejects the request with SignatureDoesNotMatch.
       'Content-Type': contentType,
+      'x-oss-content-length-range': '1,10485760',
+      'x-oss-forbid-overwrite': 'true',
     },
     body: fileBytes,
   });
