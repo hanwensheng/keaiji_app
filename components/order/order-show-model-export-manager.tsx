@@ -1,20 +1,18 @@
 import { useEffect, useRef } from 'react';
 
 import { PhoneCaseModelExporter } from '@/components/phone-case';
-import { uploadAssetToRemote } from '@/features/app-cache/upload-repository';
 import {
-  completeOrderShowModelExport,
-  EXPORT_TIMEOUT_MS,
-  failOrderShowModelExport,
-  markOrderShowModelExporting,
-  markOrderShowModelUploading,
-  restoreOrderShowModelExportJob,
-  useOrderShowModelExportJob,
-} from '@/features/order/show-model-export';
+  completeDiyShowModelExport,
+  DIY_SHOW_MODEL_EXPORT_TIMEOUT_MS,
+  failDiyShowModelExport,
+  markDiyShowModelExporting,
+  restoreDiyShowModelExportJob,
+  useDiyShowModelExportJob,
+} from '@/features/diy-editor/show-model-export';
 import { deleteFileIfExists } from '@/utils/file-system';
 
 export function OrderShowModelExportManager() {
-  const job = useOrderShowModelExportJob();
+  const job = useDiyShowModelExportJob();
   const jobRef = useRef(job);
 
   useEffect(() => {
@@ -22,12 +20,12 @@ export function OrderShowModelExportManager() {
   }, [job]);
 
   useEffect(() => {
-    void restoreOrderShowModelExportJob();
+    void restoreDiyShowModelExportJob();
   }, []);
 
   useEffect(() => {
     if (job?.status === 'queued') {
-      markOrderShowModelExporting(job.requestId);
+      markDiyShowModelExporting(job.requestId);
     }
   }, [job]);
 
@@ -36,12 +34,12 @@ export function OrderShowModelExportManager() {
       return;
     }
 
-    const timeout = setTimeout(() => failOrderShowModelExport(job.requestId), EXPORT_TIMEOUT_MS);
+    const timeout = setTimeout(() => failDiyShowModelExport(job.requestId), DIY_SHOW_MODEL_EXPORT_TIMEOUT_MS);
     return () => clearTimeout(timeout);
   }, [job]);
 
-  // Upload and retry stages do not need a renderer. Unmount it immediately after the
-  // GLB bytes are produced so a hidden Three.js WebView cannot consume GPU/CPU time.
+  // Retry stages do not need a renderer. Unmount it immediately after the GLB bytes
+  // are produced so a hidden Three.js WebView cannot consume GPU/CPU time.
   if (!job || job.status !== 'exporting') {
     return null;
   }
@@ -55,6 +53,10 @@ export function OrderShowModelExportManager() {
       backgroundTextureUri={job.backgroundTextureUri}
       backgroundLayerOpacity={job.backgroundLayerOpacity}
       foregroundTextureUri={job.foregroundTextureUri}
+      outputDirectory={`diy-drafts/${job.draftId.replace(/[^a-zA-Z0-9_-]/g, '-')}`}
+      // Each export uses its own file. A stale WebView callback must never be
+      // able to delete the result created by a newer save of the same draft.
+      outputFileName={`${job.requestId.replace(/[^a-zA-Z0-9_-]/g, '-')}.glb`}
       onComplete={(requestId, uri) => {
         const currentJob = jobRef.current;
 
@@ -63,25 +65,13 @@ export function OrderShowModelExportManager() {
           return;
         }
 
-        markOrderShowModelUploading(requestId);
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), EXPORT_TIMEOUT_MS);
-
-        void uploadAssetToRemote({
-          uri,
-          fileName: `order-show-model-${Date.now()}.glb`,
-          contentType: 'model/gltf-binary',
-          signal: controller.signal,
-        })
-          .then((result) => completeOrderShowModelExport(requestId, result.showUrl))
-          .catch(() => failOrderShowModelExport(requestId))
-          .finally(() => {
-            clearTimeout(timeout);
-            deleteFileIfExists(uri);
-          });
+        void completeDiyShowModelExport(requestId, uri).catch(() => {
+          deleteFileIfExists(uri);
+          failDiyShowModelExport(requestId);
+        });
       }}
       onError={(requestId) => {
-        failOrderShowModelExport(requestId);
+        failDiyShowModelExport(requestId);
       }}
     />
   );

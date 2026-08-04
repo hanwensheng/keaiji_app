@@ -41,7 +41,7 @@ import type { DiyDraft, DiyDraftIndexItem, DiyDraftSummary } from '@/features/di
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
 import { useCurrentRouteReturnTo } from '@/hooks/use-current-route-return-to';
 import { deleteUserDesignById, loadUserDesigns } from '@/features/my-designs';
-import { loadCachedOrderRecords } from '@/features/order';
+import { loadCachedOrderRecords, prepareDraftShowModelForOrder } from '@/features/order';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useRequireLogin } from '@/hooks/use-require-login';
@@ -581,10 +581,6 @@ export function SelectCraftScreen() {
         type: 'draft' as const,
       }));
 
-      if (myDesignItems.length === 0 && !myDesignLoadError) {
-        return tabs;
-      }
-
       return [
         {
           draftId: MY_DESIGNS_TAB_ID,
@@ -595,7 +591,7 @@ export function SelectCraftScreen() {
         ...tabs.filter((item) => item.draftId !== MY_DESIGNS_TAB_ID),
       ];
     },
-    [draftHeaderTabs, myDesignItems.length, myDesignLoadError]
+    [draftHeaderTabs]
   );
 
   const selectedEffectPreviewSource = useMemo(() => {
@@ -885,12 +881,6 @@ export function SelectCraftScreen() {
   useEffect(() => {
     void hydrateCatalogOptions();
   }, [hydrateCatalogOptions]);
-
-  useEffect(() => {
-    if (hasResolvedDraftOnce && activeHomePrimaryTab === 'my-designs' && myDesignItems.length === 0 && currentDraftId) {
-      setActiveHomePrimaryTab('craft');
-    }
-  }, [activeHomePrimaryTab, currentDraftId, hasResolvedDraftOnce, myDesignItems.length]);
 
   useFocusEffect(
     useCallback(() => {
@@ -1196,6 +1186,11 @@ export function SelectCraftScreen() {
     if (!currentDraftId) {
       return;
     }
+
+    // Start the best-effort upload at the user's submit intent, including the
+    // guest-to-login branch. The confirmation screen can consume the URL when
+    // it has completed by the time the order is created.
+    void prepareDraftShowModelForOrder(currentDraftId);
 
     if (!getAccessToken()) {
       setSubmitConfirmVisible(false);

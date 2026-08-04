@@ -13,6 +13,8 @@ export function PhoneCaseModelExporter({
   backgroundTextureUri,
   backgroundLayerOpacity,
   foregroundTextureUri,
+  outputDirectory,
+  outputFileName,
   onComplete,
   onError,
 }: {
@@ -23,6 +25,8 @@ export function PhoneCaseModelExporter({
   backgroundTextureUri?: string;
   backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
+  outputDirectory?: string;
+  outputFileName?: string;
   onComplete: (requestId: string, uri: string) => void;
   onError: (requestId: string, error: Error) => void;
 }) {
@@ -92,8 +96,8 @@ export function PhoneCaseModelExporter({
             completedRequestRef.current = requestId;
             void writeBase64File({
               base64,
-              directory: 'order-show-models',
-              fileName: `${requestId.replace(/[^a-zA-Z0-9_-]/g, '-')}.glb`,
+              directory: outputDirectory ?? 'temporary-models',
+              fileName: outputFileName ?? `${requestId.replace(/[^a-zA-Z0-9_-]/g, '-')}.glb`,
             })
               .then((uri) => onComplete(requestId, uri))
               .catch((error) => onError(requestId, error instanceof Error ? error : new Error('写入模型文件失败。')));
