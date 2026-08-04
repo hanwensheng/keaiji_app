@@ -381,6 +381,7 @@ Run `npm run viewer:build` when viewer source changes. Use Expo Go only for flow
 - `eas.json` currently contains Ali one-tap auth codes directly. Move them to EAS Secrets or controlled local environment and assess history exposure; do not copy their values into docs, logs, issues, or prompts.
 - Debug logging must pass through the redaction helpers in `api/debug-log.ts`.
 - Do not commit private signing material or `.env.*.local` files.
+- Local release packages can be published to PGYER through `npm run pgyer:publish`; the script selects the latest `tmp/local-builds/*.apk` and `tmp/local-ios-builds/keaiji-preview-ipa.ipa`, reads `PGYER_API_KEY` only from the local environment, and waits for the publish result.
 
 ## 10. Known Risks And Current Limits
 
