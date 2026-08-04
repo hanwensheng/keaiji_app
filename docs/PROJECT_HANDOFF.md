@@ -59,7 +59,7 @@ Responsibilities:
 - Restores auth with `initializeAuthSession()` before rendering navigation.
 - Registers the auth-expired redirect to `/mine-login` with the latest `returnTo`.
 - Mounts `GestureHandlerRootView`, `SafeAreaProvider`, navigation theme, root Stack, status bar, global toast, and network monitor.
-- Mounts the silent `OrderShowModelExportManager`: it exports/uploads a best-effort order display GLB after order confirmation opens, retries at most five times, and never blocks payment.
+- Mounts the silent `OrderShowModelExportManager`: after DIY manual save, return-save, or submit, it exports the finished GLB into that draft's local directory and retries export at most five times. Entering order confirmation starts a best-effort OSS upload; payment reads the completed URL and only performs a bounded fallback upload. Failure never blocks payment, and the local GLB is removed only after upload succeeds.
 - Uses the app reset signal as the Stack key so the hidden cache-reset action rebuilds navigation state.
 
 The root loading view is separate from the first-route launch screen. Keep both states coherent when changing branding or startup behavior.

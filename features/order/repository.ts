@@ -7,6 +7,10 @@ import type { OrdOrderBean, OrdOrderBeanAO } from '@/api/modules/openapi-types';
 import { getCurrentAccountStorageScope, loadAccountProfile, normalizePhoneNumber } from '@/features/account/repository';
 import { backfillDiyDraftCatalogIdentity } from '@/features/diy-editor/catalog-identity';
 import { loadDiyDraft, saveDiyDraft } from '@/features/diy-editor/repository';
+import {
+  resolveDiyShowModelLocalUri,
+  resolveDiyShowModelRemoteUri,
+} from '@/features/diy-editor/show-model-export';
 import type { DiyCraftMode, DiyDraft } from '@/features/diy-editor/types';
 import { uploadAssetToRemote, uploadImageToRemote } from '@/features/app-cache/upload-repository';
 import { deleteFileIfExists } from '@/utils/file-system';
@@ -39,10 +43,12 @@ import type {
 const ORDER_RECORDS_STORAGE_KEY = 'order.records.v1';
 const ORDER_PAYMENT_EXPIRATION_MINUTES = 5;
 const ORDER_REFUND_WINDOW_HOURS = 2;
+const ORDER_SHOW_MODEL_UPLOAD_TIMEOUT_MS = 12000;
 const DEVELOPMENT_ORDER_MOCK_ENABLED = Platform.OS === 'web';
 const DEVELOPMENT_ORDER_MOCK_IMAGE =
   'https://chinapass.oss-cn-beijing.aliyuncs.com/country/1760523902752_%E6%B5%8B%E8%AF%95%E5%9B%BE%E7%89%87.jpg';
 const ORDER_RECORD_LISTENERS = new Set<(order: OrderRecord) => void>();
+const SHOW_MODEL_UPLOAD_JOBS = new Map<string, Promise<string | undefined>>();
 
 export function subscribeToOrderRecordUpdates(listener: (order: OrderRecord) => void) {
   ORDER_RECORD_LISTENERS.add(listener);
@@ -1092,35 +1098,124 @@ async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderPro
   };
 }
 
-async function resolveOrderShowModel(input: CreateOrderInput) {
-  const sourceUri = input.compiledShowModelUri ?? input.product.showModelUri;
-  const remoteUri = normalizeRemoteHttpUrl(sourceUri);
+async function uploadOrderShowModelLocalUri(
+  sourceUri: string,
+  draft?: Awaited<ReturnType<typeof loadDiyDraft>>
+) {
+  const jobKey = draft?.showModelLocalSignature
+    ? `${draft.draftId}:${draft.showModelLocalSignature}`
+    : sourceUri;
+  const activeJob = SHOW_MODEL_UPLOAD_JOBS.get(jobKey);
 
-  if (remoteUri) {
-    return remoteUri;
+  if (activeJob) {
+    return activeJob;
   }
+
+  const uploadJob = (async () => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), ORDER_SHOW_MODEL_UPLOAD_TIMEOUT_MS);
+
+    try {
+      const uploadResult = await uploadAssetToRemote({
+        uri: sourceUri,
+        fileName: `order-show-model-${Date.now()}.glb`,
+        contentType: 'model/gltf-binary',
+        signal: controller.signal,
+      });
+
+      const currentDraft = draft ? await loadDiyDraft(draft.draftId) : null;
+
+      if (
+        currentDraft &&
+        sourceUri === resolveDiyShowModelLocalUri(currentDraft) &&
+        currentDraft.showModelLocalSignature === draft?.showModelLocalSignature
+      ) {
+        const signature = currentDraft.showModelLocalSignature;
+        await saveDiyDraft({
+          ...currentDraft,
+          showModelUri: uploadResult.showUrl,
+          showModelSignature: signature,
+          showModelLocalUri: undefined,
+          showModelLocalSignature: undefined,
+          updatedAt: new Date().toISOString(),
+        });
+      }
+
+      deleteFileIfExists(sourceUri);
+      return uploadResult.showUrl;
+    } catch (error) {
+      debugOrder('show model upload skipped', {
+        message: error instanceof Error ? error.message : String(error),
+      });
+      return undefined;
+    } finally {
+      clearTimeout(timeout);
+    }
+  })().finally(() => {
+    SHOW_MODEL_UPLOAD_JOBS.delete(jobKey);
+  });
+
+  SHOW_MODEL_UPLOAD_JOBS.set(jobKey, uploadJob);
+  return uploadJob;
+}
+
+/**
+ * 首页进入订单确认时预上传已生成的本地成品 GLB。
+ * 失败不阻塞订单确认；立即支付前会再兜底尝试一次。
+ */
+export async function prepareDraftShowModelForOrder(draftId: string) {
+  try {
+    const draft = await loadDiyDraft(draftId);
+
+    if (!draft) {
+      return undefined;
+    }
+
+    const remoteUri = normalizeRemoteHttpUrl(resolveDiyShowModelRemoteUri(draft));
+
+    if (remoteUri) {
+      return remoteUri;
+    }
+
+    const localUri = resolveDiyShowModelLocalUri(draft);
+    return localUri ? uploadOrderShowModelLocalUri(localUri, draft) : undefined;
+  } catch (error) {
+    debugOrder('show model pre-upload skipped', {
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return undefined;
+  }
+}
+
+async function resolveOrderShowModel(
+  input: CreateOrderInput,
+  draft: Awaited<ReturnType<typeof loadDiyDraft>>
+) {
+  const compiledRemoteUri = normalizeRemoteHttpUrl(input.compiledShowModelUri);
+
+  if (compiledRemoteUri) {
+    return compiledRemoteUri;
+  }
+
+  const draftRemoteUri = draft ? normalizeRemoteHttpUrl(resolveDiyShowModelRemoteUri(draft)) : undefined;
+
+  if (draftRemoteUri) {
+    return draftRemoteUri;
+  }
+
+  const productRemoteUri = normalizeRemoteHttpUrl(input.product.showModelUri);
+
+  if (productRemoteUri) {
+    return productRemoteUri;
+  }
+
+  const sourceUri = input.compiledShowModelUri ?? (draft ? resolveDiyShowModelLocalUri(draft) : undefined);
 
   if (!sourceUri) {
     return undefined;
   }
 
-  try {
-    const uploadResult = await uploadAssetToRemote({
-      uri: sourceUri,
-      fileName: `order-show-model-${Date.now()}.glb`,
-      contentType: 'model/gltf-binary',
-    });
-
-    return uploadResult.showUrl;
-  } catch (error) {
-    debugOrder('show model upload skipped', {
-      message: error instanceof Error ? error.message : String(error),
-    });
-    return undefined;
-  } finally {
-    // The exported GLB is an order-scoped temporary asset. Its OSS copy is the durable source.
-    deleteFileIfExists(sourceUri);
-  }
+  return uploadOrderShowModelLocalUri(sourceUri, draft);
 }
 
 async function uploadOrderReviewImages(input: SubmitOrderReviewInput) {
@@ -1264,7 +1359,7 @@ async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string
   }
 
   const printImages = await resolveOrderPrintImages(draft, input.product);
-  const showModel = await resolveOrderShowModel(input);
+  const showModel = await resolveOrderShowModel(input, draft);
 
   return {
     address: `${input.address.region}${input.address.addressLine}`.trim(),

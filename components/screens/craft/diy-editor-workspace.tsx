@@ -29,6 +29,7 @@ import {
   DIY_TEXT_FONT_SIZE_STEP,
 } from '@/features/diy-editor/constants';
 import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy-editor/preview-session';
+import { enqueueDiyShowModelExportForDraft } from '@/features/diy-editor/show-model-export';
 import { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
 import type { DiyElement, DiyTextElement, DiyToolKey } from '@/features/diy-editor/types';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
@@ -898,9 +899,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
     try {
       const exportImages = await captureOrderPrintImages({ textureResult: SAVED_EXPORT_CAPTURE_RESULT });
-      await saveNow({
+      const savedDraft = await saveNow({
         ...exportImages,
       });
+
+      if (savedDraft) {
+        enqueueDiyShowModelExportForDraft(savedDraft);
+      }
     } catch {
       // 保存失败已由编辑器状态承接，避免频繁点击时弹出原生提示。
     } finally {
@@ -1003,6 +1008,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       if (!savedDraft) {
         throw new Error('submit draft failed');
       }
+      enqueueDiyShowModelExportForDraft(savedDraft);
       if (shouldOpenCutoutGuideFromRoute && savedDraft.draftId) {
         router.replace({
           pathname: '/home',

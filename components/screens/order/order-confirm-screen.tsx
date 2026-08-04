@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect, usePreventRemove } from '@react-navigation/native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
@@ -16,13 +16,9 @@ import {
 import type { AccountProfile } from '@/features/account';
 import { useAccountProfile, useSelectedOrderAddressId } from '@/features/account';
 import { loadDiyDraft } from '@/features/diy-editor/repository';
+import { resolveDiyShowModelRemoteUri } from '@/features/diy-editor/show-model-export';
 import type { OrderProductSnapshot } from '@/features/order';
 import { isPendingPaymentOrderError, useOrders } from '@/features/order';
-import {
-  createOrderShowModelSignature,
-  enqueueOrderShowModelExport,
-  useOrderShowModelExportJob,
-} from '@/features/order/show-model-export';
 import { useFactoryTiffForDraft } from '@/features/factory-tiff';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
@@ -64,24 +60,7 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
     caseMaterialImageUri: draft.product.caseMaterialImageUri,
     caseMaskImageUri: draft.product.caseMaskImageUri,
     caseModelGlbUri: draft.product.caseModelGlbUri,
-    showModelUri:
-      draft.showModelSignature ===
-      createOrderShowModelSignature({
-        modelUrl: draft.product.caseModelGlbUri ?? '',
-        baseTextureUri: draft.product.caseBackImageUri ?? draft.product.caseBaseImageUri,
-        caseMaterialTextureUri: draft.product.caseMaterialImageUri,
-        backgroundTextureUri:
-          draft.product.craftMode === 'dual'
-            ? draft.printImg1RemoteUri ?? draft.summary.printImg1RemoteUri ?? draft.printImg1Uri ?? draft.summary.printImg1Uri
-            : undefined,
-        backgroundLayerOpacity: 1,
-        foregroundTextureUri:
-          draft.product.craftMode === 'dual'
-            ? draft.printImg2RemoteUri ?? draft.summary.printImg2RemoteUri ?? draft.printImg2Uri ?? draft.summary.printImg2Uri
-            : draft.printImg1RemoteUri ?? draft.summary.printImg1RemoteUri ?? draft.printImg1Uri ?? draft.summary.printImg1Uri,
-      })
-        ? draft.showModelUri
-        : undefined,
+    showModelUri: resolveDiyShowModelRemoteUri(draft),
     backgroundTextureUri:
       draft.product.craftMode === 'dual'
         ? draft.printImg1RemoteUri ?? draft.summary.printImg1RemoteUri ?? draft.printImg1Uri ?? draft.summary.printImg1Uri
@@ -135,7 +114,6 @@ export function OrderConfirmScreen() {
   const { scaleSize } = useDesignScale();
   const { profile } = useAccountProfile();
   const { orders, createOrder } = useOrders();
-  const showModelExportJob = useOrderShowModelExportJob();
   const { showToast } = useTransientToast();
   const [product, setProduct] = useState<OrderProductSnapshot | null>(null);
   const [paySubmitting, setPaySubmitting] = useState(false);
@@ -196,34 +174,6 @@ export function OrderConfirmScreen() {
       setProduct(targetOrder?.product ?? null);
     }, [draftId, orderId, orders])
   );
-
-  useEffect(() => {
-    if (!draftId || !product?.caseModelGlbUri || product.showModelUri) {
-      return;
-    }
-
-    enqueueOrderShowModelExport({
-      draftId,
-      modelUrl: product.caseModelGlbUri,
-      baseTextureUri: product.caseBackImageUri,
-      caseMaterialTextureUri: product.caseMaterialImageUri,
-      backgroundTextureUri: product.backgroundTextureUri,
-      backgroundLayerOpacity: product.backgroundLayerOpacity,
-      foregroundTextureUri: product.foregroundTextureUri,
-    });
-  }, [draftId, product]);
-
-  useEffect(() => {
-    if (!draftId || (showModelExportJob && showModelExportJob.draftId !== draftId)) {
-      return;
-    }
-
-    void loadDiyDraft(draftId).then((draft) => {
-      if (draft) {
-        setProduct(getProductSourceFromDraft(draft));
-      }
-    });
-  }, [draftId, showModelExportJob]);
 
   const goodsAmount = Number(((product?.unitSalePrice ?? 0) * quantity).toFixed(2));
   const couponDiscount = 0;
