@@ -21,6 +21,8 @@ function mapRemoteDesign(source: Record<string, unknown>): UserDesignRecord {
   const createdAt = readRemoteIsoTime(source, ['gmtCreate', 'createdAt', 'createTime']);
   const updatedAt = readRemoteIsoTime(source, ['gmtModified', 'updatedAt', 'updateTime']) ?? createdAt;
 
+  const showModelTypeValue = readRemoteString(source, ['showModelType', 'showModelKind']).trim().toLowerCase();
+
   return {
     id,
     brandId: readRemoteId(source, ['brandId']) || undefined,
@@ -33,6 +35,12 @@ function mapRemoteDesign(source: Record<string, unknown>): UserDesignRecord {
     effectLabel: readRemoteString(source, ['printEffectName', 'effectName']) || undefined,
     showImg: normalizeRemoteHttpUrl(readRemoteString(source, ['showImg'])) || undefined,
     showModel: normalizeRemoteHttpUrl(readRemoteString(source, ['showModel'])) || undefined,
+    showModelType:
+      showModelTypeValue === 'raw-model' || showModelTypeValue === 'raw' || showModelTypeValue === 'base'
+        ? 'raw-model'
+        : showModelTypeValue === 'composited-model' || showModelTypeValue === 'composited'
+          ? 'composited-model'
+          : undefined,
     printImg1: normalizeRemoteHttpUrl(readRemoteString(source, ['printImg1'])) || undefined,
     printImg2: normalizeRemoteHttpUrl(readRemoteString(source, ['printImg2'])) || undefined,
     createdAt,

@@ -146,7 +146,6 @@ export function MinePageShell({
                   flex: 1,
                   color: '#222222',
                   fontSize: scaleSize(titleFontSize),
-                  lineHeight: scaleSize(24),
                   fontWeight: '500',
                   includeFontPadding: false,
                 }}>

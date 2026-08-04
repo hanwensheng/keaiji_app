@@ -111,7 +111,7 @@ export function MissingDeviceModelSuccessScreen() {
                 fontWeight: '400',
                 textAlign: 'center',
               }}>
-              您的请求我们已经收到，后续结果会通过短信或App通知告知您！
+              我们已收到您的请求，后续结果将通过短信或App通知您，请您留意查收。
             </Text>
           </View>
 

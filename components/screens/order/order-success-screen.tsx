@@ -1,5 +1,5 @@
 import { usePreventRemove } from '@react-navigation/native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -9,23 +9,28 @@ import { useDesignScale } from '@/hooks/use-design-scale';
 
 export function OrderSuccessScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ draftId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
   const [allowRemove, setAllowRemove] = useState(false);
   const returningRef = useRef(false);
 
-  const goBackToMyDesigns = () => {
+  const goBackToSubmittedDraft = () => {
     if (returningRef.current) {
       return;
     }
 
     returningRef.current = true;
     setAllowRemove(true);
+    const draftId = Array.isArray(params.draftId) ? params.draftId[0] : params.draftId;
     requestAnimationFrame(() => {
       router.replace({
         pathname: '/home',
-        params: {
-          tab: 'my-designs',
-        },
+        params: draftId
+          ? {
+              draftId,
+              preserveSubmittedDraft: '1',
+            }
+          : undefined,
       });
     });
   };
@@ -33,13 +38,13 @@ export function OrderSuccessScreen() {
   // A native edge swipe normally pops to the stale underlying home instance.
   // Route it through the same replace path as the visible back controls.
   usePreventRemove(!allowRemove, () => {
-    goBackToMyDesigns();
+    goBackToSubmittedDraft();
   });
 
   return (
     <MinePageShell
       title=""
-      onBack={goBackToMyDesigns}
+      onBack={goBackToSubmittedDraft}
       backgroundColor="#FFFFFF"
       bodyPaddingTop={34}
       showBack
@@ -70,7 +75,7 @@ export function OrderSuccessScreen() {
           }}>
           <Pressable
             accessibilityRole="button"
-            onPress={goBackToMyDesigns}
+            onPress={goBackToSubmittedDraft}
             style={{
               width: '100%',
               height: scaleSize(49),

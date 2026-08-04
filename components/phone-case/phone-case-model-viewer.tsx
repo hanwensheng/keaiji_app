@@ -34,15 +34,6 @@ type PhoneCaseModelViewerProps = {
   modelCacheStrategy?: 'fast' | 'cache-first' | 'smart';
   usingDefaultModel?: boolean;
   onDoublePress?: () => void;
-  exportGlbRequestId?: string | null;
-  onExportGlbEvent?: (event: {
-    type: 'start' | 'chunk' | 'complete' | 'error';
-    requestId: string;
-    chunkIndex?: number;
-    chunkCount?: number;
-    base64?: string;
-    message?: string;
-  }) => void;
   style?: ViewStyle;
   onModelStateChange?: (state: 'loading' | 'loaded' | 'failed') => void;
 };
@@ -285,7 +276,7 @@ ${viewerBundleSource}
       lastDoublePressNotifiedAt = now;
       postViewerMessage('viewer:double-press', {});
     }
-    const { THREE, FBXLoader, GLTFLoader, OBJLoader, OrbitControls, RoomEnvironment, STLLoader, GLTFExporter } = window.PhoneCaseViewerRuntime;
+    const { THREE, FBXLoader, GLTFLoader, OBJLoader, OrbitControls, RoomEnvironment, STLLoader } = window.PhoneCaseViewerRuntime;
     const root = document.getElementById('root');
     const status = document.getElementById('status');
     const scene = new THREE.Scene();
@@ -1019,70 +1010,6 @@ ${viewerBundleSource}
       }
     }
 
-    function arrayBufferToBase64(buffer) {
-      const bytes = new Uint8Array(buffer);
-      const byteChunkSize = 0x8000;
-      let binary = '';
-
-      for (let offset = 0; offset < bytes.length; offset += byteChunkSize) {
-        binary += String.fromCharCode.apply(null, bytes.subarray(offset, offset + byteChunkSize));
-      }
-
-      return btoa(binary);
-    }
-
-    function exportCurrentModel(requestId) {
-      if (!currentModel) {
-        postViewerMessage('model:export-error', { requestId, message: '模型尚未加载完成。' });
-        return;
-      }
-
-      postViewerMessage('model:export-start', { requestId });
-      const exporter = new GLTFExporter();
-
-      exporter.parse(
-        currentModel,
-        (result) => {
-          try {
-            if (!(result instanceof ArrayBuffer)) {
-              throw new Error('导出结果不是二进制 GLB。');
-            }
-
-            const base64 = arrayBufferToBase64(result);
-            const chunkSize = 120000;
-            const chunkCount = Math.max(1, Math.ceil(base64.length / chunkSize));
-
-            for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex += 1) {
-              postViewerMessage('model:export-chunk', {
-                requestId,
-                chunkIndex,
-                chunkCount,
-                base64: base64.slice(chunkIndex * chunkSize, (chunkIndex + 1) * chunkSize),
-              });
-            }
-
-            postViewerMessage('model:export-complete', { requestId, chunkCount });
-          } catch (error) {
-            postViewerMessage('model:export-error', {
-              requestId,
-              message: error && error.message ? error.message : '模型导出失败。',
-            });
-          }
-        },
-        (error) => {
-          postViewerMessage('model:export-error', {
-            requestId,
-            message: error && error.message ? error.message : '模型导出失败。',
-          });
-        },
-        {
-          binary: true,
-          onlyVisible: true,
-          maxTextureSize: 4096,
-        }
-      );
-    }
-
     function handleNativeMessage(event) {
       try {
         const message = JSON.parse(event.data || '{}');
@@ -1093,11 +1020,6 @@ ${viewerBundleSource}
 
         if (message.type === 'viewer:command') {
           runViewerCommand(message.command);
-          return;
-        }
-
-        if (message.type === 'viewer:export-glb') {
-          exportCurrentModel(String(message.requestId || ''));
           return;
         }
 
@@ -1537,8 +1459,6 @@ function PhoneCaseModelViewerBase({
   modelCacheStrategy = 'fast',
   usingDefaultModel = false,
   onDoublePress,
-  exportGlbRequestId,
-  onExportGlbEvent,
   style,
   onModelStateChange,
 }: PhoneCaseModelViewerProps) {
@@ -1550,7 +1470,6 @@ function PhoneCaseModelViewerBase({
   const presentationModeRef = useRef(presentationMode);
   const renderQualityRef = useRef(renderQuality);
   const wasViewerActiveRef = useRef(isFocused && AppState.currentState === 'active');
-  const lastExportRequestIdRef = useRef<string | null>(null);
   const modelLoadStartedAtRef = useRef(Date.now());
   const viewerSignature = useMemo(
     () =>
@@ -1923,15 +1842,6 @@ function PhoneCaseModelViewerBase({
     );
   }, [isAppActive, isFocused, modelUrlReady, texturesReady, viewerBundleSource]);
 
-  useEffect(() => {
-    if (!exportGlbRequestId || !modelReady || lastExportRequestIdRef.current === exportGlbRequestId) {
-      return;
-    }
-
-    lastExportRequestIdRef.current = exportGlbRequestId;
-    webViewRef.current?.postMessage(JSON.stringify({ type: 'viewer:export-glb', requestId: exportGlbRequestId }));
-  }, [exportGlbRequestId, modelReady]);
-
   const handleMessage = (event: WebViewMessageEvent) => {
     try {
       const payload = JSON.parse(event.nativeEvent.data) as {
@@ -2007,27 +1917,6 @@ function PhoneCaseModelViewerBase({
         onDoublePress?.();
       }
 
-      if (payload.type === 'model:export-start' && payload.payload?.requestId) {
-        onExportGlbEvent?.({ type: 'start', requestId: payload.payload.requestId });
-      }
-
-      if (payload.type === 'model:export-chunk' && payload.payload?.requestId) {
-        onExportGlbEvent?.({
-          type: 'chunk',
-          requestId: payload.payload.requestId,
-          chunkIndex: payload.payload.chunkIndex,
-          chunkCount: payload.payload.chunkCount,
-          base64: payload.payload.base64,
-        });
-      }
-
-      if (payload.type === 'model:export-complete' && payload.payload?.requestId) {
-        onExportGlbEvent?.({ type: 'complete', requestId: payload.payload.requestId, chunkCount: payload.payload.chunkCount });
-      }
-
-      if (payload.type === 'model:export-error' && payload.payload?.requestId) {
-        onExportGlbEvent?.({ type: 'error', requestId: payload.payload.requestId, message: payload.payload.message });
-      }
     } catch {
       // debugLog('phone-case-viewer', 'webview message', event.nativeEvent.data);
     }

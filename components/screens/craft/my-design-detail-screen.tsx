@@ -7,7 +7,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { PhoneCaseDesignPreview, PreviewBrandMark } from '@/components/phone-case';
 import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
-import { listCatalogBrands, type CatalogBrand } from '@/features/catalog';
+import { findCatalogModelById, listCatalogBrands, type CatalogBrand } from '@/features/catalog';
 import { loadUserDesignById, type UserDesignRecord } from '@/features/my-designs';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
@@ -45,6 +45,16 @@ function resolveBrandLogoFromCatalog(brandName: string | undefined, catalogBrand
     : undefined;
 }
 
+function isHistoricalCompositedModel(design: UserDesignRecord) {
+  if (design.showModelType) {
+    return design.showModelType === 'composited-model';
+  }
+
+  // Earlier clients uploaded a freshly exported `order-show-model-*` GLB with
+  // the DIY textures embedded. Keep those records stable during the migration.
+  return /(?:^|[/_-])(?:order|diy)-show-model[-_]/i.test(design.showModel ?? '');
+}
+
 export function MyDesignDetailScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ designId?: string | string[] }>();
@@ -53,6 +63,7 @@ export function MyDesignDetailScreen() {
   const { scaleSize } = useDesignScale();
   const [design, setDesign] = useState<UserDesignRecord | null>(null);
   const [brandLogoUri, setBrandLogoUri] = useState<string | undefined>();
+  const [fallbackModelUrl, setFallbackModelUrl] = useState<string | undefined>();
   const designId = getSingleParam(params.designId);
 
   useFocusEffect(
@@ -71,6 +82,20 @@ export function MyDesignDetailScreen() {
           }
 
           setDesign(nextDesign);
+          setFallbackModelUrl(undefined);
+
+          if (!nextDesign.showModel && nextDesign.modelId) {
+            try {
+              const catalogModel = await findCatalogModelById(nextDesign.modelId, nextDesign.brandId);
+              if (!cancelled) {
+                setFallbackModelUrl(catalogModel?.caseModelGlbUri);
+              }
+            } catch {
+              if (!cancelled) {
+                setFallbackModelUrl(undefined);
+              }
+            }
+          }
 
           if (!nextDesign.brandName) {
             setBrandLogoUri(undefined);
@@ -100,11 +125,14 @@ export function MyDesignDetailScreen() {
     }, [designId, router])
   );
 
-  const footerBottom = Math.max(insets.bottom + scaleSize(20), scaleSize(40));
-
   if (!design) {
     return <View style={{ flex: 1, backgroundColor: '#000000' }}><StatusBar style="light" /></View>;
   }
+
+  const footerBottom = Math.max(insets.bottom + scaleSize(20), scaleSize(40));
+  const resolvedModelUrl = design.showModel ?? fallbackModelUrl;
+  const shouldApplyPrintLayers = Boolean(resolvedModelUrl && design.printImg1) && !isHistoricalCompositedModel(design);
+  const isDualLayerDesign = Boolean(design.printImg2);
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
@@ -113,13 +141,20 @@ export function MyDesignDetailScreen() {
         <Pressable onPress={() => router.back()} style={{ width: scaleSize(24), height: scaleSize(24), alignItems: 'center', justifyContent: 'center' }}>
           <BackIcon size={scaleSize(24)} />
         </Pressable>
-        <Text style={{ marginLeft: scaleSize(8), color: '#FFFFFF', fontSize: scaleSize(16), lineHeight: scaleSize(24), fontWeight: '500', includeFontPadding: false }}>我的设计</Text>
+        <Text style={{ marginLeft: scaleSize(8), color: '#FFFFFF', fontSize: scaleSize(16), fontWeight: '500', includeFontPadding: false }}>我的设计</Text>
       </View>
 
       <View style={{ flex: 1, alignItems: 'center', backgroundColor: '#000000' }}>
         <View style={{ width: screenWidth, flex: 1, backgroundColor: '#000000' }}>
           <PhoneCaseDesignPreview
-            modelUrl={design.showModel}
+            modelUrl={resolvedModelUrl}
+            backgroundTextureUri={
+              shouldApplyPrintLayers && isDualLayerDesign ? design.printImg1 : undefined
+            }
+            backgroundLayerOpacity={1}
+            foregroundTextureUri={
+              shouldApplyPrintLayers ? (isDualLayerDesign ? design.printImg2 : design.printImg1) : undefined
+            }
             fallbackImageUri={design.showImg}
             allowZRotation
             autoRotateOnReady
@@ -128,7 +163,7 @@ export function MyDesignDetailScreen() {
             presentationMode="blackGrid"
             renderQuality="high"
             modelCacheStrategy="cache-first"
-            expectModel={Boolean(design.showModel)}
+            expectModel={Boolean(resolvedModelUrl)}
             hideModelFallbackMessage
             style={{ width: '100%', height: '100%', backgroundColor: '#000000' }}
             imageStyle={{ width: '100%', height: '100%' }}

@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import * as Clipboard from 'expo-clipboard';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as Clipboard from "expo-clipboard";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Pressable, ScrollView, Text, View } from "react-native";
 
-import { MinePageShell } from '@/components/mine';
-import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
+import { MinePageShell } from "@/components/mine";
+import { ConfirmDialogModal } from "@/components/ui/confirm-dialog-modal";
 import {
   OrderActionButton,
   OrderAddressSummary,
@@ -20,80 +20,88 @@ import {
   OrderSheetDualActions,
   OrderSelectionRow,
   useCountdownLabel,
-} from '@/components/order';
-import type { OrderRecord } from '@/features/order';
+} from "@/components/order";
+import type { OrderRecord } from "@/features/order";
 import {
   canOpenOrderAddressEditor,
   canUpdateOrderAddress,
   getDisplayOrderStatus,
   isPendingPaymentOrderError,
   useOrders,
-} from '@/features/order';
-import { useDesignScale } from '@/hooks/use-design-scale';
-import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
-import { useTransientToast } from '@/hooks/use-transient-toast';
+} from "@/features/order";
+import { useDesignScale } from "@/hooks/use-design-scale";
+import { useSafeRouterBack } from "@/hooks/use-safe-router-back";
+import { useTransientToast } from "@/hooks/use-transient-toast";
 
 const PENDING_SHIPMENT_REFUND_WINDOW_MS = 2 * 60 * 60 * 1000;
-const PENDING_SHIPMENT_TIMELINE_TITLE = '预计 今天下午 完成定制发货，后天送达';
+const PENDING_SHIPMENT_TIMELINE_TITLE = "预计 今天下午 完成定制发货，后天送达";
 
 function pickFirstParam(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value;
 }
 
-function formatPrice(amount: number) {
+function formatPrice(amount: number, fix = 2) {
   return amount.toFixed(2);
 }
 
 function isWechatPayCanceled(error: unknown) {
-  return error instanceof Error && error.message.includes('用户已取消操作');
+  return error instanceof Error && error.message.includes("用户已取消操作");
 }
 
 function buildLogisticsDetail(order: OrderRecord) {
   return (
     order.logisticsDetail ||
-    (order.courier && order.trackingNumber ? `${order.courier} ${order.trackingNumber}` : order.courier || order.trackingNumber)
+    (order.courier && order.trackingNumber
+      ? `${order.courier} ${order.trackingNumber}`
+      : order.courier || order.trackingNumber)
   );
 }
 
 function renderPendingReceiveLogisticsTitle(order: OrderRecord) {
-  const summary = order.logisticsSummary || (order.courier ? `${order.courier}运输中` : '运输中');
+  const summary =
+    order.logisticsSummary ||
+    (order.courier ? `${order.courier}运输中` : "运输中");
   const estimate = order.estimatedDeliveryText?.trim();
 
   if (!estimate) {
     return summary;
   }
 
-  const normalizedEstimate = estimate.replace(/^预计[:：]?\s*/, '').trim();
-  const highlightMatch = normalizedEstimate.match(/^(今天|明天|后天|\d{1,2}月\d{1,2}日|\d{1,2}-\d{1,2})/);
+  const normalizedEstimate = estimate.replace(/^预计[:：]?\s*/, "").trim();
+  const highlightMatch = normalizedEstimate.match(
+    /^(今天|明天|后天|\d{1,2}月\d{1,2}日|\d{1,2}-\d{1,2})/,
+  );
   const highlightText = highlightMatch?.[0] ?? normalizedEstimate;
   const suffixText = normalizedEstimate.slice(highlightText.length).trim();
 
   return (
     <>
       {summary}
-      {'，预计 '}
-      <Text style={{ color: '#FF4D4F', fontWeight: '600' }}>{highlightText}</Text>
-      {suffixText ? ` ${suffixText}` : ''}
+      {"，预计 "}
+      <Text style={{ color: "#FF4D4F", fontWeight: "600" }}>
+        {highlightText}
+      </Text>
+      {suffixText ? ` ${suffixText}` : ""}
     </>
   );
 }
 
 function getDetailTitle(order?: OrderRecord | null) {
   if (!order) {
-    return '订单详情';
+    return "订单详情";
   }
 
   switch (order.status) {
-    case 'pending-payment':
-      return '待支付';
-    case 'pending-shipment':
-      return '待发货';
-    case 'pending-receive':
-      return '待收货';
-    case 'completed':
-      return '交易完成';
+    case "pending-payment":
+      return "待支付";
+    case "pending-shipment":
+      return "待发货";
+    case "pending-receive":
+      return "待收货";
+    case "completed":
+      return "交易完成";
     default:
-      return '订单详情';
+      return "订单详情";
   }
 }
 
@@ -125,10 +133,18 @@ function resolveRefundDeadline(order?: OrderRecord | null) {
     return undefined;
   }
 
-  return new Date(paidAtTimestamp + PENDING_SHIPMENT_REFUND_WINDOW_MS).toISOString();
+  return new Date(
+    paidAtTimestamp + PENDING_SHIPMENT_REFUND_WINDOW_MS,
+  ).toISOString();
 }
 
-function OrderNoCopyText({ orderNo, onPress }: { orderNo: string; onPress: () => void }) {
+function OrderNoCopyText({
+  orderNo,
+  onPress,
+}: {
+  orderNo: string;
+  onPress: () => void;
+}) {
   const { scaleSize } = useDesignScale();
 
   return (
@@ -136,22 +152,25 @@ function OrderNoCopyText({ orderNo, onPress }: { orderNo: string; onPress: () =>
       onPress={onPress}
       style={{
         marginLeft: scaleSize(8),
-        flexDirection: 'row',
-        alignItems: 'center',
-      }}>
+        flexDirection: "row",
+        alignItems: "center",
+      }}
+    >
       <Text
         style={{
-          color: '#4A4A4A',
+          color: "#4A4A4A",
           fontSize: scaleSize(13),
-        }}>
-        {orderNo}{' '}
+        }}
+      >
+        {orderNo}{" "}
       </Text>
       <Text
         style={{
-          color: '#4A4A4A',
+          color: "#4A4A4A",
           fontSize: scaleSize(13),
-          textDecorationLine: 'underline',
-        }}>
+          textDecorationLine: "underline",
+        }}
+      >
         复制
       </Text>
     </Pressable>
@@ -160,28 +179,40 @@ function OrderNoCopyText({ orderNo, onPress }: { orderNo: string; onPress: () =>
 
 export function OrderDetailScreen() {
   const router = useRouter();
-  const safeBack = useSafeRouterBack('/mine-orders');
+  const safeBack = useSafeRouterBack("/mine-orders");
   const params = useLocalSearchParams<{ orderId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
-  const { orders, errorMessage, payOrder, cancelOrder, requestRefund, confirmReceived, refreshDetail } = useOrders();
+  const {
+    orders,
+    errorMessage,
+    payOrder,
+    cancelOrder,
+    requestRefund,
+    confirmReceived,
+    refreshDetail,
+  } = useOrders();
   const { showToast } = useTransientToast();
   const orderId = pickFirstParam(params.orderId);
-  const order = useMemo(() => orders.find((item) => item.orderId === orderId) ?? null, [orderId, orders]);
+  const order = useMemo(
+    () => orders.find((item) => item.orderId === orderId) ?? null,
+    [orderId, orders],
+  );
   const paymentCountdown = useCountdownLabel(order?.paymentDeadlineAt);
   const refundDeadlineAt = resolveRefundDeadline(order);
   const refundCountdown = useCountdownLabel(refundDeadlineAt);
   const displayStatus = order ? getDisplayOrderStatus(order) : null;
-  const canRefundPendingShipment = displayStatus === 'pending-shipment' && isFutureTime(refundDeadlineAt);
+  const canRefundPendingShipment =
+    displayStatus === "pending-shipment" && isFutureTime(refundDeadlineAt);
   const hasFooterActions =
-    displayStatus === 'pending-payment' ||
-    (displayStatus === 'pending-shipment' && canRefundPendingShipment) ||
-    displayStatus === 'pending-receive' ||
-    displayStatus === 'completed';
+    displayStatus === "pending-payment" ||
+    (displayStatus === "pending-shipment" && canRefundPendingShipment) ||
+    displayStatus === "pending-receive" ||
+    displayStatus === "completed";
   const [expanded, setExpanded] = useState(false);
   const [cancelVisible, setCancelVisible] = useState(false);
-  const [cancelReason, setCancelReason] = useState('暂时不需要这个商品');
+  const [cancelReason, setCancelReason] = useState("暂时不需要这个商品");
   const [refundVisible, setRefundVisible] = useState(false);
-  const [refundReason, setRefundReason] = useState('无法使用/少用/错用优惠券');
+  const [refundReason, setRefundReason] = useState("无法使用/少用/错用优惠券");
   const [refundSuccessVisible, setRefundSuccessVisible] = useState(false);
   const [confirmReceiveVisible, setConfirmReceiveVisible] = useState(false);
   const [paySubmitting, setPaySubmitting] = useState(false);
@@ -198,7 +229,7 @@ export function OrderDetailScreen() {
   useEffect(() => {
     if (orderId) {
       void refreshDetail(orderId).catch((error) => {
-        showToast(error instanceof Error ? error.message : '获取订单详情失败');
+        showToast(error instanceof Error ? error.message : "获取订单详情失败");
       });
     }
   }, [orderId, refreshDetail, showToast]);
@@ -224,8 +255,8 @@ export function OrderDetailScreen() {
   const closeRefundSuccessSheet = () => {
     pendingSheetActionRef.current = () => {
       router.replace({
-        pathname: '/mine-orders',
-        params: { tab: 'all' },
+        pathname: "/mine-orders",
+        params: { tab: "all" },
       });
     };
     setRefundSuccessVisible(false);
@@ -245,21 +276,23 @@ export function OrderDetailScreen() {
     try {
       setPaySubmitting(true);
       const nextOrder = await payOrder(order.orderId);
-      const nextStatus = Array.isArray(nextOrder) ? undefined : nextOrder?.status;
+      const nextStatus = Array.isArray(nextOrder)
+        ? undefined
+        : nextOrder?.status;
 
-      if (nextStatus === 'pending-shipment') {
-        showToast('支付成功，订单已进入待发货');
+      if (nextStatus === "pending-shipment") {
+        showToast("支付成功，订单已进入待发货");
         router.replace({
-          pathname: '/mine-orders',
-          params: { tab: 'pending-shipment' },
+          pathname: "/mine-orders",
+          params: { tab: "pending-shipment" },
         });
         return;
       }
 
-      showToast('支付已发起，等待微信回调确认，当前仍为待支付');
+      showToast("支付已发起，等待微信回调确认，当前仍为待支付");
       router.replace({
-        pathname: '/mine-orders',
-        params: { tab: 'pending-payment' },
+        pathname: "/mine-orders",
+        params: { tab: "pending-payment" },
       });
     } catch (error) {
       if (isPendingPaymentOrderError(error)) {
@@ -273,7 +306,9 @@ export function OrderDetailScreen() {
         return;
       }
 
-      showToast(error instanceof Error ? error.message : '支付失败，请稍后重试');
+      showToast(
+        error instanceof Error ? error.message : "支付失败，请稍后重试",
+      );
     } finally {
       setPaySubmitting(false);
     }
@@ -291,13 +326,15 @@ export function OrderDetailScreen() {
       await cancelOrder(nextOrderId);
       pendingSheetActionRef.current = () => {
         router.replace({
-          pathname: '/mine-orders',
-          params: { tab: 'all' },
+          pathname: "/mine-orders",
+          params: { tab: "all" },
         });
       };
       setCancelVisible(false);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '取消订单失败，请稍后重试');
+      showToast(
+        error instanceof Error ? error.message : "取消订单失败，请稍后重试",
+      );
     } finally {
       setSheetSubmitting(false);
     }
@@ -318,7 +355,9 @@ export function OrderDetailScreen() {
       };
       setRefundVisible(false);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '退款申请失败，请稍后重试');
+      showToast(
+        error instanceof Error ? error.message : "退款申请失败，请稍后重试",
+      );
     } finally {
       setSheetSubmitting(false);
     }
@@ -336,7 +375,7 @@ export function OrderDetailScreen() {
       await confirmReceived(nextOrderId);
       pendingSheetActionRef.current = () => {
         router.replace({
-          pathname: '/order-review',
+          pathname: "/order-review",
           params: {
             orderId: nextOrderId,
           },
@@ -344,7 +383,9 @@ export function OrderDetailScreen() {
       };
       setConfirmReceiveVisible(false);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '确认收货失败，请稍后重试');
+      showToast(
+        error instanceof Error ? error.message : "确认收货失败，请稍后重试",
+      );
     } finally {
       setSheetSubmitting(false);
     }
@@ -357,9 +398,9 @@ export function OrderDetailScreen() {
 
     if (canUpdateOrderAddress(order)) {
       router.push({
-        pathname: '/mine-addresses',
+        pathname: "/mine-addresses",
         params: {
-          mode: 'order-edit',
+          mode: "order-edit",
           orderId: order.orderId,
           selectedAddressId: order.address?.id,
         },
@@ -374,15 +415,15 @@ export function OrderDetailScreen() {
 
   const handleCopyOrderNo = async () => {
     if (!order?.orderNo) {
-      showToast('暂无可复制的订单编号');
+      showToast("暂无可复制的订单编号");
       return;
     }
 
     try {
       await Clipboard.setStringAsync(order.orderNo);
-      showToast('订单编号已复制');
+      showToast("复制成功!");
     } catch {
-      showToast('复制失败，请稍后重试');
+      showToast("复制失败，请稍后重试");
     }
   };
 
@@ -391,29 +432,40 @@ export function OrderDetailScreen() {
       await refreshDetail(orderId).catch(() => undefined);
     }
 
-    if (!order?.courier && !order?.trackingNumber && !order?.logisticsDetail && !order?.shippedAt) {
-      showToast('暂无物流信息');
+    if (
+      !order?.courier &&
+      !order?.trackingNumber &&
+      !order?.logisticsDetail &&
+      !order?.shippedAt
+    ) {
+      showToast("暂无物流信息");
       return;
     }
 
     setExpanded(true);
-    showToast('物流信息已更新');
+    showToast("物流信息已更新");
   };
 
   if (!order) {
     return (
-      <MinePageShell title="订单详情" onBack={safeBack} bodyPaddingHorizontal={14}>
+      <MinePageShell
+        title="订单详情"
+        onBack={safeBack}
+        bodyPaddingHorizontal={14}
+      >
         <OrderSectionCard
           style={{
             paddingTop: scaleSize(28),
             paddingBottom: scaleSize(28),
-            alignItems: 'center',
-          }}>
+            alignItems: "center",
+          }}
+        >
           <Text
             style={{
-              color: '#999999',
+              color: "#999999",
               fontSize: scaleSize(14),
-            }}>
+            }}
+          >
             当前订单不存在
           </Text>
         </OrderSectionCard>
@@ -421,70 +473,85 @@ export function OrderDetailScreen() {
     );
   }
 
-  const isPendingPayment = displayStatus === 'pending-payment';
+  const isPendingPayment = displayStatus === "pending-payment";
 
   return (
     <>
       <MinePageShell
-        title={displayStatus === 'closed' ? '交易关闭' : getDetailTitle(order)}
+        title={displayStatus === "closed" ? "交易关闭" : getDetailTitle(order)}
         onBack={safeBack}
-        backgroundColor={displayStatus === 'completed' ? '#F2F2F2' : isPendingPayment ? '#F7F7F7' : undefined}
+        backgroundColor={
+          displayStatus === "completed"
+            ? "#F2F2F2"
+            : isPendingPayment
+              ? "#F7F7F7"
+              : undefined
+        }
         bodyPaddingHorizontal={isPendingPayment ? 20 : 14}
         bodyPaddingTop={isPendingPayment ? 14 : undefined}
         leftSlotWidth={isPendingPayment ? 28 : undefined}
         rightSlotWidth={isPendingPayment ? 176 : 36}
-        footerPaddingTop={displayStatus === 'pending-receive' ? 6 : isPendingPayment ? 10 : 12}
-        footerBottomMinimum={displayStatus === 'pending-receive' ? 8 : 16}
-        footerBackgroundColor={hasFooterActions ? '#FFFFFF' : undefined}
+        footerPaddingTop={
+          displayStatus === "pending-receive" ? 6 : isPendingPayment ? 10 : 12
+        }
+        footerBottomMinimum={displayStatus === "pending-receive" ? 8 : 16}
+        footerBackgroundColor={hasFooterActions ? "#FFFFFF" : undefined}
         right={
-          displayStatus === 'pending-payment' ? (
+          displayStatus === "pending-payment" ? (
             <View
               style={{
                 width: scaleSize(176),
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'flex-end',
-              }}>
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "flex-end",
+              }}
+            >
               <Text
                 style={{
                   width: scaleSize(14),
-                  color: '#222222',
+                  color: "#222222",
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(20),
                   includeFontPadding: false,
-                }}>
+                }}
+              >
                 剩
               </Text>
-              <View style={{ width: scaleSize(60), marginLeft: scaleSize(2), alignItems: 'center' }}>
+              <View
+                style={{
+                  width: scaleSize(60),
+                  marginLeft: scaleSize(2),
+                  alignItems: "center",
+                }}
+              >
                 <Text
                   style={{
-                    width: '100%',
-                    color: '#FF6E78',
+                    width: "100%",
+                    color: "#FF6E78",
                     fontSize: scaleSize(14),
-                    lineHeight: scaleSize(20),
-                    fontWeight: '400',
-                    textAlign: 'center',
-                    fontVariant: ['tabular-nums'],
+                    fontWeight: "400",
+                    textAlign: "center",
+                    fontVariant: ["tabular-nums"],
                     includeFontPadding: false,
-                  }}>
-                  {paymentCountdown ?? '--:--:--'}
+                  }}
+                >
+                  {paymentCountdown ?? "--:--:--"}
                 </Text>
               </View>
               <Text
                 style={{
                   marginLeft: scaleSize(4),
-                  color: '#222222',
+                  color: "#222222",
                   fontSize: scaleSize(14),
-                  lineHeight: scaleSize(20),
                   includeFontPadding: false,
-                }}>
+                }}
+              >
                 支付关闭
               </Text>
             </View>
           ) : null
         }
         footer={
-          displayStatus === 'pending-payment' ? (
+          displayStatus === "pending-payment" ? (
             <DoubleFooter
               leftLabel="取消订单"
               rightCountdown={paymentCountdown}
@@ -492,75 +559,98 @@ export function OrderDetailScreen() {
               onRight={() => void handlePay()}
               disabled={paySubmitting}
             />
-          ) : displayStatus === 'pending-shipment' && canRefundPendingShipment ? (
-            <RefundFooter countdown={refundCountdown} onPress={() => setRefundVisible(true)} />
-          ) : displayStatus === 'pending-receive' ? (
-            <PendingReceiveFooter onPress={() => setConfirmReceiveVisible(true)} />
-          ) : displayStatus === 'completed' ? (
+          ) : displayStatus === "pending-shipment" &&
+            canRefundPendingShipment ? (
+            <RefundFooter
+              countdown={refundCountdown}
+              onPress={() => setRefundVisible(true)}
+            />
+          ) : displayStatus === "pending-receive" ? (
+            <PendingReceiveFooter
+              onPress={() => setConfirmReceiveVisible(true)}
+            />
+          ) : displayStatus === "completed" ? (
             <TripleFooter
               labels={[
-                { text: '查看物流', onPress: () => void handleViewLogistics() },
+                { text: "查看物流", onPress: () => void handleViewLogistics() },
                 {
-                  text: '再买一单',
+                  text: "再买一单",
                   onPress: () =>
                     router.push({
-                      pathname: '/order-confirm',
+                      pathname: "/order-confirm",
                       params: { orderId: order.orderId },
                     }),
-                  variant: 'ghost-red',
+                  variant: "ghost-red",
                 },
                 order.review
                   ? null
                   : {
-                      text: '去评价',
+                      text: "去评价",
                       onPress: () =>
                         router.push({
-                          pathname: '/order-review',
+                          pathname: "/order-review",
                           params: { orderId: order.orderId },
                         }),
                     },
               ]}
             />
           ) : null
-        }>
-          <ScrollView
+        }
+      >
+        <ScrollView
           bounces={false}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{
             gap: scaleSize(isPendingPayment ? 12 : 14),
             paddingBottom: scaleSize(16),
-          }}>
+          }}
+        >
           {isPendingPayment ? (
             <OrderSectionCard
               elevated={false}
               style={{
                 paddingTop: 0,
                 paddingBottom: 0,
-              }}>
+              }}
+            >
               <OrderAddressSummary
                 address={order.address}
-                onAction={canOpenOrderAddressEditor(order) ? handleOpenAddressEdit : undefined}
+                onAction={
+                  canOpenOrderAddressEditor(order)
+                    ? handleOpenAddressEdit
+                    : undefined
+                }
                 showChevron
               />
             </OrderSectionCard>
-          ) : displayStatus === 'pending-shipment' || displayStatus === 'pending-receive' ? (
+          ) : displayStatus === "pending-shipment" ||
+            displayStatus === "pending-receive" ? (
             <OrderSectionCard
               style={{
                 paddingTop: scaleSize(18),
                 paddingBottom: scaleSize(18),
-              }}>
+              }}
+            >
               <OrderDetailTimeline
                 title={
-                  displayStatus === 'pending-shipment'
+                  displayStatus === "pending-shipment"
                     ? PENDING_SHIPMENT_TIMELINE_TITLE
                     : renderPendingReceiveLogisticsTitle(order)
                 }
-                detail={displayStatus === 'pending-receive' ? buildLogisticsDetail(order) : undefined}
-                delivered={displayStatus === 'pending-receive'}
-                showMore={displayStatus === 'pending-receive'}
+                detail={
+                  displayStatus === "pending-receive"
+                    ? buildLogisticsDetail(order)
+                    : undefined
+                }
+                delivered={displayStatus === "pending-receive"}
+                showMore={displayStatus === "pending-receive"}
                 onPressMore={() => void handleViewLogistics()}
                 address={order.address}
-                onAction={canOpenOrderAddressEditor(order) ? handleOpenAddressEdit : undefined}
+                onAction={
+                  canOpenOrderAddressEditor(order)
+                    ? handleOpenAddressEdit
+                    : undefined
+                }
               />
             </OrderSectionCard>
           ) : null}
@@ -570,18 +660,21 @@ export function OrderDetailScreen() {
             style={{
               paddingTop: scaleSize(isPendingPayment ? 32 : 16),
               paddingBottom: scaleSize(16),
-            }}>
+            }}
+          >
             <OrderProductHeader
               order={order}
               compact
               bottomActions={
-                displayStatus === 'pending-receive' || displayStatus === 'completed' ? (
+                displayStatus === "pending-receive" ||
+                displayStatus === "completed" ||
+                displayStatus === "pending-shipment" ? (
                   <OrderActionButton
                     label="再买一单"
                     size="large"
                     onPress={() =>
                       router.push({
-                        pathname: '/order-confirm',
+                        pathname: "/order-confirm",
                         params: { orderId: order.orderId },
                       })
                     }
@@ -594,74 +687,150 @@ export function OrderDetailScreen() {
               style={{
                 marginTop: scaleSize(isPendingPayment ? 30 : 16),
                 borderTopWidth: 1,
-                borderTopColor: '#F0F0F0',
+                borderTopColor: "#F0F0F0",
                 paddingTop: scaleSize(10),
-              }}>
-              {displayStatus === 'pending-payment' ? (
+              }}
+            >
+              {displayStatus === "pending-payment" ? (
                 <>
-                  <OrderInfoRow label="商品总价" value={`¥ ${formatPrice(order.goodsAmount)}`} />
+                  <OrderInfoRow
+                    label="商品总价"
+                    value={`¥ ${formatPrice(order.goodsAmount)}`}
+                  />
                   <OrderInfoRow label="订单运费" value="免配送费" />
-                  <OrderInfoRow label="优惠金额" value={`-¥ ${formatPrice(order.couponDiscount)}`} />
-                  <OrderInfoRow label="需付款" value={`¥${formatPrice(order.payableAmount)}`} valueColor="#222222" />
+                  <OrderInfoRow
+                    label="优惠金额"
+                    value={`¥${formatPrice(order.couponDiscount, 0)}`}
+                  />
+                  <OrderInfoRow
+                    label="需付款"
+                    value={`¥${formatPrice(order.payableAmount)}`}
+                    valueColor="#222222"
+                  />
                   <View
                     style={{
                       marginTop: scaleSize(10),
                       marginBottom: scaleSize(10),
                       borderTopWidth: 1,
-                      borderTopColor: '#F0F0F0',
+                      borderTopColor: "#F0F0F0",
                     }}
                   />
-                  <OrderInfoRow label="发货时间" value="按制作工艺进度预计3天内发货" />
+                  <OrderInfoRow
+                    label="发货时间"
+                    value="按制作工艺进度预计3天内发货"
+                  />
                   <OrderInfoRow
                     label="订单编号"
                     rightSlot={
-                      <OrderNoCopyText orderNo={order.orderNo} onPress={() => void handleCopyOrderNo()} />
+                      <OrderNoCopyText
+                        orderNo={order.orderNo}
+                        onPress={() => void handleCopyOrderNo()}
+                      />
                     }
                   />
-                  <OrderInfoRow label="下单时间" value={formatDisplayTime(order.createdAt)} />
+                  <OrderInfoRow
+                    label="下单时间"
+                    value={formatDisplayTime(order.createdAt)}
+                  />
                 </>
               ) : (
                 <>
-                  <OrderInfoRow label="实付款" value={`¥${formatPrice(order.payableAmount)}`} valueColor="#222222" />
-                  {expanded ? <OrderInfoRow label="订单运费" value="¥0" /> : null}
-                  {expanded ? <OrderInfoRow label="优惠金额" value={`-¥${formatPrice(order.couponDiscount)}`} /> : null}
-                  <OrderInfoRow label="商品总价" value={`¥${formatPrice(order.goodsAmount)}`} />
+                  <OrderInfoRow
+                    label="实付款"
+                    value={`¥${formatPrice(order.payableAmount)}`}
+                    valueColor="#222222"
+                  />
+                  {expanded ? (
+                    <OrderInfoRow label="订单运费" value="¥0" />
+                  ) : null}
+                  {expanded ? (
+                    <OrderInfoRow
+                      label="优惠金额"
+                      value={`¥${formatPrice(order.couponDiscount, 0)}`}
+                    />
+                  ) : null}
+                  {expanded ? (
+                    <OrderInfoRow
+                      label="商品总价"
+                      value={`¥${formatPrice(order.goodsAmount)}`}
+                    />
+                  ) : null}
+
                   <View
                     style={{
                       marginTop: scaleSize(6),
                       marginBottom: scaleSize(6),
                       borderTopWidth: 1,
-                      borderTopColor: '#F0F0F0',
+                      borderTopColor: "#F0F0F0",
                     }}
                   />
                   <OrderInfoRow
                     label="订单编号"
                     rightSlot={
-                      <OrderNoCopyText orderNo={order.orderNo} onPress={() => void handleCopyOrderNo()} />
+                      <OrderNoCopyText
+                        orderNo={order.orderNo}
+                        onPress={() => void handleCopyOrderNo()}
+                      />
                     }
                   />
-                  <OrderInfoRow label="下单时间" value={formatDisplayTime(order.createdAt)} />
-                  {expanded && order.paidAt ? <OrderInfoRow label="付款时间" value={formatDisplayTime(order.paidAt)} /> : null}
-                  {expanded && order.courier ? <OrderInfoRow label="快递公司" value={order.courier} /> : null}
-                  {expanded && order.trackingNumber ? <OrderInfoRow label="快递单号" value={order.trackingNumber} /> : null}
-                  {expanded && order.shippedAt ? <OrderInfoRow label="发货时间" value={formatDisplayTime(order.shippedAt)} /> : null}
-                  {expanded && order.completedAt ? <OrderInfoRow label="成交时间" value={formatDisplayTime(order.completedAt)} /> : null}
-                  {expanded ? <OrderInfoRow label="支付方式" value="微信支付" /> : null}
+                  {expanded ? (
+                    <OrderInfoRow
+                      label="下单时间"
+                      value={formatDisplayTime(order.createdAt)}
+                    />
+                  ) : null}
+                  {expanded && order.paidAt ? (
+                    <OrderInfoRow
+                      label="付款时间"
+                      value={formatDisplayTime(order.paidAt)}
+                    />
+                  ) : null}
+                  {expanded && order.courier ? (
+                    <OrderInfoRow label="快递公司" value={order.courier} />
+                  ) : null}
+                  {expanded && order.trackingNumber ? (
+                    <OrderInfoRow
+                      label="快递单号"
+                      value={order.trackingNumber}
+                    />
+                  ) : null}
+                  {expanded && order.shippedAt ? (
+                    <OrderInfoRow
+                      label="发货时间"
+                      value={formatDisplayTime(order.shippedAt)}
+                    />
+                  ) : null}
+                  {expanded && order.completedAt ? (
+                    <OrderInfoRow
+                      label="成交时间"
+                      value={formatDisplayTime(order.completedAt)}
+                    />
+                  ) : null}
+                  {expanded ? (
+                    <OrderInfoRow label="支付方式" value="微信支付" />
+                  ) : null}
                   <View
                     style={{
                       minHeight: scaleSize(32),
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                    }}>
-                    <Text
-                      style={{
-                        color: '#B6B6B6',
-                        fontSize: scaleSize(13),
-                      }}>
-                      更多信息
-                    </Text>
+                      flexDirection: "row",
+                      alignItems: "center",
+                    }}
+                  >
+                    {expanded ? null : (
+                      <Text
+                        style={{
+                          color: "#B6B6B6",
+                          fontSize: scaleSize(13),
+                        }}
+                      >
+                        更多信息
+                      </Text>
+                    )}
                     <View style={{ flex: 1 }} />
-                    <OrderMoreInfoToggle expanded={expanded} onPress={() => setExpanded((current) => !current)} />
+                    <OrderMoreInfoToggle
+                      expanded={expanded}
+                      onPress={() => setExpanded((current) => !current)}
+                    />
                   </View>
                 </>
               )}
@@ -673,7 +842,11 @@ export function OrderDetailScreen() {
       <ReasonSelectionSheet
         visible={cancelVisible}
         title="选择取消原因"
-        reasons={['暂时不需要这个商品', '收货地址选择/填写有误', '商品规格/款式/数量错选']}
+        reasons={[
+          "暂时不需要这个商品",
+          "收货地址选择/填写有误",
+          "商品规格/款式/数量错选",
+        ]}
         selectedReason={cancelReason}
         confirmLabel="确认取消"
         submitting={sheetSubmitting}
@@ -686,7 +859,11 @@ export function OrderDetailScreen() {
       <ReasonSelectionSheet
         visible={refundVisible}
         title="选择退款原因"
-        reasons={['无法使用/少用/错用优惠券', '没有运费险/七天无理由退货等保障', '其他']}
+        reasons={[
+          "无法使用/少用/错用优惠券",
+          "没有运费险/七天无理由退货等保障",
+          "其他",
+        ]}
         selectedReason={refundReason}
         confirmLabel="确认退款"
         submitting={sheetSubmitting}
@@ -699,7 +876,7 @@ export function OrderDetailScreen() {
       <SingleActionSheet
         visible={refundSuccessVisible}
         title="退款成功"
-        message="支付金额会在1-3个工作日内原路打回"
+        message="支付金额会在1-3个工作日内原路退回"
         actionLabel="我知道了"
         actionVariant="outline"
         onClose={closeRefundSuccessSheet}
@@ -711,7 +888,7 @@ export function OrderDetailScreen() {
         visible={addressLimitVisible}
         title="无法修改地址"
         message="该订单收货地址仅可修改一次，当前已达到修改上限。"
-        cancelLabel="我知道了"
+        cancelLabel={undefined}
         confirmLabel="我知道了"
         onCancel={() => setAddressLimitVisible(false)}
         onConfirm={() => setAddressLimitVisible(false)}
@@ -733,21 +910,21 @@ export function OrderDetailScreen() {
 
 function formatDisplayTime(value?: string) {
   if (!value) {
-    return '-';
+    return "-";
   }
 
   const date = new Date(value);
 
   if (Number.isNaN(date.getTime())) {
-    return '-';
+    return "-";
   }
 
-  const pad = (item: number) => String(item).padStart(2, '0');
+  const pad = (item: number) => String(item).padStart(2, "0");
 
   return [
     `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
     `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`,
-  ].join(' ');
+  ].join(" ");
 }
 
 function RefundFooter({
@@ -758,38 +935,40 @@ function RefundFooter({
   onPress: () => void;
 }) {
   return (
-    <View style={{ alignItems: 'flex-end' }}>
-      <OrderCountdownActionButton label="申请退款" countdown={countdown} onPress={onPress} />
+    <View style={{ alignItems: "flex-end" }}>
+      <OrderCountdownActionButton
+        label="申请退款"
+        countdown={countdown}
+        onPress={onPress}
+      />
     </View>
   );
 }
 
-function PendingReceiveFooter({
-  onPress,
-}: {
-  onPress: () => void;
-}) {
+function PendingReceiveFooter({ onPress }: { onPress: () => void }) {
   const { scaleSize } = useDesignScale();
 
   return (
     <Pressable
       onPress={onPress}
       style={{
-        alignSelf: 'flex-end',
+        alignSelf: "flex-end",
         minWidth: scaleSize(109),
         height: scaleSize(36),
         borderRadius: scaleSize(18),
-        backgroundColor: '#222222',
-        alignItems: 'center',
-        justifyContent: 'center',
+        backgroundColor: "#222222",
+        alignItems: "center",
+        justifyContent: "center",
         paddingHorizontal: scaleSize(18),
-      }}>
+      }}
+    >
       <Text
         style={{
-          color: '#FFFFFF',
+          color: "#FFFFFF",
           fontSize: scaleSize(14),
-          fontWeight: '400',
-        }}>
+          fontWeight: "400",
+        }}
+      >
         确认收货
       </Text>
     </Pressable>
@@ -812,7 +991,13 @@ function DoubleFooter({
   const { scaleSize } = useDesignScale();
 
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: scaleSize(12) }}>
+    <View
+      style={{
+        flexDirection: "row",
+        justifyContent: "flex-end",
+        gap: scaleSize(12),
+      }}
+    >
       <View style={{ width: scaleSize(88) }}>
         <Pressable
           disabled={disabled}
@@ -821,22 +1006,28 @@ function DoubleFooter({
             height: scaleSize(36),
             borderRadius: scaleSize(18),
             borderWidth: 1,
-            borderColor: '#D8D8D8',
-            backgroundColor: '#FFFFFF',
-            alignItems: 'center',
-            justifyContent: 'center',
+            borderColor: "#D8D8D8",
+            backgroundColor: "#FFFFFF",
+            alignItems: "center",
+            justifyContent: "center",
             opacity: disabled ? 0.55 : 1,
-          }}>
+          }}
+        >
           <Text
             style={{
-              color: '#4A4A4A',
+              color: "#4A4A4A",
               fontSize: scaleSize(14),
-            }}>
+            }}
+          >
             {leftLabel}
           </Text>
         </Pressable>
       </View>
-      <OrderPaymentCountdownButton countdown={rightCountdown} onPress={onRight} disabled={disabled} />
+      <OrderPaymentCountdownButton
+        countdown={rightCountdown}
+        onPress={onRight}
+        disabled={disabled}
+      />
     </View>
   );
 }
@@ -844,24 +1035,22 @@ function DoubleFooter({
 function TripleFooter({
   labels,
 }: {
-  labels: (
-    | {
-        text: string;
-        onPress: () => void;
-        variant?: 'outline' | 'ghost-red';
-      }
-    | null
-  )[];
+  labels: ({
+    text: string;
+    onPress: () => void;
+    variant?: "outline" | "ghost-red";
+  } | null)[];
 }) {
   const { scaleSize } = useDesignScale();
 
   return (
     <View
       style={{
-        flexDirection: 'row',
+        flexDirection: "row",
         gap: scaleSize(12),
-        justifyContent: 'flex-end'
-      }}>
+        justifyContent: "flex-end",
+      }}
+    >
       {labels
         .filter((item): item is NonNullable<typeof item> => Boolean(item))
         .map((item) => (
@@ -873,17 +1062,20 @@ function TripleFooter({
                 height: scaleSize(36),
                 borderRadius: scaleSize(18),
                 borderWidth: 1,
-                borderColor: item.variant === 'ghost-red' ? '#FF6E78' : '#D8D8D8',
-                backgroundColor: '#FFFFFF',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
+                borderColor:
+                  item.variant === "ghost-red" ? "#FF6E78" : "#D8D8D8",
+                backgroundColor: "#FFFFFF",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
               <Text
                 style={{
-                  color: item.variant === 'ghost-red' ? '#FF6E78' : '#4A4A4A',
+                  color: item.variant === "ghost-red" ? "#FF6E78" : "#4A4A4A",
                   fontSize: scaleSize(14),
-                  fontWeight: '400',
-                }}>
+                  fontWeight: "400",
+                }}
+              >
                 {item.text}
               </Text>
             </Pressable>
@@ -929,11 +1121,12 @@ function ReasonSelectionSheet({
       overlayColor="#8E8E8E"
       overlayOpacity={0.42}
       contentStyle={{
-        backgroundColor: '#F7F7F7',
+        backgroundColor: "#F7F7F7",
         paddingTop: scaleSize(22),
         paddingHorizontal: scaleSize(20),
       }}
-      sheetStyle={{ backgroundColor: '#F7F7F7' }}>
+      sheetStyle={{ backgroundColor: "#F7F7F7" }}
+    >
       <View style={{ gap: scaleSize(12) }}>
         {reasons.map((reason) => (
           <OrderSelectionRow
@@ -968,7 +1161,7 @@ function SingleActionSheet({
   title,
   message,
   actionLabel,
-  actionVariant = 'filled',
+  actionVariant = "filled",
   submitting = false,
   onClose,
   onAfterClose,
@@ -978,14 +1171,14 @@ function SingleActionSheet({
   title: string;
   message: string;
   actionLabel: string;
-  actionVariant?: 'filled' | 'outline';
+  actionVariant?: "filled" | "outline";
   submitting?: boolean;
   onClose: () => void;
   onAfterClose?: () => void;
   onAction: () => void;
 }) {
   const { scaleSize } = useDesignScale();
-  const success = title.includes('成功');
+  const success = title.includes("成功");
   const messageInset = success ? scaleSize(20) : 0;
   const bodyTopSpacing = success ? scaleSize(28) : scaleSize(16);
   const actionTopSpacing = success ? scaleSize(44) : scaleSize(60);
@@ -1004,16 +1197,18 @@ function SingleActionSheet({
       contentStyle={{
         paddingTop: scaleSize(40),
         paddingHorizontal: scaleSize(20),
-      }}>
+      }}
+    >
       <Text
         style={{
           marginHorizontal: messageInset,
-          textAlign: 'center',
-          color: '#222222',
+          textAlign: "center",
+          color: "#222222",
           fontSize: scaleSize(16),
-          fontWeight: '400',
+          fontWeight: "400",
           includeFontPadding: false,
-        }}>
+        }}
+      >
         {message}
       </Text>
 
@@ -1025,7 +1220,7 @@ function SingleActionSheet({
         onPress={onAction}
         variant={actionVariant}
         style={{ marginTop: actionTopSpacing }}
-        textStyle={{ fontSize: scaleSize(16), fontWeight: '500' }}
+        textStyle={{ fontSize: scaleSize(16), fontWeight: "500" }}
       />
     </OrderSheetContainer>
   );

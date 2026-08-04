@@ -41,7 +41,7 @@ import type { DiyDraft, DiyDraftIndexItem, DiyDraftSummary } from '@/features/di
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
 import { useCurrentRouteReturnTo } from '@/hooks/use-current-route-return-to';
 import { deleteUserDesignById, loadUserDesigns } from '@/features/my-designs';
-import { loadCachedOrderRecords, prepareDraftShowModelForOrder } from '@/features/order';
+import { loadCachedOrderRecords } from '@/features/order';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useRequireLogin } from '@/hooks/use-require-login';
@@ -520,9 +520,10 @@ export function SelectCraftScreen() {
     brand?: string | string[];
     draftId?: string | string[];
     tab?: string | string[];
+    preserveSubmittedDraft?: string | string[];
   }>();
   const routeBrand = getSingleParam(params.brand)?.trim() || undefined;
-  const routeTab = getSingleParam(params.tab);
+  const preserveSubmittedDraft = getSingleParam(params.preserveSubmittedDraft) === '1';
   const [selectedEffectKey, setSelectedEffectKey] = useState<string | null>(null);
   const [selectedEffectLabel, setSelectedEffectLabel] = useState<string | null>(null);
   const [selectedMaterialKey, setSelectedMaterialKey] = useState<string | null>(null);
@@ -532,7 +533,7 @@ export function SelectCraftScreen() {
     getSingleParam(params.draftId) ?? null
   );
   const [activeHomePrimaryTab, setActiveHomePrimaryTab] = useState<HomePrimaryTabKey>(
-    getSingleParam(params.draftId) ? 'craft' : 'my-designs'
+    'craft'
   );
   const [currentModel, setCurrentModel] = useState(
     getSingleParam(params.model)?.trim() || '选择手机型号'
@@ -553,6 +554,7 @@ export function SelectCraftScreen() {
   const [myDesignItems, setMyDesignItems] = useState<MyDesignCardItem[]>([]);
   const [myDesignLoadError, setMyDesignLoadError] = useState(false);
   const [myDesignRefreshing, setMyDesignRefreshing] = useState(false);
+  const [hasResolvedMyDesigns, setHasResolvedMyDesigns] = useState(false);
   const [hasResolvedDraftOnce, setHasResolvedDraftOnce] = useState(false);
   const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -570,6 +572,7 @@ export function SelectCraftScreen() {
    * 丢弃过期结果，避免快速连续点击多个 tab 时旧加载结果覆盖新状态。
    */
   const pendingDraftLoadRef = useRef<string | null>(null);
+  const myDesignRequestVersionRef = useRef(0);
   const draftHeaderTabs = useMemo(
     () => buildDraftTabLabels(mergeDraftTabDetails(draftTabs, draftTabDetails)),
     [draftTabDetails, draftTabs]
@@ -581,6 +584,12 @@ export function SelectCraftScreen() {
         type: 'draft' as const,
       }));
 
+      const draftItems = tabs.filter((item) => item.draftId !== MY_DESIGNS_TAB_ID);
+
+      if (myDesignItems.length === 0) {
+        return draftItems;
+      }
+
       return [
         {
           draftId: MY_DESIGNS_TAB_ID,
@@ -588,10 +597,10 @@ export function SelectCraftScreen() {
           fullLabel: '我的设计',
           type: 'my-designs' as const,
         },
-        ...tabs.filter((item) => item.draftId !== MY_DESIGNS_TAB_ID),
+        ...draftItems,
       ];
     },
-    [draftHeaderTabs]
+    [draftHeaderTabs, myDesignItems.length]
   );
 
   const selectedEffectPreviewSource = useMemo(() => {
@@ -664,7 +673,11 @@ export function SelectCraftScreen() {
         .map((order) => order.product.draftId)
         .filter((draftId): draftId is string => Boolean(draftId))
     );
-    const pendingDraftItems = indexItems.filter((item) => !paidDraftIds.has(item.draftId));
+    const routeDraftId = getSingleParam(params.draftId);
+    const pendingDraftItems = indexItems.filter((item) => (
+      !paidDraftIds.has(item.draftId) ||
+      (preserveSubmittedDraft && item.draftId === routeDraftId)
+    ));
 
     // 仅在确实需要回填 logo 时才请求品牌目录，避免每次切换工作区都触发一次。
     const needsBrandLogoFallback =
@@ -690,31 +703,45 @@ export function SelectCraftScreen() {
     return {
       pendingDraftItems,
     };
-  }, []);
+  }, [params.draftId, preserveSubmittedDraft]);
 
   const hydrateMyDesigns = useCallback(async () => {
+    const requestVersion = myDesignRequestVersionRef.current + 1;
+    myDesignRequestVersionRef.current = requestVersion;
+
     if (!getAccessToken()) {
-      setMyDesignItems([]);
-      setMyDesignLoadError(false);
+      if (requestVersion === myDesignRequestVersionRef.current) {
+        setMyDesignItems([]);
+        setMyDesignLoadError(false);
+        setHasResolvedMyDesigns(true);
+      }
       return;
     }
 
     try {
       const designs = await loadUserDesigns();
-      setMyDesignItems(designs.map((design) => ({
-        designId: design.id,
-        brandName: design.brandName,
-        modelName: design.modelName,
-        compactLabel: buildCompactLabel(design.modelName),
-        effectLabel: design.effectLabel,
-        materialLabel: design.materialLabel,
-        updatedAt: design.updatedAt,
-        previewUri: design.showImg,
-      })));
-      setMyDesignLoadError(false);
+      if (requestVersion === myDesignRequestVersionRef.current) {
+        setMyDesignItems(designs.map((design) => ({
+          designId: design.id,
+          brandName: design.brandName,
+          modelName: design.modelName,
+          compactLabel: buildCompactLabel(design.modelName),
+          effectLabel: design.effectLabel,
+          materialLabel: design.materialLabel,
+          updatedAt: design.updatedAt,
+          previewUri: design.showImg,
+        })));
+        setMyDesignLoadError(false);
+      }
     } catch {
-      setMyDesignItems([]);
-      setMyDesignLoadError(true);
+      if (requestVersion === myDesignRequestVersionRef.current) {
+        setMyDesignItems([]);
+        setMyDesignLoadError(true);
+      }
+    } finally {
+      if (requestVersion === myDesignRequestVersionRef.current) {
+        setHasResolvedMyDesigns(true);
+      }
     }
   }, []);
 
@@ -764,7 +791,7 @@ export function SelectCraftScreen() {
       setSelectedVariantKey(null);
       setDiySummary(null);
       setPreviewModelAssets({});
-      setActiveHomePrimaryTab('my-designs');
+      setActiveHomePrimaryTab('craft');
       hasResolvedDraftOnceRef.current = true;
       setHasResolvedDraftOnce(true);
       return;
@@ -790,7 +817,7 @@ export function SelectCraftScreen() {
       craftMode: nextDraft.product.craftMode,
     });
     if (!hasResolvedDraftOnceRef.current) {
-      setActiveHomePrimaryTab(routeTab === 'my-designs' ? 'my-designs' : 'craft');
+      setActiveHomePrimaryTab('craft');
     }
     hasResolvedDraftOnceRef.current = true;
     setHasResolvedDraftOnce(true);
@@ -800,7 +827,6 @@ export function SelectCraftScreen() {
     params.model,
     router,
     routeBrand,
-    routeTab,
   ]);
 
   const handleHydrateDraftError = useCallback(() => {
@@ -813,7 +839,7 @@ export function SelectCraftScreen() {
     setSelectedVariantKey(null);
     setDiySummary(null);
     setPreviewModelAssets({});
-    setActiveHomePrimaryTab('my-designs');
+    setActiveHomePrimaryTab('craft');
     setCreatingDraft(false);
     setTransitioningMessage(null);
     hasResolvedDraftOnceRef.current = true;
@@ -919,12 +945,28 @@ export function SelectCraftScreen() {
   );
   const hasCompletedCraftSteps = hasCompletedEffectStep && hasCompletedMaterialStep && hasCompletedEditorStep;
   const craftTabActive = activeHomePrimaryTab === 'craft' && Boolean(currentDraftId);
+  useEffect(() => {
+    if (!hasResolvedMyDesigns) {
+      return;
+    }
+
+    if (activeHomePrimaryTab === 'my-designs' && myDesignItems.length === 0) {
+      setActiveHomePrimaryTab('craft');
+      return;
+    }
+
+    // No local draft means the remote design list is the only valid workspace.
+    // This also restores the order-success return target once the API completes.
+    if (!currentDraftId && draftTabs.length === 0 && myDesignItems.length > 0) {
+      setActiveHomePrimaryTab('my-designs');
+    }
+  }, [activeHomePrimaryTab, currentDraftId, draftTabs.length, hasResolvedMyDesigns, myDesignItems.length]);
   const showHomeOverlay =
     hasResolvedDraftOnce &&
+    hasResolvedMyDesigns &&
     !currentDraftId &&
     draftTabs.length === 0 &&
-    myDesignItems.length === 0 &&
-    !myDesignLoadError;
+    myDesignItems.length === 0;
   const myDesignActionSheetConfig = useMemo(() => {
     if (myDesignPendingAction?.type === 'delete') {
       return {
@@ -1186,11 +1228,6 @@ export function SelectCraftScreen() {
     if (!currentDraftId) {
       return;
     }
-
-    // Start the best-effort upload at the user's submit intent, including the
-    // guest-to-login branch. The confirmation screen can consume the URL when
-    // it has completed by the time the order is created.
-    void prepareDraftShowModelForOrder(currentDraftId);
 
     if (!getAccessToken()) {
       setSubmitConfirmVisible(false);

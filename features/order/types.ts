@@ -36,7 +36,7 @@ export type OrderProductSnapshot = {
   caseMaterialImageUri?: string;
   caseMaskImageUri?: string;
   caseModelGlbUri?: string;
-  /** 下单时导出的最终展示模型，已含当前 DIY 贴图。 */
+  /** 下单时选定机型的裸板 GLB，用于详情动态叠加印刷图。 */
   showModelUri?: string;
   backgroundTextureUri?: string;
   backgroundLayerOpacity?: number;
@@ -101,8 +101,6 @@ export type CreateOrderInput = {
   product: OrderProductSnapshot;
   address: OrderAddressSnapshot;
   coupon?: OrderCouponSnapshot;
-  /** 已导出的本地 GLB 或复购订单已有的远端展示模型 URL。 */
-  compiledShowModelUri?: string;
 };
 
 export type SubmitOrderReviewInput = {

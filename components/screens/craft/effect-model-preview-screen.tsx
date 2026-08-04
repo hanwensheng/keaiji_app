@@ -20,7 +20,7 @@ import { resolveDiyDraftSession } from '@/features/diy-editor/repository';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { pickFirstParam } from '@/utils/route-params';
 
-function BackButton({ size, color = '#222222' }: { size: number; color?: string }) {
+export function BackButton({ size, color = '#222222' }: { size: number; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path

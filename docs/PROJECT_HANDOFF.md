@@ -59,7 +59,7 @@ Responsibilities:
 - Restores auth with `initializeAuthSession()` before rendering navigation.
 - Registers the auth-expired redirect to `/mine-login` with the latest `returnTo`.
 - Mounts `GestureHandlerRootView`, `SafeAreaProvider`, navigation theme, root Stack, status bar, global toast, and network monitor.
-- Mounts the silent `OrderShowModelExportManager`: after DIY manual save, return-save, or submit, it exports the finished GLB into that draft's local directory and retries export at most five times. Entering order confirmation starts a best-effort OSS upload; payment reads the completed URL and only performs a bounded fallback upload. Failure never blocks payment, and the local GLB is removed only after upload succeeds.
+- Does not create or upload a composed GLB during DIY. New order payloads write the selected catalog bare-model GLB URL to `showModel`; `printImg1` and `printImg2` remain the source of truth for the final printable layers.
 - Uses the app reset signal as the Stack key so the hidden cache-reset action rebuilds navigation state.
 
 The root loading view is separate from the first-route launch screen. Keep both states coherent when changing branding or startup behavior.
@@ -94,6 +94,8 @@ read launch_gate_privacy_accepted
 ## 4. Core Product Flows
 
 ### 4.1 Home, Device Recognition, And Draft Tabs
+
+- 首页顶部“我的设计”不是固定占位 Tab：仅在 `/v1/appUserDesign` 返回至少一条记录后渲染。无远端设计时默认恢复首个本地草稿；两者都没有时由 `HomeEntryOverlay` 承接开始创作，不能出现没有任何选中 Tab 的中间态。
 
 Primary files:
 

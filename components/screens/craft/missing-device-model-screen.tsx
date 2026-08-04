@@ -15,7 +15,7 @@ import { useTransientToast } from '@/hooks/use-transient-toast';
 import { pickFirstParam } from '@/utils/route-params';
 
 const DESCRIPTION_TEXT =
-  '新款手机我们会在其上市后上架到壳爱记供您选择;对于已经上市的机型若您有需要可列出，我们收到您的反馈会尽快增加请您保持关注';
+  '新款手机上市后，我们会第一时间上架到“壳爱记”供您选购；对于目前已上市的机型，如您有需要，欢迎告知具体型号，我们收到反馈后会尽快安排上架，敬请持续关注。';
 
 type InputCardProps = {
   label: string;
@@ -53,7 +53,7 @@ function InputCard({ label, placeholder, value, onChangeText, scaleSize }: Input
       <AlignedTextInput
         value={value}
         onChangeText={onChangeText}
-        maxLength={50}
+        maxLength={12}
         placeholder={placeholder}
         placeholderTextColor="#999999"
         style={{

@@ -297,7 +297,6 @@ function restorePersistedDraftRenderedImages(draft: DiyDraft) {
   draft.renderedPreviewUri = resolvePersistedUri('rendered_preview.png', draft.renderedPreviewUri);
   draft.printImg1Uri = resolvePersistedUri('print_img_1.png', draft.printImg1Uri);
   draft.printImg2Uri = resolvePersistedUri('print_img_2.png', draft.printImg2Uri);
-  draft.showModelLocalUri = resolvePersistedUri('show_model.glb', draft.showModelLocalUri);
 }
 
 /**
@@ -319,17 +318,12 @@ function normalizeDiySceneKey(value?: string): DiySceneKey | undefined {
 }
 
 function clearDraftRenderedImages(draft: DiyDraft) {
-  deleteFileIfExists(draft.showModelLocalUri);
   draft.renderedPreviewUri = undefined;
   draft.renderedPreviewRemoteUri = undefined;
   draft.printImg1Uri = undefined;
   draft.printImg1RemoteUri = undefined;
   draft.printImg2Uri = undefined;
   draft.printImg2RemoteUri = undefined;
-  draft.showModelUri = undefined;
-  draft.showModelSignature = undefined;
-  draft.showModelLocalUri = undefined;
-  draft.showModelLocalSignature = undefined;
 }
 
 type DiyDraftModelPatch = Pick<
@@ -582,11 +576,6 @@ export async function duplicateDiyDraft(draftId: string) {
         fileName: `print_img_2${resolveAssetExtension({ uri: nextDraft.printImg2Uri })}`,
       }) ?? nextDraft.printImg2Uri;
   }
-  nextDraft.showModelUri = undefined;
-  nextDraft.showModelSignature = undefined;
-  nextDraft.showModelLocalUri = undefined;
-  nextDraft.showModelLocalSignature = undefined;
-
   return saveDiyDraft(nextDraft);
 }
 

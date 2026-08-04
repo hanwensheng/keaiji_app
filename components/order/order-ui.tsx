@@ -887,7 +887,6 @@ export function OrderAddressSummary({
                 color: '#222222',
                 fontSize: scaleSize(12),
                 fontWeight: '400',
-                lineHeight: scaleSize(12),
               }}>
               {address.region}
               {address.addressLine}
@@ -898,7 +897,6 @@ export function OrderAddressSummary({
                   color: '#222222',
                   fontSize: scaleSize(12),
                   fontWeight: '500',
-                  lineHeight: scaleSize(12),
                 }}>
                 {address.recipientName} {address.phone.slice(0, 3)}****{address.phone.slice(-4)}
               </Text>
@@ -918,7 +916,6 @@ export function OrderAddressSummary({
                       color: '#FFFFFF',
                       fontSize: scaleSize(10),
                       fontWeight: '400',
-                      lineHeight: scaleSize(12),
                     }}>
                     默认
                   </Text>

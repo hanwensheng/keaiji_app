@@ -260,6 +260,46 @@ export async function listCatalogModelsByBrand(brand: CatalogBrand) {
   return deduplicated;
 }
 
+/**
+ * 用于历史订单/我的设计的模型地址兜底。接口未提供单型号查询时，按品牌拉取后精确匹配 modelId。
+ */
+export async function findCatalogModelById(modelId?: string, brandId?: string) {
+  const normalizedModelId = modelId?.trim();
+
+  if (!normalizedModelId) {
+    return null;
+  }
+
+  const brands = brandId?.trim()
+    ? [{ id: brandId.trim() }]
+    : (await listCatalogBrands()).map((brand) => ({ id: brand.id }));
+
+  for (const brand of brands) {
+    if (!brand.id) {
+      continue;
+    }
+
+    const result = await modelApi.findAllBySearch({
+      pageNum: 1,
+      pageSize: 300,
+      brandId: brand.id,
+    });
+    const payload = unwrapApiResult<unknown>(result, {
+      allowEmpty: true,
+      fallbackMessage: '加载机型列表失败。',
+    });
+    const matched = extractRemoteArray<RemoteModelPayload>(payload)
+      .map((item) => mapRemoteModel(item))
+      .find((item) => item?.id === normalizedModelId);
+
+    if (matched) {
+      return matched;
+    }
+  }
+
+  return null;
+}
+
 export async function listCatalogEffects() {
   const result = await printEffectApi.findAllBySearch({
     isShow: 1,

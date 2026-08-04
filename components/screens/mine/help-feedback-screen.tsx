@@ -80,7 +80,7 @@ export function HelpFeedbackScreen() {
         fallbackMessage: '提交反馈失败，请稍后重试。',
       });
 
-      showToast('反馈已提交，感谢你的建议');
+      showToast('反馈已提交，感谢您的建议');
       setContent('');
       setContact('');
     } catch (error) {

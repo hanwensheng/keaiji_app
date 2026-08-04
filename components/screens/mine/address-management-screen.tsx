@@ -307,7 +307,6 @@ export function AddressManagementScreen() {
                     color: '#222222',
                     fontSize: scaleSize(12),
                     fontWeight: '400',
-                    lineHeight: scaleSize(12),
                   }}>
                   {address.region}
                   {address.addressLine}
@@ -325,7 +324,6 @@ export function AddressManagementScreen() {
                       color: '#222222',
                       fontSize: scaleSize(12),
                       fontWeight: '500',
-                      lineHeight: scaleSize(12),
                     }}>
                     {address.recipientName} {maskPhoneNumber(address.phone)}
                   </Text>

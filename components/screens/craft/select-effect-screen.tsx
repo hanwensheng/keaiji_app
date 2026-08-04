@@ -28,6 +28,7 @@ import {
 } from '@/features/diy-editor/repository';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { pickFirstParam } from '@/utils/route-params';
+import { BackButton } from './effect-model-preview-screen';
 
 function FullscreenIcon({ size, color }: { size: number; color: string }) {
   return (
@@ -545,7 +546,7 @@ export function SelectEffectScreen() {
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
-                <CloseIcon size={scaleSize(24)} color="#FFFFFF" />
+                <BackButton size={scaleSize(24)} color="#FFFFFF" />
               </Pressable>
               <Text
                 numberOfLines={1}

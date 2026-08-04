@@ -16,7 +16,6 @@ import {
 import type { AccountProfile } from '@/features/account';
 import { useAccountProfile, useSelectedOrderAddressId } from '@/features/account';
 import { loadDiyDraft } from '@/features/diy-editor/repository';
-import { resolveDiyShowModelRemoteUri } from '@/features/diy-editor/show-model-export';
 import type { OrderProductSnapshot } from '@/features/order';
 import { isPendingPaymentOrderError, useOrders } from '@/features/order';
 import { useFactoryTiffForDraft } from '@/features/factory-tiff';
@@ -60,7 +59,9 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
     caseMaterialImageUri: draft.product.caseMaterialImageUri,
     caseMaskImageUri: draft.product.caseMaskImageUri,
     caseModelGlbUri: draft.product.caseModelGlbUri,
-    showModelUri: resolveDiyShowModelRemoteUri(draft),
+    // showModel stores the catalog's bare GLB. The design detail reapplies
+    // printImg1/printImg2 dynamically, matching the DIY preview renderer.
+    showModelUri: draft.product.caseModelGlbUri,
     backgroundTextureUri:
       draft.product.craftMode === 'dual'
         ? draft.printImg1RemoteUri ?? draft.summary.printImg1RemoteUri ?? draft.printImg1Uri ?? draft.summary.printImg1Uri
@@ -216,7 +217,6 @@ export function OrderConfirmScreen() {
         product,
         address: activeAddress,
         coupon: undefined,
-        compiledShowModelUri: product.showModelUri,
       });
 
       if (!nextOrder || Array.isArray(nextOrder)) {
@@ -230,6 +230,11 @@ export function OrderConfirmScreen() {
           pathname: '/order-success',
           params: {
             orderId: nextOrder.orderId,
+            // Keep the completed design's workspace available for the
+            // immediate return to Home. The Home screen removes paid drafts
+            // from normal editable tabs, so this explicit return context is
+            // required to avoid a page with no active tab.
+            draftId: product.draftId ?? draftId ?? '',
           },
         });
         return;

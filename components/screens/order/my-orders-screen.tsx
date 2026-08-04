@@ -536,7 +536,7 @@ export function MyOrdersScreen() {
       <SingleActionSheet
         visible={refundSuccessVisible}
         title="退款成功"
-        message="支付金额会在1-3个工作日内原路打回"
+        message="支付金额会在1-3个工作日内原路退回"
         actionLabel="我知道了"
         actionVariant="outline"
         onClose={() => setRefundSuccessVisible(false)}

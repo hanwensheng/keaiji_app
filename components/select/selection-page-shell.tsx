@@ -1,13 +1,13 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Image, Pressable, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
 
-import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
-import { StandardBottomSheet } from '@/components/ui/standard-bottom-sheet';
-import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
-import { useDesignScale } from '@/hooks/use-design-scale';
-import { createButtonLabelStyle } from '@/components/ui/button-text';
+import { BottomSheetModal } from "@/components/ui/bottom-sheet-modal";
+import { StandardBottomSheet } from "@/components/ui/standard-bottom-sheet";
+import { useBottomSafeSpacing } from "@/hooks/use-bottom-safe-spacing";
+import { useDesignScale } from "@/hooks/use-design-scale";
+import { createButtonLabelStyle } from "@/components/ui/button-text";
 
 type SelectionShellTabItem = {
   draftId: string;
@@ -15,7 +15,7 @@ type SelectionShellTabItem = {
   fullLabel?: string;
   brandName?: string;
   brandLogoUri?: string;
-  type?: 'draft' | 'my-designs';
+  type?: "draft" | "my-designs";
 };
 
 type SelectionPageShellProps = {
@@ -55,20 +55,26 @@ const SELECTION_SHEET_BOTTOM_PADDING = 20;
 const SELECTION_SHEET_CONFIRM_ACTION_TOP_MARGIN = 48;
 const SELECTION_SHEET_ACTION_GAP = 15;
 
-type PendingConfirmAction = 'change-model' | 'delete-design';
+type PendingConfirmAction = "change-model" | "delete-design";
 
 type SelectionSheetAction = {
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  variant?: 'outline' | 'solid';
+  variant?: "outline" | "solid";
 };
 
 /**
  * “我的设计”固定 tab 使用的五角星图标。
  * 使用 Figma 导出的路径做近似还原，选中时深色，未选中时浅灰。
  */
-function FavoriteStarIcon({ size, color = '#222222' }: { size: number; color?: string }) {
+function FavoriteStarIcon({
+  size,
+  color = "#222222",
+}: {
+  size: number;
+  color?: string;
+}) {
   return (
     <Svg width={size} height={size} viewBox="20 76 16 16" fill="none">
       <Path
@@ -85,21 +91,22 @@ function FavoriteStarIcon({ size, color = '#222222' }: { size: number; color?: s
  * 根据品牌渲染顶部 tab 内的小图标。
  */
 function BrandTabIcon({
-  type = 'draft',
+  type = "draft",
   brandLogoUri,
   active,
   scaleSize,
 }: {
-  type?: 'draft' | 'my-designs';
+  type?: "draft" | "my-designs";
   brandName?: string;
   brandLogoUri?: string;
   active: boolean;
   scaleSize: (value: number) => number;
 }) {
-  const iconColor = type === 'my-designs' ? '#222222' : active ? '#222222' : '#A8A8A8';
+  const iconColor =
+    type === "my-designs" ? "#222222" : active ? "#222222" : "#A8A8A8";
   const normalizedBrandLogoUri = brandLogoUri?.trim();
 
-  if (type === 'my-designs') {
+  if (type === "my-designs") {
     return <FavoriteStarIcon size={scaleSize(14)} color={iconColor} />;
   }
 
@@ -181,14 +188,15 @@ function MultiDraftTabs({
   return (
     <View
       style={{
-        position: 'absolute',
+        position: "absolute",
         left: 0,
         right: scaleSize(50),
         top,
         height: scaleSize(48),
         zIndex: 18,
-        justifyContent: 'flex-end',
-      }}>
+        justifyContent: "flex-end",
+      }}
+    >
       <ScrollView
         ref={tabScrollRef}
         horizontal
@@ -206,16 +214,19 @@ function MultiDraftTabs({
         }}
         scrollEventThrottle={16}
         contentContainerStyle={{
-          alignItems: 'flex-end',
+          alignItems: "flex-end",
           paddingLeft: scaleSize(0),
           paddingRight: scaleSize(8),
-        }}>
+        }}
+      >
         {items.map((item, index) => {
           const active = item.draftId === activeDraftId;
-          const isMyDesignsTab = item.type === 'my-designs';
+          const isMyDesignsTab = item.type === "my-designs";
           const activeLabel = item.fullLabel ?? item.label;
           const activeWidth = scaleSize(116);
-          const activeMaxWidth = isMyDesignsTab ? scaleSize(118) : scaleSize(210);
+          const activeMaxWidth = isMyDesignsTab
+            ? scaleSize(118)
+            : scaleSize(210);
           const inactiveWidth = isMyDesignsTab ? scaleSize(42) : scaleSize(98);
           const inactiveTextWidth = scaleSize(58);
 
@@ -239,22 +250,34 @@ function MultiDraftTabs({
                 onSelectTab?.(item.draftId);
               }}
               style={{
-                position: 'relative',
+                position: "relative",
                 height: active ? scaleSize(48) : scaleSize(42),
                 minWidth: active ? activeWidth : inactiveWidth,
                 maxWidth: active ? activeMaxWidth : inactiveWidth,
                 marginTop: active ? 0 : scaleSize(6),
                 marginRight: scaleSize(2),
-                paddingLeft: isMyDesignsTab && !active ? 0 : active ? scaleSize(14) : scaleSize(16),
-                paddingRight: isMyDesignsTab && !active ? 0 : active ? scaleSize(16) : scaleSize(12),
+                paddingLeft:
+                  isMyDesignsTab && !active
+                    ? 0
+                    : active
+                      ? scaleSize(14)
+                      : scaleSize(16),
+                paddingRight:
+                  isMyDesignsTab && !active
+                    ? 0
+                    : active
+                      ? scaleSize(16)
+                      : scaleSize(12),
                 borderTopLeftRadius: scaleSize(20),
                 borderTopRightRadius: scaleSize(20),
-                backgroundColor: active ? '#FFFFFF' : 'transparent',
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: isMyDesignsTab && !active ? 'center' : 'flex-start',
-                overflow: 'visible',
-              }}>
+                backgroundColor: active ? "#FFFFFF" : "transparent",
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent:
+                  isMyDesignsTab && !active ? "center" : "flex-start",
+                overflow: "visible",
+              }}
+            >
               {active ? (
                 <Svg
                   width="100%"
@@ -262,10 +285,11 @@ function MultiDraftTabs({
                   viewBox="0 0 110 48"
                   preserveAspectRatio="none"
                   style={{
-                    position: 'absolute',
+                    position: "absolute",
                     left: 0,
                     bottom: 0,
-                  }}>
+                  }}
+                >
                   <Path
                     d="M0 20C0 8.95431 8.95431 0 20 0H90C101.046 0 110 8.95431 110 20V48H0V20Z"
                     fill="#FFFFFF"
@@ -279,10 +303,11 @@ function MultiDraftTabs({
                   height={scaleSize(24)}
                   viewBox="0 0 18 24"
                   style={{
-                    position: 'absolute',
+                    position: "absolute",
                     left: -scaleSize(17),
-                    bottom: 0,
-                  }}>
+                    bottom: -1,
+                  }}
+                >
                   <Path
                     d="M18 0C18 0 16.941 24 0 24C4.5 24 18 24 18 24V0Z"
                     fill="#FFFFFF"
@@ -296,10 +321,11 @@ function MultiDraftTabs({
                   height={scaleSize(24)}
                   viewBox="0 0 18 24"
                   style={{
-                    position: 'absolute',
+                    position: "absolute",
                     right: -scaleSize(17),
-                    bottom: 0,
-                  }}>
+                    bottom: -1,
+                  }}
+                >
                   <Path
                     d="M0 0C0 0 1.059 24 18 24C13.5 24 0 24 0 24V0Z"
                     fill="#FFFFFF"
@@ -324,11 +350,12 @@ function MultiDraftTabs({
                     width: active ? undefined : inactiveTextWidth,
                     maxWidth: active ? scaleSize(150) : inactiveTextWidth,
                     marginLeft: scaleSize(6),
-                    color: active ? '#222222' : '#A5A5A5',
+                    color: active ? "#222222" : "#A5A5A5",
                     fontSize: scaleSize(12),
-                    fontWeight: active ? '500' : '400',
+                    fontWeight: active ? "500" : "400",
                     includeFontPadding: false,
-                  }}>
+                  }}
+                >
                   {active ? activeLabel : item.label}
                 </Text>
               )}
@@ -351,28 +378,29 @@ function PlusSwitcherIcon({ size }: { size: number }) {
         height: size,
         borderRadius: 999,
         borderWidth: 0.5,
-        borderColor: 'rgba(221, 221, 221, 0.68)',
-        backgroundColor: '#FFFFFF',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
+        borderColor: "rgba(221, 221, 221, 0.68)",
+        backgroundColor: "#FFFFFF",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
       <View
         style={{
-          position: 'absolute',
+          position: "absolute",
           width: size * 0.43,
           height: size * 0.07,
           borderRadius: 999,
-          backgroundColor: '#222222',
+          backgroundColor: "#222222",
         }}
       />
       <View
         style={{
-          position: 'absolute',
+          position: "absolute",
           width: size * 0.43,
           height: size * 0.07,
           borderRadius: 999,
-          backgroundColor: '#222222',
-          transform: [{ rotate: '90deg' }],
+          backgroundColor: "#222222",
+          transform: [{ rotate: "90deg" }],
         }}
       />
     </View>
@@ -382,9 +410,17 @@ function PlusSwitcherIcon({ size }: { size: number }) {
 /**
  * 右上角更多菜单按钮图标。
  */
-function MoreIcon({ size, active = false }: { size: number; active?: boolean }) {
+function MoreIcon({
+  size,
+  active = false,
+}: {
+  size: number;
+  active?: boolean;
+}) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.18 }}>
+    <View
+      style={{ flexDirection: "row", alignItems: "center", gap: size * 0.18 }}
+    >
       {[0, 1, 2].map((dot) => (
         <View
           key={dot}
@@ -392,7 +428,7 @@ function MoreIcon({ size, active = false }: { size: number; active?: boolean }) 
             width: size * 0.25,
             height: size * 0.25,
             borderRadius: 999,
-            backgroundColor: active ? '#017BF9' : '#222222',
+            backgroundColor: active ? "#017BF9" : "#222222",
           }}
         />
       ))}
@@ -407,30 +443,8 @@ function SwitchModelIcon({ size }: { size: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
       <Path
-        d="M3 5.5H11.5"
-        stroke="#222222"
-        strokeWidth={1.6}
-        strokeLinecap="round"
-      />
-      <Path
-        d="M9.5 3.5L11.5 5.5L9.5 7.5"
-        stroke="#222222"
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <Path
-        d="M13 10.5H4.5"
-        stroke="#222222"
-        strokeWidth={1.6}
-        strokeLinecap="round"
-      />
-      <Path
-        d="M6.5 8.5L4.5 10.5L6.5 12.5"
-        stroke="#222222"
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        d="M13.8471 9.45003H2.15332C1.80801 9.45003 1.52832 9.72972 1.52832 10.075C1.52832 10.2063 1.56895 10.3282 1.6377 10.4282C1.66738 10.4985 1.7127 10.5641 1.76895 10.6219L4.52363 13.375C4.64551 13.4969 4.80488 13.5578 4.96582 13.5578C5.12676 13.5578 5.28613 13.4969 5.40801 13.375C5.65176 13.1313 5.65176 12.736 5.40801 12.4907L3.61426 10.7H13.8455C14.1908 10.7 14.4705 10.4203 14.4705 10.075C14.4705 9.72972 14.1924 9.45003 13.8471 9.45003ZM2.15332 6.55003H13.8471C14.1924 6.55003 14.4721 6.27034 14.4721 5.92503C14.4721 5.79378 14.4314 5.67191 14.3627 5.57191C14.3408 5.52034 14.3096 5.47034 14.2721 5.42347L12.0189 2.67034C11.8002 2.40316 11.4064 2.36409 11.1393 2.58284C10.8721 2.80159 10.833 3.19534 11.0518 3.46253L12.5564 5.30003H2.15332C1.80801 5.30003 1.52832 5.57972 1.52832 5.92503C1.52832 6.27034 1.80801 6.55003 2.15332 6.55003Z"
+        fill="#222222"
       />
     </Svg>
   );
@@ -443,33 +457,13 @@ function DeleteDesignIcon({ size }: { size: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
       <Path
-        d="M5.5 4.5H10.5"
-        stroke="#222222"
-        strokeWidth={1.5}
-        strokeLinecap="round"
+        d="M6.60022 2.15996H9.40022C9.72021 2.15996 10.0002 1.87996 10.0002 1.55996C10.0002 1.23996 9.72021 0.959961 9.40022 0.959961H6.60022C6.28022 0.959961 6.00022 1.23996 6.00022 1.55996C6.00022 1.87996 6.24022 2.15996 6.60022 2.15996ZM13.6802 2.87996H2.32021C2.00021 2.87996 1.72021 3.15996 1.72021 3.47996C1.72021 3.79996 2.00021 4.07996 2.32021 4.07996H2.84021V13.2C2.84021 14.2 3.64021 15 4.64021 15H11.3602C12.3602 15 13.1602 14.2 13.1602 13.2V4.07996H13.6802C14.0002 4.07996 14.2802 3.79996 14.2802 3.47996C14.2802 3.15996 14.0002 2.87996 13.6802 2.87996ZM11.9602 13.24C11.9602 13.56 11.6802 13.84 11.3602 13.84H4.64021C4.32021 13.84 4.04022 13.56 4.04022 13.24V4.07996H11.9602V13.24Z"
+        fill="#222222"
       />
       <Path
-        d="M4.5 5.5L5.1 12.2C5.14 12.64 5.5 13 5.94 13H10.06C10.5 13 10.86 12.64 10.9 12.2L11.5 5.5"
-        stroke="#222222"
-        strokeWidth={1.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        d="M6.68008 12C7.00008 12 7.28008 11.72 7.28008 11.4V7.07998C7.28008 6.75998 7.00008 6.47998 6.68008 6.47998C6.36008 6.47998 6.08008 6.75998 6.08008 7.07998V11.4C6.08008 11.76 6.32008 12 6.68008 12ZM9.48008 12C9.80008 12 10.0801 11.72 10.0801 11.4V7.07998C10.0801 6.75998 9.80008 6.47998 9.48008 6.47998C9.16008 6.47998 8.88008 6.75998 8.88008 7.07998V11.4C8.88008 11.76 9.16008 12 9.48008 12Z"
+        fill="#222222"
       />
-      <Path
-        d="M6.2 3.5L6.45 2.95C6.58 2.66 6.87 2.48 7.19 2.48H8.81C9.13 2.48 9.42 2.66 9.55 2.95L9.8 3.5"
-        stroke="#222222"
-        strokeWidth={1.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <Path
-        d="M3.5 4.5H12.5"
-        stroke="#222222"
-        strokeWidth={1.5}
-        strokeLinecap="round"
-      />
-      <Path d="M6.75 7.2V10.7" stroke="#222222" strokeWidth={1.3} strokeLinecap="round" />
-      <Path d="M9.25 7.2V10.7" stroke="#222222" strokeWidth={1.3} strokeLinecap="round" />
     </Svg>
   );
 }
@@ -489,37 +483,40 @@ function MoreMenu({
   return (
     <View
       style={{
-        position: 'absolute',
+        position: "absolute",
         right: 0,
         top: scaleSize(SELECT_SHELL_MORE_MENU_TOP),
         width: scaleSize(128),
         height: scaleSize(106),
         paddingVertical: scaleSize(8),
         borderRadius: scaleSize(10),
-        backgroundColor: '#FFFFFF',
-        shadowColor: '#000000',
+        backgroundColor: "#FFFFFF",
+        shadowColor: "#000000",
         shadowOpacity: 0.14,
         shadowRadius: scaleSize(18),
         shadowOffset: { width: 0, height: scaleSize(6) },
         elevation: 16,
         zIndex: 30,
-      }}>
+      }}
+    >
       <Pressable
         onPress={onChangeModel}
         style={{
           height: scaleSize(48),
           paddingHorizontal: scaleSize(24),
-          flexDirection: 'row',
-          alignItems: 'center',
-        }}>
+          flexDirection: "row",
+          alignItems: "center",
+        }}
+      >
         <SwitchModelIcon size={scaleSize(16)} />
         <Text
           style={{
             marginLeft: scaleSize(8),
-            color: '#222222',
+            color: "#222222",
             fontSize: scaleSize(14),
-            fontWeight: '400',
-          }}>
+            fontWeight: "400",
+          }}
+        >
           切换型号
         </Text>
       </Pressable>
@@ -529,17 +526,19 @@ function MoreMenu({
         style={{
           height: scaleSize(48),
           paddingHorizontal: scaleSize(24),
-          flexDirection: 'row',
-          alignItems: 'center',
-        }}>
+          flexDirection: "row",
+          alignItems: "center",
+        }}
+      >
         <DeleteDesignIcon size={scaleSize(16)} />
         <Text
           style={{
             marginLeft: scaleSize(8),
-            color: '#222222',
+            color: "#222222",
             fontSize: scaleSize(14),
-            fontWeight: '400',
-          }}>
+            fontWeight: "400",
+          }}
+        >
           删除设计
         </Text>
       </Pressable>
@@ -554,7 +553,7 @@ function SelectionSheetActionButton({
   action: SelectionSheetAction;
   scaleSize: (value: number) => number;
 }) {
-  const solid = action.variant === 'solid';
+  const solid = action.variant === "solid";
 
   return (
     <Pressable
@@ -566,18 +565,20 @@ function SelectionSheetActionButton({
         height: scaleSize(50),
         borderRadius: 999,
         borderWidth: solid ? 0 : scaleSize(1),
-        borderColor: solid ? 'transparent' : '#222222',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: solid ? '#222222' : '#FFFFFF',
+        borderColor: solid ? "transparent" : "#222222",
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: solid ? "#222222" : "#FFFFFF",
         opacity: action.disabled ? 0.35 : 1,
-      }}>
+      }}
+    >
       <Text
         style={createButtonLabelStyle({
-          color: solid ? '#FFFFFF' : '#222222',
+          color: solid ? "#FFFFFF" : "#222222",
           fontSize: scaleSize(14),
-          fontWeight: '500',
-        })}>
+          fontWeight: "500",
+        })}
+      >
         {action.label}
       </Text>
     </Pressable>
@@ -613,31 +614,43 @@ function SelectionActionSheet({
       contentAlign="center"
       bottomPadding={scaleSize(SELECTION_SHEET_BOTTOM_PADDING)}
       showCloseIcon
-      titleStyle={{
-      }}
+      titleStyle={{}}
       descriptionStyle={{
-      }}>
+        marginTop: scaleSize(26)
+      }}
+    >
       <View
         style={{
           minHeight: sheetHeight - scaleSize(92),
-          width: '100%',
+          width: "100%",
           paddingTop: scaleSize(12),
-        }}>
+        }}
+      >
         <View
           style={{
             flex: 1,
-            width: '100%',
-            alignItems: 'stretch',
-            justifyContent: 'flex-end',
-          }}>
+            width: "100%",
+            alignItems: "stretch",
+            justifyContent: "flex-end",
+          }}
+        >
           <View
             style={{
-              marginTop: description ? scaleSize(SELECTION_SHEET_CONFIRM_ACTION_TOP_MARGIN) : scaleSize(8),
-              flexDirection: 'row',
+              marginTop: description
+                ? scaleSize(SELECTION_SHEET_CONFIRM_ACTION_TOP_MARGIN)
+                : scaleSize(8),
+              flexDirection: "row",
               gap: scaleSize(SELECTION_SHEET_ACTION_GAP),
-            }}>
-            <SelectionSheetActionButton action={leftAction} scaleSize={scaleSize} />
-            <SelectionSheetActionButton action={rightAction} scaleSize={scaleSize} />
+            }}
+          >
+            <SelectionSheetActionButton
+              action={leftAction}
+              scaleSize={scaleSize}
+            />
+            <SelectionSheetActionButton
+              action={rightAction}
+              scaleSize={scaleSize}
+            />
           </View>
         </View>
       </View>
@@ -677,26 +690,25 @@ export function SelectionPageShell({
   const showAddDesignEntry = Boolean(onAddOtherModel || onAddCurrentModel);
   const [menuVisible, setMenuVisible] = useState(false);
   const [addDesignSheetVisible, setAddDesignSheetVisible] = useState(false);
-  const [pendingConfirmAction, setPendingConfirmAction] = useState<PendingConfirmAction | null>(
-    null
-  );
+  const [pendingConfirmAction, setPendingConfirmAction] =
+    useState<PendingConfirmAction | null>(null);
   const activeTab = useMemo(() => {
     return tabs?.find((item) => item.draftId === activeDraftId);
   }, [activeDraftId, tabs]);
   const confirmDialogConfig = useMemo(() => {
-    if (pendingConfirmAction === 'change-model') {
+    if (pendingConfirmAction === "change-model") {
       return {
-        title: '切换手机型号',
-        message: '注意！切换后，您之前的设计将会丢失！',
-        confirmLabel: '确定切换',
+        title: "切换手机型号",
+        message: "注意！切换后，您之前的设计将会丢失！",
+        confirmLabel: "确定切换",
       };
     }
 
-    if (pendingConfirmAction === 'delete-design') {
+    if (pendingConfirmAction === "delete-design") {
       return {
-        title: '确认删除该工作区?',
-        message: '注意！删除后，您将无法恢复！',
-        confirmLabel: '狠心删除',
+        title: "确认删除该工作区?",
+        message: "注意！删除后，您将无法恢复！",
+        confirmLabel: "狠心删除",
       };
     }
 
@@ -739,15 +751,15 @@ export function SelectionPageShell({
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+    <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
       <View
         style={{
-          position: 'absolute',
+          position: "absolute",
           left: 0,
           right: 0,
           top: 0,
           height: topPanelHeight,
-          backgroundColor: '#EDEDED',
+          backgroundColor: "#EDEDED",
         }}
       />
 
@@ -763,32 +775,41 @@ export function SelectionPageShell({
         <>
           <View
             style={{
-              position: 'absolute',
+              position: "absolute",
               left: 0,
               top: modelCapsuleTop,
               width: scaleSize(118),
               height: scaleSize(48),
-              backgroundColor: '#FFFFFF',
+              backgroundColor: "#FFFFFF",
               borderTopLeftRadius: scaleSize(20),
               borderTopRightRadius: scaleSize(20),
-              flexDirection: 'row',
-              alignItems: 'center',
+              flexDirection: "row",
+              alignItems: "center",
               paddingLeft: scaleSize(20),
               paddingRight: scaleSize(10),
               gap: scaleSize(4),
-            }}>
-            <View style={{ width: scaleSize(18), height: scaleSize(18), alignItems: 'center', justifyContent: 'center' }}>
+            }}
+          >
+            <View
+              style={{
+                width: scaleSize(18),
+                height: scaleSize(18),
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
               <FavoriteStarIcon size={scaleSize(16)} />
             </View>
             <Text
               numberOfLines={1}
               style={{
                 flex: 1,
-                color: '#222222',
+                color: "#222222",
                 fontSize: scaleSize(14),
-                fontWeight: '500',
+                fontWeight: "500",
                 includeFontPadding: false,
-              }}>
+              }}
+            >
               我的设计
             </Text>
           </View>
@@ -798,10 +819,11 @@ export function SelectionPageShell({
             height={scaleSize(24)}
             viewBox="110 84 18 24"
             style={{
-              position: 'absolute',
+              position: "absolute",
               left: scaleSize(118),
               top: modelCurveTop,
-            }}>
+            }}
+          >
             <Path
               d="M110 84C110 84 111.059 108 128 108C123.5 108 110 108 110 108V84Z"
               fill="#FFFFFF"
@@ -812,29 +834,31 @@ export function SelectionPageShell({
         <>
           <View
             style={{
-              position: 'absolute',
+              position: "absolute",
               left: 0,
               top: modelCapsuleTop,
               width: scaleSize(110),
               height: scaleSize(48),
-              backgroundColor: '#FFFFFF',
+              backgroundColor: "#FFFFFF",
               borderTopLeftRadius: scaleSize(20),
               borderTopRightRadius: scaleSize(20),
-              flexDirection: 'row',
-              alignItems: 'center',
+              flexDirection: "row",
+              alignItems: "center",
               paddingLeft: scaleSize(20),
               paddingRight: scaleSize(10),
               gap: scaleSize(4),
-            }}>
+            }}
+          >
             <Text
               numberOfLines={1}
               style={{
                 flex: 1,
-                color: '#222222',
+                color: "#222222",
                 fontSize: scaleSize(14),
-                fontWeight: '500',
+                fontWeight: "500",
                 includeFontPadding: false,
-              }}>
+              }}
+            >
               {activeTab?.label ?? model}
             </Text>
           </View>
@@ -844,10 +868,11 @@ export function SelectionPageShell({
             height={scaleSize(24)}
             viewBox="110 84 18 24"
             style={{
-              position: 'absolute',
+              position: "absolute",
               left: scaleSize(110),
               top: modelCurveTop,
-            }}>
+            }}
+          >
             <Path
               d="M110 84C110 84 111.059 108 128 108C123.5 108 110 108 110 108V84Z"
               fill="#FFFFFF"
@@ -864,26 +889,38 @@ export function SelectionPageShell({
             setAddDesignSheetVisible(true);
           }}
           style={{
-            position: 'absolute',
+            position: "absolute",
             right: 0,
             top: switcherTop,
             width: scaleSize(56),
             height: scaleSize(48),
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
           <Svg
             width={scaleSize(56)}
             height={scaleSize(48)}
             viewBox="319 60 56 48"
-            style={{ position: 'absolute', inset: 0 }}>
+            style={{ position: "absolute", inset: 0 }}
+          >
             <Defs>
-              <LinearGradient id="selectShellTopRight" x1="319" y1="84" x2="375" y2="84" gradientUnits="userSpaceOnUse">
+              <LinearGradient
+                id="selectShellTopRight"
+                x1="319"
+                y1="84"
+                x2="375"
+                y2="84"
+                gradientUnits="userSpaceOnUse"
+              >
                 <Stop offset="0" stopColor="#EDEDED" stopOpacity="0" />
                 <Stop offset="0.201923" stopColor="#EDEDED" />
               </LinearGradient>
             </Defs>
-            <Path d="M319 60H351C364.255 60 375 70.7452 375 84V108H319V60Z" fill="url(#selectShellTopRight)" />
+            <Path
+              d="M319 60H351C364.255 60 375 70.7452 375 84V108H319V60Z"
+              fill="url(#selectShellTopRight)"
+            />
           </Svg>
           <PlusSwitcherIcon size={scaleSize(28)} />
         </Pressable>
@@ -894,19 +931,29 @@ export function SelectionPageShell({
         height={scaleSize(28)}
         viewBox="347 108 28 28"
         style={{
-          position: 'absolute',
+          position: "absolute",
           right: 0,
           top: bottomCurveTop,
-        }}>
-        <Path d="M347 108H351C364.255 108 375 118.745 375 132V136H347V108Z" fill="#FFFFFF" />
+        }}
+      >
+        <Path
+          d="M347 108H351C364.255 108 375 118.745 375 132V136H347V108Z"
+          fill="#FFFFFF"
+        />
       </Svg>
 
-      <View style={{ flex: 1, marginTop: topPanelHeight, backgroundColor: '#FFFFFF' }}>
+      <View
+        style={{
+          flex: 1,
+          marginTop: topPanelHeight,
+          backgroundColor: "#FFFFFF",
+        }}
+      >
         {showMoreActions && menuVisible ? (
           <Pressable
             onPress={() => setMenuVisible(false)}
             style={{
-              position: 'absolute',
+              position: "absolute",
               top: 0,
               right: 0,
               bottom: 0,
@@ -920,12 +967,15 @@ export function SelectionPageShell({
           <View
             style={{
               paddingTop: scaleSize(SELECT_SHELL_MORE_ROW_TOP_PADDING),
-              paddingHorizontal: scaleSize(SELECT_SHELL_MORE_ROW_HORIZONTAL_PADDING),
-              alignItems: 'flex-end',
+              paddingHorizontal: scaleSize(
+                SELECT_SHELL_MORE_ROW_HORIZONTAL_PADDING,
+              ),
+              alignItems: "flex-end",
               zIndex: 26,
               elevation: 8,
-            }}>
-            <View style={{ position: 'relative', alignItems: 'flex-end' }}>
+            }}
+          >
+            <View style={{ position: "relative", alignItems: "flex-end" }}>
               <Pressable
                 accessibilityRole="button"
                 hitSlop={12}
@@ -933,9 +983,10 @@ export function SelectionPageShell({
                 style={{
                   width: scaleSize(24),
                   height: scaleSize(24),
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
                 <MoreIcon size={scaleSize(16)} active={menuVisible} />
               </Pressable>
 
@@ -944,11 +995,11 @@ export function SelectionPageShell({
                   scaleSize={scaleSize}
                   onChangeModel={() => {
                     setMenuVisible(false);
-                    setPendingConfirmAction('change-model');
+                    setPendingConfirmAction("change-model");
                   }}
                   onDeleteDesign={() => {
                     setMenuVisible(false);
-                    setPendingConfirmAction('delete-design');
+                    setPendingConfirmAction("delete-design");
                   }}
                 />
               ) : null}
@@ -966,9 +1017,9 @@ export function SelectionPageShell({
           description={confirmDialogConfig.message}
           onClose={() => setPendingConfirmAction(null)}
           leftAction={{
-            label: '我再想想',
+            label: "我再想想",
             onPress: () => setPendingConfirmAction(null),
-            variant: 'outline',
+            variant: "outline",
           }}
           rightAction={{
             label: confirmDialogConfig.confirmLabel,
@@ -976,16 +1027,16 @@ export function SelectionPageShell({
               const nextAction = pendingConfirmAction;
               setPendingConfirmAction(null);
 
-              if (nextAction === 'change-model') {
+              if (nextAction === "change-model") {
                 void onChangeModel?.();
                 return;
               }
 
-              if (nextAction === 'delete-design') {
+              if (nextAction === "delete-design") {
                 void onDeleteDesign?.();
               }
             },
-            variant: 'solid',
+            variant: "solid",
           }}
         />
       ) : null}
@@ -995,16 +1046,16 @@ export function SelectionPageShell({
         title="添加新设计"
         onClose={() => setAddDesignSheetVisible(false)}
         leftAction={{
-          label: '选择其他手机型号',
+          label: "选择其他手机型号",
           onPress: () => handleSelectAddDesignOption(onAddOtherModel),
           disabled: !onAddOtherModel,
-          variant: 'outline',
+          variant: "outline",
         }}
         rightAction={{
-          label: '选择当前手机型号',
+          label: "选择当前手机型号",
           onPress: () => handleSelectAddDesignOption(onAddCurrentModel),
           disabled: !onAddCurrentModel,
-          variant: 'solid',
+          variant: "solid",
         }}
       />
     </View>
