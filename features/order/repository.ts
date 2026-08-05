@@ -38,6 +38,7 @@ import type {
 const ORDER_RECORDS_STORAGE_KEY = 'order.records.v1';
 const ORDER_PAYMENT_EXPIRATION_MINUTES = 5;
 const ORDER_REFUND_WINDOW_HOURS = 2;
+const ORDER_PAYMENT_CONFIRMATION_RETRY_DELAYS_MS = [0, 600, 1200, 2000, 3000] as const;
 const DEVELOPMENT_ORDER_MOCK_ENABLED = Platform.OS === 'web';
 const DEVELOPMENT_ORDER_MOCK_IMAGE =
   'https://chinapass.oss-cn-beijing.aliyuncs.com/country/1760523902752_%E6%B5%8B%E8%AF%95%E5%9B%BE%E7%89%87.jpg';
@@ -63,8 +64,13 @@ export class PendingPaymentOrderError extends Error {
     orderId: string,
     options: { paymentCanceled?: boolean; message?: string } = {}
   ) {
-    const { paymentCanceled = false, message = '订单未支付，请在待支付订单中继续完成支付。' } = options;
+    const { paymentCanceled = false, message } = options;
     super(message);
+    this.message =
+      message ??
+      (paymentCanceled
+        ? '支付已取消，订单已保留，可稍后继续支付。'
+        : '支付结果确认中，请稍后在订单中查看支付状态。');
     this.name = 'PendingPaymentOrderError';
     this.orderId = orderId;
     this.paymentCanceled = paymentCanceled;
@@ -558,11 +564,21 @@ function inferOrderStatus(source: Record<string, unknown>): OrderStatus {
   }
 
   if (
-    rawStatusText.includes('退款') ||
+    rawStatusText.includes('退款中') ||
+    rawStatusText.includes('refund-pending') ||
+    rawStatusText.includes('refunding')
+  ) {
+    return 'refunding';
+  }
+
+  if (
+    rawStatusText.includes('已退款') ||
+    rawStatusText.includes('退款成功') ||
+    rawStatusText.includes('refunded') ||
     rawStatusText.includes('refund') ||
     rawStatusText.includes('退单')
   ) {
-    return 'closed';
+    return 'refunded';
   }
 
   if (rawStatusText.includes('关闭') || rawStatusText.includes('closed')) {
@@ -573,7 +589,15 @@ function inferOrderStatus(source: Record<string, unknown>): OrderStatus {
     return 'cancelled';
   }
 
-  if (rawStatus === 2 || rawStatus === 6 || rawStatus === 7 || rawStatus === 60 || rawStatus === 70) {
+  if (rawStatus === 2) {
+    return 'refunded';
+  }
+
+  if (rawStatus === 6 || rawStatus === 60) {
+    return 'refunding';
+  }
+
+  if (rawStatus === 7 || rawStatus === 70) {
     return 'closed';
   }
 
@@ -915,6 +939,52 @@ async function refreshOrderByIdentity(order: OrderRecord) {
   } catch {
     return null;
   }
+}
+
+function isConfirmedPaidOrderStatus(status: OrderStatus) {
+  return (
+    status === 'pending-shipment' ||
+    status === 'pending-receive' ||
+    status === 'completed' ||
+    status === 'refunding' ||
+    status === 'refunded'
+  );
+}
+
+async function waitForConfirmedPayment(order: OrderRecord) {
+  for (const delayMs of ORDER_PAYMENT_CONFIRMATION_RETRY_DELAYS_MS) {
+    if (delayMs > 0) {
+      await wait(delayMs);
+    }
+
+    const refreshedOrder = await refreshOrderByIdentity(order);
+
+    if (!refreshedOrder) {
+      continue;
+    }
+
+    const cachedOrders = await readStoredOrderRecords();
+    const currentOrder =
+      cachedOrders.find(
+        (item) => item.orderId === refreshedOrder.orderId || item.orderNo === refreshedOrder.orderNo
+      ) ?? refreshedOrder;
+
+    debugOrder('wechat return server status', {
+      orderId: currentOrder.orderId,
+      status: currentOrder.status,
+      delayMs,
+    });
+
+    if (isConfirmedPaidOrderStatus(currentOrder.status)) {
+      return currentOrder;
+    }
+
+    if (currentOrder.status === 'cancelled' || currentOrder.status === 'closed') {
+      return null;
+    }
+  }
+
+  return null;
 }
 
 export async function refreshOrderDetail(orderId: string) {
@@ -1427,6 +1497,19 @@ export async function createPaidOrder(input: CreateOrderInput) {
       orderId: savedOrder.orderId,
       message: error instanceof Error ? error.message : String(error),
     });
+
+    if (isWechatPayPendingConfirmationError(error)) {
+      const confirmedOrder = await waitForConfirmedPayment(savedOrder);
+
+      if (confirmedOrder) {
+        debugOrder('create order payment confirmed by server', {
+          orderId: confirmedOrder.orderId,
+          status: confirmedOrder.status,
+        });
+        return confirmedOrder;
+      }
+    }
+
     throw new PendingPaymentOrderError(
       savedOrder.orderId,
       { paymentCanceled: isWechatPayCanceled(error) }
@@ -1496,6 +1579,19 @@ export async function payOrder(orderId: string) {
       orderId: currentOrder.orderId,
       message: error instanceof Error ? error.message : String(error),
     });
+
+    if (isWechatPayPendingConfirmationError(error)) {
+      const confirmedOrder = await waitForConfirmedPayment(currentOrder);
+
+      if (confirmedOrder) {
+        debugOrder('pay order confirmed by server', {
+          orderId: confirmedOrder.orderId,
+          status: confirmedOrder.status,
+        });
+        return confirmedOrder;
+      }
+    }
+
     throw new PendingPaymentOrderError(
       currentOrder.orderId,
       { paymentCanceled: isWechatPayCanceled(error) }

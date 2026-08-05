@@ -794,6 +794,7 @@ export async function loadOrCreateDiyDraft(params: {
  */
 export async function resolveDiyDraftSession(params: {
   draftId?: string;
+  eligibleDraftIds?: readonly string[];
   brandId?: string;
   modelName?: string;
   modelId?: string;
@@ -812,8 +813,14 @@ export async function resolveDiyDraftSession(params: {
   const normalizedModelMatchName = normalizeDeviceModelForMatch(normalizedModelName);
   const normalizedBrandName = params.brandName?.trim() || undefined;
   const normalizedBrandMatchName = normalizeDeviceModelForMatch(normalizedBrandName);
+  const eligibleDraftIdSet = params.eligibleDraftIds
+    ? new Set(params.eligibleDraftIds)
+    : null;
+  const isDraftEligible = (draftId: string) => (
+    !eligibleDraftIdSet || eligibleDraftIdSet.has(draftId)
+  );
 
-  if (params.draftId) {
+  if (params.draftId && isDraftEligible(params.draftId)) {
     const explicitDraft = await loadDiyDraft(params.draftId);
 
     if (explicitDraft) {
@@ -825,7 +832,7 @@ export async function resolveDiyDraftSession(params: {
 
   const activeDraftId = await getActiveDiyDraftId();
 
-  if (activeDraftId) {
+  if (activeDraftId && isDraftEligible(activeDraftId)) {
     const activeDraft = await loadDiyDraft(activeDraftId);
 
     if (activeDraft) {
@@ -844,12 +851,18 @@ export async function resolveDiyDraftSession(params: {
     } else {
       await clearActiveDiyDraftId();
     }
+  } else if (activeDraftId && eligibleDraftIdSet) {
+    await clearActiveDiyDraftId();
   }
 
   const draftIndex = await readDiyDraftIndex();
 
   if (normalizedModelName) {
     const matchedDraftId = draftIndex.find((item) => {
+      if (!isDraftEligible(item.draftId)) {
+        return false;
+      }
+
       const modelMatches = normalizeDeviceModelForMatch(item.modelName) === normalizedModelMatchName;
       const brandMatches =
         !normalizedBrandMatchName ||
@@ -890,7 +903,7 @@ export async function resolveDiyDraftSession(params: {
     return null;
   }
 
-  const firstIndexedDraftId = draftIndex[0]?.draftId;
+  const firstIndexedDraftId = draftIndex.find((item) => isDraftEligible(item.draftId))?.draftId;
 
   if (firstIndexedDraftId) {
     const firstIndexedDraft = await loadDiyDraft(firstIndexedDraftId);

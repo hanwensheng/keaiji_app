@@ -7,11 +7,11 @@ import { userFeedbackApi } from '@/api/modules';
 import { MineCard, MinePageShell, MinePrimaryButton } from '@/components/mine';
 import { AlignedTextInput } from '@/components/ui/aligned-text-input';
 import { loadAccountProfile } from '@/features/account';
-import { DEFAULT_SERVICE_PHONE, loadGeneralSetting } from '@/features/general-setting';
+import { callServicePhone, DEFAULT_SERVICE_PHONE, loadGeneralSetting } from '@/features/general-setting';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
-const MAX_FEEDBACK_LENGTH = 500;
+const MAX_FEEDBACK_LENGTH = 100;
 
 /**
  * 帮助与反馈页。
@@ -90,6 +90,12 @@ export function HelpFeedbackScreen() {
     }
   };
 
+  const handleCallServicePhone = () => {
+    void callServicePhone(servicePhone).catch((error) => {
+      showToast(error instanceof Error ? error.message : '暂时无法拨打客服电话');
+    });
+  };
+
   return (
     <>
       <MinePageShell
@@ -148,7 +154,7 @@ export function HelpFeedbackScreen() {
           }}>
           <AlignedTextInput
             onChangeText={setContact}
-            placeholder="留下您的邮箱或电话以获得回复"
+            placeholder="留下您的邮箱或电话以获得回复（选填）"
             placeholderTextColor="#C2C2C2"
             style={{
               height: scaleSize(58),
@@ -166,8 +172,14 @@ export function HelpFeedbackScreen() {
             fontSize: scaleSize(12),
           }}>
           如有需要，可拨打客服热线
-          <Text style={{ color: '#666666', textDecorationLine: 'underline' }}> {servicePhone}</Text>
-          {serviceWechat ? <Text style={{ color: '#A4A4A4' }}>{`\n客服微信：${serviceWechat}`}</Text> : null}
+          <Text
+            accessibilityRole="link"
+            onPress={handleCallServicePhone}
+            style={{ color: '#666666', textDecorationLine: 'underline' }}>
+            {' '}
+            {servicePhone}
+          </Text>
+          {/* {serviceWechat ? <Text style={{ color: '#A4A4A4' }}>{`\n客服微信：${serviceWechat}`}</Text> : null} */}
         </Text>
       </MinePageShell>
     </>

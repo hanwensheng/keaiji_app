@@ -6,6 +6,8 @@ export type OrderStatus =
   | 'pending-receive'
   | 'completed'
   | 'cancelled'
+  | 'refunding'
+  | 'refunded'
   | 'closed';
 
 export type OrderAddressSnapshot = {

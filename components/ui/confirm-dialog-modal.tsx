@@ -6,7 +6,7 @@ import { createButtonLabelStyle } from "@/components/ui/button-text";
 type ConfirmDialogModalProps = {
   visible: boolean;
   title: string;
-  message: string;
+  message?: string;
   cancelLabel?: string;
   confirmLabel: string;
   onCancel: () => void;
@@ -87,17 +87,18 @@ export function ConfirmDialogModal({
             {title}
           </Text>
 
-          <Text
-            style={{
-              marginTop: scaleSize(24),
-              color: "#222222",
-              fontSize: scaleSize(16),
-              fontWeight: "400",
-              textAlign: "center",
-            }}
-          >
-            {message}
-          </Text>
+          {message ? (
+            <Text
+              style={{
+                marginTop: scaleSize(24),
+                color: "#222222",
+                fontSize: scaleSize(16),
+                fontWeight: "400",
+                textAlign: "center",
+              }}>
+              {message}
+            </Text>
+          ) : null}
 
           <View
             style={{

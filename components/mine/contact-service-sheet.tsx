@@ -2,7 +2,8 @@ import { Image, Linking, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
-import { DEFAULT_SERVICE_EMAIL, DEFAULT_SERVICE_PHONE } from '@/features/general-setting';
+import { showGlobalToast } from '@/components/ui/toast-service';
+import { callServicePhone, DEFAULT_SERVICE_EMAIL, DEFAULT_SERVICE_PHONE } from '@/features/general-setting';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
@@ -166,8 +167,11 @@ export function ContactServiceSheet({
             iconSource={CONTACT_PHONE_ICON}
             label={`拨打 ${servicePhone} 咨询`}
             onPress={() => {
-              void Linking.openURL(`tel:${servicePhone}`);
-              onClose();
+              void callServicePhone(servicePhone)
+                .then(onClose)
+                .catch((error) => {
+                  showGlobalToast(error instanceof Error ? error.message : '暂时无法拨打客服电话');
+                });
             }}
           />
 

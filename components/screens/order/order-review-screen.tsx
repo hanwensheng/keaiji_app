@@ -17,6 +17,7 @@ import {
   OrderSheetContainer,
 } from "@/components/order";
 import {
+  callServicePhone,
   DEFAULT_SERVICE_EMAIL,
   DEFAULT_SERVICE_PHONE,
   loadGeneralSetting,
@@ -637,7 +638,14 @@ function ReviewSuccessSheet({
   onAfterClose?: () => void;
 }) {
   const { scaleSize } = useDesignScale();
+  const { showToast } = useTransientToast();
   const [servicePhone, setServicePhone] = useState(DEFAULT_SERVICE_PHONE);
+
+  const handleCallServicePhone = () => {
+    void callServicePhone(servicePhone).catch((error) => {
+      showToast(error instanceof Error ? error.message : '暂时无法拨打客服电话');
+    });
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -701,7 +709,14 @@ function ReviewSuccessSheet({
           includeFontPadding: false,
         }}
       >
-        电话：{servicePhone}（工作日 9:00-18:00）
+        电话：
+        <Text
+          accessibilityRole="link"
+          onPress={handleCallServicePhone}
+          style={{ textDecorationLine: 'underline' }}>
+          {servicePhone}
+        </Text>
+        （工作日 9:00-18:00）
       </Text>
       <Text
         style={{

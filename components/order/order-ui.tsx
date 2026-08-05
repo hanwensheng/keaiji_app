@@ -62,6 +62,10 @@ export function getOrderStatusLabel(status: OrderStatus) {
       return '交易完成';
     case 'cancelled':
       return '已取消';
+    case 'refunding':
+      return '退款中';
+    case 'refunded':
+      return '已退款';
     case 'closed':
       return '交易关闭';
     default:

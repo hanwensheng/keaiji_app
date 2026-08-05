@@ -20,7 +20,13 @@ import {
   useCountdownLabel,
 } from '@/components/order';
 import type { OrderRecord, OrderTabKey } from '@/features/order';
-import { getDisplayOrderStatus, isPendingPaymentOrderError, useOrderStatusClock, useOrders } from '@/features/order';
+import {
+  canDeleteOrderByStatus,
+  getDisplayOrderStatus,
+  isPendingPaymentOrderError,
+  useOrderStatusClock,
+  useOrders,
+} from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
 import { useTransientToast } from '@/hooks/use-transient-toast';
@@ -159,6 +165,7 @@ export function MyOrdersScreen() {
   const initialTab = pickFirstParam(params.tab) as OrderTabKey | undefined;
   const [activeTab, setActiveTab] = useState<OrderTabKey>(initialTab ?? 'all');
   const [paymentOrder, setPaymentOrder] = useState<OrderRecord | null>(null);
+  const [paymentSheetVisible, setPaymentSheetVisible] = useState(false);
   const [cancelOrderTarget, setCancelOrderTarget] = useState<OrderRecord | null>(null);
   const [cancelReason, setCancelReason] = useState('暂时不需要这个商品');
   const [refundOrderTarget, setRefundOrderTarget] = useState<OrderRecord | null>(null);
@@ -246,7 +253,12 @@ export function MyOrdersScreen() {
   };
 
   const closePaymentSheet = () => {
+    setPaymentSheetVisible(false);
+  };
+
+  const handlePaymentSheetAfterClose = () => {
     setPaymentOrder(null);
+    runPendingSheetAction();
   };
 
   const closeCancelSheet = () => {
@@ -331,10 +343,10 @@ export function MyOrdersScreen() {
         showToast('支付已发起，等待微信回调确认，当前仍为待支付');
         setActiveTab('pending-payment');
       };
-      setPaymentOrder(null);
+      setPaymentSheetVisible(false);
     } catch (error) {
       if (isPendingPaymentOrderError(error)) {
-        setPaymentOrder(null);
+        setPaymentSheetVisible(false);
         setActiveTab('pending-payment');
         if (!error.paymentCanceled) {
           showToast(error.message);
@@ -343,7 +355,7 @@ export function MyOrdersScreen() {
       }
 
       if (isWechatPayCanceled(error)) {
-        setPaymentOrder(null);
+        setPaymentSheetVisible(false);
         return;
       }
 
@@ -448,7 +460,10 @@ export function MyOrdersScreen() {
               key={order.orderId}
               order={order}
               onPress={() => handleOpenDetail(order)}
-              onPay={() => setPaymentOrder(order)}
+              onPay={() => {
+                setPaymentOrder(order);
+                setPaymentSheetVisible(true);
+              }}
               onCancel={() => setCancelOrderTarget(order)}
               onRefund={() => setRefundOrderTarget(order)}
               onConfirmReceive={() => setConfirmReceiveTarget(order)}
@@ -499,11 +514,11 @@ export function MyOrdersScreen() {
       </MinePageShell>
 
       <PaymentSheet
-        visible={Boolean(paymentOrder)}
+        visible={paymentSheetVisible}
         order={paymentOrder}
         submitting={paymentSubmitting}
         onClose={closePaymentSheet}
-        onAfterClose={runPendingSheetAction}
+        onAfterClose={handlePaymentSheetAfterClose}
         onConfirm={() => void handlePayOrder()}
       />
 
@@ -641,16 +656,16 @@ function OrderListCard({
           ) : displayStatus === 'completed' ? (
             order.review ? (
               <>
-                <OrderActionButton label="查看评价" width={88} onPress={onReview} />
+                <OrderActionButton label="删除订单" width={88} onPress={onDelete} />
                 <OrderActionButton label="再买一单" width={88} onPress={onRebuy} />
               </>
             ) : (
               <>
-                <OrderActionButton label="再买一单" width={88} onPress={onRebuy} />
+                <OrderActionButton label="删除订单" width={88} onPress={onDelete} />
                 <OrderActionButton label="去评价" width={88} onPress={onReview} />
               </>
             )
-          ) : displayStatus === 'cancelled' || displayStatus === 'closed' ? (
+          ) : canDeleteOrderByStatus(displayStatus) ? (
             <>
               <OrderActionButton label="删除订单" width={88} onPress={onDelete} />
               <OrderActionButton label="再次购买" width={88} variant="filled" onPress={onRebuy} />

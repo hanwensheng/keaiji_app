@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { MinePageShell, MinePrimaryButton } from '@/components/mine';
 import { AlignedTextInput } from '@/components/ui/aligned-text-input';
 import { maskPhoneNumber, normalizePhoneNumber, useAccountProfile } from '@/features/account';
-import { DEFAULT_SERVICE_PHONE, loadGeneralSetting } from '@/features/general-setting';
+import { callServicePhone, DEFAULT_SERVICE_PHONE, loadGeneralSetting } from '@/features/general-setting';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 
@@ -97,6 +97,12 @@ export function SetPhoneVerifyScreen() {
     router.push('/mine-set-phone');
   };
 
+  const handleCallServicePhone = () => {
+    void callServicePhone(servicePhone).catch((error) => {
+      showToast(error instanceof Error ? error.message : '暂时无法拨打客服电话');
+    });
+  };
+
   return (
     <>
       <MinePageShell
@@ -144,6 +150,7 @@ export function SetPhoneVerifyScreen() {
                   color: countdown > 0 || loading ? '#B6B6B6' : '#222222',
                   fontSize: scaleSize(13),
                   fontWeight: '500',
+                  textDecorationLine: 'underline'
                 }}>
                 {countdown > 0 ? `重新发送（${countdown}s）` : loading ? '加载中...' : '获取验证码'}
               </Text>
@@ -167,7 +174,13 @@ export function SetPhoneVerifyScreen() {
                 color: '#B4B4B4',
                 fontSize: scaleSize(12),
               }}>
-              2、若有疑问，请联系 {servicePhone}
+              2、若有疑问，请联系{' '}
+              <Text
+                accessibilityRole="link"
+                onPress={handleCallServicePhone}
+                style={{ color: '#777777', textDecorationLine: 'underline' }}>
+                {servicePhone}
+              </Text>
             </Text>
           </View>
         </View>

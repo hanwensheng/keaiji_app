@@ -179,7 +179,7 @@ export function AccountDeletionScreen() {
                 color: '#A0A0A0',
                 fontSize: scaleSize(13),
               }}>
-              当前账号所属壳爱记的优惠券、会员身份等，剩余权益不支持退款与折现
+              当前账号在壳爱记的优惠券、会员身份等，剩余权益不支持退款与折现
             </Text>
           </View>
         </MineCard>
@@ -188,7 +188,6 @@ export function AccountDeletionScreen() {
       <ConfirmDialogModal
         visible={confirmVisible}
         title="注销后账号将无法找回！"
-        message=""
         cancelLabel="取消"
         confirmLabel={countdown > 0 ? `${countdown}s 确定注销` : '确定注销'}
         onCancel={() => setConfirmVisible(false)}

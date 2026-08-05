@@ -240,7 +240,7 @@ export function OrderConfirmScreen() {
         return;
       }
 
-      showToast('订单未支付，请在待支付订单中继续完成支付');
+      showToast('支付结果确认中，请稍后在订单中查看支付状态');
       router.replace({
         pathname: '/order-detail',
         params: {

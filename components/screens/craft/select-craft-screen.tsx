@@ -766,10 +766,17 @@ export function SelectCraftScreen() {
   const hydrateDraft = useCallback(async () => {
     const routeDraftId = getSingleParam(params.draftId) ?? undefined;
     const routeModel = getSingleParam(params.model)?.trim() || undefined;
+    const nextDraftTabsResult = await hydrateDraftTabs();
+    const eligibleDraftItems = nextDraftTabsResult.pendingDraftItems;
+    setDraftTabs(eligibleDraftItems);
+
     const nextDraft = await resolveDiyDraftSession({
       // 仅在路由显式指定草稿时走强指定恢复；从子页面返回时应优先跟随 activeDraftId，
       // 避免页面内遗留的旧 currentDraftId 把刚新建/切换完成的新草稿覆盖回去。
       draftId: routeDraftId,
+      // 首页只允许恢复仍能展示为机型 tab 的草稿。已支付但继续保存在本地的草稿
+      // 不能在冷启动时重新成为 currentDraftId，否则内容区与顶部 tab 会失配。
+      eligibleDraftIds: eligibleDraftItems.map((item) => item.draftId),
       modelName: routeModel,
       brandName: routeBrand,
       createIfMissing: false,
@@ -780,8 +787,6 @@ export function SelectCraftScreen() {
         router.replace('/home');
       }
 
-      const nextDraftTabsResult = await hydrateDraftTabs();
-      setDraftTabs(nextDraftTabsResult.pendingDraftItems);
       setCurrentDraftId(null);
       setCurrentModel('选择手机型号');
       setSelectedEffectKey(null);
@@ -796,9 +801,6 @@ export function SelectCraftScreen() {
       setHasResolvedDraftOnce(true);
       return;
     }
-
-    const nextDraftTabsResult = await hydrateDraftTabs();
-    setDraftTabs(nextDraftTabsResult.pendingDraftItems);
 
     setCurrentDraftId(nextDraft.draftId);
     setCurrentModel(nextDraft.product.modelName);
@@ -944,9 +946,12 @@ export function SelectCraftScreen() {
     diySummary?.printImg1Uri && (previewModelAssets.craftMode !== 'dual' || diySummary.printImg2Uri)
   );
   const hasCompletedCraftSteps = hasCompletedEffectStep && hasCompletedMaterialStep && hasCompletedEditorStep;
-  const craftTabActive = activeHomePrimaryTab === 'craft' && Boolean(currentDraftId);
+  const currentDraftIsVisible = Boolean(
+    currentDraftId && draftTabs.some((item) => item.draftId === currentDraftId)
+  );
+  const craftTabActive = activeHomePrimaryTab === 'craft' && currentDraftIsVisible;
   useEffect(() => {
-    if (!hasResolvedMyDesigns) {
+    if (!hasResolvedDraftOnce || !hasResolvedMyDesigns) {
       return;
     }
 
@@ -957,14 +962,21 @@ export function SelectCraftScreen() {
 
     // No local draft means the remote design list is the only valid workspace.
     // This also restores the order-success return target once the API completes.
-    if (!currentDraftId && draftTabs.length === 0 && myDesignItems.length > 0) {
+    if (!currentDraftIsVisible && draftTabs.length === 0 && myDesignItems.length > 0) {
       setActiveHomePrimaryTab('my-designs');
     }
-  }, [activeHomePrimaryTab, currentDraftId, draftTabs.length, hasResolvedMyDesigns, myDesignItems.length]);
+  }, [
+    activeHomePrimaryTab,
+    currentDraftIsVisible,
+    draftTabs.length,
+    hasResolvedDraftOnce,
+    hasResolvedMyDesigns,
+    myDesignItems.length,
+  ]);
   const showHomeOverlay =
     hasResolvedDraftOnce &&
     hasResolvedMyDesigns &&
-    !currentDraftId &&
+    !currentDraftIsVisible &&
     draftTabs.length === 0 &&
     myDesignItems.length === 0;
   const myDesignActionSheetConfig = useMemo(() => {
@@ -1350,7 +1362,13 @@ export function SelectCraftScreen() {
         }
         onDeleteDesign={resetDesignSelections}
         tabs={headerTabs}
-        activeDraftId={activeHomePrimaryTab === 'my-designs' ? MY_DESIGNS_TAB_ID : currentDraftId}
+        activeDraftId={
+          activeHomePrimaryTab === 'my-designs'
+            ? MY_DESIGNS_TAB_ID
+            : currentDraftIsVisible
+              ? currentDraftId
+              : null
+        }
         onSelectTab={handleSelectDraftTab}
         showMoreActions={craftTabActive}
         showMyDesignsShortcut={myDesignItems.length > 0}>
@@ -1381,7 +1399,7 @@ export function SelectCraftScreen() {
                 });
               }}
             />
-          ) : currentDraftId ? (
+          ) : currentDraftIsVisible && currentDraftId ? (
             <ScrollView
               bounces
               alwaysBounceVertical

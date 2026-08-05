@@ -17,18 +17,30 @@ import { pickFirstParam } from '@/utils/route-params';
 const DESCRIPTION_TEXT =
   '新款手机上市后，我们会第一时间上架到“壳爱记”供您选购；对于目前已上市的机型，如您有需要，欢迎告知具体型号，我们收到反馈后会尽快安排上架，敬请持续关注。';
 
+const BRAND_MAX_LENGTH = 15;
+const MODEL_MAX_LENGTH = 24;
+const INPUT_LINE_HEIGHT = 20;
+
 type InputCardProps = {
   label: string;
   placeholder: string;
   value: string;
   onChangeText: (text: string) => void;
   scaleSize: (value: number) => number;
+  maxLength: number;
 };
+
+function normalizeInputValue(value: string, maxLength: number) {
+  return value.replace(/[\r\n]+/g, '').slice(0, maxLength);
+}
 
 /**
  * 缺少机型登记表单中的输入卡片。
  */
-function InputCard({ label, placeholder, value, onChangeText, scaleSize }: InputCardProps) {
+function InputCard({ label, placeholder, value, onChangeText, scaleSize, maxLength }: InputCardProps) {
+  const minimumInputHeight = scaleSize(INPUT_LINE_HEIGHT);
+  const measuredText = value || placeholder || ' ';
+
   return (
     <View
       style={{
@@ -39,6 +51,7 @@ function InputCard({ label, placeholder, value, onChangeText, scaleSize }: Input
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: scaleSize(20),
+        paddingVertical: scaleSize(16),
       }}>
       <Text
         style={{
@@ -50,21 +63,53 @@ function InputCard({ label, placeholder, value, onChangeText, scaleSize }: Input
         {label}
       </Text>
 
-      <AlignedTextInput
-        value={value}
-        onChangeText={onChangeText}
-        maxLength={12}
-        placeholder={placeholder}
-        placeholderTextColor="#999999"
+      <View
         style={{
           flex: 1,
-          height: scaleSize(56),
-          textAlign: 'right',
+          minWidth: 0,
+          minHeight: minimumInputHeight,
           marginLeft: scaleSize(12),
-          color: '#222222',
-          fontSize: scaleSize(12),
-        }}
-      />
+          justifyContent: 'center',
+        }}>
+        <Text
+          accessible={false}
+          style={{
+            width: '100%',
+            minHeight: minimumInputHeight,
+            color: 'transparent',
+            fontSize: scaleSize(12),
+            lineHeight: minimumInputHeight,
+            textAlign: 'right',
+          }}>
+          {measuredText}
+        </Text>
+
+        <AlignedTextInput
+          value={value}
+          onChangeText={(nextValue) => {
+            onChangeText(normalizeInputValue(nextValue, maxLength));
+          }}
+          maxLength={maxLength}
+          multiline
+          scrollEnabled={false}
+          textAlignVertical="center"
+          placeholder={placeholder}
+          placeholderTextColor="#999999"
+          style={{
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+            paddingHorizontal: 0,
+            paddingVertical: 0,
+            textAlign: 'right',
+            color: '#222222',
+            fontSize: scaleSize(12),
+            lineHeight: minimumInputHeight,
+          }}
+        />
+      </View>
     </View>
   );
 }
@@ -84,8 +129,12 @@ export function MissingDeviceModelScreen() {
   const bottomSafeSpacing = useBottomSafeSpacing({ minimum: scaleSize(24) });
   const requireLogin = useRequireLogin();
   const { showToast } = useTransientToast();
-  const [brand, setBrand] = useState(pickFirstParam(params.brand)?.trim() ?? '');
-  const [model, setModel] = useState(pickFirstParam(params.model)?.trim() ?? '');
+  const [brand, setBrand] = useState(() =>
+    normalizeInputValue(pickFirstParam(params.brand)?.trim() ?? '', BRAND_MAX_LENGTH)
+  );
+  const [model, setModel] = useState(() =>
+    normalizeInputValue(pickFirstParam(params.model)?.trim() ?? '', MODEL_MAX_LENGTH)
+  );
   const [submitting, setSubmitting] = useState(false);
   const canSubmit = brand.trim().length > 0 && model.trim().length > 0 && !submitting;
 
@@ -189,6 +238,7 @@ export function MissingDeviceModelScreen() {
             placeholder="请输入"
             value={brand}
             onChangeText={setBrand}
+            maxLength={BRAND_MAX_LENGTH}
             scaleSize={scaleSize}
           />
 
@@ -198,6 +248,7 @@ export function MissingDeviceModelScreen() {
             label="您的手机型号："
             placeholder="请输入"
             value={model}
+            maxLength={MODEL_MAX_LENGTH}
             onChangeText={setModel}
             scaleSize={scaleSize}
           />

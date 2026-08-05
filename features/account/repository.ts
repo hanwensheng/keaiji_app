@@ -323,7 +323,7 @@ function mergeAccountAddress(input?: Partial<AccountAddress> | null): AccountAdd
 }
 
 /**
- * 规范化地址列表，保证始终只有一个默认地址。
+ * 规范化地址列表：最多保留一个默认地址，同时允许没有默认地址。
  */
 function normalizeAddresses(addresses: AccountAddress[]) {
   if (addresses.length === 0) {
@@ -331,12 +331,20 @@ function normalizeAddresses(addresses: AccountAddress[]) {
   }
 
   const mergedAddresses = addresses.map((address) => mergeAccountAddress(address));
-  const hasDefault = mergedAddresses.some((address) => address.isDefault);
+  let hasDefault = false;
 
-  return mergedAddresses.map((address, index) => ({
-    ...address,
-    isDefault: hasDefault ? address.isDefault : index === 0,
-  }));
+  return mergedAddresses.map((address) => {
+    const isDefault = address.isDefault && !hasDefault;
+
+    if (isDefault) {
+      hasDefault = true;
+    }
+
+    return {
+      ...address,
+      isDefault,
+    };
+  });
 }
 
 /**
@@ -462,17 +470,7 @@ async function fetchRemoteAddresses(userId?: string) {
 async function withRemoteAddresses(profile: AccountProfile) {
   try {
     const remoteAddresses = await fetchRemoteAddresses(profile.userId);
-    const remoteDefaultAddressId = remoteAddresses.find((address) => address.isDefault)?.id;
-    const localDefaultAddressId = profile.addresses.find((address) => address.isDefault)?.id;
-    const shouldPreserveLocalDefault =
-      !remoteDefaultAddressId &&
-      Boolean(localDefaultAddressId && remoteAddresses.some((address) => address.id === localDefaultAddressId));
-    const addresses = shouldPreserveLocalDefault
-      ? remoteAddresses.map((address) => ({
-          ...address,
-          isDefault: address.id === localDefaultAddressId,
-        }))
-      : normalizeAddresses(remoteAddresses);
+    const addresses = normalizeAddresses(remoteAddresses);
 
     return mergeAccountProfile({
       ...profile,
