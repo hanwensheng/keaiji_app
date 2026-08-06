@@ -33,6 +33,8 @@ const KEYPAD_ROWS = [
   ],
 ];
 const SMS_CODE_LENGTH = 6;
+const SMS_RESEND_COOLDOWN_SECONDS = 60;
+const SMS_RESEND_COOLDOWN_MS = SMS_RESEND_COOLDOWN_SECONDS * 1000;
 
 /**
  * 登录验证码页。
@@ -45,18 +47,25 @@ export function LoginCodeScreen() {
     openId?: string | string[];
     phone?: string | string[];
     returnTo?: string | string[];
+    sentAt?: string | string[];
   }>();
   const { scaleSize } = useDesignScale();
-  const { bindWechatPhone, loading, loginBySmsCode } = useAccountProfile();
+  const { bindWechatPhone, loading, loginBySmsCode, requestSmsCode } = useAccountProfile();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  const [resendCountdown, setResendCountdown] = useState(0);
   const rawPhone = Array.isArray(params.phone) ? params.phone[0] : params.phone;
   const rawMode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
   const rawOpenId = Array.isArray(params.openId) ? params.openId[0] : params.openId;
   const rawReturnTo = Array.isArray(params.returnTo) ? params.returnTo[0] : params.returnTo;
+  const rawSentAt = Array.isArray(params.sentAt) ? params.sentAt[0] : params.sentAt;
   const phone = normalizePhoneNumber(rawPhone ?? '');
   const openId = rawOpenId?.trim() ?? '';
   const returnTo = rawReturnTo?.trim();
+  const sentAt = Number(rawSentAt ?? 0);
+  const [resendAvailableAt, setResendAvailableAt] = useState(() =>
+    (Number.isFinite(sentAt) && sentAt > 0 ? sentAt : Date.now()) + SMS_RESEND_COOLDOWN_MS
+  );
   const isWechatBindMode = rawMode === 'wechat-bind' && Boolean(openId);
   const keypadBottomPadding = useBottomSafeSpacing({
     minimum: scaleSize(18),
@@ -75,6 +84,17 @@ export function LoginCodeScreen() {
       subscription.remove();
     };
   }, []);
+
+  useEffect(() => {
+    const updateCountdown = () => {
+      const remainingMs = resendAvailableAt - Date.now();
+      setResendCountdown(Math.max(0, Math.ceil(remainingMs / 1000)));
+    };
+
+    updateCountdown();
+    const timer = setInterval(updateCountdown, 1000);
+    return () => clearInterval(timer);
+  }, [resendAvailableAt]);
 
   const handleKeyPress = (key: string) => {
     if (loading) {
@@ -118,7 +138,22 @@ export function LoginCodeScreen() {
       .catch((nextError) => {
         setError(nextError instanceof Error ? nextError.message : '验证码错误，请重新输入');
         setCode('');
-      });
+    });
+  };
+
+  const handleResend = async () => {
+    if (loading || resendCountdown > 0 || phone.length !== 11) {
+      return;
+    }
+
+    try {
+      await requestSmsCode(phone);
+      setCode('');
+      setError('');
+      setResendAvailableAt(Date.now() + SMS_RESEND_COOLDOWN_MS);
+    } catch (nextError) {
+      setError(nextError instanceof Error ? nextError.message : '验证码发送失败，请稍后再试');
+    }
   };
 
   return (
@@ -141,15 +176,40 @@ export function LoginCodeScreen() {
         </Text>
 
         {phone ? (
-          <Text
+          <View
             style={{
               marginTop: scaleSize(8),
-              color: '#8E8E93',
-              fontSize: scaleSize(14),
-              textAlign: 'center',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: scaleSize(2),
             }}>
-            {isWechatBindMode ? '输入短信验证码后将自动完成微信登录' : `已发送至 ${maskPhoneNumber(phone)}`}
-          </Text>
+            <Text
+              style={{
+                color: '#8E8E93',
+                fontSize: scaleSize(14),
+              }}>
+              已发送至 {maskPhoneNumber(phone)}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              disabled={loading || resendCountdown > 0}
+              onPress={() => void handleResend()}
+              style={{
+                width: scaleSize(108),
+                alignItems: 'center',
+              }}>
+              <Text
+                style={{
+                  color: loading || resendCountdown > 0 ? '#8E8E93' : '#222222',
+                  fontSize: scaleSize(13),
+                  textAlign: 'left',
+                  textDecorationLine: 'underline',
+                }}>
+                {resendCountdown > 0 ? `重新发送（${resendCountdown}s）` : '重新发送'}
+              </Text>
+            </Pressable>
+          </View>
         ) : null}
 
         <View

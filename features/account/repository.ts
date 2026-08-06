@@ -1164,10 +1164,21 @@ export async function parseAddressByServer(addressText: string) {
   });
 
   if (!payload || typeof payload !== 'object') {
-    return null;
+    throw new Error('地址解析失败，请检查粘贴内容后重试。');
   }
 
-  return mapRemoteAddress(payload as RemoteAddressPayload);
+  const parsedAddress = mapRemoteAddress(payload as RemoteAddressPayload);
+
+  if (
+    !parsedAddress.recipientName ||
+    parsedAddress.phone.length !== 11 ||
+    !parsedAddress.region ||
+    !parsedAddress.addressLine
+  ) {
+    throw new Error('地址解析失败，请检查粘贴内容后重试。');
+  }
+
+  return parsedAddress;
 }
 
 async function updateAccountAddressLocal(addressId: string, input: AccountAddressInput) {

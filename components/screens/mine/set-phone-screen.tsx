@@ -17,11 +17,12 @@ const SMS_CODE_LENGTH = 6;
 export function SetPhoneScreen() {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
-  const { changePhoneNumber, requestSmsCode } = useAccountProfile();
+  const { changePhoneNumber, loading, requestSmsCode } = useAccountProfile();
   const { showToast } = useTransientToast();
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [countdown, setCountdown] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
   const [servicePhone, setServicePhone] = useState(DEFAULT_SERVICE_PHONE);
   const normalizedPhone = normalizePhoneNumber(phone);
 
@@ -59,6 +60,10 @@ export function SetPhoneScreen() {
   }, []);
 
   const handleSendCode = async () => {
+    if (countdown > 0 || loading || submitting) {
+      return;
+    }
+
     if (normalizedPhone.length !== 11) {
       showToast('请输入正确的新手机号');
       return;
@@ -74,6 +79,10 @@ export function SetPhoneScreen() {
   };
 
   const handleSubmit = async () => {
+    if (submitting) {
+      return;
+    }
+
     if (normalizedPhone.length !== 11) {
       showToast('请输入正确的新手机号');
       return;
@@ -84,8 +93,16 @@ export function SetPhoneScreen() {
       return;
     }
 
-    await changePhoneNumber(normalizedPhone, code);
-    router.replace('/mine-account-security');
+    try {
+      setSubmitting(true);
+      await changePhoneNumber(normalizedPhone, code);
+      showToast('手机号设置成功');
+      router.replace('/mine-account-security');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '手机号设置失败，请稍后重试');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleCallServicePhone = () => {
@@ -103,9 +120,11 @@ export function SetPhoneScreen() {
         footerBottomMinimum={30}
         footer={
           <MinePrimaryButton
-            label="提交"
-            onPress={handleSubmit}
-            disabled={normalizedPhone.length !== 11 || code.length < SMS_CODE_LENGTH}
+            label={submitting ? '提交中...' : '提交'}
+            onPress={() => void handleSubmit()}
+            disabled={
+              submitting || normalizedPhone.length !== 11 || code.length < SMS_CODE_LENGTH
+            }
           />
         }>
         <View style={{ paddingTop: scaleSize(26) }}>
@@ -164,15 +183,20 @@ export function SetPhoneScreen() {
               value={code}
             />
 
-            <Pressable onPress={() => void handleSendCode()}>
+            <Pressable
+              disabled={countdown > 0 || loading || submitting}
+              onPress={() => void handleSendCode()}>
               <Text
                 style={{
-                  color: countdown > 0 ? '#B6B6B6' : '#222222',
+                  color: countdown > 0 || loading || submitting ? '#B6B6B6' : '#222222',
                   fontSize: scaleSize(13),
                   fontWeight: '500',
-                  textDecorationLine: 'underline'
                 }}>
-                {countdown > 0 ? `获取验证码（${countdown}s）` : '获取验证码'}
+                {countdown > 0
+                  ? `获取验证码（${countdown}s）`
+                  : loading
+                    ? '发送中...'
+                    : '获取验证码'}
               </Text>
             </Pressable>
           </View>

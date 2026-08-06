@@ -1,4 +1,5 @@
 import { forwardRef, memo, useCallback, useEffect, useState } from 'react';
+import MaskedView from '@react-native-masked-view/masked-view';
 import { Image, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
@@ -126,8 +127,6 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const renderScale = canvasWidth / DIY_CANVAS_WIDTH;
   const interactionScale = renderScale * viewportScale;
   const scaleCanvasValue = (value: number) => scaleSize(value) * displayScale;
-  const outerRadius = scaleCanvasValue(40);
-  const innerRadius = scaleCanvasValue(38);
   const [resolvedCaseBaseImageUri, setResolvedCaseBaseImageUri] = useState(caseBaseImageUri);
   const [resolvedCaseBackImageUri, setResolvedCaseBackImageUri] = useState(caseBackImageUri);
   const [resolvedCaseMaskImageUri, setResolvedCaseMaskImageUri] = useState(caseMaskImageUri);
@@ -285,6 +284,20 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         onPressEmpty();
       }
     });
+  const shouldClipLayersToCase = showCaseOverlay && !transparentBackground;
+  const renderLayerContent = () => (
+    <>
+      <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
+        {showBackgroundLayer
+          ? backgroundElements.map((element) => renderElement(element, backgroundLayerOpacity))
+          : null}
+      </View>
+
+      <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
+        {showForegroundLayer ? foregroundElements.map((element) => renderElement(element, 1)) : null}
+      </View>
+    </>
+  );
 
   return (
     <View
@@ -318,7 +331,9 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
           <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
             {showBackgroundLayer
-              ? backgroundElements.map((element) => renderOverflowPreviewElement(element, backgroundLayerOpacity))
+              ? backgroundElements.map((element) =>
+                  renderOverflowPreviewElement(element, backgroundLayerOpacity)
+                )
               : null}
           </View>
           <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
@@ -337,8 +352,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           top: canvasOffsetY,
           width: canvasWidth,
           height: canvasHeight,
-          // 导出前景/背景贴图时必须保留原始矩形像素，不能把圆角烘焙进 PNG。
-          borderRadius: transparentBackground ? 0 : outerRadius,
+          // 机型轮廓由底图和遮罩资源决定，统一圆角会错误裁掉不同机型的四周。
           overflow: transparentBackground ? 'visible' : 'hidden',
         }}>
         {!transparentBackground ? (
@@ -347,7 +361,6 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
             style={{
               position: 'absolute',
               inset: scaleCanvasValue(1),
-              borderRadius: innerRadius,
               // backgroundColor: 'rgba(255,255,255,0.6)',
             }}
           />
@@ -359,7 +372,6 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
             style={{
               position: 'absolute',
               inset: 0,
-              borderRadius: innerRadius,
               // backgroundColor: '#FFFFFF',
             }}
           />
@@ -380,15 +392,33 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           </View>
         ) : null}
 
-        <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
-          {showBackgroundLayer
-            ? backgroundElements.map((element) => renderElement(element, backgroundLayerOpacity))
-            : null}
-        </View>
-
-        <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
-          {showForegroundLayer ? foregroundElements.map((element) => renderElement(element, 1)) : null}
-        </View>
+        {shouldClipLayersToCase ? (
+          <MaskedView
+            pointerEvents="box-none"
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              width: canvasWidth,
+              height: canvasHeight,
+            }}
+            maskElement={
+              <View style={{ width: canvasWidth, height: canvasHeight }}>
+                <Image
+                  source={caseBackSource}
+                  resizeMode="contain"
+                  style={{
+                    width: canvasWidth,
+                    height: canvasHeight,
+                  }}
+                />
+              </View>
+            }>
+            {renderLayerContent()}
+          </MaskedView>
+        ) : (
+          renderLayerContent()
+        )}
 
         {showCaseOverlay && caseMaskSource ? (
           <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>

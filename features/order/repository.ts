@@ -457,6 +457,25 @@ function resolveRefreshedOrderAddressUpdateNum(remoteOrder: OrderRecord, cachedO
   return Math.max(remoteOrder.addressUpdateNum ?? 0, cachedOrder?.addressUpdateNum ?? 0);
 }
 
+function reconcileRefreshedOrderStatus(remoteOrder: OrderRecord, cachedOrder?: OrderRecord) {
+  if (
+    cachedOrder?.status === 'pending-payment' &&
+    remoteOrder.status === 'closed' &&
+    !isPaymentExpired(cachedOrder.status, cachedOrder.paymentDeadlineAt)
+  ) {
+    // Some order responses expose closeTime as the last modification time while the
+    // payment deadline is still tracked by the local pending-order snapshot. Do not
+    // turn a still-payable order into "交易关闭" during an unrelated address refresh.
+    return {
+      ...remoteOrder,
+      status: 'pending-payment' as const,
+      paymentDeadlineAt: cachedOrder.paymentDeadlineAt ?? remoteOrder.paymentDeadlineAt,
+    };
+  }
+
+  return remoteOrder;
+}
+
 function normalizeLifecycleTime(value?: string) {
   if (!value) {
     return undefined;
@@ -868,14 +887,15 @@ async function mergeOrdersIntoCache(nextOrders: OrderRecord[]) {
 
   for (const order of nextOrders) {
     const cachedOrder = byIdentity.get(order.orderId) ?? byIdentity.get(order.orderNo);
+    const reconciledOrder = reconcileRefreshedOrderStatus(order, cachedOrder);
     const mergedOrder = attachDraftIdToOrder(
       {
-        ...order,
-        product: mergeOrderProductSnapshot(order.product, cachedOrder?.product),
-        address: resolveRefreshedOrderAddress(order, cachedOrder),
-        addressUpdateNum: resolveRefreshedOrderAddressUpdateNum(order, cachedOrder),
+        ...reconciledOrder,
+        product: mergeOrderProductSnapshot(reconciledOrder.product, cachedOrder?.product),
+        address: resolveRefreshedOrderAddress(reconciledOrder, cachedOrder),
+        addressUpdateNum: resolveRefreshedOrderAddressUpdateNum(reconciledOrder, cachedOrder),
       },
-      resolveCachedDraftId(order, byIdentity)
+      resolveCachedDraftId(reconciledOrder, byIdentity)
     );
     byIdentity.set(mergedOrder.orderId, mergedOrder);
     byIdentity.set(mergedOrder.orderNo, mergedOrder);
@@ -885,14 +905,15 @@ async function mergeOrdersIntoCache(nextOrders: OrderRecord[]) {
     new Map(
       nextOrders.map((order) => {
         const cachedOrder = byIdentity.get(order.orderId) ?? byIdentity.get(order.orderNo);
+        const reconciledOrder = reconcileRefreshedOrderStatus(order, cachedOrder);
         const mergedOrder = attachDraftIdToOrder(
           {
-            ...order,
-            product: mergeOrderProductSnapshot(order.product, cachedOrder?.product),
-            address: resolveRefreshedOrderAddress(order, cachedOrder),
-            addressUpdateNum: resolveRefreshedOrderAddressUpdateNum(order, cachedOrder),
+            ...reconciledOrder,
+            product: mergeOrderProductSnapshot(reconciledOrder.product, cachedOrder?.product),
+            address: resolveRefreshedOrderAddress(reconciledOrder, cachedOrder),
+            addressUpdateNum: resolveRefreshedOrderAddressUpdateNum(reconciledOrder, cachedOrder),
           },
-          resolveCachedDraftId(order, byIdentity)
+          resolveCachedDraftId(reconciledOrder, byIdentity)
         );
         return [mergedOrder.orderId, mergedOrder];
       })
@@ -921,8 +942,12 @@ async function refreshOrderByIdentity(order: OrderRecord) {
 
       if (payload && typeof payload === 'object') {
         const nextOrder = mapRemoteOrder(payload as unknown as Record<string, unknown>);
-        await mergeOrdersIntoCache([nextOrder]);
-        return nextOrder;
+        const cachedOrder = (await readStoredOrderRecords()).find(
+          (item) => item.orderId === order.orderId || item.orderNo === order.orderNo
+        );
+        const reconciledOrder = reconcileRefreshedOrderStatus(nextOrder, cachedOrder);
+        await mergeOrdersIntoCache([reconciledOrder]);
+        return reconciledOrder;
       }
     }
 
@@ -933,7 +958,12 @@ async function refreshOrderByIdentity(order: OrderRecord) {
     const nextOrder = orders.find((item) => item.orderNo === order.orderNo) ?? null;
 
     if (nextOrder) {
-      await mergeOrdersIntoCache([nextOrder]);
+      const cachedOrder = (await readStoredOrderRecords()).find(
+        (item) => item.orderId === order.orderId || item.orderNo === order.orderNo
+      );
+      const reconciledOrder = reconcileRefreshedOrderStatus(nextOrder, cachedOrder);
+      await mergeOrdersIntoCache([reconciledOrder]);
+      return reconciledOrder;
     }
 
     return nextOrder;
@@ -1000,8 +1030,9 @@ export async function refreshOrderDetail(orderId: string) {
 
     if (payload && typeof payload === 'object') {
       const nextOrder = mapRemoteOrder(payload as unknown as Record<string, unknown>);
-      await mergeOrdersIntoCache([nextOrder]);
-      return nextOrder;
+      const reconciledOrder = reconcileRefreshedOrderStatus(nextOrder, currentOrder);
+      await mergeOrdersIntoCache([reconciledOrder]);
+      return reconciledOrder;
     }
   }
 
@@ -1359,14 +1390,15 @@ export async function loadOrderRecords() {
   const remoteOrdersWithMocks = injectDevelopmentMockOrders(remoteOrders);
   const ordersWithDraftIds = remoteOrdersWithMocks.map((order) => {
     const cachedOrder = cache.get(order.orderId) ?? cache.get(order.orderNo);
+    const reconciledOrder = reconcileRefreshedOrderStatus(order, cachedOrder);
 
     return attachDraftIdToOrder(
       {
-        ...order,
-        product: mergeOrderProductSnapshot(order.product, cachedOrder?.product),
-        address: resolveRefreshedOrderAddress(order, cachedOrder),
+        ...reconciledOrder,
+        product: mergeOrderProductSnapshot(reconciledOrder.product, cachedOrder?.product),
+        address: resolveRefreshedOrderAddress(reconciledOrder, cachedOrder),
       },
-      resolveCachedDraftId(order, cache)
+      resolveCachedDraftId(reconciledOrder, cache)
     );
   });
   await saveOrderRecords(ordersWithDraftIds);

@@ -103,11 +103,12 @@ export function PhoneLoginScreen() {
       return;
     }
 
-    const navigateToCode = () => {
+    const navigateToCode = (sentAt: number) => {
       router.push({
         pathname: '/mine-login-code',
         params: {
           phone: normalizedPhone,
+          sentAt: String(sentAt),
           ...(isWechatBindMode
             ? {
                 mode: 'wechat-bind',
@@ -119,8 +120,8 @@ export function PhoneLoginScreen() {
       });
     };
 
-    if (isReusableSmsRequest()) {
-      navigateToCode();
+    if (isReusableSmsRequest() && lastSmsRequest) {
+      navigateToCode(lastSmsRequest.sentAt);
       return;
     }
 
@@ -128,13 +129,14 @@ export function PhoneLoginScreen() {
       setSubmitting(true);
       setLatestLoginReturnTo(returnTo);
       await requestSmsCode(normalizedPhone);
+      const sentAt = Date.now();
       setLastSmsRequest({
         phone: normalizedPhone,
         openId: isWechatBindMode ? openId : '',
         returnTo: returnTo ?? '',
-        sentAt: Date.now(),
+        sentAt,
       });
-      navigateToCode();
+      navigateToCode(sentAt);
     } catch (error) {
       showToast(error instanceof Error ? error.message : '验证码发送失败，请稍后再试');
     } finally {

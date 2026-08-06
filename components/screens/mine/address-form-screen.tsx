@@ -3,7 +3,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, Text, View, type KeyboardTypeOptions } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 
-import { ApiError } from '@/api';
 import {
   MineCard,
   MineCheckCircleIcon,
@@ -41,50 +40,6 @@ type AddressInlineInputProps = {
 
 function pickFirstParam(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value;
-}
-
-function parseClipboardAddress(input: string) {
-  const normalizedText = input.replace(/\s+/g, ' ').trim();
-
-  if (!normalizedText) {
-    return null;
-  }
-
-  const phoneMatch = normalizedText.match(/(?:\+?86[-\s]?)?(1\d{10})/);
-  const phone = phoneMatch?.[1] ?? '';
-  let remainingText = phoneMatch ? normalizedText.replace(phoneMatch[0], ' ').trim() : normalizedText;
-
-  remainingText = remainingText.replace(/[，,；;。]/g, ' ').replace(/\s+/g, ' ').trim();
-
-  const tokens = remainingText.split(' ').filter(Boolean);
-  const nameIndex = tokens.findIndex((token) => /^[A-Za-z\u4e00-\u9fa5]{2,4}$/.test(token));
-  const recipientName = nameIndex >= 0 ? tokens[nameIndex] : '';
-
-  if (nameIndex >= 0) {
-    tokens.splice(nameIndex, 1);
-  }
-
-  remainingText = tokens.join(' ').trim();
-
-  let region = '';
-  let addressLine = remainingText;
-  const firstBoundary = ['区', '县', '旗', '镇', '乡', '街道']
-    .map((keyword) => remainingText.indexOf(keyword))
-    .filter((index) => index >= 0)
-    .sort((left, right) => left - right)[0];
-
-  if (firstBoundary !== undefined && (remainingText.includes('省') || remainingText.includes('市'))) {
-    region = remainingText.slice(0, firstBoundary + 1).trim();
-    addressLine = remainingText.slice(firstBoundary + 1).trim();
-  }
-
-  return {
-    recipientName,
-    phone,
-    region,
-    addressLine,
-    clipboardText: input,
-  };
 }
 
 function AddressFieldRow({
@@ -212,24 +167,8 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
     }
 
     const rawText = rawClipboardText ?? form.clipboardText ?? '';
-    const localParsed = parseClipboardAddress(rawText);
-
-    if (!localParsed) {
+    if (!rawText.trim()) {
       showGlobalToast('识别失败，请检查粘贴内容');
-      return;
-    }
-
-    setForm((current) => ({
-      ...current,
-      recipientName: localParsed.recipientName,
-      phone: localParsed.phone,
-      region: localParsed.region,
-      addressLine: localParsed.addressLine,
-      clipboardText: localParsed.clipboardText ?? current.clipboardText,
-    }));
-
-    if (!profile?.isLoggedIn) {
-      showGlobalToast('识别成功，已填入地址信息。');
       return;
     }
 
@@ -237,32 +176,17 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
       setParsingClipboard(true);
       const remoteParsed = await parseAddressText(rawText);
 
-      if (!remoteParsed) {
-        showGlobalToast('识别成功，已填入地址信息。');
-        return;
-      }
-
       setForm((current) => ({
         ...current,
-        recipientName: remoteParsed.recipientName || localParsed.recipientName,
-        phone: remoteParsed.phone || localParsed.phone,
-        region: remoteParsed.region || localParsed.region,
-        addressLine: remoteParsed.addressLine || localParsed.addressLine,
+        recipientName: remoteParsed?.recipientName ?? '',
+        phone: remoteParsed?.phone ?? '',
+        region: remoteParsed?.region ?? '',
+        addressLine: remoteParsed?.addressLine ?? '',
       }));
 
       showGlobalToast('识别成功，已填入地址信息。');
-    } catch (error) {
-      if (error instanceof ApiError) {
-        if (error.isNetworkError || error.isTimeout) {
-          showGlobalToast('识别成功，已填入地址信息。');
-          return;
-        }
-
-        showGlobalToast('识别成功，已填入地址信息。');
-        return;
-      }
-
-      showGlobalToast('识别成功，已填入地址信息。');
+    } catch {
+      showGlobalToast('地址解析失败，请检查粘贴内容后重试。');
     } finally {
       setParsingClipboard(false);
     }
@@ -358,7 +282,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
             <AddressInlineInput
               onChangeText={(nextValue) => updateField('recipientName', nextValue)}
               placeholder="请填写收货人姓名"
-              maxLength={30}
+              maxLength={12}
               value={form.recipientName}
             />
           </AddressFieldRow>
