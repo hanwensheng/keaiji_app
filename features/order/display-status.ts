@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import type { OrderRecord, OrderStatus } from './types';
+import type { OrderRecord, OrderStatus, OrderTabKey } from './types';
 
 const ORDER_STATUS_TICK_INTERVAL_MS = 1000;
 const ORDER_PAYMENT_EXPIRATION_FALLBACK_MS = 5 * 60 * 1000;
@@ -71,6 +71,45 @@ export function getDisplayOrderStatus(order: PaymentDeadlineOrder): OrderStatus 
  */
 export function canDeleteOrderByStatus(status: OrderStatus) {
   return status === 'completed' || status === 'cancelled' || status === 'closed';
+}
+
+/**
+ * 微信返回后只要订单已越过待支付阶段，就不能再提示用户“仍为待支付”。
+ * 退款状态也说明支付曾被服务端确认，只是订单随后进入了退款链路。
+ */
+export function isPaymentConfirmedOrderStatus(status?: OrderStatus | null) {
+  return (
+    status === 'pending-shipment' ||
+    status === 'pending-receive' ||
+    status === 'completed' ||
+    status === 'refunding' ||
+    status === 'refunded'
+  );
+}
+
+export function getOrderTabForStatus(status?: OrderStatus | null): OrderTabKey {
+  if (
+    status === 'pending-payment' ||
+    status === 'pending-shipment' ||
+    status === 'pending-receive' ||
+    status === 'completed'
+  ) {
+    return status;
+  }
+
+  return 'all';
+}
+
+export function getPaymentConfirmedMessage(status?: OrderStatus | null) {
+  if (status === 'pending-shipment') {
+    return '支付成功，订单已进入待发货';
+  }
+
+  if (status === 'refunding' || status === 'refunded') {
+    return '支付结果已确认，订单状态已更新';
+  }
+
+  return '支付成功，订单状态已更新';
 }
 
 export function useOrderStatusClock(enabled = true) {

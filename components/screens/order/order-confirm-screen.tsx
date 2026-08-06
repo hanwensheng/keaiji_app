@@ -17,7 +17,12 @@ import type { AccountProfile } from '@/features/account';
 import { useAccountProfile, useSelectedOrderAddressId } from '@/features/account';
 import { loadDiyDraft } from '@/features/diy-editor/repository';
 import type { OrderProductSnapshot } from '@/features/order';
-import { isPendingPaymentOrderError, useOrders } from '@/features/order';
+import {
+  getPaymentConfirmedMessage,
+  isPaymentConfirmedOrderStatus,
+  isPendingPaymentOrderError,
+  useOrders,
+} from '@/features/order';
 import { useFactoryTiffForDraft } from '@/features/factory-tiff';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
@@ -93,10 +98,6 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
 
 function formatPrice(amount: number) {
   return amount.toFixed(2);
-}
-
-function isOrderPaidStatus(status?: string) {
-  return status === 'pending-shipment' || status === 'pending-receive' || status === 'completed';
 }
 
 function createFactoryTiffDownloadName(draftId: string) {
@@ -224,7 +225,16 @@ export function OrderConfirmScreen() {
         return;
       }
 
-      if (isOrderPaidStatus(nextOrder.status)) {
+      if (isPaymentConfirmedOrderStatus(nextOrder.status)) {
+        if (nextOrder.status === 'refunding' || nextOrder.status === 'refunded') {
+          showToast(getPaymentConfirmedMessage(nextOrder.status));
+          router.replace({
+            pathname: '/order-detail',
+            params: { orderId: nextOrder.orderId },
+          });
+          return;
+        }
+
         showToast('下单成功');
         router.replace({
           pathname: '/order-success',

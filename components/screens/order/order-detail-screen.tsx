@@ -26,6 +26,9 @@ import {
   canOpenOrderAddressEditor,
   canUpdateOrderAddress,
   getDisplayOrderStatus,
+  getOrderTabForStatus,
+  getPaymentConfirmedMessage,
+  isPaymentConfirmedOrderStatus,
   isPendingPaymentOrderError,
   useOrders,
 } from "@/features/order";
@@ -280,11 +283,11 @@ export function OrderDetailScreen() {
         ? undefined
         : nextOrder?.status;
 
-      if (nextStatus === "pending-shipment") {
-        showToast("支付成功，订单已进入待发货");
+      if (isPaymentConfirmedOrderStatus(nextStatus)) {
+        showToast(getPaymentConfirmedMessage(nextStatus));
         router.replace({
           pathname: "/mine-orders",
-          params: { tab: "pending-shipment" },
+          params: { tab: getOrderTabForStatus(nextStatus) },
         });
         return;
       }

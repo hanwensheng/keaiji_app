@@ -586,7 +586,7 @@ export function SelectCraftScreen() {
 
       const draftItems = tabs.filter((item) => item.draftId !== MY_DESIGNS_TAB_ID);
 
-      if (myDesignItems.length === 0) {
+      if (myDesignItems.length === 0 && !myDesignLoadError) {
         return draftItems;
       }
 
@@ -600,7 +600,7 @@ export function SelectCraftScreen() {
         ...draftItems,
       ];
     },
-    [draftHeaderTabs, myDesignItems.length]
+    [draftHeaderTabs, myDesignItems.length, myDesignLoadError]
   );
 
   const selectedEffectPreviewSource = useMemo(() => {
@@ -735,7 +735,6 @@ export function SelectCraftScreen() {
       }
     } catch {
       if (requestVersion === myDesignRequestVersionRef.current) {
-        setMyDesignItems([]);
         setMyDesignLoadError(true);
       }
     } finally {
@@ -955,14 +954,22 @@ export function SelectCraftScreen() {
       return;
     }
 
-    if (activeHomePrimaryTab === 'my-designs' && myDesignItems.length === 0) {
+    if (
+      activeHomePrimaryTab === 'my-designs' &&
+      myDesignItems.length === 0 &&
+      !myDesignLoadError
+    ) {
       setActiveHomePrimaryTab('craft');
       return;
     }
 
     // No local draft means the remote design list is the only valid workspace.
     // This also restores the order-success return target once the API completes.
-    if (!currentDraftIsVisible && draftTabs.length === 0 && myDesignItems.length > 0) {
+    if (
+      !currentDraftIsVisible &&
+      draftTabs.length === 0 &&
+      (myDesignItems.length > 0 || myDesignLoadError)
+    ) {
       setActiveHomePrimaryTab('my-designs');
     }
   }, [
@@ -972,13 +979,15 @@ export function SelectCraftScreen() {
     hasResolvedDraftOnce,
     hasResolvedMyDesigns,
     myDesignItems.length,
+    myDesignLoadError,
   ]);
   const showHomeOverlay =
     hasResolvedDraftOnce &&
     hasResolvedMyDesigns &&
     !currentDraftIsVisible &&
     draftTabs.length === 0 &&
-    myDesignItems.length === 0;
+    myDesignItems.length === 0 &&
+    !myDesignLoadError;
   const myDesignActionSheetConfig = useMemo(() => {
     if (myDesignPendingAction?.type === 'delete') {
       return {
@@ -1371,7 +1380,7 @@ export function SelectCraftScreen() {
         }
         onSelectTab={handleSelectDraftTab}
         showMoreActions={craftTabActive}
-        showMyDesignsShortcut={myDesignItems.length > 0}>
+        showMyDesignsShortcut={myDesignItems.length > 0 || myDesignLoadError}>
         <View style={{ flex: 1, position: 'relative' }}>
           {activeHomePrimaryTab === 'my-designs' && !showHomeOverlay ? (
             <MyDesignsPanel

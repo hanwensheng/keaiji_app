@@ -23,6 +23,9 @@ import type { OrderRecord, OrderTabKey } from '@/features/order';
 import {
   canDeleteOrderByStatus,
   getDisplayOrderStatus,
+  getOrderTabForStatus,
+  getPaymentConfirmedMessage,
+  isPaymentConfirmedOrderStatus,
   isPendingPaymentOrderError,
   useOrderStatusClock,
   useOrders,
@@ -334,9 +337,9 @@ export function MyOrdersScreen() {
       pendingSheetActionRef.current = () => {
         void refresh({ silent: true }).catch(() => undefined);
 
-        if (nextStatus === 'pending-shipment') {
-          showToast('支付成功，订单已进入待发货');
-          setActiveTab('pending-shipment');
+        if (isPaymentConfirmedOrderStatus(nextStatus)) {
+          showToast(getPaymentConfirmedMessage(nextStatus));
+          setActiveTab(getOrderTabForStatus(nextStatus));
           return;
         }
 

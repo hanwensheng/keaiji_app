@@ -34,6 +34,7 @@ import type {
   OrderStatus,
   SubmitOrderReviewInput,
 } from './types';
+import { isPaymentConfirmedOrderStatus } from './display-status';
 
 const ORDER_RECORDS_STORAGE_KEY = 'order.records.v1';
 const ORDER_PAYMENT_EXPIRATION_MINUTES = 5;
@@ -941,16 +942,6 @@ async function refreshOrderByIdentity(order: OrderRecord) {
   }
 }
 
-function isConfirmedPaidOrderStatus(status: OrderStatus) {
-  return (
-    status === 'pending-shipment' ||
-    status === 'pending-receive' ||
-    status === 'completed' ||
-    status === 'refunding' ||
-    status === 'refunded'
-  );
-}
-
 async function waitForConfirmedPayment(order: OrderRecord) {
   for (const delayMs of ORDER_PAYMENT_CONFIRMATION_RETRY_DELAYS_MS) {
     if (delayMs > 0) {
@@ -975,7 +966,7 @@ async function waitForConfirmedPayment(order: OrderRecord) {
       delayMs,
     });
 
-    if (isConfirmedPaidOrderStatus(currentOrder.status)) {
+    if (isPaymentConfirmedOrderStatus(currentOrder.status)) {
       return currentOrder;
     }
 
