@@ -122,9 +122,7 @@ export function SetPhoneScreen() {
           <MinePrimaryButton
             label={submitting ? '提交中...' : '提交'}
             onPress={() => void handleSubmit()}
-            disabled={
-              submitting || normalizedPhone.length !== 11 || code.length < SMS_CODE_LENGTH
-            }
+            disabled={submitting}
           />
         }>
         <View style={{ paddingTop: scaleSize(26) }}>

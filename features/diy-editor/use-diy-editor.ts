@@ -39,10 +39,12 @@ import {
   buildDraftSummary,
   clamp,
   cloneDraft,
+  createDiyId,
   createImageLikeElement,
   createNowIsoString,
   createStickerElement,
   createTextElement,
+  getSortedElements,
   getNextZIndex,
   moveSceneElementLayer,
   moveSceneElementToEdge,
@@ -90,12 +92,6 @@ function createDraftEditSignature(draft: DiyDraft) {
     activeScene: draft.activeScene,
     background: draft.scenes.background.elements,
     foreground: draft.scenes.foreground.elements,
-    assets: draft.assets.map((asset) => ({
-      id: asset.id,
-      kind: asset.kind,
-      uri: asset.uri,
-      remoteUri: asset.remoteUri,
-    })),
     pendingCutoutAssetId: draft.pendingCutoutAssetId,
     pendingCutoutSceneKey: draft.pendingCutoutSceneKey,
   });
@@ -148,6 +144,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   const gestureSnapshotRef = useRef<GestureSnapshot | null>(null);
   const activeTransformOverrideRef = useRef<ActiveTransformOverride | undefined>(undefined);
   const hasHydratedRef = useRef(false);
+  const initialEditSignatureRef = useRef<{ draftId: string; signature: string } | null>(null);
   const saveNowPromiseRef = useRef<Promise<DiyDraft | null> | null>(null);
   const addingStickerRef = useRef(false);
   const remoteCutoutSyncDraftIdRef = useRef<string | null>(null);
@@ -220,6 +217,10 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         }
 
         commitDraftState(nextDraft);
+        initialEditSignatureRef.current = {
+          draftId: nextDraft.draftId,
+          signature: createDraftEditSignature(nextDraft),
+        };
         setTextDraft('');
         setHistoryPast([]);
         setHistoryFuture([]);
@@ -382,25 +383,25 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    */
   const applyDraftMutation = useCallback(
     (mutator: (draftValue: DiyDraft) => void, options?: { withHistory?: boolean }) => {
-      setDraft((current) => {
-        if (!current) {
-          return current;
-        }
+      const current = draftRef.current;
 
-        const previous = cloneDraft(current);
-        const nextDraft = cloneDraft(current);
-        mutator(nextDraft);
-        clearDraftRenderedImagesSnapshot(nextDraft);
-        nextDraft.updatedAt = createNowIsoString();
-        nextDraft.summary = buildDraftSummary(nextDraft);
+      if (!current) {
+        return;
+      }
 
-        if (options?.withHistory !== false) {
-          pushHistorySnapshot(previous);
-        }
+      const previous = cloneDraft(current);
+      const nextDraft = cloneDraft(current);
+      mutator(nextDraft);
+      clearDraftRenderedImagesSnapshot(nextDraft);
+      nextDraft.updatedAt = createNowIsoString();
+      nextDraft.summary = buildDraftSummary(nextDraft);
 
-        draftRef.current = nextDraft;
-        return nextDraft;
-      });
+      if (options?.withHistory !== false) {
+        pushHistorySnapshot(previous);
+      }
+
+      draftRef.current = nextDraft;
+      setDraft(nextDraft);
     },
     [pushHistorySnapshot]
   );
@@ -1000,7 +1001,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    */
   const deleteElementById = useCallback(
     (elementId: string) => {
-      if (!activeScene) {
+      if (!activeScene || uiState.selectedElementId !== elementId) {
         return;
       }
 
@@ -1014,7 +1015,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         selectedElementId: current.selectedElementId === elementId ? undefined : current.selectedElementId,
       }));
     },
-    [activeScene, updateScene]
+    [activeScene, uiState.selectedElementId, updateScene]
   );
 
   /**
@@ -1030,7 +1031,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       const scene = draftValue.scenes[selectedElement.scene];
       const nextElement: DiyElement = {
         ...selectedElement,
-        id: `${selectedElement.type}_${Date.now()}`,
+        id: createDiyId(selectedElement.type),
         zIndex: getNextZIndex(scene),
         transform: {
           ...selectedElement.transform,
@@ -1117,17 +1118,13 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    */
   const moveLayerToEdgeById = useCallback(
     (elementId: string, edge: 'front' | 'back') => {
-      if (!activeScene) {
+      if (!activeScene || uiState.selectedElementId !== elementId) {
         return;
       }
 
       updateScene(activeScene.key, (sceneValue) => moveSceneElementToEdge(sceneValue, elementId, edge));
-      setUiState((current) => ({
-        ...current,
-        selectedElementId: elementId,
-      }));
     },
-    [activeScene, updateScene]
+    [activeScene, uiState.selectedElementId, updateScene]
   );
 
   /**
@@ -1394,7 +1391,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    * 当前场景元素，按图层顺序从低到高输出。
    */
   const orderedActiveElements = useMemo(() => {
-    return activeScene ? [...activeScene.elements].sort((left, right) => left.zIndex - right.zIndex) : [];
+    return activeScene ? getSortedElements(activeScene) : [];
   }, [activeScene]);
 
   /**
@@ -1403,6 +1400,14 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   const orderedLayerElements = useMemo(() => {
     return [...orderedActiveElements].reverse();
   }, [orderedActiveElements]);
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (!draft || initialEditSignatureRef.current?.draftId !== draft.draftId) {
+      return false;
+    }
+
+    return initialEditSignatureRef.current.signature !== createDraftEditSignature(draft);
+  }, [draft]);
 
   /**
    * 在页面重新获得焦点时刷新草稿。
@@ -1477,6 +1482,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   return {
     draft,
     draftId: draft?.draftId,
+    hasUnsavedChanges,
     isLoading,
     isSaving,
     errorMessage,

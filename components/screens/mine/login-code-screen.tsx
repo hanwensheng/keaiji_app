@@ -204,7 +204,7 @@ export function LoginCodeScreen() {
                   color: loading || resendCountdown > 0 ? '#8E8E93' : '#222222',
                   fontSize: scaleSize(13),
                   textAlign: 'left',
-                  textDecorationLine: 'underline',
+                  textDecorationLine: resendCountdown > 0 ? 'underline' : 'none',
                 }}>
                 {resendCountdown > 0 ? `重新发送（${resendCountdown}s）` : '重新发送'}
               </Text>

@@ -1195,6 +1195,7 @@ export function DiyLayersPanel({
           {layers.map((item) => {
             const active = item.id === selectedElementId;
             const activeTextColor = active ? '#222222' : '#5F5F5F';
+            const actionColor = active ? '#222222' : '#C8C8C8';
             const isTopLayer = item.id === layers[0]?.id;
             const isBottomLayer = item.id === layers[layers.length - 1]?.id;
             const previewUri =
@@ -1207,6 +1208,8 @@ export function DiyLayersPanel({
             return (
               <Pressable
                 key={item.id}
+                accessibilityRole="button"
+                accessibilityLabel={`图层：${item.name || item.type}${active ? '，已选中' : ''}`}
                 onPress={() => onSelectLayer(item.id)}
                 style={{
                   minHeight: scaleSize(58),
@@ -1278,6 +1281,9 @@ export function DiyLayersPanel({
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(18) }}>
                   {!isTopLayer ? (
                     <Pressable
+                      disabled={!active}
+                      accessibilityRole="button"
+                      accessibilityLabel="置顶层"
                       hitSlop={8}
                       onPress={(event) => {
                         event.stopPropagation();
@@ -1289,12 +1295,15 @@ export function DiyLayersPanel({
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}>
-                      <DiyBringToFrontIcon size={scaleSize(18)} color="#222222" />
+                      <DiyBringToFrontIcon size={scaleSize(18)} color={actionColor} />
                     </Pressable>
                   ) : null}
 
                   {!isBottomLayer ? (
                     <Pressable
+                      disabled={!active}
+                      accessibilityRole="button"
+                      accessibilityLabel="置底层"
                       hitSlop={8}
                       onPress={(event) => {
                         event.stopPropagation();
@@ -1306,11 +1315,14 @@ export function DiyLayersPanel({
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}>
-                      <DiySendToBackIcon size={scaleSize(18)} color="#222222" />
+                      <DiySendToBackIcon size={scaleSize(18)} color={actionColor} />
                     </Pressable>
                   ) : null}
 
                   <Pressable
+                    disabled={!active}
+                    accessibilityRole="button"
+                    accessibilityLabel="删除图层"
                     hitSlop={8}
                     onPress={(event) => {
                       event.stopPropagation();
@@ -1322,7 +1334,7 @@ export function DiyLayersPanel({
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}>
-                    <DiyRemoveCircleIcon size={scaleSize(18)} color="#222222" />
+                    <DiyRemoveCircleIcon size={scaleSize(18)} color={actionColor} />
                   </Pressable>
                 </View>
               </Pressable>

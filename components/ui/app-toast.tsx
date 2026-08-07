@@ -75,7 +75,15 @@ export function AppToast({
         position: 'absolute',
         left: 0,
         right: 0,
-        bottom: (bottomOffset ?? scaleSize(92)) + bottomSafeSpacing,
+        ...(bottomOffset === undefined
+          ? {
+              top: 0,
+              bottom: 0,
+              justifyContent: 'center' as const,
+            }
+          : {
+              bottom: bottomOffset + bottomSafeSpacing,
+            }),
         alignItems: 'center',
         zIndex: 40,
       }}>

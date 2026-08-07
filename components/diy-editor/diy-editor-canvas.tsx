@@ -6,6 +6,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
 import type { DiyElement, DiyScene } from '@/features/diy-editor/types';
 import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy-editor/constants';
+import { getSortedElements } from '@/features/diy-editor/utils';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import { DiyCanvasElement } from './diy-canvas-element';
@@ -263,12 +264,8 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     ]
   );
 
-  const backgroundElements = backgroundScene.elements
-    .filter((item) => item.visible)
-    .sort((left, right) => left.zIndex - right.zIndex);
-  const foregroundElements = foregroundScene.elements
-    .filter((item) => item.visible)
-    .sort((left, right) => left.zIndex - right.zIndex);
+  const backgroundElements = getSortedElements(backgroundScene).filter((item) => item.visible);
+  const foregroundElements = getSortedElements(foregroundScene).filter((item) => item.visible);
   const selectedElementForOverlay =
     selectedElement && activeTransformOverride?.elementId === selectedElement.id
       ? {

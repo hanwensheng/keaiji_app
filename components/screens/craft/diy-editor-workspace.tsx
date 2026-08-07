@@ -452,6 +452,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     draft,
     isLoading,
     isSaving,
+    hasUnsavedChanges,
     errorMessage,
     setErrorMessage,
     uiState,
@@ -928,8 +929,32 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     }
 
     closeAllEditorPopups();
+
+    if (!hasUnsavedChanges) {
+      if (shouldReturnHomeFromLoginFlow) {
+        router.replace('/home');
+        return;
+      }
+
+      if (router.canGoBack()) {
+        router.back();
+        return;
+      }
+
+      router.replace('/home');
+      return;
+    }
+
     setLeaveConfirmVisible(true);
-  }, [closeAllEditorPopups, leaving, pendingCutoutAsset, submitting]);
+  }, [
+    closeAllEditorPopups,
+    hasUnsavedChanges,
+    leaving,
+    pendingCutoutAsset,
+    router,
+    shouldReturnHomeFromLoginFlow,
+    submitting,
+  ]);
 
   const handleConfirmLeave = useCallback(async () => {
     if (leaving) {
@@ -1043,9 +1068,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       return;
     }
 
+    if (!hasEditableContent) {
+      showGlobalToast('请先添加设计图，再提交制作');
+      return;
+    }
+
     closeAllEditorPopups();
     setSubmitConfirmVisible(true);
-  }, [closeAllEditorPopups, leaving, pendingCutoutAsset, submitting]);
+  }, [closeAllEditorPopups, hasEditableContent, leaving, pendingCutoutAsset, submitting]);
 
   /**
    * 点击画布元素时自动切换到对应场景。
@@ -1755,6 +1785,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           onSubmit={handleOpenSubmitConfirm}
           previewing={previewing}
           submitting={submitting}
+          submitDisabled={!hasEditableContent}
         />
       )}
 
@@ -1816,7 +1847,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           onSelectLayer={(elementId) => selectElement(elementId)}
           onBringLayerToFront={(elementId) => moveLayerToEdgeById(elementId, 'front')}
           onSendLayerToBack={(elementId) => moveLayerToEdgeById(elementId, 'back')}
-          onDeleteLayer={deleteElementById}
+          onDeleteLayer={(elementId) => {
+            if (selectedElement?.id === elementId) {
+              deleteElementById(elementId);
+            }
+          }}
         />
       ) : null}
 

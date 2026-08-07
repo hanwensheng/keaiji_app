@@ -464,16 +464,47 @@ ${viewerBundleSource}
       return { image, width, height };
     }
 
-    function drawTextureIntoAtlas(context, sourceTexture, size, modelUvContentWidth, coverageMode) {
-      const source = getTextureImageSize(sourceTexture);
+    function normalizeMeshUvBounds(boundsOrRatio) {
+      if (Number.isFinite(boundsOrRatio) && boundsOrRatio > 0) {
+        const width = Math.min(Math.max(boundsOrRatio, 0.05), 1);
 
-      if (!source) {
+        return {
+          minU: 0,
+          maxU: width,
+          minV: 0,
+          maxV: 1,
+          width,
+          height: 1,
+        };
+      }
+
+      if (!boundsOrRatio || !Number.isFinite(boundsOrRatio.width) || !Number.isFinite(boundsOrRatio.height)) {
+        return null;
+      }
+
+      return boundsOrRatio;
+    }
+
+    function drawTextureIntoAtlas(context, sourceTexture, size, modelUvBoundsOrRatio, coverageMode) {
+      const source = getTextureImageSize(sourceTexture);
+      const modelUvBounds = normalizeMeshUvBounds(modelUvBoundsOrRatio);
+
+      if (!source || !modelUvBounds) {
         return null;
       }
 
       const { image, width, height } = source;
       const isSquareAtlas = Math.abs(width - height) <= 2;
       const sourceContentWidth = isSquareAtlas && coverageMode !== 'back' ? size * 0.5 : width;
+      const edgeBleed = Math.min(3, Math.max(1, size * 0.0025));
+      const contentX = modelUvBounds.minU * size;
+      const contentY = modelUvBounds.minV * size;
+      const contentWidth = modelUvBounds.width * size;
+      const contentHeight = modelUvBounds.height * size;
+      const destinationX = Math.max(0, contentX - edgeBleed);
+      const destinationY = Math.max(0, contentY - edgeBleed);
+      const destinationRight = Math.min(size, contentX + contentWidth + edgeBleed);
+      const destinationBottom = Math.min(size, contentY + contentHeight + edgeBleed);
 
       context.save();
       context.imageSmoothingEnabled = true;
@@ -485,10 +516,10 @@ ${viewerBundleSource}
         0,
         sourceContentWidth,
         height,
-        0,
-        0,
-        modelUvContentWidth,
-        size
+        destinationX,
+        destinationY,
+        destinationRight - destinationX,
+        destinationBottom - destinationY
       );
       context.restore();
 
@@ -497,6 +528,11 @@ ${viewerBundleSource}
         sourceWidth: width,
         sourceHeight: height,
         sourceContentWidth,
+        contentX,
+        contentY,
+        contentWidth,
+        contentHeight,
+        edgeBleed,
       };
     }
 
@@ -511,16 +547,16 @@ ${viewerBundleSource}
       return texture;
     }
 
-    function getMeshUvContentRatio(model, meshName) {
+    function getMeshUvBounds(model, meshName) {
       const targetName = normalizeObjectName(meshName);
-      let ratio = null;
+      let bounds = null;
 
       if (!model || !targetName) {
         return null;
       }
 
       model.traverse((node) => {
-        if (ratio || !node.isMesh || normalizeObjectName(node.name) !== targetName) {
+        if (bounds || !node.isMesh || normalizeObjectName(node.name) !== targetName) {
           return;
         }
 
@@ -531,26 +567,52 @@ ${viewerBundleSource}
 
         let minU = Infinity;
         let maxU = -Infinity;
+        let minV = Infinity;
+        let maxV = -Infinity;
 
         for (let index = 0; index < uvAttribute.count; index += 1) {
           const u = uvAttribute.getX(index);
+          const v = uvAttribute.getY(index);
 
           if (Number.isFinite(u)) {
             minU = Math.min(minU, u);
             maxU = Math.max(maxU, u);
           }
+          if (Number.isFinite(v)) {
+            minV = Math.min(minV, v);
+            maxV = Math.max(maxV, v);
+          }
         }
 
         const width = maxU - minU;
-        if (Number.isFinite(width) && width > 0 && width <= 1.5) {
-          ratio = Math.min(Math.max(width, 0.05), 1);
+        const height = maxV - minV;
+        if (
+          Number.isFinite(minU) &&
+          Number.isFinite(maxU) &&
+          Number.isFinite(minV) &&
+          Number.isFinite(maxV) &&
+          Number.isFinite(width) &&
+          Number.isFinite(height) &&
+          width > 0 &&
+          height > 0 &&
+          width <= 1.5 &&
+          height <= 1.5
+        ) {
+          bounds = {
+            minU,
+            maxU,
+            minV,
+            maxV,
+            width: Math.min(Math.max(width, 0.05), 1),
+            height: Math.min(Math.max(height, 0.05), 1),
+          };
         }
       });
 
-      return ratio;
+      return bounds;
     }
 
-    function createUvAtlasTexture(sourceTexture, type, contentRatio) {
+    function createUvAtlasTexture(sourceTexture, type, modelUvBoundsOrRatio) {
       const source = getTextureImageSize(sourceTexture);
 
       if (!source) {
@@ -569,13 +631,10 @@ ${viewerBundleSource}
       }
 
       const isSquareAtlas = Math.abs(width - height) <= 2;
-      const resolvedContentRatio =
-        Number.isFinite(contentRatio) && contentRatio > 0
-          ? Math.min(Math.max(contentRatio, 0.05), 1)
-          : DIY_TEXTURE_CONTENT_RATIO;
-      const modelUvContentWidth = size * resolvedContentRatio;
+      const resolvedUvBounds =
+        normalizeMeshUvBounds(modelUvBoundsOrRatio) || normalizeMeshUvBounds(DIY_TEXTURE_CONTENT_RATIO);
       context.clearRect(0, 0, size, size);
-      const atlasInfo = drawTextureIntoAtlas(context, sourceTexture, size, modelUvContentWidth, 'editable');
+      const atlasInfo = drawTextureIntoAtlas(context, sourceTexture, size, resolvedUvBounds, 'editable');
       const texture = createCanvasTexture(canvas);
 
       postViewerMessage('texture:atlas', {
@@ -585,9 +644,17 @@ ${viewerBundleSource}
         sourceHeight: height,
         atlasWidth: size,
         atlasHeight: size,
-        contentWidth: modelUvContentWidth,
-        contentRatio: resolvedContentRatio,
+        contentX: atlasInfo && atlasInfo.contentX,
+        contentY: atlasInfo && atlasInfo.contentY,
+        contentWidth: atlasInfo && atlasInfo.contentWidth,
+        contentHeight: atlasInfo && atlasInfo.contentHeight,
+        contentRatio: resolvedUvBounds.width,
+        minU: resolvedUvBounds.minU,
+        maxU: resolvedUvBounds.maxU,
+        minV: resolvedUvBounds.minV,
+        maxV: resolvedUvBounds.maxV,
         sourceContentWidth: atlasInfo && atlasInfo.sourceContentWidth,
+        edgeBleed: atlasInfo && atlasInfo.edgeBleed,
         coverageMode: 'editable'
       });
 
@@ -1293,11 +1360,17 @@ async function init() {
             const modelSize = modelBox.getSize(new THREE.Vector3());
             model.position.sub(modelCenter);
             model.updateMatrixWorld(true);
-            const backgroundContentRatio = getMeshUvContentRatio(model, 'background') || DIY_TEXTURE_CONTENT_RATIO;
-            const foregroundContentRatio = getMeshUvContentRatio(model, 'foreground') || backgroundContentRatio;
-            const backgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background', backgroundContentRatio);
-            const editableBackgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background-editable', foregroundContentRatio);
-            const foregroundTexture = createUvAtlasTexture(rawForegroundTexture, 'foreground', foregroundContentRatio);
+            const backgroundUvBounds = getMeshUvBounds(model, 'background');
+            const foregroundUvBounds = getMeshUvBounds(model, 'foreground');
+            const resolvedBackgroundUvBounds = normalizeMeshUvBounds(
+              backgroundUvBounds || DIY_TEXTURE_CONTENT_RATIO
+            );
+            const resolvedForegroundUvBounds = normalizeMeshUvBounds(
+              foregroundUvBounds || backgroundUvBounds || DIY_TEXTURE_CONTENT_RATIO
+            );
+            const backgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background', resolvedBackgroundUvBounds);
+            const editableBackgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background-editable', resolvedForegroundUvBounds);
+            const foregroundTexture = createUvAtlasTexture(rawForegroundTexture, 'foreground', resolvedForegroundUvBounds);
             const meshNames = [];
             let appliedBackground = false;
             let appliedForeground = false;
@@ -1369,8 +1442,8 @@ async function init() {
               usingDefaultModel: Boolean(config.usingDefaultModel),
               modelSize: frameMetrics && frameMetrics.size,
               cameraDistance: frameMetrics && frameMetrics.distance,
-              backgroundContentRatio,
-              foregroundContentRatio,
+              backgroundContentRatio: resolvedBackgroundUvBounds && resolvedBackgroundUvBounds.width,
+              foregroundContentRatio: resolvedForegroundUvBounds && resolvedForegroundUvBounds.width,
               meshNames,
               appliedBackground,
               appliedForeground,

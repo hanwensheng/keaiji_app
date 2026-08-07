@@ -58,7 +58,18 @@ export function createEmptyScene(key: DiySceneKey): DiyScene {
  * 获取场景中按 zIndex 从低到高排序后的元素列表。
  */
 export function getSortedElements(scene: DiyScene) {
-  return [...scene.elements].sort((left, right) => left.zIndex - right.zIndex);
+  return scene.elements
+    .map((element, index) => ({ element, index }))
+    .sort((left, right) => {
+      const zIndexOrder = left.element.zIndex - right.element.zIndex;
+      if (zIndexOrder !== 0) {
+        return zIndexOrder;
+      }
+
+      // Preserve the stored order when older drafts contain duplicate zIndex values.
+      return left.index - right.index;
+    })
+    .map(({ element }) => element);
 }
 
 /**
@@ -194,7 +205,10 @@ export function moveSceneElementToEdge(
     return scene;
   }
 
-  if ((edge === 'front' && currentIndex === sorted.length - 1) || (edge === 'back' && currentIndex === 0)) {
+  if (
+    (edge === 'front' && currentIndex === sorted.length - 1) ||
+    (edge === 'back' && currentIndex === 0)
+  ) {
     return scene;
   }
 

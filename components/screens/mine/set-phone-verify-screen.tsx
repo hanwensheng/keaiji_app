@@ -150,7 +150,7 @@ export function SetPhoneVerifyScreen() {
                   color: countdown > 0 || loading ? '#B6B6B6' : '#222222',
                   fontSize: scaleSize(13),
                   fontWeight: '500',
-                  textDecorationLine: 'underline'
+                  textDecorationLine: countdown > 0 ? 'underline': 'none'
                 }}>
                 {countdown > 0 ? `重新发送（${countdown}s）` : loading ? '加载中...' : '获取验证码'}
               </Text>

@@ -13,6 +13,8 @@ type DiyEditorFooterProps = {
   submitting?: boolean;
   /** 是否正在打开预览。 */
   previewing?: boolean;
+  /** 是否允许提交当前设计。 */
+  submitDisabled?: boolean;
 };
 
 /**
@@ -23,6 +25,7 @@ export const DiyEditorFooter = memo(function DiyEditorFooter({
   onSubmit,
   submitting = false,
   previewing = false,
+  submitDisabled = false,
 }: DiyEditorFooterProps) {
   const { scaleSize } = useDesignScale();
   const bottomInset = useBottomSafeSpacing({ minimum: scaleSize(24) });
@@ -73,18 +76,18 @@ export const DiyEditorFooter = memo(function DiyEditorFooter({
 
         <Pressable
           onPress={onSubmit}
-          disabled={submitting}
+          disabled={submitting || submitDisabled}
           style={{
             width: scaleSize(220),
             height: scaleSize(50),
             borderRadius: scaleSize(25),
-            backgroundColor: submitting ? '#555555' : '#222222',
+            backgroundColor: submitting || submitDisabled ? '#B8B8B8' : '#222222',
             alignItems: 'center',
             justifyContent: 'center',
           }}>
           <Text
             style={{
-              color: '#FFFFFF',
+              color: submitting || submitDisabled ? '#F5F5F5' : '#FFFFFF',
               fontSize: scaleSize(16),
               fontWeight: '500',
             }}>

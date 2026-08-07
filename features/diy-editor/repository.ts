@@ -41,7 +41,13 @@ import {
   createImageLikeElement,
   createNowIsoString,
   getNextZIndex,
+  normalizeSceneElements,
 } from './utils';
+
+/**
+ * 同一草稿的保存必须串行，避免自动保存的旧快照晚于新快照写回文件。
+ */
+const draftSaveQueues = new Map<string, Promise<unknown>>();
 
 /**
  * 获取 DIY 草稿根目录。
@@ -641,29 +647,45 @@ async function upsertDraftIndex(draft: DiyDraft) {
  * 保存草稿到本地 JSON。
  */
 export async function saveDiyDraft(draft: DiyDraft) {
-  const nextDraft = cloneDraft(draft);
-  nextDraft.schemaVersion = DIY_DRAFT_SCHEMA_VERSION;
-  nextDraft.updatedAt = nextDraft.updatedAt || createNowIsoString();
-  nextDraft.summary = buildDraftSummary(nextDraft);
-
-  if (IS_WEB) {
-    await AsyncStorage.setItem(getDraftStorageKey(nextDraft.draftId), JSON.stringify(nextDraft));
-  } else {
-    const { draftDirectory } = ensureDraftDirectories(nextDraft.draftId);
-    persistDraftRenderedImages(nextDraft, draftDirectory);
+  const draftId = draft.draftId;
+  const previousSave = draftSaveQueues.get(draftId) ?? Promise.resolve();
+  const saveTask = previousSave.catch(() => undefined).then(async () => {
+    const nextDraft = cloneDraft(draft);
+    nextDraft.schemaVersion = DIY_DRAFT_SCHEMA_VERSION;
+    nextDraft.updatedAt = nextDraft.updatedAt || createNowIsoString();
+    nextDraft.scenes.background = normalizeSceneElements(nextDraft.scenes.background);
+    nextDraft.scenes.foreground = normalizeSceneElements(nextDraft.scenes.foreground);
     nextDraft.summary = buildDraftSummary(nextDraft);
-    const file = getDraftFile(nextDraft.draftId);
 
-    if (!file.exists) {
-      file.create({ intermediates: true, overwrite: true });
+    if (IS_WEB) {
+      await AsyncStorage.setItem(getDraftStorageKey(nextDraft.draftId), JSON.stringify(nextDraft));
+    } else {
+      const { draftDirectory } = ensureDraftDirectories(nextDraft.draftId);
+      persistDraftRenderedImages(nextDraft, draftDirectory);
+      nextDraft.summary = buildDraftSummary(nextDraft);
+      const file = getDraftFile(nextDraft.draftId);
+
+      if (!file.exists) {
+        file.create({ intermediates: true, overwrite: true });
+      }
+
+      file.write(JSON.stringify(nextDraft, null, 2));
     }
 
-    file.write(JSON.stringify(nextDraft, null, 2));
+    await upsertDraftIndex(nextDraft);
+
+    return nextDraft;
+  });
+  const queueEntry = saveTask.then(() => undefined, () => undefined);
+  draftSaveQueues.set(draftId, queueEntry);
+
+  try {
+    return await saveTask;
+  } finally {
+    if (draftSaveQueues.get(draftId) === queueEntry) {
+      draftSaveQueues.delete(draftId);
+    }
   }
-
-  await upsertDraftIndex(nextDraft);
-
-  return nextDraft;
 }
 
 /**
@@ -701,6 +723,9 @@ async function loadDiyDraftFile(draftId: string) {
       pendingCutoutSceneKey: normalizeDiySceneKey(parsed.pendingCutoutSceneKey),
       summary: parsed.summary,
     };
+
+    normalizedDraft.scenes.background = normalizeSceneElements(normalizedDraft.scenes.background);
+    normalizedDraft.scenes.foreground = normalizeSceneElements(normalizedDraft.scenes.foreground);
 
     restorePersistedDraftRenderedImages(normalizedDraft);
     normalizedDraft.summary = buildDraftSummary(normalizedDraft);
