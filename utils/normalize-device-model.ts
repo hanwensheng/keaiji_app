@@ -1,22 +1,227 @@
 const INTERNAL_MODEL_CODE_PATTERN = /^[A-Z0-9]{6,}$/;
+const GENERATED_ALIAS_BRANDS = new Set(['xiaomi', 'huawei', 'vivo', 'oppo', 'samsung', 'honor']);
+
+type GeneratedAndroidDeviceAliases = typeof import('./android-device-aliases.generated').GENERATED_ANDROID_DEVICE_ALIASES;
+
+let generatedAndroidDeviceAliases: GeneratedAndroidDeviceAliases | null = null;
+
+function getGeneratedAndroidDeviceAliases() {
+  if (!generatedAndroidDeviceAliases) {
+    generatedAndroidDeviceAliases =
+      require('./android-device-aliases.generated').GENERATED_ANDROID_DEVICE_ALIASES;
+  }
+
+  return generatedAndroidDeviceAliases as GeneratedAndroidDeviceAliases;
+}
 
 const BRAND_ALIASES: Record<string, string> = {
   apple: 'apple',
   huawei: 'huawei',
   mi: 'xiaomi',
+  poco: 'xiaomi',
   redmi: 'xiaomi',
   xiaomi: 'xiaomi',
   华为: 'huawei',
   小米: 'xiaomi',
   红米: 'xiaomi',
   苹果: 'apple',
+  vivo: 'vivo',
+  oppo: 'oppo',
+  三星: 'samsung',
+  samsung: 'samsung',
+  荣耀: 'honor',
+  honor: 'honor',
 };
 
 const BRAND_MODEL_PREFIXES: Record<string, string[]> = {
   apple: ['apple', '苹果'],
   huawei: ['huawei', '华为'],
-  xiaomi: ['xiaomi', 'mi', 'redmi', '小米', '红米'],
+  xiaomi: ['xiaomi', 'mi', 'redmi', 'poco', '小米', '红米'],
+  vivo: ['vivo'],
+  oppo: ['oppo'],
+  samsung: ['samsung', 'galaxy'],
+  honor: ['honor', '荣耀'],
 };
+
+type AndroidModelCodeAlias = {
+  brand: string;
+  brandHints?: string[];
+  displayName: string;
+  matchKeys: string[];
+};
+
+// Android 的 ro.product.device / ro.product.model 可能返回内部代号。
+// 高覆盖率别名由 scripts/generate-android-device-aliases.js 从官方设备索引生成；
+// 这里保留无法从 Google Play 设备表覆盖的国内高置信度代号。
+const ANDROID_MODEL_CODE_ALIASES: Record<string, AndroidModelCodeAlias> = {
+  alioth: {
+    brand: 'xiaomi',
+    brandHints: ['redmi'],
+    displayName: 'Redmi K40',
+    matchKeys: ['redmik40', 'k40', 'alioth'],
+  },
+  cupid: {
+    brand: 'xiaomi',
+    brandHints: ['xiaomi', 'mi'],
+    displayName: 'Xiaomi 12',
+    matchKeys: ['xiaomi12', 'mi12', 'cupid'],
+  },
+  psyche: {
+    brand: 'xiaomi',
+    brandHints: ['xiaomi', 'mi'],
+    displayName: 'Xiaomi 12X',
+    matchKeys: ['xiaomi12x', 'mi12x', 'psyche'],
+  },
+  rubens: {
+    brand: 'xiaomi',
+    brandHints: ['redmi'],
+    displayName: 'Redmi K50',
+    matchKeys: ['redmik50', 'k50', 'rubens'],
+  },
+  socrates: {
+    brand: 'xiaomi',
+    brandHints: ['redmi'],
+    displayName: 'Redmi K60 Pro',
+    matchKeys: ['redmik60pro', 'k60pro', 'socrates'],
+  },
+  sweet: {
+    brand: 'xiaomi',
+    brandHints: ['redmi'],
+    displayName: 'Redmi Note 10 Pro',
+    matchKeys: ['redminote10pro', 'note10pro', 'sweet'],
+  },
+  'aln-al00': {
+    brand: 'huawei',
+    displayName: 'Mate 60 Pro',
+    matchKeys: ['mate60pro', 'alnal00'],
+  },
+  'aln-al10': {
+    brand: 'huawei',
+    displayName: 'Mate 60 Pro+',
+    matchKeys: ['mate60pro+', 'mate60proplus', 'alnal10'],
+  },
+  'noh-an00': {
+    brand: 'huawei',
+    displayName: 'Mate 40 Pro',
+    matchKeys: ['mate40pro', 'nohan00'],
+  },
+  v2309a: {
+    brand: 'vivo',
+    displayName: 'vivo X100',
+    matchKeys: ['vivox100', 'x100', 'v2309a'],
+  },
+  v2324a: {
+    brand: 'vivo',
+    displayName: 'vivo X100 Pro',
+    matchKeys: ['vivox100pro', 'x100pro', 'v2324a'],
+  },
+  phy110: {
+    brand: 'oppo',
+    displayName: 'OPPO Find X7 Ultra',
+    matchKeys: ['oppofindx7ultra', 'findx7ultra', 'phy110'],
+  },
+  'sm-s9110': {
+    brand: 'samsung',
+    displayName: 'Samsung Galaxy S23',
+    matchKeys: ['samsungs23', 'galaxys23', 's23', 'sms9110'],
+  },
+  'sm-s9180': {
+    brand: 'samsung',
+    displayName: 'Samsung Galaxy S23 Ultra',
+    matchKeys: ['samsungs23ultra', 'galaxys23ultra', 's23ultra', 'sms9180'],
+  },
+  'sm-s9210': {
+    brand: 'samsung',
+    displayName: 'Samsung Galaxy S24',
+    matchKeys: ['samsungs24', 'galaxys24', 's24', 'sms9210'],
+  },
+  'sm-s9280': {
+    brand: 'samsung',
+    displayName: 'Samsung Galaxy S24 Ultra',
+    matchKeys: ['samsungs24ultra', 'galaxys24ultra', 's24ultra', 'sms9280'],
+  },
+  'sm-s9310': {
+    brand: 'samsung',
+    displayName: 'Samsung Galaxy S25',
+    matchKeys: ['samsungs25', 'galaxys25', 's25', 'sms9310'],
+  },
+  'sm-s9380': {
+    brand: 'samsung',
+    displayName: 'Samsung Galaxy S25 Ultra',
+    matchKeys: ['samsungs25ultra', 'galaxys25ultra', 's25ultra', 'sms9380'],
+  },
+  'pgt-an00': {
+    brand: 'honor',
+    displayName: '荣耀 Magic5 Pro',
+    matchKeys: ['honormagic5pro', 'magic5pro', 'pgtan00'],
+  },
+};
+
+function getAliasLookupCandidates(value?: string | null, brand?: string | null) {
+  const normalizedValue = normalizeDeviceModelForMatch(value);
+  const normalizedBrand = normalizeDeviceBrandForMatch(brand);
+  const candidates = new Set<string>();
+
+  if (!normalizedValue) {
+    return candidates;
+  }
+
+  candidates.add(normalizedValue);
+
+  (BRAND_MODEL_PREFIXES[normalizedBrand] ?? []).forEach((prefix) => {
+    const normalizedPrefix = normalizeDeviceModelForMatch(prefix);
+
+    if (normalizedValue.startsWith(normalizedPrefix) && normalizedValue.length > normalizedPrefix.length) {
+      candidates.add(normalizedValue.slice(normalizedPrefix.length));
+    }
+  });
+
+  return candidates;
+}
+
+function findAndroidModelCodeAliases(value?: string | null, brand?: string | null) {
+  const normalizedBrand = normalizeDeviceBrandForMatch(brand);
+  const brandHint = collapseDeviceModelValue(brand);
+  const aliases: AndroidModelCodeAlias[] = [];
+
+  if (!GENERATED_ALIAS_BRANDS.has(normalizedBrand)) {
+    return aliases;
+  }
+
+  for (const candidate of getAliasLookupCandidates(value, brand)) {
+    const curatedAlias =
+      ANDROID_MODEL_CODE_ALIASES[candidate] ??
+      Object.entries(ANDROID_MODEL_CODE_ALIASES).find(
+        ([modelCode]) => normalizeDeviceModelForMatch(modelCode) === candidate
+      )?.[1];
+
+    if (
+      curatedAlias?.brand === normalizedBrand &&
+      (!curatedAlias.brandHints || curatedAlias.brandHints.includes(brandHint))
+    ) {
+      aliases.push(curatedAlias);
+      continue;
+    }
+
+    const generatedAliases = getGeneratedAndroidDeviceAliases()[candidate] ?? [];
+    const preferredAliases = generatedAliases.filter(
+      ([aliasBrand, aliasBrandHint]) =>
+        aliasBrand === normalizedBrand && (!brandHint || aliasBrandHint === brandHint)
+    );
+    const fallbackAliases = generatedAliases.filter(([aliasBrand]) => aliasBrand === normalizedBrand);
+    const aliasesToUse = preferredAliases.length > 0 ? preferredAliases : fallbackAliases;
+
+    aliasesToUse.forEach(([, , displayName, matchKeys]) => {
+      aliases.push({
+        brand: normalizedBrand,
+        displayName: aliasesToUse.length === 1 ? (displayName ?? '') : '',
+        matchKeys: [...matchKeys],
+      });
+    });
+  }
+
+  return aliases;
+}
 
 const MODEL_CONNECTIVITY_SUFFIXES = ['5g', '4g', '全网通'];
 
@@ -119,11 +324,19 @@ export function resolveDeviceModelDisplayName(
       continue;
     }
 
+    const normalizedValue = normalizeDeviceModelForMatch(trimmedValue);
+
+    const alias = findAndroidModelCodeAliases(trimmedValue, options.brand).find(
+      (candidate) => candidate.displayName
+    );
+
+    if (alias) {
+      return alias.displayName;
+    }
+
     if (isInternalAndroidModelCode(trimmedValue)) {
       continue;
     }
-
-    const normalizedValue = normalizeDeviceModelForMatch(trimmedValue);
 
     if (GENERIC_DEVICE_MODEL_NAMES.has(normalizedValue)) {
       genericNames.push(trimmedValue);
@@ -159,6 +372,13 @@ export function getDeviceModelMatchKeys(
   const prefixes = BRAND_MODEL_PREFIXES[normalizedBrand] ?? [];
   const valuesToExpand = new Set([normalizedValue]);
 
+  // 目录中允许用组合名称展示多个规格，匹配时按单型号拆开比较。
+  normalizedValue
+    .split(/[\/|、,，]+/)
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .forEach((value) => valuesToExpand.add(value));
+
   prefixes.forEach((prefix) => {
     if (normalizedValue.startsWith(prefix) && normalizedValue.length > prefix.length) {
       valuesToExpand.add(normalizedValue.slice(prefix.length));
@@ -167,6 +387,10 @@ export function getDeviceModelMatchKeys(
 
   valuesToExpand.forEach((candidate) => {
     matchKeys.add(candidate);
+
+    findAndroidModelCodeAliases(candidate, options.brand).forEach((alias) => {
+      alias.matchKeys.forEach((matchKey) => matchKeys.add(matchKey));
+    });
 
     MODEL_CONNECTIVITY_SUFFIXES.forEach((suffix) => {
       if (candidate.endsWith(suffix) && candidate.length > suffix.length) {

@@ -59,9 +59,13 @@ export function getDeviceInfoModelCandidates() {
     return candidates;
   }
 
-  appendUniqueCandidate(candidates, deviceInfo.getModel());
+  const model = normalizeDeviceInfoValue(deviceInfo.getModel());
+  appendUniqueCandidate(candidates, model);
 
-  if (Platform.OS === 'ios') {
+  // iOS hardware identifiers such as `iPhone17,4` are implementation codes,
+  // not product names. Only use them when the native module cannot provide a
+  // readable model; otherwise fuzzy matching can incorrectly hit `iPhone 17`.
+  if (Platform.OS === 'ios' && (!model || model.toLowerCase() === 'iphone')) {
     appendUniqueCandidate(candidates, deviceInfo.getDeviceId());
   }
 

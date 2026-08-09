@@ -20,7 +20,7 @@ import {
 } from './diy-editor-icons';
 
 type DiyEditorSelectionActionsProps = {
-  selectedElement: DiyElement;
+  selectedElement?: DiyElement;
   selectedTextFontPresetKey?: DiyTextFontPresetKey;
   selectedTextColor?: string;
   selectedTextFontSize?: number;
@@ -105,15 +105,19 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
   const { scaleSize } = useDesignScale();
   const { width: windowWidth } = useWindowDimensions();
   const [secondaryPanel, setSecondaryPanel] = useState<SecondaryPanelKey>(null);
-  const isTextElement = selectedElement.type === 'text';
+  const isTextElement = selectedElement?.type === 'text';
   const toolbarWidth = Math.min(scaleSize(345), windowWidth - scaleSize(24));
   const fontPresets = useMemo(() => DIY_TEXT_FONT_PRESETS, []);
 
   useEffect(() => {
     setSecondaryPanel(null);
-  }, [selectedElement.id, selectedElement.type]);
+  }, [selectedElement?.id, selectedElement?.type]);
 
   const actions = useMemo(() => {
+    if (!selectedElement) {
+      return [];
+    }
+
     if (isTextElement) {
       return [
         {
@@ -202,9 +206,14 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
     onSendToBack,
     scaleSize,
     secondaryPanel,
-    selectedElement.transform.flipX,
-    selectedElement.transform.flipY,
+    selectedElement,
+    selectedElement?.transform.flipX,
+    selectedElement?.transform.flipY,
   ]);
+
+  if (!selectedElement) {
+    return <View pointerEvents="none" style={{ minHeight: scaleSize(72) }} />;
+  }
 
   return (
     <View

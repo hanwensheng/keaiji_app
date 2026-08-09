@@ -1,6 +1,6 @@
 {
-  "startedAt": "2026-05-26T06:23:54.855Z",
-  "finishedAt": "2026-05-26T06:23:55.793Z",
+  "startedAt": "2026-08-07T11:32:56.242Z",
+  "finishedAt": "2026-08-07T11:33:04.508Z",
   "baseUrl": "https://api.zhonghantong.vip/api",
   "mode": "readonly-pressure",
   "account": {
@@ -15,7 +15,7 @@
     "httpStatus": 200,
     "code": "10000",
     "msg": "操作成功",
-    "ms": 259.5
+    "ms": 7566
   },
   "firstBrandId": "309486876016279553",
   "endpoints": [
@@ -26,11 +26,11 @@
       "total": 3,
       "success": 3,
       "successRate": 1,
-      "minMs": 44.9,
-      "avgMs": 45.4,
-      "p50Ms": 44.9,
-      "p95Ms": 46.4,
-      "maxMs": 46.4,
+      "minMs": 46.4,
+      "avgMs": 48.8,
+      "p50Ms": 49.2,
+      "p95Ms": 50.8,
+      "maxMs": 50.8,
       "codes": {
         "RAW": 3
       },
@@ -44,11 +44,11 @@
       "total": 3,
       "success": 3,
       "successRate": 1,
-      "minMs": 52.2,
-      "avgMs": 90.1,
-      "p50Ms": 58.4,
-      "p95Ms": 159.8,
-      "maxMs": 159.8,
+      "minMs": 49.6,
+      "avgMs": 81.4,
+      "p50Ms": 51.1,
+      "p95Ms": 143.6,
+      "maxMs": 143.6,
       "codes": {
         "10000": 3
       },
@@ -62,16 +62,16 @@
       "total": 3,
       "success": 3,
       "successRate": 1,
-      "minMs": 52.7,
-      "avgMs": 90.2,
-      "p50Ms": 61.1,
-      "p95Ms": 156.7,
-      "maxMs": 156.7,
+      "minMs": 51.6,
+      "avgMs": 84.1,
+      "p50Ms": 52.4,
+      "p95Ms": 148.4,
+      "maxMs": 148.4,
       "codes": {
         "10000": 3
       },
       "lastMessage": "操作成功",
-      "lastCount": 2
+      "lastCount": 4
     },
     {
       "name": "按品牌查询型号",
@@ -80,16 +80,16 @@
       "total": 3,
       "success": 3,
       "successRate": 1,
-      "minMs": 52.6,
-      "avgMs": 87.6,
-      "p50Ms": 54.7,
-      "p95Ms": 155.5,
-      "maxMs": 155.5,
+      "minMs": 56,
+      "avgMs": 86.1,
+      "p50Ms": 56.6,
+      "p95Ms": 145.7,
+      "maxMs": 145.7,
       "codes": {
         "10000": 3
       },
       "lastMessage": "操作成功",
-      "lastCount": 4
+      "lastCount": 10
     },
     {
       "name": "查询手机壳材质",
@@ -98,16 +98,16 @@
       "total": 3,
       "success": 3,
       "successRate": 1,
-      "minMs": 51.9,
-      "avgMs": 53.7,
-      "p50Ms": 53.9,
-      "p95Ms": 55.3,
-      "maxMs": 55.3,
+      "minMs": 54.1,
+      "avgMs": 56.2,
+      "p50Ms": 56.2,
+      "p95Ms": 58.5,
+      "maxMs": 58.5,
       "codes": {
         "10000": 3
       },
       "lastMessage": "操作成功",
-      "lastCount": 2
+      "lastCount": 3
     },
     {
       "name": "查询设计工艺",
@@ -116,11 +116,11 @@
       "total": 3,
       "success": 3,
       "successRate": 1,
-      "minMs": 51.8,
-      "avgMs": 56.1,
-      "p50Ms": 56.3,
-      "p95Ms": 60.2,
-      "maxMs": 60.2,
+      "minMs": 53,
+      "avgMs": 54.6,
+      "p50Ms": 55.2,
+      "p95Ms": 55.4,
+      "maxMs": 55.4,
       "codes": {
         "10000": 3
       },
@@ -134,16 +134,16 @@
       "total": 3,
       "success": 3,
       "successRate": 1,
-      "minMs": 52.9,
-      "avgMs": 58.9,
-      "p50Ms": 55.2,
-      "p95Ms": 68.7,
-      "maxMs": 68.7,
+      "minMs": 51.9,
+      "avgMs": 56.8,
+      "p50Ms": 55,
+      "p95Ms": 63.6,
+      "maxMs": 63.6,
       "codes": {
         "10000": 3
       },
       "lastMessage": "操作成功",
-      "lastCount": 0
+      "lastCount": 1
     },
     {
       "name": "查询贴纸分类",
@@ -152,16 +152,16 @@
       "total": 3,
       "success": 3,
       "successRate": 1,
-      "minMs": 53.5,
-      "avgMs": 58.2,
-      "p50Ms": 54,
-      "p95Ms": 67,
-      "maxMs": 67,
+      "minMs": 54.7,
+      "avgMs": 55.9,
+      "p50Ms": 56.2,
+      "p95Ms": 56.8,
+      "maxMs": 56.8,
       "codes": {
         "10000": 3
       },
       "lastMessage": "操作成功",
-      "lastCount": 2
+      "lastCount": 5
     },
     {
       "name": "分页查询订单",
@@ -170,16 +170,16 @@
       "total": 3,
       "success": 3,
       "successRate": 1,
-      "minMs": 50.1,
+      "minMs": 53.8,
       "avgMs": 57.9,
-      "p50Ms": 56.1,
-      "p95Ms": 67.4,
-      "maxMs": 67.4,
+      "p50Ms": 59.7,
+      "p95Ms": 60.3,
+      "maxMs": 60.3,
       "codes": {
         "10000": 3
       },
       "lastMessage": "操作成功",
-      "lastCount": 4
+      "lastCount": 20
     },
     {
       "name": "查询收货地址",
@@ -188,16 +188,16 @@
       "total": 3,
       "success": 3,
       "successRate": 1,
-      "minMs": 49.1,
-      "avgMs": 54.9,
-      "p50Ms": 51.8,
-      "p95Ms": 63.7,
-      "maxMs": 63.7,
+      "minMs": 51.4,
+      "avgMs": 54.6,
+      "p50Ms": 54.4,
+      "p95Ms": 58.1,
+      "maxMs": 58.1,
       "codes": {
         "10000": 3
       },
       "lastMessage": "操作成功",
-      "lastCount": 5
+      "lastCount": 6
     },
     {
       "name": "分页查询我的设计",
@@ -206,16 +206,16 @@
       "total": 3,
       "success": 3,
       "successRate": 1,
-      "minMs": 55.8,
-      "avgMs": 56.3,
-      "p50Ms": 55.9,
-      "p95Ms": 57.1,
-      "maxMs": 57.1,
+      "minMs": 51.6,
+      "avgMs": 55.6,
+      "p50Ms": 57,
+      "p95Ms": 58.2,
+      "maxMs": 58.2,
       "codes": {
         "10000": 3
       },
       "lastMessage": "操作成功",
-      "lastCount": 0
+      "lastCount": 9
     },
     {
       "name": "查询热门标签",
@@ -224,11 +224,11 @@
       "total": 3,
       "success": 3,
       "successRate": 1,
-      "minMs": 52.7,
-      "avgMs": 59,
-      "p50Ms": 56.9,
-      "p95Ms": 67.4,
-      "maxMs": 67.4,
+      "minMs": 51,
+      "avgMs": 53.6,
+      "p50Ms": 52.6,
+      "p95Ms": 57.1,
+      "maxMs": 57.1,
       "codes": {
         "10000": 3
       },
@@ -242,11 +242,11 @@
       "total": 3,
       "success": 3,
       "successRate": 1,
-      "minMs": 49.2,
-      "avgMs": 52.3,
-      "p50Ms": 51.8,
-      "p95Ms": 55.8,
-      "maxMs": 55.8,
+      "minMs": 51.4,
+      "avgMs": 56.9,
+      "p50Ms": 56.8,
+      "p95Ms": 62.4,
+      "maxMs": 62.4,
       "codes": {
         "10000": 3
       },

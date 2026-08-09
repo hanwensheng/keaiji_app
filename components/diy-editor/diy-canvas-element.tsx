@@ -74,7 +74,6 @@ const DiyCanvasElementBase = ({
 
     return (
       <Pressable
-        key={element.id}
         disabled={pressDisabled}
         pointerEvents={pointerEvents}
         onPress={onPress}
@@ -107,7 +106,6 @@ const DiyCanvasElementBase = ({
 
     return (
       <Pressable
-        key={element.id}
         disabled={pressDisabled}
         pointerEvents={pointerEvents}
         onPress={onPress}
@@ -125,7 +123,6 @@ const DiyCanvasElementBase = ({
 
     return (
       <Pressable
-        key={element.id}
         disabled={pressDisabled}
         pointerEvents={pointerEvents}
         onPress={onPress}
@@ -146,7 +143,6 @@ const DiyCanvasElementBase = ({
   // 未知类型
   return (
     <Pressable
-      key={element.id}
       disabled={pressDisabled}
       pointerEvents={pointerEvents}
       onPress={onPress}
@@ -163,6 +159,7 @@ export const DiyCanvasElement = memo(DiyCanvasElementBase, (prev, next) => {
   // 自定义比较函数，只比较影响渲染的关键属性
   return (
     prev.element.id === next.element.id &&
+    prev.element.type === next.element.type &&
     prev.element.transform.x === next.element.transform.x &&
     prev.element.transform.y === next.element.transform.y &&
     prev.element.transform.width === next.element.transform.width &&

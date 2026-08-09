@@ -521,7 +521,7 @@ export function OrderDetailScreen() {
               </Text>
               <View
                 style={{
-                  width: scaleSize(60),
+                  width: scaleSize(70),
                   marginLeft: scaleSize(2),
                   alignItems: "center",
                 }}

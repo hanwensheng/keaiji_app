@@ -23,6 +23,7 @@ import {
   DIY_DEFAULT_TEXT_COLOR,
   DIY_DEFAULT_TEXT_FONT_SIZE,
   DIY_DEFAULT_TEXT_FONT_PRESET_KEY,
+  DIY_ELEMENT_LIMIT_MESSAGE,
   DIY_MAX_TEXT_FONT_SIZE,
   DIY_MIN_TEXT_FONT_SIZE,
   DIY_TEXT_FONT_PRESETS,
@@ -412,11 +413,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const manualSaveInFlightRef = useRef(false);
   const submitAfterSheetCloseRef = useRef(false);
   const [exportLayerMode, setExportLayerMode] = useState<ExportLayerMode>('composite');
+  const [exportCanvasMounted, setExportCanvasMounted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [manualSaveLoading, setManualSaveLoading] = useState(false);
-  const [overlayHostRevision, setOverlayHostRevision] = useState(0);
   const [cutoutPanelVisible, setCutoutPanelVisible] = useState(false);
   const [cutoutPanelMode, setCutoutPanelMode] = useState<'library' | 'guide'>('library');
   const [helpVisible, setHelpVisible] = useState(false);
@@ -486,6 +487,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     updateSelectedTransform,
     finishElementGesture,
     duplicateSelectedElement,
+    isAtElementLimit,
     flipSelectedElement,
     moveSelectedLayerToEdge,
     moveLayerToEdgeById,
@@ -585,7 +587,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       previewOpeningRef.current = false;
       setPreviewing(false);
       closeAllEditorPopups();
-      setOverlayHostRevision((current) => current + 1);
 
       return () => {
         previewRequestTokenRef.current += 1;
@@ -665,27 +666,36 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
   const captureCanvasForExport = useCallback(
     async (mode: ExportLayerMode, result: ExportCaptureResult = 'tmpfile') => {
-      const captureTargetRef =
-        result === 'data-uri' && mode !== 'composite' ? exportTextureAtlasRef.current : exportCanvasRef.current;
-
-      if (!captureTargetRef) {
-        return undefined;
-      }
-
       setExportLayerMode(mode);
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        await waitForNextFrame();
+      setExportCanvasMounted(true);
 
-        if (exportLayerModeRef.current === mode) {
-          break;
+      try {
+        let captureTargetRef: View | null = null;
+
+        for (let attempt = 0; attempt < 4; attempt += 1) {
+          await waitForNextFrame();
+          captureTargetRef =
+            result === 'data-uri' && mode !== 'composite'
+              ? exportTextureAtlasRef.current
+              : exportCanvasRef.current;
+
+          if (exportLayerModeRef.current === mode && captureTargetRef) {
+            break;
+          }
         }
-      }
 
-      return captureRefWithTimeout(captureTargetRef, {
-        format: 'png',
-        quality: 1,
-        result,
-      });
+        if (!captureTargetRef) {
+          return undefined;
+        }
+
+        return await captureRefWithTimeout(captureTargetRef, {
+          format: 'png',
+          quality: 1,
+          result,
+        });
+      } finally {
+        setExportCanvasMounted(false);
+      }
     },
     []
   );
@@ -1142,6 +1152,12 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         return;
       }
 
+      if (tool !== 'layers' && isAtElementLimit) {
+        setErrorMessage(DIY_ELEMENT_LIMIT_MESSAGE);
+        closeTool();
+        return;
+      }
+
       if (tool === 'cutout' && !requireLogin(buildCutoutGuideReturnTo())) {
         closeAllEditorPopups();
         return;
@@ -1158,8 +1174,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       closeAllEditorPopups,
       closeTool,
       cutoutLibraryAssets.length,
+      isAtElementLimit,
       openTool,
       requireLogin,
+      setErrorMessage,
       uiState.activeTool,
     ]
   );
@@ -1673,79 +1691,97 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         </View>
       </View>
 
-      <View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          left: -canvasRenderHeight - scaleSize(240),
-          top: insets.top + scaleEditorSize(DIY_CANVAS_FRAME_TOP),
-        }}>
+      {exportCanvasMounted ? (
         <View
-          ref={exportTextureAtlasRef}
-          collapsable={false}
-          renderToHardwareTextureAndroid
-          needsOffscreenAlphaCompositing
+          pointerEvents="none"
           style={{
-            width: canvasRenderHeight,
-            height: canvasRenderHeight,
-            backgroundColor: 'rgba(0,0,0,0)',
-            overflow: 'hidden',
-            alignItems: 'flex-start',
-            justifyContent: 'flex-start',
+            position: 'absolute',
+            left: -canvasRenderHeight - scaleSize(240),
+            top: insets.top + scaleEditorSize(DIY_CANVAS_FRAME_TOP),
           }}>
-          <DiyEditorCanvas
-            ref={exportCanvasRef}
-            backgroundScene={draft.scenes.background}
-            foregroundScene={draft.scenes.foreground}
-            selectedElement={undefined}
-            assetUriMap={assetUriMap}
-            onPressElement={() => {}}
-            onPressEmpty={() => {}}
-            onBeginGesture={() => {}}
-            onUpdateTransform={() => {}}
-            onFinishGesture={() => {}}
-            viewportScale={1}
-            displayScale={canvasDisplayScale}
-            interactiveSceneKey={undefined}
-            showBackgroundLayer={
-              exportLayerMode === 'background' ||
-              (exportLayerMode === 'composite' && isDualMode)
-            }
-            showForegroundLayer={
-              exportLayerMode === 'foreground' ||
-              (exportLayerMode === 'composite' && (!isDualMode || draft.activeScene === 'foreground'))
-            }
-            backgroundLayerOpacity={1}
-            showCaseOverlay={exportLayerMode === 'composite'}
-            caseBaseImageUri={draft.product.caseBaseImageUri}
-            caseBackImageUri={draft.product.caseBackImageUri}
-            caseMaskImageUri={draft.product.caseMaskImageUri}
-            transparentBackground={exportLayerMode !== 'composite'}
-            ignoreElementOpacity
+          <View
+            ref={exportTextureAtlasRef}
+            collapsable={false}
+            renderToHardwareTextureAndroid
+            needsOffscreenAlphaCompositing
+            style={{
+              width: canvasRenderHeight,
+              height: canvasRenderHeight,
+              backgroundColor: 'rgba(0,0,0,0)',
+              overflow: 'hidden',
+              alignItems: 'flex-start',
+              justifyContent: 'flex-start',
+            }}>
+            <DiyEditorCanvas
+              ref={exportCanvasRef}
+              backgroundScene={draft.scenes.background}
+              foregroundScene={draft.scenes.foreground}
+              selectedElement={undefined}
+              assetUriMap={assetUriMap}
+              onPressElement={() => {}}
+              onPressEmpty={() => {}}
+              onBeginGesture={() => {}}
+              onUpdateTransform={() => {}}
+              onFinishGesture={() => {}}
+              viewportScale={1}
+              displayScale={canvasDisplayScale}
+              interactiveSceneKey={undefined}
+              showBackgroundLayer={
+                exportLayerMode === 'background' ||
+                (exportLayerMode === 'composite' && isDualMode)
+              }
+              showForegroundLayer={
+                exportLayerMode === 'foreground' ||
+                (exportLayerMode === 'composite' && (!isDualMode || draft.activeScene === 'foreground'))
+              }
+              backgroundLayerOpacity={1}
+              showCaseOverlay={exportLayerMode === 'composite'}
+              caseBaseImageUri={draft.product.caseBaseImageUri}
+              caseBackImageUri={draft.product.caseBackImageUri}
+              caseMaskImageUri={draft.product.caseMaskImageUri}
+              transparentBackground={exportLayerMode !== 'composite'}
+              ignoreElementOpacity
+            />
+          </View>
+        </View>
+      ) : null}
+
+      <View style={{ minHeight: scaleSize(72) }}>
+        <View
+          pointerEvents={selectedElement ? 'none' : 'auto'}
+          accessibilityElementsHidden={Boolean(selectedElement)}
+          importantForAccessibility={selectedElement ? 'no-hide-descendants' : 'auto'}
+          style={{ opacity: selectedElement ? 0 : 1 }}>
+          <DiyEditorToolbar activeTool={uiState.activeTool} onPressTool={handlePressTool} />
+        </View>
+
+        <View
+          pointerEvents={selectedElement ? 'auto' : 'none'}
+          accessibilityElementsHidden={!selectedElement}
+          importantForAccessibility={selectedElement ? 'auto' : 'no-hide-descendants'}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            opacity: selectedElement ? 1 : 0,
+          }}>
+          <DiyEditorSelectionActions
+            selectedElement={selectedElement}
+            selectedTextFontPresetKey={selectedTextElement?.fontPresetKey ?? textStyleDraft.fontPresetKey}
+            selectedTextColor={selectedTextElement?.color ?? textStyleDraft.color}
+            selectedTextFontSize={selectedTextElement?.fontSize ?? textStyleDraft.fontSize}
+            onBack={() => selectElement(undefined)}
+            onDuplicate={duplicateSelectedElement}
+            onFlipHorizontal={() => flipSelectedElement('horizontal')}
+            onFlipVertical={() => flipSelectedElement('vertical')}
+            onBringToFront={() => moveSelectedLayerToEdge('front')}
+            onSendToBack={() => moveSelectedLayerToEdge('back')}
+            onSelectTextFontPreset={handleSelectTextFontPreset}
+            onSelectTextColor={handleSelectTextColor}
+            onDecreaseTextFontSize={() => handleAdjustTextFontSize(-DIY_TEXT_FONT_SIZE_STEP)}
+            onIncreaseTextFontSize={() => handleAdjustTextFontSize(DIY_TEXT_FONT_SIZE_STEP)}
           />
         </View>
       </View>
-
-      {selectedElement ? (
-        <DiyEditorSelectionActions
-          selectedElement={selectedElement}
-          selectedTextFontPresetKey={selectedTextElement?.fontPresetKey ?? textStyleDraft.fontPresetKey}
-          selectedTextColor={selectedTextElement?.color ?? textStyleDraft.color}
-          selectedTextFontSize={selectedTextElement?.fontSize ?? textStyleDraft.fontSize}
-          onBack={() => selectElement(undefined)}
-          onDuplicate={duplicateSelectedElement}
-          onFlipHorizontal={() => flipSelectedElement('horizontal')}
-          onFlipVertical={() => flipSelectedElement('vertical')}
-          onBringToFront={() => moveSelectedLayerToEdge('front')}
-          onSendToBack={() => moveSelectedLayerToEdge('back')}
-          onSelectTextFontPreset={handleSelectTextFontPreset}
-          onSelectTextColor={handleSelectTextColor}
-          onDecreaseTextFontSize={() => handleAdjustTextFontSize(-DIY_TEXT_FONT_SIZE_STEP)}
-          onIncreaseTextFontSize={() => handleAdjustTextFontSize(DIY_TEXT_FONT_SIZE_STEP)}
-        />
-      ) : (
-        <DiyEditorToolbar activeTool={uiState.activeTool} onPressTool={handlePressTool} />
-      )}
       {isDualMode && draft.activeScene === 'background' ? (
         <View
           style={{
@@ -1789,17 +1825,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         />
       )}
 
-      {uiState.activeTool === 'image' ? (
-        <DiyImagePanel
-          key={`image-${overlayHostRevision}`}
-          visible
-          onClose={closeTool}
-          onSelectFromAlbum={addImageFromPicker}
-        />
-      ) : null}
+      <DiyImagePanel
+        visible={uiState.activeTool === 'image'}
+        onClose={closeTool}
+        onSelectFromAlbum={addImageFromPicker}
+      />
 
       <DiyCutoutPanel
-        key={`cutout-${overlayHostRevision}`}
         visible={cutoutPanelVisible}
         mode={cutoutPanelMode}
         onClose={handleCloseCutoutPanel}
@@ -1814,49 +1846,39 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         }}
       />
 
-      {uiState.activeTool === 'text' ? (
-        <DiyTextPanel
-          key={`text-${overlayHostRevision}`}
-          visible
-          onClose={closeTool}
-          value={textDraft}
-          onChangeText={setTextDraft}
-          onSubmit={handleSubmitText}
-          editingExisting={selectedElement?.type === 'text'}
-        />
-      ) : null}
+      <DiyTextPanel
+        visible={uiState.activeTool === 'text'}
+        onClose={closeTool}
+        value={textDraft}
+        onChangeText={setTextDraft}
+        onSubmit={handleSubmitText}
+        editingExisting={selectedElement?.type === 'text'}
+      />
 
-      {uiState.activeTool === 'sticker' ? (
-        <DiyStickerPanel
-          key={`sticker-${overlayHostRevision}`}
-          visible
-          onClose={closeTool}
-          presets={stickerPresets}
-          onSelectSticker={addStickerElement}
-        />
-      ) : null}
+      <DiyStickerPanel
+        visible={uiState.activeTool === 'sticker'}
+        onClose={closeTool}
+        presets={stickerPresets}
+        onSelectSticker={addStickerElement}
+      />
 
-      {uiState.activeTool === 'layers' ? (
-        <DiyLayersPanel
-          key={`layers-${overlayHostRevision}`}
-          visible
-          onClose={closeTool}
-          layers={orderedLayerElements}
-          selectedElementId={selectedElement?.id}
-          assetUriMap={assetUriMap}
-          onSelectLayer={(elementId) => selectElement(elementId)}
-          onBringLayerToFront={(elementId) => moveLayerToEdgeById(elementId, 'front')}
-          onSendLayerToBack={(elementId) => moveLayerToEdgeById(elementId, 'back')}
-          onDeleteLayer={(elementId) => {
-            if (selectedElement?.id === elementId) {
-              deleteElementById(elementId);
-            }
-          }}
-        />
-      ) : null}
+      <DiyLayersPanel
+        visible={uiState.activeTool === 'layers'}
+        onClose={closeTool}
+        layers={orderedLayerElements}
+        selectedElementId={selectedElement?.id}
+        assetUriMap={assetUriMap}
+        onSelectLayer={(elementId) => selectElement(elementId)}
+        onBringLayerToFront={(elementId) => moveLayerToEdgeById(elementId, 'front')}
+        onSendLayerToBack={(elementId) => moveLayerToEdgeById(elementId, 'back')}
+        onDeleteLayer={(elementId) => {
+          if (selectedElement?.id === elementId) {
+            deleteElementById(elementId);
+          }
+        }}
+      />
 
       <DiyCutoutResultSheet
-        key={`cutout-result-${overlayHostRevision}`}
         visible={Boolean(pendingCutoutAsset)}
         previewUri={pendingCutoutPreviewUri}
         onClose={handleBlockedPendingCutoutClose}
@@ -1866,14 +1888,12 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       />
 
       <DiyHelpModal
-        key={`help-${overlayHostRevision}`}
         visible={helpVisible}
         isDualMode={isDualMode}
         onClose={() => setHelpVisible(false)}
       />
 
       <DiyEditorSubmitConfirmModal
-        key={`submit-${overlayHostRevision}`}
         visible={submitConfirmVisible}
         submitting={submitting}
         onCancel={() => {
@@ -1895,7 +1915,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       />
 
       <DiyLeaveConfirmSheet
-        key={`leave-${overlayHostRevision}`}
         visible={leaveConfirmVisible}
         saving={leaving}
         onClose={() => {

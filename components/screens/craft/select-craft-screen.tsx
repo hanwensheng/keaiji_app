@@ -6,7 +6,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { debugLog, getAccessToken } from '@/api';
-import { HomeEntryOverlay } from '@/components/home/home-entry-overlay';
+import { HOME_SHEET_ID, HomeEntryOverlay } from '@/components/home/home-entry-overlay';
 import { MyDesignsPanel, type MyDesignCardItem } from '@/components/home/my-designs-panel';
 import { SelectionPageShell } from '@/components/select/selection-page-shell';
 import {
@@ -29,7 +29,6 @@ import {
 import { createDraftFromSupportedDevice, resolveSupportedDeviceByModel } from '@/features/device/supported-device-draft';
 import {
   clearActiveDiyDraftId,
-  createDiyDraft,
   deleteDiyDraft,
   loadDiyDraft,
   readDiyDraftIndex,
@@ -45,6 +44,7 @@ import { loadCachedOrderRecords } from '@/features/order';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useRequireLogin } from '@/hooks/use-require-login';
+import { requestSheet } from '@/features/sheet-queue';
 
 /**
  * 工艺页步骤卡片属性。
@@ -560,6 +560,7 @@ export function SelectCraftScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [creatingDraft, setCreatingDraft] = useState(false);
+  const [unsupportedCurrentModel, setUnsupportedCurrentModel] = useState<string | null>(null);
   const [transitioningMessage, setTransitioningMessage] = useState<string | null>(null);
   const [myDesignPendingAction, setMyDesignPendingAction] = useState<MyDesignPendingAction | null>(
     null
@@ -817,7 +818,10 @@ export function SelectCraftScreen() {
       caseModelGlbUri: nextDraft.product.caseModelGlbUri,
       craftMode: nextDraft.product.craftMode,
     });
-    if (!hasResolvedDraftOnceRef.current) {
+
+    // 首页实例从“我的设计”返回时，若激活草稿已被新增/切换，必须同步切回对应机型草稿 Tab。
+    // 仅首次 hydrate 才切换会导致内容已经是新草稿，但顶部仍保留“我的设计”选中态。
+    if (!hasResolvedDraftOnceRef.current || nextDraft.draftId !== currentDraftId || routeDraftId) {
       setActiveHomePrimaryTab('craft');
     }
     hasResolvedDraftOnceRef.current = true;
@@ -828,6 +832,7 @@ export function SelectCraftScreen() {
     params.model,
     router,
     routeBrand,
+    currentDraftId,
   ]);
 
   const handleHydrateDraftError = useCallback(() => {
@@ -1078,7 +1083,7 @@ export function SelectCraftScreen() {
 
   /**
    * 基于当前设备快速新增一个空白设计草稿，并切换到新工作区。
-   * 先走设备识别直开逻辑，识别不到时再回退到当前工作区机型复制。
+   * 仅在设备识别到受支持机型时创建，避免把当前工作区的其他机型复制成当前手机。
    */
   const handleAddCurrentModelDesign = useCallback(async () => {
     try {
@@ -1099,40 +1104,20 @@ export function SelectCraftScreen() {
         return;
       }
 
-      const loadedCurrentDraft = currentDraftId ? await loadDiyDraft(currentDraftId) : null;
-
-      if (loadedCurrentDraft) {
-        const nextDraft = await createDiyDraft({
-          brandId: loadedCurrentDraft.product.brandId,
-          modelName: loadedCurrentDraft.product.modelName,
-          modelId: loadedCurrentDraft.product.modelId,
-          brandName: loadedCurrentDraft.product.brandName,
-          brandLogoUri: loadedCurrentDraft.product.brandLogoUri,
-          caseBaseImageUri: loadedCurrentDraft.product.caseBaseImageUri,
-          caseBackImageUri: loadedCurrentDraft.product.caseBackImageUri,
-          caseLineImageUri: loadedCurrentDraft.product.caseLineImageUri,
-          caseMaskImageUri: loadedCurrentDraft.product.caseMaskImageUri,
-          caseModelGlbUri: loadedCurrentDraft.product.caseModelGlbUri,
-          craftMode: 'single',
-        });
-
-        await setActiveDiyDraftId(nextDraft.draftId);
-        handleHomeDraftCreated(nextDraft);
-        void hydrateDraftTabs().then((result) => {
-          setDraftTabs(result.pendingDraftItems);
-        }).catch(() => undefined);
-        return;
+      if (supportedDeviceResult.status === 'unsupported') {
+        setUnsupportedCurrentModel(
+          supportedDeviceResult.deviceModel ?? currentDeviceModel ?? '未识别机型'
+        );
+        requestSheet(HOME_SHEET_ID.UNSUPPORTED);
+      } else {
+        requestSheet(HOME_SHEET_ID.NOT_DETECTED);
       }
-
-      setActiveHomePrimaryTab('craft');
-      showToast('当前设备机型暂未识别，请手动选择手机型号');
-      router.push('/select-device-model');
     } catch {
       showToast('添加失败，请稍后重试');
     } finally {
       setCreatingDraft(false);
     }
-  }, [currentDeviceModel, currentDraftId, handleHomeDraftCreated, hydrateDraftTabs, router, showToast]);
+  }, [currentDeviceModel, handleHomeDraftCreated, hydrateDraftTabs, showToast]);
 
   /**
    * 预览当前最新成图。
@@ -1356,6 +1341,7 @@ export function SelectCraftScreen() {
         onAddCurrentModel={() => {
           void handleAddCurrentModelDesign();
         }}
+        addDesignBusy={creatingDraft}
         onChangeModel={() =>
           router.push({
             pathname: '/select-device-model',
@@ -1519,6 +1505,7 @@ export function SelectCraftScreen() {
       <HomeEntryOverlay
         showStartPanel={showHomeOverlay}
         onDraftCreated={handleHomeDraftCreated}
+        unsupportedDeviceModel={unsupportedCurrentModel}
       />
       {!hasResolvedDraftOnce || creatingDraft || Boolean(transitioningMessage) ? (
         <View

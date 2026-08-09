@@ -264,6 +264,9 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     ]
   );
 
+  // Keep one source of truth for visual order. The React child order follows
+  // zIndex; native child zIndex is intentionally not used because Fabric can
+  // apply both reorder operations and produce an invalid insertion index.
   const backgroundElements = getSortedElements(backgroundScene).filter((item) => item.visible);
   const foregroundElements = getSortedElements(foregroundScene).filter((item) => item.visible);
   const selectedElementForOverlay =
@@ -273,6 +276,15 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           transform: activeTransformOverride.transform,
         }
       : selectedElement;
+  const selectedOverflowElement =
+    showOverflowPreview &&
+    !transparentBackground &&
+    selectedElementForOverlay &&
+    selectedElementForOverlay.visible &&
+    (selectedElementForOverlay.type === 'image' || selectedElementForOverlay.type === 'cutout') &&
+    (!interactiveSceneKey || selectedElementForOverlay.scene === interactiveSceneKey)
+      ? selectedElementForOverlay
+      : undefined;
   const emptyTapGesture = Gesture.Tap()
     .runOnJS(true)
     .maxDuration(260)
@@ -324,20 +336,12 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         />
       </GestureDetector>
 
-      {showOverflowPreview && !transparentBackground ? (
+      {selectedOverflowElement ? (
         <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
-          <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
-            {showBackgroundLayer
-              ? backgroundElements.map((element) =>
-                  renderOverflowPreviewElement(element, backgroundLayerOpacity)
-                )
-              : null}
-          </View>
-          <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
-            {showForegroundLayer
-              ? foregroundElements.map((element) => renderOverflowPreviewElement(element, 1))
-              : null}
-          </View>
+          {renderOverflowPreviewElement(
+            selectedOverflowElement,
+            selectedOverflowElement.scene === 'background' ? backgroundLayerOpacity : 1
+          )}
         </View>
       ) : null}
 

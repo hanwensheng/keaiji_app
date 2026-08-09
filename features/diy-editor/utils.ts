@@ -82,16 +82,32 @@ export function getNextZIndex(scene: DiyScene) {
 }
 
 /**
+ * 统计设计中的全部图层。
+ * 双层设计共享一个预算，隐藏图层也计入，避免通过隐藏图层绕过内存上限。
+ */
+export function getDiyElementCount(draft: DiyDraft) {
+  return draft.scenes.background.elements.length + draft.scenes.foreground.elements.length;
+}
+
+/**
+ * 判断草稿是否还能新增一个图层。
+ */
+export function canAddDiyElement(draft: DiyDraft, maxElements: number) {
+  return getDiyElementCount(draft) < maxElements;
+}
+
+/**
  * 标准化场景图层顺序，避免出现重复或稀疏的 zIndex。
  */
 export function normalizeSceneElements(scene: DiyScene): DiyScene {
   const sorted = getSortedElements(scene);
+  const nextZIndexById = new Map(sorted.map((item, index) => [item.id, index + 1]));
 
   return {
     ...scene,
-    elements: sorted.map((item, index) => ({
+    elements: scene.elements.map((item) => ({
       ...item,
-      zIndex: index + 1,
+      zIndex: nextZIndexById.get(item.id) ?? item.zIndex,
     })),
   };
 }
@@ -147,12 +163,13 @@ export function moveSceneElementLayer(
   const next = [...sorted];
   const [currentItem] = next.splice(currentIndex, 1);
   next.splice(targetIndex, 0, currentItem);
+  const nextZIndexById = new Map(next.map((item, index) => [item.id, index + 1]));
 
   return {
     ...scene,
-    elements: next.map((item, index) => ({
+    elements: scene.elements.map((item) => ({
       ...item,
-      zIndex: index + 1,
+      zIndex: nextZIndexById.get(item.id) ?? item.zIndex,
     })),
   };
 }
@@ -221,11 +238,15 @@ export function moveSceneElementToEdge(
     next.unshift(currentItem);
   }
 
+  const nextZIndexById = new Map(next.map((item, index) => [item.id, index + 1]));
+
   return {
     ...scene,
-    elements: next.map((item, index) => ({
+    // Keep the backing array order stable. The canvas uses zIndex for visual
+    // ordering, avoiding Fabric/MaskedView child remounts during layer changes.
+    elements: scene.elements.map((item) => ({
       ...item,
-      zIndex: index + 1,
+      zIndex: nextZIndexById.get(item.id) ?? item.zIndex,
     })),
   };
 }

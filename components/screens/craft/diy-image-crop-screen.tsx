@@ -25,7 +25,9 @@ import {
   type DiyCropHandle,
   type DiyCropRect,
 } from '@/features/diy-editor/crop-utils';
-import { addImageAssetToDraft, storePendingCutoutAsset } from '@/features/diy-editor/repository';
+import { addImageAssetToDraft, loadDiyDraft, storePendingCutoutAsset } from '@/features/diy-editor/repository';
+import { DIY_ELEMENT_LIMIT_MESSAGE, DIY_MAX_TOTAL_ELEMENTS } from '@/features/diy-editor/constants';
+import { canAddDiyElement } from '@/features/diy-editor/utils';
 import type { DiySceneKey } from '@/features/diy-editor/types';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -333,6 +335,12 @@ export function DiyImageCropScreen() {
 
         router.back();
         return;
+      }
+
+      const latestDraft = await loadDiyDraft(draftId);
+
+      if (!latestDraft || !canAddDiyElement(latestDraft, DIY_MAX_TOTAL_ELEMENTS)) {
+        throw new Error(DIY_ELEMENT_LIMIT_MESSAGE);
       }
 
       const savedResult = await addImageAssetToDraft({

@@ -175,8 +175,10 @@ export function MyOrdersScreen() {
   const [refundReason, setRefundReason] = useState('无法使用/少用/错用优惠券');
   const [refundSuccessVisible, setRefundSuccessVisible] = useState(false);
   const [confirmReceiveTarget, setConfirmReceiveTarget] = useState<OrderRecord | null>(null);
+  const [deleteOrderTarget, setDeleteOrderTarget] = useState<OrderRecord | null>(null);
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
   const [sheetSubmitting, setSheetSubmitting] = useState(false);
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const pendingSheetActionRef = useRef<(() => void) | null>(null);
@@ -279,6 +281,12 @@ export function MyOrdersScreen() {
   const closeConfirmReceiveSheet = () => {
     if (!sheetSubmitting) {
       setConfirmReceiveTarget(null);
+    }
+  };
+
+  const closeDeleteSheet = () => {
+    if (!deleteSubmitting) {
+      setDeleteOrderTarget(null);
     }
   };
 
@@ -412,12 +420,20 @@ export function MyOrdersScreen() {
     }
   };
 
-  const handleDeleteOrder = async (orderId: string) => {
+  const handleDeleteOrder = async () => {
+    if (!deleteOrderTarget || deleteSubmitting) {
+      return;
+    }
+
     try {
-      await deleteOrder(orderId);
+      setDeleteSubmitting(true);
+      await deleteOrder(deleteOrderTarget.orderId);
+      setDeleteOrderTarget(null);
       showToast('订单已删除');
     } catch (error) {
       showToast(error instanceof Error ? error.message : '删除订单失败，请稍后重试');
+    } finally {
+      setDeleteSubmitting(false);
     }
   };
 
@@ -487,7 +503,7 @@ export function MyOrdersScreen() {
                   },
                 })
               }
-              onDelete={() => void handleDeleteOrder(order.orderId)}
+              onDelete={() => setDeleteOrderTarget(order)}
             />
           ))}
 
@@ -571,6 +587,15 @@ export function MyOrdersScreen() {
         onClose={closeConfirmReceiveSheet}
         onAfterClose={runPendingSheetAction}
         onAction={() => void handleConfirmReceive()}
+      />
+
+      <DeleteOrderSheet
+        visible={Boolean(deleteOrderTarget)}
+        title="确认删除订单？"
+        message="删除后将无法恢复，确定要删除该订单吗？"
+        submitting={deleteSubmitting}
+        onClose={closeDeleteSheet}
+        onConfirm={() => void handleDeleteOrder()}
       />
     </>
   );
@@ -888,6 +913,63 @@ function SingleActionSheet({
         variant={actionVariant}
         style={{ marginTop: actionTopSpacing }}
         textStyle={{ fontSize: scaleSize(16), fontWeight: '500' }}
+      />
+    </OrderSheetContainer>
+  );
+}
+
+function DeleteOrderSheet({
+  visible,
+  title,
+  message,
+  submitting = false,
+  onClose,
+  onConfirm,
+}: {
+  visible: boolean;
+  title: string;
+  message: string;
+  submitting?: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <OrderSheetContainer
+      visible={visible}
+      onClose={onClose}
+      title={title}
+      closeDisabled={submitting}
+      bodyTopSpacing={scaleSize(24)}
+      closeIconPlacement="topRight"
+      titleAlign="center"
+      titleHorizontalInset={20}
+      contentStyle={{
+        paddingTop: scaleSize(34),
+        paddingHorizontal: scaleSize(20),
+      }}>
+      <Text
+        style={{
+          color: '#222222',
+          fontSize: scaleSize(16),
+          fontWeight: '400',
+          lineHeight: scaleSize(24),
+          textAlign: 'center',
+          includeFontPadding: false,
+        }}>
+        {message}
+      </Text>
+
+      <OrderSheetDualActions
+        cancelLabel="取消"
+        confirmLabel="确认删除"
+        disabled={submitting}
+        confirmLoading={submitting}
+        confirmLoadingLabel="删除中..."
+        marginTop={scaleSize(38)}
+        onCancel={onClose}
+        onConfirm={onConfirm}
       />
     </OrderSheetContainer>
   );

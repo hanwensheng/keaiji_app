@@ -50,6 +50,16 @@ export const DIY_MAX_ELEMENT_SCALE = 3;
 export const DIY_MAX_IMAGE_ELEMENT_SCALE = 4.5;
 
 /**
+ * DIY 运行时综合图层预算。
+ *
+ * 该值按已验证的高压场景保留约 60% 的安全余量，背景与前景共享预算，
+ * 避免新增图层、图片纹理和原生视图数量同时增长后影响拖拽及其他页面能力。
+ */
+export const DIY_MAX_TOTAL_ELEMENTS = 24;
+
+export const DIY_ELEMENT_LIMIT_MESSAGE = `当前设计最多支持 ${DIY_MAX_TOTAL_ELEMENTS} 个图层，请先删除部分图层后再添加。`;
+
+/**
  * 图片类元素允许超出手机壳编辑区的最大比例。
  */
 export const DIY_IMAGE_OVERFLOW_RATIO = 1.2;

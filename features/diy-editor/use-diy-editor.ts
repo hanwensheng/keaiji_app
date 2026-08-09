@@ -8,6 +8,8 @@ import {
   DIY_IMAGE_OVERFLOW_RATIO,
   DIY_MAX_IMAGE_ELEMENT_SCALE,
   DIY_MAX_ELEMENT_SCALE,
+  DIY_MAX_TOTAL_ELEMENTS,
+  DIY_ELEMENT_LIMIT_MESSAGE,
   DIY_MAX_TEXT_FONT_SIZE,
   DIY_MIN_ELEMENT_SIZE,
   DIY_MIN_VISIBLE_EDGE,
@@ -37,6 +39,7 @@ import type {
 } from './types';
 import {
   buildDraftSummary,
+  canAddDiyElement,
   clamp,
   cloneDraft,
   createDiyId,
@@ -46,6 +49,7 @@ import {
   createTextElement,
   getSortedElements,
   getNextZIndex,
+  getDiyElementCount,
   moveSceneElementLayer,
   moveSceneElementToEdge,
   normalizeSceneElements,
@@ -413,6 +417,20 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
 
   const getCurrentDraft = useCallback(() => draftRef.current, []);
 
+  const isAtElementLimit = useMemo(
+    () => Boolean(draft && !canAddDiyElement(draft, DIY_MAX_TOTAL_ELEMENTS)),
+    [draft]
+  );
+
+  const rejectElementAddition = useCallback((currentDraft: DiyDraft | null) => {
+    if (!currentDraft || canAddDiyElement(currentDraft, DIY_MAX_TOTAL_ELEMENTS)) {
+      return false;
+    }
+
+    setErrorMessage(DIY_ELEMENT_LIMIT_MESSAGE);
+    return true;
+  }, []);
+
   /**
    * 更新指定场景数据。
    */
@@ -510,6 +528,10 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       return;
     }
 
+    if (rejectElementAddition(currentDraft)) {
+      return;
+    }
+
     try {
       // iOS PHPicker lets users choose photos without granting whole-library access.
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -548,7 +570,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     } catch {
       setErrorMessage('读取相册失败，请检查权限或稍后再试。');
     }
-  }, [router]);
+  }, [rejectElementAddition, router]);
 
   /**
    * 发起“相册选择 -> 裁剪页”的抠图链路。
@@ -558,6 +580,10 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     const currentDraft = draftRef.current;
 
     if (!currentDraft) {
+      return;
+    }
+
+    if (rejectElementAddition(currentDraft)) {
       return;
     }
 
@@ -599,7 +625,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     } catch {
       setErrorMessage('读取相册失败，请检查权限或稍后再试。');
     }
-  }, [router]);
+  }, [rejectElementAddition, router]);
 
   /**
    * 将图库中的抠图结果真正添加到目标编辑场景。
@@ -609,6 +635,10 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       const currentDraft = draftRef.current;
 
       if (!currentDraft) {
+        return null;
+      }
+
+      if (rejectElementAddition(currentDraft)) {
         return null;
       }
 
@@ -631,7 +661,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
 
       return savedResult;
     },
-    [commitDraftState]
+    [commitDraftState, rejectElementAddition]
   );
 
   /**
@@ -703,6 +733,12 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    */
   const addTextElement = useCallback(
     (text?: string, style?: TextStylePatch) => {
+      const currentDraft = draftRef.current;
+
+      if (rejectElementAddition(currentDraft)) {
+        return;
+      }
+
       let insertedElementId = '';
       applyDraftMutation((draftValue) => {
         const scene = draftValue.scenes[draftValue.activeScene];
@@ -722,7 +758,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         selectedElementId: insertedElementId,
       }));
     },
-    [applyDraftMutation]
+    [applyDraftMutation, rejectElementAddition]
   );
 
   /**
@@ -799,6 +835,10 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         return;
       }
 
+      if (rejectElementAddition(draftRef.current)) {
+        return;
+      }
+
       addingStickerRef.current = true;
       try {
         const stickerPreset = {
@@ -823,7 +863,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         addingStickerRef.current = false;
       }
     },
-    [applyDraftMutation]
+    [applyDraftMutation, rejectElementAddition]
   );
 
   /**
@@ -1026,6 +1066,10 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       return;
     }
 
+    if (rejectElementAddition(draftRef.current)) {
+      return;
+    }
+
     let duplicatedElementId = '';
     applyDraftMutation((draftValue) => {
       const scene = draftValue.scenes[selectedElement.scene];
@@ -1053,7 +1097,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       scene.elements.push(nextElement);
     });
     selectElement(duplicatedElementId);
-  }, [applyDraftMutation, selectElement, selectedElement]);
+  }, [applyDraftMutation, rejectElementAddition, selectElement, selectedElement]);
 
   /**
    * 翻转当前选中元素。
@@ -1486,6 +1530,8 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     isLoading,
     isSaving,
     errorMessage,
+    elementCount: draft ? getDiyElementCount(draft) : 0,
+    isAtElementLimit,
     setErrorMessage,
     uiState,
     setUiState,

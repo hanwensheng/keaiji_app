@@ -33,7 +33,7 @@ import {
 } from '@/features/home-entry-animation/repository';
 import { formatDeviceModelDisplayName, normalizeDeviceBrandForMatch } from '@/utils/normalize-device-model';
 
-const SHEET_ID = {
+export const HOME_SHEET_ID = {
   UNSUPPORTED: 'device-unsupported',
   NOT_DETECTED: 'device-not-detected',
 } as const;
@@ -43,6 +43,7 @@ const HOME_ENTRY_OVERLAY_Z_INDEX = 160;
 type HomeEntryOverlayProps = {
   showStartPanel: boolean;
   onDraftCreated: (draft: DiyDraft) => void;
+  unsupportedDeviceModel?: string | null;
 };
 
 /**
@@ -52,7 +53,11 @@ type HomeEntryOverlayProps = {
  * 1. 进入首页时静默检测机型；默认按未匹配处理，匹配成功只缓存结果并预取资源。
  * 2. 开始创作必须由用户手动点击：已匹配则创建草稿，未匹配则进入手动选择机型。
  */
-export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOverlayProps) {
+export function HomeEntryOverlay({
+  showStartPanel,
+  onDraftCreated,
+  unsupportedDeviceModel: unsupportedDeviceModelOverride,
+}: HomeEntryOverlayProps) {
   const router = useRouter();
   const { width: screenWidth, height: screenHeight, scaleSize } = useDesignScale();
   const tabBarBottomInset = useBottomSafeSpacing({ minimum: scaleSize(30) });
@@ -282,13 +287,13 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
 
     if (deviceSupportStatus === 'unsupported') {
       recognitionFailureShownRef.current = true;
-      requestSheet(SHEET_ID.UNSUPPORTED);
+      requestSheet(HOME_SHEET_ID.UNSUPPORTED);
       return;
     }
 
     if (deviceSupportStatus === 'not-detected') {
       recognitionFailureShownRef.current = true;
-      requestSheet(SHEET_ID.NOT_DETECTED);
+      requestSheet(HOME_SHEET_ID.NOT_DETECTED);
     }
   }, [currentSheet, deviceSupportStatus, recognitionAnimationDismissed, showStartPanel]);
 
@@ -336,12 +341,12 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
     }
 
     if (deviceSupportStatus === 'unsupported') {
-      requestSheet(SHEET_ID.UNSUPPORTED);
+      requestSheet(HOME_SHEET_ID.UNSUPPORTED);
       return;
     }
 
     if (deviceSupportStatus === 'not-detected') {
-      requestSheet(SHEET_ID.NOT_DETECTED);
+      requestSheet(HOME_SHEET_ID.NOT_DETECTED);
       return;
     }
 
@@ -352,7 +357,7 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
     }
 
     setUnsupportedDeviceModel(deviceModel);
-    requestSheet(deviceModel ? SHEET_ID.UNSUPPORTED : SHEET_ID.NOT_DETECTED);
+    requestSheet(deviceModel ? HOME_SHEET_ID.UNSUPPORTED : HOME_SHEET_ID.NOT_DETECTED);
   }, [
     createDraftFromMatchedModel,
     deviceSupportStatus,
@@ -505,14 +510,14 @@ export function HomeEntryOverlay({ showStartPanel, onDraftCreated }: HomeEntryOv
       ) : null}
 
       <UnsupportedDeviceSheet
-        visible={isVisible(SHEET_ID.UNSUPPORTED)}
-        currentModel={unsupportedDeviceModel ?? '未识别机型'}
+        visible={isVisible(HOME_SHEET_ID.UNSUPPORTED)}
+        currentModel={unsupportedDeviceModelOverride ?? unsupportedDeviceModel ?? '未识别机型'}
         onClose={handleCloseDeviceSheet}
         onRegisterModel={handleRegisterDeviceModelEntry}
         onDesignOtherModel={handleDesignOtherModel}
       />
       <DeviceNotDetectedSheet
-        visible={isVisible(SHEET_ID.NOT_DETECTED)}
+        visible={isVisible(HOME_SHEET_ID.NOT_DETECTED)}
         onClose={handleCloseDeviceSheet}
         onSelectModel={handleDesignOtherModel}
       />

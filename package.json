@@ -1,7 +1,7 @@
 {
   "name": "keaiji_app",
   "main": "expo-router/entry",
-  "version": "1.0.14",
+  "version": "1.0.16",
   "scripts": {
     "postinstall": "node scripts/patch-ali-auth-modern.js",
     "native:patch": "node scripts/patch-ali-auth-modern.js --strict",
@@ -58,6 +58,7 @@
     "api:flow:check": "node scripts/api-page-flow-connectivity-check.js",
     "api:pressure:readonly": "node scripts/api-readonly-pressure-check.js",
     "viewer:build": "node scripts/build-phone-case-viewer.js",
+    "device-aliases:generate": "node scripts/generate-android-device-aliases.js",
     "lint": "expo lint"
   },
   "dependencies": {

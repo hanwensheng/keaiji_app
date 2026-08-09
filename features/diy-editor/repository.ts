@@ -23,6 +23,7 @@ import {
   DIY_DRAFT_INDEX_STORAGE_KEY,
   DIY_DRAFT_ROOT_DIR,
   DIY_DRAFT_SCHEMA_VERSION,
+  DIY_MAX_TOTAL_ELEMENTS,
 } from './constants';
 import type {
   DiyCraftMode,
@@ -40,6 +41,7 @@ import {
   createEmptyDraft,
   createImageLikeElement,
   createNowIsoString,
+  canAddDiyElement,
   getNextZIndex,
   normalizeSceneElements,
 } from './utils';
@@ -1232,6 +1234,11 @@ export async function addImageAssetToDraft(params: {
     return null;
   }
 
+  // Keep the repository as the final boundary for crop/import races.
+  if (!canAddDiyElement(draft, DIY_MAX_TOTAL_ELEMENTS)) {
+    return null;
+  }
+
   const nextAssetKind = params.kind ?? params.asset.kind;
   const localSavedAsset = await copyLocalImageToDraft(params.draftId, {
     ...params.asset,
@@ -1577,6 +1584,10 @@ export async function addCutoutAssetToDraft(params: {
   const draft = await loadDiyDraft(params.draftId);
 
   if (!draft) {
+    return null;
+  }
+
+  if (!canAddDiyElement(draft, DIY_MAX_TOTAL_ELEMENTS)) {
     return null;
   }
 

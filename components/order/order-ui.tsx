@@ -574,7 +574,7 @@ export function OrderPaymentCountdownButton({
   countdown,
   onPress,
   disabled = false,
-  width = 134,
+  width = 144,
 }: {
   countdown?: string | null;
   onPress?: () => void;
@@ -607,7 +607,7 @@ export function OrderPaymentCountdownButton({
             <Text style={createButtonLabelStyle({ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '400' })}>
               去支付
             </Text>
-            <View style={{ width: scaleSize(60), alignItems: 'center' }}>
+            <View style={{ width: scaleSize(70), alignItems: 'center' }}>
               <Text
                 style={[
                   createButtonLabelStyle({ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '400' }),

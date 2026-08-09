@@ -1279,47 +1279,49 @@ export function DiyLayersPanel({
                 </View>
 
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(18) }}>
-                  {!isTopLayer ? (
-                    <Pressable
-                      disabled={!active}
-                      accessibilityRole="button"
-                      accessibilityLabel="置顶层"
-                      hitSlop={8}
-                      onPress={(event) => {
-                        event.stopPropagation();
-                        onBringLayerToFront(item.id);
-                      }}
-                      style={{
-                        width: scaleSize(22),
-                        height: scaleSize(22),
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}>
-                      <DiyBringToFrontIcon size={scaleSize(18)} color={actionColor} />
-                    </Pressable>
-                  ) : null}
-
-                  {!isBottomLayer ? (
-                    <Pressable
-                      disabled={!active}
-                      accessibilityRole="button"
-                      accessibilityLabel="置底层"
-                      hitSlop={8}
-                      onPress={(event) => {
-                        event.stopPropagation();
-                        onSendLayerToBack(item.id);
-                      }}
-                      style={{
-                        width: scaleSize(22),
-                        height: scaleSize(22),
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}>
-                      <DiySendToBackIcon size={scaleSize(18)} color={actionColor} />
-                    </Pressable>
-                  ) : null}
+                  {/* Keep action slots mounted while layers reorder to avoid Fabric view recycling crashes. */}
+                  <Pressable
+                    key="bring-to-front"
+                    disabled={!active || isTopLayer}
+                    accessibilityRole="button"
+                    accessibilityLabel="置顶层"
+                    hitSlop={8}
+                    onPress={(event) => {
+                      event.stopPropagation();
+                      onBringLayerToFront(item.id);
+                    }}
+                    style={{
+                      width: scaleSize(22),
+                      height: scaleSize(22),
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      opacity: !active || isTopLayer ? 0 : 1,
+                    }}>
+                    <DiyBringToFrontIcon size={scaleSize(18)} color={actionColor} />
+                  </Pressable>
 
                   <Pressable
+                    key="send-to-back"
+                    disabled={!active || isBottomLayer}
+                    accessibilityRole="button"
+                    accessibilityLabel="置底层"
+                    hitSlop={8}
+                    onPress={(event) => {
+                      event.stopPropagation();
+                      onSendLayerToBack(item.id);
+                    }}
+                    style={{
+                      width: scaleSize(22),
+                      height: scaleSize(22),
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      opacity: !active || isBottomLayer ? 0 : 1,
+                    }}>
+                    <DiySendToBackIcon size={scaleSize(18)} color={actionColor} />
+                  </Pressable>
+
+                  <Pressable
+                    key="delete-layer"
                     disabled={!active}
                     accessibilityRole="button"
                     accessibilityLabel="删除图层"

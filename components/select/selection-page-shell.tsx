@@ -40,6 +40,8 @@ type SelectionPageShellProps = {
   showMyDesignsShortcut?: boolean;
   /** 首页空态时隐藏当前壳层，让开始创作面板独占。 */
   hidden?: boolean;
+  /** 正在匹配当前机型或创建草稿时锁定添加入口。 */
+  addDesignBusy?: boolean;
 };
 
 const SELECT_SHELL_TOP_GAP = 8;
@@ -590,6 +592,7 @@ function SelectionActionSheet({
   title,
   description,
   onClose,
+  onAfterClose,
   leftAction,
   rightAction,
 }: {
@@ -597,6 +600,7 @@ function SelectionActionSheet({
   title: string;
   description?: string;
   onClose: () => void;
+  onAfterClose?: () => void;
   leftAction: SelectionSheetAction;
   rightAction: SelectionSheetAction;
 }) {
@@ -607,6 +611,7 @@ function SelectionActionSheet({
     <StandardBottomSheet
       visible={visible}
       onClose={onClose}
+      onAfterClose={onAfterClose}
       title={title}
       description={description}
       minHeight={sheetHeight}
@@ -675,6 +680,7 @@ export function SelectionPageShell({
   showMoreActions = true,
   showMyDesignsShortcut = false,
   hidden = false,
+  addDesignBusy = false,
 }: SelectionPageShellProps) {
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
@@ -690,6 +696,7 @@ export function SelectionPageShell({
   const showAddDesignEntry = Boolean(onAddOtherModel || onAddCurrentModel);
   const [menuVisible, setMenuVisible] = useState(false);
   const [addDesignSheetVisible, setAddDesignSheetVisible] = useState(false);
+  const pendingAddDesignActionRef = useRef<(() => void | Promise<void>) | null>(null);
   const [pendingConfirmAction, setPendingConfirmAction] =
     useState<PendingConfirmAction | null>(null);
   const activeTab = useMemo(() => {
@@ -741,9 +748,9 @@ export function SelectionPageShell({
       return;
     }
 
-    requestAnimationFrame(() => {
-      void action();
-    });
+    // 等加号 Sheet 的原生 Modal 完成关闭后再打开机型结果 Sheet，避免两个 Modal
+    // 短暂重叠导致透明触摸层残留、后续点击全部失效。
+    pendingAddDesignActionRef.current = action;
   };
 
   if (hidden) {
@@ -884,10 +891,15 @@ export function SelectionPageShell({
       {showAddDesignEntry ? (
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel="添加新设计"
           onPress={() => {
             setMenuVisible(false);
+            if (addDesignBusy) {
+              return;
+            }
             setAddDesignSheetVisible(true);
           }}
+          disabled={addDesignBusy}
           style={{
             position: "absolute",
             right: 0,
@@ -1044,7 +1056,17 @@ export function SelectionPageShell({
       <SelectionActionSheet
         visible={addDesignSheetVisible}
         title="添加新设计"
-        onClose={() => setAddDesignSheetVisible(false)}
+        onClose={() => {
+          pendingAddDesignActionRef.current = null;
+          setAddDesignSheetVisible(false);
+        }}
+        onAfterClose={() => {
+          const action = pendingAddDesignActionRef.current;
+          pendingAddDesignActionRef.current = null;
+          if (action) {
+            void action();
+          }
+        }}
         leftAction={{
           label: "选择其他手机型号",
           onPress: () => handleSelectAddDesignOption(onAddOtherModel),
