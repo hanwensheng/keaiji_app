@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { ImageResizeMode, ImageSourcePropType } from 'react-native';
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Path, SvgUri } from 'react-native-svg';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { debugLog, getAccessToken } from '@/api';
@@ -45,6 +45,7 @@ import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useRequireLogin } from '@/hooks/use-require-login';
 import { requestSheet } from '@/features/sheet-queue';
+import { formatDeviceIdentityDisplayName } from '@/utils/normalize-device-model';
 
 /**
  * 工艺页步骤卡片属性。
@@ -84,6 +85,9 @@ const HOME_TAB_BAR_FLOATING_HEIGHT = 60;
 const HOME_TAB_BAR_TOP_PADDING = 8;
 const CRAFT_ACTION_TAB_BAR_GAP = 10;
 const HOME_DEVICE_RESOLVE_TIMEOUT_MS = 5000;
+const HOME_360_VIEW_URI = Image.resolveAssetSource(
+  require('../../../assets/images/ui/home-360-view.svg'),
+).uri;
 
 async function resolveSupportedDeviceWithTimeout(deviceModel: string | null) {
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -440,45 +444,34 @@ function CraftBottomActions({
       }}>
       <View
         style={{
-          width: scaleSize(335),
+          width: scaleSize(343),
           alignSelf: 'center',
-          flexDirection: 'row',
-          justifyContent: 'flex-start',
-          alignItems: 'center',
-          gap: scaleSize(12),
+          alignItems: 'stretch',
         }}>
         <Pressable
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel="360°View"
           onPress={onPreview}
           disabled={previewing}
           style={{
-            width: scaleSize(132),
-            height: scaleSize(50),
-            borderRadius: 999,
-            borderWidth: scaleSize(1.4),
-            borderColor: previewing ? '#B8B8B8' : '#15171E',
-            backgroundColor: previewing ? '#F7F7F7' : '#FFFFFF',
+            height: scaleSize(24),
             alignItems: 'center',
             justifyContent: 'center',
+            marginBottom: scaleSize(19),
+            opacity: previewing ? 0.55 : 1,
           }}>
           {previewing ? (
             <ActivityIndicator size="small" color="#15171E" />
           ) : (
-            <Text
-              style={{
-                color: '#15171E',
-                fontSize: scaleSize(15),
-                fontWeight: '600',
-                textDecorationLine: 'none',
-              }}>
-              预览
-            </Text>
+            <SvgUri uri={HOME_360_VIEW_URI} width={scaleSize(85)} height={scaleSize(24)} />
           )}
         </Pressable>
 
         <Pressable
           onPress={onSubmit}
           style={{
-            width: scaleSize(191),
+            width: scaleSize(343),
             height: scaleSize(50),
             borderRadius: 999,
             backgroundColor: '#15171E',
@@ -557,6 +550,7 @@ export function SelectCraftScreen() {
   const [hasResolvedMyDesigns, setHasResolvedMyDesigns] = useState(false);
   const [hasResolvedDraftOnce, setHasResolvedDraftOnce] = useState(false);
   const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
+  const [draftDeleteConfirmVisible, setDraftDeleteConfirmVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [creatingDraft, setCreatingDraft] = useState(false);
@@ -568,6 +562,9 @@ export function SelectCraftScreen() {
   const previewOpeningRef = useRef(false);
   const hasResolvedDraftOnceRef = useRef(false);
   const hydrateDraftPromiseRef = useRef<Promise<void> | null>(null);
+  const draftHydrationVersionRef = useRef(0);
+  const currentDraftIdRef = useRef(currentDraftId);
+  currentDraftIdRef.current = currentDraftId;
   /**
    * 顶部 tab 切换时记录最新一次目标 draftId，用于在异步加载回调里
    * 丢弃过期结果，避免快速连续点击多个 tab 时旧加载结果覆盖新状态。
@@ -764,9 +761,13 @@ export function SelectCraftScreen() {
    * 避免删除最后一个设计后被残留参数重新拉起。
    */
   const hydrateDraft = useCallback(async () => {
+    const hydrationVersion = draftHydrationVersionRef.current;
     const routeDraftId = getSingleParam(params.draftId) ?? undefined;
     const routeModel = getSingleParam(params.model)?.trim() || undefined;
     const nextDraftTabsResult = await hydrateDraftTabs();
+    if (hydrationVersion !== draftHydrationVersionRef.current) {
+      return;
+    }
     const eligibleDraftItems = nextDraftTabsResult.pendingDraftItems;
     setDraftTabs(eligibleDraftItems);
 
@@ -781,6 +782,9 @@ export function SelectCraftScreen() {
       brandName: routeBrand,
       createIfMissing: false,
     });
+    if (hydrationVersion !== draftHydrationVersionRef.current) {
+      return;
+    }
 
     if (!nextDraft) {
       if (routeDraftId || routeModel || routeBrand) {
@@ -821,7 +825,11 @@ export function SelectCraftScreen() {
 
     // 首页实例从“我的设计”返回时，若激活草稿已被新增/切换，必须同步切回对应机型草稿 Tab。
     // 仅首次 hydrate 才切换会导致内容已经是新草稿，但顶部仍保留“我的设计”选中态。
-    if (!hasResolvedDraftOnceRef.current || nextDraft.draftId !== currentDraftId || routeDraftId) {
+    if (
+      !hasResolvedDraftOnceRef.current ||
+      nextDraft.draftId !== currentDraftIdRef.current ||
+      routeDraftId
+    ) {
       setActiveHomePrimaryTab('craft');
     }
     hasResolvedDraftOnceRef.current = true;
@@ -832,7 +840,6 @@ export function SelectCraftScreen() {
     params.model,
     router,
     routeBrand,
-    currentDraftId,
   ]);
 
   const handleHydrateDraftError = useCallback(() => {
@@ -953,7 +960,6 @@ export function SelectCraftScreen() {
   const currentDraftIsVisible = Boolean(
     currentDraftId && draftTabs.some((item) => item.draftId === currentDraftId)
   );
-  const craftTabActive = activeHomePrimaryTab === 'craft' && currentDraftIsVisible;
   useEffect(() => {
     if (!hasResolvedDraftOnce || !hasResolvedMyDesigns) {
       return;
@@ -1049,6 +1055,7 @@ export function SelectCraftScreen() {
         return;
       }
 
+      draftHydrationVersionRef.current += 1;
       pendingDraftLoadRef.current = draftId;
       setCurrentDraftId(draftId);
       setActiveHomePrimaryTab('craft');
@@ -1106,7 +1113,10 @@ export function SelectCraftScreen() {
 
       if (supportedDeviceResult.status === 'unsupported') {
         setUnsupportedCurrentModel(
-          supportedDeviceResult.deviceModel ?? currentDeviceModel ?? '未识别机型'
+          formatDeviceIdentityDisplayName(
+            supportedDeviceResult.deviceModel ?? currentDeviceModel,
+            supportedDeviceResult.deviceBrand
+          ) ?? '未识别机型'
         );
         requestSheet(HOME_SHEET_ID.UNSUPPORTED);
       } else {
@@ -1365,7 +1375,12 @@ export function SelectCraftScreen() {
               : null
         }
         onSelectTab={handleSelectDraftTab}
-        showMoreActions={craftTabActive}
+        onDeleteTab={(draftId) => {
+          if (draftId === currentDraftId) {
+            setDraftDeleteConfirmVisible(true);
+          }
+        }}
+        showMoreActions={false}
         showMyDesignsShortcut={myDesignItems.length > 0 || myDesignLoadError}>
         <View style={{ flex: 1, position: 'relative' }}>
           {activeHomePrimaryTab === 'my-designs' && !showHomeOverlay ? (
@@ -1550,6 +1565,18 @@ export function SelectCraftScreen() {
         onCancel={() => setSubmitConfirmVisible(false)}
         onConfirm={() => {
           void handleSubmitOrder();
+        }}
+      />
+      <ConfirmActionSheet
+        visible={draftDeleteConfirmVisible}
+        title="确认删除该设计?"
+        description="删除后该设计将无法恢复。"
+        cancelLabel="取消"
+        confirmLabel="确认删除"
+        onCancel={() => setDraftDeleteConfirmVisible(false)}
+        onConfirm={() => {
+          setDraftDeleteConfirmVisible(false);
+          void resetDesignSelections();
         }}
       />
       {myDesignActionSheetConfig ? (

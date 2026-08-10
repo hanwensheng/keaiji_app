@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
+import Svg, { Defs, LinearGradient, Path, Stop, SvgUri } from "react-native-svg";
 
 import { BottomSheetModal } from "@/components/ui/bottom-sheet-modal";
 import { StandardBottomSheet } from "@/components/ui/standard-bottom-sheet";
@@ -34,6 +34,8 @@ type SelectionPageShellProps = {
   activeDraftId?: string | null;
   /** 点击顶部 tab 时触发。 */
   onSelectTab?: (draftId: string) => void;
+  /** 点击当前激活草稿 Tab 上的删除按钮。 */
+  onDeleteTab?: (draftId: string) => void | Promise<void>;
   /** 是否显示右上角三点更多操作。 */
   showMoreActions?: boolean;
   /** 没有本地工作区但存在远端设计时，显示“我的设计”入口。 */
@@ -56,6 +58,9 @@ const SELECTION_SHEET_TOP_PADDING = 40;
 const SELECTION_SHEET_BOTTOM_PADDING = 20;
 const SELECTION_SHEET_CONFIRM_ACTION_TOP_MARGIN = 48;
 const SELECTION_SHEET_ACTION_GAP = 15;
+const HOME_TAB_DELETE_ICON_URI = Image.resolveAssetSource(
+  require("../../assets/images/ui/home-tab-delete.svg"),
+).uri;
 
 type PendingConfirmAction = "change-model" | "delete-design";
 
@@ -136,12 +141,14 @@ function MultiDraftTabs({
   items,
   activeDraftId,
   onSelectTab,
+  onDeleteTab,
   scaleSize,
   top,
 }: {
   items: SelectionShellTabItem[];
   activeDraftId?: string | null;
   onSelectTab?: (draftId: string) => void;
+  onDeleteTab?: (draftId: string) => void | Promise<void>;
   scaleSize: (value: number) => number;
   top: number;
 }) {
@@ -225,7 +232,7 @@ function MultiDraftTabs({
           const active = item.draftId === activeDraftId;
           const isMyDesignsTab = item.type === "my-designs";
           const activeLabel = item.fullLabel ?? item.label;
-          const activeWidth = scaleSize(116);
+          const activeWidth = isMyDesignsTab ? scaleSize(116) : scaleSize(161);
           const activeMaxWidth = isMyDesignsTab
             ? scaleSize(118)
             : scaleSize(210);
@@ -361,6 +368,36 @@ function MultiDraftTabs({
                   {active ? activeLabel : item.label}
                 </Text>
               )}
+
+              {active && !isMyDesignsTab && onDeleteTab ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`删除${activeLabel}设计`}
+                  hitSlop={8}
+                  onPress={(event) => {
+                    event.stopPropagation();
+                    void onDeleteTab(item.draftId);
+                  }}
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    right: 0,
+                    width: scaleSize(40),
+                    height: scaleSize(40),
+                  }}
+                >
+                  <SvgUri
+                    uri={HOME_TAB_DELETE_ICON_URI}
+                    width={scaleSize(16)}
+                    height={scaleSize(16)}
+                    style={{
+                      position: "absolute",
+                      top: 0,
+                      left: scaleSize(31),
+                    }}
+                  />
+                </Pressable>
+              ) : null}
             </Pressable>
           );
         })}
@@ -677,6 +714,7 @@ export function SelectionPageShell({
   tabs,
   activeDraftId,
   onSelectTab,
+  onDeleteTab,
   showMoreActions = true,
   showMyDesignsShortcut = false,
   hidden = false,
@@ -775,6 +813,7 @@ export function SelectionPageShell({
           items={tabs}
           activeDraftId={activeDraftId}
           onSelectTab={onSelectTab}
+          onDeleteTab={onDeleteTab}
           scaleSize={scaleSize}
           top={multiTabsTop}
         />

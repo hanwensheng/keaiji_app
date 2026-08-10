@@ -31,7 +31,7 @@ import {
   commitDeviceRecognitionAnimationShownThisLaunch,
   shouldShowDeviceRecognitionAnimationThisLaunch,
 } from '@/features/home-entry-animation/repository';
-import { formatDeviceModelDisplayName, normalizeDeviceBrandForMatch } from '@/utils/normalize-device-model';
+import { formatDeviceIdentityDisplayName } from '@/utils/normalize-device-model';
 
 export const HOME_SHEET_ID = {
   UNSUPPORTED: 'device-unsupported',
@@ -231,14 +231,10 @@ export function HomeEntryOverlay({
       setResolvedSupportedDevice(null);
 
       if (result.status === 'unsupported') {
-        const displayModel = formatDeviceModelDisplayName(result.deviceModel, result.deviceBrand);
-        const detectedIdentity =
-          normalizeDeviceBrandForMatch(result.deviceBrand) === 'apple'
-            ? displayModel
-            : result.deviceBrand &&
-                displayModel?.toLowerCase().startsWith(result.deviceBrand.toLowerCase())
-              ? displayModel
-              : [result.deviceBrand, displayModel].filter(Boolean).join(' ');
+        const detectedIdentity = formatDeviceIdentityDisplayName(
+          result.deviceModel,
+          result.deviceBrand
+        );
         setUnsupportedDeviceModel(detectedIdentity || null);
         setDeviceSupportStatus('unsupported');
         return result;

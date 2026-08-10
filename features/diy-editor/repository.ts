@@ -334,6 +334,40 @@ function clearDraftRenderedImages(draft: DiyDraft) {
   draft.printImg2RemoteUri = undefined;
 }
 
+/**
+ * 清空依赖商品选择的 DIY 编辑内容与派生文件。
+ */
+function clearDraftEditorContent(draft: DiyDraft) {
+  draft.scenes.background.elements = [];
+  draft.scenes.background.backgroundOpacity = 1;
+  draft.scenes.foreground.elements = [];
+  draft.scenes.foreground.backgroundOpacity = draft.product.craftMode === 'dual' ? 0.7 : 1;
+  draft.assets = [];
+  clearDraftRenderedImages(draft);
+  draft.factoryTifStatus = 'idle';
+  draft.factoryTifUri = undefined;
+  draft.factoryTifGeneratedAt = undefined;
+  draft.factoryTifTemplateKey = undefined;
+  draft.factoryTifError = undefined;
+  draft.pendingCutoutAssetId = undefined;
+  draft.pendingCutoutSceneKey = undefined;
+  draft.activeScene = draft.product.craftMode === 'dual' ? 'background' : 'foreground';
+  draft.status = 'editing';
+  resetDraftAssetsDirectory(draft.draftId);
+}
+
+function clearDraftMaterialSelection(draft: DiyDraft) {
+  draft.product.materialKey = undefined;
+  draft.product.materialId = undefined;
+  draft.product.materialLabel = undefined;
+  draft.product.materialCasePrice = undefined;
+  draft.product.materialRingPrice = undefined;
+  draft.product.materialPrice = undefined;
+  draft.product.materialVariantKey = undefined;
+  draft.product.materialVariantLabel = undefined;
+  draft.product.caseMaterialImageUri = undefined;
+}
+
 type DiyDraftModelPatch = Pick<
   DiyDraftProduct,
   | 'brandId'
@@ -961,6 +995,20 @@ export async function updateDraftProductSelection(
     ...draft.product,
     ...patch,
   };
+  const effectChanged =
+    (patch.effectKey !== undefined && patch.effectKey !== draft.product.effectKey) ||
+    (patch.effectId !== undefined && patch.effectId !== draft.product.effectId) ||
+    (patch.effectLabel !== undefined && patch.effectLabel !== draft.product.effectLabel);
+  const materialChanged =
+    (patch.materialKey !== undefined && patch.materialKey !== draft.product.materialKey) ||
+    (patch.materialId !== undefined && patch.materialId !== draft.product.materialId) ||
+    (patch.materialLabel !== undefined && patch.materialLabel !== draft.product.materialLabel) ||
+    (patch.caseMaterialImageUri !== undefined &&
+      patch.caseMaterialImageUri !== draft.product.caseMaterialImageUri) ||
+    (patch.materialVariantKey !== undefined &&
+      patch.materialVariantKey !== draft.product.materialVariantKey) ||
+    (patch.materialVariantLabel !== undefined &&
+      patch.materialVariantLabel !== draft.product.materialVariantLabel);
   const shouldInvalidateRenderedPreview =
     (patch.caseBaseImageUri !== undefined && patch.caseBaseImageUri !== draft.product.caseBaseImageUri) ||
     (patch.caseBackImageUri !== undefined && patch.caseBackImageUri !== draft.product.caseBackImageUri) ||
@@ -976,7 +1024,12 @@ export async function updateDraftProductSelection(
 
   draft.product = nextProduct;
 
-  if (shouldInvalidateRenderedPreview) {
+  if (effectChanged) {
+    clearDraftMaterialSelection(draft);
+    clearDraftEditorContent(draft);
+  } else if (materialChanged) {
+    clearDraftEditorContent(draft);
+  } else if (shouldInvalidateRenderedPreview) {
     clearDraftRenderedImages(draft);
     draft.status = 'editing';
   }
@@ -994,30 +1047,12 @@ export async function clearDraftDesign(draftId: string) {
     return null;
   }
 
-  draft.scenes.background.elements = [];
-  draft.scenes.background.backgroundOpacity = 1;
-  draft.scenes.foreground.elements = [];
-  draft.scenes.foreground.backgroundOpacity = draft.product.craftMode === 'dual' ? 0.7 : 1;
-  draft.assets = [];
-  clearDraftRenderedImages(draft);
-  draft.pendingCutoutAssetId = undefined;
-  draft.pendingCutoutSceneKey = undefined;
+  clearDraftEditorContent(draft);
   draft.product.effectKey = undefined;
   draft.product.effectId = undefined;
   draft.product.effectLabel = undefined;
   draft.product.effectPrice = undefined;
-  draft.product.materialKey = undefined;
-  draft.product.materialId = undefined;
-  draft.product.materialLabel = undefined;
-  draft.product.materialCasePrice = undefined;
-  draft.product.materialRingPrice = undefined;
-  draft.product.materialPrice = undefined;
-  draft.product.materialVariantKey = undefined;
-  draft.product.materialVariantLabel = undefined;
-  draft.product.caseMaterialImageUri = undefined;
-  draft.activeScene = draft.product.craftMode === 'dual' ? 'background' : 'foreground';
-  draft.status = 'editing';
-  resetDraftAssetsDirectory(draftId);
+  clearDraftMaterialSelection(draft);
 
   return saveDiyDraft(draft);
 }

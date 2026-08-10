@@ -570,7 +570,7 @@ export function MyOrdersScreen() {
       <SingleActionSheet
         visible={refundSuccessVisible}
         title="退款成功"
-        message="支付金额会在1-3个工作日内原路退回"
+        message="资金将于 1–3 个工作日原路退回原支付渠道"
         actionLabel="我知道了"
         actionVariant="outline"
         onClose={() => setRefundSuccessVisible(false)}
@@ -637,7 +637,7 @@ function OrderListCard({
         }
       : displayStatus === 'pending-shipment'
         ? {
-            primaryText: '定制中',
+            primaryText: '定制中　正在为您加紧制作中',
             secondaryText: order.estimatedDeliveryText ?? '',
             icon: 'customizing-banner' as const,
           }

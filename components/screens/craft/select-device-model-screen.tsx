@@ -355,7 +355,7 @@ export function SelectDeviceModelScreen() {
                         fontSize: scaleSize(13),
                         fontWeight: '400',
                       }}>
-                      {isSubmittingCurrentModel ? `${modelName}  处理中...` : modelName}
+                      {modelName}
                     </Text>
                   </View>
 

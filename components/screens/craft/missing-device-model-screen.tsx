@@ -15,7 +15,7 @@ import { useTransientToast } from '@/hooks/use-transient-toast';
 import { pickFirstParam } from '@/utils/route-params';
 
 const DESCRIPTION_TEXT =
-  '新款手机上市后，我们会第一时间上架到“壳爱记”供您选购；对于目前已上市的机型，如您有需要，欢迎告知具体型号，我们收到反馈后会尽快安排上架，敬请持续关注。';
+  '新款手机上市后，我们会第一时间在壳爱记上架供您选购。如需补充已上市机型，欢迎您填写对应机型；我们收到反馈后会尽快新增，敬请关注。';
 
 const BRAND_MAX_LENGTH = 15;
 const MODEL_MAX_LENGTH = 24;

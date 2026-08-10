@@ -83,14 +83,12 @@ function MineAvatar({ size, avatarUrl }: { size: number; avatarUrl?: string }) {
   const imageSize = size * 1.08;
   const normalizedAvatarUrl = avatarUrl?.trim();
   const [hasAvatarLoadError, setHasAvatarLoadError] = useState(false);
+  const [hasAvatarLoaded, setHasAvatarLoaded] = useState(false);
 
   useEffect(() => {
     setHasAvatarLoadError(false);
+    setHasAvatarLoaded(false);
   }, [normalizedAvatarUrl]);
-
-  const source = normalizedAvatarUrl && !hasAvatarLoadError
-    ? { uri: normalizedAvatarUrl }
-    : MINE_AVATAR_PLACEHOLDER_SOURCE;
 
   return (
     <View
@@ -103,7 +101,7 @@ function MineAvatar({ size, avatarUrl }: { size: number; avatarUrl?: string }) {
       }}
     >
       <Image
-        source={source}
+        source={MINE_AVATAR_PLACEHOLDER_SOURCE}
         style={{
           width: imageSize,
           height: imageSize,
@@ -112,8 +110,27 @@ function MineAvatar({ size, avatarUrl }: { size: number; avatarUrl?: string }) {
           borderRadius: imageSize / 2,
         }}
         resizeMode="cover"
-        onError={() => setHasAvatarLoadError(true)}
       />
+      {normalizedAvatarUrl && !hasAvatarLoadError ? (
+        <Image
+          source={{ uri: normalizedAvatarUrl }}
+          style={{
+            position: "absolute",
+            width: imageSize,
+            height: imageSize,
+            left: (size - imageSize) / 2,
+            top: (size - imageSize) / 2,
+            borderRadius: imageSize / 2,
+            opacity: hasAvatarLoaded ? 1 : 0,
+          }}
+          resizeMode="cover"
+          onLoad={() => setHasAvatarLoaded(true)}
+          onError={() => {
+            setHasAvatarLoadError(true);
+            setHasAvatarLoaded(false);
+          }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -243,10 +260,7 @@ export function MineScreen() {
               alignItems: "center",
             }}
           >
-            <MineAvatar
-              size={scaleSize(76)}
-              avatarUrl={loggedOutProfile?.avatarUrl}
-            />
+            <MineAvatar size={scaleSize(76)} />
 
             <Text
               style={{

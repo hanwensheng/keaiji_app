@@ -214,10 +214,16 @@ function findAndroidModelCodeAliases(value?: string | null, brand?: string | nul
     aliasesToUse.forEach(([, , displayName, matchKeys]) => {
       aliases.push({
         brand: normalizedBrand,
-        displayName: aliasesToUse.length === 1 ? (displayName ?? '') : '',
+        displayName: displayName ?? '',
         matchKeys: [...matchKeys],
       });
     });
+
+    // 系统 manufacturer 可能只返回 Xiaomi，而真实产品属于 Redmi/POCO。
+    // 目录别名已带有明确子品牌时，在同一厂商下允许作为展示回退，避免显示成裸型号。
+    if (aliasesToUse.length === 0 && curatedAlias?.brand === normalizedBrand) {
+      aliases.push(curatedAlias);
+    }
   }
 
   return aliases;
@@ -278,6 +284,42 @@ export function formatDeviceModelDisplayName(value?: string | null, brand?: stri
   return ['iPhone', iPhoneMatch[1], suffixLabel].filter(Boolean).join(' ');
 }
 
+function hasKnownDeviceBrandPrefix(value: string) {
+  return Object.values(BRAND_MODEL_PREFIXES)
+    .flat()
+    .some((prefix) => {
+      const match = value.match(new RegExp(`^${prefix}[\\s_-]+(.+)$`, 'i'));
+
+      return Boolean(match?.[1] && !isInternalAndroidModelCode(match[1]));
+    });
+}
+
+/**
+ * 生成面向用户的完整设备名称。Apple 保持产品名展示，Android 保留 Redmi、POCO 等子品牌。
+ */
+export function formatDeviceIdentityDisplayName(
+  model?: string | null,
+  brand?: string | null
+) {
+  const trimmedModel = model?.trim();
+
+  if (!trimmedModel) {
+    return null;
+  }
+
+  const normalizedBrand = normalizeDeviceBrandForMatch(brand);
+
+  if (normalizedBrand === 'apple') {
+    return formatDeviceModelDisplayName(trimmedModel, brand) ?? trimmedModel;
+  }
+
+  if (hasKnownDeviceBrandPrefix(trimmedModel)) {
+    return trimmedModel;
+  }
+
+  return [brand?.trim(), trimmedModel].filter(Boolean).join(' ');
+}
+
 export function normalizeDeviceModelForMatch(value?: string | null) {
   return collapseDeviceModelValue(value);
 }
@@ -316,6 +358,54 @@ export function resolveDeviceModelDisplayName(
   options: { brand?: string | null } = {}
 ) {
   const genericNames: string[] = [];
+  const readableModelMatchKeys = new Set<string>();
+  const explicitBrandedModel = modelNames.find((modelName) => {
+    const trimmedValue = modelName?.trim();
+    return Boolean(trimmedValue && hasKnownDeviceBrandPrefix(trimmedValue));
+  });
+
+  // 已有完整品牌型号时，系统展示名优先于后续内部代号，避免丢失 Pro+ 等规格后缀。
+  if (explicitBrandedModel) {
+    return formatDeviceIdentityDisplayName(explicitBrandedModel, options.brand) ?? explicitBrandedModel;
+  }
+
+  modelNames.forEach((modelName) => {
+    const trimmedValue = modelName?.trim();
+
+    if (
+      !trimmedValue ||
+      isInternalAndroidModelCode(trimmedValue) ||
+      findAndroidModelCodeAliases(trimmedValue, options.brand).length > 0
+    ) {
+      return;
+    }
+
+    getDeviceModelMatchKeys(trimmedValue, options).forEach((matchKey) => {
+      readableModelMatchKeys.add(matchKey);
+    });
+  });
+
+  // Android 通常先返回营销型号（如 K40），后返回内部代号（如 alioth）。
+  // 先扫描全部候选的高置信度别名，避免过早采用缺少子品牌的营销型号。
+  const aliases = modelNames.flatMap((modelName) =>
+    findAndroidModelCodeAliases(modelName, options.brand).filter(
+      (candidate) => candidate.displayName
+    )
+  );
+  const matchedAlias = aliases.find((alias) =>
+    [
+      ...alias.matchKeys,
+      ...getDeviceModelMatchKeys(alias.displayName, options),
+    ].some((matchKey) => readableModelMatchKeys.has(matchKey))
+  );
+
+  if (matchedAlias) {
+    return matchedAlias.displayName;
+  }
+
+  if (aliases.length === 1) {
+    return aliases[0].displayName;
+  }
 
   for (const modelName of modelNames) {
     const trimmedValue = modelName?.trim();
@@ -325,14 +415,6 @@ export function resolveDeviceModelDisplayName(
     }
 
     const normalizedValue = normalizeDeviceModelForMatch(trimmedValue);
-
-    const alias = findAndroidModelCodeAliases(trimmedValue, options.brand).find(
-      (candidate) => candidate.displayName
-    );
-
-    if (alias) {
-      return alias.displayName;
-    }
 
     if (isInternalAndroidModelCode(trimmedValue)) {
       continue;

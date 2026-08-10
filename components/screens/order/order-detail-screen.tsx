@@ -37,7 +37,7 @@ import { useSafeRouterBack } from "@/hooks/use-safe-router-back";
 import { useTransientToast } from "@/hooks/use-transient-toast";
 
 const PENDING_SHIPMENT_REFUND_WINDOW_MS = 2 * 60 * 60 * 1000;
-const PENDING_SHIPMENT_TIMELINE_TITLE = "预计 今天下午 完成定制发货，后天送达";
+const PENDING_SHIPMENT_TIMELINE_TITLE = "您的专属手机壳正在用心制作中，完成后将尽快发出。";
 
 function pickFirstParam(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value;
@@ -879,7 +879,7 @@ export function OrderDetailScreen() {
       <SingleActionSheet
         visible={refundSuccessVisible}
         title="退款成功"
-        message="支付金额会在1-3个工作日内原路退回"
+        message="资金将于 1–3 个工作日原路退回原支付渠道"
         actionLabel="我知道了"
         actionVariant="outline"
         onClose={closeRefundSuccessSheet}
