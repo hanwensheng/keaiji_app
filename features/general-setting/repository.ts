@@ -15,6 +15,16 @@ function readString(value: unknown) {
   return normalized.length > 0 ? normalized : undefined;
 }
 
+function readPositiveInteger(value: unknown) {
+  const parsed = typeof value === 'number' ? value : Number(value);
+
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return undefined;
+  }
+
+  return Math.floor(parsed);
+}
+
 function mapGeneralSetting(input?: SetGeneralSettingBean | null): GeneralSetting {
   if (!input || typeof input !== 'object') {
     return {};
@@ -23,6 +33,7 @@ function mapGeneralSetting(input?: SetGeneralSettingBean | null): GeneralSetting
   return {
     aboutUs: readString(input.aboutUs),
     askedQuestions: readString(input.askedQuestions),
+    closeWaitTime: readPositiveInteger(input.closeWaitTime),
     serviceTerms: readString(input.serviceTerms),
     servicePhone: readString(input.servicePhone),
     serviceWechat: readString(input.serviceWechat),

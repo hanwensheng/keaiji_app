@@ -6,7 +6,6 @@ import {
   addAccountAddress,
   appendMockAddress,
   bindWechatPhoneAndLogin,
-  changeAccountPhoneNumber,
   claimInviteAllowance,
   deleteAccount,
   deleteAccountAddress,
@@ -108,7 +107,6 @@ export function useAccountProfile() {
     bindWechatPhone: (openId: string, phone: string, smsCode: string) =>
       mutate(() => bindWechatPhoneAndLogin(openId, phone, smsCode)),
     logout: () => mutate(() => logoutAccount()),
-    changePhoneNumber: (phone: string, smsCode?: string) => mutate(() => changeAccountPhoneNumber(phone, smsCode)),
     setNotificationsEnabled: (value: boolean) =>
       mutate(() => updateAccountPreferences({ notificationsEnabled: value })),
     setPersonalizedRecommendationEnabled: (value: boolean) =>

@@ -37,7 +37,6 @@ import type {
 import { isPaymentConfirmedOrderStatus } from './display-status';
 
 const ORDER_RECORDS_STORAGE_KEY = 'order.records.v1';
-const ORDER_PAYMENT_EXPIRATION_MINUTES = 5;
 const ORDER_REFUND_WINDOW_HOURS = 2;
 const ORDER_PAYMENT_CONFIRMATION_RETRY_DELAYS_MS = [0, 600, 1200, 2000, 3000] as const;
 const DEVELOPMENT_ORDER_MOCK_ENABLED = Platform.OS === 'web';
@@ -115,28 +114,6 @@ function toSafeNumber(value: unknown, fallback = 0) {
   return toSafeRemoteNumber(value, fallback);
 }
 
-function resolvePaymentDeadlineAt(createdAt?: string, paymentDeadlineAt?: string) {
-  if (paymentDeadlineAt) {
-    const paymentDeadlineTimestamp = Date.parse(paymentDeadlineAt);
-
-    if (!Number.isNaN(paymentDeadlineTimestamp)) {
-      return new Date(paymentDeadlineTimestamp).toISOString();
-    }
-  }
-
-  if (!createdAt) {
-    return undefined;
-  }
-
-  const createdAtTimestamp = Date.parse(createdAt);
-
-  if (Number.isNaN(createdAtTimestamp)) {
-    return undefined;
-  }
-
-  return new Date(createdAtTimestamp + ORDER_PAYMENT_EXPIRATION_MINUTES * 60 * 1000).toISOString();
-}
-
 function resolveRefundDeadlineAt(paidAt?: string, refundDeadlineAt?: string) {
   if (refundDeadlineAt) {
     const refundDeadlineTimestamp = Date.parse(refundDeadlineAt);
@@ -157,16 +134,6 @@ function resolveRefundDeadlineAt(paidAt?: string, refundDeadlineAt?: string) {
   }
 
   return new Date(paidAtTimestamp + ORDER_REFUND_WINDOW_HOURS * 60 * 60 * 1000).toISOString();
-}
-
-function isPaymentExpired(status: OrderStatus, paymentDeadlineAt?: string) {
-  if (status !== 'pending-payment' || !paymentDeadlineAt) {
-    return false;
-  }
-
-  const paymentDeadlineTimestamp = Date.parse(paymentDeadlineAt);
-
-  return !Number.isNaN(paymentDeadlineTimestamp) && paymentDeadlineTimestamp <= Date.now();
 }
 
 async function wait(ms: number) {
@@ -457,22 +424,9 @@ function resolveRefreshedOrderAddressUpdateNum(remoteOrder: OrderRecord, cachedO
   return Math.max(remoteOrder.addressUpdateNum ?? 0, cachedOrder?.addressUpdateNum ?? 0);
 }
 
-function reconcileRefreshedOrderStatus(remoteOrder: OrderRecord, cachedOrder?: OrderRecord) {
-  if (
-    cachedOrder?.status === 'pending-payment' &&
-    remoteOrder.status === 'closed' &&
-    !isPaymentExpired(cachedOrder.status, cachedOrder.paymentDeadlineAt)
-  ) {
-    // Some order responses expose closeTime as the last modification time while the
-    // payment deadline is still tracked by the local pending-order snapshot. Do not
-    // turn a still-payable order into "交易关闭" during an unrelated address refresh.
-    return {
-      ...remoteOrder,
-      status: 'pending-payment' as const,
-      paymentDeadlineAt: cachedOrder.paymentDeadlineAt ?? remoteOrder.paymentDeadlineAt,
-    };
-  }
-
+function reconcileRefreshedOrderStatus(remoteOrder: OrderRecord, _cachedOrder?: OrderRecord) {
+  // Order status is server-owned. The local closeWaitTime setting only controls the
+  // pending-payment countdown and must never reopen an order the server closed.
   return remoteOrder;
 }
 
@@ -496,13 +450,14 @@ function normalizeOrderRecord(input: OrderRecord): OrderRecord {
       ? undefined
       : normalizeLifecycleTime(input.shippedAt);
   const normalizedCompletedAt = input.status === 'completed' ? normalizeLifecycleTime(input.completedAt) : undefined;
-  const normalizedPaymentDeadlineAt = resolvePaymentDeadlineAt(normalizedCreatedAt, input.paymentDeadlineAt);
+  // 关闭时间由 useOrders 按系统 closeWaitTime（分钟）统一补齐；仓储不能用
+  // 固定默认值提前把远端待支付订单判为关闭，否则会覆盖后台配置。
+  const normalizedPaymentDeadlineAt = normalizeLifecycleTime(input.paymentDeadlineAt);
   const normalizedRefundDeadlineAt = resolveRefundDeadlineAt(normalizedPaidAt, input.refundDeadlineAt);
-  const normalizedStatus = isPaymentExpired(input.status, normalizedPaymentDeadlineAt) ? 'closed' : input.status;
 
   return {
     ...input,
-    status: normalizedStatus,
+    status: input.status,
     product: normalizeProduct(input.product),
     address: normalizeAddress(input.address),
     coupon: normalizeCoupon(input.coupon),
@@ -807,7 +762,8 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
     couponDiscount,
     payableAmount,
     paymentMethod: 'wechat',
-    paymentDeadlineAt: readIsoTime(raw, ['paymentDeadlineAt', 'expireTime', 'closeTime']),
+    // 订单关闭倒计时统一由 closeWaitTime + createdAt 计算，不能使用 closeTime。
+    paymentDeadlineAt: undefined,
     refundDeadlineAt: readIsoTime(raw, ['refundDeadlineAt', 'refundExpireTime', 'refundTime']),
     estimatedDeliveryText: readString(raw, ['estimatedDeliveryText', 'deliveryTimeText', 'deliveryTime']),
     logisticsSummary: readString(raw, ['logisticsSummary', 'logisticsStatus', 'orderStatusDesc']),

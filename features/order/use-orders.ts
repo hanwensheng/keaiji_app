@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 
+import { getCachedGeneralSetting, loadGeneralSetting } from '@/features/general-setting/repository';
+
 import type { CreateOrderInput, OrderAddressSnapshot, OrderRecord, SubmitOrderReviewInput } from './types';
 import {
   cancelPendingPaymentOrder as cancelPendingPaymentOrderRepo,
@@ -15,6 +17,7 @@ import {
   submitOrderReview as submitOrderReviewRepo,
   updateOrderAddress as updateOrderAddressRepo,
 } from './repository';
+import { applyOrderPaymentDeadline } from './payment-deadline';
 
 function getErrorMessage(error: unknown, fallback = '订单数据同步失败，请稍后重试') {
   return error instanceof Error ? error.message : fallback;
@@ -26,14 +29,37 @@ export function useOrders() {
   const [errorMessage, setErrorMessage] = useState('');
   const ordersRef = useRef<OrderRecord[] | null>(null);
 
+  const applyConfiguredPaymentDeadline = useCallback(async (nextOrders: OrderRecord[]) => {
+    let closeWaitTime = getCachedGeneralSetting()?.closeWaitTime;
+
+    try {
+      closeWaitTime = (await loadGeneralSetting()).closeWaitTime ?? closeWaitTime;
+    } catch {
+      // 订单数据不能因为系统配置暂时不可用而阻塞；helper 会回退 15 分钟。
+    }
+
+    return applyOrderPaymentDeadline(nextOrders, closeWaitTime);
+  }, []);
+
+  const loadConfiguredOrders = useCallback(async () => {
+    return applyConfiguredPaymentDeadline(await loadOrderRecordsRepo());
+  }, [applyConfiguredPaymentDeadline]);
+
   useEffect(() => {
     ordersRef.current = orders;
   }, [orders]);
 
   useEffect(() =>
     subscribeToOrderRecordUpdates((nextOrder) => {
+      const configuredOrder = applyOrderPaymentDeadline(
+        [nextOrder],
+        getCachedGeneralSetting()?.closeWaitTime
+      )[0];
+
       setOrders((current) =>
-        current.map((order) => (order.orderId === nextOrder.orderId ? nextOrder : order))
+        current.map((order) =>
+          order.orderId === configuredOrder.orderId ? configuredOrder : order
+        )
       );
     }), []);
 
@@ -45,7 +71,7 @@ export function useOrders() {
     }
 
     try {
-      const nextOrders = await loadOrderRecordsRepo();
+      const nextOrders = await loadConfiguredOrders();
       setOrders(nextOrders);
       setErrorMessage('');
       return nextOrders;
@@ -57,7 +83,7 @@ export function useOrders() {
         setLoading(false);
       }
     }
-  }, []);
+  }, [loadConfiguredOrders]);
 
   useEffect(() => {
     void refresh().catch(() => undefined);
@@ -70,28 +96,35 @@ export function useOrders() {
   );
 
   const upsertOrder = useCallback((nextOrder: OrderRecord) => {
+    const configuredOrder = applyOrderPaymentDeadline(
+      [nextOrder],
+      getCachedGeneralSetting()?.closeWaitTime
+    )[0];
+
     setOrders((current) =>
-      current.some((order) => order.orderId === nextOrder.orderId)
-        ? current.map((order) => (order.orderId === nextOrder.orderId ? nextOrder : order))
-        : [nextOrder, ...current]
+      current.some((order) => order.orderId === configuredOrder.orderId)
+        ? current.map((order) =>
+            order.orderId === configuredOrder.orderId ? configuredOrder : order
+          )
+        : [configuredOrder, ...current]
     );
   }, []);
 
   const syncOrdersInBackground = useCallback(() => {
-    void loadOrderRecordsRepo()
+    void loadConfiguredOrders()
       .then((nextOrders) => {
         setOrders(nextOrders);
         setErrorMessage('');
       })
       .catch(() => undefined);
-  }, []);
+  }, [loadConfiguredOrders]);
 
   const mutate = useCallback(async (runner: () => Promise<OrderRecord[] | OrderRecord | null>) => {
     setLoading(true);
 
     try {
       const result = await runner();
-      const nextOrders = await loadOrderRecordsRepo();
+      const nextOrders = await loadConfiguredOrders();
       setOrders(nextOrders);
       setErrorMessage('');
       return result;
@@ -100,31 +133,35 @@ export function useOrders() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loadConfiguredOrders]);
 
   const refreshDetail = useCallback(async (orderId: string) => {
     setLoading(true);
 
     try {
       const nextOrder = await refreshOrderDetailRepo(orderId);
+      const configuredOrders = nextOrder
+        ? await applyConfiguredPaymentDeadline([nextOrder])
+        : [];
+      const configuredOrder = configuredOrders[0];
 
-      if (nextOrder) {
+      if (configuredOrder) {
         setOrders((current) =>
-          current.some((order) => order.orderId === nextOrder.orderId)
-            ? current.map((order) => (order.orderId === nextOrder.orderId ? nextOrder : order))
-            : [nextOrder, ...current]
+          current.some((order) => order.orderId === configuredOrder.orderId)
+            ? current.map((order) => (order.orderId === configuredOrder.orderId ? configuredOrder : order))
+            : [configuredOrder, ...current]
         );
       }
 
       setErrorMessage('');
-      return nextOrder;
+      return configuredOrder ?? null;
     } catch (error) {
       setErrorMessage(getErrorMessage(error, '获取订单详情失败，请稍后重试'));
       throw error;
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [applyConfiguredPaymentDeadline]);
 
   const runFastMutation = useCallback(
     async (runner: () => Promise<OrderRecord[] | OrderRecord | null>) => {

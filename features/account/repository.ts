@@ -74,6 +74,7 @@ const DEFAULT_PROFILE: AccountProfile = {
   countryId: '',
   userId: '',
   phone: '',
+  loginMethod: 'unknown',
   notificationsEnabled: true,
   personalizedRecommendationEnabled: false,
   wechatBound: false,
@@ -118,6 +119,10 @@ const readId = readRemoteId;
 
 function readBoolean(source: Record<string, unknown>, keys: string[]) {
   return readRemoteBoolean(source, keys) ?? false;
+}
+
+function hasRemoteField(source: Record<string, unknown>, keys: string[]) {
+  return keys.some((key) => Object.prototype.hasOwnProperty.call(source, key));
 }
 
 function shouldFallbackToLocal(error: unknown) {
@@ -283,15 +288,20 @@ function mapRemoteProfile(input: RemoteUserPayload, current?: Partial<AccountPro
     DEFAULT_PROFILE.nickname;
   const avatarUrl =
     readString(input, ['userImg', 'avatar', 'avatarUrl', 'headImg']) || current?.avatarUrl || DEFAULT_PROFILE.avatarUrl;
-  const phone =
-    normalizePhoneNumber(readString(input, ['userPhone', 'phone', 'mobile'])) ||
-    current?.phone ||
-    DEFAULT_PROFILE.phone;
+  const phoneKeys = ['userPhone', 'phone', 'mobile'];
+  const hasPhoneField = hasRemoteField(input, phoneKeys);
+  const phone = hasPhoneField
+    ? normalizePhoneNumber(readString(input, phoneKeys))
+    : current?.phone || DEFAULT_PROFILE.phone;
   const userId =
     readId(input, ['pkId', 'userId', 'id', 'uid', 'memberId']) || current?.userId || DEFAULT_PROFILE.userId;
   const countryId =
     readId(input, ['countryId']) || current?.countryId || DEFAULT_PROFILE.countryId;
-  const wechatOpenId = readString(input, ['wechatOpenId']);
+  const wechatOpenIdKeys = ['wechatOpenId', 'openId'];
+  const hasWechatOpenIdField = hasRemoteField(input, wechatOpenIdKeys);
+  const wechatOpenId = hasWechatOpenIdField
+    ? readString(input, wechatOpenIdKeys)
+    : current?.wechatOpenId || '';
   return {
     isLoggedIn: true,
     nickname,
@@ -299,7 +309,9 @@ function mapRemoteProfile(input: RemoteUserPayload, current?: Partial<AccountPro
     countryId,
     userId,
     phone,
-    wechatBound: Boolean(wechatOpenId) || Boolean(current?.wechatBound),
+    wechatOpenId: wechatOpenId || undefined,
+    wechatBound: hasWechatOpenIdField ? Boolean(wechatOpenId) : Boolean(current?.wechatBound),
+    loginMethod: current?.loginMethod ?? DEFAULT_PROFILE.loginMethod,
   };
 }
 
@@ -401,10 +413,23 @@ function mergeAccountProfile(input?: Partial<AccountProfile> | null): AccountPro
     avatarUrl: typeof input?.avatarUrl === 'string' ? input.avatarUrl.trim() : DEFAULT_PROFILE.avatarUrl,
     countryId: typeof input?.countryId === 'string' ? input.countryId.trim() : DEFAULT_PROFILE.countryId,
     phone: normalizePhoneNumber(input?.phone ?? DEFAULT_PROFILE.phone),
+    loginMethod: input?.loginMethod ?? DEFAULT_PROFILE.loginMethod,
+    wechatOpenId: typeof input?.wechatOpenId === 'string' ? input.wechatOpenId.trim() || undefined : undefined,
     addresses: normalizeAddresses(Array.isArray(input?.addresses) ? input.addresses : DEFAULT_PROFILE.addresses),
     coupons: Array.isArray(input?.coupons) ? input.coupons : DEFAULT_PROFILE.coupons,
     inviteProgram: mergeInviteProgram(input?.inviteProgram),
   };
+}
+
+/**
+ * 只有微信登录且用户详情没有手机号时，才允许进入手机号绑定流程。
+ */
+export function canBindWechatPhone(profile?: Partial<AccountProfile> | null) {
+  return Boolean(
+    profile?.isLoggedIn &&
+      profile.loginMethod === 'wechat' &&
+      !normalizePhoneNumber(profile.phone ?? '')
+  );
 }
 
 function toRemoteUserProfilePatch(next: AccountProfile, current: AccountProfile) {
@@ -494,6 +519,8 @@ export async function loadAccountProfile() {
       ...localProfile,
       isLoggedIn: false,
       wechatBound: false,
+      loginMethod: 'unknown',
+      wechatOpenId: undefined,
     });
 
     if (nextProfile.isLoggedIn !== localProfile.isLoggedIn) {
@@ -534,6 +561,8 @@ export async function loadAccountProfile() {
       ...localProfile,
       isLoggedIn: false,
       wechatBound: false,
+      loginMethod: 'unknown',
+      wechatOpenId: undefined,
     });
 
     await saveAccountProfile(nextProfile);
@@ -634,8 +663,8 @@ async function syncProfileAfterLogin(loginData?: LoginVO, seedProfile?: Partial<
 
   let nextProfile = mergeAccountProfile({
     ...DEFAULT_PROFILE,
-    ...seedProfile,
     ...mapRemoteProfile((loginData ?? {}) as RemoteUserPayload),
+    ...seedProfile,
   });
   await saveAccountProfile(nextProfile);
 
@@ -707,6 +736,7 @@ export async function loginWithSmsCode(phone: string, smsCode: string) {
 
   return syncProfileAfterLogin(loginData, {
     phone: normalizedPhone,
+    loginMethod: 'sms',
   });
 }
 
@@ -744,7 +774,9 @@ export async function loginWithWechatAuth(code: string) {
     fallbackMessage: '微信登录失败。',
   });
 
-  return syncProfileAfterLogin(loginData);
+  return syncProfileAfterLogin(loginData, {
+    loginMethod: 'wechat',
+  });
 }
 
 /**
@@ -767,6 +799,7 @@ export async function loginWithOneTap() {
 
   return syncProfileAfterLogin(loginData, {
     phone: normalizePhoneNumber(tokenPayload.maskedPhone ?? ''),
+    loginMethod: 'one-tap',
   });
 }
 
@@ -808,6 +841,9 @@ export async function bindWechatPhoneAndLogin(openId: string, phone: string, sms
 
   return syncProfileAfterLogin(loginData, {
     phone: normalizedPhone,
+    loginMethod: 'wechat',
+    wechatBound: true,
+    wechatOpenId: normalizedOpenId,
   });
 }
 
@@ -838,6 +874,8 @@ export async function logoutAccount() {
     ...current,
     isLoggedIn: false,
     wechatBound: false,
+    loginMethod: 'unknown',
+    wechatOpenId: undefined,
   });
 
   await saveAccountProfile(next);
@@ -854,60 +892,6 @@ export async function updateAccountPreferences(input: {
   return updateAccountProfile((current) => ({
     ...current,
     ...input,
-  }));
-}
-
-/**
- * 更新绑定手机号。
- */
-export async function changeAccountPhoneNumber(phone: string, smsCode?: string) {
-  const normalized = normalizePhoneNumber(phone);
-  const normalizedSmsCode = smsCode?.trim() ?? '';
-
-  if (normalized.length !== 11) {
-    throw new Error('请输入正确的新手机号');
-  }
-
-  if (!getAccessToken()) {
-    return updateAccountProfile((current) => ({
-      ...current,
-      phone: normalized || current.phone,
-    }));
-  }
-
-  if (!normalizedSmsCode) {
-    throw new Error('请输入验证码');
-  }
-
-  try {
-    const result = await authApi.bindPhone(
-      {
-        phone: normalized,
-        smsCode: normalizedSmsCode,
-      },
-      {
-        skipAuthRefresh: true,
-      }
-    );
-
-    unwrapApiResult(result, {
-      allowEmpty: true,
-      fallbackMessage: '更换手机号失败。',
-    });
-  } catch (error) {
-    if (shouldFallbackToLocal(error)) {
-      return updateAccountProfile((current) => ({
-        ...current,
-        phone: normalized || current.phone,
-      }));
-    }
-
-    throw error;
-  }
-
-  return updateAccountProfile((current) => ({
-    ...current,
-    phone: normalized || current.phone,
   }));
 }
 

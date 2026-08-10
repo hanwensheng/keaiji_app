@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 
 import type { OrderRecord, OrderStatus, OrderTabKey } from './types';
+import {
+  DEFAULT_ORDER_CLOSE_WAIT_TIME_MINUTES,
+  resolveOrderPaymentDeadlineAt,
+} from './payment-deadline';
 
 const ORDER_STATUS_TICK_INTERVAL_MS = 1000;
-const ORDER_PAYMENT_EXPIRATION_FALLBACK_MS = 5 * 60 * 1000;
 
 type PaymentDeadlineOrder = Pick<
   OrderRecord,
@@ -26,7 +29,16 @@ function resolveCachedRefundStatus(order: PaymentDeadlineOrder): Extract<OrderSt
 
 export function resolveOrderPaymentDeadlineTimestamp(order: PaymentDeadlineOrder) {
   if (order.paymentDeadlineAt) {
-    const deadlineTimestamp = Date.parse(order.paymentDeadlineAt);
+    const configuredDeadlineTimestamp = Date.parse(order.paymentDeadlineAt);
+
+    if (!Number.isNaN(configuredDeadlineTimestamp)) {
+      return configuredDeadlineTimestamp;
+    }
+  }
+
+  const deadlineAt = resolveOrderPaymentDeadlineAt(order.createdAt);
+  if (deadlineAt) {
+    const deadlineTimestamp = Date.parse(deadlineAt);
 
     if (!Number.isNaN(deadlineTimestamp)) {
       return deadlineTimestamp;
@@ -39,7 +51,7 @@ export function resolveOrderPaymentDeadlineTimestamp(order: PaymentDeadlineOrder
     return null;
   }
 
-  return createdAtTimestamp + ORDER_PAYMENT_EXPIRATION_FALLBACK_MS;
+  return createdAtTimestamp + DEFAULT_ORDER_CLOSE_WAIT_TIME_MINUTES * 60 * 1000;
 }
 
 export function isOrderPaymentExpired(order: PaymentDeadlineOrder) {

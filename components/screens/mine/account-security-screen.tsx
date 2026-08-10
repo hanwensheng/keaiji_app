@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 
 import { MineCard, MineListRow, MinePageShell, MineSectionTitle, MineWechatIcon } from '@/components/mine';
-import { maskPhoneNumber, useAccountProfile } from '@/features/account';
+import { canBindWechatPhone, maskPhoneNumber, useAccountProfile } from '@/features/account';
 import { requestWechatLoginCode } from '@/features/wechat';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
@@ -15,6 +15,7 @@ export function AccountSecurityScreen() {
   const { scaleSize } = useDesignScale();
   const { profile, setWechatBound } = useAccountProfile();
   const { showToast } = useTransientToast();
+  const canEnterPhoneBinding = canBindWechatPhone(profile) && Boolean(profile?.wechatOpenId);
   const compactRowProps = {
     minHeight: 52,
     titleFontSize: 12,
@@ -48,14 +49,22 @@ export function AccountSecurityScreen() {
         <MineSectionTitle fontSize={13} marginBottom={10}>账号信息</MineSectionTitle>
         <MineCard>
           <MineListRow
-            title="手机号"
-            rightText={maskPhoneNumber(profile?.phone ?? '')}
-            onPress={() =>
-              router.push({
-                pathname: '/mine-set-phone-verify',
-                params: profile?.phone ? { phone: profile.phone } : undefined,
-              })
+            title={canEnterPhoneBinding ? '绑定手机号' : '手机号'}
+            rightText={profile?.phone ? maskPhoneNumber(profile.phone) : '未绑定'}
+            onPress={
+              canEnterPhoneBinding
+                ? () =>
+                    router.push({
+                      pathname: '/mine-phone-login',
+                      params: {
+                        mode: 'wechat-bind',
+                        openId: profile?.wechatOpenId ?? '',
+                        returnTo: '/mine-account-security',
+                      },
+                    })
+                : undefined
             }
+            showChevron={canEnterPhoneBinding}
             {...compactRowProps}
           />
           <MineListRow

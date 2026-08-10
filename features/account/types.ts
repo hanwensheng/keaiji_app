@@ -113,6 +113,10 @@ export type AccountProfile = {
   userId: string;
   /** 当前手机号。 */
   phone: string;
+  /** 最近一次登录方式，用于限制微信专属绑定流程。 */
+  loginMethod: 'wechat' | 'sms' | 'one-tap' | 'unknown';
+  /** 微信唯一标识，绑定手机号流程需要使用。 */
+  wechatOpenId?: string;
   /** 新消息通知开关。 */
   notificationsEnabled: boolean;
   /** 个性化推荐开关。 */

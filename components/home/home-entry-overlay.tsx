@@ -396,7 +396,10 @@ export function HomeEntryOverlay({
     <>
       {showRecognitionAnimation ? (
         <View
-          pointerEvents="none"
+          pointerEvents="auto"
+          onMoveShouldSetResponder={() => true}
+          onStartShouldSetResponder={() => true}
+          onResponderTerminationRequest={() => false}
           style={{
             position: 'absolute',
             top: 0,

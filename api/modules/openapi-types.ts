@@ -218,6 +218,7 @@ export type AppUserDesignBeanVO = {
 export type SetGeneralSettingBean = {
   aboutUs?: string;
   askedQuestions?: string;
+  closeWaitTime?: number | string;
   gmtCreate?: string;
   pkId?: ApiId;
   servicePhone?: string;

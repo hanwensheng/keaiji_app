@@ -174,7 +174,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
    * 渲染单个画布元素，使用优化的 memo 组件。
    */
   const renderElement = useCallback(
-    (element: DiyElement, layerOpacity = 1) => {
+    (element: DiyElement, layerOpacity = 1, stableSlotKey = element.id) => {
       const isSelected = selectedElement?.id === element.id;
       const isInteractive = !interactiveSceneKey || element.scene === interactiveSceneKey;
       const renderElementValue =
@@ -191,7 +191,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
 
       return (
         <DiyCanvasElement
-          key={element.id}
+          key={stableSlotKey}
           element={renderElementValue}
           isSelected={isSelected}
           isInteractive={isInteractive}
@@ -264,11 +264,14 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     ]
   );
 
-  // Keep one source of truth for visual order. The React child order follows
-  // zIndex; native child zIndex is intentionally not used because Fabric can
-  // apply both reorder operations and produce an invalid insertion index.
-  const backgroundElements = getSortedElements(backgroundScene).filter((item) => item.visible);
-  const foregroundElements = getSortedElements(foregroundScene).filter((item) => item.visible);
+  // Keep the native child tree stable under MaskedView. Fabric can crash or
+  // drop a layer when sibling order/zIndex changes, so ordering is represented
+  // by fixed render slots: zIndex changes only replace slot props.
+  // Keep hidden elements in their slots as transparent, non-interactive nodes.
+  // Filtering them would shift every following native child and reintroduce the
+  // same Fabric/MaskedView identity mismatch during visibility changes.
+  const backgroundElements = getSortedElements(backgroundScene);
+  const foregroundElements = getSortedElements(foregroundScene);
   const selectedElementForOverlay =
     selectedElement && activeTransformOverride?.elementId === selectedElement.id
       ? {
@@ -298,12 +301,18 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     <>
       <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
         {showBackgroundLayer
-          ? backgroundElements.map((element) => renderElement(element, backgroundLayerOpacity))
+          ? backgroundElements.map((element, index) =>
+              renderElement(element, backgroundLayerOpacity, `background-layer-slot-${index}`)
+            )
           : null}
       </View>
 
       <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
-        {showForegroundLayer ? foregroundElements.map((element) => renderElement(element, 1)) : null}
+        {showForegroundLayer
+          ? foregroundElements.map((element, index) =>
+              renderElement(element, 1, `foreground-layer-slot-${index}`)
+            )
+          : null}
       </View>
     </>
   );
