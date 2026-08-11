@@ -74,6 +74,10 @@ type UseDiyEditorParams = {
  */
 type TransformPatch = Partial<DiyElement['transform']>;
 
+function normalizeRotation(value: number) {
+  return ((value + 180) % 360 + 360) % 360 - 180;
+}
+
 type TextStylePatch = Partial<
   Pick<DiyTextElement, 'color' | 'fontPresetKey' | 'fontFamily' | 'fontWeight' | 'fontSize'>
 >;
@@ -521,28 +525,30 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    * 发起“相册选择 -> 裁剪页”的导图链路。
    * 这里不再直接入稿，而是先进入项目自定义裁剪页，满足自由裁剪与固定比例裁剪需求。
    */
-  const addImageFromPicker = useCallback(async () => {
+  const addImageFromPicker = useCallback(async (source: 'library' | 'camera' = 'library') => {
     const currentDraft = draftRef.current;
 
     if (!currentDraft) {
-      return;
+      return false;
     }
 
     if (rejectElementAddition(currentDraft)) {
-      return;
+      return false;
     }
 
     try {
       // iOS PHPicker lets users choose photos without granting whole-library access.
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: false,
-        allowsMultipleSelection: false,
-        quality: 1,
-      });
+      const result = source === 'camera'
+        ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 1 })
+        : await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ['images'],
+            allowsEditing: false,
+            allowsMultipleSelection: false,
+            quality: 1,
+          });
 
       if (result.canceled || !result.assets?.length) {
-        return;
+        return false;
       }
 
       const pickedAsset = result.assets[0];
@@ -567,8 +573,10 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
           mimeType: pickedAsset.mimeType ?? undefined,
         },
       });
+      return true;
     } catch {
       setErrorMessage('读取相册失败，请检查权限或稍后再试。');
+      return false;
     }
   }, [rejectElementAddition, router]);
 
@@ -935,7 +943,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         y: nextY,
         width: nextWidth,
         height: nextHeight,
-        rotation: patch.rotation ?? element.transform.rotation,
+        rotation: normalizeRotation(patch.rotation ?? element.transform.rotation),
         flipX: patch.flipX ?? element.transform.flipX ?? false,
         flipY: patch.flipY ?? element.transform.flipY ?? false,
       };

@@ -954,7 +954,6 @@ function DeleteOrderSheet({
           color: '#222222',
           fontSize: scaleSize(16),
           fontWeight: '400',
-          lineHeight: scaleSize(24),
           textAlign: 'center',
           includeFontPadding: false,
         }}>

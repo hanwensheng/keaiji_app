@@ -151,6 +151,8 @@ Effect rendering currently uses:
 - Static-image side previews in current selection/full-screen callers.
 - Preloading of catalog effect models after supported-device resolution or manual model selection.
 - Conservative render quality when width is at most 360, device year class is at most 2020, or memory is at most 4 GB.
+- The full-screen action navigates to `/effect-model-preview`; do not restore an accelerated React Native `Modal` that remounts the WebGL viewer, because Android renderer/context transitions can terminate the app under load or repeated taps.
+- `/material-model-preview` uses the same black `blackGrid` stage as My Design and Hot Work details.
 
 Material cannot be opened before an effect is selected.
 
@@ -176,8 +178,10 @@ DiyEditorScreen
   -> DiyEditorWorkspace
      -> canvas and gesture transformations
      -> image crop/import and layer operations
-     -> preview and export captures
-     -> submitDraft: save exported images and return
+     -> overview, upload source sheet, and 360°View entry
+     -> fine editor with scale/rotate ruler and layer actions
+     -> image crop/import returns directly to the fine editor
+     -> submitDraft: save exported images and replace to order confirmation
 ```
 
 Current product exposure differs from the underlying data model:
@@ -192,7 +196,8 @@ Export rules:
 
 - Single mode requires `printImg1Uri`.
 - Dual mode requires `printImg1Uri` and `printImg2Uri`.
-- 编辑内容变更清除旧导出图后，工作区会在稳定渲染后自动保存新的合成图和打印图；这只保证重启恢复，不等同于用户点击“提交制作”。
+- 编辑内容变更清除旧导出图后，工作区会在稳定渲染后自动保存新的合成图和打印图；总览页“提交制作”会在导出完成后直接 replace 到 `/order-confirm`，不再经过旧的提交确认弹窗。
+- 双层总览按背景图/前景图页签推进；当前页签为空才显示上传按钮。已有任一设计内容时展示 `modelDrawImg` 线稿，空态展示完整 `modelImg`，线稿不作为图层裁切遮罩。
 - Preview texture mapping differs when dual mode has only background content versus both scenes.
 - Draft changes that affect the final image must invalidate stale preview, print, and factory TIFF state.
 - Background and foreground share a `24`-element total performance budget, chosen as roughly 60% of the verified high-pressure ceiling. Image/cutout/text/sticker insertion and duplication are blocked at the budget with a visible prompt; deletion, dragging, transforms, layer ordering, save, preview, back, and draft switching remain available. The repository repeats the check at the crop/import boundary so concurrent returns cannot bypass it.

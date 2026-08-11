@@ -1,0 +1,22 @@
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="32" height="32" fill="#F5F5F5"/>
+<g id="&#231;&#188;&#150;&#232;&#190;&#145; &#231;&#188;&#169;&#230;&#148;&#190;" filter="url(#filter0_d_4051_1573)">
+<path d="M-46 -62C-46 -92.1699 -46 -107.255 -36.6274 -116.627C-27.2548 -126 -12.1699 -126 18 -126H265C295.17 -126 310.255 -126 319.627 -116.627C329 -107.255 329 -92.1699 329 -62V622C329 652.17 329 667.255 319.627 676.627C310.255 686 295.17 686 265 686H18C-12.1699 686 -27.2548 686 -36.6274 676.627C-46 667.255 -46 652.17 -46 622V-62Z" fill="#F6F6F6"/>
+<g id="&#229;&#136;&#160;&#233;&#153;&#164;">
+<rect width="32" height="32" rx="16" fill="#1C1C1E"/>
+<path id="Vector" d="M22.2669 21.141C22.5777 21.4518 22.5777 21.9559 22.2669 22.2668C22.1114 22.4222 21.9077 22.5 21.7041 22.5C21.5005 22.5 21.2967 22.4222 21.1413 22.2668L16.0001 17.1257L10.8589 22.2668C10.7035 22.4222 10.4997 22.5 10.2961 22.5C10.0925 22.5 9.88876 22.4222 9.73334 22.2668C9.42249 21.9559 9.42249 21.4518 9.73334 21.141L14.8743 15.9999L9.73314 10.8589C9.42229 10.5481 9.42229 10.044 9.73314 9.73313C10.044 9.42229 10.5481 9.42229 10.8589 9.73313L16.0001 14.8742L21.1411 9.73333C21.4519 9.42249 21.956 9.42249 22.2669 9.73333C22.5777 10.0442 22.5777 10.5483 22.2669 10.8591L17.1257 16.0001L22.2669 21.1412V21.141Z" fill="white"/>
+</g>
+</g>
+<defs>
+<filter id="filter0_d_4051_1573" x="-80" y="-160" width="443" height="880" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset/>
+<feGaussianBlur stdDeviation="17"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_4051_1573"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_4051_1573" result="shape"/>
+</filter>
+</defs>
+</svg>

@@ -91,7 +91,6 @@ export function PrivacyConsentModal({
               fontStyle: 'normal',
               fontWeight: '400',
               includeFontPadding: false,
-              lineHeight: 24
             }}>
             感谢您对壳爱记的信任！{'\n'}
             依据监管要求，特向您说明如下：{'\n'}

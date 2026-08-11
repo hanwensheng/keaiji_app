@@ -78,7 +78,6 @@ function InputCard({ label, placeholder, value, onChangeText, scaleSize, maxLeng
             minHeight: minimumInputHeight,
             color: 'transparent',
             fontSize: scaleSize(12),
-            lineHeight: minimumInputHeight,
             textAlign: 'right',
           }}>
           {measuredText}
@@ -106,7 +105,6 @@ function InputCard({ label, placeholder, value, onChangeText, scaleSize, maxLeng
             textAlign: 'right',
             color: '#222222',
             fontSize: scaleSize(12),
-            lineHeight: minimumInputHeight,
           }}
         />
       </View>

@@ -47,7 +47,7 @@ export const DIY_MAX_ELEMENT_SCALE = 3;
  * 图片类元素在编辑器中的最大放大倍数。
  * 允许素材覆盖手机壳并适当越界预览，但避免拉伸到屏幕外导致操作失控。
  */
-export const DIY_MAX_IMAGE_ELEMENT_SCALE = 4.5;
+export const DIY_MAX_IMAGE_ELEMENT_SCALE = 3;
 
 /**
  * DIY 运行时综合图层预算。

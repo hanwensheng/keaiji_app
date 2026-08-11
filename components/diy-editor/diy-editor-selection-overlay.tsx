@@ -10,6 +10,7 @@ import {
   DiySelectionRotateHandleIcon,
 } from './diy-editor-icons';
 
+
 type DiyEditorSelectionOverlayProps = {
   /** 当前选中的元素。 */
   element: DiyElement;
@@ -33,6 +34,8 @@ type DiyEditorSelectionOverlayProps = {
   onDoubleTap?: () => void;
   /** 删除当前元素。 */
   onDelete?: () => void;
+  /** 缩放/旋转控制点开始操作时同步底部工具模式。 */
+  onSelectTransformMode?: (mode: 'scale' | 'rotate') => void;
 };
 
 type MultiTouchSnapshot = {
@@ -72,6 +75,7 @@ export function DiyEditorSelectionOverlay({
   onFinishGesture,
   onDoubleTap,
   onDelete,
+  onSelectTransformMode,
 }: DiyEditorSelectionOverlayProps) {
   const currentTransformRef = useRef(element.transform);
   const callbacksRef = useRef({
@@ -81,6 +85,7 @@ export function DiyEditorSelectionOverlay({
     onUpdateTransform,
     onFinishGesture,
     onDoubleTap,
+    onSelectTransformMode,
   });
   const dragSnapshotRef = useRef(element.transform);
   const resizeSnapshotRef = useRef(element.transform);
@@ -110,8 +115,9 @@ export function DiyEditorSelectionOverlay({
       onUpdateTransform,
       onFinishGesture,
       onDoubleTap,
+      onSelectTransformMode,
     };
-  }, [disabled, gestureScale, onBeginGesture, onFinishGesture, onUpdateTransform, onDoubleTap]);
+  }, [disabled, gestureScale, onBeginGesture, onFinishGesture, onUpdateTransform, onDoubleTap, onSelectTransformMode]);
 
   /**
    * 节流更新函数：限制更新频率到 60fps。
@@ -323,6 +329,7 @@ export function DiyEditorSelectionOverlay({
         .minDistance(0)
         .runOnJS(true)
         .onStart(() => {
+          callbacksRef.current.onSelectTransformMode?.('scale');
           resizeSnapshotRef.current = currentTransformRef.current;
           callbacksRef.current.onBeginGesture();
         })
@@ -369,6 +376,7 @@ export function DiyEditorSelectionOverlay({
         .minDistance(0)
         .runOnJS(true)
         .onStart(() => {
+          callbacksRef.current.onSelectTransformMode?.('rotate');
           rotateSnapshotRef.current = currentTransformRef.current;
           callbacksRef.current.onBeginGesture();
         })
@@ -384,9 +392,13 @@ export function DiyEditorSelectionOverlay({
     [disabled, flushPendingUpdate, throttledUpdateTransform]
   );
 
-  const handleSize = 20;
-  const handleTouchSize = 32;
-  const selectionColor = '#017BF9';
+  const elementDisplaySize = Math.min(
+    element.transform.width * renderScale,
+    element.transform.height * renderScale
+  );
+  const handleTouchSize = Math.min(32, Math.max(24, elementDisplaySize * 0.2));
+  const handleSize = handleTouchSize;
+  const selectionColor = 'rgba(28,28,30,0.5)';
   const handleStyle = {
     width: handleTouchSize,
     height: handleTouchSize,
@@ -414,10 +426,10 @@ export function DiyEditorSelectionOverlay({
           style={{
             flex: 1,
             backgroundColor: 'transparent',
-            borderWidth: 1.5,
+            borderWidth: 2,
             borderColor: selectionColor,
             borderStyle: 'dashed',
-            borderRadius: 0,
+            borderRadius: 8,
           }}
         />
 
@@ -437,6 +449,7 @@ export function DiyEditorSelectionOverlay({
 
         <GestureDetector gesture={resizeGesture}>
           <View
+            onTouchStart={() => onSelectTransformMode?.('scale')}
             style={[
               handleStyle,
               {
@@ -450,6 +463,7 @@ export function DiyEditorSelectionOverlay({
 
         <GestureDetector gesture={rotateHandleGesture}>
           <View
+            onTouchStart={() => onSelectTransformMode?.('rotate')}
             style={[
               handleStyle,
               {

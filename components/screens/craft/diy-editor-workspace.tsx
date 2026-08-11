@@ -2,8 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Animated,
-  Easing,
+  Image,
   InteractionManager,
   Modal,
   Platform,
@@ -24,10 +23,7 @@ import {
   DIY_DEFAULT_TEXT_FONT_SIZE,
   DIY_DEFAULT_TEXT_FONT_PRESET_KEY,
   DIY_ELEMENT_LIMIT_MESSAGE,
-  DIY_MAX_TEXT_FONT_SIZE,
-  DIY_MIN_TEXT_FONT_SIZE,
   DIY_TEXT_FONT_PRESETS,
-  DIY_TEXT_FONT_SIZE_STEP,
 } from '@/features/diy-editor/constants';
 import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy-editor/preview-session';
 import { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
@@ -37,18 +33,15 @@ import { useDesignScale } from '@/hooks/use-design-scale';
 import { useRequireLogin } from '@/hooks/use-require-login';
 import { pickFirstParam } from '@/utils/route-params';
 import { DiyEditorCanvas } from '@/components/diy-editor/diy-editor-canvas';
-import { DiyEditorFooter } from '@/components/diy-editor/diy-editor-footer';
-import { DiyEditorHeader } from '@/components/diy-editor/diy-editor-header';
-import { DiyEditorSubmitConfirmModal } from '@/components/diy-editor/diy-editor-submit-confirm-modal';
+import { DiyEditorOverview } from '@/components/diy-editor/diy-editor-overview';
 import {
-  DiyBackIcon,
-  DiyRedoIcon,
-  DiySaveIcon,
-  DiyUndoIcon,
-} from '@/components/diy-editor/diy-editor-icons';
+  DIY_EDITOR_MAX_SCALE,
+  DIY_EDITOR_MIN_SCALE,
+  DiyEditorRuler,
+  type DiyEditorRulerMode,
+} from '@/components/diy-editor/diy-editor-ruler';
+import { DiyBackIcon } from '@/components/diy-editor/diy-editor-icons';
 import { DiyEditorOpacitySlider } from '@/components/diy-editor/diy-editor-opacity-slider';
-import { DiyEditorSelectionActions } from '@/components/diy-editor/diy-editor-selection-actions';
-import { DiyEditorToolbar } from '@/components/diy-editor/diy-editor-toolbar';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { showGlobalToast } from '@/components/ui/toast-service';
 import {
@@ -73,37 +66,6 @@ type TextStyleDraft = Pick<
   'color' | 'fontPresetKey' | 'fontFamily' | 'fontWeight' | 'fontSize'
 >;
 
-function DiySaveLoadingIndicator({ size }: { size: number }) {
-  const rotation = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const animation = Animated.loop(
-      Animated.timing(rotation, {
-        toValue: 1,
-        duration: 760,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      })
-    );
-
-    animation.start();
-    return () => animation.stop();
-  }, [rotation]);
-
-  const rotate = rotation.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
-
-  return (
-    <Animated.View style={{ width: size, height: size, transform: [{ rotate }] }}>
-      <Svg width={size} height={size} viewBox="0 0 14 14" fill="none">
-        <Path d="M7 1.25a5.75 5.75 0 1 0 5.75 5.75" stroke="#222222" strokeWidth={1.5} strokeLinecap="round" />
-      </Svg>
-    </Animated.View>
-  );
-}
-
 const DEFAULT_TEXT_FONT_PRESET =
   DIY_TEXT_FONT_PRESETS.find((item) => item.key === DIY_DEFAULT_TEXT_FONT_PRESET_KEY) ??
   DIY_TEXT_FONT_PRESETS[0];
@@ -116,21 +78,26 @@ const DEFAULT_TEXT_STYLE_DRAFT: TextStyleDraft = {
   fontSize: DIY_DEFAULT_TEXT_FONT_SIZE,
 };
 
-function clampValue(value: number, min: number, max: number) {
-  return Math.min(Math.max(value, min), max);
-}
-
 const DIY_CANVAS_DISPLAY_SCALE = 1.06;
 const DIY_CANVAS_FRAME_LEFT = 72.5;
 const DIY_CANVAS_FRAME_TOP = 24;
 const DIY_EDITOR_CONTENT_HEIGHT = 594;
 const DIY_OPACITY_SLIDER_LEFT = 6;
 const DIY_OPACITY_SLIDER_GROUP_HEIGHT = 272;
-const DIY_CONTENT_ACTIONS_BOTTOM = 18;
 const EXPORT_LAYER_CAPTURE_DELAY_MS = Platform.OS === 'android' ? 140 : 90;
 const EXPORT_CAPTURE_TIMEOUT_MS = 5000;
 const SAVED_EXPORT_CAPTURE_RESULT: ExportCaptureResult = Platform.OS === 'web' ? 'data-uri' : 'tmpfile';
 const MANUAL_SAVE_MIN_LOADING_MS = 1000;
+const FINE_EDITOR_CLOSE_ICON = require('../../../assets/images/ui/diy-editor/close.png');
+const FINE_EDITOR_CONFIRM_ICON = require('../../../assets/images/ui/diy-editor/confirm.png');
+const FINE_EDITOR_360_ICON = require('../../../assets/images/ui/diy-editor/view-360.png');
+const FINE_EDITOR_DUPLICATE_ICON = require('../../../assets/images/ui/diy-editor/figma/duplicate.png');
+const FINE_EDITOR_FRONT_ICON = require('../../../assets/images/ui/diy-editor/figma/front.png');
+const FINE_EDITOR_FLIP_HORIZONTAL_ICON = require('../../../assets/images/ui/diy-editor/figma/horizontal.png');
+const FINE_EDITOR_FLIP_VERTICAL_ICON = require('../../../assets/images/ui/diy-editor/figma/vertical.png');
+const FINE_EDITOR_IMAGE_ICON = require('../../../assets/images/ui/diy-editor/image.png');
+const FINE_EDITOR_LAYERS_ICON = require('../../../assets/images/ui/diy-editor/layers.png');
+const DIALOG_CLOSE_ICON = require('../../../assets/images/ui/diy-editor/dialog-close.png');
 
 async function waitForNextFrame(ms = EXPORT_LAYER_CAPTURE_DELAY_MS) {
   await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -168,97 +135,6 @@ function DiyEditorSheetCloseIcon({ size, color = '#999999' }: { size: number; co
 type DiyEditorWorkspaceProps = {
   mode: 'single' | 'dual';
 };
-
-function DiyHelpModal({
-  visible,
-  isDualMode,
-  onClose,
-}: {
-  visible: boolean;
-  isDualMode: boolean;
-  onClose: () => void;
-}) {
-  const { scaleSize } = useDesignScale();
-  const lines = isDualMode
-    ? [
-        '1. 先在背景图里完成底图设计。',
-        '2. 点击下一步进入前景图设计。',
-        '3. 前景编辑时会叠加背景图参考，透明度默认 70%。',
-        '4. 预览和提交都会输出最终合成图。',
-      ]
-    : [
-        '1. 直接在设计界面上传图片、抠图、文字或贴纸。',
-        '2. 选中元素后可拖拽、缩放、旋转，也能复制、翻转和调整层级。',
-        '3. 点预览查看成图效果，满意后再提交制作。',
-      ];
-
-  return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable
-        onPress={onClose}
-        style={{
-          flex: 1,
-          backgroundColor: 'rgba(0,0,0,0.28)',
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingHorizontal: scaleSize(32),
-        }}>
-        <Pressable
-          style={{
-            width: '100%',
-            maxWidth: scaleSize(320),
-            borderRadius: scaleSize(16),
-            backgroundColor: '#FFFFFF',
-            paddingTop: scaleSize(22),
-            paddingHorizontal: scaleSize(22),
-            paddingBottom: scaleSize(18),
-          }}>
-          <Text
-            style={{
-              color: '#222222',
-              fontSize: scaleSize(17),
-              fontWeight: '600',
-              textAlign: 'left',
-            }}>
-            如何使用
-          </Text>
-          <View style={{ marginTop: scaleSize(14), gap: scaleSize(8) }}>
-            {lines.map((line) => (
-              <Text
-                key={line}
-                style={{
-                  color: '#555555',
-                  fontSize: scaleSize(14),
-                  textAlign: 'left',
-                }}>
-                {line}
-              </Text>
-            ))}
-          </View>
-          <Pressable
-            onPress={onClose}
-            style={{
-              marginTop: scaleSize(20),
-              height: scaleSize(42),
-              borderRadius: 999,
-              backgroundColor: '#222222',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <Text
-              style={{
-                color: '#FFFFFF',
-                fontSize: scaleSize(14),
-                fontWeight: '600',
-              }}>
-              我知道了
-            </Text>
-          </Pressable>
-        </Pressable>
-      </Pressable>
-    </Modal>
-  );
-}
 
 function DiyLeaveConfirmSheet({
   visible,
@@ -385,6 +261,55 @@ function DiyLeaveConfirmSheet({
   );
 }
 
+function DiyMissingForegroundDialog({
+  visible,
+  submitting,
+  onCancel,
+  onConfirm,
+}: {
+  visible: boolean;
+  submitting: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+      <Pressable
+        disabled={submitting}
+        onPress={onCancel}
+        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable
+          onPress={(event) => event.stopPropagation()}
+          style={{ width: scaleSize(300), height: scaleSize(176), borderRadius: scaleSize(8), backgroundColor: '#FFFFFF', padding: scaleSize(20) }}>
+          <Pressable
+            disabled={submitting}
+            onPress={onCancel}
+            hitSlop={8}
+            style={{ position: 'absolute', right: scaleSize(8), top: scaleSize(8), width: scaleSize(36), height: scaleSize(36) }}>
+            <Image source={DIALOG_CLOSE_ICON} style={{ width: scaleSize(36), height: scaleSize(36) }} />
+          </Pressable>
+          <Text style={{ color: '#15171E', fontSize: scaleSize(16), fontWeight: '500' }}>
+            前景图缺失
+          </Text>
+          <Text style={{ marginTop: scaleSize(12), width: scaleSize(244), color: '#666666', fontSize: scaleSize(14) }}>
+            您还没有上传前景图，确定前景图为纯透明制作吗？
+          </Text>
+          <View style={{ position: 'absolute', left: scaleSize(20), right: scaleSize(20), bottom: scaleSize(20), flexDirection: 'row', gap: scaleSize(12) }}>
+            <Pressable disabled={submitting} onPress={onCancel} style={{ flex: 1, height: scaleSize(38), borderRadius: scaleSize(19), borderWidth: 1, borderColor: '#15171E', alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: '#15171E', fontSize: scaleSize(14), fontWeight: '500' }}>取消</Text>
+            </Pressable>
+            <Pressable disabled={submitting} onPress={onConfirm} style={{ flex: 1, height: scaleSize(38), borderRadius: scaleSize(19), backgroundColor: '#15171E', alignItems: 'center', justifyContent: 'center', opacity: submitting ? 0.65 : 1 }}>
+              {submitting ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '500' }}>确认</Text>}
+            </Pressable>
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
 /**
  * DIY 编辑器页面主体。
  * 负责承接手机工艺页第三步“选择图案”的正式编辑流程。
@@ -393,8 +318,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const router = useRouter();
   const { scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
-  const bottomSafeSpacing = useBottomSafeSpacing({ minimum: scaleSize(24) });
-  const footerTopGap = Math.max(scaleSize(16), 14);
   const requireLogin = useRequireLogin();
   const params = useLocalSearchParams<{
     draftId?: string | string[];
@@ -410,19 +333,20 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const previewRequestTokenRef = useRef(0);
   const previewOpeningRef = useRef(false);
   const previewExportingRef = useRef(false);
+  const exportQueueRef = useRef<Promise<void>>(Promise.resolve());
   const manualSaveInFlightRef = useRef(false);
-  const submitAfterSheetCloseRef = useRef(false);
   const [exportLayerMode, setExportLayerMode] = useState<ExportLayerMode>('composite');
   const [exportCanvasMounted, setExportCanvasMounted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [previewing, setPreviewing] = useState(false);
-  const [manualSaveLoading, setManualSaveLoading] = useState(false);
+  const [, setManualSaveLoading] = useState(false);
   const [cutoutPanelVisible, setCutoutPanelVisible] = useState(false);
   const [cutoutPanelMode, setCutoutPanelMode] = useState<'library' | 'guide'>('library');
-  const [helpVisible, setHelpVisible] = useState(false);
   const [leaveConfirmVisible, setLeaveConfirmVisible] = useState(false);
-  const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
+  const [missingForegroundConfirmVisible, setMissingForegroundConfirmVisible] = useState(false);
+  const [workspaceMode, setWorkspaceMode] = useState<'overview' | 'fine-editor'>('overview');
+  const [rulerMode, setRulerMode] = useState<DiyEditorRulerMode>('scale');
   const [textStyleDraft, setTextStyleDraft] = useState<TextStyleDraft>(DEFAULT_TEXT_STYLE_DRAFT);
   const [editorViewportHeight, setEditorViewportHeight] = useState(0);
   const modelName = pickFirstParam(params.model)?.trim() || undefined;
@@ -452,7 +376,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const {
     draft,
     isLoading,
-    isSaving,
     hasUnsavedChanges,
     errorMessage,
     setErrorMessage,
@@ -467,8 +390,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     pendingCutoutAsset,
     orderedLayerElements,
     stickerPresets,
-    canUndo,
-    canRedo,
     selectScene,
     openTool,
     closeTool,
@@ -481,7 +402,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     removeCutoutAsset,
     addTextElement,
     updateSelectedTextContent,
-    updateSelectedTextStyle,
     addStickerElement,
     beginElementGesture,
     updateSelectedTransform,
@@ -492,8 +412,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     moveSelectedLayerToEdge,
     moveLayerToEdgeById,
     deleteElementById,
-    undo,
-    redo,
     saveNow,
     submitDraft,
     reloadDraft,
@@ -526,12 +444,22 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       ),
     [draft]
   );
-  const isSaveButtonLoading = isSaving || manualSaveLoading;
-  const isSaveButtonDisabled = !hasEditableContent || isSaveButtonLoading;
 
   useEffect(() => {
     selectedElementRef.current = selectedElement;
   }, [selectedElement]);
+
+  useEffect(() => {
+    if (workspaceMode !== 'fine-editor' || selectedElement || !draft) {
+      return;
+    }
+
+    const sceneElements = draft.scenes[draft.activeScene].elements.filter((element) => element.visible);
+    const topElement = sceneElements.sort((left, right) => right.zIndex - left.zIndex)[0];
+    if (topElement) {
+      selectElement(topElement.id);
+    }
+  }, [draft, selectedElement, selectElement, workspaceMode]);
 
   useEffect(() => {
     exportLayerModeRef.current = exportLayerMode;
@@ -560,7 +488,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     pendingCutoutPickerLaunchRef.current = false;
     setCutoutPanelMode('library');
     setCutoutPanelVisible(false);
-    setHelpVisible(false);
     closeTool();
   }, [closeTool]);
 
@@ -700,7 +627,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     []
   );
 
-  const captureOrderPrintImages = useCallback(async (options?: { textureResult?: ExportCaptureResult }) => {
+  const performCaptureOrderPrintImages = useCallback(async (options?: { textureResult?: ExportCaptureResult }) => {
     const textureResult = options?.textureResult ?? 'tmpfile';
 
     try {
@@ -737,6 +664,23 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       setExportLayerMode('composite');
     }
   }, [captureCanvasForExport, isDualMode]);
+
+  const captureOrderPrintImages = useCallback(
+    async (options?: { textureResult?: ExportCaptureResult }) => {
+      const previousTask = exportQueueRef.current;
+      const currentTask = previousTask
+        .catch(() => undefined)
+        .then(() => performCaptureOrderPrintImages(options));
+
+      exportQueueRef.current = currentTask.then(
+        () => undefined,
+        () => undefined
+      );
+
+      return currentTask;
+    },
+    [performCaptureOrderPrintImages]
+  );
 
   const persistPreviewImagesAfterEdit = useCallback(async () => {
     const currentDraft = getCurrentDraft() ?? draft;
@@ -836,21 +780,47 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         let didNavigate = false;
 
         try {
-          const exportImages = await captureOrderPrintImages({ textureResult: 'tmpfile' });
-          const uri = exportImages?.renderedPreviewUri;
+          const latestDraft = getCurrentDraft() ?? draft;
+          let exportImages: Awaited<ReturnType<typeof captureOrderPrintImages>> | undefined;
+          let liveCaptureError: unknown;
 
-          if (!uri || previewRequestTokenRef.current !== requestToken) {
+          try {
+            exportImages = await captureOrderPrintImages({ textureResult: 'tmpfile' });
+          } catch (error) {
+            liveCaptureError = error;
+            debugLog(
+              'diy-editor',
+              'live preview capture failed, trying persisted images',
+              { message: error instanceof Error ? error.message : String(error) },
+              'warn'
+            );
+          }
+
+          const previewImages = exportImages ??
+            (latestDraft?.renderedPreviewUri && latestDraft.printImg1Uri
+              ? {
+                  renderedPreviewUri: latestDraft.renderedPreviewUri,
+                  printImg1Uri: latestDraft.printImg1Uri,
+                  printImg2Uri: latestDraft.printImg2Uri,
+                }
+              : undefined);
+          const uri = previewImages?.renderedPreviewUri;
+
+          if (!uri) {
+            throw liveCaptureError ?? new Error('preview image is unavailable');
+          }
+
+          if (previewRequestTokenRef.current !== requestToken) {
             return;
           }
 
-          const latestDraft = getCurrentDraft() ?? draft;
           const hasForegroundContent = latestDraft
             ? hasVisibleSceneContent(latestDraft.scenes.foreground.elements)
             : false;
           const previewTextures = buildDiyPreviewTextures({
             craftMode: isDualMode ? 'dual' : 'single',
-            printImg1Uri: exportImages?.printImg1Uri,
-            printImg2Uri: exportImages?.printImg2Uri,
+            printImg1Uri: previewImages?.printImg1Uri,
+            printImg2Uri: previewImages?.printImg2Uri,
             hasForegroundContent,
           });
           const sessionId = createPreviewSession({
@@ -889,7 +859,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     });
   }, [captureOrderPrintImages, closeAllEditorPopups, draft, getCurrentDraft, isDualMode, pendingCutoutAsset, router]);
 
-  const canAdvanceToForeground = !isDualMode || (draft ? hasVisibleSceneContent(draft.scenes.background.elements) : false);
 
   /**
    * 立即保存。
@@ -995,22 +964,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     router.replace('/home');
   }, [handleSave, hasEditableContent, leaving, router, shouldReturnHomeFromLoginFlow]);
 
-  /**
-   * 打开使用说明。
-   */
-  const handleOpenHelp = useCallback(() => {
-    if (pendingCutoutAsset) {
-      showGlobalToast('请先确认或取消当前抠图结果');
-      return;
-    }
-
-    closeTool();
-    setHelpVisible(true);
-  }, [closeTool, pendingCutoutAsset]);
-
-  /**
-   * 提交制作并回到手机工艺页。
-   */
+  /** 提交制作后直接进入订单确认，订单页继续承接登录和支付。 */
   const handleSubmit = useCallback(async () => {
     if (submitting) {
       return;
@@ -1024,9 +978,38 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     let submitStage = 'prepare';
 
     try {
-      setSubmitConfirmVisible(false);
+      setMissingForegroundConfirmVisible(false);
       closeAllEditorPopups();
       setSubmitting(true);
+      const currentDraft = getCurrentDraft() ?? draft;
+      const hasPersistedExport = Boolean(
+        currentDraft?.renderedPreviewUri &&
+        currentDraft.printImg1Uri &&
+        (!isDualMode || currentDraft.printImg2Uri)
+      );
+
+      // 总览页已有稳定导出结果时直接提交，不能为了挂载精调画布而切页。
+      if (workspaceMode === 'overview' && hasPersistedExport && currentDraft) {
+        submitStage = 'save';
+        const savedDraft = await submitDraft({
+          renderedPreviewUri: currentDraft.renderedPreviewUri,
+          printImg1Uri: currentDraft.printImg1Uri,
+          printImg2Uri: currentDraft.printImg2Uri,
+        });
+
+        if (!savedDraft) {
+          throw new Error('submit draft failed');
+        }
+
+        router.replace({ pathname: '/order-confirm', params: { draftId: savedDraft.draftId } });
+        return;
+      }
+
+      // 没有持久化导出结果时才进入精调态挂载隐藏导出画布。
+      if (workspaceMode === 'overview') {
+        setWorkspaceMode('fine-editor');
+        await waitForNextFrame(140);
+      }
       await waitForNextFrame();
       submitStage = 'capture';
       const exportImages = await captureOrderPrintImages();
@@ -1038,19 +1021,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       if (!savedDraft) {
         throw new Error('submit draft failed');
       }
-      if (shouldOpenCutoutGuideFromRoute && savedDraft.draftId) {
-        router.replace({
-          pathname: '/home',
-          params: { draftId: savedDraft.draftId },
-        });
-        return;
-      }
-      if (router.canGoBack()) {
-        router.back();
-        return;
-      }
-
-      router.replace('/home');
+      router.replace({ pathname: '/order-confirm', params: { draftId: savedDraft.draftId } });
     } catch (error) {
       debugLog(
         'diy-editor',
@@ -1063,12 +1034,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         'error'
       );
       Alert.alert('生成失败', '当前成图生成失败，请稍后重试。');
+      setWorkspaceMode('overview');
     } finally {
       setSubmitting(false);
     }
-  }, [captureOrderPrintImages, closeAllEditorPopups, mode, pendingCutoutAsset, router, shouldOpenCutoutGuideFromRoute, submitDraft, submitting]);
+  }, [captureOrderPrintImages, closeAllEditorPopups, draft, getCurrentDraft, isDualMode, mode, pendingCutoutAsset, router, submitDraft, submitting, workspaceMode]);
 
-  const handleOpenSubmitConfirm = useCallback(() => {
+  const handleRequestSubmit = useCallback(() => {
     if (leaving || submitting) {
       return;
     }
@@ -1084,8 +1056,19 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     }
 
     closeAllEditorPopups();
-    setSubmitConfirmVisible(true);
-  }, [closeAllEditorPopups, hasEditableContent, leaving, pendingCutoutAsset, submitting]);
+    const currentDraft = getCurrentDraft() ?? draft;
+    const foregroundMissing =
+      isDualMode &&
+      currentDraft &&
+      !hasVisibleSceneContent(currentDraft.scenes.foreground.elements);
+
+    if (foregroundMissing) {
+      setMissingForegroundConfirmVisible(true);
+      return;
+    }
+
+    void handleSubmit();
+  }, [closeAllEditorPopups, draft, getCurrentDraft, handleSubmit, hasEditableContent, isDualMode, leaving, pendingCutoutAsset, submitting]);
 
   /**
    * 点击画布元素时自动切换到对应场景。
@@ -1180,76 +1163,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       setErrorMessage,
       uiState.activeTool,
     ]
-  );
-
-  /**
-   * 选择文字字体预设。
-   */
-  const handleSelectTextFontPreset = useCallback(
-    (fontPresetKey: TextStyleDraft['fontPresetKey']) => {
-      const preset = DIY_TEXT_FONT_PRESETS.find((item) => item.key === fontPresetKey);
-
-      if (!preset) {
-        return;
-      }
-
-      const nextStyle = {
-        fontPresetKey: preset.key,
-        fontFamily: preset.fontFamily,
-        fontWeight: preset.fontWeight,
-      };
-
-      setTextStyleDraft((current) => ({
-        ...current,
-        ...nextStyle,
-      }));
-
-      if (selectedTextElement) {
-        updateSelectedTextStyle(nextStyle);
-      }
-    },
-    [selectedTextElement, updateSelectedTextStyle]
-  );
-
-  /**
-   * 调整当前选中文字字号。
-   */
-  const handleAdjustTextFontSize = useCallback(
-    (delta: number) => {
-      const currentFontSize = selectedTextElement?.fontSize ?? textStyleDraft.fontSize;
-      const nextFontSize = clampValue(
-        currentFontSize + delta,
-        DIY_MIN_TEXT_FONT_SIZE,
-        DIY_MAX_TEXT_FONT_SIZE
-      );
-
-      setTextStyleDraft((current) => ({
-        ...current,
-        fontSize: nextFontSize,
-      }));
-
-      if (selectedTextElement) {
-        updateSelectedTextStyle({ fontSize: nextFontSize });
-      }
-    },
-    [selectedTextElement, textStyleDraft.fontSize, updateSelectedTextStyle]
-  );
-
-  /**
-   * 选择文字颜色。
-   */
-  const handleSelectTextColor = useCallback(
-    (color: string) => {
-      setTextStyleDraft((current) => ({
-        ...current,
-        color,
-      }));
-
-      if (selectedTextElement) {
-        updateSelectedTextStyle({ color });
-      }
-    },
-    [selectedTextElement, updateSelectedTextStyle]
   );
 
   /**
@@ -1406,72 +1319,84 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     );
   }
 
-  return (
-    <View style={{ flex: 1, backgroundColor: '#F2F2F2' }}>
-      {isDualMode ? (
-        <DiyEditorHeader
-          activeScene={draft.activeScene}
+  if (workspaceMode === 'overview') {
+    return (
+      <>
+        <DiyEditorOverview
+          draft={draft}
+          mode={mode}
+          assetUriMap={assetUriMap}
+          submitting={submitting}
+          previewing={previewing}
           onBack={handleRequestLeave}
-          onHelp={handleOpenHelp}
           onSelectScene={(scene) => {
             if (scene === 'foreground' && !draft.summary.hasBackgroundContent) {
-              Alert.alert('请先完成背景图设计', '先完成背景图设计，再进入前景图。');
+              showGlobalToast('请先完成背景图设计');
               return;
             }
-
             selectScene(scene);
-            closeTool();
+            selectElement(undefined);
           }}
+          onEdit={() => {
+            setRulerMode('scale');
+            setWorkspaceMode('fine-editor');
+          }}
+          onUpload={(source) => {
+            void addImageFromPicker(source).then((didStartCrop) => {
+              if (!didStartCrop) return;
+              setRulerMode('scale');
+              setWorkspaceMode('fine-editor');
+            });
+          }}
+          onPreview={handleOpenPreview}
+          onNext={() => {
+            selectScene('foreground');
+            selectElement(undefined);
+          }}
+          onSubmit={handleRequestSubmit}
         />
-      ) : (
-        <View
-          style={{
-            paddingTop: insets.top,
-            height: insets.top + scaleSize(52),
-            justifyContent: 'center',
-            position: 'relative',
-          }}>
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={12}
-            onPress={handleRequestLeave}
-            style={{
-              position: 'absolute',
-              left: scaleSize(14),
-              top: insets.top + scaleSize(14),
-              width: scaleSize(24),
-              height: scaleSize(24),
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <DiyBackIcon size={scaleSize(24)} />
-          </Pressable>
-          <Text
-            style={{
-              marginLeft: scaleSize(38),
-              color: '#15171E',
-              fontSize: scaleSize(16),
-              fontWeight: '500',
-            }}>
-            上传图片DIY
-          </Text>
-          {/* <Pressable
-            accessibilityRole="button"
-            hitSlop={12}
-            onPress={handleOpenHelp}
-            style={{
-              position: 'absolute',
-              right: scaleSize(14),
-              top: insets.top + scaleSize(17),
-              width: scaleSize(18),
-              height: scaleSize(18),
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <DiyHelpCircleIcon size={scaleSize(18)} color="#666666" />
-          </Pressable> */}
-        </View>
-      )}
+        <DiyMissingForegroundDialog
+          visible={missingForegroundConfirmVisible}
+          submitting={submitting}
+          onCancel={() => setMissingForegroundConfirmVisible(false)}
+          onConfirm={() => void handleSubmit()}
+        />
+        <DiyLeaveConfirmSheet
+          visible={leaveConfirmVisible}
+          saving={leaving}
+          onClose={() => {
+            if (!leaving) setLeaveConfirmVisible(false);
+          }}
+          onContinueEdit={() => {
+            if (!leaving) setLeaveConfirmVisible(false);
+          }}
+          onSaveAndLeave={handleConfirmLeave}
+        />
+      </>
+    );
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#F2F2F2' }}>
+      <View style={{ paddingTop: insets.top, height: insets.top + scaleSize(52), justifyContent: 'center', position: 'relative' }}>
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={12}
+          onPress={() => {
+            closeTool();
+            selectElement(undefined);
+            setWorkspaceMode('overview');
+          }}
+          style={{ position: 'absolute', left: scaleSize(14), top: insets.top + scaleSize(14), width: scaleSize(24), height: scaleSize(24), alignItems: 'center', justifyContent: 'center' }}>
+          <DiyBackIcon size={scaleSize(24)} />
+        </Pressable>
+        <Text style={{ color: '#15171E', fontSize: scaleSize(16), fontWeight: '500', textAlign: 'center' }}>
+          {isDualMode ? `编辑-${draft.activeScene === 'background' ? '背景图' : '前景图'}` : '编辑'}
+        </Text>
+        <Pressable onPress={handleOpenPreview} hitSlop={10} style={{ position: 'absolute', right: scaleSize(12), top: insets.top + scaleSize(10), width: scaleSize(32), height: scaleSize(32), alignItems: 'center', justifyContent: 'center' }}>
+          <Image source={FINE_EDITOR_360_ICON} style={{ width: scaleSize(24), height: scaleSize(24) }} />
+        </Pressable>
+      </View>
 
       <View
         onLayout={(event) => {
@@ -1561,7 +1486,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             pointerEvents="box-none"
             style={{
               position: 'absolute',
-              inset: 0,
+              left: 0,
+              right: 0,
+              top: 0,
+              height: Math.max(0, contentHeight - scaleEditorSize(37)),
+              overflow: 'hidden',
             }}>
             <DiyEditorCanvas
               ref={canvasRef}
@@ -1581,10 +1510,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                 }
               }}
               onDoubleTapSelectedText={handleOpenSelectedTextEditor}
+              onSelectTransformMode={setRulerMode}
               viewportScale={1}
               displayScale={canvasDisplayScale}
               interactionWidth={contentWidth}
-              interactionHeight={contentHeight}
+              interactionHeight={Math.max(0, contentHeight - scaleEditorSize(37))}
               canvasOffsetX={canvasFrameLeft}
               canvasOffsetY={canvasFrameTop}
               interactiveSceneKey={draft.activeScene}
@@ -1598,6 +1528,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               showCaseOverlay
               caseBaseImageUri={draft.product.caseBaseImageUri}
               caseBackImageUri={draft.product.caseBackImageUri}
+              caseLineImageUri={draft.product.caseLineImageUri}
               caseMaskImageUri={draft.product.caseMaskImageUri}
               transparentBackground={false}
               showOverflowPreview
@@ -1609,84 +1540,43 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               position: 'absolute',
               left: 0,
               right: 0,
-              bottom: scaleEditorSize(DIY_CONTENT_ACTIONS_BOTTOM),
-              flexDirection: 'row',
-              justifyContent: 'center',
-              gap: scaleEditorSize(12),
+              bottom: 0,
+              height: scaleEditorSize(37),
+              backgroundColor: '#F2F2F2',
+              overflow: 'hidden',
+              zIndex: 20,
             }}>
-            <Pressable
-              disabled={!canUndo}
-              onPress={undo}
-              style={{
-                width: scaleEditorSize(32),
-                height: scaleEditorSize(32),
-                borderRadius: scaleEditorSize(16),
-                backgroundColor: '#FFFFFF',
-                alignItems: 'center',
-                justifyContent: 'center',
-                shadowColor: '#15171E',
-                shadowOpacity: 0.08,
-                shadowRadius: scaleEditorSize(12),
-                shadowOffset: { width: 0, height: scaleEditorSize(6) },
-                elevation: 3,
-              }}>
-              <DiyUndoIcon size={scaleEditorSize(18)} color={canUndo ? '#222222' : '#BFBFBF'} />
-            </Pressable>
+            <DiyEditorRuler
+              mode={rulerMode}
+              disabled={!selectedElement}
+              value={
+                rulerMode === 'rotate'
+                  ? selectedElement?.transform.rotation ?? 0
+                  : selectedElement
+                    ? Math.max(DIY_EDITOR_MIN_SCALE, Math.min(DIY_EDITOR_MAX_SCALE, selectedElement.transform.width / 168))
+                    : 1
+              }
+              onBegin={beginElementGesture}
+              onChange={(value) => {
+                if (!selectedElement) return;
+                if (rulerMode === 'rotate') {
+                  updateSelectedTransform({ rotation: value });
+                  return;
+                }
 
-            <Pressable
-              disabled={!canRedo}
-              onPress={redo}
-              style={{
-                width: scaleEditorSize(32),
-                height: scaleEditorSize(32),
-                borderRadius: scaleEditorSize(16),
-                backgroundColor: '#FFFFFF',
-                alignItems: 'center',
-                justifyContent: 'center',
-                shadowColor: '#15171E',
-                shadowOpacity: 0.08,
-                shadowRadius: scaleEditorSize(12),
-                shadowOffset: { width: 0, height: scaleEditorSize(6) },
-                elevation: 3,
-              }}>
-              <DiyRedoIcon size={scaleEditorSize(18)} color={canRedo ? '#222222' : '#BFBFBF'} />
-            </Pressable>
-
-            <Pressable
-              disabled={isSaveButtonDisabled}
-              onPress={() => void handleSave()}
-              style={{
-                width: scaleEditorSize(70),
-                height: scaleEditorSize(32),
-                borderRadius: scaleEditorSize(16),
-                backgroundColor: hasEditableContent ? '#FFFFFF' : '#E2E2E2',
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: scaleEditorSize(4),
-                shadowColor: '#15171E',
-                shadowOpacity: 0.08,
-                shadowRadius: scaleEditorSize(12),
-                shadowOffset: { width: 0, height: scaleEditorSize(6) },
-                elevation: 3,
-                opacity: isSaveButtonDisabled ? 0.65 : 1,
-              }}>
-              {isSaveButtonLoading ? (
-                <DiySaveLoadingIndicator size={scaleEditorSize(14)} />
-              ) : (
-                <>
-                  <DiySaveIcon size={scaleEditorSize(16)} color={hasEditableContent ? '#222222' : '#A8A8A8'} />
-                  <Text
-                    style={{
-                      color: hasEditableContent ? '#222222' : '#A8A8A8',
-                      fontSize: scaleEditorSize(14),
-                      fontWeight: '400',
-                    }}>
-                    保存
-                  </Text>
-                </>
-              )}
-            </Pressable>
+                const current = selectedElement.transform;
+                const nextWidth = 168 * value;
+                const ratio = nextWidth / Math.max(current.width, 1);
+                const nextHeight = current.height * ratio;
+                updateSelectedTransform({
+                  width: nextWidth,
+                  height: nextHeight,
+                  x: current.x + (current.width - nextWidth) / 2,
+                  y: current.y + (current.height - nextHeight) / 2,
+                });
+              }}
+              onEnd={finishElementGesture}
+            />
           </View>
         </View>
       </View>
@@ -1746,84 +1636,138 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         </View>
       ) : null}
 
-      <View style={{ minHeight: scaleSize(72) }}>
-        <View
-          pointerEvents={selectedElement ? 'none' : 'auto'}
-          accessibilityElementsHidden={Boolean(selectedElement)}
-          importantForAccessibility={selectedElement ? 'no-hide-descendants' : 'auto'}
-          style={{ opacity: selectedElement ? 0 : 1 }}>
-          <DiyEditorToolbar activeTool={uiState.activeTool} onPressTool={handlePressTool} />
-        </View>
+      <View style={{ height: scaleSize(172), position: 'relative' }}>
+        <Pressable
+          onPress={() => handlePressTool('image')}
+          style={{ position: 'absolute', left: scaleSize(20), top: scaleSize(26), width: scaleSize(24), height: scaleSize(36) }}>
+          <Image source={FINE_EDITOR_IMAGE_ICON} resizeMode="contain" style={{ width: '100%', height: '100%' }} />
+        </Pressable>
 
         <View
-          pointerEvents={selectedElement ? 'auto' : 'none'}
-          accessibilityElementsHidden={!selectedElement}
-          importantForAccessibility={selectedElement ? 'auto' : 'no-hide-descendants'}
           style={{
             position: 'absolute',
-            inset: 0,
-            opacity: selectedElement ? 1 : 0,
+            left: scaleSize(65),
+            top: scaleSize(16),
+            width: scaleSize(245),
+            height: scaleSize(56),
+            borderRadius: scaleSize(28),
+            borderWidth: 0.5,
+            borderColor: 'rgba(34,34,34,0.1)',
           }}>
-          <DiyEditorSelectionActions
-            selectedElement={selectedElement}
-            selectedTextFontPresetKey={selectedTextElement?.fontPresetKey ?? textStyleDraft.fontPresetKey}
-            selectedTextColor={selectedTextElement?.color ?? textStyleDraft.color}
-            selectedTextFontSize={selectedTextElement?.fontSize ?? textStyleDraft.fontSize}
-            onBack={() => selectElement(undefined)}
-            onDuplicate={duplicateSelectedElement}
-            onFlipHorizontal={() => flipSelectedElement('horizontal')}
-            onFlipVertical={() => flipSelectedElement('vertical')}
-            onBringToFront={() => moveSelectedLayerToEdge('front')}
-            onSendToBack={() => moveSelectedLayerToEdge('back')}
-            onSelectTextFontPreset={handleSelectTextFontPreset}
-            onSelectTextColor={handleSelectTextColor}
-            onDecreaseTextFontSize={() => handleAdjustTextFontSize(-DIY_TEXT_FONT_SIZE_STEP)}
-            onIncreaseTextFontSize={() => handleAdjustTextFontSize(DIY_TEXT_FONT_SIZE_STEP)}
-          />
+          {(
+            rulerMode === 'rotate'
+              ? [
+                  { key: 'duplicate', label: '复制', icon: FINE_EDITOR_DUPLICATE_ICON, left: 14.5, onPress: duplicateSelectedElement },
+                  { key: 'front', label: '置顶', icon: FINE_EDITOR_FRONT_ICON, left: 71.5, onPress: () => moveSelectedLayerToEdge('front') },
+                  { key: 'horizontal', label: '水平', icon: FINE_EDITOR_FLIP_HORIZONTAL_ICON, left: 128.5, onPress: () => flipSelectedElement('horizontal') },
+                  { key: 'vertical', label: '垂直', icon: FINE_EDITOR_FLIP_VERTICAL_ICON, left: 185.5, onPress: () => flipSelectedElement('vertical') },
+                ]
+              : [
+                  { key: 'duplicate', label: '复制', icon: FINE_EDITOR_DUPLICATE_ICON, left: 71.5, onPress: duplicateSelectedElement },
+                  { key: 'front', label: '置顶', icon: FINE_EDITOR_FRONT_ICON, left: 128.5, onPress: () => moveSelectedLayerToEdge('front') },
+                ]
+          ).map((item) => (
+            <Pressable
+              key={item.key}
+              disabled={!selectedElement}
+              onPress={item.onPress}
+              style={{
+                position: 'absolute',
+                left: scaleSize(item.left),
+                top: scaleSize(7),
+                width: scaleSize(45),
+                height: scaleSize(42),
+                alignItems: 'center',
+                opacity: selectedElement ? 1 : 0.35,
+              }}>
+              <Image
+                source={item.icon}
+                resizeMode="contain"
+                style={{ position: 'absolute', left: scaleSize(14.5), top: scaleSize(4), width: scaleSize(16), height: scaleSize(16) }}
+              />
+              <Text
+                style={{
+                  position: 'absolute',
+                  top: scaleSize(24),
+                  width: scaleSize(45),
+                  color: 'rgba(28,28,30,0.7)',
+                  fontSize: scaleSize(12),
+                  textAlign: 'center',
+                }}>
+                {item.label}
+              </Text>
+            </Pressable>
+          ))}
         </View>
-      </View>
-      {isDualMode && draft.activeScene === 'background' ? (
+
+        <Pressable
+          onPress={() => handlePressTool('layers')}
+          style={{ position: 'absolute', left: scaleSize(331), top: scaleSize(26), width: scaleSize(24), height: scaleSize(36) }}>
+          <Image source={FINE_EDITOR_LAYERS_ICON} resizeMode="contain" style={{ width: '100%', height: '100%' }} />
+        </Pressable>
+
         <View
           style={{
-            backgroundColor: '#F2F2F2',
-            // 与 DiyEditorFooter 保持完全一致的容器尺寸，避免切场景时底栏高度跳变。
-            minHeight: scaleSize(68) + footerTopGap + bottomSafeSpacing,
-            paddingTop: footerTopGap,
-            paddingBottom: bottomSafeSpacing,
+            position: 'absolute',
+            left: scaleSize(139.5),
+            top: scaleSize(99),
+            width: scaleSize(96),
+            height: scaleSize(28),
+            flexDirection: 'row',
+            gap: scaleSize(40),
           }}>
-          <Pressable
-            disabled={!canAdvanceToForeground}
-            onPress={() => {
-              if (!canAdvanceToForeground) {
-                Alert.alert('请先完成背景图设计', '先添加背景图内容后再进入下一步。');
-                return;
-              }
-
-              selectScene('foreground');
-              closeTool();
-              selectElement(undefined);
-            }}
-            style={{
-              width: scaleSize(335),
-              height: scaleSize(50),
-              borderRadius: scaleSize(25),
-              backgroundColor: canAdvanceToForeground ? '#222222' : '#C8C8C8',
-              alignSelf: 'center',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <Text style={{ color: '#FFFFFF', fontSize: scaleSize(16), fontWeight: '500' }}>下一步</Text>
-          </Pressable>
+          {(['scale', 'rotate'] as const).map((item) => {
+            const active = rulerMode === item;
+            return (
+              <Pressable
+                key={item}
+                onPress={() => setRulerMode(item)}
+                style={{ width: scaleSize(28), height: scaleSize(28), position: 'relative' }}>
+                <Text
+                  style={{
+                    width: scaleSize(28),
+                    color: active ? '#1C1C1E' : 'rgba(28,28,30,0.5)',
+                    fontSize: scaleSize(14),
+                    textAlign: 'center',
+                  }}>
+                  {item === 'scale' ? '缩放' : '旋转'}
+                </Text>
+                {active ? (
+                  <View
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      bottom: 0,
+                      width: scaleSize(28),
+                      height: scaleSize(2),
+                      backgroundColor: '#1C1C1E',
+                    }}
+                  />
+                ) : null}
+              </Pressable>
+            );
+          })}
         </View>
-      ) : (
-        <DiyEditorFooter
-          onPreview={handleOpenPreview}
-          onSubmit={handleOpenSubmitConfirm}
-          previewing={previewing}
-          submitting={submitting}
-          submitDisabled={!hasEditableContent}
-        />
-      )}
+
+        <Pressable
+          onPress={() => {
+            if (selectedElement) deleteElementById(selectedElement.id);
+            else setWorkspaceMode('overview');
+          }}
+          style={{ position: 'absolute', left: scaleSize(20), top: scaleSize(88), width: scaleSize(50), height: scaleSize(50), borderRadius: scaleSize(25), backgroundColor: '#1C1C1E', alignItems: 'center', justifyContent: 'center' }}>
+          <Image source={FINE_EDITOR_CLOSE_ICON} style={{ width: scaleSize(34), height: scaleSize(34) }} />
+        </Pressable>
+        <Pressable
+          onPress={async () => {
+            closeTool();
+            selectElement(undefined);
+            await handleSave({ showLoading: false });
+            setWorkspaceMode('overview');
+          }}
+          style={{ position: 'absolute', right: scaleSize(20), top: scaleSize(88), width: scaleSize(50), height: scaleSize(50), borderRadius: scaleSize(25), backgroundColor: '#1C1C1E', alignItems: 'center', justifyContent: 'center' }}>
+          <Image source={FINE_EDITOR_CONFIRM_ICON} style={{ width: scaleSize(34), height: scaleSize(34) }} />
+        </Pressable>
+      </View>
 
       <DiyImagePanel
         visible={uiState.activeTool === 'image'}
@@ -1887,31 +1831,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         closeOnOverlayPress={false}
       />
 
-      <DiyHelpModal
-        visible={helpVisible}
-        isDualMode={isDualMode}
-        onClose={() => setHelpVisible(false)}
-      />
-
-      <DiyEditorSubmitConfirmModal
-        visible={submitConfirmVisible}
+      <DiyMissingForegroundDialog
+        visible={missingForegroundConfirmVisible}
         submitting={submitting}
-        onCancel={() => {
-          submitAfterSheetCloseRef.current = false;
-          setSubmitConfirmVisible(false);
-        }}
-        onConfirm={() => {
-          submitAfterSheetCloseRef.current = true;
-          setSubmitConfirmVisible(false);
-        }}
-        onAfterClose={() => {
-          if (!submitAfterSheetCloseRef.current) {
-            return;
-          }
-
-          submitAfterSheetCloseRef.current = false;
-          void handleSubmit();
-        }}
+        onCancel={() => setMissingForegroundConfirmVisible(false)}
+        onConfirm={() => void handleSubmit()}
       />
 
       <DiyLeaveConfirmSheet

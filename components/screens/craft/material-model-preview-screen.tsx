@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -36,7 +37,7 @@ function BackButton({ size }: { size: number }) {
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M15.5 4L8 12L15.5 20"
-        stroke="#222222"
+        stroke="#FFFFFF"
         strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -63,14 +64,9 @@ function ArrowButton({
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: 'rgba(255,255,255,0.14)',
         alignItems: 'center',
         justifyContent: 'center',
-        shadowColor: '#15171E',
-        shadowOpacity: 0.08,
-        shadowRadius: 16,
-        shadowOffset: { width: 0, height: 8 },
-        elevation: 3,
       }}>
       <Svg
         width={size}
@@ -80,7 +76,7 @@ function ArrowButton({
         style={{ transform: [{ scaleX: direction === 'left' ? 1 : -1 }] }}>
         <Path
           d="M20.5 11L14 18L20.5 25"
-          stroke="#222222"
+          stroke="#FFFFFF"
           strokeWidth={2.5}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -194,9 +190,10 @@ export function MaterialModelPreviewScreen() {
 
   if (loading || !selectedMaterial) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="small" color="#222222" />
-        <Text style={{ marginTop: scaleSize(10), color: '#222222', fontSize: scaleSize(14) }}>
+      <View style={{ flex: 1, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center' }}>
+        <StatusBar style="light" />
+        <ActivityIndicator size="small" color="#FFFFFF" />
+        <Text style={{ marginTop: scaleSize(10), color: '#FFFFFF', fontSize: scaleSize(14) }}>
           正在加载材质预览...
         </Text>
       </View>
@@ -204,7 +201,8 @@ export function MaterialModelPreviewScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+    <View style={{ flex: 1, backgroundColor: '#000000' }}>
+      <StatusBar style="light" />
       <View
         style={{
           paddingTop: insets.top,
@@ -244,7 +242,7 @@ export function MaterialModelPreviewScreen() {
               left: scaleSize(26),
               top: scaleSize(11),
               right: 0,
-              color: '#222222',
+              color: '#FFFFFF',
               fontSize: scaleSize(16),
               fontWeight: '500',
             }}>
@@ -275,8 +273,7 @@ export function MaterialModelPreviewScreen() {
             style={{
               width: stageWidth,
               height: stageHeight,
-              borderRadius: scaleSize(18),
-              backgroundColor: '#FFFFFF',
+              backgroundColor: '#000000',
               alignItems: 'center',
               justifyContent: 'center',
               overflow: 'hidden',
@@ -289,15 +286,18 @@ export function MaterialModelPreviewScreen() {
               modelCacheStrategy="cache-first"
               renderQuality="high"
               expectModel
-              allowZRotation={false}
+              allowZRotation
+              backgroundColor="#000000"
+              presentationMode="blackGrid"
+              hideModelFallbackMessage
               style={{
                 width: '100%',
                 height: '100%',
-                backgroundColor: '#FFFFFF',
+                backgroundColor: '#000000',
               }}
               imageStyle={{
-                width: '96%',
-                height: '96%',
+                width: '100%',
+                height: '100%',
               }}
             />
           </View>
@@ -332,8 +332,7 @@ export function MaterialModelPreviewScreen() {
             width: stageWidth,
             marginTop: scaleSize(0),
             minHeight: scaleSize(72),
-            borderRadius: scaleSize(18),
-            backgroundColor: '#FFFFFF',
+            backgroundColor: '#000000',
             paddingHorizontal: scaleSize(18),
             paddingVertical: scaleSize(16),
             alignItems: 'center',
@@ -348,14 +347,14 @@ export function MaterialModelPreviewScreen() {
             <Text
               numberOfLines={1}
               style={{
-                color: '#3D3D3D',
+                color: '#FFFFFF',
                 fontSize: scaleSize(12),
                 textAlign: 'center',
               }}>
               {selectedMaterial.label || '当前预览'}
             </Text>
             <View style={{ marginLeft: scaleSize(3) }}>
-              <RotateIndicatorIcon size={scaleSize(20)} color="#222222" />
+              <RotateIndicatorIcon size={scaleSize(20)} color="#FFFFFF" />
             </View>
           </View>
         </View>

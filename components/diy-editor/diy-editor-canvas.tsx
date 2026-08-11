@@ -43,6 +43,8 @@ type DiyEditorCanvasProps = {
   onDeleteSelected?: () => void;
   /** 双击当前选中的文字元素时触发。 */
   onDoubleTapSelectedText?: () => void;
+  /** 选中框缩放/旋转控制点操作时同步底部刻度尺模式。 */
+  onSelectTransformMode?: (mode: 'scale' | 'rotate') => void;
   /** 画布视口缩放系数，用于把手势位移换算回逻辑坐标。 */
   viewportScale?: number;
   /** 视觉显示缩放，仅影响画布在页面里的展示大小。 */
@@ -69,6 +71,8 @@ type DiyEditorCanvasProps = {
   caseBaseImageUri?: string;
   /** 手机真图/背图，显示在用户图层下方。 */
   caseBackImageUri?: string;
+  /** 有设计内容时展示的手机壳线稿图，不参与用户图层裁切。 */
+  caseLineImageUri?: string;
   /** 手机壳遮罩透明图，显示在最顶层。 */
   caseMaskImageUri?: string;
   /** 是否显示磁吸环覆盖层。 */
@@ -99,6 +103,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     onFinishGesture,
     onDeleteSelected,
     onDoubleTapSelectedText,
+    onSelectTransformMode,
     viewportScale = 1,
     displayScale = 1,
     interactionWidth,
@@ -112,6 +117,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     showCaseOverlay = true,
     caseBaseImageUri,
     caseBackImageUri,
+    caseLineImageUri,
     caseMaskImageUri,
     showMagSafeRing = false,
     transparentBackground = false,
@@ -130,11 +136,21 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const scaleCanvasValue = (value: number) => scaleSize(value) * displayScale;
   const [resolvedCaseBaseImageUri, setResolvedCaseBaseImageUri] = useState(caseBaseImageUri);
   const [resolvedCaseBackImageUri, setResolvedCaseBackImageUri] = useState(caseBackImageUri);
+  const [resolvedCaseLineImageUri, setResolvedCaseLineImageUri] = useState(caseLineImageUri);
   const [resolvedCaseMaskImageUri, setResolvedCaseMaskImageUri] = useState(caseMaskImageUri);
   const caseBackSource = resolvedCaseBackImageUri || resolvedCaseBaseImageUri
     ? { uri: resolvedCaseBackImageUri ?? resolvedCaseBaseImageUri ?? '' }
     : PHONE_CASE_IMAGE;
-  const caseMaskSource = resolvedCaseMaskImageUri ? { uri: resolvedCaseMaskImageUri } : undefined;
+  const caseDisplaySource = resolvedCaseLineImageUri
+    ? { uri: resolvedCaseLineImageUri }
+    : caseBackSource;
+  // In the fine editor the line drawing is the visible frame. The edit-mask
+  // image is only a fallback for older models that do not provide modelDrawImg.
+  const caseOverlaySource = resolvedCaseLineImageUri
+    ? { uri: resolvedCaseLineImageUri }
+    : resolvedCaseMaskImageUri
+      ? { uri: resolvedCaseMaskImageUri }
+      : undefined;
   const magSafeRingWidth = canvasWidth * 0.42;
   const magSafeRingHeight = magSafeRingWidth * (394 / 288);
   const magSafeRingLeft = (canvasWidth - magSafeRingWidth) / 2;
@@ -154,21 +170,23 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     void Promise.all([
       resolveCachedDeviceAssetUri(caseBaseImageUri, { strategy: 'fast', priority: 'high' }),
       resolveCachedDeviceAssetUri(caseBackImageUri, { strategy: 'fast', priority: 'high' }),
+      resolveCachedDeviceAssetUri(caseLineImageUri, { strategy: 'fast', priority: 'high' }),
       resolveCachedDeviceAssetUri(caseMaskImageUri, { strategy: 'fast', priority: 'high' }),
-    ]).then(([baseUri, backUri, maskUri]) => {
+    ]).then(([baseUri, backUri, lineUri, maskUri]) => {
       if (cancelled) {
         return;
       }
 
       setResolvedCaseBaseImageUri(baseUri || caseBaseImageUri);
       setResolvedCaseBackImageUri(backUri || caseBackImageUri);
+      setResolvedCaseLineImageUri(lineUri || caseLineImageUri);
       setResolvedCaseMaskImageUri(maskUri || caseMaskImageUri);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [caseBackImageUri, caseBaseImageUri, caseMaskImageUri]);
+  }, [caseBackImageUri, caseBaseImageUri, caseLineImageUri, caseMaskImageUri]);
 
   /**
    * 渲染单个画布元素，使用优化的 memo 组件。
@@ -390,7 +408,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         {showCaseOverlay ? (
           <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
             <Image
-              source={caseBackSource}
+              source={caseDisplaySource}
               resizeMode="contain"
               style={{
                 position: 'absolute',
@@ -430,10 +448,10 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           renderLayerContent()
         )}
 
-        {showCaseOverlay && caseMaskSource ? (
+        {showCaseOverlay && caseOverlaySource ? (
           <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
             <Image
-              source={caseMaskSource}
+              source={caseOverlaySource}
               resizeMode="contain"
               style={{
                 position: 'absolute',
@@ -483,6 +501,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
             onUpdateTransform={onUpdateTransform}
             onFinishGesture={onFinishGesture}
             onDelete={onDeleteSelected}
+            onSelectTransformMode={onSelectTransformMode}
             onDoubleTap={
               selectedElementForOverlay.type === 'text' ? onDoubleTapSelectedText : undefined
             }
