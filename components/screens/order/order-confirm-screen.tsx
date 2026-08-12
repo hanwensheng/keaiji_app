@@ -55,10 +55,10 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
     brandName: draft.product.brandName,
     modelId: draft.product.modelId,
     previewUri:
-      draft.renderedPreviewRemoteUri ??
       draft.renderedPreviewUri ??
-      draft.summary.renderedPreviewRemoteUri ??
       draft.summary.renderedPreviewUri ??
+      draft.renderedPreviewRemoteUri ??
+      draft.summary.renderedPreviewRemoteUri ??
       draft.summary.coverPreviewUri,
     caseBackImageUri: draft.product.caseBackImageUri ?? draft.product.caseBaseImageUri,
     caseMaterialImageUri: draft.product.caseMaterialImageUri,

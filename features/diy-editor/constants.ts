@@ -33,6 +33,11 @@ export const DIY_CANVAS_WIDTH = 220;
 export const DIY_CANVAS_HEIGHT = 460;
 
 /**
+ * 双层设计前景场景中，背景图的默认展示透明度。
+ */
+export const DIY_DEFAULT_DUAL_BACKGROUND_OPACITY = 0.5;
+
+/**
  * 画布内元素的最小宽高。
  */
 export const DIY_MIN_ELEMENT_SIZE = 36;

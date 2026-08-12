@@ -549,7 +549,6 @@ export function SelectCraftScreen() {
   const [myDesignRefreshing, setMyDesignRefreshing] = useState(false);
   const [hasResolvedMyDesigns, setHasResolvedMyDesigns] = useState(false);
   const [hasResolvedDraftOnce, setHasResolvedDraftOnce] = useState(false);
-  const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
   const [draftDeleteConfirmVisible, setDraftDeleteConfirmVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -1218,7 +1217,7 @@ export function SelectCraftScreen() {
     showToast,
   ]);
 
-  const handleOpenSubmitConfirm = useCallback(() => {
+  const handleOpenSubmitConfirm = useCallback(async () => {
     const orderConfirmReturnTo = currentDraftId
       ? `/order-confirm?draftId=${encodeURIComponent(currentDraftId)}`
       : currentReturnTo || '/home';
@@ -1234,23 +1233,11 @@ export function SelectCraftScreen() {
       return;
     }
 
-    setSubmitConfirmVisible(true);
-  }, [currentDraftId, currentReturnTo, hasGeneratedPrintImages, requireLogin, showToast]);
-
-  /**
-   * 当前草稿已在编辑器提交时持久化，这里只负责进入下单链路。
-   */
-  const handleSubmitOrder = useCallback(async () => {
-    if (!currentDraftId) {
-      return;
-    }
-
     if (!getAccessToken()) {
-      setSubmitConfirmVisible(false);
       router.replace({
         pathname: '/mine-login',
         params: {
-          returnTo: `/order-confirm?draftId=${encodeURIComponent(currentDraftId)}`,
+          returnTo: `/order-confirm?draftId=${encodeURIComponent(currentDraftId ?? '')}`,
         },
       });
       return;
@@ -1258,7 +1245,6 @@ export function SelectCraftScreen() {
 
     try {
       setSubmitting(true);
-      setSubmitConfirmVisible(false);
       router.push({
         pathname: '/order-confirm',
         params: {
@@ -1279,7 +1265,7 @@ export function SelectCraftScreen() {
     } finally {
       setSubmitting(false);
     }
-  }, [currentDraftId, router, showToast]);
+  }, [currentDraftId, currentReturnTo, hasGeneratedPrintImages, requireLogin, router, showToast]);
 
   /**
    * 删除当前工艺草稿，并自动切换到下一个可用草稿。
@@ -1554,19 +1540,6 @@ export function SelectCraftScreen() {
           </View>
         </View>
       ) : null}
-      <ConfirmActionSheet
-        visible={submitConfirmVisible}
-        title="提交确认"
-        description="您确定完成了手机壳设计吗?"
-        cancelLabel="继续编辑"
-        confirmLabel="发起订单"
-        loading={submitting}
-        loadingLabel="提交中..."
-        onCancel={() => setSubmitConfirmVisible(false)}
-        onConfirm={() => {
-          void handleSubmitOrder();
-        }}
-      />
       <ConfirmActionSheet
         visible={draftDeleteConfirmVisible}
         title="确认删除该设计?"

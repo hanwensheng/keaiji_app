@@ -1,6 +1,7 @@
 import {
   DIY_CANVAS_HEIGHT,
   DIY_CANVAS_WIDTH,
+  DIY_DEFAULT_DUAL_BACKGROUND_OPACITY,
   DIY_DEFAULT_IMAGE_MAX_HEIGHT,
   DIY_DEFAULT_IMAGE_MAX_WIDTH,
   DIY_DEFAULT_STICKER_FONT_SIZE,
@@ -160,17 +161,25 @@ export function moveSceneElementLayer(
     return scene;
   }
 
-  const next = [...sorted];
-  const [currentItem] = next.splice(currentIndex, 1);
-  next.splice(targetIndex, 0, currentItem);
-  const nextZIndexById = new Map(next.map((item, index) => [item.id, index + 1]));
+  const currentItem = sorted[currentIndex];
+  const targetItem = sorted[targetIndex];
 
   return {
     ...scene,
-    elements: scene.elements.map((item) => ({
-      ...item,
-      zIndex: nextZIndexById.get(item.id) ?? item.zIndex,
-    })),
+    // Keep native nodes and every unrelated element object stable. Only the two
+    // neighboring layers exchange stacking values, so image sources and layout
+    // props are not rebuilt during an up/down action.
+    elements: scene.elements.map((item) => {
+      if (item.id === currentItem.id) {
+        return { ...item, zIndex: targetItem.zIndex };
+      }
+
+      if (item.id === targetItem.id) {
+        return { ...item, zIndex: currentItem.zIndex };
+      }
+
+      return item;
+    }),
   };
 }
 
@@ -229,25 +238,29 @@ export function moveSceneElementToEdge(
     return scene;
   }
 
-  const next = [...sorted];
-  const [currentItem] = next.splice(currentIndex, 1);
+  const currentItem = sorted[currentIndex];
+  const nextZIndexById = new Map<string, number>();
 
   if (edge === 'front') {
-    next.push(currentItem);
+    sorted.slice(currentIndex + 1).forEach((item) => {
+      nextZIndexById.set(item.id, item.zIndex - 1);
+    });
+    nextZIndexById.set(currentItem.id, sorted[sorted.length - 1].zIndex);
   } else {
-    next.unshift(currentItem);
+    sorted.slice(0, currentIndex).forEach((item) => {
+      nextZIndexById.set(item.id, item.zIndex + 1);
+    });
+    nextZIndexById.set(currentItem.id, sorted[0].zIndex);
   }
-
-  const nextZIndexById = new Map(next.map((item, index) => [item.id, index + 1]));
 
   return {
     ...scene,
-    // Keep the backing array order stable. The canvas uses zIndex for visual
-    // ordering, avoiding Fabric/MaskedView child remounts during layer changes.
-    elements: scene.elements.map((item) => ({
-      ...item,
-      zIndex: nextZIndexById.get(item.id) ?? item.zIndex,
-    })),
+    // Keep zIndex values bounded while preserving every native node and image
+    // source. Only layers crossed by the selected element receive a style update.
+    elements: scene.elements.map((item) => {
+      const nextZIndex = nextZIndexById.get(item.id);
+      return nextZIndex === undefined ? item : { ...item, zIndex: nextZIndex };
+    }),
   };
 }
 
@@ -438,7 +451,7 @@ export function createEmptyDraft(params: {
       background: createEmptyScene('background'),
       foreground: {
         ...createEmptyScene('foreground'),
-        backgroundOpacity: craftMode === 'dual' ? 0.7 : 1,
+        backgroundOpacity: craftMode === 'dual' ? DIY_DEFAULT_DUAL_BACKGROUND_OPACITY : 1,
       },
     },
     assets: [],

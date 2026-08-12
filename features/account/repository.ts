@@ -260,7 +260,8 @@ function toRemoteAddressPayload(
     addressType: 'home',
     province: province || undefined,
     city: city || undefined,
-    district: district || undefined,
+    // 后端要求 district 必传；地址解析只识别到省市时，用城市名兜底保存。
+    district: district || city || province || undefined,
     detailAddress: normalizedInput.addressLine,
     isDefault: normalizedInput.isDefault ? 1 : 0,
     country: countryId || 1,

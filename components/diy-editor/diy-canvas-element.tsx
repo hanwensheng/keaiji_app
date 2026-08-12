@@ -28,6 +28,8 @@ type DiyCanvasElementProps = {
   disablePress?: boolean;
   /** 导出贴图时忽略编辑态透明度，确保成品贴图始终 100% 不透明。 */
   ignoreOpacity?: boolean;
+  /** 导出画布中的图片加载结束。 */
+  onImageLoadEnd?: () => void;
 };
 
 /**
@@ -46,6 +48,7 @@ const DiyCanvasElementBase = ({
   onPress,
   disablePress = false,
   ignoreOpacity = false,
+  onImageLoadEnd,
 }: DiyCanvasElementProps) => {
   const elementOpacity = element.visible ? (ignoreOpacity ? 1 : element.opacity) : 0;
   const pressDisabled = disablePress || isSelected || !element.visible || !isInteractive;
@@ -58,6 +61,7 @@ const DiyCanvasElementBase = ({
     top: offsetY + element.transform.y * renderScale,
     width: element.transform.width * renderScale,
     height: element.transform.height * renderScale,
+    zIndex: element.zIndex,
     opacity: elementOpacity,
     transform: [
       { scaleX: element.transform.flipX ? -1 : 1 },
@@ -82,6 +86,7 @@ const DiyCanvasElementBase = ({
           <Image
             source={imageSource}
             fadeDuration={0}
+            onLoadEnd={onImageLoadEnd}
             style={{
               width: '100%',
               height: '100%',
@@ -130,6 +135,7 @@ const DiyCanvasElementBase = ({
         <Image
           source={{ uri: element.imageUri }}
           fadeDuration={0}
+          onLoadEnd={onImageLoadEnd}
           resizeMode="contain"
           style={{
             width: '100%',
@@ -169,6 +175,7 @@ export const DiyCanvasElement = memo(DiyCanvasElementBase, (prev, next) => {
     prev.element.transform.flipY === next.element.transform.flipY &&
     prev.element.opacity === next.element.opacity &&
     prev.element.visible === next.element.visible &&
+    prev.element.zIndex === next.element.zIndex &&
     prev.isSelected === next.isSelected &&
     prev.isInteractive === next.isInteractive &&
     prev.renderScale === next.renderScale &&
@@ -177,6 +184,7 @@ export const DiyCanvasElement = memo(DiyCanvasElementBase, (prev, next) => {
     prev.layerOpacity === next.layerOpacity &&
     prev.disablePress === next.disablePress &&
     prev.ignoreOpacity === next.ignoreOpacity &&
+    prev.onImageLoadEnd === next.onImageLoadEnd &&
     prev.assetUri === next.assetUri &&
     // 文字元素特有属性
     (prev.element.type !== 'text' ||

@@ -573,6 +573,8 @@ export function DiyImageCropScreen() {
                     borderWidth: scaleSize(2),
                     borderColor: '#FFFFFF',
                     backgroundColor: 'transparent',
+                    // Keep the rule-of-thirds guides inside the draggable crop frame.
+                    overflow: 'hidden',
                   }}>
                   <View
                     pointerEvents="none"

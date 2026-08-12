@@ -123,21 +123,28 @@ export function DesignPreviewScreen() {
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
       <StatusBar style="light" />
       <View
+        pointerEvents="box-none"
         style={{
           paddingTop: insets.top,
           paddingHorizontal: scaleSize(12),
+          zIndex: 100,
+          elevation: 100,
         }}>
         <View
           style={{
             height: scaleSize(44),
             position: 'relative',
             width: '100%',
+            zIndex: 100,
+            elevation: 100,
           }}>
           <View
             style={{
               position: 'absolute',
               left: 0,
               top: scaleSize(10),
+              zIndex: 101,
+              elevation: 101,
             }}>
             <Pressable
               accessibilityRole="button"
@@ -148,6 +155,8 @@ export function DesignPreviewScreen() {
                 height: scaleSize(24),
                 alignItems: 'center',
                 justifyContent: 'center',
+                zIndex: 101,
+                elevation: 101,
               }}>
               <BackButton size={scaleSize(24)} color="#FFFFFF" />
             </Pressable>
@@ -176,6 +185,7 @@ export function DesignPreviewScreen() {
           paddingTop: scaleSize(10),
           alignItems: 'center',
           justifyContent: 'flex-end',
+          zIndex: 1,
         }}>
         <View
           style={{

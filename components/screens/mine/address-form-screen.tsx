@@ -300,7 +300,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
                 }}>
                 +86
               </Text>
-              <MineChevronDownIcon size={scaleSize(12)} />
+              {/* <MineChevronDownIcon size={scaleSize(12)} /> */}
               <View style={{ flex: 1, marginLeft: scaleSize(8) }}>
                 <AddressInlineInput
                   keyboardType="number-pad"

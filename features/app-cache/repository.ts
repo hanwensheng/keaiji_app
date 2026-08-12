@@ -1,25 +1,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import {
-  DIY_ACTIVE_DRAFT_STORAGE_KEY,
-  DIY_DRAFT_INDEX_STORAGE_KEY,
-  DIY_DRAFT_ROOT_DIR,
-} from '@/features/diy-editor/constants';
-import { deleteDirectoryIfExists, getDocumentDirectory, IS_WEB } from '@/utils/file-system';
+import { clearAllDiyDrafts } from '@/features/diy-editor/repository';
+import { IS_WEB } from '@/utils/file-system';
 
 import { clearModelCache } from './model-cache';
 
 const ACCOUNT_LOCAL_STORAGE_KEYS = new Set([
   'account.profile.v1',
-  DIY_ACTIVE_DRAFT_STORAGE_KEY,
-  DIY_DRAFT_INDEX_STORAGE_KEY,
 ]);
 
 function isAccountLocalStorageKey(key: string) {
   return (
     ACCOUNT_LOCAL_STORAGE_KEYS.has(key) ||
-    key.startsWith('order.records.v1') ||
-    key.startsWith(`${DIY_DRAFT_ROOT_DIR}:`)
+    key.startsWith('order.records.v1')
   );
 }
 
@@ -35,15 +28,7 @@ export async function clearAccountLocalData() {
     await AsyncStorage.multiRemove(keysToRemove);
   }
 
-  try {
-    if (IS_WEB) {
-      return;
-    }
-
-    await deleteDirectoryIfExists(getDocumentDirectory(DIY_DRAFT_ROOT_DIR));
-  } catch {
-    // 草稿目录不存在时忽略。
-  }
+  await clearAllDiyDrafts();
 }
 
 /**
@@ -52,6 +37,8 @@ export async function clearAccountLocalData() {
  * 以便隐藏入口触发后尽量恢复到首次进入时的页面状态。
  */
 export async function clearAllAppCaches() {
+  await clearAllDiyDrafts();
+
   const storageKeys = await AsyncStorage.getAllKeys();
 
   if (storageKeys.length > 0) {
@@ -64,7 +51,6 @@ export async function clearAllAppCaches() {
     }
 
     await clearModelCache();
-    await deleteDirectoryIfExists(getDocumentDirectory(DIY_DRAFT_ROOT_DIR));
   } catch {
     // 草稿目录不存在时忽略。
   }

@@ -20,6 +20,7 @@ import { extractRemoteArray, readRemoteNumber, readRemoteString } from '@/utils/
 
 import {
   DIY_ACTIVE_DRAFT_STORAGE_KEY,
+  DIY_DEFAULT_DUAL_BACKGROUND_OPACITY,
   DIY_DRAFT_INDEX_STORAGE_KEY,
   DIY_DRAFT_ROOT_DIR,
   DIY_DRAFT_SCHEMA_VERSION,
@@ -50,6 +51,8 @@ import {
  * 同一草稿的保存必须串行，避免自动保存的旧快照晚于新快照写回文件。
  */
 const draftSaveQueues = new Map<string, Promise<unknown>>();
+let draftStorageGeneration = 0;
+const clearedDraftIds = new Set<string>();
 
 /**
  * 获取 DIY 草稿根目录。
@@ -286,6 +289,14 @@ function restorePersistedDraftRenderedImages(draft: DiyDraft) {
   }
 
   const draftDirectory = getDraftDirectory(draft.draftId);
+  const resolveCurrentDraftFile = (fileName?: string) => {
+    if (!fileName) {
+      return undefined;
+    }
+
+    const file = new File(draftDirectory, fileName);
+    return file.exists ? file.uri : undefined;
+  };
   const resolvePersistedUri = (legacyFileName: string, fallbackUri?: string) => {
     try {
       if (fallbackUri) {
@@ -293,10 +304,17 @@ function restorePersistedDraftRenderedImages(draft: DiyDraft) {
         if (currentFile.exists) {
           return currentFile.uri;
         }
+
+        const versionedFileName = decodeURIComponent(
+          fallbackUri.split(/[?#]/, 1)[0]?.split('/').pop() ?? ''
+        );
+        const versionedUri = resolveCurrentDraftFile(versionedFileName);
+        if (versionedUri) {
+          return versionedUri;
+        }
       }
 
-      const legacyFile = new File(draftDirectory, legacyFileName);
-      return legacyFile.exists ? legacyFile.uri : fallbackUri;
+      return resolveCurrentDraftFile(legacyFileName) ?? fallbackUri;
     } catch {
       return fallbackUri;
     }
@@ -305,6 +323,27 @@ function restorePersistedDraftRenderedImages(draft: DiyDraft) {
   draft.renderedPreviewUri = resolvePersistedUri('rendered_preview.png', draft.renderedPreviewUri);
   draft.printImg1Uri = resolvePersistedUri('print_img_1.png', draft.printImg1Uri);
   draft.printImg2Uri = resolvePersistedUri('print_img_2.png', draft.printImg2Uri);
+
+  const assetsDirectory = getDraftAssetsDirectory(draft.draftId);
+  draft.assets = draft.assets.map((asset) => {
+    try {
+      const currentFile = new File(asset.uri);
+      if (currentFile.exists) {
+        return asset;
+      }
+
+      const assetFileName = asset.fileName || decodeURIComponent(
+        asset.uri.split(/[?#]/, 1)[0]?.split('/').pop() ?? ''
+      );
+      const persistedFile = assetFileName ? new File(assetsDirectory, assetFileName) : undefined;
+
+      return persistedFile?.exists
+        ? { ...asset, uri: persistedFile.uri }
+        : asset;
+    } catch {
+      return asset;
+    }
+  });
 }
 
 /**
@@ -341,7 +380,8 @@ function clearDraftEditorContent(draft: DiyDraft) {
   draft.scenes.background.elements = [];
   draft.scenes.background.backgroundOpacity = 1;
   draft.scenes.foreground.elements = [];
-  draft.scenes.foreground.backgroundOpacity = draft.product.craftMode === 'dual' ? 0.7 : 1;
+  draft.scenes.foreground.backgroundOpacity =
+    draft.product.craftMode === 'dual' ? DIY_DEFAULT_DUAL_BACKGROUND_OPACITY : 1;
   draft.assets = [];
   clearDraftRenderedImages(draft);
   draft.factoryTifStatus = 'idle';
@@ -652,6 +692,40 @@ export async function clearActiveDiyDraftId() {
 }
 
 /**
+ * 清除当前设备上的全部 DIY 草稿。
+ * 账号注销时必须等待已排队的保存结束，并阻止旧编辑器回调在清理后写回草稿。
+ */
+export async function clearAllDiyDrafts() {
+  const cleanupGeneration = draftStorageGeneration + 1;
+  draftStorageGeneration = cleanupGeneration;
+
+  const indexedDraftIds = (await readStoredDiyDraftIndex()).map((item) => item.draftId);
+  indexedDraftIds.forEach((draftId) => clearedDraftIds.add(draftId));
+  draftSaveQueues.forEach((_task, draftId) => clearedDraftIds.add(draftId));
+
+  const pendingSaves = [...draftSaveQueues.values()];
+  if (pendingSaves.length > 0) {
+    await Promise.all(pendingSaves.map((task) => task.catch(() => undefined)));
+  }
+
+  const storageKeys = await AsyncStorage.getAllKeys();
+  const draftKeys = storageKeys.filter(
+    (key) =>
+      key === DIY_ACTIVE_DRAFT_STORAGE_KEY ||
+      key === DIY_DRAFT_INDEX_STORAGE_KEY ||
+      key.startsWith(`${DIY_DRAFT_ROOT_DIR}:`)
+  );
+
+  if (draftKeys.length > 0) {
+    await AsyncStorage.multiRemove(draftKeys);
+  }
+
+  if (!IS_WEB) {
+    deleteDirectoryIfExists(getDraftRootDirectory());
+  }
+}
+
+/**
  * 根据草稿内容生成索引项。
  */
 function buildDraftIndexItem(draft: DiyDraft): DiyDraftIndexItem {
@@ -684,8 +758,19 @@ async function upsertDraftIndex(draft: DiyDraft) {
  */
 export async function saveDiyDraft(draft: DiyDraft) {
   const draftId = draft.draftId;
+  const saveGeneration = draftStorageGeneration;
+
+  if (clearedDraftIds.has(draftId)) {
+    return cloneDraft(draft);
+  }
+
   const previousSave = draftSaveQueues.get(draftId) ?? Promise.resolve();
   const saveTask = previousSave.catch(() => undefined).then(async () => {
+    // 账号注销清理后，旧页面/定时器的草稿快照不得重新落盘。
+    if (saveGeneration !== draftStorageGeneration || clearedDraftIds.has(draftId)) {
+      return cloneDraft(draft);
+    }
+
     const nextDraft = cloneDraft(draft);
     nextDraft.schemaVersion = DIY_DRAFT_SCHEMA_VERSION;
     nextDraft.updatedAt = nextDraft.updatedAt || createNowIsoString();
@@ -1075,7 +1160,8 @@ export async function updateDraftCraftMode(draftId: string, craftMode: DiyCraftM
   draft.scenes.background.elements = [];
   draft.scenes.background.backgroundOpacity = 1;
   draft.scenes.foreground.elements = [];
-  draft.scenes.foreground.backgroundOpacity = craftMode === 'dual' ? 0.7 : 1;
+  draft.scenes.foreground.backgroundOpacity =
+    craftMode === 'dual' ? DIY_DEFAULT_DUAL_BACKGROUND_OPACITY : 1;
   draft.assets = [];
   clearDraftRenderedImages(draft);
   draft.pendingCutoutAssetId = undefined;
@@ -1140,7 +1226,8 @@ export async function replaceDraftDevice(
   draft.scenes.background.elements = [];
   draft.scenes.background.backgroundOpacity = 1;
   draft.scenes.foreground.elements = [];
-  draft.scenes.foreground.backgroundOpacity = draft.product.craftMode === 'dual' ? 0.7 : 1;
+  draft.scenes.foreground.backgroundOpacity =
+    draft.product.craftMode === 'dual' ? DIY_DEFAULT_DUAL_BACKGROUND_OPACITY : 1;
   draft.assets = [];
   clearDraftRenderedImages(draft);
   draft.pendingCutoutAssetId = undefined;

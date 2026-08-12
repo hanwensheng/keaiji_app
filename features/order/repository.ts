@@ -968,15 +968,13 @@ export async function refreshOrderDetail(orderId: string) {
   const currentOrders = await readStoredOrderRecords();
   const currentOrder = currentOrders.find((order) => order.orderId === orderId) ?? null;
 
-  if (!currentOrder) {
-    return null;
-  }
-
   if (!getAccessToken()) {
     return null;
   }
 
-  const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(currentOrder));
+  const remoteIdentifier = toApiId(
+    currentOrder ? resolveRemoteOrderIdentifier(currentOrder) : orderId
+  );
 
   if (remoteIdentifier !== undefined) {
     const result = await orderApi.findById(remoteIdentifier);
@@ -986,10 +984,26 @@ export async function refreshOrderDetail(orderId: string) {
 
     if (payload && typeof payload === 'object') {
       const nextOrder = mapRemoteOrder(payload as unknown as Record<string, unknown>);
-      const reconciledOrder = reconcileRefreshedOrderStatus(nextOrder, currentOrder);
+      const reconciledOrder = reconcileRefreshedOrderStatus(nextOrder, currentOrder ?? undefined);
       await mergeOrdersIntoCache([reconciledOrder]);
       return reconciledOrder;
     }
+  }
+
+  if (!currentOrder) {
+    const remoteOrders = await fetchRemoteOrders({
+      orderNo: orderId,
+      pageSize: 20,
+    });
+    const matchedOrder = remoteOrders.find(
+      (order) => order.orderId === orderId || order.orderNo === orderId
+    );
+
+    if (matchedOrder) {
+      await mergeOrdersIntoCache([matchedOrder]);
+    }
+
+    return matchedOrder ?? null;
   }
 
   const refreshedOrder = await refreshOrderByIdentity(currentOrder);
@@ -1042,23 +1056,18 @@ async function uploadOrderPrintImage(input: {
   localUri?: string;
   remoteUri?: string;
 }) {
-  const remoteUri = toRemoteImageUri(input.remoteUri);
+  // 本地文件是当前草稿最新导出；存在本地图时不能复用旧远端图。
+  if (input.localUri) {
+    const uploadResult = await uploadImageToRemote({
+      uri: input.localUri,
+      fileName: input.fileName,
+      contentType: 'image/png',
+    });
 
-  if (remoteUri) {
-    return remoteUri;
+    return uploadResult.showUrl;
   }
 
-  if (!input.localUri) {
-    return undefined;
-  }
-
-  const uploadResult = await uploadImageToRemote({
-    uri: input.localUri,
-    fileName: input.fileName,
-    contentType: 'image/png',
-  });
-
-  return uploadResult.showUrl;
+  return toRemoteImageUri(input.remoteUri);
 }
 
 async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderProductSnapshot) {
@@ -1081,12 +1090,9 @@ async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderPro
   }
 
   const craftMode = resolveDraftCraftMode(draft);
-  let previewUri =
-    toRemoteImageUri(draft.renderedPreviewRemoteUri) ??
-    toRemoteImageUri(draft.summary.renderedPreviewRemoteUri) ??
-    toRemoteImageUri(product.previewUri);
+  let previewUri: string | undefined;
 
-  if (!previewUri && draft.renderedPreviewUri) {
+  if (draft.renderedPreviewUri) {
     const uploadResult = await uploadImageToRemote({
       uri: draft.renderedPreviewUri,
       fileName: `${draft.draftId || 'design'}-preview.png`,
@@ -1095,6 +1101,16 @@ async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderPro
 
     previewUri = uploadResult.showUrl;
     draft.renderedPreviewRemoteUri = uploadResult.showUrl;
+  } else {
+    previewUri =
+      toRemoteImageUri(draft.renderedPreviewRemoteUri) ??
+      toRemoteImageUri(draft.summary.renderedPreviewRemoteUri);
+  }
+
+  // 确认页可能带入旧的商品快照；只有当前草稿没有合成图时，才允许回退到它。
+  // 否则订单展示图会被裸机模型图覆盖掉，和第三步缩略图不一致。
+  if (!previewUri) {
+    previewUri = toRemoteImageUri(product.previewUri);
   }
 
   const printImg1 = await uploadOrderPrintImage({

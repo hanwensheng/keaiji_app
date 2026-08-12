@@ -444,8 +444,25 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       updater: (sceneElementsDraft: DiyDraft['scenes'][DiySceneKey]) => DiyDraft['scenes'][DiySceneKey],
       options?: { withHistory?: boolean }
     ) => {
+      const currentDraft = draftRef.current;
+
+      if (!currentDraft) {
+        return;
+      }
+
+      const currentScene = currentDraft.scenes[sceneKey];
+      const nextScene = updater(currentScene);
+
+      // Repeated edge actions are valid no-ops. Do not clone the whole draft,
+      // invalidate previews, push history or schedule autosave for them.
+      if (nextScene === currentScene) {
+        return;
+      }
+
       applyDraftMutation(
         (draftValue) => {
+          // Apply again to the cloned scene so the next draft remains fully
+          // detached from the previous snapshot and undo history.
           draftValue.scenes[sceneKey] = updater(draftValue.scenes[sceneKey]);
         },
         options
@@ -498,10 +515,16 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    * 选择元素。
    */
   const selectElement = useCallback((elementId?: string) => {
-    setUiState((current) => ({
-      ...current,
-      selectedElementId: elementId,
-    }));
+    setUiState((current) => {
+      if (current.selectedElementId === elementId) {
+        return current;
+      }
+
+      return {
+        ...current,
+        selectedElementId: elementId,
+      };
+    });
   }, []);
 
   /**
@@ -1292,18 +1315,29 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
 
         if (options?.renderedPreviewUri !== undefined) {
           nextDraft.renderedPreviewUri = options.renderedPreviewUri;
+          // 本地重新导出的合成图代表最新设计，旧远端缩略图必须失效。
+          // 否则订单确认会优先展示旧图，出现设计已变但商品仍是裸机的情况。
+          if (options?.renderedPreviewRemoteUri === undefined) {
+            nextDraft.renderedPreviewRemoteUri = undefined;
+          }
         }
         if (options?.renderedPreviewRemoteUri !== undefined) {
           nextDraft.renderedPreviewRemoteUri = options.renderedPreviewRemoteUri;
         }
         if (options?.printImg1Uri !== undefined) {
           nextDraft.printImg1Uri = options.printImg1Uri;
+          if (options?.printImg1RemoteUri === undefined) {
+            nextDraft.printImg1RemoteUri = undefined;
+          }
         }
         if (options?.printImg1RemoteUri !== undefined) {
           nextDraft.printImg1RemoteUri = options.printImg1RemoteUri;
         }
         if (options?.printImg2Uri !== undefined) {
           nextDraft.printImg2Uri = options.printImg2Uri;
+          if (options?.printImg2RemoteUri === undefined) {
+            nextDraft.printImg2RemoteUri = undefined;
+          }
         }
         if (options?.printImg2RemoteUri !== undefined) {
           nextDraft.printImg2RemoteUri = options.printImg2RemoteUri;
@@ -1347,18 +1381,27 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       const nextDraft = cloneDraft(draftRef.current);
       if (options?.renderedPreviewUri !== undefined) {
         nextDraft.renderedPreviewUri = options.renderedPreviewUri;
+        if (options?.renderedPreviewRemoteUri === undefined) {
+          nextDraft.renderedPreviewRemoteUri = undefined;
+        }
       }
       if (options?.renderedPreviewRemoteUri !== undefined) {
         nextDraft.renderedPreviewRemoteUri = options.renderedPreviewRemoteUri;
       }
       if (options?.printImg1Uri !== undefined) {
         nextDraft.printImg1Uri = options.printImg1Uri;
+        if (options?.printImg1RemoteUri === undefined) {
+          nextDraft.printImg1RemoteUri = undefined;
+        }
       }
       if (options?.printImg1RemoteUri !== undefined) {
         nextDraft.printImg1RemoteUri = options.printImg1RemoteUri;
       }
       if (options?.printImg2Uri !== undefined) {
         nextDraft.printImg2Uri = options.printImg2Uri;
+        if (options?.printImg2RemoteUri === undefined) {
+          nextDraft.printImg2RemoteUri = undefined;
+        }
       }
       if (options?.printImg2RemoteUri !== undefined) {
         nextDraft.printImg2RemoteUri = options.printImg2RemoteUri;
@@ -1383,9 +1426,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
 
       const nextDraft = cloneDraft(draftRef.current);
       nextDraft.renderedPreviewUri = uri;
-      if (remoteUri !== undefined) {
-        nextDraft.renderedPreviewRemoteUri = remoteUri;
-      }
+      nextDraft.renderedPreviewRemoteUri = remoteUri;
       nextDraft.updatedAt = createNowIsoString();
 
       const savedDraft = await saveDiyDraft(nextDraft);

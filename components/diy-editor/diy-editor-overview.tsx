@@ -14,6 +14,9 @@ const VIEW_360_ICON = require('../../assets/images/ui/diy-editor/view-360.png');
 const UPLOAD_ICON = require('../../assets/images/ui/diy-editor/upload.png');
 const NEXT_ICON = require('../../assets/images/ui/diy-editor/next.png');
 const HELP_ICON = require('../../assets/images/ui/diy-editor/help.png');
+const DUAL_HEADER_HEIGHT = 44;
+const DUAL_HEADER_ACTIVE_TITLE_CENTER_X = 116;
+const DUAL_HEADER_INACTIVE_TITLE_CENTER_X = 263.5;
 
 type DiyEditorOverviewProps = {
   draft: DiyDraft;
@@ -73,34 +76,108 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({
 
   return (
     <View style={{ flex: 1, backgroundColor: '#F6F6F6' }}>
-      <View style={{ paddingTop: insets.top, height: insets.top + scaleSize(52), position: 'relative' }}>
-        <Pressable onPress={onBack} hitSlop={12} style={{ position: 'absolute', left: scaleSize(12), bottom: scaleSize(10), width: scaleSize(24), height: scaleSize(24), alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        pointerEvents="box-none"
+        style={{
+          paddingTop: insets.top,
+          height: insets.top + scaleSize(mode === 'dual' ? DUAL_HEADER_HEIGHT : 52),
+          position: 'relative',
+          zIndex: 100,
+          elevation: 100,
+        }}>
+        <Pressable
+          onPress={onBack}
+          hitSlop={12}
+          style={{
+            position: 'absolute',
+            left: scaleSize(12),
+            top: insets.top + scaleSize(mode === 'dual' ? 10 : 18),
+            width: scaleSize(24),
+            height: scaleSize(24),
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 101,
+            elevation: 101,
+          }}>
           <DiyBackIcon size={scaleSize(24)} />
         </Pressable>
         {mode === 'dual' ? (
-          <View style={{ height: scaleSize(52), marginHorizontal: scaleSize(58), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <>
             {(['background', 'foreground'] as const).map((scene, index) => {
               const active = scene === activeScene;
+              const titleCenterX = index === 0
+                ? DUAL_HEADER_ACTIVE_TITLE_CENTER_X
+                : DUAL_HEADER_INACTIVE_TITLE_CENTER_X;
+
               return (
-                <View key={scene} style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Pressable onPress={() => onSelectScene(scene)} style={{ height: scaleSize(52), justifyContent: 'center', position: 'relative' }}>
-                    <Text style={{ color: active ? '#15171E' : '#999999', fontSize: scaleSize(active ? 16 : 14), fontWeight: active ? '500' : '400' }}>
-                      {index + 1}. 设计{scene === 'background' ? '背景图' : '前景图'}
-                    </Text>
-                    {active ? <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: scaleSize(2), backgroundColor: '#222222' }} /> : null}
-                  </Pressable>
-                  {scene === 'background' ? <Image source={NEXT_ICON} style={{ width: scaleSize(16), height: scaleSize(16), marginLeft: scaleSize(18) }} /> : null}
-                </View>
+                <Pressable
+                  key={scene}
+                  onPress={() => onSelectScene(scene)}
+                  style={{
+                    position: 'absolute',
+                    left: scaleSize(titleCenterX - 60),
+                    top: insets.top,
+                    width: scaleSize(120),
+                    height: scaleSize(DUAL_HEADER_HEIGHT),
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    zIndex: 101,
+                    elevation: 101,
+                  }}>
+                  <Text
+                    style={{
+                      color: active ? '#15171E' : '#999999',
+                      fontSize: scaleSize(active ? 16 : 14),
+                      fontWeight: active ? '500' : '400',
+                      textAlign: 'center',
+                    }}>
+                    {index + 1}. 设计{scene === 'background' ? '背景图' : '前景图'}
+                  </Text>
+                </Pressable>
               );
             })}
-          </View>
+            <Image
+              source={NEXT_ICON}
+              style={{
+                position: 'absolute',
+                left: scaleSize(185),
+                top: insets.top + scaleSize(14),
+                width: scaleSize(16),
+                height: scaleSize(16),
+              }}
+            />
+            <View
+              style={{
+                position: 'absolute',
+                left: scaleSize(71),
+                top: insets.top + scaleSize(42),
+                width: scaleSize(91),
+                height: scaleSize(2),
+                borderRadius: scaleSize(2),
+                backgroundColor: '#222222',
+                opacity: activeScene === 'background' ? 1 : 0,
+              }}
+            />
+            <View
+              style={{
+                position: 'absolute',
+                left: scaleSize(219),
+                top: insets.top + scaleSize(42),
+                width: scaleSize(91),
+                height: scaleSize(2),
+                borderRadius: scaleSize(2),
+                backgroundColor: '#222222',
+                opacity: activeScene === 'foreground' ? 1 : 0,
+              }}
+            />
+          </>
         ) : (
           <Text style={{ textAlign: 'center', marginTop: scaleSize(15), color: '#15171E', fontSize: scaleSize(16), fontWeight: '500' }}>设计图片</Text>
         )}
-        <Image source={HELP_ICON} style={{ position: 'absolute', right: scaleSize(12), bottom: scaleSize(14), width: scaleSize(16), height: scaleSize(16) }} />
+        <Image source={HELP_ICON} style={{ position: 'absolute', left: scaleSize(347), top: insets.top + scaleSize(mode === 'dual' ? 14 : 22), width: scaleSize(16), height: scaleSize(16) }} />
       </View>
 
-      <View style={{ flex: 1, alignItems: 'center' }}>
+      <View style={{ flex: 1, alignItems: 'center', zIndex: 1 }}>
         <View style={{ marginTop: scaleSize(40), width: phoneWidth, height: phoneHeight }}>
           <DiyEditorCanvas
             backgroundScene={draft.scenes.background}

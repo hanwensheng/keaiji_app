@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 
 import { MinePageShell } from "@/components/mine";
 import { ConfirmDialogModal } from "@/components/ui/confirm-dialog-modal";
@@ -221,6 +221,7 @@ export function OrderDetailScreen() {
   const [paySubmitting, setPaySubmitting] = useState(false);
   const [sheetSubmitting, setSheetSubmitting] = useState(false);
   const [addressLimitVisible, setAddressLimitVisible] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(Boolean(orderId));
   const pendingSheetActionRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -230,11 +231,27 @@ export function OrderDetailScreen() {
   }, [errorMessage, showToast]);
 
   useEffect(() => {
-    if (orderId) {
-      void refreshDetail(orderId).catch((error) => {
-        showToast(error instanceof Error ? error.message : "获取订单详情失败");
-      });
+    if (!orderId) {
+      setDetailLoading(false);
+      return;
     }
+
+    let active = true;
+    setDetailLoading(true);
+
+    void refreshDetail(orderId)
+      .catch((error) => {
+        showToast(error instanceof Error ? error.message : "获取订单详情失败");
+      })
+      .finally(() => {
+        if (active) {
+          setDetailLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
   }, [orderId, refreshDetail, showToast]);
 
   const runPendingSheetAction = () => {
@@ -463,14 +480,18 @@ export function OrderDetailScreen() {
             alignItems: "center",
           }}
         >
-          <Text
-            style={{
-              color: "#999999",
-              fontSize: scaleSize(14),
-            }}
-          >
-            当前订单不存在
-          </Text>
+          {detailLoading ? (
+            <ActivityIndicator color="#222222" />
+          ) : (
+            <Text
+              style={{
+                color: "#999999",
+                fontSize: scaleSize(14),
+              }}
+            >
+              当前订单不存在
+            </Text>
+          )}
         </OrderSectionCard>
       </MinePageShell>
     );

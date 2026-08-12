@@ -1192,7 +1192,7 @@ export function DiyLayersPanel({
           bounces={false}
           style={{ maxHeight: scaleSize(276) }}
           showsVerticalScrollIndicator={false}>
-          {layers.map((item) => {
+          {layers.map((item, index) => {
             const active = item.id === selectedElementId;
             const activeTextColor = active ? '#222222' : '#5F5F5F';
             const actionColor = active ? '#222222' : '#C8C8C8';
@@ -1207,7 +1207,10 @@ export function DiyLayersPanel({
 
             return (
               <Pressable
-                key={item.id}
+                // The sheet is animated by a native host view. Keep row slots
+                // fixed while zIndex order changes so Fabric never has to move
+                // and recycle the same native row during sheet dismissal.
+                key={`layer-slot-${index}`}
                 accessibilityRole="button"
                 accessibilityLabel={`图层：${item.name || item.type}${active ? '，已选中' : ''}`}
                 onPress={() => onSelectLayer(item.id)}
