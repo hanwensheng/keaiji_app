@@ -133,7 +133,7 @@ export function HotWorkDetailScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
-      <StatusBar style="light" />
+      <StatusBar style="light" translucent backgroundColor="transparent" />
       <View
         style={{
           paddingTop: insets.top + scaleSize(10),

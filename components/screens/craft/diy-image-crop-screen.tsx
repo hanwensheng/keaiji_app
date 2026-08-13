@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SaveFormat, manipulateAsync } from 'expo-image-manipulator';
+import { StatusBar } from 'expo-status-bar';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -396,6 +397,7 @@ export function DiyImageCropScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#111111' }}>
+      <StatusBar style="light" translucent backgroundColor="transparent" />
       <View
         style={{
           paddingTop: insets.top,

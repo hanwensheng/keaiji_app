@@ -54,7 +54,9 @@ const DiyCanvasElementBase = ({
   const pressDisabled = disablePress || isSelected || !element.visible || !isInteractive;
   // A disabled Pressable still participates in hit testing. In dual-layer mode,
   // the visible but inactive scene must let blank taps reach the canvas.
-  const pointerEvents = disablePress || !isInteractive ? 'none' : 'auto';
+  // 选中元素的编辑手势由选中浮层独占处理。否则图片节点会继续参与
+  // 原生命中测试，导致浮层收不到拖拽、缩放和旋转手势。
+  const pointerEvents = disablePress || isSelected || !isInteractive ? 'none' : 'auto';
   const baseStyle = {
     position: 'absolute' as const,
     left: offsetX + element.transform.x * renderScale,
@@ -62,7 +64,6 @@ const DiyCanvasElementBase = ({
     width: element.transform.width * renderScale,
     height: element.transform.height * renderScale,
     zIndex: element.zIndex,
-    opacity: elementOpacity,
     transform: [
       { scaleX: element.transform.flipX ? -1 : 1 },
       { scaleY: element.transform.flipY ? -1 : 1 },

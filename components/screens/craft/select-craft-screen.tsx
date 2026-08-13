@@ -67,6 +67,8 @@ type StepCardProps = {
   previewSource?: ImageSourcePropType;
   /** 预览图填充方式。 */
   previewResizeMode?: ImageResizeMode;
+  /** 预览内容缩放，消除不同资源自身留白造成的视觉尺寸差异。 */
+  previewScale?: number;
   /** 选中后展示在预览态下的补充说明。 */
   selectedDescription?: string;
   /** 第二行说明。 */
@@ -183,10 +185,12 @@ function StepPreview({
   scaleSize,
   source,
   resizeMode = 'contain',
+  contentScale = 1,
 }: {
   scaleSize: (value: number) => number;
   source?: ImageSourcePropType;
   resizeMode?: ImageResizeMode;
+  contentScale?: number;
 }) {
   const width = scaleSize(56);
   const height = scaleSize(94);
@@ -202,7 +206,15 @@ function StepPreview({
         backgroundColor: '#F2F2F4',
       }}>
       {source ? (
-        <Image source={source} style={{ width: '100%', height: '100%' }} resizeMode={resizeMode} />
+        <Image
+          source={source}
+          style={{
+            width: `${contentScale * 100}%`,
+            height: `${contentScale * 100}%`,
+            alignSelf: 'center',
+          }}
+          resizeMode={resizeMode}
+        />
       ) : null}
     </View>
   );
@@ -280,6 +292,7 @@ function StepCard({
   showPreview = false,
   previewSource,
   previewResizeMode = 'contain',
+  previewScale = 1,
   selectedDescription,
   secondaryValue,
   onPress,
@@ -387,13 +400,19 @@ function StepCard({
             event.stopPropagation();
             onPressPreview();
           }}>
-          <StepPreview scaleSize={scaleSize} source={previewSource} resizeMode={previewResizeMode} />
+          <StepPreview
+            scaleSize={scaleSize}
+            source={previewSource}
+            resizeMode={previewResizeMode}
+            contentScale={previewScale}
+          />
         </Pressable>
       ) : (
         <StepPreview
           scaleSize={scaleSize}
           source={shouldShowPreview ? previewSource : undefined}
           resizeMode={previewResizeMode}
+          contentScale={previewScale}
         />
       )}
     </Pressable>
@@ -1425,7 +1444,7 @@ export function SelectCraftScreen() {
                   active={hasCompletedEffectStep}
                   showPreview
                   previewSource={selectedEffectPreviewSource}
-                  previewResizeMode="cover"
+                  previewResizeMode="contain"
                   selectedDescription="双层图立体高级/单层图简约大气"
                   onPress={() => router.push('/select-effect')}
                   scaleSize={scaleSize}
@@ -1448,7 +1467,8 @@ export function SelectCraftScreen() {
                   active={hasCompletedMaterialStep}
                   showPreview
                   previewSource={selectedMaterialPreviewSource}
-                  previewResizeMode="cover"
+                  previewResizeMode="contain"
+                  previewScale={0.86}
                   selectedDescription="素肌壳质感高级/晶透壳简约"
                   onPressPreview={handleOpenMaterialSelection}
                   onPress={handleOpenMaterialSelection}

@@ -1,0 +1,7 @@
+interface:
+  display_name: "DIY 编辑器完整测试"
+  short_description: "完整验证单层双层设计、图层变换、保存预览与持久化"
+  default_prompt: "Use $keaiji-diy-editor-e2e to run the complete normal-flow DIY editor regression on the iOS Simulator."
+
+policy:
+  allow_implicit_invocation: true

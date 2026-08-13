@@ -446,7 +446,7 @@ export function SelectionOptionPage({
 
   return (
     <View style={{ flex: 1, backgroundColor: pageBackgroundColor }}>
-      <StatusBar style={isDarkPreview ? 'light' : 'dark'} />
+      <StatusBar style={isDarkPreview ? 'light' : 'dark'} translucent backgroundColor="transparent" />
       <View
         style={{
           paddingTop: insets.top,

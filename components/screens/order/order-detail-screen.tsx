@@ -48,7 +48,7 @@ function formatPrice(amount: number, fix = 2) {
 }
 
 function isWechatPayCanceled(error: unknown) {
-  return error instanceof Error && error.message.includes("用户已取消操作");
+  return error instanceof Error && /用户已取消操作|支付已取消/u.test(error.message);
 }
 
 function buildLogisticsDetail(order: OrderRecord) {

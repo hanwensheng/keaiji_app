@@ -1,7 +1,6 @@
 import { forwardRef, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MaskedView from '@react-native-masked-view/masked-view';
-import { Image, View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Image, Pressable, View } from 'react-native';
 
 import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
 import type { DiyElement, DiyScene } from '@/features/diy-editor/types';
@@ -279,6 +278,8 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const captureReadinessSignature = `${captureReadyKey ?? 'inactive'}:${captureExpectedImageIds.join('|')}`;
   const captureReadinessSignatureRef = useRef<string | undefined>(undefined);
   const captureLoadedImageIdsRef = useRef(new Set<string>());
+  const selectionGestureActiveRef = useRef(false);
+  const suppressEmptyPressUntilRef = useRef(0);
   const captureReadySignaledRef = useRef<string | undefined>(undefined);
 
   if (captureReadinessSignatureRef.current !== captureReadinessSignature) {
@@ -312,6 +313,32 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     },
     [captureExpectedImageIds, captureReadyKey, signalCaptureReady]
   );
+
+  const handleSelectionGestureBegin = useCallback(() => {
+    selectionGestureActiveRef.current = true;
+    onBeginGesture();
+  }, [onBeginGesture]);
+
+  const handleSelectionGestureFinish = useCallback(() => {
+    selectionGestureActiveRef.current = false;
+    // iOS 可能在 PanResponder 结束后的同一触摸序列继续派发底层 onPress。
+    suppressEmptyPressUntilRef.current = Date.now() + 250;
+    onFinishGesture();
+  }, [onFinishGesture]);
+
+  const handlePressEmpty = useCallback(() => {
+    // Pressable 的 onPress 在 iOS 上可能早于控制点手势的 onFinalize。
+    // 延迟到当前触摸序列结束后再判断，避免缩放/旋转松手时误取消选中。
+    setTimeout(() => {
+      if (
+        selectionGestureActiveRef.current ||
+        Date.now() < suppressEmptyPressUntilRef.current
+      ) {
+        return;
+      }
+      onPressEmpty();
+    }, 0);
+  }, [onPressEmpty]);
 
   useEffect(() => {
     if (captureReadyKey !== undefined && captureExpectedImageIds.length === 0) {
@@ -437,14 +464,6 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     (!interactiveSceneKey || selectedElementForOverlay.scene === interactiveSceneKey)
       ? selectedElementForOverlay
       : undefined;
-  const emptyTapGesture = Gesture.Tap()
-    .runOnJS(true)
-    .maxDuration(260)
-    .onEnd((_event, success) => {
-      if (success) {
-        onPressEmpty();
-      }
-    });
   const renderLayerContent = () => (
     <>
       <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
@@ -480,18 +499,19 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         // borderColor: '#CCCCCC',
         overflow: 'visible',
       }}>
-      <GestureDetector gesture={emptyTapGesture}>
-        <View
-          style={{
-            position: 'absolute',
-            left: canvasOffsetX,
-            top: canvasOffsetY,
-            width: canvasWidth,
-            height: canvasHeight,
-            backgroundColor: 'transparent',
-          }}
-        />
-      </GestureDetector>
+      <Pressable
+        onPress={handlePressEmpty}
+        pointerEvents="auto"
+        collapsable={false}
+        style={{
+          position: 'absolute',
+          left: canvasOffsetX,
+          top: canvasOffsetY,
+          width: canvasWidth,
+          height: canvasHeight,
+          backgroundColor: 'transparent',
+        }}
+      />
 
       {selectedOverflowElement ? (
         <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
@@ -631,6 +651,10 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           style={{
             position: 'absolute',
             inset: 0,
+            // MaskedView 在部分原生设备上会提升合成层；选中浮层必须高于它。
+            zIndex: 10000,
+            elevation: 10000,
+            overflow: 'visible',
           }}>
           <DiyEditorSelectionOverlay
             element={selectedElementForOverlay}
@@ -642,9 +666,9 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               selectedElementForOverlay.locked ||
               (interactiveSceneKey ? selectedElementForOverlay.scene !== interactiveSceneKey : false)
             }
-            onBeginGesture={onBeginGesture}
+            onBeginGesture={handleSelectionGestureBegin}
             onUpdateTransform={onUpdateTransform}
-            onFinishGesture={onFinishGesture}
+            onFinishGesture={handleSelectionGestureFinish}
             onDelete={onDeleteSelected}
             onSelectTransformMode={onSelectTransformMode}
             onDoubleTap={

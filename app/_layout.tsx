@@ -158,7 +158,7 @@ export default function RootLayout() {
             <Stack.Screen name="legal-webview" options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="welcome-gift" options={{ headerShown: false }} />
           </Stack>
-          <StatusBar style="dark" />
+          <StatusBar style="dark" translucent backgroundColor="transparent" />
           <GlobalToastHost />
           <NetworkFloatingMonitor />
         </ThemeProvider>

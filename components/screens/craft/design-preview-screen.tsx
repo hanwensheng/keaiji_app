@@ -112,7 +112,7 @@ export function DesignPreviewScreen() {
   if (!payload) {
     return (
       <View style={{ flex: 1, backgroundColor: '#000000' }}>
-        <StatusBar style="light" />
+        <StatusBar style="light" translucent backgroundColor="transparent" />
       </View>
     );
   }
@@ -121,7 +121,7 @@ export function DesignPreviewScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
-      <StatusBar style="light" />
+      <StatusBar style="light" translucent backgroundColor="transparent" />
       <View
         pointerEvents="box-none"
         style={{

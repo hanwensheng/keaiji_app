@@ -33,8 +33,12 @@ type CommonPanelProps = {
 };
 
 type ImagePanelProps = CommonPanelProps & {
-  /** 选择图片时触发。 */
+  /** 选择相册图片时触发。 */
   onSelectFromAlbum: () => void;
+  /** 拍摄图片时触发。 */
+  onSelectFromCamera: () => void;
+  /** 底部弹层完全关闭后触发。 */
+  onAfterClose?: () => void;
 };
 
 type CutoutPanelProps = CommonPanelProps & {
@@ -410,30 +414,66 @@ function CutoutGuideSheetContent({
 /**
  * 图片工具面板。
  */
-export function DiyImagePanel({ visible, onClose, onSelectFromAlbum }: ImagePanelProps) {
+export function DiyImagePanel({
+  visible,
+  onClose,
+  onSelectFromAlbum,
+  onSelectFromCamera,
+  onAfterClose,
+}: ImagePanelProps) {
   const { scaleSize } = useDesignScale();
+  const bottomSpacing = useBottomSafeSpacing({
+    minimum: scaleSize(18),
+    iosExtra: scaleSize(16),
+  });
 
   return (
-    <StandardBottomSheet
+    <BottomSheetModal
       visible={visible}
       onClose={onClose}
-      title="图片"
-      description="从系统相册选择图片后，会先进入裁剪步骤，确认后再写入本地草稿目录。">
+      onAfterClose={onAfterClose}
+      closeOnOverlayPress
+      sheetStyle={{
+        borderTopLeftRadius: scaleSize(22),
+        borderTopRightRadius: scaleSize(22),
+        overflow: 'hidden',
+        backgroundColor: '#F6F6F6',
+      }}>
+      <Pressable
+        onPress={onSelectFromCamera}
+        style={{
+          height: scaleSize(57),
+          backgroundColor: '#FFFFFF',
+          borderBottomWidth: 0.5,
+          borderBottomColor: '#EEEEEE',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+        <Text style={{ color: '#15171E', fontSize: scaleSize(16) }}>拍摄</Text>
+      </Pressable>
       <Pressable
         onPress={onSelectFromAlbum}
         style={{
-          height: scaleSize(50),
-          borderRadius: scaleSize(16),
-          backgroundColor: '#222222',
+          height: scaleSize(57),
+          backgroundColor: '#FFFFFF',
           alignItems: 'center',
           justifyContent: 'center',
-          width: '100%',
         }}>
-        <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '600' }}>
-          从相册选择图片
-        </Text>
+        <Text style={{ color: '#15171E', fontSize: scaleSize(16) }}>从手机相册选择</Text>
       </Pressable>
-    </StandardBottomSheet>
+      <View style={{ height: scaleSize(10) }} />
+      <Pressable
+        onPress={onClose}
+        style={{
+          height: scaleSize(56) + bottomSpacing,
+          paddingBottom: bottomSpacing,
+          backgroundColor: '#FFFFFF',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+        <Text style={{ color: '#15171E', fontSize: scaleSize(16) }}>取消</Text>
+      </Pressable>
+    </BottomSheetModal>
   );
 }
 
@@ -1195,7 +1235,7 @@ export function DiyLayersPanel({
           {layers.map((item, index) => {
             const active = item.id === selectedElementId;
             const activeTextColor = active ? '#222222' : '#5F5F5F';
-            const actionColor = active ? '#222222' : '#C8C8C8';
+            const actionColor = '#222222';
             const isTopLayer = item.id === layers[0]?.id;
             const isBottomLayer = item.id === layers[layers.length - 1]?.id;
             const previewUri =
@@ -1281,11 +1321,11 @@ export function DiyLayersPanel({
                   )}
                 </View>
 
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(18) }}>
-                  {/* Keep action slots mounted while layers reorder to avoid Fabric view recycling crashes. */}
-                  <Pressable
+                {active ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(18) }}>
+                  {!isTopLayer ? (
+                    <Pressable
                     key="bring-to-front"
-                    disabled={!active || isTopLayer}
                     accessibilityRole="button"
                     accessibilityLabel="置顶层"
                     hitSlop={8}
@@ -1298,14 +1338,14 @@ export function DiyLayersPanel({
                       height: scaleSize(22),
                       alignItems: 'center',
                       justifyContent: 'center',
-                      opacity: !active || isTopLayer ? 0 : 1,
                     }}>
                     <DiyBringToFrontIcon size={scaleSize(18)} color={actionColor} />
-                  </Pressable>
+                    </Pressable>
+                  ) : null}
 
-                  <Pressable
+                  {!isBottomLayer ? (
+                    <Pressable
                     key="send-to-back"
-                    disabled={!active || isBottomLayer}
                     accessibilityRole="button"
                     accessibilityLabel="置底层"
                     hitSlop={8}
@@ -1318,14 +1358,13 @@ export function DiyLayersPanel({
                       height: scaleSize(22),
                       alignItems: 'center',
                       justifyContent: 'center',
-                      opacity: !active || isBottomLayer ? 0 : 1,
                     }}>
                     <DiySendToBackIcon size={scaleSize(18)} color={actionColor} />
-                  </Pressable>
+                    </Pressable>
+                  ) : null}
 
                   <Pressable
                     key="delete-layer"
-                    disabled={!active}
                     accessibilityRole="button"
                     accessibilityLabel="删除图层"
                     hitSlop={8}
@@ -1341,7 +1380,8 @@ export function DiyLayersPanel({
                     }}>
                     <DiyRemoveCircleIcon size={scaleSize(18)} color={actionColor} />
                   </Pressable>
-                </View>
+                  </View>
+                ) : null}
               </Pressable>
             );
           })}

@@ -126,7 +126,7 @@ export function MyDesignDetailScreen() {
   );
 
   if (!design) {
-    return <View style={{ flex: 1, backgroundColor: '#000000' }}><StatusBar style="light" /></View>;
+    return <View style={{ flex: 1, backgroundColor: '#000000' }}><StatusBar style="light" translucent backgroundColor="transparent" /></View>;
   }
 
   const footerBottom = Math.max(insets.bottom + scaleSize(20), scaleSize(40));
@@ -136,7 +136,7 @@ export function MyDesignDetailScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
-      <StatusBar style="light" />
+      <StatusBar style="light" translucent backgroundColor="transparent" />
       <View style={{ paddingTop: insets.top + scaleSize(10), paddingHorizontal: scaleSize(12), paddingBottom: scaleSize(12), flexDirection: 'row', alignItems: 'center' }}>
         <Pressable onPress={() => router.back()} style={{ width: scaleSize(24), height: scaleSize(24), alignItems: 'center', justifyContent: 'center' }}>
           <BackIcon size={scaleSize(24)} />

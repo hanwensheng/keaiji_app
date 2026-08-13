@@ -187,7 +187,7 @@ export function EffectModelPreviewScreen() {
   if (loading || !selectedEffect || mediaItems.length === 0) {
     return (
       <View style={{ flex: 1, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center' }}>
-        <StatusBar style="light" />
+        <StatusBar style="light" translucent backgroundColor="transparent" />
         <ActivityIndicator size="small" color="#FFFFFF" />
       </View>
     );
@@ -195,7 +195,7 @@ export function EffectModelPreviewScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
-      <StatusBar style="light" />
+      <StatusBar style="light" translucent backgroundColor="transparent" />
       <View
         style={{
           paddingTop: insets.top,

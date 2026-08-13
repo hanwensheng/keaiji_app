@@ -9,6 +9,7 @@ import { backfillDiyDraftCatalogIdentity } from '@/features/diy-editor/catalog-i
 import { loadDiyDraft, saveDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyCraftMode, DiyDraft } from '@/features/diy-editor/types';
 import { uploadImageToRemote } from '@/features/app-cache/upload-repository';
+import { getCachedGeneralSetting } from '@/features/general-setting/repository';
 import {
   isWechatPayPendingConfirmationError,
   parseWechatPayOptions,
@@ -35,6 +36,7 @@ import type {
   SubmitOrderReviewInput,
 } from './types';
 import { isPaymentConfirmedOrderStatus } from './display-status';
+import { resolveOrderPaymentDeadlineAt } from './payment-deadline';
 
 const ORDER_RECORDS_STORAGE_KEY = 'order.records.v1';
 const ORDER_REFUND_WINDOW_HOURS = 2;
@@ -43,6 +45,7 @@ const DEVELOPMENT_ORDER_MOCK_ENABLED = Platform.OS === 'web';
 const DEVELOPMENT_ORDER_MOCK_IMAGE =
   'https://chinapass.oss-cn-beijing.aliyuncs.com/country/1760523902752_%E6%B5%8B%E8%AF%95%E5%9B%BE%E7%89%87.jpg';
 const ORDER_RECORD_LISTENERS = new Set<(order: OrderRecord) => void>();
+const RECENT_WECHAT_PAYMENT_CANCELS = new Map<string, number>();
 
 export function subscribeToOrderRecordUpdates(listener: (order: OrderRecord) => void) {
   ORDER_RECORD_LISTENERS.add(listener);
@@ -94,7 +97,7 @@ export function canOpenOrderAddressEditor(order: Pick<OrderRecord, 'status'>) {
 }
 
 function isWechatPayCanceled(error: unknown) {
-  return error instanceof Error && error.message.includes('用户已取消操作');
+  return error instanceof Error && /用户已取消操作|支付已取消/u.test(error.message);
 }
 
 function shouldKeepOrderPendingAfterWechatError(error: unknown) {
@@ -424,10 +427,59 @@ function resolveRefreshedOrderAddressUpdateNum(remoteOrder: OrderRecord, cachedO
   return Math.max(remoteOrder.addressUpdateNum ?? 0, cachedOrder?.addressUpdateNum ?? 0);
 }
 
-function reconcileRefreshedOrderStatus(remoteOrder: OrderRecord, _cachedOrder?: OrderRecord) {
-  // Order status is server-owned. The local closeWaitTime setting only controls the
-  // pending-payment countdown and must never reopen an order the server closed.
+function reconcileRefreshedOrderStatus(
+  remoteOrder: OrderRecord,
+  cachedOrder?: OrderRecord
+): OrderRecord {
+  const now = Date.now();
+  const cancellationKey = remoteOrder.orderId || remoteOrder.orderNo;
+  const cancellationExpiresAt = RECENT_WECHAT_PAYMENT_CANCELS.get(cancellationKey) ?? 0;
+
+  if (cancellationExpiresAt <= now) {
+    RECENT_WECHAT_PAYMENT_CANCELS.delete(cancellationKey);
+  } else if (
+    cachedOrder?.status === 'pending-payment' &&
+    (remoteOrder.status === 'closed' || remoteOrder.status === 'cancelled')
+  ) {
+    // WeChat can return the cancel callback before the order service has settled.
+    // Do not replace the freshly-created pending order with that transient close
+    // response while the user is being returned to the pending-payment detail.
+    return {
+      ...remoteOrder,
+      status: 'pending-payment',
+      paymentDeadlineAt: cachedOrder.paymentDeadlineAt ?? remoteOrder.paymentDeadlineAt,
+    };
+  }
+
+  // Outside the short WeChat cancellation hand-off window, order status remains
+  // server-owned. The local closeWaitTime only controls the pending countdown.
   return remoteOrder;
+}
+
+async function preservePendingOrderAfterWechatCancel(order: OrderRecord) {
+  const now = new Date().toISOString();
+  const pendingOrder: OrderRecord = {
+    ...order,
+    status: 'pending-payment',
+    paidAt: undefined,
+    updatedAt: now,
+  };
+
+  const paymentDeadlineAt =
+    pendingOrder.paymentDeadlineAt ??
+    resolveOrderPaymentDeadlineAt(
+      pendingOrder.createdAt,
+      getCachedGeneralSetting()?.closeWaitTime
+    );
+  pendingOrder.paymentDeadlineAt = paymentDeadlineAt;
+  const deadlineTimestamp = paymentDeadlineAt ? Date.parse(paymentDeadlineAt) : Number.NaN;
+
+  RECENT_WECHAT_PAYMENT_CANCELS.set(
+    pendingOrder.orderId || pendingOrder.orderNo,
+    Number.isFinite(deadlineTimestamp) ? deadlineTimestamp : Date.now()
+  );
+  await mergeOrdersIntoCache([pendingOrder]);
+  return pendingOrder;
 }
 
 function normalizeLifecycleTime(value?: string) {
@@ -1493,6 +1545,10 @@ export async function createPaidOrder(input: CreateOrderInput) {
       message: error instanceof Error ? error.message : String(error),
     });
 
+    if (isWechatPayCanceled(error)) {
+      await preservePendingOrderAfterWechatCancel(savedOrder);
+    }
+
     if (isWechatPayPendingConfirmationError(error)) {
       const confirmedOrder = await waitForConfirmedPayment(savedOrder);
 
@@ -1574,6 +1630,10 @@ export async function payOrder(orderId: string) {
       orderId: currentOrder.orderId,
       message: error instanceof Error ? error.message : String(error),
     });
+
+    if (isWechatPayCanceled(error)) {
+      await preservePendingOrderAfterWechatCancel(currentOrder);
+    }
 
     if (isWechatPayPendingConfirmationError(error)) {
       const confirmedOrder = await waitForConfirmedPayment(currentOrder);

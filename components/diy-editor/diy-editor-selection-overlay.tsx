@@ -214,28 +214,6 @@ export function DiyEditorSelectionOverlay({
     }
   }, [flushPendingUpdate]);
 
-  const multiTouchPanGesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .enabled(!disabled)
-        .minPointers(2)
-        .maxPointers(2)
-        .runOnJS(true)
-        .onStart(() => {
-          beginMultiTouchSession();
-        })
-        .onUpdate((event) => {
-          const session = multiTouchSessionRef.current;
-          session.translateX = event.translationX;
-          session.translateY = event.translationY;
-          applyMultiTouchTransform();
-        })
-        .onFinalize(() => {
-          finishMultiTouchSession();
-        }),
-    [applyMultiTouchTransform, beginMultiTouchSession, disabled, finishMultiTouchSession]
-  );
-
   const pinchGesture = useMemo(
     () =>
       Gesture.Pinch()
@@ -272,6 +250,28 @@ export function DiyEditorSelectionOverlay({
     [applyMultiTouchTransform, beginMultiTouchSession, disabled, finishMultiTouchSession]
   );
 
+  const multiTouchPanGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(!disabled)
+        .minDistance(0)
+        .minPointers(2)
+        .maxPointers(2)
+        .runOnJS(true)
+        .onStart(() => {
+          beginMultiTouchSession();
+        })
+        .onUpdate((event) => {
+          multiTouchSessionRef.current.translateX = event.translationX;
+          multiTouchSessionRef.current.translateY = event.translationY;
+          applyMultiTouchTransform();
+        })
+        .onFinalize(() => {
+          finishMultiTouchSession();
+        }),
+    [applyMultiTouchTransform, beginMultiTouchSession, disabled, finishMultiTouchSession]
+  );
+
   const dragGesture = useMemo(
     () =>
       Gesture.Pan()
@@ -281,7 +281,7 @@ export function DiyEditorSelectionOverlay({
         .runOnJS(true)
         .onStart(() => {
           dragSnapshotRef.current = currentTransformRef.current;
-          lastUpdateTimeRef.current = 0; // 重置节流计时器
+          lastUpdateTimeRef.current = 0;
           callbacksRef.current.onBeginGesture();
         })
         .onUpdate((event) => {
@@ -292,7 +292,7 @@ export function DiyEditorSelectionOverlay({
           });
         })
         .onFinalize(() => {
-          flushPendingUpdate(); // 确保最后一次更新被应用
+          flushPendingUpdate();
           callbacksRef.current.onFinishGesture();
         }),
     [disabled, flushPendingUpdate, throttledUpdateTransform]
@@ -405,25 +405,51 @@ export function DiyEditorSelectionOverlay({
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
     position: 'absolute' as const,
+    zIndex: 10001,
+    elevation: 10001,
   };
 
   return (
-    <GestureDetector gesture={rootGesture}>
-      <View
-        style={{
+    <View
+      collapsable={false}
+      pointerEvents="box-none"
+      style={{
           position: 'absolute',
+          // 始终位于图片、MaskedView 和机型覆盖图之上，保证控制点和手势可用。
+          zIndex: 10000,
+          elevation: 10000,
           left: offsetX + element.transform.x * renderScale,
           top: offsetY + element.transform.y * renderScale,
           width: element.transform.width * renderScale,
           height: element.transform.height * renderScale,
+          // 保留透明视觉，同时让原生手势系统把整个选中框识别为可命中区域。
+          backgroundColor: 'rgba(0,0,0,0.001)',
+          overflow: 'visible',
           transform: [
             { scaleX: element.transform.flipX ? -1 : 1 },
             { scaleY: element.transform.flipY ? -1 : 1 },
             { rotate: `${element.transform.rotation}deg` },
           ],
         }}>
+        <GestureDetector gesture={rootGesture}>
+          <View
+            collapsable={false}
+            pointerEvents="auto"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: 10000,
+              elevation: 10000,
+              backgroundColor: 'rgba(0,0,0,0.001)',
+            }}
+          />
+        </GestureDetector>
+
         <View
+          pointerEvents="none"
           style={{
+            position: 'absolute',
+            inset: 0,
             flex: 1,
             backgroundColor: 'transparent',
             borderWidth: 2,
@@ -448,7 +474,9 @@ export function DiyEditorSelectionOverlay({
         ) : null}
 
         <GestureDetector gesture={resizeGesture}>
-          <View
+          <Pressable
+            collapsable={false}
+            pointerEvents="auto"
             onTouchStart={() => onSelectTransformMode?.('scale')}
             style={[
               handleStyle,
@@ -458,11 +486,13 @@ export function DiyEditorSelectionOverlay({
               },
             ]}>
             <DiySelectionResizeHandleIcon size={handleSize} />
-          </View>
+          </Pressable>
         </GestureDetector>
 
         <GestureDetector gesture={rotateHandleGesture}>
-          <View
+          <Pressable
+            collapsable={false}
+            pointerEvents="auto"
             onTouchStart={() => onSelectTransformMode?.('rotate')}
             style={[
               handleStyle,
@@ -472,9 +502,8 @@ export function DiyEditorSelectionOverlay({
               },
             ]}>
             <DiySelectionRotateHandleIcon size={handleSize} />
-          </View>
+          </Pressable>
         </GestureDetector>
       </View>
-    </GestureDetector>
   );
 }

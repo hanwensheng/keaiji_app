@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { captureRef } from 'react-native-view-shot';
 import Svg, { Path } from 'react-native-svg';
 
@@ -41,7 +42,11 @@ import {
   DiyEditorRuler,
   type DiyEditorRulerMode,
 } from '@/components/diy-editor/diy-editor-ruler';
-import { DiyBackIcon, DiySendToBackIcon } from '@/components/diy-editor/diy-editor-icons';
+import {
+  DiyBackIcon,
+  DiyBringToFrontIcon,
+  DiySendToBackIcon,
+} from '@/components/diy-editor/diy-editor-icons';
 import { DiyEditorOpacitySlider } from '@/components/diy-editor/diy-editor-opacity-slider';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { showGlobalToast } from '@/components/ui/toast-service';
@@ -94,7 +99,6 @@ const FINE_EDITOR_CLOSE_ICON = require('../../../assets/images/ui/diy-editor/clo
 const FINE_EDITOR_CONFIRM_ICON = require('../../../assets/images/ui/diy-editor/confirm.png');
 const FINE_EDITOR_360_ICON = require('../../../assets/images/ui/diy-editor/view-360.png');
 const FINE_EDITOR_DUPLICATE_ICON = require('../../../assets/images/ui/diy-editor/figma/duplicate.png');
-const FINE_EDITOR_FRONT_ICON = require('../../../assets/images/ui/diy-editor/figma/front.png');
 const FINE_EDITOR_FLIP_HORIZONTAL_ICON = require('../../../assets/images/ui/diy-editor/figma/horizontal.png');
 const FINE_EDITOR_FLIP_VERTICAL_ICON = require('../../../assets/images/ui/diy-editor/figma/vertical.png');
 const FINE_EDITOR_IMAGE_ICON = require('../../../assets/images/ui/diy-editor/image.png');
@@ -428,6 +432,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     brandName,
   });
   const cutoutPickerLaunchLockedRef = useRef(false);
+  const pendingImagePickerSourceRef = useRef<'library' | 'camera' | null>(null);
+  const imagePickerLaunchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingCutoutPickerLaunchRef = useRef(false);
   const cutoutPickerLaunchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const consumedCutoutGuideReturnRef = useRef<string | null>(null);
@@ -448,6 +454,17 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             ...draft.scenes.background.elements,
             ...draft.scenes.foreground.elements,
           ].some((element) => element.visible)
+      ),
+    [draft]
+  );
+  const hasEditorLayers = useMemo(
+    () =>
+      Boolean(
+        draft &&
+          [
+            ...draft.scenes.background.elements,
+            ...draft.scenes.foreground.elements,
+          ].length > 0
       ),
     [draft]
   );
@@ -910,7 +927,23 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     }
 
     try {
-      const exportImages = await captureOrderPrintImages({ textureResult: SAVED_EXPORT_CAPTURE_RESULT });
+      let exportImages;
+
+      try {
+        exportImages = await captureOrderPrintImages({ textureResult: SAVED_EXPORT_CAPTURE_RESULT });
+      } catch (firstCaptureError) {
+        // Native image decoding can complete one frame after the editor resumes.
+        // Retry the capture once instead of reporting a false composition failure.
+        debugLog(
+          'diy-editor',
+          'retrying saved export capture after transient failure',
+          { message: firstCaptureError instanceof Error ? firstCaptureError.message : String(firstCaptureError) },
+          'warn'
+        );
+        await waitForNextFrame(120);
+        exportImages = await captureOrderPrintImages({ textureResult: SAVED_EXPORT_CAPTURE_RESULT });
+      }
+
       return await saveNow({
         ...exportImages,
       });
@@ -936,7 +969,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    * 保留选中态直到切页，避免清空后又被自动选中造成一次可见闪烁。
    */
   const handleConfirmFineEditor = useCallback(async () => {
-    if (fineEditorConfirming || submitting || leaving) {
+    if (!hasEditorLayers || fineEditorConfirming || submitting || leaving) {
       return;
     }
 
@@ -955,6 +988,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       // transaction before replacing the whole fine-editor tree with overview.
       // Combining both operations can recycle the same native MaskedView child
       // twice and abort the app when several image layers were reordered.
+      await reloadDraft();
       await waitForNextFrame(0);
       setWorkspaceMode('overview');
     } catch (error) {
@@ -968,7 +1002,61 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     } finally {
       setFineEditorConfirming(false);
     }
-  }, [closeTool, fineEditorConfirming, handleSave, leaving, selectElement, submitting]);
+  }, [
+    closeTool,
+    fineEditorConfirming,
+    handleSave,
+    hasEditorLayers,
+    leaving,
+    reloadDraft,
+    selectElement,
+    submitting,
+  ]);
+
+  const launchPendingImagePicker = useCallback(() => {
+    if (imagePickerLaunchTimeoutRef.current) {
+      clearTimeout(imagePickerLaunchTimeoutRef.current);
+      imagePickerLaunchTimeoutRef.current = null;
+    }
+
+    const source = pendingImagePickerSourceRef.current;
+    pendingImagePickerSourceRef.current = null;
+
+    if (!source) {
+      return;
+    }
+
+    void addImageFromPicker(source);
+  }, [addImageFromPicker]);
+
+  const handleSelectImageSource = useCallback(
+    (source: 'library' | 'camera') => {
+      pendingImagePickerSourceRef.current = source;
+      closeTool();
+
+      // BottomSheet 的原生 Modal 通常由 onAfterClose 驱动选择器；部分设备在
+      // 快速关闭时可能丢失动画完成回调，短延时仅作为幂等兜底。
+      if (imagePickerLaunchTimeoutRef.current) {
+        clearTimeout(imagePickerLaunchTimeoutRef.current);
+      }
+      imagePickerLaunchTimeoutRef.current = setTimeout(() => {
+        launchPendingImagePicker();
+      }, 220);
+    },
+    [closeTool, launchPendingImagePicker]
+  );
+
+  const handleAfterCloseImagePanel = useCallback(() => {
+    launchPendingImagePicker();
+  }, [launchPendingImagePicker]);
+
+  useEffect(() => {
+    return () => {
+      if (imagePickerLaunchTimeoutRef.current) {
+        clearTimeout(imagePickerLaunchTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const handleRequestLeave = useCallback(() => {
     if (leaving || submitting) {
@@ -1450,6 +1538,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   if (workspaceMode === 'overview') {
     return (
       <>
+        <StatusBar style="dark" translucent backgroundColor="transparent" />
         <DiyEditorOverview
           draft={draft}
           mode={mode}
@@ -1507,6 +1596,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#F2F2F2' }}>
+      <StatusBar style="dark" translucent backgroundColor="transparent" />
       <View
         pointerEvents="box-none"
         style={{
@@ -1549,7 +1639,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           position: 'relative',
           zIndex: 1,
           justifyContent: 'center',
-          overflow: 'hidden',
+          // 图层允许移出手机壳编辑区，选中框控制点也必须保持在图层上方可见。
+          overflow: 'visible',
         }}>
         <View
           style={{
@@ -1631,7 +1722,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               right: 0,
               top: 0,
               height: Math.max(0, contentHeight - scaleEditorSize(37)),
-              overflow: 'hidden',
+              overflow: 'visible',
             }}>
             <DiyEditorCanvas
               ref={canvasRef}
@@ -1754,9 +1845,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               paddingHorizontal: scaleSize(14.5),
               alignItems: 'center',
             }}>
-            {[
+          {[
               { key: 'duplicate', label: '复制', icon: FINE_EDITOR_DUPLICATE_ICON, onPress: duplicateSelectedElement },
-              { key: 'front', label: '置顶', icon: FINE_EDITOR_FRONT_ICON, onPress: () => moveSelectedLayerToEdge('front') },
+              { key: 'front', label: '置顶', onPress: () => moveSelectedLayerToEdge('front') },
               { key: 'back', label: '置底', onPress: () => moveSelectedLayerToEdge('back') },
               { key: 'horizontal', label: '水平', icon: FINE_EDITOR_FLIP_HORIZONTAL_ICON, onPress: () => flipSelectedElement('horizontal') },
               { key: 'vertical', label: '垂直', icon: FINE_EDITOR_FLIP_VERTICAL_ICON, onPress: () => flipSelectedElement('vertical') },
@@ -1772,7 +1863,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                   justifyContent: 'flex-start',
                   opacity: selectedElement ? 1 : 0.35,
                 }}>
-                {item.icon ? (
+                {item.key === 'front' ? (
+                  <View style={{ marginTop: scaleSize(4), width: scaleSize(16), height: scaleSize(16) }}>
+                    <DiyBringToFrontIcon size={scaleSize(16)} color="rgba(28,28,30,0.7)" />
+                  </View>
+                ) : item.icon ? (
                   <Image
                     source={item.icon}
                     resizeMode="contain"
@@ -1850,18 +1945,17 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         </View>
 
         <Pressable
-          disabled={fineEditorConfirming}
+          disabled={!selectedElement || fineEditorConfirming}
           onPress={() => {
             if (selectedElement) deleteElementById(selectedElement.id);
-            else void handleConfirmFineEditor();
           }}
-          style={{ position: 'absolute', left: scaleSize(20), top: scaleSize(88), width: scaleSize(50), height: scaleSize(50), borderRadius: scaleSize(25), backgroundColor: '#1C1C1E', alignItems: 'center', justifyContent: 'center' }}>
+          style={{ position: 'absolute', left: scaleSize(20), top: scaleSize(88), width: scaleSize(50), height: scaleSize(50), borderRadius: scaleSize(25), backgroundColor: '#1C1C1E', alignItems: 'center', justifyContent: 'center', opacity: selectedElement && !fineEditorConfirming ? 1 : 0.22 }}>
           <Image source={FINE_EDITOR_CLOSE_ICON} style={{ width: scaleSize(34), height: scaleSize(34) }} />
         </Pressable>
         <Pressable
-          disabled={fineEditorConfirming}
+          disabled={!hasEditorLayers || fineEditorConfirming}
           onPress={() => void handleConfirmFineEditor()}
-          style={{ position: 'absolute', right: scaleSize(20), top: scaleSize(88), width: scaleSize(50), height: scaleSize(50), borderRadius: scaleSize(25), backgroundColor: '#1C1C1E', alignItems: 'center', justifyContent: 'center' }}>
+          style={{ position: 'absolute', right: scaleSize(20), top: scaleSize(88), width: scaleSize(50), height: scaleSize(50), borderRadius: scaleSize(25), backgroundColor: '#1C1C1E', alignItems: 'center', justifyContent: 'center', opacity: hasEditorLayers && !fineEditorConfirming ? 1 : 0.22 }}>
           {fineEditorConfirming ? (
             <ActivityIndicator size="small" color="#FFFFFF" />
           ) : (
@@ -1873,7 +1967,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       <DiyImagePanel
         visible={uiState.activeTool === 'image'}
         onClose={closeTool}
-        onSelectFromAlbum={addImageFromPicker}
+        onAfterClose={handleAfterCloseImagePanel}
+        onSelectFromCamera={() => handleSelectImageSource('camera')}
+        onSelectFromAlbum={() => handleSelectImageSource('library')}
       />
 
       <DiyCutoutPanel

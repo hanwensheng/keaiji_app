@@ -2,7 +2,7 @@
   "expo": {
     "name": "壳爱记",
     "slug": "keaiji",
-    "version": "1.0.19",
+    "version": "1.0.20",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "keaijiapp",
@@ -23,7 +23,9 @@
           "NSAllowsArbitraryLoads": true,
           "NSAllowsLocalNetworking": true
         },
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "用于拍摄图片进行手机壳 DIY 设计",
+        "NSPhotoLibraryUsageDescription": "用于从相册选择图片进行手机壳 DIY 设计"
       },
       "bundleIdentifier": "com.jianxi.keaiji"
     },
@@ -70,7 +72,7 @@
         "expo-image-picker",
         {
           "photosPermission": "用于从相册选择图片进行手机壳 DIY 设计",
-          "cameraPermission": false,
+          "cameraPermission": "用于拍摄图片进行手机壳 DIY 设计",
           "microphonePermission": false
         }
       ]

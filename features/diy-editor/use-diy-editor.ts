@@ -560,6 +560,19 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     }
 
     try {
+      if (source === 'camera') {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+
+        if (!permission.granted) {
+          setErrorMessage(
+            permission.canAskAgain
+              ? '请允许壳爱记使用相机后再拍摄图片。'
+              : '相机权限未开启，请在系统设置中允许壳爱记使用相机后重试。'
+          );
+          return false;
+        }
+      }
+
       // iOS PHPicker lets users choose photos without granting whole-library access.
       const result = source === 'camera'
         ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 1 })
@@ -598,7 +611,11 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       });
       return true;
     } catch {
-      setErrorMessage('读取相册失败，请检查权限或稍后再试。');
+      setErrorMessage(
+        source === 'camera'
+          ? '打开相机失败，请检查相机权限或稍后再试。'
+          : '读取相册失败，请检查权限或稍后再试。'
+      );
       return false;
     }
   }, [rejectElementAddition, router]);

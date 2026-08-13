@@ -191,7 +191,7 @@ export function MaterialModelPreviewScreen() {
   if (loading || !selectedMaterial) {
     return (
       <View style={{ flex: 1, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center' }}>
-        <StatusBar style="light" />
+        <StatusBar style="light" translucent backgroundColor="transparent" />
         <ActivityIndicator size="small" color="#FFFFFF" />
         <Text style={{ marginTop: scaleSize(10), color: '#FFFFFF', fontSize: scaleSize(14) }}>
           正在加载材质预览...
@@ -202,7 +202,7 @@ export function MaterialModelPreviewScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
-      <StatusBar style="light" />
+      <StatusBar style="light" translucent backgroundColor="transparent" />
       <View
         style={{
           paddingTop: insets.top,
