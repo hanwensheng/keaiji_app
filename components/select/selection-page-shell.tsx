@@ -225,18 +225,18 @@ function MultiDraftTabs({
         contentContainerStyle={{
           alignItems: "flex-end",
           paddingLeft: scaleSize(0),
-          paddingRight: scaleSize(8),
+          paddingRight: scaleSize(18),
         }}
       >
         {items.map((item, index) => {
           const active = item.draftId === activeDraftId;
           const isMyDesignsTab = item.type === "my-designs";
           const activeLabel = item.fullLabel ?? item.label;
-          const activeWidth = isMyDesignsTab ? scaleSize(116) : scaleSize(161);
-          const activeMaxWidth = isMyDesignsTab
-            ? scaleSize(118)
-            : scaleSize(210);
-          const inactiveWidth = isMyDesignsTab ? scaleSize(42) : scaleSize(98);
+          const deleteIconOverflow = active && !isMyDesignsTab && onDeleteTab
+            ? scaleSize(8)
+            : 0;
+          const inactiveMinWidth = isMyDesignsTab ? scaleSize(42) : scaleSize(72);
+          const inactiveMaxWidth = isMyDesignsTab ? scaleSize(42) : scaleSize(98);
           const inactiveTextWidth = scaleSize(58);
 
           return (
@@ -261,8 +261,16 @@ function MultiDraftTabs({
               style={{
                 position: "relative",
                 height: active ? scaleSize(48) : scaleSize(42),
-                minWidth: active ? activeWidth : inactiveWidth,
-                maxWidth: active ? activeMaxWidth : inactiveWidth,
+                minWidth: active
+                  ? isMyDesignsTab
+                    ? scaleSize(116)
+                    : undefined
+                  : inactiveMinWidth,
+                maxWidth: active
+                  ? isMyDesignsTab
+                    ? scaleSize(118)
+                    : scaleSize(234)
+                  : inactiveMaxWidth,
                 marginTop: active ? 0 : scaleSize(6),
                 marginRight: scaleSize(2),
                 paddingLeft:
@@ -275,7 +283,9 @@ function MultiDraftTabs({
                   isMyDesignsTab && !active
                     ? 0
                     : active
-                      ? scaleSize(16)
+                      ? isMyDesignsTab
+                        ? scaleSize(16)
+                        : scaleSize(34) + deleteIconOverflow
                       : scaleSize(12),
                 borderTopLeftRadius: scaleSize(20),
                 borderTopRightRadius: scaleSize(20),
@@ -288,22 +298,27 @@ function MultiDraftTabs({
               }}
             >
               {active ? (
-                <Svg
-                  width="100%"
-                  height={scaleSize(48)}
-                  viewBox="0 0 110 48"
-                  preserveAspectRatio="none"
+                <View
                   style={{
                     position: "absolute",
                     left: 0,
+                    right: deleteIconOverflow,
                     bottom: 0,
+                    height: scaleSize(48),
                   }}
                 >
-                  <Path
-                    d="M0 20C0 8.95431 8.95431 0 20 0H90C101.046 0 110 8.95431 110 20V48H0V20Z"
-                    fill="#FFFFFF"
-                  />
-                </Svg>
+                  <Svg
+                    width="100%"
+                    height={scaleSize(48)}
+                    viewBox="0 0 110 48"
+                    preserveAspectRatio="none"
+                  >
+                    <Path
+                      d="M0 20C0 8.95431 8.95431 0 20 0H90C101.046 0 110 8.95431 110 20V48H0V20Z"
+                      fill="#FFFFFF"
+                    />
+                  </Svg>
+                </View>
               ) : null}
 
               {active && index > 0 ? (
@@ -331,7 +346,7 @@ function MultiDraftTabs({
                   viewBox="0 0 18 24"
                   style={{
                     position: "absolute",
-                    right: -scaleSize(17),
+                    right: deleteIconOverflow - scaleSize(17),
                     bottom: -1,
                   }}
                 >
@@ -355,8 +370,7 @@ function MultiDraftTabs({
                   numberOfLines={1}
                   ellipsizeMode="tail"
                   style={{
-                    flexShrink: active ? 1 : 0,
-                    width: active ? undefined : inactiveTextWidth,
+                    flexShrink: 1,
                     maxWidth: active ? scaleSize(150) : inactiveTextWidth,
                     marginLeft: scaleSize(6),
                     color: active ? "#222222" : "#A5A5A5",
@@ -381,9 +395,10 @@ function MultiDraftTabs({
                   style={{
                     position: "absolute",
                     top: 0,
-                    right: 0,
+                    right: deleteIconOverflow,
                     width: scaleSize(40),
                     height: scaleSize(40),
+                    zIndex: 2,
                   }}
                 >
                   <SvgUri

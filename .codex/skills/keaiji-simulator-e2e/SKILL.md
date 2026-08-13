@@ -5,7 +5,26 @@ description: Run end-to-end Keaiji iOS Simulator tests with Computer Use wheneve
 
 # Keaiji Simulator E2E
 
-Use this skill whenever the user says `模拟器测试`, `虚拟机测试`, `在模拟器验证`, or asks Codex to operate the simulator.
+Use this skill whenever the user says `模拟器测试`, `虚拟机测试`, `在模拟器验证`, `启动模拟器`, or asks Codex to operate the simulator.
+
+## Default Dual-Platform Setup
+
+Unless the user explicitly requests one platform only, prepare both simulators:
+
+1. Boot the iOS Simulator and use the existing iPhone development client.
+2. Boot the Android AVD `codex_api34_arm` with the local Android SDK emulator.
+3. Keep any connected physical Android device out of automated testing unless the user explicitly names that device. If multiple ADB devices are available, use `-s <emulator-serial>` for every Android command.
+4. For JS/UI changes, share one Metro server and open the development client on both platforms. Do not build a release package.
+5. Capture a direct UI check on both platforms for the changed screen. When a platform cannot reach the same backend state, record that platform as blocked instead of treating iOS as evidence for Android.
+
+Recommended Android setup:
+
+```bash
+$HOME/Library/Android/sdk/emulator/emulator -avd codex_api34_arm -no-snapshot -netdelay none -netspeed full
+$HOME/Library/Android/sdk/platform-tools/adb devices -l
+```
+
+Start the AVD as a background process and wait until `emulator-<port> device` appears before opening the app. Use `$HOME/Library/Android/sdk/platform-tools/adb -s <emulator-serial> ...` when a physical device is also connected.
 
 ## Required Tooling
 

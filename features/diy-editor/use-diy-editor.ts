@@ -21,6 +21,7 @@ import {
   loadDiyDraft,
   removeDraftAsset,
   resolveDiyDraftSession,
+  addImageAssetToDraft,
   addCutoutAssetToDraft,
   saveDiyDraft,
   storePendingCutoutAsset,
@@ -545,8 +546,8 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   );
 
   /**
-   * 发起“相册选择 -> 裁剪页”的导图链路。
-   * 这里不再直接入稿，而是先进入项目自定义裁剪页，满足自由裁剪与固定比例裁剪需求。
+   * 从相册或相机选择图片并直接加入当前编辑场景。
+   * 普通图片不再经过裁剪页，原图会复制到草稿沙盒后生成可编辑图层。
    */
   const addImageFromPicker = useCallback(async (source: 'library' | 'camera' = 'library') => {
     const currentDraft = draftRef.current;
@@ -588,27 +589,38 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       }
 
       const pickedAsset = result.assets[0];
+      const previousDraft = cloneDraft(currentDraft);
+      // The repository inserts against the persisted draft. Flush any recent
+      // drag/layer edits first so returning from the native picker cannot
+      // restore an older autosave snapshot.
+      await saveDiyDraft(currentDraft);
+      const savedResult = await addImageAssetToDraft({
+        draftId: currentDraft.draftId,
+        scene: currentDraft.activeScene,
+        name: pickedAsset.fileName ?? '图片',
+        asset: {
+          uri: pickedAsset.uri,
+          fileName: pickedAsset.fileName ?? undefined,
+          mimeType: pickedAsset.mimeType,
+          width: pickedAsset.width ?? 0,
+          height: pickedAsset.height ?? 0,
+          source: 'picker',
+          kind: 'editor-image',
+        },
+      });
 
+      if (!savedResult) {
+        setErrorMessage('添加图片失败，请稍后重试。');
+        return false;
+      }
+
+      pushHistorySnapshot(previousDraft);
+      commitDraftState(savedResult.draft);
       setUiState((current) => ({
         ...current,
         activeTool: null,
-        selectedElementId: undefined,
+        selectedElementId: savedResult.elementId,
       }));
-
-      router.push({
-        pathname: '/diy-image-crop',
-        params: {
-          draftId: currentDraft.draftId,
-          model: currentDraft.product.modelName,
-          brand: currentDraft.product.brandName,
-          scene: currentDraft.activeScene,
-          imageUri: pickedAsset.uri,
-          imageWidth: String(pickedAsset.width ?? 0),
-          imageHeight: String(pickedAsset.height ?? 0),
-          fileName: pickedAsset.fileName ?? '图片',
-          mimeType: pickedAsset.mimeType ?? undefined,
-        },
-      });
       return true;
     } catch {
       setErrorMessage(
@@ -618,7 +630,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       );
       return false;
     }
-  }, [rejectElementAddition, router]);
+  }, [commitDraftState, pushHistorySnapshot, rejectElementAddition]);
 
   /**
    * 发起“相册选择 -> 裁剪页”的抠图链路。

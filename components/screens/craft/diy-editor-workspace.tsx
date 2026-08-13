@@ -45,6 +45,8 @@ import {
 import {
   DiyBackIcon,
   DiyBringToFrontIcon,
+  DiyFineEditorConfirmIcon,
+  DiyFineEditorDeleteIcon,
   DiySendToBackIcon,
 } from '@/components/diy-editor/diy-editor-icons';
 import { DiyEditorOpacitySlider } from '@/components/diy-editor/diy-editor-opacity-slider';
@@ -95,8 +97,6 @@ const EXPORT_CAPTURE_TIMEOUT_MS = 5000;
 const EXPORT_CANVAS_READY_TIMEOUT_MS = 2500;
 const SAVED_EXPORT_CAPTURE_RESULT: ExportCaptureResult = Platform.OS === 'web' ? 'data-uri' : 'tmpfile';
 const MANUAL_SAVE_MIN_LOADING_MS = 1000;
-const FINE_EDITOR_CLOSE_ICON = require('../../../assets/images/ui/diy-editor/close.png');
-const FINE_EDITOR_CONFIRM_ICON = require('../../../assets/images/ui/diy-editor/confirm.png');
 const FINE_EDITOR_360_ICON = require('../../../assets/images/ui/diy-editor/view-360.png');
 const FINE_EDITOR_DUPLICATE_ICON = require('../../../assets/images/ui/diy-editor/figma/duplicate.png');
 const FINE_EDITOR_FLIP_HORIZONTAL_ICON = require('../../../assets/images/ui/diy-editor/figma/horizontal.png');
@@ -965,8 +965,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   }, [captureOrderPrintImages, saveNow]);
 
   /**
-   * 精调页确认必须等导出画布完成双层截图后才能回到总览。
-   * 保留选中态直到切页，避免清空后又被自动选中造成一次可见闪烁。
+   * 精调页确认只持久化图层状态。成图导出在静置持久化、预览和提交入口处理，
+   * 不能因原生图片解码的瞬时延迟而阻止用户结束编辑。
    */
   const handleConfirmFineEditor = useCallback(async () => {
     if (!hasEditorLayers || fineEditorConfirming || submitting || leaving) {
@@ -976,10 +976,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     setFineEditorConfirming(true);
 
     try {
-      const savedDraft = await handleSave({ showLoading: false });
+      const savedDraft = await saveNow({ showSavingIndicator: false });
 
       if (!savedDraft) {
-        throw new Error('fine editor export failed');
+        throw new Error('fine editor draft save failed');
       }
 
       closeTool();
@@ -988,27 +988,25 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       // transaction before replacing the whole fine-editor tree with overview.
       // Combining both operations can recycle the same native MaskedView child
       // twice and abort the app when several image layers were reordered.
-      await reloadDraft();
       await waitForNextFrame(0);
       setWorkspaceMode('overview');
     } catch (error) {
       debugLog(
         'diy-editor',
-        'fine editor return export failed',
+        'fine editor return save failed',
         { message: error instanceof Error ? error.message : String(error) },
         'warn'
       );
-      showGlobalToast('当前成图生成失败，请稍后重试');
+      showGlobalToast('保存设计失败，请稍后重试');
     } finally {
       setFineEditorConfirming(false);
     }
   }, [
     closeTool,
     fineEditorConfirming,
-    handleSave,
     hasEditorLayers,
     leaving,
-    reloadDraft,
+    saveNow,
     selectElement,
     submitting,
   ]);
@@ -1559,8 +1557,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             setWorkspaceMode('fine-editor');
           }}
           onUpload={(source) => {
-            void addImageFromPicker(source).then((didStartCrop) => {
-              if (!didStartCrop) return;
+            void addImageFromPicker(source).then((didAddImage) => {
+              if (!didAddImage) return;
               setRulerMode('scale');
               setWorkspaceMode('fine-editor');
             });
@@ -1949,17 +1947,17 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           onPress={() => {
             if (selectedElement) deleteElementById(selectedElement.id);
           }}
-          style={{ position: 'absolute', left: scaleSize(20), top: scaleSize(88), width: scaleSize(50), height: scaleSize(50), borderRadius: scaleSize(25), backgroundColor: '#1C1C1E', alignItems: 'center', justifyContent: 'center', opacity: selectedElement && !fineEditorConfirming ? 1 : 0.22 }}>
-          <Image source={FINE_EDITOR_CLOSE_ICON} style={{ width: scaleSize(34), height: scaleSize(34) }} />
+          style={{ position: 'absolute', left: scaleSize(20), top: scaleSize(88), width: scaleSize(50), height: scaleSize(50), borderRadius: scaleSize(25), backgroundColor: '#1C1C1E', alignItems: 'center', justifyContent: 'center', opacity: selectedElement && !fineEditorConfirming ? 1 : 0.32 }}>
+          <DiyFineEditorDeleteIcon size={scaleSize(24)} />
         </Pressable>
         <Pressable
           disabled={!hasEditorLayers || fineEditorConfirming}
           onPress={() => void handleConfirmFineEditor()}
-          style={{ position: 'absolute', right: scaleSize(20), top: scaleSize(88), width: scaleSize(50), height: scaleSize(50), borderRadius: scaleSize(25), backgroundColor: '#1C1C1E', alignItems: 'center', justifyContent: 'center', opacity: hasEditorLayers && !fineEditorConfirming ? 1 : 0.22 }}>
+          style={{ position: 'absolute', right: scaleSize(20), top: scaleSize(88), width: scaleSize(50), height: scaleSize(50), borderRadius: scaleSize(25), backgroundColor: '#1C1C1E', alignItems: 'center', justifyContent: 'center', opacity: hasEditorLayers && !fineEditorConfirming ? 1 : 0.32 }}>
           {fineEditorConfirming ? (
             <ActivityIndicator size="small" color="#FFFFFF" />
           ) : (
-            <Image source={FINE_EDITOR_CONFIRM_ICON} style={{ width: scaleSize(34), height: scaleSize(34) }} />
+            <DiyFineEditorConfirmIcon size={scaleSize(25)} />
           )}
         </Pressable>
       </View>

@@ -29,6 +29,34 @@ export function DiyBackIcon({ size = 24, color = '#15171E', ...rest }: IconProps
 }
 
 /**
+ * 精调页删除按钮图标。使用矢量路径，避免旧 PNG 自带的方形底色露出。
+ */
+export function DiyFineEditorDeleteIcon({ size = 24, color = '#FFFFFF', ...rest }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...rest}>
+      <Path d="M6 6L18 18M18 6L6 18" stroke={color} strokeWidth={2.6} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+/**
+ * 精调页确认按钮图标。使用矢量路径，和圆形操作按钮保持一致。
+ */
+export function DiyFineEditorConfirmIcon({ size = 24, color = '#FFFFFF', ...rest }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...rest}>
+      <Path
+        d="M5.5 12.5L10 17L18.5 7.5"
+        stroke={color}
+        strokeWidth={2.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+/**
  * 图层工具栏返回图标。
  */
 export function DiySelectionBackIcon({ size = 24, color = '#15171E', ...rest }: IconProps) {

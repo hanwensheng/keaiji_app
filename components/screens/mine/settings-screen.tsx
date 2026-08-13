@@ -151,7 +151,7 @@ export function SettingsScreen() {
           {...compactRowProps}
         />
         <MineListRow title="常见问题" onPress={() => router.push('/mine-faq')} {...compactRowProps} />
-        <MineListRow title="帮助与反馈" onPress={() => router.push('/mine-help-feedback')} {...compactRowProps} />
+        <MineListRow title="帮助与反馈" isLast onPress={() => router.push('/mine-help-feedback')} {...compactRowProps} />
         {/* <MineListRow
           title="客服热线"
           rightText={generalSetting?.servicePhone ?? DEFAULT_SERVICE_PHONE}
