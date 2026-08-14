@@ -161,24 +161,20 @@ export function moveSceneElementLayer(
     return scene;
   }
 
-  const currentItem = sorted[currentIndex];
-  const targetItem = sorted[targetIndex];
+  const reordered = [...sorted];
+  const [currentItem] = reordered.splice(currentIndex, 1);
+  reordered.splice(targetIndex, 0, currentItem);
+  const nextZIndexById = new Map(
+    reordered.map((item, index) => [item.id, index + 1])
+  );
 
   return {
     ...scene,
-    // Keep native nodes and every unrelated element object stable. Only the two
-    // neighboring layers exchange stacking values, so image sources and layout
-    // props are not rebuilt during an up/down action.
     elements: scene.elements.map((item) => {
-      if (item.id === currentItem.id) {
-        return { ...item, zIndex: targetItem.zIndex };
-      }
-
-      if (item.id === targetItem.id) {
-        return { ...item, zIndex: currentItem.zIndex };
-      }
-
-      return item;
+      const nextZIndex = nextZIndexById.get(item.id);
+      return nextZIndex === undefined || nextZIndex === item.zIndex
+        ? item
+        : { ...item, zIndex: nextZIndex };
     }),
   };
 }
@@ -238,28 +234,20 @@ export function moveSceneElementToEdge(
     return scene;
   }
 
-  const currentItem = sorted[currentIndex];
-  const nextZIndexById = new Map<string, number>();
-
-  if (edge === 'front') {
-    sorted.slice(currentIndex + 1).forEach((item) => {
-      nextZIndexById.set(item.id, item.zIndex - 1);
-    });
-    nextZIndexById.set(currentItem.id, sorted[sorted.length - 1].zIndex);
-  } else {
-    sorted.slice(0, currentIndex).forEach((item) => {
-      nextZIndexById.set(item.id, item.zIndex + 1);
-    });
-    nextZIndexById.set(currentItem.id, sorted[0].zIndex);
-  }
+  const reordered = [...sorted];
+  const [currentItem] = reordered.splice(currentIndex, 1);
+  reordered.splice(edge === 'front' ? reordered.length : 0, 0, currentItem);
+  const nextZIndexById = new Map(
+    reordered.map((item, index) => [item.id, index + 1])
+  );
 
   return {
     ...scene,
-    // Keep zIndex values bounded while preserving every native node and image
-    // source. Only layers crossed by the selected element receive a style update.
     elements: scene.elements.map((item) => {
       const nextZIndex = nextZIndexById.get(item.id);
-      return nextZIndex === undefined ? item : { ...item, zIndex: nextZIndex };
+      return nextZIndex === undefined || nextZIndex === item.zIndex
+        ? item
+        : { ...item, zIndex: nextZIndex };
     }),
   };
 }

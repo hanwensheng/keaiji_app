@@ -20,9 +20,15 @@ const RULER_TICK_GAP = 5;
 const RULER_TICK_COUNT = 201;
 export const DIY_EDITOR_MIN_SCALE = 0.3;
 export const DIY_EDITOR_MAX_SCALE = 3;
+const DIY_EDITOR_SCALE_ZERO_SNAP_DISTANCE = 0.0125;
 
 function normalizeRotation(value: number) {
   return ((value + 180) % 360 + 360) % 360 - 180;
+}
+
+function normalizeScale(value: number) {
+  const boundedValue = Math.max(DIY_EDITOR_MIN_SCALE, Math.min(DIY_EDITOR_MAX_SCALE, value));
+  return Math.abs(boundedValue - 1) <= DIY_EDITOR_SCALE_ZERO_SNAP_DISTANCE ? 1 : boundedValue;
 }
 
 export const DiyEditorRuler = memo(function DiyEditorRuler({
@@ -40,7 +46,7 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
   const callbacksRef = useRef({ onBegin, onChange, onEnd });
   const [interactiveValue, setInteractiveValue] = useState(value);
   const currentValue = draggingRef.current ? interactiveValue : value;
-  const displayValue = mode === 'rotate' ? currentValue : (currentValue - 1) * 100;
+  const displayValue = mode === 'rotate' ? currentValue : (normalizeScale(currentValue) - 1) * 100;
   const pixelsPerUnit = mode === 'rotate' ? 3.125 : 1.25;
   const stripOffset = mode === 'rotate'
     ? -(((displayValue * pixelsPerUnit) % (RULER_TICK_GAP * 5)) + RULER_TICK_GAP * 5) % (RULER_TICK_GAP * 5)
@@ -84,7 +90,7 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
           const nextValue =
             mode === 'rotate'
               ? normalizeRotation(startValueRef.current - gestureState.dx / 1.5)
-              : Math.max(DIY_EDITOR_MIN_SCALE, Math.min(DIY_EDITOR_MAX_SCALE, startValueRef.current - gestureState.dx / 90));
+              : normalizeScale(startValueRef.current - gestureState.dx / 90);
           setInteractiveValue(nextValue);
           callbacksRef.current.onChange?.(nextValue);
         },

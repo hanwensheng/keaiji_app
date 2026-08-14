@@ -1,8 +1,9 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Defs, LinearGradient, Path, Stop, SvgUri } from "react-native-svg";
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
+import { PreviewBrandMark } from "@/components/phone-case";
 import { BottomSheetModal } from "@/components/ui/bottom-sheet-modal";
 import { StandardBottomSheet } from "@/components/ui/standard-bottom-sheet";
 import { useBottomSafeSpacing } from "@/hooks/use-bottom-safe-spacing";
@@ -58,10 +59,6 @@ const SELECTION_SHEET_TOP_PADDING = 40;
 const SELECTION_SHEET_BOTTOM_PADDING = 20;
 const SELECTION_SHEET_CONFIRM_ACTION_TOP_MARGIN = 48;
 const SELECTION_SHEET_ACTION_GAP = 15;
-const HOME_TAB_DELETE_ICON_URI = Image.resolveAssetSource(
-  require("../../assets/images/ui/home-tab-delete.svg"),
-).uri;
-
 type PendingConfirmAction = "change-model" | "delete-design";
 
 type SelectionSheetAction = {
@@ -95,10 +92,27 @@ function FavoriteStarIcon({
 }
 
 /**
+ * 草稿 Tab 删除图标。
+ * 内联绘制，避免 Android 打包后本地 SVG URI 无法加载。
+ */
+function HomeTabDeleteIcon({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
+      <Rect width="16" height="16" rx="8" fill="#1C1C1E" />
+      <Path
+        d="M11.8565 11.1637C12.0478 11.355 12.0478 11.6652 11.8565 11.8565C11.7609 11.9521 11.6355 12 11.5102 12C11.3849 12 11.2595 11.9521 11.1639 11.8565L8.00006 8.69275L4.83626 11.8565C4.74062 11.9521 4.61521 12 4.48993 12C4.36464 12 4.23924 11.9521 4.14359 11.8565C3.9523 11.6652 3.9523 11.355 4.14359 11.1637L7.30727 7.99997L4.14347 4.83624C3.95218 4.64495 3.95218 4.33475 4.14347 4.14347C4.33476 3.95218 4.64497 3.95218 4.83626 4.14347L8.00006 7.30719L11.1637 4.14359C11.355 3.9523 11.6652 3.9523 11.8565 4.14359C12.0478 4.33488 12.0478 4.64508 11.8565 4.83637L8.69273 8.00009L11.8565 11.1638V11.1637Z"
+        fill="#FFFFFF"
+      />
+    </Svg>
+  );
+}
+
+/**
  * 根据品牌渲染顶部 tab 内的小图标。
  */
 function BrandTabIcon({
   type = "draft",
+  brandName,
   brandLogoUri,
   active,
   scaleSize,
@@ -111,27 +125,20 @@ function BrandTabIcon({
 }) {
   const iconColor =
     type === "my-designs" ? "#222222" : active ? "#222222" : "#A8A8A8";
-  const normalizedBrandLogoUri = brandLogoUri?.trim();
-
   if (type === "my-designs") {
     return <FavoriteStarIcon size={scaleSize(14)} color={iconColor} />;
   }
 
-  if (normalizedBrandLogoUri) {
-    return (
-      <Image
-        source={{ uri: normalizedBrandLogoUri }}
-        resizeMode="contain"
-        style={{
-          width: scaleSize(14),
-          height: scaleSize(14),
-          opacity: active ? 1 : 0.56,
-        }}
+  return (
+    <View style={{ opacity: active ? 1 : 0.56 }}>
+      <PreviewBrandMark
+        brandName={brandName}
+        brandLogoUri={brandLogoUri}
+        size={scaleSize(14)}
+        color={iconColor}
       />
-    );
-  }
-
-  return null;
+    </View>
+  );
 }
 
 /**
@@ -232,9 +239,8 @@ function MultiDraftTabs({
           const active = item.draftId === activeDraftId;
           const isMyDesignsTab = item.type === "my-designs";
           const activeLabel = item.fullLabel ?? item.label;
-          const deleteIconOverflow = active && !isMyDesignsTab && onDeleteTab
-            ? scaleSize(8)
-            : 0;
+          const deleteTab = active && !isMyDesignsTab ? onDeleteTab : undefined;
+          const deleteIconOverflow = deleteTab ? scaleSize(8) : 0;
           const inactiveMinWidth = isMyDesignsTab ? scaleSize(42) : scaleSize(72);
           const inactiveMaxWidth = isMyDesignsTab ? scaleSize(42) : scaleSize(98);
           const inactiveTextWidth = scaleSize(58);
@@ -383,34 +389,27 @@ function MultiDraftTabs({
                 </Text>
               )}
 
-              {active && !isMyDesignsTab && onDeleteTab ? (
+              {deleteTab ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`删除${activeLabel}设计`}
                   hitSlop={8}
                   onPress={(event) => {
                     event.stopPropagation();
-                    void onDeleteTab(item.draftId);
+                    void deleteTab(item.draftId);
                   }}
                   style={{
                     position: "absolute",
-                    top: 0,
-                    right: deleteIconOverflow,
-                    width: scaleSize(40),
-                    height: scaleSize(40),
-                    zIndex: 2,
+                    top: -scaleSize(8),
+                    right: -scaleSize(8),
+                    width: scaleSize(32),
+                    height: scaleSize(32),
+                    zIndex: 4,
+                    alignItems: "center",
+                    justifyContent: "center",
                   }}
                 >
-                  <SvgUri
-                    uri={HOME_TAB_DELETE_ICON_URI}
-                    width={scaleSize(16)}
-                    height={scaleSize(16)}
-                    style={{
-                      position: "absolute",
-                      top: 0,
-                      left: scaleSize(31),
-                    }}
-                  />
+                  <HomeTabDeleteIcon size={scaleSize(16)} />
                 </Pressable>
               ) : null}
             </Pressable>

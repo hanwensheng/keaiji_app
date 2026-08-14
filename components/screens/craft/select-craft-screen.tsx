@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { ImageResizeMode, ImageSourcePropType } from 'react-native';
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
-import Svg, { Circle, Path, SvgUri } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { debugLog, getAccessToken } from '@/api';
@@ -17,6 +17,7 @@ import {
   getSecondaryTitleByKey,
 } from '@/components/select/select-options';
 import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
+import { DraftDeleteDialogModal } from '@/components/select/draft-delete-dialog-modal';
 import { showGlobalToast } from '@/components/ui/toast-service';
 import {
   listCatalogBrands,
@@ -67,8 +68,6 @@ type StepCardProps = {
   previewSource?: ImageSourcePropType;
   /** 预览图填充方式。 */
   previewResizeMode?: ImageResizeMode;
-  /** 预览内容缩放，消除不同资源自身留白造成的视觉尺寸差异。 */
-  previewScale?: number;
   /** 选中后展示在预览态下的补充说明。 */
   selectedDescription?: string;
   /** 第二行说明。 */
@@ -87,9 +86,7 @@ const HOME_TAB_BAR_FLOATING_HEIGHT = 60;
 const HOME_TAB_BAR_TOP_PADDING = 8;
 const CRAFT_ACTION_TAB_BAR_GAP = 10;
 const HOME_DEVICE_RESOLVE_TIMEOUT_MS = 5000;
-const HOME_360_VIEW_URI = Image.resolveAssetSource(
-  require('../../../assets/images/ui/home-360-view.svg'),
-).uri;
+const HOME_360_VIEW_IMAGE = require('../../../assets/images/ui/home-360-view.png');
 
 async function resolveSupportedDeviceWithTimeout(deviceModel: string | null) {
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -184,17 +181,15 @@ function CheckBadge({
 function StepPreview({
   scaleSize,
   source,
-  resizeMode = 'contain',
-  contentScale = 1,
+  resizeMode = 'cover',
 }: {
   scaleSize: (value: number) => number;
   source?: ImageSourcePropType;
   resizeMode?: ImageResizeMode;
-  contentScale?: number;
 }) {
-  const width = scaleSize(56);
+  const width = scaleSize(46);
   const height = scaleSize(94);
-  const radius = scaleSize(12);
+  const radius = scaleSize(8);
 
   return (
     <View
@@ -209,9 +204,8 @@ function StepPreview({
         <Image
           source={source}
           style={{
-            width: `${contentScale * 100}%`,
-            height: `${contentScale * 100}%`,
-            alignSelf: 'center',
+            width: '100%',
+            height: '100%',
           }}
           resizeMode={resizeMode}
         />
@@ -291,8 +285,7 @@ function StepCard({
   active = false,
   showPreview = false,
   previewSource,
-  previewResizeMode = 'contain',
-  previewScale = 1,
+  previewResizeMode = 'cover',
   selectedDescription,
   secondaryValue,
   onPress,
@@ -310,20 +303,19 @@ function StepCard({
       style={{
         width: '100%',
         minHeight: scaleSize(138),
-        flexDirection: 'row',
+        position: 'relative',
         alignItems: 'center',
-        justifyContent: 'space-between',
         paddingLeft: scaleSize(18),
-        paddingRight: scaleSize(18),
+        paddingRight: scaleSize(96),
         paddingTop: scaleSize(16),
         paddingBottom: scaleSize(16),
       }}>
-      <View style={{ flex: 1, minWidth: 0, paddingRight: scaleSize(16), justifyContent: 'flex-start' }}>
+      <View style={{ width: '100%', flex: 1, minWidth: 0, justifyContent: 'flex-start' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Text
             style={{
               color: titleColor,
-              fontSize: scaleSize(12),
+              fontSize: scaleSize(24),
               fontStyle: 'italic',
               fontWeight: '600',
             }}>
@@ -333,88 +325,80 @@ function StepCard({
             style={{
               marginLeft: scaleSize(8),
               color: titleColor,
-              fontSize: scaleSize(13),
+              fontSize: scaleSize(16),
               fontWeight: '600',
             }}>
               {title}
           </Text>
         </View>
 
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginTop: scaleSize(18),
-          }}>
-          <View style={{ flex: 1, minWidth: 0, paddingRight: scaleSize(12) }}>
-            <Text
-              numberOfLines={2}
-              style={{
-                color: hasCompletedValue ? '#3A3A3A' : '#8E8E8E',
-                fontSize: scaleSize(12),
-                fontWeight: hasCompletedValue ? '500' : '400',
-              }}>
-              {detailText}
-            </Text>
-
-            {secondaryValue ? (
-              <Text
-                numberOfLines={1}
-                style={{
-                  marginTop: scaleSize(4),
-                  color: '#3A3A3A',
-                  fontSize: scaleSize(12),
-                }}>
-                {secondaryValue}
-              </Text>
-            ) : null}
-          </View>
-
-          <View
+        <View style={{ marginTop: scaleSize(18) }}>
+          <Text
+            numberOfLines={2}
             style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: scaleSize(8),
+              color: hasCompletedValue ? '#3A3A3A' : '#8E8E8E',
+              fontSize: scaleSize(12),
+              fontWeight: hasCompletedValue ? '500' : '400',
             }}>
-            <CheckBadge scaleSize={scaleSize} dark={active} />
+            {detailText}
+          </Text>
 
-            <Svg width={scaleSize(10)} height={scaleSize(10)} viewBox="0 0 12 12" fill="none">
-              <Path
-                d="M3.2 2L7.3 6L3.2 10"
-                stroke="#6F6F6F"
-                strokeWidth={1.4}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </Svg>
-          </View>
+          {secondaryValue ? (
+            <Text
+              numberOfLines={1}
+              style={{
+                marginTop: scaleSize(4),
+                color: '#3A3A3A',
+                fontSize: scaleSize(12),
+              }}>
+              {secondaryValue}
+            </Text>
+          ) : null}
         </View>
       </View>
 
-      {onPressPreview && shouldShowPreview ? (
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={8}
-          onPress={(event) => {
-            event.stopPropagation();
-            onPressPreview();
-          }}>
+      <View style={{ position: 'absolute', right: scaleSize(52), top: scaleSize(13) }}>
+        {onPressPreview && shouldShowPreview ? (
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={(event) => {
+              event.stopPropagation();
+              onPressPreview();
+            }}>
+            <StepPreview scaleSize={scaleSize} source={previewSource} resizeMode={previewResizeMode} />
+          </Pressable>
+        ) : (
           <StepPreview
             scaleSize={scaleSize}
-            source={previewSource}
+            source={shouldShowPreview ? previewSource : undefined}
             resizeMode={previewResizeMode}
-            contentScale={previewScale}
           />
-        </Pressable>
-      ) : (
-        <StepPreview
-          scaleSize={scaleSize}
-          source={shouldShowPreview ? previewSource : undefined}
-          resizeMode={previewResizeMode}
-          contentScale={previewScale}
-        />
-      )}
+        )}
+      </View>
+
+      <View style={{ position: 'absolute', right: scaleSize(48), top: scaleSize(12) }}>
+        <CheckBadge scaleSize={scaleSize} dark={active} />
+      </View>
+
+      <View
+        style={{
+          position: 'absolute',
+          right: scaleSize(18),
+          top: 0,
+          bottom: 0,
+          justifyContent: 'center',
+        }}>
+        <Svg width={scaleSize(10)} height={scaleSize(10)} viewBox="0 0 12 12" fill="none">
+          <Path
+            d="M3.2 2L7.3 6L3.2 10"
+            stroke="#6F6F6F"
+            strokeWidth={1.4}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      </View>
     </Pressable>
   );
 }
@@ -483,7 +467,11 @@ function CraftBottomActions({
           {previewing ? (
             <ActivityIndicator size="small" color="#15171E" />
           ) : (
-            <SvgUri uri={HOME_360_VIEW_URI} width={scaleSize(85)} height={scaleSize(24)} />
+            <Image
+              source={HOME_360_VIEW_IMAGE}
+              resizeMode="contain"
+              style={{ width: scaleSize(85), height: scaleSize(24) }}
+            />
           )}
         </Pressable>
 
@@ -1444,7 +1432,7 @@ export function SelectCraftScreen() {
                   active={hasCompletedEffectStep}
                   showPreview
                   previewSource={selectedEffectPreviewSource}
-                  previewResizeMode="contain"
+                  previewResizeMode="cover"
                   selectedDescription="双层图立体高级/单层图简约大气"
                   onPress={() => router.push('/select-effect')}
                   scaleSize={scaleSize}
@@ -1467,8 +1455,7 @@ export function SelectCraftScreen() {
                   active={hasCompletedMaterialStep}
                   showPreview
                   previewSource={selectedMaterialPreviewSource}
-                  previewResizeMode="contain"
-                  previewScale={0.86}
+                  previewResizeMode="cover"
                   selectedDescription="素肌壳质感高级/晶透壳简约"
                   onPressPreview={handleOpenMaterialSelection}
                   onPress={handleOpenMaterialSelection}
@@ -1491,7 +1478,7 @@ export function SelectCraftScreen() {
                   active={hasCompletedEditorStep}
                   showPreview
                   previewSource={designPreviewSource}
-                  previewResizeMode="contain"
+                  previewResizeMode="cover"
                   selectedDescription="轻松DIY，随心如意"
                   onPress={() => {
                     if (!hasCompletedEffectStep || !hasCompletedMaterialStep) {
@@ -1560,12 +1547,9 @@ export function SelectCraftScreen() {
           </View>
         </View>
       ) : null}
-      <ConfirmActionSheet
+      <DraftDeleteDialogModal
         visible={draftDeleteConfirmVisible}
-        title="确认删除该设计?"
-        description="删除后该设计将无法恢复。"
-        cancelLabel="取消"
-        confirmLabel="确认删除"
+        loading={Boolean(transitioningMessage)}
         onCancel={() => setDraftDeleteConfirmVisible(false)}
         onConfirm={() => {
           setDraftDeleteConfirmVisible(false);

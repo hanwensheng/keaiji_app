@@ -47,7 +47,6 @@ import {
   DiyBringToFrontIcon,
   DiyFineEditorConfirmIcon,
   DiyFineEditorDeleteIcon,
-  DiySendToBackIcon,
 } from '@/components/diy-editor/diy-editor-icons';
 import { DiyEditorOpacitySlider } from '@/components/diy-editor/diy-editor-opacity-slider';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
@@ -93,8 +92,9 @@ const DIY_EDITOR_CONTENT_HEIGHT = 594;
 const DIY_OPACITY_SLIDER_LEFT = 6;
 const DIY_OPACITY_SLIDER_GROUP_HEIGHT = 272;
 const EXPORT_LAYER_CAPTURE_DELAY_MS = Platform.OS === 'android' ? 140 : 90;
-const EXPORT_CAPTURE_TIMEOUT_MS = 5000;
-const EXPORT_CANVAS_READY_TIMEOUT_MS = 2500;
+const EXPORT_CAPTURE_TIMEOUT_MS = 15000;
+const EXPORT_CANVAS_READY_TIMEOUT_MS = 12000;
+const SUBMIT_EXPORT_RETRY_DELAY_MS = 700;
 const SAVED_EXPORT_CAPTURE_RESULT: ExportCaptureResult = Platform.OS === 'web' ? 'data-uri' : 'tmpfile';
 const MANUAL_SAVE_MIN_LOADING_MS = 1000;
 const FINE_EDITOR_360_ICON = require('../../../assets/images/ui/diy-editor/view-360.png');
@@ -108,6 +108,12 @@ const DIALOG_CLOSE_ICON = require('../../../assets/images/ui/diy-editor/dialog-c
 async function waitForNextFrame(ms = EXPORT_LAYER_CAPTURE_DELAY_MS) {
   await new Promise((resolve) => requestAnimationFrame(resolve));
   await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitBeforeExportRetry(attempt: number) {
+  const delay = Math.min(SUBMIT_EXPORT_RETRY_DELAY_MS * Math.max(attempt, 1), 3000);
+  await new Promise<void>((resolve) => setTimeout(resolve, delay));
+  await waitForNextFrame(80);
 }
 
 async function captureRefWithTimeout(
@@ -338,11 +344,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const exportCanvasReadyRef = useRef(false);
   const exportCaptureKeyRef = useRef(0);
   const selectedElementRef = useRef<DiyElement | undefined>(undefined);
+  const [fineEditorScaleBaselines, setFineEditorScaleBaselines] = useState<Record<string, number>>({});
   const fineEditorAutoSelectKeyRef = useRef<string | null>(null);
   const previewRequestTokenRef = useRef(0);
   const previewOpeningRef = useRef(false);
   const previewExportingRef = useRef(false);
   const exportQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const submitExportCancelledRef = useRef(false);
   const manualSaveInFlightRef = useRef(false);
   const [exportLayerMode, setExportLayerMode] = useState<ExportLayerMode>('composite');
   const [exportCanvasMounted, setExportCanvasMounted] = useState(false);
@@ -474,6 +482,28 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   }, [selectedElement]);
 
   useEffect(() => {
+    if (workspaceMode !== 'fine-editor') {
+      setFineEditorScaleBaselines({});
+      return;
+    }
+
+    if (!selectedElement) {
+      return;
+    }
+
+    setFineEditorScaleBaselines((current) => {
+      if (current[selectedElement.id]) {
+        return current;
+      }
+
+      return {
+        ...current,
+        [selectedElement.id]: Math.max(selectedElement.transform.width, 1),
+      };
+    });
+  }, [selectedElement, workspaceMode]);
+
+  useEffect(() => {
     if (workspaceMode !== 'fine-editor' || !draft) {
       if (workspaceMode !== 'fine-editor') {
         fineEditorAutoSelectKeyRef.current = null;
@@ -501,6 +531,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   useEffect(() => {
     exportLayerModeRef.current = exportLayerMode;
   }, [exportLayerMode]);
+
+  useEffect(() => {
+    submitExportCancelledRef.current = false;
+
+    return () => {
+      submitExportCancelledRef.current = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!draft || isDualMode) {
@@ -731,6 +769,41 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     [performCaptureOrderPrintImages]
   );
 
+  /**
+   * 提交制作必须拿到完整的最新导出结果。
+   * 原生 Image 在 iOS/Android 上可能在导出画布首次挂载后才完成解码，
+   * 因此一次 capture 失败不能被当作业务失败；这里持续重试，直到导出成功。
+   * 不回退旧导出结果，避免用户刚改完图却提交了旧成图。
+   */
+  const captureOrderPrintImagesForSubmit = useCallback(async () => {
+    let attempt = 0;
+
+    while (!submitExportCancelledRef.current) {
+      try {
+        return await captureOrderPrintImages();
+      } catch (error) {
+        if (submitExportCancelledRef.current) {
+          throw error;
+        }
+
+        attempt += 1;
+        debugLog(
+          'diy-editor',
+          'submit export retry',
+          {
+            attempt,
+            message: error instanceof Error ? error.message : String(error),
+          },
+          'warn'
+        );
+
+        await waitBeforeExportRetry(attempt);
+      }
+    }
+
+    throw new Error('DIY submit export was cancelled');
+  }, [captureOrderPrintImages]);
+
   const persistPreviewImagesAfterEdit = useCallback(async () => {
     const currentDraft = getCurrentDraft() ?? draft;
 
@@ -831,19 +904,28 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
         try {
           const latestDraft = getCurrentDraft() ?? draft;
+          const hasAnyVisibleContent = Boolean(
+            latestDraft &&
+              [
+                ...latestDraft.scenes.background.elements,
+                ...latestDraft.scenes.foreground.elements,
+              ].some((element) => element.visible)
+          );
           let exportImages: Awaited<ReturnType<typeof captureOrderPrintImages>> | undefined;
           let liveCaptureError: unknown;
 
-          try {
-            exportImages = await captureOrderPrintImages({ textureResult: 'tmpfile' });
-          } catch (error) {
-            liveCaptureError = error;
-            debugLog(
-              'diy-editor',
-              'live preview capture failed, trying persisted images',
-              { message: error instanceof Error ? error.message : String(error) },
-              'warn'
-            );
+          if (hasAnyVisibleContent) {
+            try {
+              exportImages = await captureOrderPrintImages({ textureResult: 'tmpfile' });
+            } catch (error) {
+              liveCaptureError = error;
+              debugLog(
+                'diy-editor',
+                'live preview capture failed, trying persisted images',
+                { message: error instanceof Error ? error.message : String(error) },
+                'warn'
+              );
+            }
           }
 
           const previewImages = exportImages ??
@@ -854,9 +936,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                   printImg2Uri: latestDraft.printImg2Uri,
                 }
               : undefined);
-          const uri = previewImages?.renderedPreviewUri;
+          const uri = previewImages?.renderedPreviewUri ?? latestDraft?.product.caseBackImageUri ?? latestDraft?.product.caseBaseImageUri;
 
-          if (!uri) {
+          if (hasAnyVisibleContent && !uri) {
             throw liveCaptureError ?? new Error('preview image is unavailable');
           }
 
@@ -887,6 +969,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             caseMaterialTextureUri: latestDraft?.product.caseMaterialImageUri,
             maskTextureUri: latestDraft?.product.caseMaskImageUri,
             ...previewTextures,
+            showMagSafeRing: latestDraft?.product.materialVariantKey === 'mag-safe',
             texturesReady: true,
             allowZRotation: false,
           });
@@ -969,17 +1052,19 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    * 不能因原生图片解码的瞬时延迟而阻止用户结束编辑。
    */
   const handleConfirmFineEditor = useCallback(async () => {
-    if (!hasEditorLayers || fineEditorConfirming || submitting || leaving) {
+    if (fineEditorConfirming || submitting || leaving) {
       return;
     }
 
     setFineEditorConfirming(true);
 
     try {
-      const savedDraft = await saveNow({ showSavingIndicator: false });
+      if (hasEditorLayers) {
+        const savedDraft = await saveNow({ showSavingIndicator: false });
 
-      if (!savedDraft) {
-        throw new Error('fine editor draft save failed');
+        if (!savedDraft) {
+          throw new Error('fine editor draft save failed');
+        }
       }
 
       closeTool();
@@ -1148,7 +1233,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       // 不能复用旧缩略图，否则慢速图片加载期间曾截到的裸机图会一路带到订单。
       await waitForNextFrame();
       submitStage = 'capture';
-      const exportImages = await captureOrderPrintImages();
+      const exportImages = await captureOrderPrintImagesForSubmit();
       submitStage = 'save';
       const savedDraft = await submitDraft({
         ...exportImages,
@@ -1169,12 +1254,16 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         },
         'error'
       );
-      Alert.alert('生成失败', '当前成图生成失败，请稍后重试。');
-      setWorkspaceMode('overview');
+      if (submitStage === 'capture') {
+        // 只有页面生命周期中断才会到这里；正常的图片解码/截图失败不会结束重试。
+        showGlobalToast('成品生成已暂停，请返回编辑页继续');
+      } else {
+        showGlobalToast('设计保存失败，请稍后重试');
+      }
     } finally {
       setSubmitting(false);
     }
-  }, [captureOrderPrintImages, closeAllEditorPopups, mode, pendingCutoutAsset, router, submitDraft, submitting]);
+  }, [captureOrderPrintImagesForSubmit, closeAllEditorPopups, mode, pendingCutoutAsset, router, submitDraft, submitting]);
 
   const handleRequestSubmit = useCallback(() => {
     if (leaving || submitting) {
@@ -1509,11 +1598,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               // 组合导出必须包含双层设计，不能跟随当前正在编辑的场景隐藏另一层。
               exportLayerMode === 'composite'
             }
-            backgroundLayerOpacity={
-              exportLayerMode === 'composite' && isDualMode
-                ? draft.scenes.foreground.backgroundOpacity
-                : 1
-            }
+            backgroundLayerOpacity={1}
             showCaseOverlay={exportLayerMode === 'composite'}
             caseBaseImageUri={draft.product.caseBaseImageUri}
             caseBackImageUri={draft.product.caseBackImageUri}
@@ -1545,7 +1630,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           previewing={previewing}
           onBack={handleRequestLeave}
           onSelectScene={(scene) => {
-            if (scene === 'foreground' && !draft.summary.hasBackgroundContent) {
+            if (
+              scene === 'foreground' &&
+              !draft.summary.hasBackgroundContent &&
+              !draft.summary.hasForegroundContent
+            ) {
               showGlobalToast('请先完成背景图设计');
               return;
             }
@@ -1759,8 +1848,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               caseBaseImageUri={draft.product.caseBaseImageUri}
               caseBackImageUri={draft.product.caseBackImageUri}
               caseLineImageUri={draft.product.caseLineImageUri}
+              showMagSafeRing={draft.product.materialVariantKey === 'mag-safe'}
               transparentBackground={false}
               showOverflowPreview
+              clipInteractionToViewport
             />
           </View>
 
@@ -1782,7 +1873,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                 rulerMode === 'rotate'
                   ? selectedElement?.transform.rotation ?? 0
                   : selectedElement
-                    ? Math.max(DIY_EDITOR_MIN_SCALE, Math.min(DIY_EDITOR_MAX_SCALE, selectedElement.transform.width / 168))
+                    ? Math.max(
+                        DIY_EDITOR_MIN_SCALE,
+                        Math.min(
+                          DIY_EDITOR_MAX_SCALE,
+                          selectedElement.transform.width /
+                            Math.max(fineEditorScaleBaselines[selectedElement.id] ?? selectedElement.transform.width, 1)
+                        )
+                      )
                     : 1
               }
               onBegin={beginElementGesture}
@@ -1794,7 +1892,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                 }
 
                 const current = selectedElement.transform;
-                const nextWidth = 168 * value;
+                const baselineWidth = Math.max(
+                  fineEditorScaleBaselines[selectedElement.id] ?? current.width,
+                  1
+                );
+                const nextWidth = baselineWidth * value;
                 const ratio = nextWidth / Math.max(current.width, 1);
                 const nextHeight = current.height * ratio;
                 updateSelectedTransform({
@@ -1838,17 +1940,21 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             scrollEnabled={!fineEditorConfirming}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{
-              minWidth: scaleSize(314),
+              flexGrow: 1,
               height: '100%',
-              paddingHorizontal: scaleSize(14.5),
+              paddingHorizontal: scaleSize(8),
               alignItems: 'center',
+              justifyContent: 'space-evenly',
             }}>
           {[
               { key: 'duplicate', label: '复制', icon: FINE_EDITOR_DUPLICATE_ICON, onPress: duplicateSelectedElement },
               { key: 'front', label: '置顶', onPress: () => moveSelectedLayerToEdge('front') },
-              { key: 'back', label: '置底', onPress: () => moveSelectedLayerToEdge('back') },
-              { key: 'horizontal', label: '水平', icon: FINE_EDITOR_FLIP_HORIZONTAL_ICON, onPress: () => flipSelectedElement('horizontal') },
-              { key: 'vertical', label: '垂直', icon: FINE_EDITOR_FLIP_VERTICAL_ICON, onPress: () => flipSelectedElement('vertical') },
+              ...(rulerMode === 'rotate'
+                ? [
+                    { key: 'horizontal', label: '水平', icon: FINE_EDITOR_FLIP_HORIZONTAL_ICON, onPress: () => flipSelectedElement('horizontal') },
+                    { key: 'vertical', label: '垂直', icon: FINE_EDITOR_FLIP_VERTICAL_ICON, onPress: () => flipSelectedElement('vertical') },
+                  ]
+                : []),
             ].map((item) => (
               <Pressable
                 key={item.key}
@@ -1865,16 +1971,12 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                   <View style={{ marginTop: scaleSize(4), width: scaleSize(16), height: scaleSize(16) }}>
                     <DiyBringToFrontIcon size={scaleSize(16)} color="rgba(28,28,30,0.7)" />
                   </View>
-                ) : item.icon ? (
+                ) : (
                   <Image
-                    source={item.icon}
+                    source={item.icon!}
                     resizeMode="contain"
                     style={{ marginTop: scaleSize(4), width: scaleSize(16), height: scaleSize(16) }}
                   />
-                ) : (
-                  <View style={{ marginTop: scaleSize(4), width: scaleSize(16), height: scaleSize(16) }}>
-                    <DiySendToBackIcon size={scaleSize(16)} color="rgba(28,28,30,0.7)" />
-                  </View>
                 )}
                 <Text
                   style={{

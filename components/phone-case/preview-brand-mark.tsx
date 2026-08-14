@@ -1,5 +1,5 @@
 import { Image } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Path, SvgUri } from 'react-native-svg';
 
 type PreviewBrandMarkProps = {
   brandName?: string;
@@ -16,6 +16,10 @@ function isAppleBrand(value?: string) {
   }
 
   return normalized.includes('苹果') || normalized.includes('apple') || normalized.includes('iphone');
+}
+
+function isSvgUri(value: string) {
+  return /^data:image\/svg\+xml/i.test(value) || /\.svg(?:[?#].*)?$/i.test(value);
 }
 
 function AppleBrandIcon({ size, color }: { size: number; color: string }) {
@@ -42,6 +46,10 @@ export function PreviewBrandMark({
   }
 
   if (normalizedBrandLogoUri) {
+    if (isSvgUri(normalizedBrandLogoUri)) {
+      return <SvgUri uri={normalizedBrandLogoUri} width={size} height={size} />;
+    }
+
     return <Image source={{ uri: normalizedBrandLogoUri }} resizeMode="contain" style={{ width: size, height: size }} />;
   }
 

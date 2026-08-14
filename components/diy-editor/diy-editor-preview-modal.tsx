@@ -1,8 +1,8 @@
-import { ActivityIndicator, Image, InteractionManager, Modal, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, InteractionManager, Modal, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PhoneCaseDesignPreview } from '@/components/phone-case';
+import { PhoneCaseDesignPreview, PreviewBrandMark } from '@/components/phone-case';
 import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
@@ -210,10 +210,9 @@ export function DiyEditorPreviewModal({
                 alignItems: 'center',
               }}>
               {normalizedBrandLogoUri ? (
-                <Image
-                  source={{ uri: normalizedBrandLogoUri }}
-                  resizeMode="contain"
-                  style={{ width: scaleSize(16), height: scaleSize(16) }}
+                <PreviewBrandMark
+                  brandLogoUri={normalizedBrandLogoUri}
+                  size={scaleSize(16)}
                 />
               ) : null}
               <Text

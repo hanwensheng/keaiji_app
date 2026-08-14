@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import type { ImageSourcePropType } from 'react-native';
 import { Image, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
+import { PreviewBrandMark } from '@/components/phone-case';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 const MY_DESIGNS_PLACEHOLDER_IMAGE = require('@/assets/images/default-phone.png');
@@ -46,28 +47,22 @@ type MyDesignsPanelProps = {
 };
 
 function BrandMark({
+  brandName,
   brandLogoUri,
   scaleSize,
 }: {
+  brandName?: string;
   brandLogoUri?: string;
   scaleSize: (value: number) => number;
 }) {
-  const normalizedBrandLogoUri = brandLogoUri?.trim();
-
-  if (normalizedBrandLogoUri) {
-    return (
-      <Image
-        source={{ uri: normalizedBrandLogoUri }}
-        resizeMode="contain"
-        style={{
-          width: scaleSize(12),
-          height: scaleSize(12),
-        }}
-      />
-    );
-  }
-
-  return null;
+  return (
+    <PreviewBrandMark
+      brandName={brandName}
+      brandLogoUri={brandLogoUri}
+      size={scaleSize(12)}
+      color="#222222"
+    />
+  );
 }
 
 /**
@@ -138,6 +133,7 @@ function MyDesignCard({
         }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(3) }}>
           <BrandMark
+            brandName={item.brandName}
             brandLogoUri={item.brandLogoUri}
             scaleSize={scaleSize}
           />

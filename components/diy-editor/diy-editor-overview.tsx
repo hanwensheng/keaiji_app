@@ -13,7 +13,6 @@ import { DiyBackIcon } from './diy-editor-icons';
 const VIEW_360_ICON = require('../../assets/images/ui/diy-editor/view-360.png');
 const UPLOAD_ICON = require('../../assets/images/ui/diy-editor/upload.png');
 const NEXT_ICON = require('../../assets/images/ui/diy-editor/next.png');
-const HELP_ICON = require('../../assets/images/ui/diy-editor/help.png');
 const DUAL_HEADER_HEIGHT = 44;
 const DUAL_HEADER_ACTIVE_TITLE_CENTER_X = 116;
 const DUAL_HEADER_INACTIVE_TITLE_CENTER_X = 263.5;
@@ -172,9 +171,8 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({
             />
           </>
         ) : (
-          <Text style={{ textAlign: 'center', marginTop: scaleSize(15), color: '#15171E', fontSize: scaleSize(16), fontWeight: '500' }}>设计图片</Text>
+          <Text style={{ textAlign: 'center', marginTop: scaleSize(15), color: '#15171E', fontSize: scaleSize(16), fontWeight: '500' }}>设计图案</Text>
         )}
-        <Image source={HELP_ICON} style={{ position: 'absolute', left: scaleSize(347), top: insets.top + scaleSize(mode === 'dual' ? 14 : 22), width: scaleSize(16), height: scaleSize(16) }} />
       </View>
 
       <View style={{ flex: 1, alignItems: 'center', zIndex: 1 }}>
@@ -199,6 +197,7 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({
             caseBaseImageUri={draft.product.caseBaseImageUri}
             caseBackImageUri={draft.product.caseBackImageUri}
             caseMaskImageUri={draft.product.caseMaskImageUri}
+            showMagSafeRing={draft.product.materialVariantKey === 'mag-safe'}
           />
           {!hasCurrentContent ? (
             <Pressable
@@ -225,7 +224,7 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({
           ) : null}
         </View>
 
-        <Pressable onPress={onPreview} disabled={previewing || !hasCurrentContent} style={{ marginTop: scaleSize(40), width: scaleSize(170), height: scaleSize(46), borderRadius: scaleSize(23), borderWidth: 0.5, borderColor: 'rgba(34,34,34,0.1)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', opacity: hasCurrentContent ? 1 : 0.55 }}>
+        <Pressable onPress={onPreview} disabled={previewing} style={{ marginTop: scaleSize(40), width: scaleSize(170), height: scaleSize(46), borderRadius: scaleSize(23), borderWidth: 0.5, borderColor: 'rgba(34,34,34,0.1)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', opacity: previewing ? 0.55 : 1 }}>
           {previewing ? <ActivityIndicator size="small" color="#222222" /> : <><Image source={VIEW_360_ICON} style={{ width: scaleSize(24), height: scaleSize(24) }} /><Text style={{ marginLeft: scaleSize(7), color: '#000000', fontSize: scaleSize(12) }}>360°View</Text></>}
         </Pressable>
       </View>

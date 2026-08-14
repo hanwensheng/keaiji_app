@@ -426,8 +426,6 @@ export function DiyEditorSelectionOverlay({
           backgroundColor: 'rgba(0,0,0,0.001)',
           overflow: 'visible',
           transform: [
-            { scaleX: element.transform.flipX ? -1 : 1 },
-            { scaleY: element.transform.flipY ? -1 : 1 },
             { rotate: `${element.transform.rotation}deg` },
           ],
         }}>

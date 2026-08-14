@@ -5,7 +5,6 @@ import { Image, Pressable, View } from 'react-native';
 import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
 import type { DiyElement, DiyScene } from '@/features/diy-editor/types';
 import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy-editor/constants';
-import { getSortedElements } from '@/features/diy-editor/utils';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import { DiyCanvasElement } from './diy-canvas-element';
@@ -88,6 +87,8 @@ type DiyEditorCanvasProps = {
   transparentBackground?: boolean;
   /** 是否显示编辑区外的半透明素材预览，仅用于主编辑画布。 */
   showOverflowPreview?: boolean;
+  /** 是否把交互和选中浮层限制在中间编辑视口，避免覆盖页头和底部功能区。 */
+  clipInteractionToViewport?: boolean;
   /** 导出贴图时忽略编辑态透明度，预览/下单/tiff 均需要 100% 贴图。 */
   ignoreElementOpacity?: boolean;
   /** 导出画布批次 ID；传入后等待所有图片层完成原生加载。 */
@@ -133,6 +134,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     showMagSafeRing = false,
     transparentBackground = false,
     showOverflowPreview = false,
+    clipInteractionToViewport = false,
     ignoreElementOpacity = false,
     captureReadyKey,
     onCaptureReady,
@@ -204,12 +206,12 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   // insertion order and each element keeps its own key; visual order is handled
   // only by the native zIndex style in DiyCanvasElement.
   const backgroundElements = useMemo(
-    () => getSortedElements(backgroundScene),
-    [backgroundScene]
+    () => backgroundScene.elements,
+    [backgroundScene.elements]
   );
   const foregroundElements = useMemo(
-    () => getSortedElements(foregroundScene),
-    [foregroundScene]
+    () => foregroundScene.elements,
+    [foregroundScene.elements]
   );
   const shouldClipLayersToCase = showCaseOverlay && !transparentBackground;
   const caseBackCaptureKey = resolvedCaseBackImageUri ?? resolvedCaseBaseImageUri ?? 'default-phone';
@@ -350,7 +352,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
    * 渲染单个画布元素，使用优化的 memo 组件。
    */
   const renderElement = useCallback(
-    (element: DiyElement, layerOpacity = 1, stableSlotKey = element.id) => {
+    (element: DiyElement, layerOpacity = 1, stableSlotKey = element.id, forceOpaque = false) => {
       const isSelected = selectedElement?.id === element.id;
       const isInteractive = !interactiveSceneKey || element.scene === interactiveSceneKey;
       const renderElementValue =
@@ -378,7 +380,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           assetUri={assetUri}
           scaleCanvasValue={stableScaleCanvasValue}
           onPress={() => onPressElement(element)}
-          ignoreOpacity={ignoreElementOpacity}
+          ignoreOpacity={ignoreElementOpacity || forceOpaque}
           onImageLoadEnd={
             captureImageKey ? () => handleCaptureImageLoadEnd(captureImageKey) : undefined
           }
@@ -430,7 +432,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           scaleCanvasValue={stableScaleCanvasValue}
           onPress={() => onPressElement(element)}
           disablePress={!isInteractive}
-          ignoreOpacity={ignoreElementOpacity}
+          ignoreOpacity={ignoreElementOpacity || element.scene === 'foreground'}
         />
       );
     },
@@ -477,7 +479,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
         {showForegroundLayer
           ? foregroundScene.elements.map((element) =>
-              renderElement(element, 1)
+              renderElement(element, 1, element.id, true)
             )
           : null}
       </View>
@@ -497,7 +499,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         // backgroundColor: transparentBackground ? 'rgba(0,0,0,0)' : '#DDDDDD',
         // borderWidth: transparentBackground ? 0 : 1,
         // borderColor: '#CCCCCC',
-        overflow: 'visible',
+        overflow: clipInteractionToViewport ? 'hidden' : 'visible',
       }}>
       <Pressable
         onPress={handlePressEmpty}

@@ -11,6 +11,7 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EmptyData } from "@/components/ui/empty-data";
+import { PreviewBrandMark } from "@/components/phone-case";
 import { useDesignScale } from "@/hooks/use-design-scale";
 import {
   listHotWorkCategories,
@@ -241,15 +242,13 @@ export function HotWorksScreen() {
                   }}
                 >
                   {item.brandLogo ? (
-                    <Image
-                      source={{ uri: item.brandLogo }}
-                      resizeMode="contain"
-                      style={{
-                        width: scaleSize(14),
-                        height: scaleSize(14),
-                        marginRight: scaleSize(4),
-                      }}
-                    />
+                    <View style={{ marginRight: scaleSize(4) }}>
+                      <PreviewBrandMark
+                        brandName={item.brandName}
+                        brandLogoUri={item.brandLogo}
+                        size={scaleSize(14)}
+                      />
+                    </View>
                   ) : null}
                   <Text
                     numberOfLines={1}

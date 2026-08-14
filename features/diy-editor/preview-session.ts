@@ -16,6 +16,7 @@ export type PreviewSessionPayload = {
   backgroundTextureUri?: string;
   backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
+  showMagSafeRing?: boolean;
   texturesReady?: boolean;
   maskTextureUri?: string;
   allowZRotation?: boolean;
