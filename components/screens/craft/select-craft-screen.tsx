@@ -87,6 +87,7 @@ const HOME_TAB_BAR_TOP_PADDING = 8;
 const CRAFT_ACTION_TAB_BAR_GAP = 10;
 const HOME_DEVICE_RESOLVE_TIMEOUT_MS = 5000;
 const HOME_360_VIEW_IMAGE = require('../../../assets/images/ui/home-360-view.png');
+const HOME_STEP_CHEVRON_IMAGE = require('../../../assets/images/ui/home-step-chevron.png');
 
 async function resolveSupportedDeviceWithTimeout(deviceModel: string | null) {
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -310,7 +311,7 @@ function StepCard({
         paddingTop: scaleSize(16),
         paddingBottom: scaleSize(16),
       }}>
-      <View style={{ width: '100%', flex: 1, minWidth: 0, justifyContent: 'flex-start' }}>
+      <View style={{ width: '100%', flex: 1, minWidth: 0, justifyContent: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Text
             style={{
@@ -389,15 +390,14 @@ function StepCard({
           bottom: 0,
           justifyContent: 'center',
         }}>
-        <Svg width={scaleSize(10)} height={scaleSize(10)} viewBox="0 0 12 12" fill="none">
-          <Path
-            d="M3.2 2L7.3 6L3.2 10"
-            stroke="#6F6F6F"
-            strokeWidth={1.4}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </Svg>
+        <Image
+          source={HOME_STEP_CHEVRON_IMAGE}
+          resizeMode="contain"
+          style={{
+            width: scaleSize(16),
+            height: scaleSize(16),
+          }}
+        />
       </View>
     </Pressable>
   );

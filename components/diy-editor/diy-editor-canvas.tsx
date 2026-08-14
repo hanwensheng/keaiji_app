@@ -1,6 +1,6 @@
 import { forwardRef, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MaskedView from '@react-native-masked-view/masked-view';
-import { Image, Pressable, View } from 'react-native';
+import { Image, Platform, Pressable, View } from 'react-native';
 
 import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
 import type { DiyElement, DiyScene } from '@/features/diy-editor/types';
@@ -240,7 +240,11 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     if (showCaseOverlay && !transparentBackground) {
       imageIds.push(`case-display:${caseDisplayCaptureKey}`);
     }
-    if (shouldClipLayersToCase) {
+    // Android MaskedView renders its mask in a separate native subtree. The
+    // mask image does not reliably emit onLoadEnd there, although the mask is
+    // already available for composition. Waiting for that callback leaves the
+    // export canvas permanently unready on affected Android devices.
+    if (shouldClipLayersToCase && Platform.OS !== 'android') {
       imageIds.push(`case-mask:${caseBackCaptureKey}`);
     }
     if (showCaseOverlay && caseOverlayCaptureKey) {

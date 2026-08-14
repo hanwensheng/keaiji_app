@@ -39,7 +39,9 @@ function normalizeInputValue(value: string, maxLength: number) {
  */
 function InputCard({ label, placeholder, value, onChangeText, scaleSize, maxLength }: InputCardProps) {
   const minimumInputHeight = scaleSize(INPUT_LINE_HEIGHT);
-  const measuredText = value || placeholder || ' ';
+  // 测量层只负责撑开多行高度。Android 部分机型会把透明占位文字的
+  // 抗锯齿边缘合成出来，因此空值时不能与原生 placeholder 重复绘制。
+  const measuredText = value || ' ';
 
   return (
     <View
@@ -76,9 +78,11 @@ function InputCard({ label, placeholder, value, onChangeText, scaleSize, maxLeng
           style={{
             width: '100%',
             minHeight: minimumInputHeight,
-            color: 'transparent',
+            opacity: 0,
             fontSize: scaleSize(12),
+            lineHeight: minimumInputHeight,
             textAlign: 'right',
+            includeFontPadding: false,
           }}>
           {measuredText}
         </Text>
@@ -105,6 +109,8 @@ function InputCard({ label, placeholder, value, onChangeText, scaleSize, maxLeng
             textAlign: 'right',
             color: '#222222',
             fontSize: scaleSize(12),
+            lineHeight: minimumInputHeight,
+            includeFontPadding: false,
           }}
         />
       </View>

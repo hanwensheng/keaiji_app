@@ -230,15 +230,42 @@ export function OrderProductPreview({
   const { scaleSize } = useDesignScale();
   const source: ImageSourcePropType = previewUri ? { uri: previewUri } : DEFAULT_PHONE_SOURCE;
 
+  if (compact) {
+    return (
+      <View
+        style={{
+          width: scaleSize(60),
+          height: scaleSize(60),
+          marginLeft: scaleSize(-6),
+          borderRadius: scaleSize(10),
+          backgroundColor: '#F5F5F5',
+          alignItems: 'center',
+          justifyContent: 'center',
+          overflow: 'hidden',
+        }}>
+        <Image
+          source={source}
+          resizeMode="contain"
+          style={{
+            width: scaleSize(24),
+            height: scaleSize(48),
+          }}
+        />
+      </View>
+    );
+  }
+
   return (
     <Image
       source={source}
       resizeMode={resizeMode}
       style={{
-        width: scaleSize(compact ? 36 : 46),
-        height: scaleSize(compact ? 72 : 82),
-        borderRadius: scaleSize(compact ? 8 : 12),
-        backgroundColor: '#F3F3F3',
+        width: scaleSize(46),
+        height: scaleSize(82),
+        borderRadius: scaleSize(12),
+        // Design previews retain transparent pixels around the phone case.
+        // Let the surrounding order card show through instead of rendering a box.
+        backgroundColor: 'transparent',
       }}
     />
   );
@@ -298,7 +325,7 @@ export function OrderProductHeader({
         <View
           style={{
             flex: 1,
-            marginLeft: scaleSize(compact ? 20 : 14),
+            marginLeft: scaleSize(compact ? 10 : 14),
             paddingTop: scaleSize(compact ? 6 : 2),
           }}>
           <Text
@@ -977,6 +1004,9 @@ export function OrderDetailTimeline({
   onAction?: () => void;
 }) {
   const { scaleSize } = useDesignScale();
+  // The second timeline node represents the delivery address. Keep its content below
+  // that node when there is no logistics detail (the pending-shipment layout).
+  const addressMarginTop = detail ? scaleSize(10) : scaleSize(30);
 
   return (
     <View>
@@ -1026,7 +1056,7 @@ export function OrderDetailTimeline({
           ) : null}
 
           {address ? (
-            <View style={{ marginTop: scaleSize(10), flexDirection: 'row', alignItems: 'flex-end' }}>
+            <View style={{ marginTop: addressMarginTop, flexDirection: 'row', alignItems: 'flex-end' }}>
               <Text style={{ flex: 1, color: '#4F4F4F', fontSize: scaleSize(12) }}>
                 {address.region}
                 {address.addressLine}

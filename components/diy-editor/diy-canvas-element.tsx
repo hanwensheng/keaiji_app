@@ -64,7 +64,6 @@ const DiyCanvasElementBase = ({
     width: element.transform.width * renderScale,
     height: element.transform.height * renderScale,
     zIndex: element.zIndex,
-    elevation: element.zIndex,
     transform: [
       { scaleX: element.transform.flipX ? -1 : 1 },
       { scaleY: element.transform.flipY ? -1 : 1 },

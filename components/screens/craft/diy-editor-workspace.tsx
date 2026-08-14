@@ -95,6 +95,7 @@ const EXPORT_LAYER_CAPTURE_DELAY_MS = Platform.OS === 'android' ? 140 : 90;
 const EXPORT_CAPTURE_TIMEOUT_MS = 15000;
 const EXPORT_CANVAS_READY_TIMEOUT_MS = 12000;
 const SUBMIT_EXPORT_RETRY_DELAY_MS = 700;
+const SUBMIT_EXPORT_MAX_ATTEMPTS = 3;
 const SAVED_EXPORT_CAPTURE_RESULT: ExportCaptureResult = Platform.OS === 'web' ? 'data-uri' : 'tmpfile';
 const MANUAL_SAVE_MIN_LOADING_MS = 1000;
 const FINE_EDITOR_360_ICON = require('../../../assets/images/ui/diy-editor/view-360.png');
@@ -772,21 +773,19 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   /**
    * 提交制作必须拿到完整的最新导出结果。
    * 原生 Image 在 iOS/Android 上可能在导出画布首次挂载后才完成解码，
-   * 因此一次 capture 失败不能被当作业务失败；这里持续重试，直到导出成功。
+   * 因此一次 capture 失败不能被当作业务失败；这里允许有限次数重试。
    * 不回退旧导出结果，避免用户刚改完图却提交了旧成图。
+   * 重试耗尽必须退出 loading，不能让页面永久停留在“正在生成”。
    */
   const captureOrderPrintImagesForSubmit = useCallback(async () => {
-    let attempt = 0;
-
-    while (!submitExportCancelledRef.current) {
+    for (let attempt = 1; attempt <= SUBMIT_EXPORT_MAX_ATTEMPTS; attempt += 1) {
       try {
         return await captureOrderPrintImages();
       } catch (error) {
-        if (submitExportCancelledRef.current) {
+        if (submitExportCancelledRef.current || attempt === SUBMIT_EXPORT_MAX_ATTEMPTS) {
           throw error;
         }
 
-        attempt += 1;
         debugLog(
           'diy-editor',
           'submit export retry',
@@ -801,7 +800,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       }
     }
 
-    throw new Error('DIY submit export was cancelled');
+    throw new Error('DIY submit export retry limit reached');
   }, [captureOrderPrintImages]);
 
   const persistPreviewImagesAfterEdit = useCallback(async () => {
@@ -1096,6 +1095,34 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     submitting,
   ]);
 
+  /**
+   * 精调页统一删除入口。删除最后一个图层后，先让画布完成删除事务，
+   * 再于下一帧返回概览页，避免空精调页残留或 Fabric 同帧卸载闪动。
+   */
+  const handleDeleteEditorElement = useCallback(
+    (elementId: string) => {
+      const currentDraft = getCurrentDraft();
+      const totalElementCount = currentDraft
+        ? currentDraft.scenes.background.elements.length +
+          currentDraft.scenes.foreground.elements.length
+        : 0;
+      const shouldReturnToOverview = workspaceMode === 'fine-editor' && totalElementCount <= 1;
+
+      deleteElementById(elementId);
+
+      if (!shouldReturnToOverview) {
+        return;
+      }
+
+      closeTool();
+      selectElement(undefined);
+      requestAnimationFrame(() => {
+        setWorkspaceMode('overview');
+      });
+    },
+    [closeTool, deleteElementById, getCurrentDraft, selectElement, workspaceMode]
+  );
+
   const launchPendingImagePicker = useCallback(() => {
     if (imagePickerLaunchTimeoutRef.current) {
       clearTimeout(imagePickerLaunchTimeoutRef.current);
@@ -1255,8 +1282,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         'error'
       );
       if (submitStage === 'capture') {
-        // 只有页面生命周期中断才会到这里；正常的图片解码/截图失败不会结束重试。
-        showGlobalToast('成品生成已暂停，请返回编辑页继续');
+        showGlobalToast('成品生成失败，请返回编辑页重试');
       } else {
         showGlobalToast('设计保存失败，请稍后重试');
       }
@@ -1825,7 +1851,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               onFinishGesture={finishElementGesture}
               onDeleteSelected={() => {
                 if (selectedElement) {
-                  deleteElementById(selectedElement.id);
+                  handleDeleteEditorElement(selectedElement.id);
                 }
               }}
               onDoubleTapSelectedText={handleOpenSelectedTextEditor}
@@ -1850,7 +1876,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               caseLineImageUri={draft.product.caseLineImageUri}
               showMagSafeRing={draft.product.materialVariantKey === 'mag-safe'}
               transparentBackground={false}
-              showOverflowPreview
               clipInteractionToViewport
             />
           </View>
@@ -2047,7 +2072,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         <Pressable
           disabled={!selectedElement || fineEditorConfirming}
           onPress={() => {
-            if (selectedElement) deleteElementById(selectedElement.id);
+            if (selectedElement) handleDeleteEditorElement(selectedElement.id);
           }}
           style={{ position: 'absolute', left: scaleSize(20), top: scaleSize(88), width: scaleSize(50), height: scaleSize(50), borderRadius: scaleSize(25), backgroundColor: '#1C1C1E', alignItems: 'center', justifyContent: 'center', opacity: selectedElement && !fineEditorConfirming ? 1 : 0.32 }}>
           <DiyFineEditorDeleteIcon size={scaleSize(24)} />
@@ -2114,7 +2139,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         onSendLayerToBack={(elementId) => moveLayerToEdgeById(elementId, 'back')}
         onDeleteLayer={(elementId) => {
           if (selectedElement?.id === elementId) {
-            deleteElementById(elementId);
+            handleDeleteEditorElement(elementId);
           }
         }}
       />

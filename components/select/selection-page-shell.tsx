@@ -240,7 +240,6 @@ function MultiDraftTabs({
           const isMyDesignsTab = item.type === "my-designs";
           const activeLabel = item.fullLabel ?? item.label;
           const deleteTab = active && !isMyDesignsTab ? onDeleteTab : undefined;
-          const deleteIconOverflow = deleteTab ? scaleSize(8) : 0;
           const inactiveMinWidth = isMyDesignsTab ? scaleSize(42) : scaleSize(72);
           const inactiveMaxWidth = isMyDesignsTab ? scaleSize(42) : scaleSize(98);
           const inactiveTextWidth = scaleSize(58);
@@ -282,17 +281,15 @@ function MultiDraftTabs({
                 paddingLeft:
                   isMyDesignsTab && !active
                     ? 0
-                    : active
+                    : isMyDesignsTab
                       ? scaleSize(14)
-                      : scaleSize(16),
+                      : scaleSize(20),
                 paddingRight:
                   isMyDesignsTab && !active
                     ? 0
-                    : active
-                      ? isMyDesignsTab
-                        ? scaleSize(16)
-                        : scaleSize(34) + deleteIconOverflow
-                      : scaleSize(12),
+                    : isMyDesignsTab
+                      ? scaleSize(16)
+                      : scaleSize(20),
                 borderTopLeftRadius: scaleSize(20),
                 borderTopRightRadius: scaleSize(20),
                 backgroundColor: active ? "#FFFFFF" : "transparent",
@@ -308,7 +305,9 @@ function MultiDraftTabs({
                   style={{
                     position: "absolute",
                     left: 0,
-                    right: deleteIconOverflow,
+                    // The delete button may hang outside the tab, but it must not
+                    // change the tab silhouette itself.
+                    right: 0,
                     bottom: 0,
                     height: scaleSize(48),
                   }}
@@ -352,7 +351,7 @@ function MultiDraftTabs({
                   viewBox="0 0 18 24"
                   style={{
                     position: "absolute",
-                    right: deleteIconOverflow - scaleSize(17),
+                    right: -scaleSize(17),
                     bottom: -1,
                   }}
                 >
@@ -401,7 +400,8 @@ function MultiDraftTabs({
                   style={{
                     position: "absolute",
                     top: -scaleSize(8),
-                    right: -scaleSize(8),
+                    // Keep half of the close control outside the active tab.
+                    right: -scaleSize(16),
                     width: scaleSize(32),
                     height: scaleSize(32),
                     zIndex: 4,
