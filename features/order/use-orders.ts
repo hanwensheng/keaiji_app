@@ -56,11 +56,15 @@ export function useOrders() {
         getCachedGeneralSetting()?.closeWaitTime
       )[0];
 
-      setOrders((current) =>
-        current.map((order) =>
-          order.orderId === configuredOrder.orderId ? configuredOrder : order
-        )
-      );
+      setOrders((current) => {
+        const existing = current.some((order) => order.orderId === configuredOrder.orderId);
+
+        return existing
+          ? current.map((order) =>
+              order.orderId === configuredOrder.orderId ? configuredOrder : order
+            )
+          : [configuredOrder, ...current];
+      });
     }), []);
 
   const refresh = useCallback(async (options?: { silent?: boolean }) => {

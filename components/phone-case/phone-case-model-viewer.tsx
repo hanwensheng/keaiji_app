@@ -23,7 +23,6 @@ type PhoneCaseModelViewerProps = {
   backgroundTextureUri?: string;
   backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
-  showMagSafeRing?: boolean;
   allowZRotation?: boolean;
   autoRotateOnReady?: boolean;
   cameraFitScale?: number;
@@ -42,7 +41,6 @@ type PhoneCaseModelViewerProps = {
 // Metro assets are still loaded through require in React Native.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const VIEWER_BUNDLE_ASSET = require('@/assets/phone-case-viewer/phone-case-viewer.bundle');
-const MAGSAFE_RING_ASSET = require('@/assets/images/magsafe-ring.png');
 let viewerBundleSourcePromise: Promise<string> | null = null;
 const textureDataUriCache = new Map<string, Promise<string | undefined>>();
 const loadedViewerSignatures = new Set<string>();
@@ -54,7 +52,6 @@ function buildViewerSignature({
   backgroundTextureUri,
   backgroundLayerOpacity,
   foregroundTextureUri,
-  showMagSafeRing,
 }: Pick<
   PhoneCaseModelViewerProps,
   | 'modelUrl'
@@ -63,7 +60,6 @@ function buildViewerSignature({
   | 'backgroundTextureUri'
   | 'backgroundLayerOpacity'
   | 'foregroundTextureUri'
-  | 'showMagSafeRing'
 >) {
   return [
     modelUrl,
@@ -72,7 +68,6 @@ function buildViewerSignature({
     backgroundTextureUri ?? '',
     backgroundLayerOpacity ?? '',
     foregroundTextureUri ?? '',
-    showMagSafeRing ? 'mag-safe' : '',
   ].join('|');
 }
 
@@ -85,7 +80,6 @@ export function hasLoadedPhoneCaseViewerPreview(
     | 'backgroundTextureUri'
     | 'backgroundLayerOpacity'
     | 'foregroundTextureUri'
-    | 'showMagSafeRing'
   >
 ) {
   return loadedViewerSignatures.has(buildViewerSignature(options));
@@ -165,7 +159,6 @@ function buildModelHtml(params: {
   backgroundTextureUri?: string;
   backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
-  magSafeRingTextureUri?: string;
   allowZRotation: boolean;
   cameraFitScale?: number;
   modelViewportOffsetX?: number;
@@ -666,44 +659,6 @@ ${viewerBundleSource}
       });
 
       return texture;
-    }
-
-    function createMagSafeOverlayTexture(sourceTexture) {
-      const source = getTextureImageSize(sourceTexture);
-
-      if (!source) {
-        return null;
-      }
-
-      // Keep this placement identical to DiyEditorCanvas. The ring stays a
-      // presentation overlay and is never baked into exported print images.
-      const canvas = document.createElement('canvas');
-      canvas.width = 230;
-      canvas.height = 474;
-      const context = canvas.getContext('2d');
-
-      if (!context) {
-        return sourceTexture;
-      }
-
-      const ringWidth = canvas.width * 0.42;
-      const ringHeight = ringWidth * (394 / 288);
-      const ringLeft = (canvas.width - ringWidth) / 2;
-      const ringTop = canvas.height * 0.47;
-      context.clearRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(
-        source.image,
-        0,
-        0,
-        source.width,
-        source.height,
-        ringLeft,
-        ringTop,
-        ringWidth,
-        ringHeight
-      );
-
-      return createCanvasTexture(canvas);
     }
 
     function createLayerCompositeTexture(backgroundLayerTexture, foregroundLayerTexture, backgroundOpacity) {
@@ -1380,10 +1335,9 @@ ${viewerBundleSource}
 
 async function init() {
       setStatus('贴图加载中...');
-      const [rawBackgroundTexture, rawForegroundTexture, rawMagSafeRingTexture] = await Promise.all([
+      const [rawBackgroundTexture, rawForegroundTexture] = await Promise.all([
         loadTexture(config.backgroundTextureUri),
         loadTexture(config.foregroundTextureUri),
-        loadTexture(config.magSafeRingTextureUri),
       ]);
 
       setStatus('模型渲染中...');
@@ -1417,14 +1371,6 @@ async function init() {
             const backgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background', resolvedBackgroundUvBounds);
             const editableBackgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background-editable', resolvedForegroundUvBounds);
             const foregroundTexture = createUvAtlasTexture(rawForegroundTexture, 'foreground', resolvedForegroundUvBounds);
-            const magSafeRingTexture = createUvAtlasTexture(
-              createMagSafeOverlayTexture(rawMagSafeRingTexture),
-              'mag-safe-ring',
-              resolvedForegroundUvBounds
-            );
-            const decoratedForegroundTexture = magSafeRingTexture
-              ? createLayerCompositeTexture(foregroundTexture, magSafeRingTexture, 1)
-              : foregroundTexture;
             const meshNames = [];
             let appliedBackground = false;
             let appliedForeground = false;
@@ -1440,10 +1386,10 @@ async function init() {
             });
 
             const compositeEditableTexture =
-              !hasBackgroundMesh && editableBackgroundTexture && decoratedForegroundTexture
+              !hasBackgroundMesh && editableBackgroundTexture && foregroundTexture
                 ? createLayerCompositeTexture(
                     editableBackgroundTexture,
-                    decoratedForegroundTexture,
+                    foregroundTexture,
                     config.backgroundLayerOpacity
                   )
                 : null;
@@ -1475,10 +1421,10 @@ async function init() {
               if (name === 'foreground') {
                 const foregroundLayerTexture =
                   compositeEditableTexture ||
-                  decoratedForegroundTexture ||
+                  foregroundTexture ||
                   (!hasBackgroundMesh || !backgroundTexture ? editableBackgroundTexture : null);
                 applyTexture(node, foregroundLayerTexture, true, 30, THREE.FrontSide);
-                if (hasBackgroundMesh && backgroundTexture && decoratedForegroundTexture) {
+                if (hasBackgroundMesh && backgroundTexture && foregroundTexture) {
                   foregroundLayerLift = separateForegroundLayer(node, modelSize, foregroundLayerTexture);
                 }
                 appliedForeground = Boolean(foregroundLayerTexture);
@@ -1575,7 +1521,6 @@ function PhoneCaseModelViewerBase({
   backgroundTextureUri,
   backgroundLayerOpacity = 1,
   foregroundTextureUri,
-  showMagSafeRing = false,
   allowZRotation = false,
   autoRotateOnReady = false,
   cameraFitScale,
@@ -1608,7 +1553,6 @@ function PhoneCaseModelViewerBase({
         backgroundTextureUri,
         backgroundLayerOpacity,
         foregroundTextureUri,
-        showMagSafeRing,
       }),
     [
       backgroundLayerOpacity,
@@ -1616,7 +1560,6 @@ function PhoneCaseModelViewerBase({
       baseTextureUri,
       caseMaterialTextureUri,
       foregroundTextureUri,
-      showMagSafeRing,
       modelUrl,
     ]
   );
@@ -1634,7 +1577,6 @@ function PhoneCaseModelViewerBase({
     backgroundTextureUri?: string;
     backgroundLayerOpacity?: number;
     foregroundTextureUri?: string;
-    magSafeRingTextureUri?: string;
   }>({});
   const resolvedBackgroundColor = backgroundColor || '#FFFFFF';
   const isBlackPresentation = presentationMode === 'black' || presentationMode === 'blackGrid';
@@ -1752,7 +1694,6 @@ function PhoneCaseModelViewerBase({
       backgroundTextureUri,
       backgroundLayerOpacity,
       foregroundTextureUri,
-      showMagSafeRing,
       allowZRotation,
       autoRotateOnReady,
       modelViewportOffsetX,
@@ -1766,7 +1707,6 @@ function PhoneCaseModelViewerBase({
     baseTextureUri,
     caseMaterialTextureUri,
     foregroundTextureUri,
-    showMagSafeRing,
     modelUrl,
     modelViewportOffsetX,
     presentationMode,
@@ -1781,13 +1721,8 @@ function PhoneCaseModelViewerBase({
       resolveTextureForWebView(caseMaterialTextureUri),
       resolveTextureForWebView(backgroundTextureUri),
       resolveTextureForWebView(foregroundTextureUri),
-      showMagSafeRing
-        ? Asset.fromModule(MAGSAFE_RING_ASSET)
-            .downloadAsync()
-            .then((asset) => resolveTextureForWebView(asset.localUri ?? asset.uri))
-        : Promise.resolve(undefined),
     ])
-      .then(([nextBaseTextureUri, nextCaseMaterialTextureUri, nextBackgroundTextureUri, nextForegroundTextureUri, nextMagSafeRingTextureUri]) => {
+      .then(([nextBaseTextureUri, nextCaseMaterialTextureUri, nextBackgroundTextureUri, nextForegroundTextureUri]) => {
         if (cancelled) {
           return;
         }
@@ -1798,7 +1733,6 @@ function PhoneCaseModelViewerBase({
           backgroundTextureUri: nextBackgroundTextureUri,
           backgroundLayerOpacity,
           foregroundTextureUri: nextForegroundTextureUri,
-          magSafeRingTextureUri: nextMagSafeRingTextureUri,
         });
         setTexturesReady(true);
       })
@@ -1819,7 +1753,6 @@ function PhoneCaseModelViewerBase({
           backgroundTextureUri,
           backgroundLayerOpacity,
           foregroundTextureUri,
-          magSafeRingTextureUri: undefined,
         });
         setTexturesReady(true);
       });
@@ -1833,7 +1766,6 @@ function PhoneCaseModelViewerBase({
     backgroundTextureUri,
     backgroundLayerOpacity,
     foregroundTextureUri,
-    showMagSafeRing,
   ]);
 
   useEffect(() => {
@@ -1846,7 +1778,6 @@ function PhoneCaseModelViewerBase({
     baseTextureUri,
     caseMaterialTextureUri,
     foregroundTextureUri,
-    showMagSafeRing,
     resolvedModelUrl,
     onModelStateChange,
   ]);
@@ -1888,7 +1819,6 @@ function PhoneCaseModelViewerBase({
         backgroundTextureUri: resolvedTextures.backgroundTextureUri,
         backgroundLayerOpacity: resolvedTextures.backgroundLayerOpacity,
         foregroundTextureUri: resolvedTextures.foregroundTextureUri,
-        magSafeRingTextureUri: resolvedTextures.magSafeRingTextureUri,
         allowZRotation,
         cameraFitScale: cameraFitScaleRef.current,
         modelViewportOffsetX: modelViewportOffsetXRef.current,
@@ -1911,7 +1841,6 @@ function PhoneCaseModelViewerBase({
       resolvedTextures.baseTextureUri,
       resolvedTextures.caseMaterialTextureUri,
       resolvedTextures.foregroundTextureUri,
-      resolvedTextures.magSafeRingTextureUri,
       usingDefaultModel,
       viewerBundleSource,
     ]

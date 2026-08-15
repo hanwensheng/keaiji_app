@@ -11,9 +11,8 @@ import {
   retryDeviceRecognitionGif,
 } from '@/features/home-entry-animation/recognition-gif';
 
-const AUTO_DISMISS_TOTAL_MS = 4000;
+const GIF_PLAYBACK_DURATION_MS = 4000;
 const COLLAPSE_DURATION_MS = 420;
-const AUTO_COLLAPSE_DELAY_MS = Math.max(0, AUTO_DISMISS_TOTAL_MS - COLLAPSE_DURATION_MS);
 
 type HomeDeviceRecognitionAnimationProps = {
   width: number;
@@ -109,7 +108,7 @@ export function HomeDeviceRecognitionAnimation({
       return;
     }
 
-    const timer = setTimeout(dismiss, AUTO_COLLAPSE_DELAY_MS);
+    const timer = setTimeout(dismiss, GIF_PLAYBACK_DURATION_MS);
 
     return () => clearTimeout(timer);
   }, [dismiss, gifReady]);

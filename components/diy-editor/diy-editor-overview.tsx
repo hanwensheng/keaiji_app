@@ -197,7 +197,6 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({
             caseBaseImageUri={draft.product.caseBaseImageUri}
             caseBackImageUri={draft.product.caseBackImageUri}
             caseMaskImageUri={draft.product.caseMaskImageUri}
-            showMagSafeRing={draft.product.materialVariantKey === 'mag-safe'}
           />
           {!hasCurrentContent ? (
             <Pressable

@@ -990,6 +990,7 @@ export function OrderDetailTimeline({
   title,
   detail,
   address,
+  addressFirst = false,
   showMore = false,
   onPressMore,
   delivered = false,
@@ -998,15 +999,42 @@ export function OrderDetailTimeline({
   title: ReactNode;
   detail?: string;
   address?: OrderAddressSnapshot;
+  /** 待发货状态将地址放在第一节点，进度文案放在第二节点。 */
+  addressFirst?: boolean;
   showMore?: boolean;
   onPressMore?: () => void;
   delivered?: boolean;
   onAction?: () => void;
 }) {
   const { scaleSize } = useDesignScale();
-  // The second timeline node represents the delivery address. Keep its content below
-  // that node when there is no logistics detail (the pending-shipment layout).
+  // The second timeline node represents the delivery address by default. Pending
+  // shipment reverses only the two content blocks while retaining the step rail.
   const addressMarginTop = detail ? scaleSize(10) : scaleSize(30);
+  const renderAddressContent = () => {
+    if (!address) {
+      return null;
+    }
+
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+        <Text style={{ flex: 1, color: '#4F4F4F', fontSize: scaleSize(12) }}>
+          {address.region}
+          {address.addressLine}
+          {'\n'}
+          {address.recipientName} {address.phone.slice(0, 3)}****{address.phone.slice(-4)}
+        </Text>
+        {onAction ? (
+          <Pressable
+            accessibilityLabel="修改地址"
+            hitSlop={8}
+            onPress={onAction}
+            style={{ paddingVertical: scaleSize(4) }}>
+            <OrderAddressEditButton />
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  };
 
   return (
     <View>
@@ -1018,10 +1046,18 @@ export function OrderDetailTimeline({
         </View>
 
         <View style={{ flex: 1, marginLeft: scaleSize(8) }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          {addressFirst ? renderAddressContent() : null}
+
+          <View
+            style={{
+              marginTop: addressFirst ? scaleSize(12) : 0,
+              flexDirection: 'row',
+              alignItems: 'center',
+            }}>
             {delivered ? <OrderDeliveredIcon size={scaleSize(14)} /> : null}
             <Text
               style={{
+                flex: 1,
                 marginLeft: delivered ? scaleSize(6) : 0,
                 color: '#2C2C2C',
                 fontSize: scaleSize(12),
@@ -1029,7 +1065,6 @@ export function OrderDetailTimeline({
               }}>
               {title}
             </Text>
-            <View style={{ flex: 1 }} />
             {showMore ? (
               <Pressable onPress={onPressMore} style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Text
@@ -1055,23 +1090,9 @@ export function OrderDetailTimeline({
             </Text>
           ) : null}
 
-          {address ? (
-            <View style={{ marginTop: addressMarginTop, flexDirection: 'row', alignItems: 'flex-end' }}>
-              <Text style={{ flex: 1, color: '#4F4F4F', fontSize: scaleSize(12) }}>
-                {address.region}
-                {address.addressLine}
-                {'\n'}
-                {address.recipientName} {address.phone.slice(0, 3)}****{address.phone.slice(-4)}
-              </Text>
-              {onAction ? (
-                <Pressable
-                  accessibilityLabel="修改地址"
-                  hitSlop={8}
-                  onPress={onAction}
-                  style={{ paddingVertical: scaleSize(4) }}>
-                  <OrderAddressEditButton />
-                </Pressable>
-              ) : null}
+          {!addressFirst && address ? (
+            <View style={{ marginTop: addressMarginTop }}>
+              {renderAddressContent()}
             </View>
           ) : null}
         </View>

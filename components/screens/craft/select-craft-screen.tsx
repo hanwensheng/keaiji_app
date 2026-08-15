@@ -7,6 +7,7 @@ import { useFocusEffect } from '@react-navigation/native';
 
 import { debugLog, getAccessToken } from '@/api';
 import { HOME_SHEET_ID, HomeEntryOverlay } from '@/components/home/home-entry-overlay';
+import { DiyMissingForegroundDialog } from '@/components/diy-editor/diy-missing-foreground-dialog';
 import { MyDesignsPanel, type MyDesignCardItem } from '@/components/home/my-designs-panel';
 import { SelectionPageShell } from '@/components/select/selection-page-shell';
 import {
@@ -558,6 +559,7 @@ export function SelectCraftScreen() {
   const [hasResolvedDraftOnce, setHasResolvedDraftOnce] = useState(false);
   const [draftDeleteConfirmVisible, setDraftDeleteConfirmVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [missingForegroundConfirmVisible, setMissingForegroundConfirmVisible] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [creatingDraft, setCreatingDraft] = useState(false);
   const [unsupportedCurrentModel, setUnsupportedCurrentModel] = useState<string | null>(null);
@@ -1224,7 +1226,7 @@ export function SelectCraftScreen() {
     showToast,
   ]);
 
-  const handleOpenSubmitConfirm = useCallback(async () => {
+  const handleContinueSubmit = useCallback(async () => {
     const orderConfirmReturnTo = currentDraftId
       ? `/order-confirm?draftId=${encodeURIComponent(currentDraftId)}`
       : currentReturnTo || '/home';
@@ -1273,6 +1275,22 @@ export function SelectCraftScreen() {
       setSubmitting(false);
     }
   }, [currentDraftId, currentReturnTo, hasGeneratedPrintImages, requireLogin, router, showToast]);
+
+  const handleOpenSubmitConfirm = useCallback(() => {
+    if (submitting) {
+      return;
+    }
+
+    const foregroundMissing =
+      previewModelAssets.craftMode === 'dual' && !diySummary?.hasForegroundContent;
+
+    if (foregroundMissing) {
+      setMissingForegroundConfirmVisible(true);
+      return;
+    }
+
+    void handleContinueSubmit();
+  }, [diySummary?.hasForegroundContent, handleContinueSubmit, previewModelAssets.craftMode, submitting]);
 
   /**
    * 删除当前工艺草稿，并自动切换到下一个可用草稿。
@@ -1554,6 +1572,15 @@ export function SelectCraftScreen() {
         onConfirm={() => {
           setDraftDeleteConfirmVisible(false);
           void resetDesignSelections();
+        }}
+      />
+      <DiyMissingForegroundDialog
+        visible={missingForegroundConfirmVisible}
+        submitting={submitting}
+        onCancel={() => setMissingForegroundConfirmVisible(false)}
+        onConfirm={() => {
+          setMissingForegroundConfirmVisible(false);
+          void handleContinueSubmit();
         }}
       />
       {myDesignActionSheetConfig ? (

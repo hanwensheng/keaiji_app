@@ -10,7 +10,6 @@ import {
   DiySelectionRotateHandleIcon,
 } from './diy-editor-icons';
 
-
 type DiyEditorSelectionOverlayProps = {
   /** 当前选中的元素。 */
   element: DiyElement;
@@ -254,7 +253,6 @@ export function DiyEditorSelectionOverlay({
     () =>
       Gesture.Pan()
         .enabled(!disabled)
-        .minDistance(0)
         .minPointers(2)
         .maxPointers(2)
         .runOnJS(true)
@@ -392,12 +390,8 @@ export function DiyEditorSelectionOverlay({
     [disabled, flushPendingUpdate, throttledUpdateTransform]
   );
 
-  const elementDisplaySize = Math.min(
-    element.transform.width * renderScale,
-    element.transform.height * renderScale
-  );
-  const handleTouchSize = Math.min(32, Math.max(24, elementDisplaySize * 0.2));
-  const handleSize = handleTouchSize;
+  const handleSize = 20;
+  const handleTouchSize = 32;
   const selectionColor = 'rgba(28,28,30,0.5)';
   const handleStyle = {
     width: handleTouchSize,
@@ -405,44 +399,25 @@ export function DiyEditorSelectionOverlay({
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
     position: 'absolute' as const,
-    zIndex: 10001,
-    elevation: 10001,
   };
 
   return (
-    <View
-      collapsable={false}
-      pointerEvents="box-none"
-      style={{
+    <GestureDetector gesture={rootGesture}>
+      <View
+        collapsable={false}
+        pointerEvents="auto"
+        style={{
           position: 'absolute',
-          // 始终位于图片、MaskedView 和机型覆盖图之上，保证控制点和手势可用。
-          zIndex: 10000,
-          elevation: 10000,
           left: offsetX + element.transform.x * renderScale,
           top: offsetY + element.transform.y * renderScale,
           width: element.transform.width * renderScale,
           height: element.transform.height * renderScale,
-          // 保留透明视觉，同时让原生手势系统把整个选中框识别为可命中区域。
-          backgroundColor: 'rgba(0,0,0,0.001)',
           overflow: 'visible',
-          transform: [
-            { rotate: `${element.transform.rotation}deg` },
-          ],
+          backgroundColor: 'rgba(0,0,0,0.001)',
+          // A flip changes the artwork only. Keep the selection frame and its
+          // controls in a stable orientation and position across platforms.
+          transform: [{ rotate: `${element.transform.rotation}deg` }],
         }}>
-        <GestureDetector gesture={rootGesture}>
-          <View
-            collapsable={false}
-            pointerEvents="auto"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              zIndex: 10000,
-              elevation: 10000,
-              backgroundColor: 'rgba(0,0,0,0.001)',
-            }}
-          />
-        </GestureDetector>
-
         <View
           pointerEvents="none"
           style={{
@@ -453,12 +428,13 @@ export function DiyEditorSelectionOverlay({
             borderWidth: 2,
             borderColor: selectionColor,
             borderStyle: 'dashed',
-            borderRadius: 8,
           }}
         />
 
         {onDelete ? (
           <Pressable
+            collapsable={false}
+            pointerEvents="auto"
             onPress={onDelete}
             style={[
               handleStyle,
@@ -472,10 +448,9 @@ export function DiyEditorSelectionOverlay({
         ) : null}
 
         <GestureDetector gesture={resizeGesture}>
-          <Pressable
+          <View
             collapsable={false}
             pointerEvents="auto"
-            onTouchStart={() => onSelectTransformMode?.('scale')}
             style={[
               handleStyle,
               {
@@ -484,14 +459,13 @@ export function DiyEditorSelectionOverlay({
               },
             ]}>
             <DiySelectionResizeHandleIcon size={handleSize} />
-          </Pressable>
+          </View>
         </GestureDetector>
 
         <GestureDetector gesture={rotateHandleGesture}>
-          <Pressable
+          <View
             collapsable={false}
             pointerEvents="auto"
-            onTouchStart={() => onSelectTransformMode?.('rotate')}
             style={[
               handleStyle,
               {
@@ -500,8 +474,9 @@ export function DiyEditorSelectionOverlay({
               },
             ]}>
             <DiySelectionRotateHandleIcon size={handleSize} />
-          </Pressable>
+          </View>
         </GestureDetector>
       </View>
+    </GestureDetector>
   );
 }

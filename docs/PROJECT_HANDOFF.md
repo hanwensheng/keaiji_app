@@ -188,7 +188,7 @@ Current product exposure differs from the underlying data model:
 
 - Model/panels/repository support image, cutout, text, sticker, and layers.
 - The visible toolbar currently exposes only image and layers.
-- `HIDDEN_DIY_TOOL_KEYS` also blocks cutout, text, and sticker entry paths.
+- `HIDDEN_DIY_TOOL_KEYS` also blocks cutout, text, and sticker entry paths. Ordinary image import skips the crop route and first copies the result into the draft directory so iOS and Android use the same app-owned URI.
 
 Re-enabling a hidden tool requires end-to-end regression of panel state, persistence, canvas rendering, export, reload, and order preview. Changing only the toolbar array is incomplete.
 
@@ -196,12 +196,12 @@ Export rules:
 
 - Single mode requires `printImg1Uri`.
 - Dual mode requires `printImg1Uri` and `printImg2Uri`.
-- 编辑内容变更清除旧导出图后，工作区会在稳定渲染后自动保存新的合成图和打印图；总览页“提交制作”会在导出完成后直接 replace 到 `/order-confirm`，不再经过旧的提交确认弹窗。
+- 编辑内容变更只更新图层状态；保存、退出、预览、提交和前后台恢复时才生成新的合成图和打印图。总览页“提交制作”会在有限等待与重试后直接 replace 到 `/order-confirm`，成功、重试耗尽和失败均结束当前状态，不允许无限停留在“正在生成”。
 - 双层总览按背景图/前景图页签推进；当前页签为空才显示上传按钮。精调页使用 `modelDrawImg` 线稿；首页、订单和导出使用 `modelImg + modelEditImg + 背景/前景设计图`，线稿不作为图层裁切遮罩或最终合成内容。`modelImg`、`modelDrawImg`、`modelEditImg` 必须统一映射到 `230 x 474` 逻辑画布，不能分别按原图宽高比 `contain`，否则不同导出尺寸会造成精调边界和最终合成错位。
 - Preview texture mapping differs when dual mode has only background content versus both scenes.
 - Draft changes that affect the final image must invalidate stale preview, print, and factory TIFF state.
 - Background and foreground share a `24`-element total performance budget, chosen as roughly 60% of the verified high-pressure ceiling. Image/cutout/text/sticker insertion and duplication are blocked at the budget with a visible prompt; deletion, dragging, transforms, layer ordering, save, preview, back, and draft switching remain available. The repository repeats the check at the crop/import boundary so concurrent returns cannot bypass it.
-- DIY 图层节点按元素 ID 和草稿插入顺序稳定挂载，视觉顺序只通过 `zIndex` 更新；上移/下移只交换相邻两层的堆叠值，置顶/置底只更新当前层，避免 MaskedView 内图片节点互换引起闪烁。
+- DIY 图层数组是唯一顺序事实，数组从底到顶排列；上移、下移、置顶、置底直接调整数组顺序，不使用领域 `zIndex`。总览画布和精调页共用同一套元素坐标、变换和渲染组件，避免重复原生节点导致排序后闪烁、隐藏或选中框与图片脱离。
 
 The editor's overflow layer interaction is bounded by the middle workspace: enlarged images and selection handles remain usable outside the phone-case outline but must not draw over or intercept the header, toolbar, or footer. Design preview must unmount its native 3D WebView before popping the route so the returned editor cannot inherit a stale native touch surface.
 
@@ -285,7 +285,7 @@ Payment protection exists at two levels:
 
 `OrderProductSnapshot` persists brand, model, effect, and material identifiers. Remote order mapping must keep those fields so rebuy does not depend on a local DIY draft. The save boundary validates every OpenAPI-required product field before calling `/v1/ordOrder/save`.
 
-DIY drafts are device-local and survive logout/login. The repository reads only the current device-level index and does not migrate legacy guest/account-scoped indexes. Order confirmation re-checks auth and reloads its draft/order snapshot whenever the screen regains focus.
+DIY drafts are device-local and survive logout/login. The repository reads only the current device-level index, uses schema v2 as the sole shape, and clears incompatible development drafts/images once without migrating legacy structures. Order confirmation re-checks auth and reloads its draft/order snapshot whenever the screen regains focus.
 
 The factory TIFF template is currently only `17PROMAX`: 2367 x 5000, 600 DPI, CMYK. The feature layer de-duplicates in-flight jobs by draft ID and persists status/URI/template/error on the draft. The native module is unavailable in Expo Go and web.
 

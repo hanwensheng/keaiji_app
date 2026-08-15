@@ -479,6 +479,7 @@ async function preservePendingOrderAfterWechatCancel(order: OrderRecord) {
     Number.isFinite(deadlineTimestamp) ? deadlineTimestamp : Date.now()
   );
   await mergeOrdersIntoCache([pendingOrder]);
+  notifyOrderRecordUpdated(pendingOrder);
   return pendingOrder;
 }
 
@@ -955,6 +956,7 @@ async function refreshOrderByIdentity(order: OrderRecord) {
         );
         const reconciledOrder = reconcileRefreshedOrderStatus(nextOrder, cachedOrder);
         await mergeOrdersIntoCache([reconciledOrder]);
+        notifyOrderRecordUpdated(reconciledOrder);
         return reconciledOrder;
       }
     }
@@ -971,6 +973,7 @@ async function refreshOrderByIdentity(order: OrderRecord) {
       );
       const reconciledOrder = reconcileRefreshedOrderStatus(nextOrder, cachedOrder);
       await mergeOrdersIntoCache([reconciledOrder]);
+      notifyOrderRecordUpdated(reconciledOrder);
       return reconciledOrder;
     }
 
@@ -1038,6 +1041,7 @@ export async function refreshOrderDetail(orderId: string) {
       const nextOrder = mapRemoteOrder(payload as unknown as Record<string, unknown>);
       const reconciledOrder = reconcileRefreshedOrderStatus(nextOrder, currentOrder ?? undefined);
       await mergeOrdersIntoCache([reconciledOrder]);
+      notifyOrderRecordUpdated(reconciledOrder);
       return reconciledOrder;
     }
   }
@@ -1053,6 +1057,7 @@ export async function refreshOrderDetail(orderId: string) {
 
     if (matchedOrder) {
       await mergeOrdersIntoCache([matchedOrder]);
+      notifyOrderRecordUpdated(matchedOrder);
     }
 
     return matchedOrder ?? null;
@@ -1511,6 +1516,7 @@ export async function createPaidOrder(input: CreateOrderInput) {
   }
 
   await mergeOrdersIntoCache([savedOrder]);
+  notifyOrderRecordUpdated(savedOrder);
   const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(savedOrder));
   debugOrder('create order resolved remote identifier', {
     orderNo,
@@ -1578,6 +1584,7 @@ export async function createPaidOrder(input: CreateOrderInput) {
     phaseOneInput.sourceDraftId
   );
   await mergeOrdersIntoCache([finalOrder]);
+  notifyOrderRecordUpdated(finalOrder);
   debugOrder('create order wechat pay succeeded', {
     orderId: finalOrder.orderId,
     extraInfo: getWechatPayResultExtraInfo(wechatPayResult),
@@ -1664,6 +1671,7 @@ export async function payOrder(orderId: string) {
     currentOrder.product.draftId
   );
   await mergeOrdersIntoCache([finalOrder]);
+  notifyOrderRecordUpdated(finalOrder);
   debugOrder('pay order wechat pay succeeded', {
     orderId: finalOrder.orderId,
     extraInfo: getWechatPayResultExtraInfo(wechatPayResult),

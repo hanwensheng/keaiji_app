@@ -203,7 +203,6 @@ export function DesignPreviewScreen() {
               backgroundTextureUri={payload.backgroundTextureUri}
               backgroundLayerOpacity={payload.backgroundLayerOpacity ?? 1}
               foregroundTextureUri={payload.foregroundTextureUri}
-              showMagSafeRing={payload.showMagSafeRing}
               maskTextureUri={payload.maskTextureUri}
               fallbackImageUri={payload.imageUri}
               allowZRotation={payload.allowZRotation ?? false}

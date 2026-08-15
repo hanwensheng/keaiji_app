@@ -161,20 +161,6 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
             })}
           </View>
 
-          {mode === 'rotate' && Math.abs(displayValue) > 0.05 ? (
-            <View
-              style={{
-                position: 'absolute',
-                left: rulerCenter - scaleSize(67.5),
-                top: scaleSize(20),
-                width: scaleSize(3),
-                height: scaleSize(3),
-                borderRadius: scaleSize(1.5),
-                backgroundColor: '#1C1C1E',
-              }}
-            />
-          ) : null}
-
           <View
             style={{
               position: 'absolute',

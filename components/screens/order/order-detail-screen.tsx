@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Clipboard from "expo-clipboard";
+import { useFocusEffect } from "@react-navigation/native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 
@@ -230,29 +231,31 @@ export function OrderDetailScreen() {
     }
   }, [errorMessage, showToast]);
 
-  useEffect(() => {
-    if (!orderId) {
-      setDetailLoading(false);
-      return;
-    }
+  useFocusEffect(
+    useCallback(() => {
+      if (!orderId) {
+        setDetailLoading(false);
+        return undefined;
+      }
 
-    let active = true;
-    setDetailLoading(true);
+      let active = true;
+      setDetailLoading(true);
 
-    void refreshDetail(orderId)
-      .catch((error) => {
-        showToast(error instanceof Error ? error.message : "获取订单详情失败");
-      })
-      .finally(() => {
-        if (active) {
-          setDetailLoading(false);
-        }
-      });
+      void refreshDetail(orderId)
+        .catch((error) => {
+          showToast(error instanceof Error ? error.message : "获取订单详情失败");
+        })
+        .finally(() => {
+          if (active) {
+            setDetailLoading(false);
+          }
+        });
 
-    return () => {
-      active = false;
-    };
-  }, [orderId, refreshDetail, showToast]);
+      return () => {
+        active = false;
+      };
+    }, [orderId, refreshDetail, showToast])
+  );
 
   const runPendingSheetAction = () => {
     const action = pendingSheetActionRef.current;
@@ -344,6 +347,12 @@ export function OrderDetailScreen() {
     try {
       setSheetSubmitting(true);
       await cancelOrder(nextOrderId);
+      const refreshedOrder = await refreshDetail(nextOrderId);
+
+      if (!refreshedOrder || refreshedOrder.status !== "cancelled") {
+        throw new Error("订单已提交取消，但最新状态同步失败，请稍后刷新确认");
+      }
+
       pendingSheetActionRef.current = () => {
         router.replace({
           pathname: "/mine-orders",
@@ -647,8 +656,7 @@ export function OrderDetailScreen() {
                 showChevron
               />
             </OrderSectionCard>
-          ) : displayStatus === "pending-shipment" ||
-            displayStatus === "pending-receive" ? (
+          ) : displayStatus === "pending-shipment" ? (
             <OrderSectionCard
               style={{
                 paddingTop: scaleSize(18),
@@ -656,18 +664,28 @@ export function OrderDetailScreen() {
               }}
             >
               <OrderDetailTimeline
-                title={
-                  displayStatus === "pending-shipment"
-                    ? PENDING_SHIPMENT_TIMELINE_TITLE
-                    : renderPendingReceiveLogisticsTitle(order)
-                }
-                detail={
-                  displayStatus === "pending-receive"
-                    ? buildLogisticsDetail(order)
+                title={PENDING_SHIPMENT_TIMELINE_TITLE}
+                address={order.address}
+                addressFirst
+                onAction={
+                  canOpenOrderAddressEditor(order)
+                    ? handleOpenAddressEdit
                     : undefined
                 }
-                delivered={displayStatus === "pending-receive"}
-                showMore={displayStatus === "pending-receive"}
+              />
+            </OrderSectionCard>
+          ) : displayStatus === "pending-receive" ? (
+            <OrderSectionCard
+              style={{
+                paddingTop: scaleSize(18),
+                paddingBottom: scaleSize(18),
+              }}
+            >
+              <OrderDetailTimeline
+                title={renderPendingReceiveLogisticsTitle(order)}
+                detail={buildLogisticsDetail(order)}
+                delivered
+                showMore
                 onPressMore={() => void handleViewLogistics()}
                 address={order.address}
                 onAction={

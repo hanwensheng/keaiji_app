@@ -3,7 +3,12 @@ import type { DiyTextFontPreset, DiyToolKey } from './types';
 /**
  * DIY 草稿 JSON 的结构版本号。
  */
-export const DIY_DRAFT_SCHEMA_VERSION = 1;
+export const DIY_DRAFT_SCHEMA_VERSION = 2;
+
+/**
+ * 记录当前设备已应用的 DIY 草稿结构版本。
+ */
+export const DIY_DRAFT_SCHEMA_STORAGE_KEY = '@keaiji/diy-draft-schema-version';
 
 /**
  * DIY 草稿文件根目录名称。

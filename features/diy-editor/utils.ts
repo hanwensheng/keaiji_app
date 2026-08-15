@@ -9,6 +9,7 @@ import {
   DIY_DEFAULT_TEXT_COLOR,
   DIY_DEFAULT_TEXT_FONT_SIZE,
   DIY_DEFAULT_TEXT_FONT_PRESET_KEY,
+  DIY_DRAFT_SCHEMA_VERSION,
   DIY_TEXT_FONT_PRESETS,
 } from './constants';
 import type {
@@ -56,30 +57,12 @@ export function createEmptyScene(key: DiySceneKey): DiyScene {
 }
 
 /**
- * 获取场景中按 zIndex 从低到高排序后的元素列表。
+ * 获取场景中从底到顶的元素列表。
+ *
+ * 数组顺序是唯一图层顺序。
  */
 export function getSortedElements(scene: DiyScene) {
-  return scene.elements
-    .map((element, index) => ({ element, index }))
-    .sort((left, right) => {
-      const zIndexOrder = left.element.zIndex - right.element.zIndex;
-      if (zIndexOrder !== 0) {
-        return zIndexOrder;
-      }
-
-      // Preserve the stored order when older drafts contain duplicate zIndex values.
-      return left.index - right.index;
-    })
-    .map(({ element }) => element);
-}
-
-/**
- * 获取当前场景中下一个可用 zIndex。
- */
-export function getNextZIndex(scene: DiyScene) {
-  return (
-    scene.elements.reduce((maxValue, item) => Math.max(maxValue, item.zIndex), 0) + 1
-  );
+  return scene.elements;
 }
 
 /**
@@ -95,22 +78,6 @@ export function getDiyElementCount(draft: DiyDraft) {
  */
 export function canAddDiyElement(draft: DiyDraft, maxElements: number) {
   return getDiyElementCount(draft) < maxElements;
-}
-
-/**
- * 标准化场景图层顺序，避免出现重复或稀疏的 zIndex。
- */
-export function normalizeSceneElements(scene: DiyScene): DiyScene {
-  const sorted = getSortedElements(scene);
-  const nextZIndexById = new Map(sorted.map((item, index) => [item.id, index + 1]));
-
-  return {
-    ...scene,
-    elements: scene.elements.map((item) => ({
-      ...item,
-      zIndex: nextZIndexById.get(item.id) ?? item.zIndex,
-    })),
-  };
 }
 
 /**
@@ -145,8 +112,7 @@ export function moveSceneElementLayer(
   elementId: string,
   direction: 'up' | 'down'
 ): DiyScene {
-  const sorted = getSortedElements(scene);
-  const currentIndex = sorted.findIndex((item) => item.id === elementId);
+  const currentIndex = scene.elements.findIndex((item) => item.id === elementId);
 
   if (currentIndex < 0) {
     return scene;
@@ -154,28 +120,20 @@ export function moveSceneElementLayer(
 
   const targetIndex =
     direction === 'up'
-      ? clamp(currentIndex + 1, 0, sorted.length - 1)
-      : clamp(currentIndex - 1, 0, sorted.length - 1);
+      ? clamp(currentIndex + 1, 0, scene.elements.length - 1)
+      : clamp(currentIndex - 1, 0, scene.elements.length - 1);
 
   if (targetIndex === currentIndex) {
     return scene;
   }
 
-  const reordered = [...sorted];
+  const reordered = [...scene.elements];
   const [currentItem] = reordered.splice(currentIndex, 1);
   reordered.splice(targetIndex, 0, currentItem);
-  const nextZIndexById = new Map(
-    reordered.map((item, index) => [item.id, index + 1])
-  );
 
   return {
     ...scene,
-    elements: scene.elements.map((item) => {
-      const nextZIndex = nextZIndexById.get(item.id);
-      return nextZIndex === undefined || nextZIndex === item.zIndex
-        ? item
-        : { ...item, zIndex: nextZIndex };
-    }),
+    elements: reordered,
   };
 }
 
@@ -220,35 +178,26 @@ export function moveSceneElementToEdge(
   elementId: string,
   edge: 'front' | 'back'
 ): DiyScene {
-  const sorted = getSortedElements(scene);
-  const currentIndex = sorted.findIndex((item) => item.id === elementId);
+  const currentIndex = scene.elements.findIndex((item) => item.id === elementId);
 
   if (currentIndex < 0) {
     return scene;
   }
 
   if (
-    (edge === 'front' && currentIndex === sorted.length - 1) ||
+    (edge === 'front' && currentIndex === scene.elements.length - 1) ||
     (edge === 'back' && currentIndex === 0)
   ) {
     return scene;
   }
 
-  const reordered = [...sorted];
+  const reordered = [...scene.elements];
   const [currentItem] = reordered.splice(currentIndex, 1);
   reordered.splice(edge === 'front' ? reordered.length : 0, 0, currentItem);
-  const nextZIndexById = new Map(
-    reordered.map((item, index) => [item.id, index + 1])
-  );
 
   return {
     ...scene,
-    elements: scene.elements.map((item) => {
-      const nextZIndex = nextZIndexById.get(item.id);
-      return nextZIndex === undefined || nextZIndex === item.zIndex
-        ? item
-        : { ...item, zIndex: nextZIndex };
-    }),
+    elements: reordered,
   };
 }
 
@@ -262,7 +211,6 @@ export function createImageLikeElement(params: {
   assetId: string;
   width: number;
   height: number;
-  zIndex: number;
 }): DiyElement {
   const now = createNowIsoString();
   const fitSize = calculateAssetFitSize(params.width, params.height);
@@ -274,7 +222,6 @@ export function createImageLikeElement(params: {
     name: params.name,
     assetId: params.assetId,
     opacity: 1,
-    zIndex: params.zIndex,
     locked: false,
     visible: true,
     contentMode: 'contain',
@@ -289,7 +236,6 @@ export function createImageLikeElement(params: {
  */
 export function createTextElement(
   scene: DiySceneKey,
-  zIndex: number,
   text = DIY_DEFAULT_TEXT,
   style?: Partial<Pick<DiyTextElement, 'color' | 'fontPresetKey' | 'fontFamily' | 'fontWeight' | 'fontSize'>>
 ): DiyElement {
@@ -311,7 +257,6 @@ export function createTextElement(
     fontWeight: style?.fontWeight ?? defaultFontPreset.fontWeight,
     align: 'center',
     opacity: 1,
-    zIndex,
     locked: false,
     visible: true,
     transform: getCenteredTransform(152, 60),
@@ -325,7 +270,6 @@ export function createTextElement(
  */
 export function createStickerElement(
   scene: DiySceneKey,
-  zIndex: number,
   preset: DiyStickerPreset
 ): DiyElement {
   const now = createNowIsoString();
@@ -341,7 +285,6 @@ export function createStickerElement(
     color: preset.color,
     fontSize: DIY_DEFAULT_STICKER_FONT_SIZE,
     opacity: 1,
-    zIndex,
     locked: false,
     visible: true,
     transform: getCenteredTransform(88, 88),
@@ -415,7 +358,7 @@ export function createEmptyDraft(params: {
   const craftMode = params.craftMode ?? 'single';
   const activeScene = craftMode === 'dual' ? 'background' : 'foreground';
   const draft: DiyDraft = {
-    schemaVersion: 1,
+    schemaVersion: DIY_DRAFT_SCHEMA_VERSION,
     draftId: params.draftId ?? createDiyId('draft'),
     createdAt: now,
     updatedAt: now,

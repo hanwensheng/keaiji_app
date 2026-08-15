@@ -113,8 +113,6 @@ export type DiyBaseElement = {
   name: string;
   /** 元素不透明度。 */
   opacity: number;
-  /** 图层顺序。 */
-  zIndex: number;
   /** 是否锁定。 */
   locked: boolean;
   /** 是否显示。 */
@@ -210,7 +208,7 @@ export type DiyDraftProduct = {
   modelId?: string;
   /** 手机型号。 */
   modelName: string;
-  /** 旧版手机壳底图，保留兼容。 */
+  /** 机型资源未提供独立背板图时使用的当前底图。 */
   caseBaseImageUri?: string;
   /** modelImg 真机图，用于最终合成底图和 3D 模型 base 贴图。 */
   caseBackImageUri?: string;

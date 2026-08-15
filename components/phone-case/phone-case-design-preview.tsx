@@ -11,7 +11,6 @@ import { useDesignScale } from '@/hooks/use-design-scale';
 import { hasLoadedPhoneCaseViewerPreview, PhoneCaseModelViewer } from './phone-case-model-viewer';
 
 const FALLBACK_PHONE_SOURCE = require('@/assets/images/default-phone.png');
-const MAGSAFE_RING_SOURCE = require('@/assets/images/magsafe-ring.png');
 
 function isTransparentBackgroundColor(color: string) {
   const normalized = color.replace(/\s+/g, '').toLowerCase();
@@ -26,7 +25,6 @@ type PhoneCaseDesignPreviewProps = {
   backgroundTextureUri?: string;
   backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
-  showMagSafeRing?: boolean;
   maskTextureUri?: string;
   fallbackImageUri?: string;
   allowZRotation?: boolean;
@@ -57,7 +55,6 @@ export function PhoneCaseDesignPreview({
   backgroundTextureUri,
   backgroundLayerOpacity = 1,
   foregroundTextureUri,
-  showMagSafeRing = false,
   maskTextureUri,
   fallbackImageUri,
   allowZRotation = false,
@@ -96,7 +93,6 @@ export function PhoneCaseDesignPreview({
       backgroundTextureUri,
       backgroundLayerOpacity,
       foregroundTextureUri,
-      showMagSafeRing,
     });
   const [modelMountReady, setModelMountReady] = useState(!deferModelMount || hasWarmModelPreview);
   const [modelFailed, setModelFailed] = useState(false);
@@ -290,7 +286,6 @@ export function PhoneCaseDesignPreview({
         backgroundTextureUri={backgroundTextureUri}
         backgroundLayerOpacity={backgroundLayerOpacity}
         foregroundTextureUri={foregroundTextureUri}
-        showMagSafeRing={showMagSafeRing}
         allowZRotation={allowZRotation}
         autoRotateOnReady={autoRotateOnReady}
         cameraFitScale={cameraFitScale}
@@ -380,19 +375,6 @@ export function PhoneCaseDesignPreview({
             imageStyle,
           ]}
         />
-        {showMagSafeRing ? (
-          <Image
-            source={MAGSAFE_RING_SOURCE}
-            resizeMode="contain"
-            style={{
-              position: 'absolute',
-              width: '36.96%',
-              aspectRatio: 288 / 394,
-              top: '45.36%',
-              alignSelf: 'center',
-            }}
-          />
-        ) : null}
         {hideModelFallbackMessage ? null : (
           <View
             pointerEvents="none"
@@ -485,19 +467,6 @@ export function PhoneCaseDesignPreview({
               },
               imageStyle,
             ]}
-          />
-        ) : null}
-        {showMagSafeRing ? (
-          <Image
-            source={MAGSAFE_RING_SOURCE}
-            resizeMode="contain"
-            style={{
-              position: 'absolute',
-              width: '36.96%',
-              aspectRatio: 288 / 394,
-              top: '45.36%',
-              alignSelf: 'center',
-            }}
           />
         ) : null}
         {maskLayerSource ? (

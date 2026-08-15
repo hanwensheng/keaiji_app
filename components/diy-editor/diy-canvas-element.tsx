@@ -28,8 +28,6 @@ type DiyCanvasElementProps = {
   disablePress?: boolean;
   /** 导出贴图时忽略编辑态透明度，确保成品贴图始终 100% 不透明。 */
   ignoreOpacity?: boolean;
-  /** 导出画布中的图片加载结束。 */
-  onImageLoadEnd?: () => void;
 };
 
 /**
@@ -48,14 +46,12 @@ const DiyCanvasElementBase = ({
   onPress,
   disablePress = false,
   ignoreOpacity = false,
-  onImageLoadEnd,
 }: DiyCanvasElementProps) => {
   const elementOpacity = element.visible ? (ignoreOpacity ? 1 : element.opacity) : 0;
   const pressDisabled = disablePress || isSelected || !element.visible || !isInteractive;
   // A disabled Pressable still participates in hit testing. In dual-layer mode,
-  // the visible but inactive scene must let blank taps reach the canvas.
-  // 选中元素的编辑手势由选中浮层独占处理。否则图片节点会继续参与
-  // 原生命中测试，导致浮层收不到拖拽、缩放和旋转手势。
+  // inactive scenes and the selected element must let the shared selection
+  // overlay own drag, scale, and rotate gestures on both platforms.
   const pointerEvents = disablePress || isSelected || !isInteractive ? 'none' : 'auto';
   const baseStyle = {
     position: 'absolute' as const,
@@ -63,7 +59,6 @@ const DiyCanvasElementBase = ({
     top: offsetY + element.transform.y * renderScale,
     width: element.transform.width * renderScale,
     height: element.transform.height * renderScale,
-    zIndex: element.zIndex,
     transform: [
       { scaleX: element.transform.flipX ? -1 : 1 },
       { scaleY: element.transform.flipY ? -1 : 1 },
@@ -87,7 +82,6 @@ const DiyCanvasElementBase = ({
           <Image
             source={imageSource}
             fadeDuration={0}
-            onLoadEnd={onImageLoadEnd}
             style={{
               width: '100%',
               height: '100%',
@@ -136,7 +130,6 @@ const DiyCanvasElementBase = ({
         <Image
           source={{ uri: element.imageUri }}
           fadeDuration={0}
-          onLoadEnd={onImageLoadEnd}
           resizeMode="contain"
           style={{
             width: '100%',
@@ -167,6 +160,13 @@ export const DiyCanvasElement = memo(DiyCanvasElementBase, (prev, next) => {
   return (
     prev.element.id === next.element.id &&
     prev.element.type === next.element.type &&
+    prev.element.scene === next.element.scene &&
+    prev.element.locked === next.element.locked &&
+    (prev.element.type !== 'image' && prev.element.type !== 'cutout'
+      ? true
+      : (next.element.type === 'image' || next.element.type === 'cutout') &&
+        prev.element.assetId === next.element.assetId &&
+        prev.element.contentMode === next.element.contentMode) &&
     prev.element.transform.x === next.element.transform.x &&
     prev.element.transform.y === next.element.transform.y &&
     prev.element.transform.width === next.element.transform.width &&
@@ -176,7 +176,6 @@ export const DiyCanvasElement = memo(DiyCanvasElementBase, (prev, next) => {
     prev.element.transform.flipY === next.element.transform.flipY &&
     prev.element.opacity === next.element.opacity &&
     prev.element.visible === next.element.visible &&
-    prev.element.zIndex === next.element.zIndex &&
     prev.isSelected === next.isSelected &&
     prev.isInteractive === next.isInteractive &&
     prev.renderScale === next.renderScale &&
@@ -185,7 +184,6 @@ export const DiyCanvasElement = memo(DiyCanvasElementBase, (prev, next) => {
     prev.layerOpacity === next.layerOpacity &&
     prev.disablePress === next.disablePress &&
     prev.ignoreOpacity === next.ignoreOpacity &&
-    prev.onImageLoadEnd === next.onImageLoadEnd &&
     prev.assetUri === next.assetUri &&
     // 文字元素特有属性
     (prev.element.type !== 'text' ||

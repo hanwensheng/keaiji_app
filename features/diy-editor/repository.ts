@@ -23,6 +23,7 @@ import {
   DIY_DEFAULT_DUAL_BACKGROUND_OPACITY,
   DIY_DRAFT_INDEX_STORAGE_KEY,
   DIY_DRAFT_ROOT_DIR,
+  DIY_DRAFT_SCHEMA_STORAGE_KEY,
   DIY_DRAFT_SCHEMA_VERSION,
   DIY_MAX_TOTAL_ELEMENTS,
 } from './constants';
@@ -43,8 +44,6 @@ import {
   createImageLikeElement,
   createNowIsoString,
   canAddDiyElement,
-  getNextZIndex,
-  normalizeSceneElements,
 } from './utils';
 
 /**
@@ -53,6 +52,7 @@ import {
 const draftSaveQueues = new Map<string, Promise<unknown>>();
 let draftStorageGeneration = 0;
 const clearedDraftIds = new Set<string>();
+let draftSchemaReadyTask: Promise<void> | null = null;
 
 /**
  * 获取 DIY 草稿根目录。
@@ -88,9 +88,9 @@ function getDraftAssetsDirectory(draftId: string) {
 type LocalDraftAssetInput = {
   /** 原始文件 URI。 */
   uri: string;
-  /** 裁剪或挑选后的图片宽度。 */
+  /** 导入图片宽度。 */
   width: number;
-  /** 裁剪或挑选后的图片高度。 */
+  /** 导入图片高度。 */
   height: number;
   /** 原始文件名。 */
   fileName?: string;
@@ -189,6 +189,33 @@ async function readStoredDiyDraftIndex() {
 }
 
 /**
+ * 开发期草稿不做跨结构迁移。结构版本变化时一次性清理旧草稿，
+ * 保留账号、订单、模型和公共资源缓存。
+ */
+async function ensureCurrentDiyDraftSchema() {
+  if (!draftSchemaReadyTask) {
+    draftSchemaReadyTask = (async () => {
+      const storedVersion = await AsyncStorage.getItem(DIY_DRAFT_SCHEMA_STORAGE_KEY);
+
+      if (storedVersion === String(DIY_DRAFT_SCHEMA_VERSION)) {
+        return;
+      }
+
+      await clearAllDiyDrafts();
+      await AsyncStorage.setItem(
+        DIY_DRAFT_SCHEMA_STORAGE_KEY,
+        String(DIY_DRAFT_SCHEMA_VERSION)
+      );
+    })().catch((error) => {
+      draftSchemaReadyTask = null;
+      throw error;
+    });
+  }
+
+  return draftSchemaReadyTask;
+}
+
+/**
  * 删除某个草稿目录。
  * 仅负责文件层面的清理，不处理索引和激活态。
  */
@@ -280,8 +307,8 @@ function persistDraftRenderedImages(draft: DiyDraft, draftDirectory: Directory |
 }
 
 /**
- * 导出图始终以草稿目录里的版本化副本为准。captureRef 的临时 URI 在杀进程后会失效，
- * 旧草稿才回退到历史固定文件名。
+ * 导出图始终以当前草稿目录里的版本化副本为准。
+ * captureRef 的临时 URI 在杀进程后会失效，因此只恢复当前结构保存的文件名。
  */
 function restorePersistedDraftRenderedImages(draft: DiyDraft) {
   if (IS_WEB) {
@@ -297,32 +324,30 @@ function restorePersistedDraftRenderedImages(draft: DiyDraft) {
     const file = new File(draftDirectory, fileName);
     return file.exists ? file.uri : undefined;
   };
-  const resolvePersistedUri = (legacyFileName: string, fallbackUri?: string) => {
+  const resolvePersistedUri = (fallbackUri?: string) => {
     try {
-      if (fallbackUri) {
-        const currentFile = new File(fallbackUri);
-        if (currentFile.exists) {
-          return currentFile.uri;
-        }
-
-        const versionedFileName = decodeURIComponent(
-          fallbackUri.split(/[?#]/, 1)[0]?.split('/').pop() ?? ''
-        );
-        const versionedUri = resolveCurrentDraftFile(versionedFileName);
-        if (versionedUri) {
-          return versionedUri;
-        }
+      if (!fallbackUri) {
+        return undefined;
       }
 
-      return resolveCurrentDraftFile(legacyFileName) ?? fallbackUri;
+      const currentFile = new File(fallbackUri);
+      if (currentFile.exists) {
+        return currentFile.uri;
+      }
+
+      const versionedFileName = decodeURIComponent(
+        fallbackUri.split(/[?#]/, 1)[0]?.split('/').pop() ?? ''
+      );
+
+      return resolveCurrentDraftFile(versionedFileName);
     } catch {
-      return fallbackUri;
+      return undefined;
     }
   };
 
-  draft.renderedPreviewUri = resolvePersistedUri('rendered_preview.png', draft.renderedPreviewUri);
-  draft.printImg1Uri = resolvePersistedUri('print_img_1.png', draft.printImg1Uri);
-  draft.printImg2Uri = resolvePersistedUri('print_img_2.png', draft.printImg2Uri);
+  draft.renderedPreviewUri = resolvePersistedUri(draft.renderedPreviewUri);
+  draft.printImg1Uri = resolvePersistedUri(draft.printImg1Uri);
+  draft.printImg2Uri = resolvePersistedUri(draft.printImg2Uri);
 
   const assetsDirectory = getDraftAssetsDirectory(draft.draftId);
   draft.assets = draft.assets.map((asset) => {
@@ -488,6 +513,7 @@ async function refreshDraftModelAssets(
  * 避免草稿数量和图片数据量直接阻塞首页与保存链路。
  */
 export async function readDiyDraftIndex() {
+  await ensureCurrentDiyDraftSchema();
   const storedItems = await readStoredDiyDraftIndex();
   const nextItems: DiyDraftIndexItem[] = [];
   const seenDraftIds = new Set<string>();
@@ -774,8 +800,6 @@ export async function saveDiyDraft(draft: DiyDraft) {
     const nextDraft = cloneDraft(draft);
     nextDraft.schemaVersion = DIY_DRAFT_SCHEMA_VERSION;
     nextDraft.updatedAt = nextDraft.updatedAt || createNowIsoString();
-    nextDraft.scenes.background = normalizeSceneElements(nextDraft.scenes.background);
-    nextDraft.scenes.foreground = normalizeSceneElements(nextDraft.scenes.foreground);
     nextDraft.summary = buildDraftSummary(nextDraft);
 
     if (IS_WEB) {
@@ -832,21 +856,20 @@ async function loadDiyDraftFile(draftId: string) {
 
     const parsed = JSON.parse(raw) as DiyDraft;
 
-    if (!isValidDiyDraftShape(parsed)) {
+    if (
+      !isValidDiyDraftShape(parsed) ||
+      parsed.schemaVersion !== DIY_DRAFT_SCHEMA_VERSION
+    ) {
       return null;
     }
 
     const normalizedDraft: DiyDraft = {
       ...parsed,
-      schemaVersion: DIY_DRAFT_SCHEMA_VERSION,
       assets: parsed.assets,
       pendingCutoutAssetId: parsed.pendingCutoutAssetId,
       pendingCutoutSceneKey: normalizeDiySceneKey(parsed.pendingCutoutSceneKey),
       summary: parsed.summary,
     };
-
-    normalizedDraft.scenes.background = normalizeSceneElements(normalizedDraft.scenes.background);
-    normalizedDraft.scenes.foreground = normalizeSceneElements(normalizedDraft.scenes.foreground);
 
     restorePersistedDraftRenderedImages(normalizedDraft);
     normalizedDraft.summary = buildDraftSummary(normalizedDraft);
@@ -861,6 +884,7 @@ async function loadDiyDraftFile(draftId: string) {
  * 读取当前设备草稿索引中的本地草稿。
  */
 export async function loadDiyDraft(draftId: string) {
+  await ensureCurrentDiyDraftSchema();
   if (!(await isDraftIdInCurrentScope(draftId))) {
     return null;
   }
@@ -891,6 +915,7 @@ export async function createDiyDraft(params: {
   caseModelGlbUri?: string;
   craftMode?: DiyCraftMode;
 }) {
+  await ensureCurrentDiyDraftSchema();
   if (params.draftId && !(await isDraftIdInCurrentScope(params.draftId))) {
     throw new Error('draftId does not exist in local drafts');
   }
@@ -1290,7 +1315,7 @@ export async function copyPickerAssetToDraft(draftId: string, asset: ImagePicker
 
 /**
  * 将任意本地图片复制到草稿沙盒目录。
- * 该方法用于承接系统相册原图和裁剪后的新图片。
+ * 该方法统一承接系统相册和相机原图，确保两端都使用 App 持久目录 URI。
  */
 export async function copyLocalImageToDraft(draftId: string, asset: LocalDraftAssetInput) {
   const extension = resolveAssetExtension(asset);
@@ -1310,7 +1335,24 @@ export async function copyLocalImageToDraft(draftId: string, asset: LocalDraftAs
       targetFile.delete();
     }
 
-    new File(asset.uri).copy(targetFile);
+    if (asset.uri.startsWith('content://')) {
+      // Android 的系统相册返回 content://，不能交给 expo-file-system
+      // 的 File.copy：部分设备不会抛错，但目标文件会是空文件。
+      // 统一读取字节后写入草稿目录，保证编辑、截图和重启都使用同一份文件。
+      targetFile.write(await readFileBytes(asset.uri));
+    } else {
+      try {
+        new File(asset.uri).copy(targetFile);
+      } catch {
+        const response = await fetch(asset.uri);
+
+        if (!response.ok) {
+          throw new Error(`Unable to persist selected image: ${response.status}`);
+        }
+
+        targetFile.write(new Uint8Array(await response.arrayBuffer()));
+      }
+    }
     targetUri = targetFile.uri;
   }
 
@@ -1332,7 +1374,7 @@ export async function copyLocalImageToDraft(draftId: string, asset: LocalDraftAs
 
 /**
  * 将图片资产直接插入指定草稿和场景。
- * 该方法用于裁剪页确认后，把结果落到 DIY 编辑器草稿中。
+ * 该方法把持久化后的图片直接写入 DIY 编辑器草稿。
  */
 export async function addImageAssetToDraft(params: {
   /** 草稿 ID。 */
@@ -1356,7 +1398,7 @@ export async function addImageAssetToDraft(params: {
     return null;
   }
 
-  // Keep the repository as the final boundary for crop/import races.
+  // Keep the repository as the final boundary for concurrent imports.
   if (!canAddDiyElement(draft, DIY_MAX_TOTAL_ELEMENTS)) {
     return null;
   }
@@ -1371,7 +1413,6 @@ export async function addImageAssetToDraft(params: {
     nextAssetKind === 'cutout-result'
       ? await uploadCutoutAssetToRemote(localSavedAsset)
       : localSavedAsset;
-  const scene = draft.scenes[params.scene];
   const nextElement = createImageLikeElement({
     type: params.type ?? 'image',
     scene: params.scene,
@@ -1379,7 +1420,6 @@ export async function addImageAssetToDraft(params: {
     assetId: savedAsset.id,
     width: savedAsset.width,
     height: savedAsset.height,
-    zIndex: getNextZIndex(scene),
   });
 
   draft.assets.unshift(savedAsset);
@@ -1720,7 +1760,6 @@ export async function addCutoutAssetToDraft(params: {
   }
 
   const targetSceneKey = normalizeDiySceneKey(draft.pendingCutoutSceneKey) ?? draft.activeScene;
-  const scene = draft.scenes[targetSceneKey];
   const nextElement = createImageLikeElement({
     type: 'cutout',
     scene: targetSceneKey,
@@ -1728,7 +1767,6 @@ export async function addCutoutAssetToDraft(params: {
     assetId: targetAsset.id,
     width: targetAsset.width,
     height: targetAsset.height,
-    zIndex: getNextZIndex(scene),
   });
 
   draft.scenes[targetSceneKey].elements.push(nextElement);

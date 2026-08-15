@@ -1232,10 +1232,12 @@ export function DiyLayersPanel({
           bounces={false}
           style={{ maxHeight: scaleSize(276) }}
           showsVerticalScrollIndicator={false}>
-          {layers.map((item, index) => {
+          {layers.map((item) => {
             const active = item.id === selectedElementId;
             const activeTextColor = active ? '#222222' : '#5F5F5F';
             const actionColor = '#222222';
+            // The panel receives the canvas order reversed, so the first row
+            // is the visual top layer and the last row is the bottom layer.
             const isTopLayer = item.id === layers[0]?.id;
             const isBottomLayer = item.id === layers[layers.length - 1]?.id;
             const previewUri =
@@ -1247,10 +1249,7 @@ export function DiyLayersPanel({
 
             return (
               <Pressable
-                // The sheet is animated by a native host view. Keep row slots
-                // fixed while zIndex order changes so Fabric never has to move
-                // and recycle the same native row during sheet dismissal.
-                key={`layer-slot-${index}`}
+                key={item.id}
                 accessibilityRole="button"
                 accessibilityLabel={`图层：${item.name || item.type}${active ? '，已选中' : ''}`}
                 onPress={() => onSelectLayer(item.id)}

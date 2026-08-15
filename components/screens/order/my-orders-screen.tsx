@@ -386,6 +386,7 @@ export function MyOrdersScreen() {
     try {
       setSheetSubmitting(true);
       await cancelOrder(nextOrderId);
+      await refresh({ silent: true });
       pendingSheetActionRef.current = () => {
         showToast('订单已取消');
         setActiveTab('all');

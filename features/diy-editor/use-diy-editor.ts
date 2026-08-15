@@ -49,11 +49,9 @@ import {
   createStickerElement,
   createTextElement,
   getSortedElements,
-  getNextZIndex,
   getDiyElementCount,
   moveSceneElementLayer,
   moveSceneElementToEdge,
-  normalizeSceneElements,
   removeSceneElement,
   replaceSceneElement,
 } from './utils';
@@ -95,6 +93,22 @@ type ActiveTransformOverride = {
   elementId: string;
   transform: DiyElement['transform'];
 };
+
+function findDiyElementLocation(draft: DiyDraft | null, elementId?: string) {
+  if (!draft || !elementId) {
+    return undefined;
+  }
+
+  const sceneKeys: DiySceneKey[] = ['background', 'foreground'];
+  for (const sceneKey of sceneKeys) {
+    const element = draft.scenes[sceneKey].elements.find((item) => item.id === elementId);
+    if (element) {
+      return { sceneKey, element };
+    }
+  }
+
+  return undefined;
+}
 
 function createDraftEditSignature(draft: DiyDraft) {
   return JSON.stringify({
@@ -152,6 +166,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gestureSnapshotRef = useRef<GestureSnapshot | null>(null);
   const activeTransformOverrideRef = useRef<ActiveTransformOverride | undefined>(undefined);
+  const selectedElementIdRef = useRef<string | undefined>(undefined);
   const hasHydratedRef = useRef(false);
   const initialEditSignatureRef = useRef<{ draftId: string; signature: string } | null>(null);
   const saveNowPromiseRef = useRef<Promise<DiyDraft | null> | null>(null);
@@ -176,6 +191,10 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   }, [draft]);
 
   useEffect(() => {
+    selectedElementIdRef.current = uiState.selectedElementId;
+  }, [uiState.selectedElementId]);
+
+  useEffect(() => {
     const currentElementIds = new Set(
       [
         ...(draft?.scenes.background.elements ?? []),
@@ -189,6 +208,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       );
 
       if (insertedElementId) {
+        selectedElementIdRef.current = insertedElementId;
         setUiState((current) => ({
           ...current,
           activeTool: null,
@@ -494,6 +514,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       draftRef.current = nextDraft;
       return nextDraft;
     });
+    selectedElementIdRef.current = undefined;
     setUiState((current) => ({ ...current, selectedElementId: undefined }));
   }, []);
 
@@ -516,6 +537,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    * 选择元素。
    */
   const selectElement = useCallback((elementId?: string) => {
+    selectedElementIdRef.current = elementId;
     setUiState((current) => {
       if (current.selectedElementId === elementId) {
         return current;
@@ -616,6 +638,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
 
       pushHistorySnapshot(previousDraft);
       commitDraftState(savedResult.draft);
+      selectedElementIdRef.current = savedResult.elementId;
       setUiState((current) => ({
         ...current,
         activeTool: null,
@@ -661,6 +684,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       }
 
       const pickedAsset = result.assets[0];
+      selectedElementIdRef.current = undefined;
       setUiState((current) => ({
         ...current,
         activeTool: null,
@@ -713,6 +737,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       }
 
       commitDraftState(savedResult.draft);
+      selectedElementIdRef.current = savedResult.elementId;
       setUiState((current) => ({
         ...current,
         activeTool: null,
@@ -765,6 +790,15 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       }
 
       commitDraftState(savedDraft);
+      const selectedElementStillExists = selectedElementIdRef.current
+        ? [
+            ...savedDraft.scenes.background.elements,
+            ...savedDraft.scenes.foreground.elements,
+          ].some((item) => item.id === selectedElementIdRef.current)
+        : false;
+      if (!selectedElementStillExists) {
+        selectedElementIdRef.current = undefined;
+      }
       setUiState((current) => {
         if (!current.selectedElementId) {
           return current;
@@ -804,7 +838,6 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         const scene = draftValue.scenes[draftValue.activeScene];
         const nextElement = createTextElement(
           draftValue.activeScene,
-          getNextZIndex(scene),
           text || undefined,
           style
         );
@@ -812,6 +845,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         scene.elements.push(nextElement);
       });
       setTextDraft('');
+      selectedElementIdRef.current = insertedElementId;
       setUiState((current) => ({
         ...current,
         activeTool: null,
@@ -910,10 +944,11 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         let insertedElementId = '';
         applyDraftMutation((draftValue) => {
           const scene = draftValue.scenes[draftValue.activeScene];
-          const nextElement = createStickerElement(draftValue.activeScene, getNextZIndex(scene), stickerPreset);
+          const nextElement = createStickerElement(draftValue.activeScene, stickerPreset);
           insertedElementId = nextElement.id;
           scene.elements.push(nextElement);
         });
+        selectedElementIdRef.current = insertedElementId;
         setUiState((current) => ({
           ...current,
           activeTool: null,
@@ -936,15 +971,16 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       };
     }
 
-    if (selectedElement) {
+    const selectedLocation = findDiyElementLocation(draftRef.current, selectedElementIdRef.current);
+    if (selectedLocation) {
       const nextOverride = {
-        elementId: selectedElement.id,
-        transform: selectedElement.transform,
+        elementId: selectedLocation.element.id,
+        transform: selectedLocation.element.transform,
       };
       activeTransformOverrideRef.current = nextOverride;
       setActiveTransformOverride(nextOverride);
     }
-  }, [selectedElement]);
+  }, []);
 
   const resolveTransformPatch = useCallback(
     (element: DiyElement, patch: TransformPatch) => {
@@ -1004,16 +1040,17 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   );
 
   const updateActiveTransformOverride = useCallback((element: DiyElement, patch: TransformPatch) => {
+    const latestElement = findDiyElementLocation(draftRef.current, element.id)?.element ?? element;
     const currentTransform =
-      activeTransformOverrideRef.current?.elementId === element.id
+      activeTransformOverrideRef.current?.elementId === latestElement.id
         ? activeTransformOverrideRef.current.transform
-        : element.transform;
+        : latestElement.transform;
     const nextElement = {
-      ...element,
+      ...latestElement,
       transform: currentTransform,
     };
     const nextOverride = {
-      elementId: element.id,
+      elementId: latestElement.id,
       transform: resolveTransformPatch(nextElement, patch),
     };
     activeTransformOverrideRef.current = nextOverride;
@@ -1025,13 +1062,19 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    */
   const updateSelectedTransform = useCallback(
     (patch: TransformPatch) => {
-      if (!selectedElement) {
+      // A gesture is a transaction on the element selected when it began.
+      // Prefer the override ID so a concurrent selection render cannot redirect
+      // drag/scale/rotate updates to another layer mid-gesture.
+      const gestureElementId =
+        activeTransformOverrideRef.current?.elementId ?? selectedElementIdRef.current;
+      const selectedLocation = findDiyElementLocation(draftRef.current, gestureElementId);
+      if (!selectedLocation) {
         return;
       }
 
-      updateActiveTransformOverride(selectedElement, patch);
+      updateActiveTransformOverride(selectedLocation.element, patch);
     },
-    [selectedElement, updateActiveTransformOverride]
+    [updateActiveTransformOverride]
   );
 
   /**
@@ -1048,15 +1091,17 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       const draftForCompare = override
         ? (() => {
             const nextDraft = cloneDraft(currentDraft);
-            const sceneKey = selectedElement?.scene ?? nextDraft.activeScene;
-            nextDraft.scenes[sceneKey] = replaceSceneElement(
-              nextDraft.scenes[sceneKey],
-              override.elementId,
-              (element) => ({
-                ...element,
-                transform: override.transform,
-              })
-            );
+            const location = findDiyElementLocation(nextDraft, override.elementId);
+            if (location) {
+              nextDraft.scenes[location.sceneKey] = replaceSceneElement(
+                nextDraft.scenes[location.sceneKey],
+                override.elementId,
+                (element) => ({
+                  ...element,
+                  transform: override.transform,
+                })
+              );
+            }
             return nextDraft;
           })()
         : currentDraft;
@@ -1079,50 +1124,53 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     activeTransformOverrideRef.current = undefined;
     setActiveTransformOverride(undefined);
     gestureSnapshotRef.current = null;
-  }, [pushHistorySnapshot, selectedElement?.scene]);
+  }, [pushHistorySnapshot]);
 
   /**
    * 删除选中元素。
    */
   const deleteSelectedElement = useCallback(() => {
-    if (!selectedElement) {
+    const elementId = selectedElementIdRef.current;
+    const location = findDiyElementLocation(draftRef.current, elementId);
+    if (!location) {
       return;
     }
 
-    updateScene(selectedElement.scene, (sceneValue) => {
-      const removedScene = removeSceneElement(sceneValue, selectedElement.id);
-      return normalizeSceneElements(removedScene);
+    updateScene(location.sceneKey, (sceneValue) => {
+      return removeSceneElement(sceneValue, location.element.id);
     });
     selectElement(undefined);
-  }, [selectElement, selectedElement, updateScene]);
+  }, [selectElement, updateScene]);
 
   /**
    * 删除指定元素。
    */
   const deleteElementById = useCallback(
     (elementId: string) => {
-      if (!activeScene || uiState.selectedElementId !== elementId) {
+      if (selectedElementIdRef.current !== elementId) {
         return;
       }
 
-      updateScene(activeScene.key, (sceneValue) => {
-        const removedScene = removeSceneElement(sceneValue, elementId);
-        return normalizeSceneElements(removedScene);
+      const location = findDiyElementLocation(draftRef.current, elementId);
+      if (!location) {
+        return;
+      }
+
+      updateScene(location.sceneKey, (sceneValue) => {
+        return removeSceneElement(sceneValue, elementId);
       });
 
-      setUiState((current) => ({
-        ...current,
-        selectedElementId: current.selectedElementId === elementId ? undefined : current.selectedElementId,
-      }));
+      selectElement(undefined);
     },
-    [activeScene, uiState.selectedElementId, updateScene]
+    [selectElement, updateScene]
   );
 
   /**
    * 复制当前选中元素。
    */
   const duplicateSelectedElement = useCallback(() => {
-    if (!selectedElement) {
+    const selectedLocation = findDiyElementLocation(draftRef.current, selectedElementIdRef.current);
+    if (!selectedLocation) {
       return;
     }
 
@@ -1132,22 +1180,27 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
 
     let duplicatedElementId = '';
     applyDraftMutation((draftValue) => {
-      const scene = draftValue.scenes[selectedElement.scene];
+      const location = findDiyElementLocation(draftValue, selectedLocation.element.id);
+      if (!location) {
+        return;
+      }
+
+      const scene = draftValue.scenes[location.sceneKey];
+      const sourceElement = location.element;
       const nextElement: DiyElement = {
-        ...selectedElement,
-        id: createDiyId(selectedElement.type),
-        zIndex: getNextZIndex(scene),
+        ...sourceElement,
+        id: createDiyId(sourceElement.type),
         transform: {
-          ...selectedElement.transform,
+          ...sourceElement.transform,
           x: clamp(
-            selectedElement.transform.x + 12,
-            -selectedElement.transform.width + Math.min(DIY_MIN_VISIBLE_EDGE, selectedElement.transform.width),
-            DIY_CANVAS_WIDTH - Math.min(DIY_MIN_VISIBLE_EDGE, selectedElement.transform.width)
+            sourceElement.transform.x + 12,
+            -sourceElement.transform.width + Math.min(DIY_MIN_VISIBLE_EDGE, sourceElement.transform.width),
+            DIY_CANVAS_WIDTH - Math.min(DIY_MIN_VISIBLE_EDGE, sourceElement.transform.width)
           ),
           y: clamp(
-            selectedElement.transform.y + 12,
-            -selectedElement.transform.height + Math.min(DIY_MIN_VISIBLE_EDGE, selectedElement.transform.height),
-            DIY_CANVAS_HEIGHT - Math.min(DIY_MIN_VISIBLE_EDGE, selectedElement.transform.height)
+            sourceElement.transform.y + 12,
+            -sourceElement.transform.height + Math.min(DIY_MIN_VISIBLE_EDGE, sourceElement.transform.height),
+            DIY_CANVAS_HEIGHT - Math.min(DIY_MIN_VISIBLE_EDGE, sourceElement.transform.height)
           ),
         },
         createdAt: createNowIsoString(),
@@ -1157,19 +1210,20 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       scene.elements.push(nextElement);
     });
     selectElement(duplicatedElementId);
-  }, [applyDraftMutation, rejectElementAddition, selectElement, selectedElement]);
+  }, [applyDraftMutation, rejectElementAddition, selectElement]);
 
   /**
    * 翻转当前选中元素。
    */
   const flipSelectedElement = useCallback(
     (axis: 'horizontal' | 'vertical') => {
-      if (!selectedElement) {
+      const selectedLocation = findDiyElementLocation(draftRef.current, selectedElementIdRef.current);
+      if (!selectedLocation) {
         return;
       }
 
-      updateScene(selectedElement.scene, (sceneValue) =>
-        replaceSceneElement(sceneValue, selectedElement.id, (element) => ({
+      updateScene(selectedLocation.sceneKey, (sceneValue) =>
+        replaceSceneElement(sceneValue, selectedLocation.element.id, (element) => ({
           ...element,
           transform: {
             ...element.transform,
@@ -1182,7 +1236,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         }))
       );
     },
-    [selectedElement, updateScene]
+    [updateScene]
   );
 
   /**
@@ -1190,15 +1244,16 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    */
   const moveSelectedLayer = useCallback(
     (direction: 'up' | 'down') => {
-      if (!selectedElement) {
+      const selectedLocation = findDiyElementLocation(draftRef.current, selectedElementIdRef.current);
+      if (!selectedLocation) {
         return;
       }
 
-      updateScene(selectedElement.scene, (sceneValue) =>
-        moveSceneElementLayer(sceneValue, selectedElement.id, direction)
+      updateScene(selectedLocation.sceneKey, (sceneValue) =>
+        moveSceneElementLayer(sceneValue, selectedLocation.element.id, direction)
       );
     },
-    [selectedElement, updateScene]
+    [updateScene]
   );
 
   /**
@@ -1206,15 +1261,16 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    */
   const moveSelectedLayerToEdge = useCallback(
     (edge: 'front' | 'back') => {
-      if (!selectedElement) {
+      const selectedLocation = findDiyElementLocation(draftRef.current, selectedElementIdRef.current);
+      if (!selectedLocation) {
         return;
       }
 
-      updateScene(selectedElement.scene, (sceneValue) =>
-        moveSceneElementToEdge(sceneValue, selectedElement.id, edge)
+      updateScene(selectedLocation.sceneKey, (sceneValue) =>
+        moveSceneElementToEdge(sceneValue, selectedLocation.element.id, edge)
       );
     },
-    [selectedElement, updateScene]
+    [updateScene]
   );
 
   /**
@@ -1222,48 +1278,55 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    */
   const moveLayerToEdgeById = useCallback(
     (elementId: string, edge: 'front' | 'back') => {
-      if (!activeScene || uiState.selectedElementId !== elementId) {
+      if (selectedElementIdRef.current !== elementId) {
         return;
       }
 
-      updateScene(activeScene.key, (sceneValue) => moveSceneElementToEdge(sceneValue, elementId, edge));
+      const location = findDiyElementLocation(draftRef.current, elementId);
+      if (!location) {
+        return;
+      }
+
+      updateScene(location.sceneKey, (sceneValue) => moveSceneElementToEdge(sceneValue, elementId, edge));
     },
-    [activeScene, uiState.selectedElementId, updateScene]
+    [updateScene]
   );
 
   /**
    * 切换元素可见性。
    */
   const toggleSelectedVisible = useCallback(() => {
-    if (!selectedElement) {
+    const selectedLocation = findDiyElementLocation(draftRef.current, selectedElementIdRef.current);
+    if (!selectedLocation) {
       return;
     }
 
-    updateScene(selectedElement.scene, (sceneValue) =>
-      replaceSceneElement(sceneValue, selectedElement.id, (element) => ({
+    updateScene(selectedLocation.sceneKey, (sceneValue) =>
+      replaceSceneElement(sceneValue, selectedLocation.element.id, (element) => ({
         ...element,
         visible: !element.visible,
         updatedAt: createNowIsoString(),
       }))
     );
-  }, [selectedElement, updateScene]);
+  }, [updateScene]);
 
   /**
    * 切换元素锁定状态。
    */
   const toggleSelectedLocked = useCallback(() => {
-    if (!selectedElement) {
+    const selectedLocation = findDiyElementLocation(draftRef.current, selectedElementIdRef.current);
+    if (!selectedLocation) {
       return;
     }
 
-    updateScene(selectedElement.scene, (sceneValue) =>
-      replaceSceneElement(sceneValue, selectedElement.id, (element) => ({
+    updateScene(selectedLocation.sceneKey, (sceneValue) =>
+      replaceSceneElement(sceneValue, selectedLocation.element.id, (element) => ({
         ...element,
         locked: !element.locked,
         updatedAt: createNowIsoString(),
       }))
     );
-  }, [selectedElement, updateScene]);
+  }, [updateScene]);
 
   /**
    * 撤销最近一次编辑。
@@ -1497,6 +1560,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
 
     if (savedDraft) {
       commitDraftState(savedDraft);
+      selectedElementIdRef.current = undefined;
       setUiState({
         activeTool: null,
         previewVisible: false,
@@ -1573,6 +1637,17 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     }
 
     commitDraftState(latestDraft);
+    if (insertedElementId) {
+      selectedElementIdRef.current = insertedElementId;
+    } else if (
+      selectedElementIdRef.current &&
+      ![
+        ...latestDraft.scenes.background.elements,
+        ...latestDraft.scenes.foreground.elements,
+      ].some((item) => item.id === selectedElementIdRef.current)
+    ) {
+      selectedElementIdRef.current = undefined;
+    }
     setUiState((current) => {
       if (insertedElementId) {
         return {
