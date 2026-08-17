@@ -214,7 +214,7 @@ export type DiyDraftProduct = {
   caseBackImageUri?: string;
   /** 手机壳材质图，来自壳材质接口 caseImg，固定覆盖在机型图上方。 */
   caseMaterialImageUri?: string;
-  /** modelDrawImg 线稿图，仅用于精调页标识可编辑区域。 */
+  /** modelDrawImg 线稿图，用于精调页标识并识别壳体内侧可编辑边界。 */
   caseLineImageUri?: string;
   /** modelEditImg 镜头编辑图，用于最终合成时遮挡镜头等不可编辑区域。 */
   caseMaskImageUri?: string;

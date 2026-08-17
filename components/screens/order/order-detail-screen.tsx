@@ -104,6 +104,8 @@ function getDetailTitle(order?: OrderRecord | null) {
       return "待收货";
     case "completed":
       return "交易完成";
+    case "cancelled":
+      return "已取消";
     default:
       return "订单详情";
   }
@@ -346,11 +348,10 @@ export function OrderDetailScreen() {
 
     try {
       setSheetSubmitting(true);
-      await cancelOrder(nextOrderId);
-      const refreshedOrder = await refreshDetail(nextOrderId);
+      const cancelledOrder = await cancelOrder(nextOrderId);
 
-      if (!refreshedOrder || refreshedOrder.status !== "cancelled") {
-        throw new Error("订单已提交取消，但最新状态同步失败，请稍后刷新确认");
+      if (!cancelledOrder || Array.isArray(cancelledOrder) || cancelledOrder.status !== "cancelled") {
+        throw new Error("取消订单失败，请稍后重试");
       }
 
       pendingSheetActionRef.current = () => {
@@ -666,7 +667,6 @@ export function OrderDetailScreen() {
               <OrderDetailTimeline
                 title={PENDING_SHIPMENT_TIMELINE_TITLE}
                 address={order.address}
-                addressFirst
                 onAction={
                   canOpenOrderAddressEditor(order)
                     ? handleOpenAddressEdit

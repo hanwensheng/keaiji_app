@@ -23,6 +23,7 @@ type PhoneCaseModelViewerProps = {
   backgroundTextureUri?: string;
   backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
+  renderModelAsAuthored?: boolean;
   allowZRotation?: boolean;
   autoRotateOnReady?: boolean;
   cameraFitScale?: number;
@@ -52,6 +53,7 @@ function buildViewerSignature({
   backgroundTextureUri,
   backgroundLayerOpacity,
   foregroundTextureUri,
+  renderModelAsAuthored,
 }: Pick<
   PhoneCaseModelViewerProps,
   | 'modelUrl'
@@ -60,6 +62,7 @@ function buildViewerSignature({
   | 'backgroundTextureUri'
   | 'backgroundLayerOpacity'
   | 'foregroundTextureUri'
+  | 'renderModelAsAuthored'
 >) {
   return [
     modelUrl,
@@ -68,6 +71,7 @@ function buildViewerSignature({
     backgroundTextureUri ?? '',
     backgroundLayerOpacity ?? '',
     foregroundTextureUri ?? '',
+    renderModelAsAuthored ? 'authored' : 'mapped',
   ].join('|');
 }
 
@@ -80,6 +84,7 @@ export function hasLoadedPhoneCaseViewerPreview(
     | 'backgroundTextureUri'
     | 'backgroundLayerOpacity'
     | 'foregroundTextureUri'
+    | 'renderModelAsAuthored'
   >
 ) {
   return loadedViewerSignatures.has(buildViewerSignature(options));
@@ -159,6 +164,7 @@ function buildModelHtml(params: {
   backgroundTextureUri?: string;
   backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
+  renderModelAsAuthored?: boolean;
   allowZRotation: boolean;
   cameraFitScale?: number;
   modelViewportOffsetX?: number;
@@ -302,13 +308,16 @@ ${viewerBundleSource}
     let rendererPaused = false;
     let groundGrid = null;
     const GLTF_VIEWER_EXPOSURE = Math.pow(2, -0.39);
+    const AUTHORED_MODEL_EXPOSURE = Math.pow(2, -0.5);
     const DIY_TEXTURE_CONTENT_RATIO = 220 / 460;
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
     renderer.setClearColor(isBlackMode ? 0x000000 : 0xffffff, isBlackMode ? 1 : 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = GLTF_VIEWER_EXPOSURE;
+    renderer.toneMappingExposure = config.renderModelAsAuthored
+      ? AUTHORED_MODEL_EXPOSURE
+      : GLTF_VIEWER_EXPOSURE;
     renderer.physicallyCorrectLights = true;
     renderer.shadowMap.enabled = !isLowRenderQuality();
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -807,6 +816,47 @@ ${viewerBundleSource}
       node.customDepthMaterial.needsUpdate = true;
 
       return worldLift;
+    }
+
+    function stabilizeAuthoredMesh(node, normalizedName, transparentIndex) {
+      if (!node || !node.isMesh || !node.material) {
+        return transparentIndex;
+      }
+
+      const sourceMaterials = Array.isArray(node.material) ? node.material : [node.material];
+      let hasTransparentMaterial = false;
+      const nextMaterials = sourceMaterials.map((sourceMaterial) => {
+        const nextMaterial = sourceMaterial.clone();
+
+        if (nextMaterial.transparent) {
+          hasTransparentMaterial = true;
+          // glTF BLEND surfaces must stay non-writing, but their object order
+          // cannot be allowed to change with the camera angle.
+          nextMaterial.depthTest = true;
+          nextMaterial.depthWrite = false;
+          nextMaterial.needsUpdate = true;
+        }
+
+        return nextMaterial;
+      });
+
+      node.material = Array.isArray(node.material) ? nextMaterials : nextMaterials[0];
+
+      if (!hasTransparentMaterial) {
+        return transparentIndex;
+      }
+
+      if (normalizedName === 'base') {
+        node.renderOrder = 10;
+      } else if (normalizedName === 'background') {
+        node.renderOrder = 20;
+      } else if (normalizedName === 'foreground') {
+        node.renderOrder = 30;
+      } else {
+        node.renderOrder = 1 + transparentIndex;
+      }
+
+      return transparentIndex + 1;
     }
 
     function getSafeDimension(value, fallback) {
@@ -1376,6 +1426,7 @@ async function init() {
             let appliedForeground = false;
             let hasBackgroundMesh = false;
             let foregroundLayerLift = 0;
+            let authoredTransparentMeshIndex = 0;
 
             model.traverse((node) => {
               const name = String(node.name || '').trim().toLowerCase();
@@ -1398,8 +1449,22 @@ async function init() {
               const name = String(node.name || '').trim().toLowerCase();
               if (node.isMesh) {
                 meshNames.push(node.name || '');
+
+                if (config.renderModelAsAuthored) {
+                  authoredTransparentMeshIndex = stabilizeAuthoredMesh(
+                    node,
+                    name,
+                    authoredTransparentMeshIndex
+                  );
+                  return;
+                }
+
                 node.castShadow = !isLowRenderQuality() && name !== 'background' && name !== 'foreground';
                 node.receiveShadow = true;
+              }
+
+              if (config.renderModelAsAuthored) {
+                return;
               }
 
               // Preserve the GLB author's PBR materials. Only printable meshes below are
@@ -1521,6 +1586,7 @@ function PhoneCaseModelViewerBase({
   backgroundTextureUri,
   backgroundLayerOpacity = 1,
   foregroundTextureUri,
+  renderModelAsAuthored = false,
   allowZRotation = false,
   autoRotateOnReady = false,
   cameraFitScale,
@@ -1553,6 +1619,7 @@ function PhoneCaseModelViewerBase({
         backgroundTextureUri,
         backgroundLayerOpacity,
         foregroundTextureUri,
+        renderModelAsAuthored,
       }),
     [
       backgroundLayerOpacity,
@@ -1560,6 +1627,7 @@ function PhoneCaseModelViewerBase({
       baseTextureUri,
       caseMaterialTextureUri,
       foregroundTextureUri,
+      renderModelAsAuthored,
       modelUrl,
     ]
   );
@@ -1694,6 +1762,7 @@ function PhoneCaseModelViewerBase({
       backgroundTextureUri,
       backgroundLayerOpacity,
       foregroundTextureUri,
+      renderModelAsAuthored,
       allowZRotation,
       autoRotateOnReady,
       modelViewportOffsetX,
@@ -1707,6 +1776,7 @@ function PhoneCaseModelViewerBase({
     baseTextureUri,
     caseMaterialTextureUri,
     foregroundTextureUri,
+    renderModelAsAuthored,
     modelUrl,
     modelViewportOffsetX,
     presentationMode,
@@ -1819,6 +1889,7 @@ function PhoneCaseModelViewerBase({
         backgroundTextureUri: resolvedTextures.backgroundTextureUri,
         backgroundLayerOpacity: resolvedTextures.backgroundLayerOpacity,
         foregroundTextureUri: resolvedTextures.foregroundTextureUri,
+        renderModelAsAuthored,
         allowZRotation,
         cameraFitScale: cameraFitScaleRef.current,
         modelViewportOffsetX: modelViewportOffsetXRef.current,
@@ -1841,6 +1912,7 @@ function PhoneCaseModelViewerBase({
       resolvedTextures.baseTextureUri,
       resolvedTextures.caseMaterialTextureUri,
       resolvedTextures.foregroundTextureUri,
+      renderModelAsAuthored,
       usingDefaultModel,
       viewerBundleSource,
     ]

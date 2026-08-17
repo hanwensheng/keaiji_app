@@ -280,6 +280,7 @@ export function MaterialModelPreviewScreen() {
             }}>
             <PhoneCaseDesignPreview
               modelUrl={selectedMaterial.caseModelGlbUri}
+              renderModelAsAuthored
               fallbackImageUri={fallbackImageUri}
               autoRotateOnReady
               deferModelMount

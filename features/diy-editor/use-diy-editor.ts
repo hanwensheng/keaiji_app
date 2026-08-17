@@ -1217,26 +1217,62 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
    */
   const flipSelectedElement = useCallback(
     (axis: 'horizontal' | 'vertical') => {
-      const selectedLocation = findDiyElementLocation(draftRef.current, selectedElementIdRef.current);
+      const currentDraft = draftRef.current;
+      const pendingOverride = activeTransformOverrideRef.current;
+      const elementId = pendingOverride?.elementId ?? selectedElementIdRef.current;
+      if (!currentDraft) {
+        return;
+      }
+
+      const selectedLocation = findDiyElementLocation(currentDraft, elementId);
       if (!selectedLocation) {
         return;
       }
 
-      updateScene(selectedLocation.sceneKey, (sceneValue) =>
-        replaceSceneElement(sceneValue, selectedLocation.element.id, (element) => ({
+      const nextDraft = cloneDraft(currentDraft);
+      const nextLocation = findDiyElementLocation(nextDraft, selectedLocation.element.id);
+      if (!nextLocation) {
+        return;
+      }
+
+      // 旋转/缩放手势先写入临时 override。翻转属于离散操作，必须把该
+      // override 与翻转一次性落入同一个草稿快照，否则主图、选中框和
+      // 后续概览/导出会分别读取新旧 transform。
+      const currentTransform =
+        pendingOverride?.elementId === nextLocation.element.id
+          ? pendingOverride.transform
+          : nextLocation.element.transform;
+      nextDraft.scenes[nextLocation.sceneKey] = replaceSceneElement(
+        nextDraft.scenes[nextLocation.sceneKey],
+        nextLocation.element.id,
+        (element) => ({
           ...element,
           transform: {
-            ...element.transform,
+            ...currentTransform,
             flipX:
-              axis === 'horizontal' ? !(element.transform.flipX ?? false) : (element.transform.flipX ?? false),
+              axis === 'horizontal'
+                ? !(currentTransform.flipX ?? false)
+                : (currentTransform.flipX ?? false),
             flipY:
-              axis === 'vertical' ? !(element.transform.flipY ?? false) : (element.transform.flipY ?? false),
+              axis === 'vertical'
+                ? !(currentTransform.flipY ?? false)
+                : (currentTransform.flipY ?? false),
           },
           updatedAt: createNowIsoString(),
-        }))
+        })
       );
+      clearDraftRenderedImagesSnapshot(nextDraft);
+      nextDraft.updatedAt = createNowIsoString();
+      nextDraft.summary = buildDraftSummary(nextDraft);
+
+      pushHistorySnapshot(gestureSnapshotRef.current?.draft ?? currentDraft);
+      gestureSnapshotRef.current = null;
+      activeTransformOverrideRef.current = undefined;
+      setActiveTransformOverride(undefined);
+      draftRef.current = nextDraft;
+      setDraft(nextDraft);
     },
-    [updateScene]
+    [pushHistorySnapshot]
   );
 
   /**
@@ -1438,6 +1474,10 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
 
         const savedDraft = await saveDiyDraft(nextDraft);
         commitDraftState(savedDraft);
+        initialEditSignatureRef.current = {
+          draftId: savedDraft.draftId,
+          signature: createDraftEditSignature(savedDraft),
+        };
         return savedDraft;
       } catch {
         setErrorMessage('草稿保存失败，请稍后重试。');
@@ -1502,6 +1542,10 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
 
       const savedDraft = await saveDiyDraft(nextDraft);
       commitDraftState(savedDraft);
+      initialEditSignatureRef.current = {
+        draftId: savedDraft.draftId,
+        signature: createDraftEditSignature(savedDraft),
+      };
       return savedDraft;
     },
     [commitDraftState]

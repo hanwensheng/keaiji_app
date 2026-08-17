@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   AppState,
+  BackHandler,
   Image,
   InteractionManager,
   Platform,
@@ -29,7 +30,7 @@ import {
 } from '@/features/diy-editor/constants';
 import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy-editor/preview-session';
 import { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
-import type { DiyElement, DiyTextElement, DiyToolKey } from '@/features/diy-editor/types';
+import type { DiyDraft, DiyElement, DiyTextElement, DiyToolKey } from '@/features/diy-editor/types';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useRequireLogin } from '@/hooks/use-require-login';
@@ -67,6 +68,14 @@ const HIDDEN_DIY_TOOL_KEYS = new Set<DiyToolKey>(['cutout', 'text', 'sticker']);
 function hasVisibleSceneContent(elements: { visible: boolean }[]) {
   return elements.some((item) => item.visible);
 }
+
+function hasCompleteDraftExport(draft: DiyDraft, isDualMode: boolean) {
+  return Boolean(
+    draft.renderedPreviewUri &&
+      draft.printImg1Uri &&
+      (!isDualMode || draft.printImg2Uri)
+  );
+}
 type ExportCaptureResult = 'tmpfile' | 'data-uri';
 
 type TextStyleDraft = Pick<
@@ -95,6 +104,7 @@ const EXPORT_LAYER_CAPTURE_DELAY_MS = 120;
 const EXPORT_CAPTURE_TIMEOUT_MS = 15000;
 const SUBMIT_EXPORT_RETRY_DELAY_MS = 700;
 const SUBMIT_EXPORT_MAX_ATTEMPTS = 3;
+const SAVE_EXPORT_MAX_ATTEMPTS = Platform.OS === 'android' ? 3 : 2;
 const SAVED_EXPORT_CAPTURE_RESULT: ExportCaptureResult = Platform.OS === 'web' ? 'data-uri' : 'tmpfile';
 const MANUAL_SAVE_MIN_LOADING_MS = 1000;
 const FINE_EDITOR_360_ICON = require('../../../assets/images/ui/diy-editor/view-360.png');
@@ -113,6 +123,16 @@ async function waitBeforeExportRetry(attempt: number) {
   const delay = Math.min(SUBMIT_EXPORT_RETRY_DELAY_MS * Math.max(attempt, 1), 3000);
   await new Promise<void>((resolve) => setTimeout(resolve, delay));
   await waitForNextFrame(80);
+}
+
+async function waitForExportCanvasReady(readyRef: { current: boolean }) {
+  const startedAt = Date.now();
+  while (!readyRef.current) {
+    if (Date.now() - startedAt >= EXPORT_CAPTURE_TIMEOUT_MS) {
+      throw new Error('DIY export canvas preparation timed out');
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 30));
+  }
 }
 
 async function captureRefWithTimeout(
@@ -296,12 +316,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const previewRequestTokenRef = useRef(0);
   const previewOpeningRef = useRef(false);
   const exportQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const exportCanvasReadyRef = useRef(false);
   const submitExportCancelledRef = useRef(false);
   const manualSaveInFlightRef = useRef(false);
   const nativePickerActiveRef = useRef(false);
   const backgroundCheckpointPendingRef = useRef(false);
   const [exportLayerMode, setExportLayerMode] = useState<ExportLayerMode>('composite');
   const [exportCanvasMounted, setExportCanvasMounted] = useState(false);
+  const [exportDraftSnapshot, setExportDraftSnapshot] = useState<DiyDraft | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -613,14 +635,24 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
   const captureCanvasForExport = useCallback(
     async (mode: ExportLayerMode, result: ExportCaptureResult = 'tmpfile') => {
+      const latestDraft = getCurrentDraft();
+      if (!latestDraft) {
+        throw new Error('latest draft is unavailable for export');
+      }
+
+      // 草稿 ref 是编辑事务的同步真值。显式锁定调用瞬间的对象快照，避免
+      // “翻转后立即确认”时隐藏画布仍读取上一轮 React render 的 draft。
+      setExportDraftSnapshot(latestDraft);
       setExportLayerMode(mode);
+      exportCanvasReadyRef.current = false;
       setExportCanvasMounted(true);
 
       try {
         // 本地素材已在编辑画布中完成解码。导出只等待 React 提交新模式和
         // 原生完成一轮布局，不再依赖 Android MaskedView 不稳定的 onLoadEnd。
         await waitForNextFrame();
-        await waitForNextFrame();
+        await waitForExportCanvasReady(exportCanvasReadyRef);
+        await waitForNextFrame(30);
         const captureTargetRef =
           result === 'data-uri' && mode !== 'composite'
             ? exportTextureAtlasRef.current
@@ -637,10 +669,12 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         });
       } finally {
         setExportCanvasMounted(false);
+        exportCanvasReadyRef.current = false;
         await waitForNextFrame(20);
+        setExportDraftSnapshot(null);
       }
     },
-    []
+    [getCurrentDraft]
   );
 
   const performCaptureOrderPrintImages = useCallback(async (options?: { textureResult?: ExportCaptureResult }) => {
@@ -861,26 +895,43 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     }
 
     try {
-      let exportImages;
+      let exportImages: Awaited<ReturnType<typeof captureOrderPrintImages>> | undefined;
 
-      try {
-        exportImages = await captureOrderPrintImages({ textureResult: SAVED_EXPORT_CAPTURE_RESULT });
-      } catch (firstCaptureError) {
-        // Native image decoding can complete one frame after the editor resumes.
-        // Retry the capture once instead of reporting a false composition failure.
-        debugLog(
-          'diy-editor',
-          'retrying saved export capture after transient failure',
-          { message: firstCaptureError instanceof Error ? firstCaptureError.message : String(firstCaptureError) },
-          'warn'
-        );
-        await waitForNextFrame(120);
-        exportImages = await captureOrderPrintImages({ textureResult: SAVED_EXPORT_CAPTURE_RESULT });
+      for (let attempt = 1; attempt <= SAVE_EXPORT_MAX_ATTEMPTS; attempt += 1) {
+        try {
+          exportImages = await captureOrderPrintImages({ textureResult: SAVED_EXPORT_CAPTURE_RESULT });
+          break;
+        } catch (error) {
+          if (attempt === SAVE_EXPORT_MAX_ATTEMPTS) {
+            throw error;
+          }
+
+          debugLog(
+            'diy-editor',
+            'retrying saved export capture after transient failure',
+            {
+              attempt,
+              message: error instanceof Error ? error.message : String(error),
+            },
+            'warn'
+          );
+          await waitBeforeExportRetry(attempt);
+        }
       }
 
-      return await saveNow({
+      if (!exportImages) {
+        throw new Error('saved export is unavailable');
+      }
+
+      const savedDraft = await saveNow({
         ...exportImages,
       });
+
+      if (!savedDraft || !hasCompleteDraftExport(savedDraft, isDualMode)) {
+        throw new Error('saved draft export is incomplete');
+      }
+
+      return savedDraft;
     } catch {
       // 保存失败已由编辑器状态承接，避免频繁点击时弹出原生提示。
       return null;
@@ -896,7 +947,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         setManualSaveLoading(false);
       }
     }
-  }, [captureOrderPrintImages, saveNow]);
+  }, [captureOrderPrintImages, isDualMode, saveNow]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -926,10 +977,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     return () => subscription.remove();
   }, [handleSave, hasEditableContent, leaving, submitting]);
 
-  /**
-   * 精调页确认只持久化图层状态。成图导出在静置持久化、预览和提交入口处理，
-   * 不能因原生图片解码的瞬时延迟而阻止用户结束编辑。
-   */
+  /** 精调确认是最终图进入草稿首页的保存边界。 */
   const handleConfirmFineEditor = useCallback(async () => {
     if (fineEditorConfirming || submitting || leaving) {
       return;
@@ -939,7 +987,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
     try {
       if (hasEditorLayers) {
-        const savedDraft = await saveNow({ showSavingIndicator: false });
+        const savedDraft = await handleSave({ showLoading: false });
 
         if (!savedDraft) {
           throw new Error('fine editor draft save failed');
@@ -963,9 +1011,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   }, [
     closeTool,
     fineEditorConfirming,
+    handleSave,
     hasEditorLayers,
     leaving,
-    saveNow,
     selectElement,
     submitting,
   ]);
@@ -1126,6 +1174,25 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
     router.replace('/home');
   }, [handleSave, hasEditableContent, leaving, router, shouldReturnHomeFromLoginFlow]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'android') {
+        return undefined;
+      }
+
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (workspaceMode === 'fine-editor') {
+          void handleConfirmFineEditor();
+        } else {
+          handleRequestLeave();
+        }
+        return true;
+      });
+
+      return () => subscription.remove();
+    }, [handleConfirmFineEditor, handleRequestLeave, workspaceMode])
+  );
 
   /** 提交制作后直接进入订单确认，订单页继续承接登录和支付。 */
   const handleSubmit = useCallback(async () => {
@@ -1466,12 +1533,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   }
 
   const renderExportCanvas = () => {
-    if (!exportCanvasMounted) {
+    if (!exportCanvasMounted || !exportDraftSnapshot) {
       return null;
     }
 
     return (
       <View
+        collapsable={false}
         pointerEvents="none"
         style={{
           position: 'absolute',
@@ -1492,9 +1560,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             justifyContent: 'flex-start',
           }}>
           <DiyEditorCanvas
+            key={`${exportDraftSnapshot.updatedAt}:${exportLayerMode}`}
             ref={exportCanvasRef}
-            backgroundScene={draft.scenes.background}
-            foregroundScene={draft.scenes.foreground}
+            backgroundScene={exportDraftSnapshot.scenes.background}
+            foregroundScene={exportDraftSnapshot.scenes.foreground}
             selectedElement={undefined}
             assetUriMap={assetUriMap}
             onPressElement={() => {}}
@@ -1516,12 +1585,15 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             }
             backgroundLayerOpacity={1}
             showCaseOverlay={exportLayerMode === 'composite'}
-            caseBaseImageUri={draft.product.caseBaseImageUri}
-            caseBackImageUri={draft.product.caseBackImageUri}
+            caseBaseImageUri={exportDraftSnapshot.product.caseBaseImageUri}
+            caseBackImageUri={exportDraftSnapshot.product.caseBackImageUri}
             // 导出图由真机图 + 镜头编辑图 + 用户背景/前景图组成；线稿只用于精调页。
-            caseMaskImageUri={draft.product.caseMaskImageUri}
+            caseMaskImageUri={exportDraftSnapshot.product.caseMaskImageUri}
             transparentBackground={exportLayerMode !== 'composite'}
             ignoreElementOpacity
+            onRenderReadyChange={(ready) => {
+              exportCanvasReadyRef.current = ready;
+            }}
           />
         </View>
       </View>
@@ -1620,7 +1692,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         <Text style={{ color: '#15171E', fontSize: scaleSize(16), fontWeight: '500', textAlign: 'center' }}>
           {isDualMode ? `编辑-${draft.activeScene === 'background' ? '背景图' : '前景图'}` : '编辑'}
         </Text>
-        <Pressable disabled={fineEditorConfirming || previewing} onPress={handleOpenPreview} hitSlop={10} style={{ position: 'absolute', right: scaleSize(12), top: insets.top + scaleSize(10), width: scaleSize(32), height: scaleSize(32), alignItems: 'center', justifyContent: 'center', opacity: fineEditorConfirming ? 0.45 : 1, zIndex: 101, elevation: 101 }}>
+        <Pressable disabled={fineEditorConfirming || previewing || (draft.scenes.background.elements.length === 0 && draft.scenes.foreground.elements.length === 0)} onPress={handleOpenPreview} hitSlop={10} style={{ position: 'absolute', right: scaleSize(12), top: insets.top + scaleSize(10), width: scaleSize(32), height: scaleSize(32), alignItems: 'center', justifyContent: 'center', opacity: (fineEditorConfirming || (draft.scenes.background.elements.length === 0 && draft.scenes.foreground.elements.length === 0)) ? 0.45 : 1, zIndex: 101, elevation: 101 }}>
           <Image source={FINE_EDITOR_360_ICON} style={{ width: scaleSize(24), height: scaleSize(24) }} />
         </Pressable>
       </View>
@@ -1771,9 +1843,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               left: 0,
               right: 0,
               bottom: 0,
-              height: scaleEditorSize(37),
-              // 图层允许延伸到刻度尺下方，半透明底色用于保留越界内容的可见性。
-              backgroundColor: 'rgba(242,242,242,0.72)',
+              height: scaleEditorSize(45),
               overflow: 'hidden',
               zIndex: 30,
               elevation: 30,

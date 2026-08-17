@@ -41,6 +41,7 @@ import { resolveOrderPaymentDeadlineAt } from './payment-deadline';
 const ORDER_RECORDS_STORAGE_KEY = 'order.records.v1';
 const ORDER_REFUND_WINDOW_HOURS = 2;
 const ORDER_PAYMENT_CONFIRMATION_RETRY_DELAYS_MS = [0, 600, 1200, 2000, 3000] as const;
+const ORDER_CANCELLATION_CONFIRMATION_RETRY_DELAYS_MS = [0, 300, 700, 1200] as const;
 const DEVELOPMENT_ORDER_MOCK_ENABLED = Platform.OS === 'web';
 const DEVELOPMENT_ORDER_MOCK_IMAGE =
   'https://chinapass.oss-cn-beijing.aliyuncs.com/country/1760523902752_%E6%B5%8B%E8%AF%95%E5%9B%BE%E7%89%87.jpg';
@@ -483,6 +484,15 @@ async function preservePendingOrderAfterWechatCancel(order: OrderRecord) {
   return pendingOrder;
 }
 
+function clearRecentWechatPaymentCancellation(order: OrderRecord) {
+  if (order.orderId) {
+    RECENT_WECHAT_PAYMENT_CANCELS.delete(order.orderId);
+  }
+  if (order.orderNo) {
+    RECENT_WECHAT_PAYMENT_CANCELS.delete(order.orderNo);
+  }
+}
+
 function normalizeLifecycleTime(value?: string) {
   if (!value) {
     return undefined;
@@ -571,6 +581,12 @@ function inferOrderStatus(source: Record<string, unknown>): OrderStatus {
   const shippedAt = readIsoTime(source, ['shippedAt', 'sendTime', 'deliveryTime']);
   const paidAt = readIsoTime(source, ['paidAt', 'payTime']);
 
+  // Numeric lifecycle terminal states are the service contract. A stale
+  // orderStatusName/statusText must never turn orderStatus=5 back into payable.
+  if (rawStatus === 5 || rawStatus === 50) {
+    return 'cancelled';
+  }
+
   if (rawStatusText.includes('待付款') || rawStatusText.includes('未支付') || rawStatusText.includes('pending-payment')) {
     return 'pending-payment';
   }
@@ -611,10 +627,6 @@ function inferOrderStatus(source: Record<string, unknown>): OrderStatus {
 
   if (rawStatusText.includes('关闭') || rawStatusText.includes('closed')) {
     return 'closed';
-  }
-
-  if (rawStatus === 5 || rawStatus === 50) {
-    return 'cancelled';
   }
 
   if (rawStatus === 2) {
@@ -1760,13 +1772,23 @@ export async function cancelPendingPaymentOrder(orderId: string) {
     fallbackMessage: '取消订单失败。',
   });
 
-  const refreshedOrder = await refreshOrderByIdentity(currentOrder);
+  // Explicit order cancellation is different from closing the WeChat pay sheet.
+  // Remove the payment-cancel hand-off guard so every subsequent server refresh can
+  // accept orderStatus=5 instead of forcing it back to pending-payment.
+  clearRecentWechatPaymentCancellation(currentOrder);
 
-  if (!refreshedOrder) {
-    throw new Error('订单已取消，但最新状态未同步成功，请刷新后确认。');
+  for (const delayMs of ORDER_CANCELLATION_CONFIRMATION_RETRY_DELAYS_MS) {
+    if (delayMs > 0) {
+      await wait(delayMs);
+    }
+
+    const refreshedOrder = await refreshOrderByIdentity(currentOrder);
+    if (refreshedOrder?.status === 'cancelled') {
+      return refreshedOrder;
+    }
   }
 
-  return refreshedOrder;
+  throw new Error('订单取消状态同步中，请稍后下拉刷新确认。');
 }
 
 export async function requestOrderRefund(orderId: string, reason = '申请退款') {

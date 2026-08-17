@@ -1,7 +1,7 @@
 {
   "name": "keaiji_app",
   "main": "expo-router/entry",
-  "version": "1.0.26",
+  "version": "1.0.34",
   "scripts": {
     "postinstall": "node scripts/patch-ali-auth-modern.js",
     "native:patch": "node scripts/patch-ali-auth-modern.js --strict",
@@ -87,6 +87,7 @@
     "expo-status-bar": "~3.0.9",
     "expo-system-ui": "~6.0.9",
     "expo-wechat": "^0.2.6",
+    "fflate": "^0.8.2",
     "keaiji-exit-app": "file:modules/keaiji-exit-app",
     "keaiji-factory-tiff": "file:modules/keaiji-factory-tiff",
     "react": "19.1.0",

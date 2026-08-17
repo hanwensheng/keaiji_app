@@ -385,8 +385,10 @@ export function MyOrdersScreen() {
 
     try {
       setSheetSubmitting(true);
-      await cancelOrder(nextOrderId);
-      await refresh({ silent: true });
+      const cancelledOrder = await cancelOrder(nextOrderId);
+      if (!cancelledOrder || Array.isArray(cancelledOrder) || cancelledOrder.status !== 'cancelled') {
+        throw new Error('取消订单失败，请稍后重试');
+      }
       pendingSheetActionRef.current = () => {
         showToast('订单已取消');
         setActiveTab('all');

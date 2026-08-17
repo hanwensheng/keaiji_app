@@ -93,13 +93,8 @@ export function HotWorkDetailScreen() {
     };
   }, [backgroundTextureUri, brandLogo, brandName, caseBackImageUri, caseModelGlbUri, craftLabel, foregroundTextureUri, heatLabel, id, materialLabel, modelLabel, previewUri, title]);
   const [detail, setDetail] = useState<HotWorkItem | undefined>(fallbackDetail);
-  const shouldExpectModelPreview = Boolean(
-    detail?.caseModelGlbUri ||
-      detail?.caseBackImageUri ||
-      detail?.backgroundTextureUri ||
-      detail?.foregroundTextureUri
-  );
-  const hasPreviewVisual = Boolean(detail?.previewUri || shouldExpectModelPreview);
+  const shouldExpectModelPreview = Boolean(detail?.caseModelGlbUri);
+  const hasPreviewVisual = Boolean(detail?.previewUri || detail?.caseModelGlbUri);
 
   useEffect(() => {
     let isMounted = true;
@@ -186,9 +181,7 @@ export function HotWorkDetailScreen() {
           >
             <PhoneCaseDesignPreview
               modelUrl={detail.caseModelGlbUri}
-              baseTextureUri={detail.caseBackImageUri}
-              backgroundTextureUri={detail.backgroundTextureUri}
-              foregroundTextureUri={detail.foregroundTextureUri}
+              renderModelAsAuthored
               fallbackImageUri={detail.previewUri}
               allowZRotation
               autoRotateOnReady

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Svg, { Rect } from 'react-native-svg';
 
 import type { DiyElement } from '@/features/diy-editor/types';
 
@@ -393,6 +394,11 @@ export function DiyEditorSelectionOverlay({
   const handleSize = 20;
   const handleTouchSize = 32;
   const selectionColor = 'rgba(28,28,30,0.5)';
+  // Flip only mirrors the artwork inside its local bounds. The element bounds
+  // themselves keep the persisted rotation and center, so the selection frame
+  // must never reverse its angle for a single-axis flip.
+  const selectionRotation = element.transform.rotation;
+  const controlCounterRotation = [{ rotate: `${-selectionRotation}deg` }] as const;
   const handleStyle = {
     width: handleTouchSize,
     height: handleTouchSize,
@@ -414,22 +420,29 @@ export function DiyEditorSelectionOverlay({
           height: element.transform.height * renderScale,
           overflow: 'visible',
           backgroundColor: 'rgba(0,0,0,0.001)',
-          // A flip changes the artwork only. Keep the selection frame and its
-          // controls in a stable orientation and position across platforms.
-          transform: [{ rotate: `${element.transform.rotation}deg` }],
+          transform: [
+            { rotate: `${selectionRotation}deg` },
+          ],
         }}>
-        <View
+        <Svg
           pointerEvents="none"
+          width="100%"
+          height="100%"
           style={{
             position: 'absolute',
             inset: 0,
-            flex: 1,
-            backgroundColor: 'transparent',
-            borderWidth: 2,
-            borderColor: selectionColor,
-            borderStyle: 'dashed',
-          }}
-        />
+          }}>
+          <Rect
+            x={1}
+            y={1}
+            width={Math.max(element.transform.width * renderScale - 2, 0)}
+            height={Math.max(element.transform.height * renderScale - 2, 0)}
+            fill="none"
+            stroke={selectionColor}
+            strokeWidth={2}
+            strokeDasharray="6 4"
+          />
+        </Svg>
 
         {onDelete ? (
           <Pressable
@@ -441,6 +454,7 @@ export function DiyEditorSelectionOverlay({
               {
                 left: -handleTouchSize / 2,
                 top: -handleTouchSize / 2,
+                transform: controlCounterRotation,
               },
             ]}>
             <DiySelectionDeleteHandleIcon size={handleSize} />
@@ -456,6 +470,7 @@ export function DiyEditorSelectionOverlay({
               {
                 right: -handleTouchSize / 2,
                 top: -handleTouchSize / 2,
+                transform: controlCounterRotation,
               },
             ]}>
             <DiySelectionResizeHandleIcon size={handleSize} />
@@ -471,6 +486,7 @@ export function DiyEditorSelectionOverlay({
               {
                 right: -handleTouchSize / 2,
                 bottom: -handleTouchSize / 2,
+                transform: controlCounterRotation,
               },
             ]}>
             <DiySelectionRotateHandleIcon size={handleSize} />

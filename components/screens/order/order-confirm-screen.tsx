@@ -406,10 +406,15 @@ export function OrderConfirmScreen() {
             }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
               <View pointerEvents="none">
-                <OrderProductPreview previewUri={product?.previewUri} resizeMode="contain" />
+                <OrderProductPreview previewUri={product?.previewUri} compact />
               </View>
 
-              <View style={{ flex: 1, marginLeft: scaleSize(14) }}>
+              <View
+                style={{
+                  flex: 1,
+                  marginLeft: scaleSize(10),
+                  paddingTop: scaleSize(6),
+                }}>
                 <Text
                   style={{
                     color: '#4B4B4B',

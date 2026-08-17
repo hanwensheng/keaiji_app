@@ -1,14 +1,23 @@
 import { forwardRef, memo, useCallback, useEffect, useMemo, useState } from 'react';
 import MaskedView from '@react-native-masked-view/masked-view';
-import { Image, View } from 'react-native';
+import { Image, Platform, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
+import {
+  getDiyFlippedImageVariantKey,
+  resolveDiyFlippedImageUri,
+} from '@/features/diy-editor/flipped-image-cache';
+import {
+  resolveDiyLineArtInnerClip,
+  type DiyLineArtInnerClip,
+} from '@/features/diy-editor/line-art-inner-clip';
 import type { DiyElement, DiyScene } from '@/features/diy-editor/types';
 import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy-editor/constants';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import { DiyCanvasElement } from './diy-canvas-element';
+import { DiyCanvasSvgLayers } from './diy-canvas-svg-layers';
 import { DiyEditorSelectionOverlay } from './diy-editor-selection-overlay';
 
 // Catalog case assets are exported at different pixel sizes and, for some models,
@@ -77,7 +86,7 @@ type DiyEditorCanvasProps = {
   caseBaseImageUri?: string;
   /** modelImg 真机图，显示在用户图层下方。 */
   caseBackImageUri?: string;
-  /** modelDrawImg 线稿图，只在精调页显示，不参与最终合成。 */
+  /** modelDrawImg 线稿图，用于精调页显示并识别壳体内侧裁剪边界，不参与最终合成。 */
   caseLineImageUri?: string;
   /** modelEditImg 镜头编辑图，显示在最终合成最顶层。 */
   caseMaskImageUri?: string;
@@ -89,6 +98,8 @@ type DiyEditorCanvasProps = {
   showOverflowPreview?: boolean;
   /** 导出贴图时忽略编辑态透明度，预览/下单/tiff 均需要 100% 贴图。 */
   ignoreElementOpacity?: boolean;
+  /** 当前画布的异步图片变体是否已经可以安全截图。 */
+  onRenderReadyChange?: (ready: boolean) => void;
 };
 
 /**
@@ -129,6 +140,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     clipInteractionToViewport = false,
     showOverflowPreview = false,
     ignoreElementOpacity = false,
+    onRenderReadyChange,
   },
   ref
 ) {
@@ -144,6 +156,12 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const [resolvedCaseBackImageUri, setResolvedCaseBackImageUri] = useState(caseBackImageUri);
   const [resolvedCaseLineImageUri, setResolvedCaseLineImageUri] = useState(caseLineImageUri);
   const [resolvedCaseMaskImageUri, setResolvedCaseMaskImageUri] = useState(caseMaskImageUri);
+  const [lineArtClipState, setLineArtClipState] = useState<{
+    uri?: string;
+    clip?: DiyLineArtInnerClip;
+    resolved: boolean;
+  }>({ resolved: !caseLineImageUri });
+  const [flippedAssetUriMap, setFlippedAssetUriMap] = useState<Record<string, string>>({});
   const caseBackSource = resolvedCaseBackImageUri || resolvedCaseBaseImageUri
     ? { uri: resolvedCaseBackImageUri ?? resolvedCaseBaseImageUri ?? '' }
     : PHONE_CASE_IMAGE;
@@ -156,6 +174,10 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     : resolvedCaseMaskImageUri
       ? { uri: resolvedCaseMaskImageUri }
       : undefined;
+  const isLineArtClipReady =
+    !resolvedCaseLineImageUri ||
+    (lineArtClipState.resolved && lineArtClipState.uri === resolvedCaseLineImageUri);
+  const lineArtInnerClip = isLineArtClipReady ? lineArtClipState.clip : undefined;
 
   /**
    * 使用 useCallback 稳定化 scaleCanvasValue 函数引用。
@@ -189,9 +211,147 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     };
   }, [caseBackImageUri, caseBaseImageUri, caseLineImageUri, caseMaskImageUri]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    setLineArtClipState({ uri: resolvedCaseLineImageUri, resolved: !resolvedCaseLineImageUri });
+    void resolveDiyLineArtInnerClip(resolvedCaseLineImageUri).then((clip) => {
+      if (!cancelled) {
+        setLineArtClipState({ uri: resolvedCaseLineImageUri, clip, resolved: true });
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [resolvedCaseLineImageUri]);
+
   // 图层数组顺序就是从底到顶的视觉顺序，不再通过 zIndex 或原生遮罩重排。
   const backgroundElements = backgroundScene.elements;
   const foregroundElements = foregroundScene.elements;
+  const selectedElementForOverlay = useMemo(
+    () =>
+      selectedElement && activeTransformOverride?.elementId === selectedElement.id
+        ? {
+            ...selectedElement,
+            transform: activeTransformOverride.transform,
+          }
+        : selectedElement,
+    [activeTransformOverride, selectedElement]
+  );
+  const androidFlipVariantState = useMemo(() => {
+    if (Platform.OS !== 'android' || !showCaseOverlay || transparentBackground) {
+      return { requests: [], requiredKeys: [] };
+    }
+
+    const requests = new Map<
+      string,
+      { key: string; uri: string; flipX: boolean; flipY: boolean }
+    >();
+    const requiredKeys = new Set<string>();
+    const allElements = [...backgroundElements, ...foregroundElements];
+
+    const getElementUri = (element: DiyElement) => {
+      if (element.type === 'image' || element.type === 'cutout') {
+        return assetUriMap[element.assetId];
+      }
+      return element.type === 'sticker' ? element.imageUri : undefined;
+    };
+    const addRequest = (uri: string, flipX: boolean, flipY: boolean, required: boolean) => {
+      if (!flipX && !flipY) {
+        return;
+      }
+      const key = getDiyFlippedImageVariantKey(uri, flipX, flipY);
+      requests.set(key, { key, uri, flipX, flipY });
+      if (required) {
+        requiredKeys.add(key);
+      }
+    };
+
+    allElements.forEach((sourceElement) => {
+      const element =
+        activeTransformOverride?.elementId === sourceElement.id
+          ? { ...sourceElement, transform: activeTransformOverride.transform }
+          : sourceElement;
+      const uri = getElementUri(element);
+      if (!uri || element.type === 'text') {
+        return;
+      }
+      addRequest(
+        uri,
+        element.transform.flipX ?? false,
+        element.transform.flipY ?? false,
+        true
+      );
+    });
+
+    if (selectedElementForOverlay && selectedElementForOverlay.type !== 'text') {
+      const uri = getElementUri(selectedElementForOverlay);
+      if (uri) {
+        addRequest(uri, true, false, false);
+        addRequest(uri, false, true, false);
+        addRequest(uri, true, true, false);
+      }
+    }
+
+    return {
+      requests: [...requests.values()],
+      requiredKeys: [...requiredKeys],
+    };
+  }, [
+    activeTransformOverride,
+    assetUriMap,
+    backgroundElements,
+    foregroundElements,
+    selectedElementForOverlay,
+    showCaseOverlay,
+    transparentBackground,
+  ]);
+  const androidFlipVariantRequestKey = androidFlipVariantState.requests
+    .map((item) => item.key)
+    .sort()
+    .join('|');
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void Promise.all(
+      androidFlipVariantState.requests.map(async (request) => ({
+        key: request.key,
+        uri: await resolveDiyFlippedImageUri(
+          request.uri,
+          request.flipX,
+          request.flipY
+        ),
+      }))
+    )
+      .then((resolvedVariants) => {
+        if (cancelled || resolvedVariants.length === 0) {
+          return;
+        }
+        setFlippedAssetUriMap((current) => {
+          const next = { ...current };
+          resolvedVariants.forEach((item) => {
+            next[item.key] = item.uri;
+          });
+          return next;
+        });
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [androidFlipVariantRequestKey, androidFlipVariantState.requests]);
+
+  const areAndroidFlipVariantsReady = androidFlipVariantState.requiredKeys.every(
+    (key) => Boolean(flippedAssetUriMap[key])
+  );
+  const isCanvasRenderReady = isLineArtClipReady && areAndroidFlipVariantsReady;
+
+  useEffect(() => {
+    onRenderReadyChange?.(isCanvasRenderReady);
+  }, [isCanvasRenderReady, onRenderReadyChange]);
   const emptyTapGesture = useMemo(
     () =>
       Gesture.Tap()
@@ -255,15 +415,9 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     ]
   );
 
-  const selectedElementForOverlay =
-    selectedElement && activeTransformOverride?.elementId === selectedElement.id
-      ? {
-          ...selectedElement,
-          transform: activeTransformOverride.transform,
-        }
-      : selectedElement;
   const selectedOverflowElement =
     showOverflowPreview &&
+    isLineArtClipReady &&
     !transparentBackground &&
     selectedElementForOverlay?.visible &&
     (selectedElementForOverlay.type === 'image' || selectedElementForOverlay.type === 'cutout') &&
@@ -323,6 +477,37 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       </View>
     </>
   );
+  const renderCaseClipMask = () => (
+    <View
+      collapsable={false}
+      style={{ width: canvasWidth, height: canvasHeight }}>
+      <View
+        style={lineArtInnerClip
+          ? {
+              position: 'absolute',
+              left: scaleCanvasValue(lineArtInnerClip.x),
+              top: scaleCanvasValue(lineArtInnerClip.y),
+              width: scaleCanvasValue(lineArtInnerClip.width),
+              height: scaleCanvasValue(lineArtInnerClip.height),
+              borderRadius: scaleCanvasValue(lineArtInnerClip.radius),
+              overflow: 'hidden',
+            }
+          : { position: 'absolute', inset: 0 }}>
+        <Image
+          source={caseBackSource}
+          fadeDuration={0}
+          resizeMode={CASE_TEMPLATE_RESIZE_MODE}
+          style={{
+            position: 'absolute',
+            left: lineArtInnerClip ? -scaleCanvasValue(lineArtInnerClip.x) : 0,
+            top: lineArtInnerClip ? -scaleCanvasValue(lineArtInnerClip.y) : 0,
+            width: canvasWidth,
+            height: canvasHeight,
+          }}
+        />
+      </View>
+    </View>
+  );
 
   return (
     <View
@@ -355,7 +540,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         />
       </GestureDetector>
 
-      {selectedOverflowElement ? (
+      {selectedOverflowElement && Platform.OS !== 'android' ? (
         <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
           {renderOverflowPreviewElement(selectedOverflowElement)}
         </View>
@@ -370,7 +555,11 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           width: canvasWidth,
           height: canvasHeight,
           // 机型轮廓由底图和遮罩资源决定，统一圆角会错误裁掉不同机型的四周。
-          overflow: transparentBackground ? 'visible' : 'hidden',
+          overflow:
+            transparentBackground ||
+            (Platform.OS === 'android' && shouldClipLayersToCase && Boolean(lineArtInnerClip))
+              ? 'visible'
+              : 'hidden',
         }}>
         {!transparentBackground ? (
           <View
@@ -409,10 +598,42 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           </View>
         ) : null}
 
-        {shouldClipLayersToCase ? (
+        {!isLineArtClipReady ? null : shouldClipLayersToCase && Platform.OS === 'android' ? (
+          <View
+            pointerEvents="box-none"
+            style={{
+              position: 'absolute',
+              left: -canvasOffsetX,
+              top: -canvasOffsetY,
+              width: rootWidth,
+              height: rootHeight,
+            }}>
+            <DiyCanvasSvgLayers
+              backgroundScene={backgroundScene}
+              foregroundScene={foregroundScene}
+              assetUriMap={assetUriMap}
+              flippedAssetUriMap={flippedAssetUriMap}
+              width={canvasWidth}
+              height={canvasHeight}
+              viewportWidth={rootWidth}
+              viewportHeight={rootHeight}
+              canvasOffsetX={canvasOffsetX}
+              canvasOffsetY={canvasOffsetY}
+              renderScale={renderScale}
+              maskSource={caseBackSource}
+              innerClip={lineArtInnerClip}
+              overflowPreviewElement={selectedOverflowElement}
+              activeTransformOverride={activeTransformOverride}
+              interactiveSceneKey={interactiveSceneKey}
+              backgroundLayerOpacity={backgroundLayerOpacity}
+              showBackgroundLayer={showBackgroundLayer}
+              showForegroundLayer={showForegroundLayer}
+              onPressElement={onPressElement}
+            />
+          </View>
+        ) : shouldClipLayersToCase ? (
           <MaskedView
             pointerEvents="box-none"
-            androidRenderingMode="software"
             style={{
               position: 'absolute',
               left: 0,
@@ -420,15 +641,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               width: canvasWidth,
               height: canvasHeight,
             }}
-            maskElement={
-              <View style={{ width: canvasWidth, height: canvasHeight }}>
-                <Image
-                  source={caseBackSource}
-                  resizeMode={CASE_TEMPLATE_RESIZE_MODE}
-                  style={{ width: canvasWidth, height: canvasHeight }}
-                />
-              </View>
-            }>
+            maskElement={renderCaseClipMask()}>
             {renderLayerContent()}
           </MaskedView>
         ) : (

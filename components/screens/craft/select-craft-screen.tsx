@@ -82,6 +82,8 @@ type StepCardProps = {
 };
 
 const SELECT_CRAFT_CONTENT_TOP_PADDING = 16;
+const STEP_CARD_HEIGHT = 146;
+const STEP_PREVIEW_VERTICAL_INSET = 26;
 const MY_DESIGNS_TAB_ID = '__my_designs__';
 const HOME_TAB_BAR_FLOATING_HEIGHT = 60;
 const HOME_TAB_BAR_TOP_PADDING = 8;
@@ -126,6 +128,8 @@ type CraftBottomActionsProps = {
   bottomOffset: number;
   /** 设计稿缩放函数。 */
   scaleSize: (value: number) => number;
+  /** 草稿摘要信息，用于判断背景图是否已合成。 */
+  diySummary?: DiyDraftSummary | null;
 };
 
 /**
@@ -204,6 +208,7 @@ function StepPreview({
       }}>
       {source ? (
         <Image
+          fadeDuration={0}
           source={source}
           style={{
             width: '100%',
@@ -304,7 +309,7 @@ function StepCard({
       onPress={onPress}
       style={{
         width: '100%',
-        minHeight: scaleSize(138),
+        height: scaleSize(STEP_CARD_HEIGHT),
         position: 'relative',
         alignItems: 'center',
         paddingLeft: scaleSize(18),
@@ -334,7 +339,7 @@ function StepCard({
           </Text>
         </View>
 
-        <View style={{ marginTop: scaleSize(18) }}>
+        <View style={{ marginTop: scaleSize(8) }}>
           <Text
             numberOfLines={2}
             style={{
@@ -359,7 +364,12 @@ function StepCard({
         </View>
       </View>
 
-      <View style={{ position: 'absolute', right: scaleSize(52), top: scaleSize(13) }}>
+      <View
+        style={{
+          position: 'absolute',
+          right: scaleSize(52),
+          top: scaleSize(STEP_PREVIEW_VERTICAL_INSET),
+        }}>
         {onPressPreview && shouldShowPreview ? (
           <Pressable
             accessibilityRole="button"
@@ -379,7 +389,12 @@ function StepCard({
         )}
       </View>
 
-      <View style={{ position: 'absolute', right: scaleSize(48), top: scaleSize(12) }}>
+      <View
+        style={{
+          position: 'absolute',
+          right: scaleSize(48),
+          top: scaleSize(STEP_PREVIEW_VERTICAL_INSET - 1),
+        }}>
         <CheckBadge scaleSize={scaleSize} dark={active} />
       </View>
 
@@ -429,6 +444,7 @@ function CraftBottomActions({
   bottomPadding,
   bottomOffset,
   scaleSize,
+  diySummary,
 }: CraftBottomActionsProps) {
   if (!visible) {
     return null;
@@ -457,13 +473,13 @@ function CraftBottomActions({
           accessibilityRole="button"
           accessibilityLabel="360°View"
           onPress={onPreview}
-          disabled={previewing}
+          disabled={previewing || (!diySummary?.hasBackgroundContent && !diySummary?.hasForegroundContent)}
           style={{
             height: scaleSize(24),
             alignItems: 'center',
             justifyContent: 'center',
             marginBottom: scaleSize(19),
-            opacity: previewing ? 0.55 : 1,
+            opacity: (previewing || (!diySummary?.hasBackgroundContent && !diySummary?.hasForegroundContent)) ? 0.45 : 1,
           }}>
           {previewing ? (
             <ActivityIndicator size="small" color="#15171E" />
@@ -953,7 +969,8 @@ export function SelectCraftScreen() {
     selectedMaterialTitle && selectedVariantTitle
       ? selectedMaterialTitle
       : selectedMaterialTitle || undefined;
-  const latestDesignPreviewUri = diySummary?.renderedPreviewUri ?? diySummary?.coverPreviewUri;
+  // 第 3 步只展示编辑器导出的最终合成图，不用原始素材冒充成品。
+  const latestDesignPreviewUri = diySummary?.renderedPreviewUri;
   const designPreviewSource =
     diySummary?.hasEditorContent && latestDesignPreviewUri ? { uri: latestDesignPreviewUri } : undefined;
   const hasCompletedEffectStep = Boolean(selectedEffectKey || selectedEffectLabel || diySummary?.hasEffectSelection);
@@ -1161,6 +1178,11 @@ export function SelectCraftScreen() {
 
     if (!nextDesignPreviewUri) {
       showToast('暂无可预览内容，请先完成图案设计');
+      return;
+    }
+
+    if (!nextSummary?.hasBackgroundContent && !nextSummary?.hasForegroundContent) {
+      showToast('请先完成图案设计');
       return;
     }
 
@@ -1450,7 +1472,7 @@ export function SelectCraftScreen() {
                   active={hasCompletedEffectStep}
                   showPreview
                   previewSource={selectedEffectPreviewSource}
-                  previewResizeMode="cover"
+                  previewResizeMode="contain"
                   selectedDescription="双层图立体高级/单层图简约大气"
                   onPress={() => router.push('/select-effect')}
                   scaleSize={scaleSize}
@@ -1496,7 +1518,7 @@ export function SelectCraftScreen() {
                   active={hasCompletedEditorStep}
                   showPreview
                   previewSource={designPreviewSource}
-                  previewResizeMode="cover"
+                  previewResizeMode="contain"
                   selectedDescription="轻松DIY，随心如意"
                   onPress={() => {
                     if (!hasCompletedEffectStep || !hasCompletedMaterialStep) {
@@ -1524,6 +1546,7 @@ export function SelectCraftScreen() {
             bottomPadding={craftActionBottomPadding}
             bottomOffset={craftActionBottomOffset}
             scaleSize={scaleSize}
+            diySummary={diySummary}
           />
 
         </View>

@@ -4,6 +4,8 @@
 > Verified against commit: `f97b62c`
 > Purpose: give a new developer or coding agent the shortest reliable path to the current architecture, business invariants, change hotspots, and regression scope.
 
+Order cancellation invariant: cancelling or failing to launch the WeChat payment sheet may preserve `pending-payment` only inside the payment-return handoff. An explicit order cancellation must clear that guard and confirm the refreshed server response; `orderStatus=5` is `cancelled`, and list/detail actions must derive from that server status without an optimistic local cancellation state.
+
 ## 1. Five-Minute Mental Model
 
 ```text
@@ -153,6 +155,8 @@ Effect rendering currently uses:
 - Conservative render quality when width is at most 360, device year class is at most 2020, or memory is at most 4 GB.
 - The full-screen action navigates to `/effect-model-preview`; do not restore an accelerated React Native `Modal` that remounts the WebGL viewer, because Android renderer/context transitions can terminate the app under load or repeated taps.
 - `/material-model-preview` uses the same black `blackGrid` stage as My Design and Hot Work details.
+- Hot Work detail renders `phoneCaseLink3d` as an authored finished GLB: preserve every mesh, material, texture, and visibility state instead of applying the DIY `background` / `foreground` mapping contract.
+- Catalog effect models and material preview models use the same authored-GLB contract in selection, fallback, and full-screen paths. Do not inject DIY textures or rewrite `background` / `foreground`; mapped rendering remains limited to DIY/design/order preview flows.
 
 Material cannot be opened before an effect is selected.
 
@@ -197,13 +201,18 @@ Export rules:
 - Single mode requires `printImg1Uri`.
 - Dual mode requires `printImg1Uri` and `printImg2Uri`.
 - 编辑内容变更只更新图层状态；保存、退出、预览、提交和前后台恢复时才生成新的合成图和打印图。总览页“提交制作”会在有限等待与重试后直接 replace 到 `/order-confirm`，成功、重试耗尽和失败均结束当前状态，不允许无限停留在“正在生成”。
-- 双层总览按背景图/前景图页签推进；当前页签为空才显示上传按钮。精调页使用 `modelDrawImg` 线稿；首页、订单和导出使用 `modelImg + modelEditImg + 背景/前景设计图`，线稿不作为图层裁切遮罩或最终合成内容。`modelImg`、`modelDrawImg`、`modelEditImg` 必须统一映射到 `230 x 474` 逻辑画布，不能分别按原图宽高比 `contain`，否则不同导出尺寸会造成精调边界和最终合成错位。
+- 精调页确认本身也是导出保存边界：必须在返回总览前写入版本化 `renderedPreviewUri` 与单/双层打印图。Android 硬件返回键必须复用页面返回流程，不能直接弹出路由；首页第 3 步仅显示最终合成图，不使用原始素材兜底。
+- 双层总览按背景图/前景图页签推进；当前页签为空才显示上传按钮。精调页显示 `modelDrawImg`，并解析其轮廓像素来拟合壳体内侧裁剪几何；首页、订单和导出使用 `modelImg + modelEditImg + 背景/前景设计图`，线稿不作为最终合成内容。`modelImg`、`modelDrawImg`、`modelEditImg` 必须统一映射到 `230 x 474` 逻辑画布，不能分别按原图宽高比 `contain`，否则不同导出尺寸会造成精调边界和最终合成错位。
 - Preview texture mapping differs when dual mode has only background content versus both scenes.
 - Draft changes that affect the final image must invalidate stale preview, print, and factory TIFF state.
 - Background and foreground share a `24`-element total performance budget, chosen as roughly 60% of the verified high-pressure ceiling. Image/cutout/text/sticker insertion and duplication are blocked at the budget with a visible prompt; deletion, dragging, transforms, layer ordering, save, preview, back, and draft switching remain available. The repository repeats the check at the crop/import boundary so concurrent returns cannot bypass it.
 - DIY 图层数组是唯一顺序事实，数组从底到顶排列；上移、下移、置顶、置底直接调整数组顺序，不使用领域 `zIndex`。总览画布和精调页共用同一套元素坐标、变换和渲染组件，避免重复原生节点导致排序后闪烁、隐藏或选中框与图片脱离。
 
 The editor's overflow layer interaction is bounded by the middle workspace: enlarged images and selection handles remain usable outside the phone-case outline but must not draw over or intercept the header, toolbar, or footer. Design preview must unmount its native 3D WebView before popping the route so the returned editor cannot inherit a stale native touch surface.
+
+The local draft index preserves workspace creation order. Saving an existing draft updates its index item in place; creating a current-device or manually selected-device draft appends it to the end, while `activeDraftId` controls selection without moving the tab to the front.
+
+Android fine editing, DIY overview, and composite capture do not use `MaskedView` for dynamic artwork. A single `react-native-svg` surface owns the case alpha mask, all background/foreground artwork transforms, and the selected artwork's 30% overflow preview, so Fabric image decoding or selection updates cannot desynchronize separate native drawing hosts. Fine editing decodes the `modelDrawImg` PNG once per URI and fits the inner straight edges and corner radius from its lower outline; the 100% artwork is intersected with that per-model inner geometry and the `modelImg` alpha mask, while an inverse inner-rounded mask keeps only the selected artwork outside that geometry at 30%. Do not restore a fixed logical-canvas corner radius or a separate React Native image for overflow preview. A discrete horizontal/vertical flip must atomically commit any pending rotation/scale override into the same draft transform before toggling the flip bit; otherwise the overlay, SVG artwork, overview, and export can diverge. Element geometry and artwork reflection are separate transforms: the outer bounds own `x`, `y`, `width`, `height`, and the persisted positive rotation around their center, while only the inner artwork is mirrored. The selection frame always uses that same persisted rotation and never negates it for a single-axis flip. Android image, cutout, and sticker flips are pre-baked into cached PNG variants, and the SVG receives the resolved asset without a negative image scale; this avoids stale or duplicated native SVG textures after a rotated layer is flipped. Every export operation must bind its hidden canvas to the synchronous latest-draft snapshot captured at invocation time and wait for all requested flip variants before capture, rather than using the workspace component's possibly stale render closure or previous texture; this protects rapid flip-then-confirm actions from exporting the previous frame.
 
 The hidden export canvas is a sibling of the clipped interactive viewport, not its child. Dual-layer submit closes the confirmation Sheet first, then captures composite/background/foreground outputs with a native timeout; moving the export host under an `overflow: hidden` ancestor can stall `captureRef`.
 
@@ -214,6 +223,8 @@ Primary files:
 - `features/diy-editor/preview-session.ts`
 - `components/screens/craft/design-preview-screen.tsx`
 - `components/phone-case/phone-case-design-preview.tsx`
+
+Effect selection, material model preview, and hot-work detail use `renderModelAsAuthored`: every GLB mesh and authored PBR material remains visible, and the viewer does not require printable-layer compatibility for these catalog previews. The mode still applies a slightly lower ACES exposure than DIY texture previews. Authored transparent materials are cloned without replacing their maps or PBR parameters, keep `depthWrite=false`, and receive deterministic object ordering so a layered `base`/`background`/`foreground` GLB cannot lose its foreground or soft shadow when the camera crosses a transparent-sort boundary. This is render stabilization, not mesh filtering or texture remapping.
 - `components/phone-case/phone-case-model-viewer.tsx`
 - `components/phone-case/phone-case-effect-stage-viewer.tsx`
 - `features/app-cache/model-cache.ts`

@@ -990,7 +990,6 @@ export function OrderDetailTimeline({
   title,
   detail,
   address,
-  addressFirst = false,
   showMore = false,
   onPressMore,
   delivered = false,
@@ -999,16 +998,14 @@ export function OrderDetailTimeline({
   title: ReactNode;
   detail?: string;
   address?: OrderAddressSnapshot;
-  /** 待发货状态将地址放在第一节点，进度文案放在第二节点。 */
-  addressFirst?: boolean;
   showMore?: boolean;
   onPressMore?: () => void;
   delivered?: boolean;
   onAction?: () => void;
 }) {
   const { scaleSize } = useDesignScale();
-  // The second timeline node represents the delivery address by default. Pending
-  // shipment reverses only the two content blocks while retaining the step rail.
+  // The second timeline node represents the delivery address. Keep its content below
+  // that node when there is no logistics detail (the pending-shipment layout).
   const addressMarginTop = detail ? scaleSize(10) : scaleSize(30);
   const renderAddressContent = () => {
     if (!address) {
@@ -1046,11 +1043,8 @@ export function OrderDetailTimeline({
         </View>
 
         <View style={{ flex: 1, marginLeft: scaleSize(8) }}>
-          {addressFirst ? renderAddressContent() : null}
-
           <View
             style={{
-              marginTop: addressFirst ? scaleSize(12) : 0,
               flexDirection: 'row',
               alignItems: 'center',
             }}>
@@ -1090,7 +1084,7 @@ export function OrderDetailTimeline({
             </Text>
           ) : null}
 
-          {!addressFirst && address ? (
+          {address ? (
             <View style={{ marginTop: addressMarginTop }}>
               {renderAddressContent()}
             </View>

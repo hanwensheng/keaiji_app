@@ -773,9 +773,17 @@ function buildDraftIndexItem(draft: DiyDraft): DiyDraftIndexItem {
 async function upsertDraftIndex(draft: DiyDraft) {
   const items = await readDiyDraftIndex();
   const nextItem = buildDraftIndexItem(draft);
-  const nextItems = items.filter((item) => item.draftId !== draft.draftId);
+  const existingIndex = items.findIndex((item) => item.draftId === draft.draftId);
+  const nextItems = [...items];
 
-  nextItems.unshift(nextItem);
+  if (existingIndex >= 0) {
+    // 保存已有设计只更新原位置，不能因为编辑时间变化打乱用户的机型 Tab 顺序。
+    nextItems[existingIndex] = nextItem;
+  } else {
+    // 新设计追加到末尾；创建完成后页面会单独切换 activeDraftId。
+    nextItems.push(nextItem);
+  }
+
   await writeDiyDraftIndex(nextItems);
 }
 

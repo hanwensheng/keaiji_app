@@ -1,0 +1,194 @@
+import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from './constants';
+import type { DecodedPngAlpha } from './png-alpha-decoder';
+
+export type DiyLineArtInnerClip = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  radius: number;
+};
+
+const ALPHA_THRESHOLD_RATIO = 0.12;
+const SIDE_SCAN_START_RATIO = 0.34;
+const SIDE_SCAN_END_RATIO = 0.72;
+const SIDE_SEARCH_ZONE_RATIO = 0.22;
+const CENTER_SCAN_START_RATIO = 0.38;
+const CENTER_SCAN_END_RATIO = 0.62;
+
+type PixelRun = { start: number; end: number };
+
+function median(values: number[]) {
+  if (values.length === 0) {
+    return undefined;
+  }
+
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+
+  return sorted.length % 2 === 0
+    ? (sorted[middle - 1] + sorted[middle]) / 2
+    : sorted[middle];
+}
+
+function getAlphaReader(image: DecodedPngAlpha) {
+  const threshold = 255 * ALPHA_THRESHOLD_RATIO;
+  return (x: number, y: number) => image.alpha[y * image.width + x] >= threshold;
+}
+
+function getRuns(length: number, isOpaque: (index: number) => boolean) {
+  const runs: PixelRun[] = [];
+  let start = -1;
+
+  for (let index = 0; index < length; index += 1) {
+    if (isOpaque(index)) {
+      if (start < 0) {
+        start = index;
+      }
+      continue;
+    }
+
+    if (start >= 0) {
+      runs.push({ start, end: index - 1 });
+      start = -1;
+    }
+  }
+
+  if (start >= 0) {
+    runs.push({ start, end: length - 1 });
+  }
+
+  return runs;
+}
+
+export function detectDiyLineArtInnerClip(image: DecodedPngAlpha): DiyLineArtInnerClip | undefined {
+  const { width, height } = image;
+
+  if (width < 16 || height < 16) {
+    return undefined;
+  }
+
+  const isOpaque = getAlphaReader(image);
+  const leftInnerByRow = new Array<number | undefined>(height);
+  const rightInnerByRow = new Array<number | undefined>(height);
+  const sideZone = width * SIDE_SEARCH_ZONE_RATIO;
+
+  for (let y = 0; y < height; y += 1) {
+    const runs = getRuns(width, (x) => isOpaque(x, y));
+    const leftRun = runs.find((run) => run.start < sideZone);
+    const rightRun = [...runs].reverse().find((run) => run.end > width - 1 - sideZone);
+
+    if (leftRun) {
+      leftInnerByRow[y] = leftRun.end + 1;
+    }
+    if (rightRun) {
+      rightInnerByRow[y] = rightRun.start - 1;
+    }
+  }
+
+  const straightStartY = Math.round(height * SIDE_SCAN_START_RATIO);
+  const straightEndY = Math.round(height * SIDE_SCAN_END_RATIO);
+  const leftInner = median(
+    leftInnerByRow
+      .slice(straightStartY, straightEndY)
+      .filter((value): value is number => value !== undefined)
+  );
+  const rightInner = median(
+    rightInnerByRow
+      .slice(straightStartY, straightEndY)
+      .filter((value): value is number => value !== undefined)
+  );
+
+  const topInnerCandidates: number[] = [];
+  const bottomInnerCandidates: number[] = [];
+  const centerStartX = Math.round(width * CENTER_SCAN_START_RATIO);
+  const centerEndX = Math.round(width * CENTER_SCAN_END_RATIO);
+
+  for (let x = centerStartX; x < centerEndX; x += 1) {
+    const runs = getRuns(height, (y) => isOpaque(x, y));
+    const topRun = runs.find((run) => run.start < height * 0.2);
+    const bottomRun = [...runs].reverse().find((run) => run.end > height * 0.8);
+
+    if (topRun) {
+      topInnerCandidates.push(topRun.end + 1);
+    }
+    if (bottomRun) {
+      bottomInnerCandidates.push(bottomRun.start - 1);
+    }
+  }
+
+  const topInner = median(topInnerCandidates);
+  const bottomInner = median(bottomInnerCandidates);
+
+  if (
+    leftInner === undefined ||
+    rightInner === undefined ||
+    topInner === undefined ||
+    bottomInner === undefined ||
+    rightInner <= leftInner ||
+    bottomInner <= topInner
+  ) {
+    return undefined;
+  }
+
+  const radiusCandidates: number[] = [];
+  const maxReasonableRadius = Math.min(width, height) * 0.32;
+
+  for (let y = straightEndY; y <= bottomInner; y += 1) {
+    const currentLeft = leftInnerByRow[y];
+    const currentRight = rightInnerByRow[y];
+    const distanceFromBottom = bottomInner - y;
+
+    if (currentLeft !== undefined) {
+      const distanceFromLeft = currentLeft - leftInner;
+      if (distanceFromLeft > 0.5 && distanceFromBottom > 0.5) {
+        const radius =
+          distanceFromLeft +
+          distanceFromBottom +
+          Math.sqrt(2 * distanceFromLeft * distanceFromBottom);
+        if (radius <= maxReasonableRadius) {
+          radiusCandidates.push(radius);
+        }
+      }
+    }
+
+    if (currentRight !== undefined) {
+      const distanceFromRight = rightInner - currentRight;
+      if (distanceFromRight > 0.5 && distanceFromBottom > 0.5) {
+        const radius =
+          distanceFromRight +
+          distanceFromBottom +
+          Math.sqrt(2 * distanceFromRight * distanceFromBottom);
+        if (radius <= maxReasonableRadius) {
+          radiusCandidates.push(radius);
+        }
+      }
+    }
+  }
+
+  const detectedRadius = median(radiusCandidates);
+
+  if (detectedRadius === undefined) {
+    return undefined;
+  }
+
+  const scaleX = DIY_CANVAS_WIDTH / width;
+  const scaleY = DIY_CANVAS_HEIGHT / height;
+  const x = leftInner * scaleX;
+  const y = topInner * scaleY;
+  const clipWidth = (rightInner - leftInner + 1) * scaleX;
+  const clipHeight = (bottomInner - topInner + 1) * scaleY;
+  const radius = Math.min(
+    detectedRadius * Math.min(scaleX, scaleY),
+    clipWidth / 2,
+    clipHeight / 2
+  );
+
+  return {
+    x,
+    y,
+    width: clipWidth,
+    height: clipHeight,
+    radius,
+  };
+}

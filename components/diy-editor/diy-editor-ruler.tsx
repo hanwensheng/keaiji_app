@@ -133,7 +133,12 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
       style={{ height: scaleSize(37), width: '100%', opacity: disabled ? 0.45 : 1 }}>
         <View
           pointerEvents="none"
-          style={{ height: scaleSize(24), width: '100%', overflow: 'hidden' }}>
+          style={{
+            height: scaleSize(24),
+            width: '100%',
+            overflow: 'hidden',
+            backgroundColor: 'transparent',
+          }}>
           <View
             style={{
               position: 'absolute',
@@ -161,6 +166,20 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
             })}
           </View>
 
+          {Math.abs(displayValue) > 0.05 ? (
+            <View
+              style={{
+                position: 'absolute',
+                left: rulerCenter - displayValue * pixelsPerUnit,
+                top: scaleSize(20),
+                width: scaleSize(3),
+                height: scaleSize(3),
+                borderRadius: scaleSize(1.5),
+                backgroundColor: '#1C1C1E',
+              }}
+            />
+          ) : null}
+
           <View
             style={{
               position: 'absolute',
@@ -183,7 +202,6 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
             color: '#1C1C1E',
             fontSize: scaleSize(9),
             fontWeight: '500',
-            lineHeight: scaleSize(11),
             textAlign: 'center',
           }}>
           {displayValue.toFixed(1)}

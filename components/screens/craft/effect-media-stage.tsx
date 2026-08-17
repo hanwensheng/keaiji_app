@@ -242,6 +242,7 @@ function SidePreview({
       {canShowModel ? (
         <PhoneCaseDesignPreview
           modelUrl={item?.type === 'model' ? item.modelUrl : undefined}
+          renderModelAsAuthored
           autoRotateOnReady={false}
           cameraFitScale={SIDE_MODEL_CAMERA_FIT_SCALE}
           backgroundColor="#000000"
@@ -454,6 +455,7 @@ function CenterPreview({
       }}>
       <PhoneCaseDesignPreview
         modelUrl={item?.type === 'model' ? item.modelUrl : undefined}
+        renderModelAsAuthored
         autoRotateOnReady
         cameraFitScale={cameraFitScale}
         deferModelMount={deferModelMount}
@@ -600,6 +602,7 @@ function ModelPreviewPoolItem({
       }}>
       <PhoneCaseDesignPreview
         modelUrl={item.type === 'model' ? item.modelUrl : undefined}
+        renderModelAsAuthored
         autoRotateOnReady={variant === 'center' && shouldAutoRotate}
         cameraFitScale={variant === 'center' ? centerCameraFitScale : sideCameraFitScale}
         backgroundColor={viewerBackgroundColor}

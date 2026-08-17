@@ -59,10 +59,16 @@ const DiyCanvasElementBase = ({
     top: offsetY + element.transform.y * renderScale,
     width: element.transform.width * renderScale,
     height: element.transform.height * renderScale,
+    transform: [{ rotate: `${element.transform.rotation}deg` }],
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  };
+  const contentStyle = {
+    width: '100%' as const,
+    height: '100%' as const,
     transform: [
       { scaleX: element.transform.flipX ? -1 : 1 },
       { scaleY: element.transform.flipY ? -1 : 1 },
-      { rotate: `${element.transform.rotation}deg` },
     ],
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
@@ -78,17 +84,19 @@ const DiyCanvasElementBase = ({
         pointerEvents={pointerEvents}
         onPress={onPress}
         style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
-        {imageSource ? (
-          <Image
-            source={imageSource}
-            fadeDuration={0}
-            style={{
-              width: '100%',
-              height: '100%',
-            }}
-            resizeMode={element.contentMode}
-          />
-        ) : null}
+        <View pointerEvents="none" style={contentStyle}>
+          {imageSource ? (
+            <Image
+              source={imageSource}
+              fadeDuration={0}
+              style={{
+                width: '100%',
+                height: '100%',
+              }}
+              resizeMode={element.contentMode}
+            />
+          ) : null}
+        </View>
       </Pressable>
     );
   }
@@ -110,7 +118,9 @@ const DiyCanvasElementBase = ({
         pointerEvents={pointerEvents}
         onPress={onPress}
         style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
-        <Text style={textStyle}>{element.text}</Text>
+        <View pointerEvents="none" style={contentStyle}>
+          <Text style={textStyle}>{element.text}</Text>
+        </View>
       </Pressable>
     );
   }
@@ -127,15 +137,17 @@ const DiyCanvasElementBase = ({
         pointerEvents={pointerEvents}
         onPress={onPress}
         style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
-        <Image
-          source={{ uri: element.imageUri }}
-          fadeDuration={0}
-          resizeMode="contain"
-          style={{
-            width: '100%',
-            height: '100%',
-          }}
-        />
+        <View pointerEvents="none" style={contentStyle}>
+          <Image
+            source={{ uri: element.imageUri }}
+            fadeDuration={0}
+            resizeMode="contain"
+            style={{
+              width: '100%',
+              height: '100%',
+            }}
+          />
+        </View>
       </Pressable>
     );
   }
