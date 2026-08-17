@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { DiyDraft, DiySceneKey } from '@/features/diy-editor/types';
+import { hasRequiredDiyPreviewBackground } from '@/features/diy-editor/utils';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
@@ -58,6 +59,13 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({
   const activeScene = mode === 'single' ? 'foreground' : draft.activeScene;
   const hasCurrentContent = hasVisibleContent(draft, activeScene);
   const hasBackground = hasVisibleContent(draft, 'background');
+  const hasForeground = hasVisibleContent(draft, 'foreground');
+  const previewDisabled =
+    previewing ||
+    !hasRequiredDiyPreviewBackground(mode, {
+      hasBackgroundContent: hasBackground,
+      hasForegroundContent: hasForeground,
+    });
   const primaryDisabled = mode === 'dual' && activeScene === 'background' ? !hasBackground : !hasCurrentContent && mode === 'single';
   const phoneWidth = scaleSize(231);
   const phoneHeight = scaleSize(475);
@@ -223,7 +231,13 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({
           ) : null}
         </View>
 
-        <Pressable onPress={onPreview} disabled={previewing} style={{ marginTop: scaleSize(40), width: scaleSize(170), height: scaleSize(46), borderRadius: scaleSize(23), borderWidth: 0.5, borderColor: 'rgba(34,34,34,0.1)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', opacity: previewing ? 0.55 : 1 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="360°View"
+          accessibilityState={{ disabled: previewDisabled }}
+          onPress={onPreview}
+          disabled={previewDisabled}
+          style={{ marginTop: scaleSize(40), width: scaleSize(170), height: scaleSize(46), borderRadius: scaleSize(23), borderWidth: 0.5, borderColor: 'rgba(34,34,34,0.1)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', opacity: previewDisabled ? 0.45 : 1 }}>
           {previewing ? <ActivityIndicator size="small" color="#222222" /> : <><Image source={VIEW_360_ICON} style={{ width: scaleSize(24), height: scaleSize(24) }} /><Text style={{ marginLeft: scaleSize(7), color: '#000000', fontSize: scaleSize(12) }}>360°View</Text></>}
         </Pressable>
       </View>

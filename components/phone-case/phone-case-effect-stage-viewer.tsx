@@ -155,20 +155,20 @@ ${viewerBundleSource}
     let lastRenderFrameAt = 0;
     let readyAnimationTimer = null;
     let readyAnimationRunId = 0;
-    const GLTF_VIEWER_REFERENCE = {
-      ambientLightIntensity: 0.8,
-      directLightIntensity: 0,
-      fillLightIntensity: 0,
-      environmentIntensity: 1,
-      exposure: Math.pow(2, -0.39),
+    const DIRECT_MODEL_LIGHTING = {
+      ambientLightIntensity: 0.25,
+      keyLightIntensity: 0.18,
+      fillLightIntensity: 0.04,
+      environmentIntensity: 0.45,
+      exposure: 0.72,
     };
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
     renderer.setSize(1, 1, false);
     renderer.setClearColor(isBlackMode ? 0x000000 : 0xffffff, isBlackMode ? 1 : 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = GLTF_VIEWER_REFERENCE.exposure;
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = DIRECT_MODEL_LIGHTING.exposure;
     renderer.physicallyCorrectLights = true;
     renderer.shadowMap.enabled = !isLowRenderQuality();
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -181,13 +181,13 @@ ${viewerBundleSource}
     const roomEnvironment = new RoomEnvironment();
     const environmentRenderTarget = pmremGenerator.fromScene(roomEnvironment);
     scene.environment = environmentRenderTarget.texture;
-    scene.environmentIntensity = GLTF_VIEWER_REFERENCE.environmentIntensity;
+    scene.environmentIntensity = DIRECT_MODEL_LIGHTING.environmentIntensity;
     roomEnvironment.dispose();
     pmremGenerator.dispose();
     scene.background = null;
     gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
-    scene.add(new THREE.AmbientLight(0xffffff, GLTF_VIEWER_REFERENCE.ambientLightIntensity));
-    const keyLight = new THREE.DirectionalLight(0xffffff, GLTF_VIEWER_REFERENCE.directLightIntensity);
+    scene.add(new THREE.AmbientLight(0xffffff, DIRECT_MODEL_LIGHTING.ambientLightIntensity));
+    const keyLight = new THREE.DirectionalLight(0xffffff, DIRECT_MODEL_LIGHTING.keyLightIntensity);
     keyLight.position.set(3.2, 4.6, 5.8);
     keyLight.castShadow = !isLowRenderQuality();
     keyLight.shadow.mapSize.set(isHighRenderQuality() ? 1536 : 1024, isHighRenderQuality() ? 1536 : 1024);
@@ -200,7 +200,7 @@ ${viewerBundleSource}
     keyLight.shadow.bias = -0.00035;
     keyLight.shadow.normalBias = 0.018;
     scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xdceaff, GLTF_VIEWER_REFERENCE.fillLightIntensity);
+    const fillLight = new THREE.DirectionalLight(0xdceaff, DIRECT_MODEL_LIGHTING.fillLightIntensity);
     fillLight.position.set(-4.8, 2.2, 2.6);
     scene.add(fillLight);
 

@@ -39,6 +39,7 @@ import {
 } from '@/features/diy-editor/repository';
 import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy-editor/preview-session';
 import type { DiyDraft, DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy-editor/types';
+import { hasRequiredDiyPreviewBackground } from '@/features/diy-editor/utils';
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
 import { useCurrentRouteReturnTo } from '@/hooks/use-current-route-return-to';
 import { deleteUserDesignById, loadUserDesigns } from '@/features/my-designs';
@@ -128,8 +129,8 @@ type CraftBottomActionsProps = {
   bottomOffset: number;
   /** 设计稿缩放函数。 */
   scaleSize: (value: number) => number;
-  /** 草稿摘要信息，用于判断背景图是否已合成。 */
-  diySummary?: DiyDraftSummary | null;
+  /** 当前设计是否具备 360 预览所需的背景内容。 */
+  hasPreviewBackground: boolean;
 };
 
 /**
@@ -444,7 +445,7 @@ function CraftBottomActions({
   bottomPadding,
   bottomOffset,
   scaleSize,
-  diySummary,
+  hasPreviewBackground,
 }: CraftBottomActionsProps) {
   if (!visible) {
     return null;
@@ -472,14 +473,15 @@ function CraftBottomActions({
           accessible
           accessibilityRole="button"
           accessibilityLabel="360°View"
+          accessibilityState={{ disabled: previewing || !hasPreviewBackground }}
           onPress={onPreview}
-          disabled={previewing || (!diySummary?.hasBackgroundContent && !diySummary?.hasForegroundContent)}
+          disabled={previewing || !hasPreviewBackground}
           style={{
             height: scaleSize(24),
             alignItems: 'center',
             justifyContent: 'center',
             marginBottom: scaleSize(19),
-            opacity: (previewing || (!diySummary?.hasBackgroundContent && !diySummary?.hasForegroundContent)) ? 0.45 : 1,
+            opacity: previewing || !hasPreviewBackground ? 0.45 : 1,
           }}>
           {previewing ? (
             <ActivityIndicator size="small" color="#15171E" />
@@ -978,6 +980,10 @@ export function SelectCraftScreen() {
     selectedMaterialKey || selectedMaterialLabel || selectedVariantKey || diySummary?.hasMaterialSelection
   );
   const hasCompletedEditorStep = Boolean(diySummary?.hasEditorContent);
+  const hasPreviewBackground = Boolean(
+    diySummary &&
+      hasRequiredDiyPreviewBackground(previewModelAssets.craftMode, diySummary)
+  );
   const hasGeneratedPrintImages = Boolean(
     diySummary?.printImg1Uri && (previewModelAssets.craftMode !== 'dual' || diySummary.printImg2Uri)
   );
@@ -1176,13 +1182,16 @@ export function SelectCraftScreen() {
       : previewModelAssets;
     const nextDesignPreviewUri = nextSummary?.renderedPreviewUri ?? nextSummary?.coverPreviewUri;
 
-    if (!nextDesignPreviewUri) {
-      showToast('暂无可预览内容，请先完成图案设计');
+    if (
+      !nextSummary ||
+      !hasRequiredDiyPreviewBackground(nextPreviewAssets.craftMode, nextSummary)
+    ) {
+      showToast('请先设置背景图');
       return;
     }
 
-    if (!nextSummary?.hasBackgroundContent && !nextSummary?.hasForegroundContent) {
-      showToast('请先完成图案设计');
+    if (!nextDesignPreviewUri) {
+      showToast('暂无可预览内容，请先完成图案设计');
       return;
     }
 
@@ -1546,7 +1555,7 @@ export function SelectCraftScreen() {
             bottomPadding={craftActionBottomPadding}
             bottomOffset={craftActionBottomOffset}
             scaleSize={scaleSize}
-            diySummary={diySummary}
+            hasPreviewBackground={hasPreviewBackground}
           />
 
         </View>

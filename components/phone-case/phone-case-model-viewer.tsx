@@ -308,15 +308,23 @@ ${viewerBundleSource}
     let rendererPaused = false;
     let groundGrid = null;
     const GLTF_VIEWER_EXPOSURE = Math.pow(2, -0.39);
-    const AUTHORED_MODEL_EXPOSURE = Math.pow(2, -0.5);
+    const AUTHORED_MODEL_LIGHTING = {
+      exposure: 0.72,
+      environmentIntensity: 0.45,
+      ambientLightIntensity: 0.25,
+      keyLightIntensity: 0.18,
+      fillLightIntensity: 0.04,
+    };
     const DIY_TEXTURE_CONTENT_RATIO = 220 / 460;
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
     renderer.setClearColor(isBlackMode ? 0x000000 : 0xffffff, isBlackMode ? 1 : 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMapping = config.renderModelAsAuthored
+      ? THREE.NeutralToneMapping
+      : THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = config.renderModelAsAuthored
-      ? AUTHORED_MODEL_EXPOSURE
+      ? AUTHORED_MODEL_LIGHTING.exposure
       : GLTF_VIEWER_EXPOSURE;
     renderer.physicallyCorrectLights = true;
     renderer.shadowMap.enabled = !isLowRenderQuality();
@@ -376,17 +384,28 @@ ${viewerBundleSource}
     const roomEnvironment = new RoomEnvironment();
     const environmentRenderTarget = pmremGenerator.fromScene(roomEnvironment);
     scene.environment = environmentRenderTarget.texture;
-    scene.environmentIntensity = 1;
+    scene.environmentIntensity = config.renderModelAsAuthored
+      ? AUTHORED_MODEL_LIGHTING.environmentIntensity
+      : 1;
     roomEnvironment.dispose();
     pmremGenerator.dispose();
 
     scene.background = null;
     gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
-    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 0);
+    scene.add(new THREE.AmbientLight(
+      0xffffff,
+      config.renderModelAsAuthored ? AUTHORED_MODEL_LIGHTING.ambientLightIntensity : 0.8
+    ));
+    const keyLight = new THREE.DirectionalLight(
+      0xffffff,
+      config.renderModelAsAuthored ? AUTHORED_MODEL_LIGHTING.keyLightIntensity : 0
+    );
     keyLight.position.set(3.2, 4.6, 5.8);
     scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xdceaff, 0);
+    const fillLight = new THREE.DirectionalLight(
+      0xdceaff,
+      config.renderModelAsAuthored ? AUTHORED_MODEL_LIGHTING.fillLightIntensity : 0
+    );
     fillLight.position.set(-4.8, 2.2, 2.6);
     scene.add(fillLight);
 

@@ -81,6 +81,19 @@ export function canAddDiyElement(draft: DiyDraft, maxElements: number) {
 }
 
 /**
+ * 判断 DIY 设计是否具备打开 360 预览所需的背景内容。
+ * 单层设计的主印刷图存放在 foreground 场景；双层设计则必须先完成 background 场景。
+ */
+export function hasRequiredDiyPreviewBackground(
+  craftMode: DiyCraftMode | undefined,
+  content: Pick<DiyDraftSummary, 'hasBackgroundContent' | 'hasForegroundContent'>
+) {
+  return craftMode === 'dual'
+    ? content.hasBackgroundContent
+    : content.hasForegroundContent;
+}
+
+/**
  * 在场景中替换指定元素。
  */
 export function replaceSceneElement(

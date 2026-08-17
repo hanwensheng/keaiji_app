@@ -42,6 +42,7 @@ const BRAND_MODEL_PREFIXES: Record<string, string[]> = {
   samsung: ['samsung', 'galaxy'],
   honor: ['honor', '荣耀'],
 };
+const XIAOMI_MODEL_BRAND_HINTS = ['redmi', 'poco', 'xiaomi', 'mi'];
 
 type AndroidModelCodeAlias = {
   brand: string;
@@ -181,7 +182,17 @@ function getAliasLookupCandidates(value?: string | null, brand?: string | null) 
 
 function findAndroidModelCodeAliases(value?: string | null, brand?: string | null) {
   const normalizedBrand = normalizeDeviceBrandForMatch(brand);
-  const brandHint = collapseDeviceModelValue(brand);
+  const normalizedValue = normalizeDeviceModelForMatch(value);
+  const embeddedXiaomiBrandHint =
+    normalizedBrand === 'xiaomi'
+      ? XIAOMI_MODEL_BRAND_HINTS.find(
+          (candidate) =>
+            normalizedValue.startsWith(candidate) && normalizedValue.length > candidate.length
+        )
+      : undefined;
+  // 小米系统的 manufacturer 经常统一返回 Xiaomi，但 model 会保留 Redmi/POCO 子品牌。
+  // alioth 等跨子品牌共用代号必须优先采用 model 中的提示，否则会在 Redmi K40 与 POCO F3 之间产生歧义。
+  const brandHint = embeddedXiaomiBrandHint ?? collapseDeviceModelValue(brand);
   const aliases: AndroidModelCodeAlias[] = [];
 
   if (!GENERATED_ALIAS_BRANDS.has(normalizedBrand)) {
@@ -311,6 +322,18 @@ export function formatDeviceIdentityDisplayName(
 
   if (normalizedBrand === 'apple') {
     return formatDeviceModelDisplayName(trimmedModel, brand) ?? trimmedModel;
+  }
+
+  if (normalizedBrand === 'xiaomi') {
+    const aliasDisplayNames = new Set(
+      findAndroidModelCodeAliases(trimmedModel, brand)
+        .map((alias) => alias.displayName)
+        .filter(Boolean)
+    );
+
+    if (aliasDisplayNames.size === 1) {
+      return Array.from(aliasDisplayNames)[0];
+    }
   }
 
   if (hasKnownDeviceBrandPrefix(trimmedModel)) {

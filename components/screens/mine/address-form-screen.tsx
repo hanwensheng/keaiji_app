@@ -327,7 +327,7 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
             <AddressInlineInput
               onChangeText={(nextValue) => updateField('addressLine', nextValue)}
               placeholder="小区、门牌号"
-              maxLength={100}
+              maxLength={50}
               value={form.addressLine}
             />
           </AddressFieldRow>

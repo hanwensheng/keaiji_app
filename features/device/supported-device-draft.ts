@@ -37,6 +37,9 @@ export async function resolveSupportedDeviceByModel(deviceModel: string | null) 
     deviceModel ??
     deviceIdentity.modelCandidates[0] ??
     null;
+  const preferredDeviceModelMatchKeys = getDeviceModelMatchKeys(detectedDeviceModel, {
+    brand: deviceIdentity.brand,
+  });
   const deviceModelMatchKeys = new Set<string>();
 
   [deviceModel, ...deviceIdentity.modelCandidates].forEach((candidate) => {
@@ -63,6 +66,8 @@ export async function resolveSupportedDeviceByModel(deviceModel: string | null) 
     };
   }
 
+  const candidateCatalogs: { brand: CatalogBrand; models: CatalogModel[] }[] = [];
+
   for (const brand of nextBrands) {
     const normalizedCatalogBrand = normalizeDeviceBrandForMatch(brand.label);
 
@@ -75,21 +80,36 @@ export async function resolveSupportedDeviceByModel(deviceModel: string | null) 
     }
 
     const models = await listCatalogModelsByBrand(brand);
-    const matchedModel = models.find((model) =>
-      Array.from(getDeviceModelMatchKeys(model.name, { brand: brand.label })).some((matchKey) =>
-        deviceModelMatchKeys.has(matchKey)
-      )
-    );
+    candidateCatalogs.push({ brand, models });
+  }
 
-    if (matchedModel) {
-      return {
-        status: 'supported' as const,
-        matched: {
-          brand,
-          model: matchedModel,
-        },
-      };
+  const findMatchedCatalogModel = (matchKeys: Set<string>) => {
+    for (const { brand, models } of candidateCatalogs) {
+      const matchedModel = models.find((model) =>
+        Array.from(getDeviceModelMatchKeys(model.name, { brand: brand.label })).some((matchKey) =>
+          matchKeys.has(matchKey)
+        )
+      );
+
+      if (matchedModel) {
+        return { brand, model: matchedModel };
+      }
     }
+
+    return null;
+  };
+
+  // 先使用已经结合子品牌消歧后的展示型号匹配整个目录。
+  // 例如 alioth 同时属于 Redmi K40 与 POCO F3，不能让裸代号受目录顺序影响。
+  const matched =
+    findMatchedCatalogModel(preferredDeviceModelMatchKeys) ??
+    findMatchedCatalogModel(deviceModelMatchKeys);
+
+  if (matched) {
+    return {
+      status: 'supported' as const,
+      matched,
+    };
   }
 
   return {

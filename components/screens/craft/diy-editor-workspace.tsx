@@ -31,6 +31,7 @@ import {
 import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy-editor/preview-session';
 import { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
 import type { DiyDraft, DiyElement, DiyTextElement, DiyToolKey } from '@/features/diy-editor/types';
+import { hasRequiredDiyPreviewBackground } from '@/features/diy-editor/utils';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useRequireLogin } from '@/hooks/use-require-login';
@@ -447,6 +448,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       ),
     [draft]
   );
+  const hasPreviewBackground = Boolean(
+    draft &&
+      hasRequiredDiyPreviewBackground(draft.product.craftMode, {
+        hasBackgroundContent: hasVisibleSceneContent(draft.scenes.background.elements),
+        hasForegroundContent: hasVisibleSceneContent(draft.scenes.foreground.elements),
+      })
+  );
 
   useEffect(() => {
     selectedElementRef.current = selectedElement;
@@ -776,6 +784,18 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
     if (pendingCutoutAsset) {
       showGlobalToast('请先确认或取消当前抠图结果');
+      return;
+    }
+
+    const currentDraft = getCurrentDraft() ?? draft;
+    if (
+      !currentDraft ||
+      !hasRequiredDiyPreviewBackground(currentDraft.product.craftMode, {
+        hasBackgroundContent: hasVisibleSceneContent(currentDraft.scenes.background.elements),
+        hasForegroundContent: hasVisibleSceneContent(currentDraft.scenes.foreground.elements),
+      })
+    ) {
+      showGlobalToast('请先设置背景图');
       return;
     }
 
@@ -1692,7 +1712,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         <Text style={{ color: '#15171E', fontSize: scaleSize(16), fontWeight: '500', textAlign: 'center' }}>
           {isDualMode ? `编辑-${draft.activeScene === 'background' ? '背景图' : '前景图'}` : '编辑'}
         </Text>
-        <Pressable disabled={fineEditorConfirming || previewing || (draft.scenes.background.elements.length === 0 && draft.scenes.foreground.elements.length === 0)} onPress={handleOpenPreview} hitSlop={10} style={{ position: 'absolute', right: scaleSize(12), top: insets.top + scaleSize(10), width: scaleSize(32), height: scaleSize(32), alignItems: 'center', justifyContent: 'center', opacity: (fineEditorConfirming || (draft.scenes.background.elements.length === 0 && draft.scenes.foreground.elements.length === 0)) ? 0.45 : 1, zIndex: 101, elevation: 101 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="360°View"
+          accessibilityState={{ disabled: fineEditorConfirming || previewing || !hasPreviewBackground }}
+          disabled={fineEditorConfirming || previewing || !hasPreviewBackground}
+          onPress={handleOpenPreview}
+          hitSlop={10}
+          style={{ position: 'absolute', right: scaleSize(12), top: insets.top + scaleSize(10), width: scaleSize(32), height: scaleSize(32), alignItems: 'center', justifyContent: 'center', opacity: (fineEditorConfirming || previewing || !hasPreviewBackground) ? 0.45 : 1, zIndex: 101, elevation: 101 }}>
           <Image source={FINE_EDITOR_360_ICON} style={{ width: scaleSize(24), height: scaleSize(24) }} />
         </Pressable>
       </View>
@@ -1840,8 +1867,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           <View
             style={{
               position: 'absolute',
-              left: 0,
-              right: 0,
+              left: scaleSize(38),
+              right: scaleSize(38),
               bottom: 0,
               height: scaleEditorSize(45),
               overflow: 'hidden',
@@ -1926,7 +1953,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               height: '100%',
               paddingHorizontal: scaleSize(8),
               alignItems: 'center',
-              justifyContent: 'space-evenly',
+              gap: scaleSize(4),
+              justifyContent: 'center',
             }}>
           {[
               { key: 'duplicate', label: '复制', icon: FINE_EDITOR_DUPLICATE_ICON, onPress: duplicateSelectedElement },
