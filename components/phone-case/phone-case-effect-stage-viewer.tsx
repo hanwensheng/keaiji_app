@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { ViewStyle } from 'react-native';
-import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 
@@ -63,6 +63,7 @@ function buildEffectStageHtml(params: {
   activeIndex: number;
   cameraFitScale?: number;
   renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
+  progressiveStartup?: boolean;
   presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
   preloadRadius: number;
   showNeighborModels: boolean;
@@ -99,6 +100,12 @@ ${viewerBundleSource}
   <script>
     const config = ${payload};
     config.renderQuality = config.renderQuality || 'balanced';
+    let targetRenderQuality = config.renderQuality;
+    let progressiveStartupActive = Boolean(config.progressiveStartup);
+    let qualityUpgradeTimer = null;
+    if (progressiveStartupActive) {
+      config.renderQuality = 'loading';
+    }
     config.presentationMode = config.presentationMode || 'blackGrid';
     config.preloadRadius = Math.max(0, Number(config.preloadRadius || 0));
     config.showNeighborModels = Boolean(config.showNeighborModels);
@@ -114,11 +121,20 @@ ${viewerBundleSource}
     function isPerformanceRenderQuality() {
       return config.renderQuality === 'performance';
     }
+    function isLoadingRenderQuality() {
+      return config.renderQuality === 'loading';
+    }
     function getMaxPixelRatio() {
-      return isLowRenderQuality() ? 1 : isPerformanceRenderQuality() ? 1.15 : isHighRenderQuality() ? 2 : 1.5;
+      return isLoadingRenderQuality() || isLowRenderQuality()
+        ? 1
+        : isPerformanceRenderQuality()
+          ? 1.15
+          : isHighRenderQuality()
+            ? 2
+            : 1.5;
     }
     function getFrameInterval() {
-      return 1000 / (isLowRenderQuality() ? 18 : isPerformanceRenderQuality() ? 30 : isHighRenderQuality() ? 54 : 45);
+      return 1000 / (isLoadingRenderQuality() ? 20 : isLowRenderQuality() ? 18 : isPerformanceRenderQuality() ? 30 : isHighRenderQuality() ? 54 : 45);
     }
 
     function postViewerMessage(type, payload) {
@@ -170,26 +186,39 @@ ${viewerBundleSource}
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.toneMappingExposure = DIRECT_MODEL_LIGHTING.exposure;
     renderer.physicallyCorrectLights = true;
-    renderer.shadowMap.enabled = !isLowRenderQuality();
+    renderer.shadowMap.enabled = !isLowRenderQuality() && !isLoadingRenderQuality();
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
+    renderer.domElement.style.opacity = progressiveStartupActive ? '0' : '1';
+    renderer.domElement.style.transition = 'opacity 120ms ease-out';
     root.appendChild(renderer.domElement);
 
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const roomEnvironment = new RoomEnvironment();
-    const environmentRenderTarget = pmremGenerator.fromScene(roomEnvironment);
-    scene.environment = environmentRenderTarget.texture;
-    scene.environmentIntensity = DIRECT_MODEL_LIGHTING.environmentIntensity;
-    roomEnvironment.dispose();
-    pmremGenerator.dispose();
+    let environmentRenderTarget = null;
+    function ensureEnvironmentReady() {
+      if (environmentRenderTarget) {
+        return;
+      }
+
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      const roomEnvironment = new RoomEnvironment();
+      environmentRenderTarget = pmremGenerator.fromScene(roomEnvironment);
+      scene.environment = environmentRenderTarget.texture;
+      scene.environmentIntensity = DIRECT_MODEL_LIGHTING.environmentIntensity;
+      roomEnvironment.dispose();
+      pmremGenerator.dispose();
+    }
+
+    if (!progressiveStartupActive) {
+      ensureEnvironmentReady();
+    }
     scene.background = null;
     gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
     scene.add(new THREE.AmbientLight(0xffffff, DIRECT_MODEL_LIGHTING.ambientLightIntensity));
     const keyLight = new THREE.DirectionalLight(0xffffff, DIRECT_MODEL_LIGHTING.keyLightIntensity);
     keyLight.position.set(3.2, 4.6, 5.8);
-    keyLight.castShadow = !isLowRenderQuality();
+    keyLight.castShadow = !isLowRenderQuality() && !isLoadingRenderQuality();
     keyLight.shadow.mapSize.set(isHighRenderQuality() ? 1536 : 1024, isHighRenderQuality() ? 1536 : 1024);
     keyLight.shadow.camera.near = 0.1;
     keyLight.shadow.camera.far = 60;
@@ -217,6 +246,42 @@ ${viewerBundleSource}
     controls.maxPolarAngle = Math.PI / 2 + Math.PI / 4;
     controls.minAzimuthAngle = -Math.PI / 2;
     controls.maxAzimuthAngle = Math.PI / 2;
+
+    function applyRenderQualityOptions() {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
+      renderer.shadowMap.enabled = !isLowRenderQuality() && !isLoadingRenderQuality();
+      keyLight.castShadow = !isLowRenderQuality() && !isLoadingRenderQuality();
+      const shadowMapSize = isHighRenderQuality() ? 1536 : 1024;
+      keyLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
+      controls.enabled = !isLowRenderQuality();
+      controls.enableDamping = !isLowRenderQuality();
+      controls.dampingFactor = isLowRenderQuality() ? 0 : 0.18;
+    }
+
+    function scheduleProgressiveQualityUpgrade(onReady) {
+      if (!progressiveStartupActive || qualityUpgradeTimer) {
+        return;
+      }
+
+      qualityUpgradeTimer = setTimeout(() => {
+        qualityUpgradeTimer = null;
+        ensureEnvironmentReady();
+        config.renderQuality = targetRenderQuality;
+        progressiveStartupActive = false;
+        applyRenderQualityOptions();
+        renderFrame();
+        // Wait for Android WebView's post-compilation frames before revealing the canvas.
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            renderer.domElement.style.opacity = '1';
+            runReadyAnimation();
+            if (typeof onReady === 'function') {
+              onReady();
+            }
+          });
+        });
+      }, 120);
+    }
 
     function notifyDoublePress() {
       const now = Date.now();
@@ -571,7 +636,7 @@ ${viewerBundleSource}
     }
 
     function runReadyAnimation() {
-      if (!getActiveModelItem() || isLowRenderQuality()) {
+      if (!getActiveModelItem() || isLowRenderQuality() || isLoadingRenderQuality()) {
         return;
       }
 
@@ -936,6 +1001,18 @@ ${viewerBundleSource}
           syncRendererSize();
           frameStage();
           renderFrame();
+          if (isActive) {
+            if (progressiveStartupActive) {
+              scheduleProgressiveQualityUpgrade(() => {
+                postViewerMessage('stage:model-loaded', {
+                  index,
+                  active: isActive,
+                  cached,
+                  count: loadedModels.filter(Boolean).length,
+                });
+              return;
+            }
+          }
           postViewerMessage('stage:model-loaded', {
             index,
             active: isActive,
@@ -987,8 +1064,13 @@ ${viewerBundleSource}
       if (preloadTimer) {
         clearTimeout(preloadTimer);
       }
+      if (qualityUpgradeTimer) {
+        clearTimeout(qualityUpgradeTimer);
+      }
       disposeGroundGrid();
-      environmentRenderTarget.dispose();
+      if (environmentRenderTarget) {
+        environmentRenderTarget.dispose();
+      }
       if (resizeObserver) {
         resizeObserver.disconnect();
       }
@@ -1034,7 +1116,6 @@ function PhoneCaseEffectStageViewerBase({
   const [viewerBundleSource, setViewerBundleSource] = useState<string>();
   const [modelUrlsReady, setModelUrlsReady] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [stageReady, setStageReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [activeModelState, setActiveModelState] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [retrying, setRetrying] = useState(false);
@@ -1079,7 +1160,6 @@ function PhoneCaseEffectStageViewerBase({
       activeIndexMessageTimerRef.current = null;
     }
     setLoaded(false);
-    setStageReady(false);
     setFailed(false);
     setActiveModelState('loading');
   }, [models]);
@@ -1197,6 +1277,7 @@ function PhoneCaseEffectStageViewerBase({
           activeIndex: initialActiveIndex,
           cameraFitScale,
           renderQuality,
+          progressiveStartup: Platform.OS === 'android' && renderQuality !== 'low',
           presentationMode,
           preloadRadius,
           showNeighborModels,
@@ -1230,10 +1311,6 @@ function PhoneCaseEffectStageViewerBase({
       if (payload.type === 'stage:loaded') {
         setLoaded(true);
         setFailed(false);
-      }
-
-      if (payload.type === 'stage:ready') {
-        setStageReady(true);
       }
 
       if (payload.type === 'stage:error') {
@@ -1438,34 +1515,17 @@ function PhoneCaseEffectStageViewerBase({
         containerStyle={{ backgroundColor: '#000000' }}
         style={{ flex: 1, backgroundColor: '#000000' }}
       />
-      {!loaded && !stageReady ? (
+      {activeModelState !== 'loaded' ? (
         <View
-          pointerEvents={failed ? 'auto' : 'none'}
+          pointerEvents={activeModelState === 'failed' || failed ? 'auto' : 'none'}
           style={{
             position: 'absolute',
             inset: 0,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: '#000000',
+            backgroundColor: activeModelState === 'failed' || failed ? 'rgba(0,0,0,0.36)' : '#000000',
           }}>
-          {failed ? (
-            renderFallbackImage()
-          ) : (
-            <ActivityIndicator size="small" color="#FFFFFF" />
-          )}
-        </View>
-      ) : null}
-      {loaded && activeModelState !== 'loaded' ? (
-        <View
-          pointerEvents={activeModelState === 'failed' ? 'auto' : 'none'}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: activeModelState === 'failed' ? 'rgba(0,0,0,0.36)' : 'rgba(0,0,0,0.16)',
-          }}>
-          {activeModelState === 'failed' ? (
+          {activeModelState === 'failed' || failed ? (
             renderFallbackImage()
           ) : (
             <ActivityIndicator size="small" color="#FFFFFF" />

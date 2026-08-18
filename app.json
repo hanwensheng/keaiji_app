@@ -2,7 +2,7 @@
   "expo": {
     "name": "壳爱记",
     "slug": "keaiji",
-    "version": "1.0.36",
+    "version": "1.0.39",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "keaijiapp",

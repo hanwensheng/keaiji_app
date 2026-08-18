@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Asset } from 'expo-asset';
 import { useIsFocused } from '@react-navigation/native';
 import type { ViewStyle } from 'react-native';
-import { ActivityIndicator, AppState, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, Pressable, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 
@@ -171,6 +171,7 @@ function buildModelHtml(params: {
   backgroundColor: string;
   presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
   renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
+  progressiveStartup?: boolean;
   modelFallbackUrl?: string;
   usingDefaultModel?: boolean;
   viewerBundleSource: string;
@@ -224,6 +225,12 @@ ${viewerBundleSource}
   </script>
   <script>
     const config = ${payload};
+    let targetRenderQuality = config.renderQuality || 'balanced';
+    let progressiveStartupActive = Boolean(config.progressiveStartup);
+    let qualityUpgradeTimer = null;
+    if (progressiveStartupActive) {
+      config.renderQuality = 'loading';
+    }
     let isBlackGridMode = config.presentationMode === 'blackGrid';
     let isBlackMode = config.presentationMode === 'black' || isBlackGridMode;
     function isLowRenderQuality() {
@@ -235,14 +242,23 @@ ${viewerBundleSource}
     function isPerformanceRenderQuality() {
       return config.renderQuality === 'performance';
     }
+    function isLoadingRenderQuality() {
+      return config.renderQuality === 'loading';
+    }
     function getMaxPixelRatio() {
-      return isLowRenderQuality() ? 1 : isPerformanceRenderQuality() ? 1.15 : isHighRenderQuality() ? 2 : 1.5;
+      return isLoadingRenderQuality() || isLowRenderQuality()
+        ? 1
+        : isPerformanceRenderQuality()
+          ? 1.15
+          : isHighRenderQuality()
+            ? 2
+            : 1.5;
     }
     function getActiveFrameInterval() {
-      return 1000 / (isLowRenderQuality() ? 12 : isPerformanceRenderQuality() ? 30 : isHighRenderQuality() ? 54 : 45);
+      return 1000 / (isLoadingRenderQuality() ? 20 : isLowRenderQuality() ? 12 : isPerformanceRenderQuality() ? 30 : isHighRenderQuality() ? 54 : 45);
     }
     function getIdleFrameInterval() {
-      return 1000 / (isLowRenderQuality() ? 4 : isPerformanceRenderQuality() ? 12 : isHighRenderQuality() ? 22 : 18);
+      return 1000 / (isLoadingRenderQuality() ? 4 : isLowRenderQuality() ? 4 : isPerformanceRenderQuality() ? 12 : isHighRenderQuality() ? 22 : 18);
     }
     function postViewerMessage(type, payload) {
       try {
@@ -327,11 +343,13 @@ ${viewerBundleSource}
       ? AUTHORED_MODEL_LIGHTING.exposure
       : GLTF_VIEWER_EXPOSURE;
     renderer.physicallyCorrectLights = true;
-    renderer.shadowMap.enabled = !isLowRenderQuality();
+    renderer.shadowMap.enabled = !isLowRenderQuality() && !isLoadingRenderQuality();
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
+    renderer.domElement.style.opacity = progressiveStartupActive ? '0' : '1';
+    renderer.domElement.style.transition = 'opacity 120ms ease-out';
     root.appendChild(renderer.domElement);
     applyPresentationBackground();
     let lastTapAt = 0;
@@ -369,6 +387,7 @@ ${viewerBundleSource}
 
     function applyRenderQualityOptions() {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
+      renderer.shadowMap.enabled = !isLowRenderQuality() && !isLoadingRenderQuality();
       controls.enabled = !isLowRenderQuality();
       controls.enableDamping = !isLowRenderQuality();
       controls.dampingFactor = isLowRenderQuality() ? 0 : 0.18;
@@ -380,15 +399,26 @@ ${viewerBundleSource}
       boostRendering(700);
     }
 
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const roomEnvironment = new RoomEnvironment();
-    const environmentRenderTarget = pmremGenerator.fromScene(roomEnvironment);
-    scene.environment = environmentRenderTarget.texture;
-    scene.environmentIntensity = config.renderModelAsAuthored
-      ? AUTHORED_MODEL_LIGHTING.environmentIntensity
-      : 1;
-    roomEnvironment.dispose();
-    pmremGenerator.dispose();
+    let environmentRenderTarget = null;
+    function ensureEnvironmentReady() {
+      if (environmentRenderTarget) {
+        return;
+      }
+
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      const roomEnvironment = new RoomEnvironment();
+      environmentRenderTarget = pmremGenerator.fromScene(roomEnvironment);
+      scene.environment = environmentRenderTarget.texture;
+      scene.environmentIntensity = config.renderModelAsAuthored
+        ? AUTHORED_MODEL_LIGHTING.environmentIntensity
+        : 1;
+      roomEnvironment.dispose();
+      pmremGenerator.dispose();
+    }
+
+    if (!progressiveStartupActive) {
+      ensureEnvironmentReady();
+    }
 
     scene.background = null;
     gridScene.background = isBlackMode ? new THREE.Color(0x000000) : null;
@@ -1050,7 +1080,7 @@ ${viewerBundleSource}
     }
 
     function runReadyAnimation() {
-      if (!autoRotateEnabled || !currentModel || hasRunReadyAnimation) {
+      if (!autoRotateEnabled || !currentModel || hasRunReadyAnimation || isLoadingRenderQuality()) {
         return;
       }
 
@@ -1174,8 +1204,11 @@ ${viewerBundleSource}
           }
 
           if (typeof message.renderQuality === 'string') {
-            config.renderQuality = message.renderQuality;
-            applyRenderQualityOptions();
+            targetRenderQuality = message.renderQuality;
+            if (!progressiveStartupActive) {
+              config.renderQuality = targetRenderQuality;
+              applyRenderQualityOptions();
+            }
           }
 
           if (typeof message.presentationMode === 'string') {
@@ -1396,6 +1429,28 @@ ${viewerBundleSource}
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           renderFrame();
+          if (progressiveStartupActive && !qualityUpgradeTimer) {
+            qualityUpgradeTimer = setTimeout(() => {
+              qualityUpgradeTimer = null;
+              ensureEnvironmentReady();
+              config.renderQuality = targetRenderQuality;
+              progressiveStartupActive = false;
+              applyRenderQualityOptions();
+              renderFrame();
+              // Android WebView can submit one or two incomplete GL frames after
+              // texture/material compilation. Reveal only after those frames settle.
+              requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                  renderer.domElement.style.opacity = '1';
+                  status.style.display = 'none';
+                  postViewerMessage('model:loaded', payload);
+                  runReadyAnimation();
+                });
+              });
+            }, 120);
+            return;
+          }
+
           status.style.display = 'none';
           postViewerMessage('model:loaded', payload);
         });
@@ -1585,11 +1640,16 @@ async function init() {
       if (autoRotateTimer) {
         clearTimeout(autoRotateTimer);
       }
+      if (qualityUpgradeTimer) {
+        clearTimeout(qualityUpgradeTimer);
+      }
       if (resizeObserver) {
         resizeObserver.disconnect();
       }
       disposeGroundGrid();
-      environmentRenderTarget.dispose();
+      if (environmentRenderTarget) {
+        environmentRenderTarget.dispose();
+      }
       document.removeEventListener('message', handleNativeMessage);
       window.removeEventListener('message', handleNativeMessage);
     });
@@ -1915,6 +1975,7 @@ function PhoneCaseModelViewerBase({
         backgroundColor: resolvedBackgroundColor,
         presentationMode: presentationModeRef.current,
         renderQuality: renderQualityRef.current,
+        progressiveStartup: Platform.OS === 'android' && renderQualityRef.current !== 'low',
         modelFallbackUrl: modelUrl,
         usingDefaultModel,
         viewerBundleSource: viewerBundleSource ?? '',

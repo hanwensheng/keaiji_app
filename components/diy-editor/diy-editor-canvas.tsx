@@ -149,6 +149,11 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const canvasHeight = scaleSize(DIY_CANVAS_HEIGHT) * displayScale;
   const rootWidth = interactionWidth ?? canvasWidth;
   const rootHeight = interactionHeight ?? canvasHeight;
+  // Android 的 SVG 图层既要覆盖交互视口，也要覆盖完整手机壳画布。
+  // 概览页的固定容器高度可能略小于按宽度等比缩放后的画布高度；如果只用
+  // rootHeight，用户图层会先于壳体底图被截断，从而在底部露出一条壳体白边。
+  const androidLayerViewportWidth = Math.max(rootWidth, canvasOffsetX + canvasWidth);
+  const androidLayerViewportHeight = Math.max(rootHeight, canvasOffsetY + canvasHeight);
   const renderScale = canvasWidth / DIY_CANVAS_WIDTH;
   const interactionScale = renderScale * viewportScale;
   const scaleCanvasValue = (value: number) => scaleSize(value) * displayScale;
@@ -605,8 +610,8 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               position: 'absolute',
               left: -canvasOffsetX,
               top: -canvasOffsetY,
-              width: rootWidth,
-              height: rootHeight,
+              width: androidLayerViewportWidth,
+              height: androidLayerViewportHeight,
             }}>
             <DiyCanvasSvgLayers
               backgroundScene={backgroundScene}
@@ -615,8 +620,8 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               flippedAssetUriMap={flippedAssetUriMap}
               width={canvasWidth}
               height={canvasHeight}
-              viewportWidth={rootWidth}
-              viewportHeight={rootHeight}
+              viewportWidth={androidLayerViewportWidth}
+              viewportHeight={androidLayerViewportHeight}
               canvasOffsetX={canvasOffsetX}
               canvasOffsetY={canvasOffsetY}
               renderScale={renderScale}

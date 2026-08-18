@@ -11,8 +11,8 @@ import {
   retryDeviceRecognitionGif,
 } from '@/features/home-entry-animation/recognition-gif';
 
-const GIF_PLAYBACK_DURATION_MS = 2500;
-const COLLAPSE_DURATION_MS = 420;
+const GIF_PLAYBACK_DURATION_MS = 4000;
+const COLLAPSE_DURATION_MS = 350;
 
 type HomeDeviceRecognitionAnimationProps = {
   width: number;
