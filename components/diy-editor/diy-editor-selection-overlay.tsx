@@ -55,6 +55,9 @@ type MultiTouchSession = {
   rotationDelta: number;
 };
 
+const HANDLE_SIZE = 20;
+const HANDLE_TOUCH_SIZE = 32;
+
 function isProportionalResizeElement(element: DiyElement) {
   return element.type === 'image' || element.type === 'cutout' || element.type === 'sticker';
 }
@@ -90,6 +93,9 @@ export function DiyEditorSelectionOverlay({
   const dragSnapshotRef = useRef(element.transform);
   const resizeSnapshotRef = useRef(element.transform);
   const rotateSnapshotRef = useRef(element.transform);
+  const rotatePointerVectorRef = useRef({ x: 0, y: 0 });
+  const rotateLastPointerAngleRef = useRef(0);
+  const rotateAccumulatedDeltaRef = useRef(0);
   const multiTouchSessionRef = useRef<MultiTouchSession>({
     activeCount: 0,
     snapshot: null,
@@ -374,25 +380,59 @@ export function DiyEditorSelectionOverlay({
         .enabled(!disabled)
         .minDistance(0)
         .runOnJS(true)
-        .onStart(() => {
+        .onStart((event) => {
           callbacksRef.current.onSelectTransformMode?.('rotate');
           rotateSnapshotRef.current = currentTransformRef.current;
+          const snapshot = rotateSnapshotRef.current;
+          const localPointerX =
+            (snapshot.width * renderScale) / 2 + event.x - HANDLE_TOUCH_SIZE / 2;
+          const localPointerY =
+            (snapshot.height * renderScale) / 2 + event.y - HANDLE_TOUCH_SIZE / 2;
+          const rotationRadians = (snapshot.rotation * Math.PI) / 180;
+          const cosRotation = Math.cos(rotationRadians);
+          const sinRotation = Math.sin(rotationRadians);
+          const pointerVector = {
+            x: localPointerX * cosRotation - localPointerY * sinRotation,
+            y: localPointerX * sinRotation + localPointerY * cosRotation,
+          };
+
+          rotatePointerVectorRef.current = pointerVector;
+          rotateLastPointerAngleRef.current = Math.atan2(pointerVector.y, pointerVector.x);
+          rotateAccumulatedDeltaRef.current = 0;
           callbacksRef.current.onBeginGesture();
         })
         .onUpdate((event) => {
+          const pointerVector = rotatePointerVectorRef.current;
+          const currentX = pointerVector.x + event.translationX;
+          const currentY = pointerVector.y + event.translationY;
+
+          if (Math.hypot(currentX, currentY) < HANDLE_TOUCH_SIZE / 2) {
+            return;
+          }
+
+          const currentAngle = Math.atan2(currentY, currentX);
+          let angleDelta = currentAngle - rotateLastPointerAngleRef.current;
+          if (angleDelta > Math.PI) {
+            angleDelta -= Math.PI * 2;
+          } else if (angleDelta < -Math.PI) {
+            angleDelta += Math.PI * 2;
+          }
+
+          rotateLastPointerAngleRef.current = currentAngle;
+          rotateAccumulatedDeltaRef.current += (angleDelta * 180) / Math.PI;
+
           throttledUpdateTransform({
-            rotation: rotateSnapshotRef.current.rotation - event.translationX * 0.8,
+            rotation: rotateSnapshotRef.current.rotation + rotateAccumulatedDeltaRef.current,
           });
         })
         .onFinalize(() => {
+          rotateAccumulatedDeltaRef.current = 0;
           flushPendingUpdate();
           callbacksRef.current.onFinishGesture();
         }),
-    [disabled, flushPendingUpdate, throttledUpdateTransform]
+    [disabled, flushPendingUpdate, renderScale, throttledUpdateTransform]
   );
 
-  const handleSize = 20;
-  const handleTouchSize = 32;
   const selectionColor = 'rgba(28,28,30,0.5)';
   // Flip only mirrors the artwork inside its local bounds. The element bounds
   // themselves keep the persisted rotation and center, so the selection frame
@@ -400,8 +440,8 @@ export function DiyEditorSelectionOverlay({
   const selectionRotation = element.transform.rotation;
   const controlCounterRotation = [{ rotate: `${-selectionRotation}deg` }] as const;
   const handleStyle = {
-    width: handleTouchSize,
-    height: handleTouchSize,
+    width: HANDLE_TOUCH_SIZE,
+    height: HANDLE_TOUCH_SIZE,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
     position: 'absolute' as const,
@@ -452,12 +492,12 @@ export function DiyEditorSelectionOverlay({
             style={[
               handleStyle,
               {
-                left: -handleTouchSize / 2,
-                top: -handleTouchSize / 2,
+                left: -HANDLE_TOUCH_SIZE / 2,
+                top: -HANDLE_TOUCH_SIZE / 2,
                 transform: controlCounterRotation,
               },
             ]}>
-            <DiySelectionDeleteHandleIcon size={handleSize} />
+            <DiySelectionDeleteHandleIcon size={HANDLE_SIZE} />
           </Pressable>
         ) : null}
 
@@ -468,12 +508,12 @@ export function DiyEditorSelectionOverlay({
             style={[
               handleStyle,
               {
-                right: -handleTouchSize / 2,
-                top: -handleTouchSize / 2,
+                right: -HANDLE_TOUCH_SIZE / 2,
+                top: -HANDLE_TOUCH_SIZE / 2,
                 transform: controlCounterRotation,
               },
             ]}>
-            <DiySelectionResizeHandleIcon size={handleSize} />
+            <DiySelectionResizeHandleIcon size={HANDLE_SIZE} />
           </View>
         </GestureDetector>
 
@@ -484,12 +524,12 @@ export function DiyEditorSelectionOverlay({
             style={[
               handleStyle,
               {
-                right: -handleTouchSize / 2,
-                bottom: -handleTouchSize / 2,
+                right: -HANDLE_TOUCH_SIZE / 2,
+                bottom: -HANDLE_TOUCH_SIZE / 2,
                 transform: controlCounterRotation,
               },
             ]}>
-            <DiySelectionRotateHandleIcon size={handleSize} />
+            <DiySelectionRotateHandleIcon size={HANDLE_SIZE} />
           </View>
         </GestureDetector>
       </View>

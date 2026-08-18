@@ -455,6 +455,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         hasForegroundContent: hasVisibleSceneContent(draft.scenes.foreground.elements),
       })
   );
+  const selectedTransform =
+    selectedElement && activeTransformOverride?.elementId === selectedElement.id
+      ? activeTransformOverride.transform
+      : selectedElement?.transform;
 
   useEffect(() => {
     selectedElementRef.current = selectedElement;
@@ -1880,27 +1884,27 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               disabled={!selectedElement || fineEditorConfirming}
               value={
                 rulerMode === 'rotate'
-                  ? selectedElement?.transform.rotation ?? 0
-                  : selectedElement
+                  ? selectedTransform?.rotation ?? 0
+                  : selectedElement && selectedTransform
                     ? Math.max(
                         DIY_EDITOR_MIN_SCALE,
                         Math.min(
                           DIY_EDITOR_MAX_SCALE,
-                          selectedElement.transform.width /
-                            Math.max(fineEditorScaleBaselines[selectedElement.id] ?? selectedElement.transform.width, 1)
+                          selectedTransform.width /
+                            Math.max(fineEditorScaleBaselines[selectedElement.id] ?? selectedTransform.width, 1)
                         )
                       )
                     : 1
               }
               onBegin={beginElementGesture}
               onChange={(value) => {
-                if (!selectedElement) return;
+                if (!selectedElement || !selectedTransform) return;
                 if (rulerMode === 'rotate') {
                   updateSelectedTransform({ rotation: value });
                   return;
                 }
 
-                const current = selectedElement.transform;
+                const current = selectedTransform;
                 const baselineWidth = Math.max(
                   fineEditorScaleBaselines[selectedElement.id] ?? current.width,
                   1

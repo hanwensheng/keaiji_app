@@ -173,9 +173,9 @@ ${viewerBundleSource}
     let readyAnimationRunId = 0;
     const DIRECT_MODEL_LIGHTING = {
       ambientLightIntensity: 0.25,
-      keyLightIntensity: 0.18,
-      fillLightIntensity: 0.04,
-      environmentIntensity: 0.45,
+      keyLightIntensity: 0.35,
+      fillLightIntensity: 0.06,
+      environmentIntensity: 0.30,
       exposure: 0.72,
     };
 

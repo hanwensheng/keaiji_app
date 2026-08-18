@@ -326,10 +326,10 @@ ${viewerBundleSource}
     const GLTF_VIEWER_EXPOSURE = Math.pow(2, -0.39);
     const AUTHORED_MODEL_LIGHTING = {
       exposure: 0.72,
-      environmentIntensity: 0.45,
+      environmentIntensity: 0.30,
       ambientLightIntensity: 0.25,
-      keyLightIntensity: 0.18,
-      fillLightIntensity: 0.04,
+      keyLightIntensity: 0.35,
+      fillLightIntensity: 0.06,
     };
     const DIY_TEXTURE_CONTENT_RATIO = 220 / 460;
 

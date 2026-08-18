@@ -74,7 +74,12 @@ type UseDiyEditorParams = {
 type TransformPatch = Partial<DiyElement['transform']>;
 
 function normalizeRotation(value: number) {
-  return ((value + 180) % 360 + 360) % 360 - 180;
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+
+  const normalizedValue = ((value % 360) + 360) % 360;
+  return normalizedValue <= 0.75 || normalizedValue >= 359.25 ? 0 : normalizedValue;
 }
 
 type TextStylePatch = Partial<

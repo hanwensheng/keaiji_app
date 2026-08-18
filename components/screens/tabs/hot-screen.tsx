@@ -8,6 +8,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EmptyData } from "@/components/ui/empty-data";
@@ -102,6 +103,7 @@ export function HotWorksScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#ffffff" }}>
+      <StatusBar style="dark" translucent backgroundColor="transparent" />
       <View
         style={{ paddingTop: shellTopBase, paddingHorizontal: scaleSize(20) }}
       >

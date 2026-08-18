@@ -25,8 +25,15 @@ const ROTATION_PIXELS_PER_DEGREE = 3.125;
 const SCALE_PIXELS_PER_PERCENT = 1.25;
 
 function normalizeRotation(value: number) {
-  const normalizedValue = ((value + 180) % 360 + 360) % 360 - 180;
-  return Math.abs(normalizedValue) <= DIY_EDITOR_ROTATION_ZERO_SNAP_DISTANCE ? 0 : normalizedValue;
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+
+  const normalizedValue = ((value % 360) + 360) % 360;
+  return normalizedValue <= DIY_EDITOR_ROTATION_ZERO_SNAP_DISTANCE ||
+    normalizedValue >= 360 - DIY_EDITOR_ROTATION_ZERO_SNAP_DISTANCE
+    ? 0
+    : normalizedValue;
 }
 
 function normalizeScale(value: number) {
@@ -50,7 +57,9 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
   const [interactiveValue, setInteractiveValue] = useState(value);
   const [rulerWidth, setRulerWidth] = useState(() => scaleSize(RULER_WIDTH));
   const currentValue = draggingRef.current ? interactiveValue : value;
-  const displayValue = mode === 'rotate' ? currentValue : (normalizeScale(currentValue) - 1) * 100;
+  const displayValue = mode === 'rotate'
+    ? normalizeRotation(currentValue)
+    : (normalizeScale(currentValue) - 1) * 100;
   const rulerCenter = rulerWidth / 2;
   const tickGap = scaleSize(RULER_TICK_GAP);
   const pixelsPerUnit = scaleSize(
@@ -172,7 +181,7 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
                 position: 'absolute',
                 left: rulerCenter - displayValue * pixelsPerUnit,
                 top: scaleSize(20),
-                width: scaleSize(3),
+                width: scaleSize(2),
                 height: scaleSize(3),
                 borderRadius: scaleSize(1.5),
                 backgroundColor: '#1C1C1E',

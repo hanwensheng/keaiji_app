@@ -1,5 +1,6 @@
 import { ActivityIndicator, InteractionManager, Modal, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useEffect, useState } from 'react';
+import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PhoneCaseDesignPreview, PreviewBrandMark } from '@/components/phone-case';
@@ -100,6 +101,7 @@ export function DiyEditorPreviewModal({
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen">
       <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+        {visible ? <StatusBar style="dark" translucent backgroundColor="transparent" /> : null}
         <View
           style={{
             paddingTop: insets.top,
