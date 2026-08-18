@@ -15,6 +15,7 @@ type DiyEditorRulerProps = {
 };
 
 const RULER_WIDTH = 375;
+const RULER_SIDE_INSET = 38;
 const RULER_TICK_GAP = 5;
 const RULER_TICK_COUNT = 201;
 export const DIY_EDITOR_MIN_SCALE = 0.3;
@@ -55,7 +56,11 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
   const draggingRef = useRef(false);
   const callbacksRef = useRef({ onBegin, onChange, onEnd });
   const [interactiveValue, setInteractiveValue] = useState(value);
-  const [rulerWidth, setRulerWidth] = useState(() => scaleSize(RULER_WIDTH));
+  // The workspace reserves 38pt on both sides. Match that content width on the
+  // first render so the zero tick is centered before onLayout runs.
+  const [rulerWidth, setRulerWidth] = useState(() =>
+    scaleSize(RULER_WIDTH - RULER_SIDE_INSET * 2)
+  );
   const currentValue = draggingRef.current ? interactiveValue : value;
   const displayValue = mode === 'rotate'
     ? normalizeRotation(currentValue)
@@ -158,17 +163,22 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
             }}>
             {ticks.map((tick) => {
               const major = tick % 5 === 0;
+              const tickWidth = scaleSize(major ? 1.5 : 1);
               return (
                 <View
                   key={tick}
                   style={{
                     position: 'absolute',
-                    left: (tick + Math.floor(RULER_TICK_COUNT / 2)) * tickGap,
+                    left:
+                      (tick + Math.floor(RULER_TICK_COUNT / 2)) * tickGap -
+                      tickWidth / 2,
                     top: 0,
-                    width: scaleSize(major ? 1.5 : 1),
+                    width: tickWidth,
                     height: scaleSize(major ? 18 : 12),
                     borderRadius: scaleSize(major ? 0.75 : 0.5),
-                    backgroundColor: major ? 'rgba(28,28,30,0.55)' : 'rgba(28,28,30,0.18)',
+                    backgroundColor: major
+                      ? 'rgba(28,28,30,0.55)'
+                      : 'rgba(28,28,30,0.18)',
                   }}
                 />
               );
@@ -196,9 +206,11 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
               top: 0,
               width: scaleSize(2),
               height: scaleSize(24),
+              borderRadius: scaleSize(1),
               backgroundColor: '#1C1C1E',
             }}
           />
+
         </View>
 
         <Text

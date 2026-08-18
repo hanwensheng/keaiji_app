@@ -1,11 +1,6 @@
 import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack, router, usePathname } from 'expo-router';
-import {
-  setStatusBarHidden,
-  setStatusBarStyle,
-  setStatusBarTranslucent,
-  StatusBar,
-} from 'expo-status-bar';
+import { Stack, router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
@@ -40,28 +35,6 @@ function disableFontScaling(Component: FontScalingComponent) {
 
 disableFontScaling(Text as FontScalingComponent);
 disableFontScaling(TextInput as FontScalingComponent);
-
-const LIGHT_STATUS_BAR_ROUTES = new Set([
-  '/diy-image-crop',
-  '/design-preview',
-  '/effect-model-preview',
-  '/hot-work-detail',
-  '/material-model-preview',
-  '/my-design-detail',
-]);
-
-function RootStatusBar() {
-  const pathname = usePathname();
-  const style = LIGHT_STATUS_BAR_ROUTES.has(pathname) ? 'light' : 'dark';
-
-  useEffect(() => {
-    setStatusBarHidden(false, 'none');
-    setStatusBarTranslucent(true);
-    setStatusBarStyle(style, false);
-  }, [style]);
-
-  return <StatusBar style={style} translucent backgroundColor="transparent" />;
-}
 
 /**
  * 应用根布局。
@@ -185,7 +158,7 @@ export default function RootLayout() {
             <Stack.Screen name="legal-webview" options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="welcome-gift" options={{ headerShown: false }} />
           </Stack>
-          <RootStatusBar />
+          <StatusBar style="dark" translucent backgroundColor="transparent" />
           <GlobalToastHost />
           <NetworkFloatingMonitor />
         </ThemeProvider>

@@ -1,5 +1,7 @@
 # Keaiji App Handoff Map
 
+> 中文接收方交接主文档：[接收方交接文档.md](./接收方交接文档.md)。本文件保留为快速架构地图；外部依赖、构建、接收清单和当前工作区说明以主文档为准。
+
 > Last updated: 2026-07-15
 > Verified against commit: `f97b62c`
 > Purpose: give a new developer or coding agent the shortest reliable path to the current architecture, business invariants, change hotspots, and regression scope.
