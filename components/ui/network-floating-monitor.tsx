@@ -1,6 +1,6 @@
 import { useNetInfo } from '@react-native-community/netinfo';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, Text, useWindowDimensions, View } from 'react-native';
+import { PanResponder, Platform, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type LatencyState = 'checking' | 'online' | 'offline' | 'timeout';
@@ -280,7 +280,9 @@ async function probeLink(target: LinkProbeTarget): Promise<LinkProbeResult> {
 }
 
 export const NetworkFloatingMonitor = memo(function NetworkFloatingMonitor() {
-  const enabled = shouldShowMonitor();
+  // Web 端浏览器自带网络面板，且跨域探测会被 CORS 拦截；必须在 enabled 阶段拦截，
+  // 否则仅隐藏 UI 时 useEffects 仍会注册探测定时器。
+  const enabled = shouldShowMonitor() && Platform.OS !== 'web';
   const netInfo = useNetInfo();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
@@ -476,6 +478,7 @@ export const NetworkFloatingMonitor = memo(function NetworkFloatingMonitor() {
     };
   }, [enabled, expanded, netInfo.isConnected, netInfo.type, probeTargets]);
 
+  // Web 端已在上方 enabled 中拦截，这里仅处理开关关闭的情况。
   if (!enabled) {
     return null;
   }
