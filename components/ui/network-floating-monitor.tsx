@@ -279,10 +279,13 @@ async function probeLink(target: LinkProbeTarget): Promise<LinkProbeResult> {
   }
 }
 
+// 网络探针总开关：全面禁用中（2026-08）。开发期每 3s 请求 {API}?networkProbe=xxx，
+// 会刷屏终端/后端日志，且 web 端跨域探测会被 CORS 拦截报错。需要恢复时改为 true 即可。
+const NETWORK_PROBE_ENABLED = false;
+
 export const NetworkFloatingMonitor = memo(function NetworkFloatingMonitor() {
-  // Web 端浏览器自带网络面板，且跨域探测会被 CORS 拦截；必须在 enabled 阶段拦截，
-  // 否则仅隐藏 UI 时 useEffects 仍会注册探测定时器。
-  const enabled = shouldShowMonitor() && Platform.OS !== 'web';
+  // 必须在 enabled 阶段拦截，否则仅隐藏 UI 时 useEffects 仍会注册探测定时器。
+  const enabled = NETWORK_PROBE_ENABLED && shouldShowMonitor() && Platform.OS !== 'web';
   const netInfo = useNetInfo();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
