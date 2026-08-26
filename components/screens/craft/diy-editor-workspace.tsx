@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -11,14 +11,14 @@ import {
   ScrollView,
   Text,
   View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { captureRef } from 'react-native-view-shot';
-import Svg, { Path } from 'react-native-svg';
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { setStatusBarStyle, StatusBar } from "expo-status-bar";
+import { captureRef } from "react-native-view-shot";
+import Svg, { Path } from "react-native-svg";
 
-import { debugLog, getAccessToken } from '@/api';
+import { debugLog, getAccessToken } from "@/api";
 import {
   DIY_CANVAS_HEIGHT,
   DIY_CANVAS_WIDTH,
@@ -27,33 +27,41 @@ import {
   DIY_DEFAULT_TEXT_FONT_PRESET_KEY,
   DIY_ELEMENT_LIMIT_MESSAGE,
   DIY_TEXT_FONT_PRESETS,
-} from '@/features/diy-editor/constants';
-import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy-editor/preview-session';
-import { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
-import type { DiyDraft, DiyElement, DiyTextElement, DiyToolKey } from '@/features/diy-editor/types';
-import { hasRequiredDiyPreviewBackground } from '@/features/diy-editor/utils';
-import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
-import { useDesignScale } from '@/hooks/use-design-scale';
-import { useRequireLogin } from '@/hooks/use-require-login';
-import { pickFirstParam } from '@/utils/route-params';
-import { DiyEditorCanvas } from '@/components/diy-editor/diy-editor-canvas';
-import { DiyEditorOverview } from '@/components/diy-editor/diy-editor-overview';
+} from "@/features/diy-editor/constants";
+import {
+  buildDiyPreviewTextures,
+  createPreviewSession,
+} from "@/features/diy-editor/preview-session";
+import { useDiyEditor } from "@/features/diy-editor/use-diy-editor";
+import type {
+  DiyDraft,
+  DiyElement,
+  DiyTextElement,
+  DiyToolKey,
+} from "@/features/diy-editor/types";
+import { hasRequiredDiyPreviewBackground } from "@/features/diy-editor/utils";
+import { useBottomSafeSpacing } from "@/hooks/use-bottom-safe-spacing";
+import { useDesignScale } from "@/hooks/use-design-scale";
+import { useRequireLogin } from "@/hooks/use-require-login";
+import { pickFirstParam } from "@/utils/route-params";
+import { DiyEditorCanvas } from "@/components/diy-editor/diy-editor-canvas";
+import { DiyEditorOverview } from "@/components/diy-editor/diy-editor-overview";
 import {
   DIY_EDITOR_MAX_SCALE,
   DIY_EDITOR_MIN_SCALE,
   DiyEditorRuler,
   type DiyEditorRulerMode,
-} from '@/components/diy-editor/diy-editor-ruler';
+} from "@/components/diy-editor/diy-editor-ruler";
 import {
   DiyBackIcon,
   DiyBringToFrontIcon,
   DiyFineEditorConfirmIcon,
   DiyFineEditorDeleteIcon,
-} from '@/components/diy-editor/diy-editor-icons';
-import { DiyEditorOpacitySlider } from '@/components/diy-editor/diy-editor-opacity-slider';
-import { DiyMissingForegroundDialog } from '@/components/diy-editor/diy-missing-foreground-dialog';
-import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
-import { showGlobalToast } from '@/components/ui/toast-service';
+} from "@/components/diy-editor/diy-editor-icons";
+import { DiyEditorOpacitySlider } from "@/components/diy-editor/diy-editor-opacity-slider";
+import { DiyMissingForegroundDialog } from "@/components/diy-editor/diy-missing-foreground-dialog";
+import { BottomSheetModal } from "@/components/ui/bottom-sheet-modal";
+import { showGlobalToast } from "@/components/ui/toast-service";
 import {
   DiyCutoutPanel,
   DiyCutoutResultSheet,
@@ -61,10 +69,10 @@ import {
   DiyLayersPanel,
   DiyStickerPanel,
   DiyTextPanel,
-} from '@/components/diy-editor/panels/diy-editor-panels';
+} from "@/components/diy-editor/panels/diy-editor-panels";
 
-type ExportLayerMode = 'composite' | 'foreground' | 'background';
-const HIDDEN_DIY_TOOL_KEYS = new Set<DiyToolKey>(['cutout', 'text', 'sticker']);
+type ExportLayerMode = "composite" | "foreground" | "background";
+const HIDDEN_DIY_TOOL_KEYS = new Set<DiyToolKey>(["cutout", "text", "sticker"]);
 
 function hasVisibleSceneContent(elements: { visible: boolean }[]) {
   return elements.some((item) => item.visible);
@@ -73,20 +81,21 @@ function hasVisibleSceneContent(elements: { visible: boolean }[]) {
 function hasCompleteDraftExport(draft: DiyDraft, isDualMode: boolean) {
   return Boolean(
     draft.renderedPreviewUri &&
-      draft.printImg1Uri &&
-      (!isDualMode || draft.printImg2Uri)
+    draft.printImg1Uri &&
+    (!isDualMode || draft.printImg2Uri),
   );
 }
-type ExportCaptureResult = 'tmpfile' | 'data-uri';
+type ExportCaptureResult = "tmpfile" | "data-uri";
 
 type TextStyleDraft = Pick<
   DiyTextElement,
-  'color' | 'fontPresetKey' | 'fontFamily' | 'fontWeight' | 'fontSize'
+  "color" | "fontPresetKey" | "fontFamily" | "fontWeight" | "fontSize"
 >;
 
 const DEFAULT_TEXT_FONT_PRESET =
-  DIY_TEXT_FONT_PRESETS.find((item) => item.key === DIY_DEFAULT_TEXT_FONT_PRESET_KEY) ??
-  DIY_TEXT_FONT_PRESETS[0];
+  DIY_TEXT_FONT_PRESETS.find(
+    (item) => item.key === DIY_DEFAULT_TEXT_FONT_PRESET_KEY,
+  ) ?? DIY_TEXT_FONT_PRESETS[0];
 
 const DEFAULT_TEXT_STYLE_DRAFT: TextStyleDraft = {
   color: DIY_DEFAULT_TEXT_COLOR,
@@ -105,15 +114,16 @@ const EXPORT_LAYER_CAPTURE_DELAY_MS = 120;
 const EXPORT_CAPTURE_TIMEOUT_MS = 15000;
 const SUBMIT_EXPORT_RETRY_DELAY_MS = 700;
 const SUBMIT_EXPORT_MAX_ATTEMPTS = 3;
-const SAVE_EXPORT_MAX_ATTEMPTS = Platform.OS === 'android' ? 3 : 2;
-const SAVED_EXPORT_CAPTURE_RESULT: ExportCaptureResult = Platform.OS === 'web' ? 'data-uri' : 'tmpfile';
+const SAVE_EXPORT_MAX_ATTEMPTS = Platform.OS === "android" ? 3 : 2;
+const SAVED_EXPORT_CAPTURE_RESULT: ExportCaptureResult =
+  Platform.OS === "web" ? "data-uri" : "tmpfile";
 const MANUAL_SAVE_MIN_LOADING_MS = 1000;
-const FINE_EDITOR_360_ICON = require('../../../assets/images/ui/diy-editor/view-360.png');
-const FINE_EDITOR_DUPLICATE_ICON = require('../../../assets/images/ui/diy-editor/figma/duplicate.png');
-const FINE_EDITOR_FLIP_HORIZONTAL_ICON = require('../../../assets/images/ui/diy-editor/figma/horizontal.png');
-const FINE_EDITOR_FLIP_VERTICAL_ICON = require('../../../assets/images/ui/diy-editor/figma/vertical.png');
-const FINE_EDITOR_IMAGE_ICON = require('../../../assets/images/ui/diy-editor/image.png');
-const FINE_EDITOR_LAYERS_ICON = require('../../../assets/images/ui/diy-editor/layers.png');
+const FINE_EDITOR_360_ICON = require("../../../assets/images/ui/diy-editor/view-360.png");
+const FINE_EDITOR_DUPLICATE_ICON = require("../../../assets/images/ui/diy-editor/figma/duplicate.png");
+const FINE_EDITOR_FLIP_HORIZONTAL_ICON = require("../../../assets/images/ui/diy-editor/figma/horizontal.png");
+const FINE_EDITOR_FLIP_VERTICAL_ICON = require("../../../assets/images/ui/diy-editor/figma/vertical.png");
+const FINE_EDITOR_IMAGE_ICON = require("../../../assets/images/ui/diy-editor/image.png");
+const FINE_EDITOR_LAYERS_ICON = require("../../../assets/images/ui/diy-editor/layers.png");
 
 async function waitForNextFrame(ms = EXPORT_LAYER_CAPTURE_DELAY_MS) {
   await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -121,7 +131,10 @@ async function waitForNextFrame(ms = EXPORT_LAYER_CAPTURE_DELAY_MS) {
 }
 
 async function waitBeforeExportRetry(attempt: number) {
-  const delay = Math.min(SUBMIT_EXPORT_RETRY_DELAY_MS * Math.max(attempt, 1), 3000);
+  const delay = Math.min(
+    SUBMIT_EXPORT_RETRY_DELAY_MS * Math.max(attempt, 1),
+    3000,
+  );
   await new Promise<void>((resolve) => setTimeout(resolve, delay));
   await waitForNextFrame(80);
 }
@@ -130,7 +143,7 @@ async function waitForExportCanvasReady(readyRef: { current: boolean }) {
   const startedAt = Date.now();
   while (!readyRef.current) {
     if (Date.now() - startedAt >= EXPORT_CAPTURE_TIMEOUT_MS) {
-      throw new Error('DIY export canvas preparation timed out');
+      throw new Error("DIY export canvas preparation timed out");
     }
     await new Promise<void>((resolve) => setTimeout(resolve, 30));
   }
@@ -138,7 +151,7 @@ async function waitForExportCanvasReady(readyRef: { current: boolean }) {
 
 async function captureRefWithTimeout(
   target: Parameters<typeof captureRef>[0],
-  options: Parameters<typeof captureRef>[1]
+  options: Parameters<typeof captureRef>[1],
 ) {
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
@@ -146,26 +159,41 @@ async function captureRefWithTimeout(
     return await Promise.race([
       captureRef(target, options),
       new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(() => reject(new Error('DIY export capture timed out')), EXPORT_CAPTURE_TIMEOUT_MS);
+        timeoutId = setTimeout(
+          () => reject(new Error("DIY export capture timed out")),
+          EXPORT_CAPTURE_TIMEOUT_MS,
+        );
       }),
     ]);
   } finally {
     if (timeoutId) {
       clearTimeout(timeoutId);
     }
+    setStatusBarStyle("dark");
   }
 }
 
-function DiyEditorSheetCloseIcon({ size, color = '#999999' }: { size: number; color?: string }) {
+function DiyEditorSheetCloseIcon({
+  size,
+  color = "#999999",
+}: {
+  size: number;
+  color?: string;
+}) {
   return (
     <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
-      <Path d="M4 4L12 12M12 4L4 12" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+      <Path
+        d="M4 4L12 12M12 4L4 12"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+      />
     </Svg>
   );
 }
 
 type DiyEditorWorkspaceProps = {
-  mode: 'single' | 'dual';
+  mode: "single" | "dual";
 };
 
 function DiyLeaveConfirmSheet({
@@ -199,55 +227,61 @@ function DiyLeaveConfirmSheet({
         borderTopLeftRadius: scaleSize(24),
         borderTopRightRadius: scaleSize(24),
         paddingBottom: 0,
-      }}>
+      }}
+    >
       <View
         style={{
           minHeight: sheetHeight,
           paddingTop: scaleSize(40),
           paddingHorizontal: scaleSize(20),
           paddingBottom: bottomPadding,
-        }}>
+        }}
+      >
         <Pressable
           accessibilityRole="button"
           disabled={saving}
           onPress={onClose}
           style={{
-            position: 'absolute',
+            position: "absolute",
             top: scaleSize(10),
             right: scaleSize(6),
             width: scaleSize(44),
             height: scaleSize(44),
-            alignItems: 'center',
-            justifyContent: 'center',
+            alignItems: "center",
+            justifyContent: "center",
             opacity: saving ? 0.45 : 1,
             zIndex: 2,
-          }}>
+          }}
+        >
           <DiyEditorSheetCloseIcon size={scaleSize(16)} />
         </Pressable>
 
         <Text
           style={{
             marginHorizontal: scaleSize(20),
-            color: '#222222',
+            color: "#222222",
             fontSize: scaleSize(20),
-            fontStyle: 'normal',
-            fontWeight: '500',
-            textAlign: 'center',
+            fontStyle: "normal",
+            fontWeight: "500",
+            textAlign: "center",
             includeFontPadding: false,
-          }}>
+          }}
+        >
           您是否要返回首页？
         </Text>
         <View
           style={{
             flex: 1,
-            width: '100%',
-            justifyContent: 'flex-end',
-          }}>
+            width: "100%",
+            justifyContent: "flex-end",
+          }}
+        >
           <View
             style={{
-              flexDirection: 'row',
+              flexDirection: "row",
               gap: scaleSize(15),
-            }}>
+            }}
+          >
             <Pressable
               disabled={saving}
               onPress={onContinueEdit}
@@ -256,13 +290,20 @@ function DiyLeaveConfirmSheet({
                 height: scaleSize(50),
                 borderRadius: scaleSize(25),
                 borderWidth: 1,
-                borderColor: '#222222',
-                backgroundColor: '#FFFFFF',
-                alignItems: 'center',
-                justifyContent: 'center',
+                borderColor: "#222222",
+                backgroundColor: "#FFFFFF",
+                alignItems: "center",
+                justifyContent: "center",
                 opacity: saving ? 0.7 : 1,
-              }}>
-              <Text style={{ color: '#222222', fontSize: scaleSize(14), fontWeight: '500' }}>
+              }}
+            >
+              <Text
+                style={{
+                  color: "#222222",
+                  fontSize: scaleSize(14),
+                  fontWeight: "500",
+                }}
+              >
                 继续编辑
               </Text>
             </Pressable>
@@ -273,15 +314,22 @@ function DiyLeaveConfirmSheet({
                 flex: 1,
                 height: scaleSize(50),
                 borderRadius: scaleSize(25),
-                backgroundColor: '#222222',
-                alignItems: 'center',
-                justifyContent: 'center',
+                backgroundColor: "#222222",
+                alignItems: "center",
+                justifyContent: "center",
                 opacity: saving ? 0.7 : 1,
-              }}>
+              }}
+            >
               {saving ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '500' }}>
+                <Text
+                  style={{
+                    color: "#FFFFFF",
+                    fontSize: scaleSize(14),
+                    fontWeight: "500",
+                  }}
+                >
                   保存并返回
                 </Text>
               )}
@@ -312,7 +360,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const exportCanvasRef = useRef<View>(null);
   const exportTextureAtlasRef = useRef<View>(null);
   const selectedElementRef = useRef<DiyElement | undefined>(undefined);
-  const [fineEditorScaleBaselines, setFineEditorScaleBaselines] = useState<Record<string, number>>({});
+  const [fineEditorScaleBaselines, setFineEditorScaleBaselines] = useState<
+    Record<string, number>
+  >({});
   const fineEditorAutoSelectKeyRef = useRef<string | null>(null);
   const previewRequestTokenRef = useRef(0);
   const previewOpeningRef = useRef(false);
@@ -322,34 +372,47 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const manualSaveInFlightRef = useRef(false);
   const nativePickerActiveRef = useRef(false);
   const backgroundCheckpointPendingRef = useRef(false);
-  const [exportLayerMode, setExportLayerMode] = useState<ExportLayerMode>('composite');
+  const [exportLayerMode, setExportLayerMode] =
+    useState<ExportLayerMode>("composite");
   const [exportCanvasMounted, setExportCanvasMounted] = useState(false);
-  const [exportDraftSnapshot, setExportDraftSnapshot] = useState<DiyDraft | null>(null);
+  const [exportDraftSnapshot, setExportDraftSnapshot] =
+    useState<DiyDraft | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [, setManualSaveLoading] = useState(false);
   const [cutoutPanelVisible, setCutoutPanelVisible] = useState(false);
-  const [cutoutPanelMode, setCutoutPanelMode] = useState<'library' | 'guide'>('library');
+  const [cutoutPanelMode, setCutoutPanelMode] = useState<"library" | "guide">(
+    "library",
+  );
   const [leaveConfirmVisible, setLeaveConfirmVisible] = useState(false);
-  const [missingForegroundConfirmVisible, setMissingForegroundConfirmVisible] = useState(false);
-  const [workspaceMode, setWorkspaceMode] = useState<'overview' | 'fine-editor'>('overview');
+  const [missingForegroundConfirmVisible, setMissingForegroundConfirmVisible] =
+    useState(false);
+  const [workspaceMode, setWorkspaceMode] = useState<
+    "overview" | "fine-editor"
+  >("overview");
   const [fineEditorConfirming, setFineEditorConfirming] = useState(false);
-  const [rulerMode, setRulerMode] = useState<DiyEditorRulerMode>('scale');
-  const [textStyleDraft, setTextStyleDraft] = useState<TextStyleDraft>(DEFAULT_TEXT_STYLE_DRAFT);
+  const [rulerMode, setRulerMode] = useState<DiyEditorRulerMode>("scale");
+  const [textStyleDraft, setTextStyleDraft] = useState<TextStyleDraft>(
+    DEFAULT_TEXT_STYLE_DRAFT,
+  );
   const [editorViewportHeight, setEditorViewportHeight] = useState(0);
   const modelName = pickFirstParam(params.model)?.trim() || undefined;
   const brandName = pickFirstParam(params.brand)?.trim() || undefined;
   const routeDraftId = pickFirstParam(params.draftId) || undefined;
-  const shouldOpenCutoutGuideFromRoute = pickFirstParam(params.openCutoutGuide) === '1';
-  const shouldReturnHomeFromLoginFlow = shouldOpenCutoutGuideFromRoute && Boolean(getAccessToken());
-  const isDualMode = mode === 'dual';
+  const shouldOpenCutoutGuideFromRoute =
+    pickFirstParam(params.openCutoutGuide) === "1";
+  const shouldReturnHomeFromLoginFlow =
+    shouldOpenCutoutGuideFromRoute && Boolean(getAccessToken());
+  const isDualMode = mode === "dual";
   const baseContentHeight = scaleSize(DIY_EDITOR_CONTENT_HEIGHT);
   const editorContentScale =
-    editorViewportHeight > 0 ? Math.min(1, editorViewportHeight / baseContentHeight) : 1;
+    editorViewportHeight > 0
+      ? Math.min(1, editorViewportHeight / baseContentHeight)
+      : 1;
   const scaleEditorSize = useCallback(
     (value: number) => scaleSize(value) * editorContentScale,
-    [editorContentScale, scaleSize]
+    [editorContentScale, scaleSize],
   );
   // 高度不足时只压缩纵向内容，横向工作区始终铺满屏幕。
   // 图层仍以手机线稿为坐标系，左右越界预览则可以延伸到屏幕边缘。
@@ -412,48 +475,61 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     brandName,
   });
   const cutoutPickerLaunchLockedRef = useRef(false);
-  const pendingImagePickerSourceRef = useRef<'library' | 'camera' | null>(null);
-  const imagePickerLaunchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingImagePickerSourceRef = useRef<"library" | "camera" | null>(null);
+  const imagePickerLaunchTimeoutRef = useRef<ReturnType<
+    typeof setTimeout
+  > | null>(null);
   const pendingCutoutPickerLaunchRef = useRef(false);
-  const cutoutPickerLaunchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cutoutPickerLaunchTimeoutRef = useRef<ReturnType<
+    typeof setTimeout
+  > | null>(null);
   const consumedCutoutGuideReturnRef = useRef<string | null>(null);
 
   const assetUriMap = useMemo(() => {
-    return Object.fromEntries((draft?.assets ?? []).map((item) => [item.id, item.uri]));
+    return Object.fromEntries(
+      (draft?.assets ?? []).map((item) => [item.id, item.uri]),
+    );
   }, [draft?.assets]);
   const pendingCutoutPreviewUri = pendingCutoutAsset
-    ? assetUriMap[pendingCutoutAsset.id] ?? pendingCutoutAsset.remoteUri ?? pendingCutoutAsset.uri
+    ? (assetUriMap[pendingCutoutAsset.id] ??
+      pendingCutoutAsset.remoteUri ??
+      pendingCutoutAsset.uri)
     : undefined;
-  const selectedTextElement = selectedElement?.type === 'text' ? selectedElement : undefined;
+  const selectedTextElement =
+    selectedElement?.type === "text" ? selectedElement : undefined;
   const currentDraftId = draft?.draftId ?? routeDraftId;
   const hasEditableContent = useMemo(
     () =>
       Boolean(
         draft &&
-          [
-            ...draft.scenes.background.elements,
-            ...draft.scenes.foreground.elements,
-          ].some((element) => element.visible)
+        [
+          ...draft.scenes.background.elements,
+          ...draft.scenes.foreground.elements,
+        ].some((element) => element.visible),
       ),
-    [draft]
+    [draft],
   );
   const hasEditorLayers = useMemo(
     () =>
       Boolean(
         draft &&
-          [
-            ...draft.scenes.background.elements,
-            ...draft.scenes.foreground.elements,
-          ].length > 0
+        [
+          ...draft.scenes.background.elements,
+          ...draft.scenes.foreground.elements,
+        ].length > 0,
       ),
-    [draft]
+    [draft],
   );
   const hasPreviewBackground = Boolean(
     draft &&
-      hasRequiredDiyPreviewBackground(draft.product.craftMode, {
-        hasBackgroundContent: hasVisibleSceneContent(draft.scenes.background.elements),
-        hasForegroundContent: hasVisibleSceneContent(draft.scenes.foreground.elements),
-      })
+    hasRequiredDiyPreviewBackground(draft.product.craftMode, {
+      hasBackgroundContent: hasVisibleSceneContent(
+        draft.scenes.background.elements,
+      ),
+      hasForegroundContent: hasVisibleSceneContent(
+        draft.scenes.foreground.elements,
+      ),
+    }),
   );
   const selectedTransform =
     selectedElement && activeTransformOverride?.elementId === selectedElement.id
@@ -465,7 +541,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   }, [selectedElement]);
 
   useEffect(() => {
-    if (workspaceMode !== 'fine-editor') {
+    if (workspaceMode !== "fine-editor") {
       setFineEditorScaleBaselines({});
       return;
     }
@@ -487,8 +563,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   }, [selectedElement, workspaceMode]);
 
   useEffect(() => {
-    if (workspaceMode !== 'fine-editor' || !draft) {
-      if (workspaceMode !== 'fine-editor') {
+    if (workspaceMode !== "fine-editor" || !draft) {
+      if (workspaceMode !== "fine-editor") {
         fineEditorAutoSelectKeyRef.current = null;
       }
       return;
@@ -504,7 +580,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       return;
     }
 
-    const sceneElements = draft.scenes[draft.activeScene].elements.filter((element) => element.visible);
+    const sceneElements = draft.scenes[draft.activeScene].elements.filter(
+      (element) => element.visible,
+    );
     const topElement = sceneElements[sceneElements.length - 1];
     if (topElement) {
       selectElement(topElement.id);
@@ -524,8 +602,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       return;
     }
 
-    if (draft.activeScene !== 'foreground') {
-      selectScene('foreground');
+    if (draft.activeScene !== "foreground") {
+      selectScene("foreground");
     }
   }, [draft, isDualMode, selectScene]);
 
@@ -540,7 +618,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
   const closeAllEditorPopups = useCallback(() => {
     pendingCutoutPickerLaunchRef.current = false;
-    setCutoutPanelMode('library');
+    setCutoutPanelMode("library");
     setCutoutPanelVisible(false);
     closeTool();
   }, [closeTool]);
@@ -550,7 +628,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    * 避免两个 ActionSheet 连续切换导致 Android 卡死。
    */
   useEffect(() => {
-    if (uiState.activeTool === 'cutout') {
+    if (uiState.activeTool === "cutout") {
       setCutoutPanelVisible(true);
       return;
     }
@@ -573,7 +651,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         previewRequestTokenRef.current += 1;
         previewOpeningRef.current = false;
       };
-    }, [closeAllEditorPopups])
+    }, [closeAllEditorPopups]),
   );
 
   useFocusEffect(
@@ -584,16 +662,20 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
       void reloadDraft();
       return undefined;
-    }, [draft?.draftId, reloadDraft])
+    }, [draft?.draftId, reloadDraft]),
   );
 
   useFocusEffect(
     useCallback(() => {
-      if (!shouldOpenCutoutGuideFromRoute || !getAccessToken() || !draft?.draftId) {
+      if (
+        !shouldOpenCutoutGuideFromRoute ||
+        !getAccessToken() ||
+        !draft?.draftId
+      ) {
         return undefined;
       }
 
-      if (HIDDEN_DIY_TOOL_KEYS.has('cutout')) {
+      if (HIDDEN_DIY_TOOL_KEYS.has("cutout")) {
         return undefined;
       }
 
@@ -602,10 +684,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       }
 
       consumedCutoutGuideReturnRef.current = draft.draftId;
-      setCutoutPanelMode('guide');
-      openTool('cutout');
+      setCutoutPanelMode("guide");
+      openTool("cutout");
       return undefined;
-    }, [draft?.draftId, openTool, shouldOpenCutoutGuideFromRoute])
+    }, [draft?.draftId, openTool, shouldOpenCutoutGuideFromRoute]),
   );
 
   /**
@@ -616,9 +698,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       return;
     }
 
-    Alert.alert('提示', errorMessage, [
+    Alert.alert("提示", errorMessage, [
       {
-        text: '知道了',
+        text: "知道了",
         onPress: () => setErrorMessage(null),
       },
     ]);
@@ -628,17 +710,20 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
    * 当选中文字并打开文字面板时，自动回填文案。
    */
   useEffect(() => {
-    if (uiState.activeTool === 'text' && selectedElement?.type === 'text') {
+    if (uiState.activeTool === "text" && selectedElement?.type === "text") {
       setTextDraft(selectedElement.text);
     }
   }, [selectedElement, setTextDraft, uiState.activeTool]);
 
   useEffect(() => {
-    if (uiState.activeTool === 'text' && selectedTextElement) {
+    if (uiState.activeTool === "text" && selectedTextElement) {
       setTextStyleDraft({
         color: selectedTextElement.color,
-        fontPresetKey: selectedTextElement.fontPresetKey ?? DEFAULT_TEXT_STYLE_DRAFT.fontPresetKey,
-        fontFamily: selectedTextElement.fontFamily ?? DEFAULT_TEXT_STYLE_DRAFT.fontFamily,
+        fontPresetKey:
+          selectedTextElement.fontPresetKey ??
+          DEFAULT_TEXT_STYLE_DRAFT.fontPresetKey,
+        fontFamily:
+          selectedTextElement.fontFamily ?? DEFAULT_TEXT_STYLE_DRAFT.fontFamily,
         fontWeight: selectedTextElement.fontWeight,
         fontSize: selectedTextElement.fontSize,
       });
@@ -646,10 +731,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   }, [selectedTextElement, uiState.activeTool]);
 
   const captureCanvasForExport = useCallback(
-    async (mode: ExportLayerMode, result: ExportCaptureResult = 'tmpfile') => {
+    async (mode: ExportLayerMode, result: ExportCaptureResult = "tmpfile") => {
       const latestDraft = getCurrentDraft();
       if (!latestDraft) {
-        throw new Error('latest draft is unavailable for export');
+        throw new Error("latest draft is unavailable for export");
       }
 
       // 草稿 ref 是编辑事务的同步真值。显式锁定调用瞬间的对象快照，避免
@@ -666,16 +751,16 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         await waitForExportCanvasReady(exportCanvasReadyRef);
         await waitForNextFrame(30);
         const captureTargetRef =
-          result === 'data-uri' && mode !== 'composite'
+          result === "data-uri" && mode !== "composite"
             ? exportTextureAtlasRef.current
             : exportCanvasRef.current;
 
         if (!captureTargetRef) {
-          throw new Error('export canvas is unavailable');
+          throw new Error("export canvas is unavailable");
         }
 
         return await captureRefWithTimeout(captureTargetRef, {
-          format: 'png',
+          format: "png",
           quality: 1,
           result,
         });
@@ -686,46 +771,58 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         setExportDraftSnapshot(null);
       }
     },
-    [getCurrentDraft]
+    [getCurrentDraft],
   );
 
-  const performCaptureOrderPrintImages = useCallback(async (options?: { textureResult?: ExportCaptureResult }) => {
-    const textureResult = options?.textureResult ?? 'tmpfile';
+  const performCaptureOrderPrintImages = useCallback(
+    async (options?: { textureResult?: ExportCaptureResult }) => {
+      const textureResult = options?.textureResult ?? "tmpfile";
 
-    try {
-      await waitForNextFrame(80);
-      const compositeUri = await captureCanvasForExport('composite');
+      try {
+        await waitForNextFrame(80);
+        const compositeUri = await captureCanvasForExport("composite");
 
-      if (!isDualMode) {
-        const foregroundUri = await captureCanvasForExport('foreground', textureResult);
+        if (!isDualMode) {
+          const foregroundUri = await captureCanvasForExport(
+            "foreground",
+            textureResult,
+          );
 
-        if (!compositeUri || !foregroundUri) {
-          throw new Error('single-layer export is incomplete');
+          if (!compositeUri || !foregroundUri) {
+            throw new Error("single-layer export is incomplete");
+          }
+
+          return {
+            renderedPreviewUri: compositeUri,
+            printImg1Uri: foregroundUri,
+            printImg2Uri: undefined,
+          };
+        }
+
+        const backgroundUri = await captureCanvasForExport(
+          "background",
+          textureResult,
+        );
+        const foregroundUri = await captureCanvasForExport(
+          "foreground",
+          textureResult,
+        );
+
+        if (!compositeUri || !backgroundUri || !foregroundUri) {
+          throw new Error("dual-layer export is incomplete");
         }
 
         return {
           renderedPreviewUri: compositeUri,
-          printImg1Uri: foregroundUri,
-          printImg2Uri: undefined,
+          printImg1Uri: backgroundUri,
+          printImg2Uri: foregroundUri,
         };
+      } finally {
+        setExportLayerMode("composite");
       }
-
-      const backgroundUri = await captureCanvasForExport('background', textureResult);
-      const foregroundUri = await captureCanvasForExport('foreground', textureResult);
-
-      if (!compositeUri || !backgroundUri || !foregroundUri) {
-        throw new Error('dual-layer export is incomplete');
-      }
-
-      return {
-        renderedPreviewUri: compositeUri,
-        printImg1Uri: backgroundUri,
-        printImg2Uri: foregroundUri,
-      };
-    } finally {
-      setExportLayerMode('composite');
-    }
-  }, [captureCanvasForExport, isDualMode]);
+    },
+    [captureCanvasForExport, isDualMode],
+  );
 
   const captureOrderPrintImages = useCallback(
     async (options?: { textureResult?: ExportCaptureResult }) => {
@@ -736,12 +833,12 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
       exportQueueRef.current = currentTask.then(
         () => undefined,
-        () => undefined
+        () => undefined,
       );
 
       return currentTask;
     },
-    [performCaptureOrderPrintImages]
+    [performCaptureOrderPrintImages],
   );
 
   /**
@@ -756,27 +853,29 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       try {
         return await captureOrderPrintImages();
       } catch (error) {
-        if (submitExportCancelledRef.current || attempt === SUBMIT_EXPORT_MAX_ATTEMPTS) {
+        if (
+          submitExportCancelledRef.current ||
+          attempt === SUBMIT_EXPORT_MAX_ATTEMPTS
+        ) {
           throw error;
         }
 
         debugLog(
-          'diy-editor',
-          'submit export retry',
+          "diy-editor",
+          "submit export retry",
           {
             attempt,
             message: error instanceof Error ? error.message : String(error),
           },
-          'warn'
+          "warn",
         );
 
         await waitBeforeExportRetry(attempt);
       }
     }
 
-    throw new Error('DIY submit export retry limit reached');
+    throw new Error("DIY submit export retry limit reached");
   }, [captureOrderPrintImages]);
-
 
   /**
    * 打开预览。
@@ -787,7 +886,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     }
 
     if (pendingCutoutAsset) {
-      showGlobalToast('请先确认或取消当前抠图结果');
+      showGlobalToast("请先确认或取消当前抠图结果");
       return;
     }
 
@@ -795,11 +894,15 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     if (
       !currentDraft ||
       !hasRequiredDiyPreviewBackground(currentDraft.product.craftMode, {
-        hasBackgroundContent: hasVisibleSceneContent(currentDraft.scenes.background.elements),
-        hasForegroundContent: hasVisibleSceneContent(currentDraft.scenes.foreground.elements),
+        hasBackgroundContent: hasVisibleSceneContent(
+          currentDraft.scenes.background.elements,
+        ),
+        hasForegroundContent: hasVisibleSceneContent(
+          currentDraft.scenes.foreground.elements,
+        ),
       })
     ) {
-      showGlobalToast('请先设置背景图');
+      showGlobalToast("请先设置背景图");
       return;
     }
 
@@ -816,29 +919,37 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           const latestDraft = getCurrentDraft() ?? draft;
           const hasAnyVisibleContent = Boolean(
             latestDraft &&
-              [
-                ...latestDraft.scenes.background.elements,
-                ...latestDraft.scenes.foreground.elements,
-              ].some((element) => element.visible)
+            [
+              ...latestDraft.scenes.background.elements,
+              ...latestDraft.scenes.foreground.elements,
+            ].some((element) => element.visible),
           );
-          let exportImages: Awaited<ReturnType<typeof captureOrderPrintImages>> | undefined;
+          let exportImages:
+            | Awaited<ReturnType<typeof captureOrderPrintImages>>
+            | undefined;
           let liveCaptureError: unknown;
 
           if (hasAnyVisibleContent) {
             try {
-              exportImages = await captureOrderPrintImages({ textureResult: 'tmpfile' });
+              exportImages = await captureOrderPrintImages({
+                textureResult: "tmpfile",
+              });
             } catch (error) {
               liveCaptureError = error;
               debugLog(
-                'diy-editor',
-                'live preview capture failed, trying persisted images',
-                { message: error instanceof Error ? error.message : String(error) },
-                'warn'
+                "diy-editor",
+                "live preview capture failed, trying persisted images",
+                {
+                  message:
+                    error instanceof Error ? error.message : String(error),
+                },
+                "warn",
               );
             }
           }
 
-          const previewImages = exportImages ??
+          const previewImages =
+            exportImages ??
             (latestDraft?.renderedPreviewUri && latestDraft.printImg1Uri
               ? {
                   renderedPreviewUri: latestDraft.renderedPreviewUri,
@@ -846,10 +957,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                   printImg2Uri: latestDraft.printImg2Uri,
                 }
               : undefined);
-          const uri = previewImages?.renderedPreviewUri ?? latestDraft?.product.caseBackImageUri ?? latestDraft?.product.caseBaseImageUri;
+          const uri =
+            previewImages?.renderedPreviewUri ??
+            latestDraft?.product.caseBackImageUri ??
+            latestDraft?.product.caseBaseImageUri;
 
           if (hasAnyVisibleContent && !uri) {
-            throw liveCaptureError ?? new Error('preview image is unavailable');
+            throw liveCaptureError ?? new Error("preview image is unavailable");
           }
 
           if (previewRequestTokenRef.current !== requestToken) {
@@ -860,14 +974,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             ? hasVisibleSceneContent(latestDraft.scenes.foreground.elements)
             : false;
           const previewTextures = buildDiyPreviewTextures({
-            craftMode: isDualMode ? 'dual' : 'single',
+            craftMode: isDualMode ? "dual" : "single",
             printImg1Uri: previewImages?.printImg1Uri,
             printImg2Uri: previewImages?.printImg2Uri,
             hasForegroundContent,
           });
           const sessionId = createPreviewSession({
-            source: 'editor',
-            title: '预览',
+            source: "editor",
+            title: "预览",
             imageUri: uri,
             modelUrl: latestDraft?.product.caseModelGlbUri,
             modelName: latestDraft?.product.modelName,
@@ -875,7 +989,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             brandLogoUri: latestDraft?.product.brandLogoUri,
             effectLabel: latestDraft?.product.effectLabel,
             materialLabel: latestDraft?.product.materialLabel,
-            baseTextureUri: latestDraft?.product.caseBackImageUri ?? latestDraft?.product.caseBaseImageUri,
+            baseTextureUri:
+              latestDraft?.product.caseBackImageUri ??
+              latestDraft?.product.caseBaseImageUri,
             caseMaterialTextureUri: latestDraft?.product.caseMaterialImageUri,
             maskTextureUri: latestDraft?.product.caseMaskImageUri,
             ...previewTextures,
@@ -883,14 +999,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             allowZRotation: false,
           });
           router.push({
-            pathname: '/design-preview',
+            pathname: "/design-preview",
             params: { sessionId },
           });
           didNavigate = true;
           previewOpeningRef.current = false;
           setPreviewing(false);
         } catch {
-          showGlobalToast('预览生成失败，请稍后重试');
+          showGlobalToast("预览生成失败，请稍后重试");
         } finally {
           if (!didNavigate) {
             previewOpeningRef.current = false;
@@ -899,83 +1015,104 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         }
       })();
     });
-  }, [captureOrderPrintImages, closeAllEditorPopups, draft, getCurrentDraft, isDualMode, pendingCutoutAsset, router]);
-
+  }, [
+    captureOrderPrintImages,
+    closeAllEditorPopups,
+    draft,
+    getCurrentDraft,
+    isDualMode,
+    pendingCutoutAsset,
+    router,
+  ]);
 
   /**
    * 立即保存。
    */
-  const handleSave = useCallback(async (options?: { showLoading?: boolean }) => {
-    const showLoading = options?.showLoading !== false;
+  const handleSave = useCallback(
+    async (options?: { showLoading?: boolean }) => {
+      const showLoading = options?.showLoading !== false;
 
-    if (showLoading && manualSaveInFlightRef.current) {
-      return;
-    }
+      if (showLoading && manualSaveInFlightRef.current) {
+        return;
+      }
 
-    const startedAt = Date.now();
-    if (showLoading) {
-      manualSaveInFlightRef.current = true;
-      setManualSaveLoading(true);
-    }
+      const startedAt = Date.now();
+      if (showLoading) {
+        manualSaveInFlightRef.current = true;
+        setManualSaveLoading(true);
+      }
 
-    try {
-      let exportImages: Awaited<ReturnType<typeof captureOrderPrintImages>> | undefined;
+      try {
+        let exportImages:
+          | Awaited<ReturnType<typeof captureOrderPrintImages>>
+          | undefined;
 
-      for (let attempt = 1; attempt <= SAVE_EXPORT_MAX_ATTEMPTS; attempt += 1) {
-        try {
-          exportImages = await captureOrderPrintImages({ textureResult: SAVED_EXPORT_CAPTURE_RESULT });
-          break;
-        } catch (error) {
-          if (attempt === SAVE_EXPORT_MAX_ATTEMPTS) {
-            throw error;
+        for (
+          let attempt = 1;
+          attempt <= SAVE_EXPORT_MAX_ATTEMPTS;
+          attempt += 1
+        ) {
+          try {
+            exportImages = await captureOrderPrintImages({
+              textureResult: SAVED_EXPORT_CAPTURE_RESULT,
+            });
+            break;
+          } catch (error) {
+            if (attempt === SAVE_EXPORT_MAX_ATTEMPTS) {
+              throw error;
+            }
+
+            debugLog(
+              "diy-editor",
+              "retrying saved export capture after transient failure",
+              {
+                attempt,
+                message: error instanceof Error ? error.message : String(error),
+              },
+              "warn",
+            );
+            await waitBeforeExportRetry(attempt);
+          }
+        }
+
+        if (!exportImages) {
+          throw new Error("saved export is unavailable");
+        }
+
+        const savedDraft = await saveNow({
+          ...exportImages,
+        });
+
+        if (!savedDraft || !hasCompleteDraftExport(savedDraft, isDualMode)) {
+          throw new Error("saved draft export is incomplete");
+        }
+
+        return savedDraft;
+      } catch {
+        // 保存失败已由编辑器状态承接，避免频繁点击时弹出原生提示。
+        return null;
+      } finally {
+        if (showLoading) {
+          const remainingLoadingMs =
+            MANUAL_SAVE_MIN_LOADING_MS - (Date.now() - startedAt);
+
+          if (remainingLoadingMs > 0) {
+            await new Promise<void>((resolve) =>
+              setTimeout(resolve, remainingLoadingMs),
+            );
           }
 
-          debugLog(
-            'diy-editor',
-            'retrying saved export capture after transient failure',
-            {
-              attempt,
-              message: error instanceof Error ? error.message : String(error),
-            },
-            'warn'
-          );
-          await waitBeforeExportRetry(attempt);
+          manualSaveInFlightRef.current = false;
+          setManualSaveLoading(false);
         }
       }
-
-      if (!exportImages) {
-        throw new Error('saved export is unavailable');
-      }
-
-      const savedDraft = await saveNow({
-        ...exportImages,
-      });
-
-      if (!savedDraft || !hasCompleteDraftExport(savedDraft, isDualMode)) {
-        throw new Error('saved draft export is incomplete');
-      }
-
-      return savedDraft;
-    } catch {
-      // 保存失败已由编辑器状态承接，避免频繁点击时弹出原生提示。
-      return null;
-    } finally {
-      if (showLoading) {
-        const remainingLoadingMs = MANUAL_SAVE_MIN_LOADING_MS - (Date.now() - startedAt);
-
-        if (remainingLoadingMs > 0) {
-          await new Promise<void>((resolve) => setTimeout(resolve, remainingLoadingMs));
-        }
-
-        manualSaveInFlightRef.current = false;
-        setManualSaveLoading(false);
-      }
-    }
-  }, [captureOrderPrintImages, isDualMode, saveNow]);
+    },
+    [captureOrderPrintImages, isDualMode, saveNow],
+  );
 
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState !== 'active') {
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState !== "active") {
         if (
           hasEditableContent &&
           !nativePickerActiveRef.current &&
@@ -1014,21 +1151,21 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         const savedDraft = await handleSave({ showLoading: false });
 
         if (!savedDraft) {
-          throw new Error('fine editor draft save failed');
+          throw new Error("fine editor draft save failed");
         }
       }
 
       closeTool();
       selectElement(undefined);
-      setWorkspaceMode('overview');
+      setWorkspaceMode("overview");
     } catch (error) {
       debugLog(
-        'diy-editor',
-        'fine editor return save failed',
+        "diy-editor",
+        "fine editor return save failed",
         { message: error instanceof Error ? error.message : String(error) },
-        'warn'
+        "warn",
       );
-      showGlobalToast('保存设计失败，请稍后重试');
+      showGlobalToast("保存设计失败，请稍后重试");
     } finally {
       setFineEditorConfirming(false);
     }
@@ -1053,7 +1190,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         ? currentDraft.scenes.background.elements.length +
           currentDraft.scenes.foreground.elements.length
         : 0;
-      const shouldReturnToOverview = workspaceMode === 'fine-editor' && totalElementCount <= 1;
+      const shouldReturnToOverview =
+        workspaceMode === "fine-editor" && totalElementCount <= 1;
 
       deleteElementById(elementId);
 
@@ -1064,14 +1202,20 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       closeTool();
       selectElement(undefined);
       requestAnimationFrame(() => {
-        setWorkspaceMode('overview');
+        setWorkspaceMode("overview");
       });
     },
-    [closeTool, deleteElementById, getCurrentDraft, selectElement, workspaceMode]
+    [
+      closeTool,
+      deleteElementById,
+      getCurrentDraft,
+      selectElement,
+      workspaceMode,
+    ],
   );
 
   const runImagePicker = useCallback(
-    async (source: 'library' | 'camera') => {
+    async (source: "library" | "camera") => {
       nativePickerActiveRef.current = true;
 
       try {
@@ -1080,7 +1224,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         nativePickerActiveRef.current = false;
       }
     },
-    [addImageFromPicker]
+    [addImageFromPicker],
   );
 
   const launchPendingImagePicker = useCallback(() => {
@@ -1100,7 +1244,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   }, [runImagePicker]);
 
   const handleSelectImageSource = useCallback(
-    (source: 'library' | 'camera') => {
+    (source: "library" | "camera") => {
       pendingImagePickerSourceRef.current = source;
       closeTool();
 
@@ -1113,7 +1257,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         launchPendingImagePicker();
       }, 220);
     },
-    [closeTool, launchPendingImagePicker]
+    [closeTool, launchPendingImagePicker],
   );
 
   const handleAfterCloseImagePanel = useCallback(() => {
@@ -1134,7 +1278,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     }
 
     if (pendingCutoutAsset) {
-      showGlobalToast('请先确认或取消当前抠图结果');
+      showGlobalToast("请先确认或取消当前抠图结果");
       return;
     }
 
@@ -1142,7 +1286,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
     if (!hasUnsavedChanges) {
       if (shouldReturnHomeFromLoginFlow) {
-        router.replace('/home');
+        router.replace("/home");
         return;
       }
 
@@ -1151,7 +1295,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         return;
       }
 
-      router.replace('/home');
+      router.replace("/home");
       return;
     }
 
@@ -1178,7 +1322,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         const savedDraft = await handleSave({ showLoading: false });
 
         if (!savedDraft) {
-          throw new Error('leave export failed');
+          throw new Error("leave export failed");
         }
       }
     } catch {
@@ -1187,7 +1331,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     }
 
     if (shouldReturnHomeFromLoginFlow) {
-      router.replace('/home');
+      router.replace("/home");
       return;
     }
 
@@ -1196,26 +1340,35 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       return;
     }
 
-    router.replace('/home');
-  }, [handleSave, hasEditableContent, leaving, router, shouldReturnHomeFromLoginFlow]);
+    router.replace("/home");
+  }, [
+    handleSave,
+    hasEditableContent,
+    leaving,
+    router,
+    shouldReturnHomeFromLoginFlow,
+  ]);
 
   useFocusEffect(
     useCallback(() => {
-      if (Platform.OS !== 'android') {
+      if (Platform.OS !== "android") {
         return undefined;
       }
 
-      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-        if (workspaceMode === 'fine-editor') {
-          void handleConfirmFineEditor();
-        } else {
-          handleRequestLeave();
-        }
-        return true;
-      });
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => {
+          if (workspaceMode === "fine-editor") {
+            void handleConfirmFineEditor();
+          } else {
+            handleRequestLeave();
+          }
+          return true;
+        },
+      );
 
       return () => subscription.remove();
-    }, [handleConfirmFineEditor, handleRequestLeave, workspaceMode])
+    }, [handleConfirmFineEditor, handleRequestLeave, workspaceMode]),
   );
 
   /** 提交制作后直接进入订单确认，订单页继续承接登录和支付。 */
@@ -1225,11 +1378,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     }
 
     if (pendingCutoutAsset) {
-      showGlobalToast('请先确认或取消当前抠图结果');
+      showGlobalToast("请先确认或取消当前抠图结果");
       return;
     }
 
-    let submitStage = 'prepare';
+    let submitStage = "prepare";
 
     try {
       setMissingForegroundConfirmVisible(false);
@@ -1238,37 +1391,48 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       // 每次提交都在当前页面的隐藏导出画布重新生成组合预览和印刷图。
       // 不能复用旧缩略图，否则慢速图片加载期间曾截到的裸机图会一路带到订单。
       await waitForNextFrame();
-      submitStage = 'capture';
+      submitStage = "capture";
       const exportImages = await captureOrderPrintImagesForSubmit();
-      submitStage = 'save';
+      submitStage = "save";
       const savedDraft = await submitDraft({
         ...exportImages,
       });
 
       if (!savedDraft) {
-        throw new Error('submit draft failed');
+        throw new Error("submit draft failed");
       }
-      router.replace({ pathname: '/order-confirm', params: { draftId: savedDraft.draftId } });
+      router.replace({
+        pathname: "/order-confirm",
+        params: { draftId: savedDraft.draftId },
+      });
     } catch (error) {
       debugLog(
-        'diy-editor',
-        'submit failed',
+        "diy-editor",
+        "submit failed",
         {
           stage: submitStage,
           mode,
           message: error instanceof Error ? error.message : String(error),
         },
-        'error'
+        "error",
       );
-      if (submitStage === 'capture') {
-        showGlobalToast('成品生成失败，请返回编辑页重试');
+      if (submitStage === "capture") {
+        showGlobalToast("成品生成失败，请返回编辑页重试");
       } else {
-        showGlobalToast('设计保存失败，请稍后重试');
+        showGlobalToast("设计保存失败，请稍后重试");
       }
     } finally {
       setSubmitting(false);
     }
-  }, [captureOrderPrintImagesForSubmit, closeAllEditorPopups, mode, pendingCutoutAsset, router, submitDraft, submitting]);
+  }, [
+    captureOrderPrintImagesForSubmit,
+    closeAllEditorPopups,
+    mode,
+    pendingCutoutAsset,
+    router,
+    submitDraft,
+    submitting,
+  ]);
 
   const handleRequestSubmit = useCallback(() => {
     if (leaving || submitting) {
@@ -1276,12 +1440,12 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     }
 
     if (pendingCutoutAsset) {
-      showGlobalToast('请先确认或取消当前抠图结果');
+      showGlobalToast("请先确认或取消当前抠图结果");
       return;
     }
 
     if (!hasEditableContent) {
-      showGlobalToast('请先添加设计图，再提交制作');
+      showGlobalToast("请先添加设计图，再提交制作");
       return;
     }
 
@@ -1298,14 +1462,24 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     }
 
     void handleSubmit();
-  }, [closeAllEditorPopups, draft, getCurrentDraft, handleSubmit, hasEditableContent, isDualMode, leaving, pendingCutoutAsset, submitting]);
+  }, [
+    closeAllEditorPopups,
+    draft,
+    getCurrentDraft,
+    handleSubmit,
+    hasEditableContent,
+    isDualMode,
+    leaving,
+    pendingCutoutAsset,
+    submitting,
+  ]);
 
   /**
    * 点击画布元素时自动切换到对应场景。
    */
   const handlePressElement = useCallback(
     (element: DiyElement) => {
-      if (!isDualMode && element.scene !== 'foreground') {
+      if (!isDualMode && element.scene !== "foreground") {
         return;
       }
 
@@ -1315,7 +1489,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
       selectElement(element.id);
     },
-    [draft?.activeScene, isDualMode, selectElement]
+    [draft?.activeScene, isDualMode, selectElement],
   );
 
   /**
@@ -1326,27 +1500,27 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       return;
     }
 
-    if (HIDDEN_DIY_TOOL_KEYS.has('text')) {
+    if (HIDDEN_DIY_TOOL_KEYS.has("text")) {
       return;
     }
 
     setTextDraft(selectedTextElement.text);
-    openTool('text');
+    openTool("text");
   }, [openTool, selectedTextElement, setTextDraft]);
 
   const buildCutoutGuideReturnTo = useCallback(() => {
     const returnToParams = new URLSearchParams();
     if (currentDraftId) {
-      returnToParams.set('draftId', currentDraftId);
+      returnToParams.set("draftId", currentDraftId);
     } else {
       if (modelName) {
-        returnToParams.set('model', modelName);
+        returnToParams.set("model", modelName);
       }
       if (brandName) {
-        returnToParams.set('brand', brandName);
+        returnToParams.set("brand", brandName);
       }
     }
-    returnToParams.set('openCutoutGuide', '1');
+    returnToParams.set("openCutoutGuide", "1");
     return `/diy-editor?${returnToParams.toString()}`;
   }, [brandName, currentDraftId, modelName]);
 
@@ -1369,19 +1543,21 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         return;
       }
 
-      if (tool !== 'layers' && isAtElementLimit) {
+      if (tool !== "layers" && isAtElementLimit) {
         setErrorMessage(DIY_ELEMENT_LIMIT_MESSAGE);
         closeTool();
         return;
       }
 
-      if (tool === 'cutout' && !requireLogin(buildCutoutGuideReturnTo())) {
+      if (tool === "cutout" && !requireLogin(buildCutoutGuideReturnTo())) {
         closeAllEditorPopups();
         return;
       }
 
-      if (tool === 'cutout') {
-        setCutoutPanelMode(cutoutLibraryAssets.length > 0 ? 'library' : 'guide');
+      if (tool === "cutout") {
+        setCutoutPanelMode(
+          cutoutLibraryAssets.length > 0 ? "library" : "guide",
+        );
       }
 
       openTool(tool);
@@ -1397,7 +1573,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       requireLogin,
       setErrorMessage,
       uiState.activeTool,
-    ]
+    ],
   );
 
   /**
@@ -1407,7 +1583,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     const nextText = textDraft.trim();
 
     if (!nextText) {
-      Alert.alert('请输入文字', '文字内容不能为空。');
+      Alert.alert("请输入文字", "文字内容不能为空。");
       return;
     }
 
@@ -1418,7 +1594,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     }
 
     addTextElement(nextText, textStyleDraft);
-  }, [addTextElement, closeTool, selectedTextElement, textDraft, textStyleDraft, updateSelectedTextContent]);
+  }, [
+    addTextElement,
+    closeTool,
+    selectedTextElement,
+    textDraft,
+    textStyleDraft,
+    updateSelectedTextContent,
+  ]);
 
   /**
    * 抠图工具点击上传时，先切到说明视图。
@@ -1431,14 +1614,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       return;
     }
 
-    setCutoutPanelMode('guide');
+    setCutoutPanelMode("guide");
   }, [buildCutoutGuideReturnTo, closeAllEditorPopups, requireLogin]);
 
   /**
    * 关闭抠图面板。
    */
   const handleCloseCutoutPanel = useCallback(() => {
-    setCutoutPanelMode('library');
+    setCutoutPanelMode("library");
     closeTool();
   }, [closeTool]);
 
@@ -1455,7 +1638,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   }, [addCutoutToCanvas, pendingCutoutAsset?.id]);
 
   const handleBlockedPendingCutoutClose = useCallback(() => {
-    showGlobalToast('请先确认或取消当前抠图结果');
+    showGlobalToast("请先确认或取消当前抠图结果");
   }, []);
 
   /**
@@ -1468,7 +1651,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
     cutoutPickerLaunchLockedRef.current = true;
     pendingCutoutPickerLaunchRef.current = true;
-    setCutoutPanelMode('library');
+    setCutoutPanelMode("library");
     closeTool();
   }, [closeTool]);
 
@@ -1506,26 +1689,36 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     (assetId: string) => {
       void removeCutoutAsset(assetId);
     },
-    [removeCutoutAsset]
+    [removeCutoutAsset],
   );
 
   if (isLoading) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#F2F2F2', alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: '#222222', fontSize: scaleSize(14) }}>正在加载 DIY 编辑器...</Text>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: "#F2F2F2",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Text style={{ color: "#222222", fontSize: scaleSize(14) }}>
+          正在加载 DIY 编辑器...
+        </Text>
       </View>
     );
   }
 
   if (!draft || !activeScene) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#F2F2F2' }}>
+      <View style={{ flex: 1, backgroundColor: "#F2F2F2" }}>
         <View
           style={{
             paddingTop: insets.top,
             height: insets.top + scaleSize(52),
-            justifyContent: 'center',
-          }}>
+            justifyContent: "center",
+          }}
+        >
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="返回"
@@ -1534,21 +1727,35 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               if (router.canGoBack()) {
                 router.back();
               } else {
-                router.replace('/home');
+                router.replace("/home");
               }
             }}
             style={{
               marginLeft: scaleSize(14),
               width: scaleSize(36),
               height: scaleSize(36),
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
             <DiyBackIcon size={scaleSize(22)} color="#222222" />
           </Pressable>
         </View>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: scaleSize(32) }}>
-          <Text style={{ color: '#222222', fontSize: scaleSize(15), textAlign: 'center' }}>
+        <View
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            paddingHorizontal: scaleSize(32),
+          }}
+        >
+          <Text
+            style={{
+              color: "#222222",
+              fontSize: scaleSize(15),
+              textAlign: "center",
+            }}
+          >
             当前设计加载失败，请返回首页重新进入
           </Text>
         </View>
@@ -1566,10 +1773,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         collapsable={false}
         pointerEvents="none"
         style={{
-          position: 'absolute',
+          position: "absolute",
           left: -canvasRenderHeight - scaleSize(240),
           top: insets.top + scaleEditorSize(DIY_CANVAS_FRAME_TOP),
-        }}>
+        }}
+      >
         <View
           ref={exportTextureAtlasRef}
           collapsable={false}
@@ -1578,11 +1786,12 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           style={{
             width: canvasRenderHeight,
             height: canvasRenderHeight,
-            backgroundColor: 'rgba(0,0,0,0)',
-            overflow: 'hidden',
-            alignItems: 'flex-start',
-            justifyContent: 'flex-start',
-          }}>
+            backgroundColor: "rgba(0,0,0,0)",
+            overflow: "hidden",
+            alignItems: "flex-start",
+            justifyContent: "flex-start",
+          }}
+        >
           <DiyEditorCanvas
             key={`${exportDraftSnapshot.updatedAt}:${exportLayerMode}`}
             ref={exportCanvasRef}
@@ -1599,21 +1808,21 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             displayScale={canvasDisplayScale}
             interactiveSceneKey={undefined}
             showBackgroundLayer={
-              exportLayerMode === 'background' ||
-              (exportLayerMode === 'composite' && isDualMode)
+              exportLayerMode === "background" ||
+              (exportLayerMode === "composite" && isDualMode)
             }
             showForegroundLayer={
-              exportLayerMode === 'foreground' ||
+              exportLayerMode === "foreground" ||
               // 组合导出必须包含双层设计，不能跟随当前正在编辑的场景隐藏另一层。
-              exportLayerMode === 'composite'
+              exportLayerMode === "composite"
             }
             backgroundLayerOpacity={1}
-            showCaseOverlay={exportLayerMode === 'composite'}
+            showCaseOverlay={exportLayerMode === "composite"}
             caseBaseImageUri={exportDraftSnapshot.product.caseBaseImageUri}
             caseBackImageUri={exportDraftSnapshot.product.caseBackImageUri}
             // 导出图由真机图 + 镜头编辑图 + 用户背景/前景图组成；线稿只用于精调页。
             caseMaskImageUri={exportDraftSnapshot.product.caseMaskImageUri}
-            transparentBackground={exportLayerMode !== 'composite'}
+            transparentBackground={exportLayerMode !== "composite"}
             ignoreElementOpacity
             onRenderReadyChange={(ready) => {
               exportCanvasReadyRef.current = ready;
@@ -1624,7 +1833,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     );
   };
 
-  if (workspaceMode === 'overview') {
+  if (workspaceMode === "overview") {
     return (
       <>
         <StatusBar style="dark" translucent backgroundColor="transparent" />
@@ -1637,30 +1846,30 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           onBack={handleRequestLeave}
           onSelectScene={(scene) => {
             if (
-              scene === 'foreground' &&
+              scene === "foreground" &&
               !draft.summary.hasBackgroundContent &&
               !draft.summary.hasForegroundContent
             ) {
-              showGlobalToast('请先完成背景图设计');
+              showGlobalToast("请先完成背景图设计");
               return;
             }
             selectScene(scene);
             selectElement(undefined);
           }}
           onEdit={() => {
-            setRulerMode('scale');
-            setWorkspaceMode('fine-editor');
+            setRulerMode("scale");
+            setWorkspaceMode("fine-editor");
           }}
           onUpload={(source) => {
             void runImagePicker(source).then((didAddImage) => {
               if (!didAddImage) return;
-              setRulerMode('scale');
-              setWorkspaceMode('fine-editor');
+              setRulerMode("scale");
+              setWorkspaceMode("fine-editor");
             });
           }}
           onPreview={handleOpenPreview}
           onNext={() => {
-            selectScene('foreground');
+            selectScene("foreground");
             selectElement(undefined);
           }}
           onSubmit={handleRequestSubmit}
@@ -1688,18 +1897,19 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#F2F2F2' }}>
+    <View style={{ flex: 1, backgroundColor: "#F2F2F2" }}>
       <StatusBar style="dark" translucent backgroundColor="transparent" />
       <View
         pointerEvents="box-none"
         style={{
           paddingTop: insets.top,
           height: insets.top + scaleSize(52),
-          justifyContent: 'center',
-          position: 'relative',
+          justifyContent: "center",
+          position: "relative",
           zIndex: 100,
           elevation: 100,
-        }}>
+        }}
+      >
         <Pressable
           accessibilityRole="button"
           disabled={fineEditorConfirming}
@@ -1710,21 +1920,62 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             }
             void handleConfirmFineEditor();
           }}
-          style={{ position: 'absolute', left: scaleSize(14), top: insets.top + scaleSize(14), width: scaleSize(24), height: scaleSize(24), alignItems: 'center', justifyContent: 'center', zIndex: 101, elevation: 101 }}>
+          style={{
+            position: "absolute",
+            left: scaleSize(14),
+            top: insets.top + scaleSize(14),
+            width: scaleSize(24),
+            height: scaleSize(24),
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 101,
+            elevation: 101,
+          }}
+        >
           <DiyBackIcon size={scaleSize(24)} />
         </Pressable>
-        <Text style={{ color: '#15171E', fontSize: scaleSize(16), fontWeight: '500', textAlign: 'center' }}>
-          {isDualMode ? `编辑-${draft.activeScene === 'background' ? '背景图' : '前景图'}` : '编辑'}
+        <Text
+          style={{
+            color: "#15171E",
+            fontSize: scaleSize(16),
+            fontWeight: "500",
+            textAlign: "center",
+          }}
+        >
+          {isDualMode
+            ? `编辑-${draft.activeScene === "background" ? "背景图" : "前景图"}`
+            : "编辑"}
         </Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="360°View"
-          accessibilityState={{ disabled: fineEditorConfirming || previewing || !hasPreviewBackground }}
+          accessibilityState={{
+            disabled:
+              fineEditorConfirming || previewing || !hasPreviewBackground,
+          }}
           disabled={fineEditorConfirming || previewing || !hasPreviewBackground}
           onPress={handleOpenPreview}
           hitSlop={10}
-          style={{ position: 'absolute', right: scaleSize(12), top: insets.top + scaleSize(10), width: scaleSize(32), height: scaleSize(32), alignItems: 'center', justifyContent: 'center', opacity: (fineEditorConfirming || previewing || !hasPreviewBackground) ? 0.45 : 1, zIndex: 101, elevation: 101 }}>
-          <Image source={FINE_EDITOR_360_ICON} style={{ width: scaleSize(24), height: scaleSize(24) }} />
+          style={{
+            position: "absolute",
+            right: scaleSize(12),
+            top: insets.top + scaleSize(10),
+            width: scaleSize(32),
+            height: scaleSize(32),
+            alignItems: "center",
+            justifyContent: "center",
+            opacity:
+              fineEditorConfirming || previewing || !hasPreviewBackground
+                ? 0.45
+                : 1,
+            zIndex: 101,
+            elevation: 101,
+          }}
+        >
+          <Image
+            source={FINE_EDITOR_360_ICON}
+            style={{ width: scaleSize(24), height: scaleSize(24) }}
+          />
         </Pressable>
       </View>
 
@@ -1735,61 +1986,63 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         style={{
           flex: 1,
           width: contentWidth,
-          alignSelf: 'center',
-          position: 'relative',
+          alignSelf: "center",
+          position: "relative",
           zIndex: 1,
-          justifyContent: 'center',
+          justifyContent: "center",
           // 精调素材可移出手机壳轮廓，但只能显示在 header 与底部工具区之间。
-          overflow: 'hidden',
-        }}>
+          overflow: "hidden",
+        }}
+      >
         <View
           style={{
             height: contentHeight,
-            width: '100%',
-            position: 'relative',
-          }}>
+            width: "100%",
+            position: "relative",
+          }}
+        >
           <Pressable
             onPress={() => selectElement(undefined)}
             style={{
-              position: 'absolute',
+              position: "absolute",
               left: 0,
               top: 0,
               bottom: 0,
               width: canvasFrameLeft,
-              backgroundColor: 'transparent',
+              backgroundColor: "transparent",
             }}
           />
           <Pressable
             onPress={() => selectElement(undefined)}
             style={{
-              position: 'absolute',
+              position: "absolute",
               left: canvasFrameLeft + canvasRenderWidth,
               top: 0,
               right: 0,
               bottom: 0,
-              backgroundColor: 'transparent',
+              backgroundColor: "transparent",
             }}
           />
           <Pressable
             onPress={() => selectElement(undefined)}
             style={{
-              position: 'absolute',
+              position: "absolute",
               left: canvasFrameLeft,
               top: 0,
               width: canvasRenderWidth,
               height: canvasFrameTop,
-              backgroundColor: 'transparent',
+              backgroundColor: "transparent",
             }}
           />
           <Pressable
             onPress={() => selectElement(undefined)}
             style={{
-              position: 'absolute',
+              position: "absolute",
               left: canvasFrameLeft,
               top: canvasFrameTop + canvasRenderHeight,
               width: canvasRenderWidth,
               bottom: 0,
-              backgroundColor: 'transparent',
+              backgroundColor: "transparent",
             }}
           />
           {/*
@@ -1798,33 +2051,37 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
            */}
           {isDualMode ? (
             <View
-              pointerEvents={draft.activeScene === 'foreground' ? 'auto' : 'none'}
+              pointerEvents={
+                draft.activeScene === "foreground" ? "auto" : "none"
+              }
               style={{
-                position: 'absolute',
+                position: "absolute",
                 left: scaleEditorSize(DIY_OPACITY_SLIDER_LEFT),
                 top: opacitySliderTop,
                 zIndex: 1,
-                opacity: draft.activeScene === 'foreground' ? 1 : 0,
-              }}>
+                opacity: draft.activeScene === "foreground" ? 1 : 0,
+              }}
+            >
               <DiyEditorOpacitySlider
                 label="背景图透明度"
                 value={draft.scenes.foreground.backgroundOpacity}
-                onChange={(value) => updateSceneOpacity('foreground', value)}
+                onChange={(value) => updateSceneOpacity("foreground", value)}
               />
             </View>
           ) : null}
 
           <View
-            pointerEvents={fineEditorConfirming ? 'none' : 'box-none'}
+            pointerEvents={fineEditorConfirming ? "none" : "box-none"}
             style={{
-              position: 'absolute',
+              position: "absolute",
               left: 0,
               right: 0,
               top: 0,
               height: contentHeight,
-              overflow: 'visible',
+              overflow: "visible",
               zIndex: 1,
-            }}>
+            }}
+          >
             <DiyEditorCanvas
               ref={canvasRef}
               backgroundScene={draft.scenes.background}
@@ -1853,9 +2110,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               canvasOffsetY={canvasFrameTop}
               interactiveSceneKey={draft.activeScene}
               showBackgroundLayer={isDualMode}
-              showForegroundLayer={!isDualMode || draft.activeScene === 'foreground'}
+              showForegroundLayer={
+                !isDualMode || draft.activeScene === "foreground"
+              }
               backgroundLayerOpacity={
-                isDualMode && draft.activeScene === 'foreground'
+                isDualMode && draft.activeScene === "foreground"
                   ? draft.scenes.foreground.backgroundOpacity
                   : 1
               }
@@ -1870,36 +2129,41 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
           <View
             style={{
-              position: 'absolute',
+              position: "absolute",
               left: scaleSize(38),
               right: scaleSize(38),
               bottom: 0,
               height: scaleEditorSize(45),
-              overflow: 'hidden',
+              overflow: "hidden",
               zIndex: 30,
               elevation: 30,
-            }}>
+            }}
+          >
             <DiyEditorRuler
               mode={rulerMode}
               disabled={!selectedElement || fineEditorConfirming}
               value={
-                rulerMode === 'rotate'
-                  ? selectedTransform?.rotation ?? 0
+                rulerMode === "rotate"
+                  ? (selectedTransform?.rotation ?? 0)
                   : selectedElement && selectedTransform
                     ? Math.max(
                         DIY_EDITOR_MIN_SCALE,
                         Math.min(
                           DIY_EDITOR_MAX_SCALE,
                           selectedTransform.width /
-                            Math.max(fineEditorScaleBaselines[selectedElement.id] ?? selectedTransform.width, 1)
-                        )
+                            Math.max(
+                              fineEditorScaleBaselines[selectedElement.id] ??
+                                selectedTransform.width,
+                              1,
+                            ),
+                        ),
                       )
                     : 1
               }
               onBegin={beginElementGesture}
               onChange={(value) => {
                 if (!selectedElement || !selectedTransform) return;
-                if (rulerMode === 'rotate') {
+                if (rulerMode === "rotate") {
                   updateSelectedTransform({ rotation: value });
                   return;
                 }
@@ -1907,7 +2171,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                 const current = selectedTransform;
                 const baselineWidth = Math.max(
                   fineEditorScaleBaselines[selectedElement.id] ?? current.width,
-                  1
+                  1,
                 );
                 const nextWidth = baselineWidth * value;
                 const ratio = nextWidth / Math.max(current.width, 1);
@@ -1927,26 +2191,38 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
       {renderExportCanvas()}
 
-      <View style={{ height: scaleSize(172), position: 'relative' }}>
+      <View style={{ height: scaleSize(172), position: "relative" }}>
         <Pressable
           disabled={fineEditorConfirming}
-          onPress={() => handlePressTool('image')}
-          style={{ position: 'absolute', left: scaleSize(20), top: scaleSize(26), width: scaleSize(24), height: scaleSize(36) }}>
-          <Image source={FINE_EDITOR_IMAGE_ICON} resizeMode="contain" style={{ width: '100%', height: '100%' }} />
+          onPress={() => handlePressTool("image")}
+          style={{
+            position: "absolute",
+            left: scaleSize(20),
+            top: scaleSize(26),
+            width: scaleSize(24),
+            height: scaleSize(36),
+          }}
+        >
+          <Image
+            source={FINE_EDITOR_IMAGE_ICON}
+            resizeMode="contain"
+            style={{ width: "100%", height: "100%" }}
+          />
         </Pressable>
 
         <View
           style={{
-            position: 'absolute',
+            position: "absolute",
             left: scaleSize(65),
             top: scaleSize(16),
             width: scaleSize(245),
             height: scaleSize(56),
             borderRadius: scaleSize(28),
             borderWidth: 0.5,
-            borderColor: 'rgba(34,34,34,0.1)',
-            overflow: 'hidden',
-          }}>
+            borderColor: "rgba(34,34,34,0.1)",
+            overflow: "hidden",
+          }}
+        >
           <ScrollView
             horizontal
             bounces={false}
@@ -1954,19 +2230,39 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{
               flexGrow: 1,
-              height: '100%',
+              height: "100%",
               paddingHorizontal: scaleSize(8),
-              alignItems: 'center',
+              alignItems: "center",
               gap: scaleSize(4),
-              justifyContent: 'center',
-            }}>
-          {[
-              { key: 'duplicate', label: '复制', icon: FINE_EDITOR_DUPLICATE_ICON, onPress: duplicateSelectedElement },
-              { key: 'front', label: '置顶', onPress: () => moveSelectedLayerToEdge('front') },
-              ...(rulerMode === 'rotate'
+              justifyContent: "center",
+            }}
+          >
+            {[
+              {
+                key: "duplicate",
+                label: "复制",
+                icon: FINE_EDITOR_DUPLICATE_ICON,
+                onPress: duplicateSelectedElement,
+              },
+              {
+                key: "front",
+                label: "置顶",
+                onPress: () => moveSelectedLayerToEdge("front"),
+              },
+              ...(rulerMode === "rotate"
                 ? [
-                    { key: 'horizontal', label: '水平', icon: FINE_EDITOR_FLIP_HORIZONTAL_ICON, onPress: () => flipSelectedElement('horizontal') },
-                    { key: 'vertical', label: '垂直', icon: FINE_EDITOR_FLIP_VERTICAL_ICON, onPress: () => flipSelectedElement('vertical') },
+                    {
+                      key: "horizontal",
+                      label: "水平",
+                      icon: FINE_EDITOR_FLIP_HORIZONTAL_ICON,
+                      onPress: () => flipSelectedElement("horizontal"),
+                    },
+                    {
+                      key: "vertical",
+                      label: "垂直",
+                      icon: FINE_EDITOR_FLIP_VERTICAL_ICON,
+                      onPress: () => flipSelectedElement("vertical"),
+                    },
                   ]
                 : []),
             ].map((item) => (
@@ -1977,29 +2273,44 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                 style={{
                   width: scaleSize(57),
                   height: scaleSize(42),
-                  alignItems: 'center',
-                  justifyContent: 'flex-start',
+                  alignItems: "center",
+                  justifyContent: "flex-start",
                   opacity: selectedElement ? 1 : 0.35,
-                }}>
-                {item.key === 'front' ? (
-                  <View style={{ marginTop: scaleSize(4), width: scaleSize(16), height: scaleSize(16) }}>
-                    <DiyBringToFrontIcon size={scaleSize(16)} color="rgba(28,28,30,0.7)" />
+                }}
+              >
+                {item.key === "front" ? (
+                  <View
+                    style={{
+                      marginTop: scaleSize(4),
+                      width: scaleSize(16),
+                      height: scaleSize(16),
+                    }}
+                  >
+                    <DiyBringToFrontIcon
+                      size={scaleSize(16)}
+                      color="rgba(28,28,30,0.7)"
+                    />
                   </View>
                 ) : (
                   <Image
                     source={item.icon!}
                     resizeMode="contain"
-                    style={{ marginTop: scaleSize(4), width: scaleSize(16), height: scaleSize(16) }}
+                    style={{
+                      marginTop: scaleSize(4),
+                      width: scaleSize(16),
+                      height: scaleSize(16),
+                    }}
                   />
                 )}
                 <Text
                   style={{
                     marginTop: scaleSize(4),
                     width: scaleSize(57),
-                    color: 'rgba(28,28,30,0.7)',
+                    color: "rgba(28,28,30,0.7)",
                     fontSize: scaleSize(12),
-                    textAlign: 'center',
-                  }}>
+                    textAlign: "center",
+                  }}
+                >
                   {item.label}
                 </Text>
               </Pressable>
@@ -2009,47 +2320,65 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
         <Pressable
           disabled={fineEditorConfirming}
-          onPress={() => handlePressTool('layers')}
-          style={{ position: 'absolute', left: scaleSize(331), top: scaleSize(26), width: scaleSize(24), height: scaleSize(36) }}>
-          <Image source={FINE_EDITOR_LAYERS_ICON} resizeMode="contain" style={{ width: '100%', height: '100%' }} />
+          onPress={() => handlePressTool("layers")}
+          style={{
+            position: "absolute",
+            left: scaleSize(331),
+            top: scaleSize(26),
+            width: scaleSize(24),
+            height: scaleSize(36),
+          }}
+        >
+          <Image
+            source={FINE_EDITOR_LAYERS_ICON}
+            resizeMode="contain"
+            style={{ width: "100%", height: "100%" }}
+          />
         </Pressable>
 
         <View
           style={{
-            position: 'absolute',
+            position: "absolute",
             left: scaleSize(139.5),
             top: scaleSize(99),
             width: scaleSize(96),
             height: scaleSize(28),
-            flexDirection: 'row',
+            flexDirection: "row",
             gap: scaleSize(40),
-          }}>
-          {(['scale', 'rotate'] as const).map((item) => {
+          }}
+        >
+          {(["scale", "rotate"] as const).map((item) => {
             const active = rulerMode === item;
             return (
               <Pressable
                 key={item}
                 disabled={fineEditorConfirming}
                 onPress={() => setRulerMode(item)}
-                style={{ width: scaleSize(28), height: scaleSize(28), position: 'relative' }}>
+                style={{
+                  width: scaleSize(28),
+                  height: scaleSize(28),
+                  position: "relative",
+                }}
+              >
                 <Text
                   style={{
                     width: scaleSize(28),
-                    color: active ? '#1C1C1E' : 'rgba(28,28,30,0.5)',
+                    color: active ? "#1C1C1E" : "rgba(28,28,30,0.5)",
                     fontSize: scaleSize(14),
-                    textAlign: 'center',
-                  }}>
-                  {item === 'scale' ? '缩放' : '旋转'}
+                    textAlign: "center",
+                  }}
+                >
+                  {item === "scale" ? "缩放" : "旋转"}
                 </Text>
                 {active ? (
                   <View
                     style={{
-                      position: 'absolute',
+                      position: "absolute",
                       left: 0,
                       bottom: 0,
                       width: scaleSize(28),
                       height: scaleSize(2),
-                      backgroundColor: '#1C1C1E',
+                      backgroundColor: "#1C1C1E",
                     }}
                   />
                 ) : null}
@@ -2066,13 +2395,37 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               handleDeleteEditorElement(currentSelectedElement.id);
             }
           }}
-          style={{ position: 'absolute', left: scaleSize(20), top: scaleSize(88), width: scaleSize(50), height: scaleSize(50), borderRadius: scaleSize(25), backgroundColor: '#1C1C1E', alignItems: 'center', justifyContent: 'center', opacity: selectedElement && !fineEditorConfirming ? 1 : 0.32 }}>
+          style={{
+            position: "absolute",
+            left: scaleSize(20),
+            top: scaleSize(88),
+            width: scaleSize(50),
+            height: scaleSize(50),
+            borderRadius: scaleSize(25),
+            backgroundColor: "#1C1C1E",
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: selectedElement && !fineEditorConfirming ? 1 : 0.32,
+          }}
+        >
           <DiyFineEditorDeleteIcon size={scaleSize(24)} />
         </Pressable>
         <Pressable
           disabled={!hasEditorLayers || fineEditorConfirming}
           onPress={() => void handleConfirmFineEditor()}
-          style={{ position: 'absolute', right: scaleSize(20), top: scaleSize(88), width: scaleSize(50), height: scaleSize(50), borderRadius: scaleSize(25), backgroundColor: '#1C1C1E', alignItems: 'center', justifyContent: 'center', opacity: hasEditorLayers && !fineEditorConfirming ? 1 : 0.32 }}>
+          style={{
+            position: "absolute",
+            right: scaleSize(20),
+            top: scaleSize(88),
+            width: scaleSize(50),
+            height: scaleSize(50),
+            borderRadius: scaleSize(25),
+            backgroundColor: "#1C1C1E",
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: hasEditorLayers && !fineEditorConfirming ? 1 : 0.32,
+          }}
+        >
           {fineEditorConfirming ? (
             <ActivityIndicator size="small" color="#FFFFFF" />
           ) : (
@@ -2082,11 +2435,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       </View>
 
       <DiyImagePanel
-        visible={uiState.activeTool === 'image'}
+        visible={uiState.activeTool === "image"}
         onClose={closeTool}
         onAfterClose={handleAfterCloseImagePanel}
-        onSelectFromCamera={() => handleSelectImageSource('camera')}
-        onSelectFromAlbum={() => handleSelectImageSource('library')}
+        onSelectFromCamera={() => handleSelectImageSource("camera")}
+        onSelectFromAlbum={() => handleSelectImageSource("library")}
       />
 
       <DiyCutoutPanel
@@ -2105,30 +2458,34 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       />
 
       <DiyTextPanel
-        visible={uiState.activeTool === 'text'}
+        visible={uiState.activeTool === "text"}
         onClose={closeTool}
         value={textDraft}
         onChangeText={setTextDraft}
         onSubmit={handleSubmitText}
-        editingExisting={selectedElement?.type === 'text'}
+        editingExisting={selectedElement?.type === "text"}
       />
 
       <DiyStickerPanel
-        visible={uiState.activeTool === 'sticker'}
+        visible={uiState.activeTool === "sticker"}
         onClose={closeTool}
         presets={stickerPresets}
         onSelectSticker={addStickerElement}
       />
 
       <DiyLayersPanel
-        visible={uiState.activeTool === 'layers'}
+        visible={uiState.activeTool === "layers"}
         onClose={closeTool}
         layers={orderedLayerElements}
         selectedElementId={selectedElement?.id}
         assetUriMap={assetUriMap}
         onSelectLayer={(elementId) => selectElement(elementId)}
-        onBringLayerToFront={(elementId) => moveLayerToEdgeById(elementId, 'front')}
-        onSendLayerToBack={(elementId) => moveLayerToEdgeById(elementId, 'back')}
+        onBringLayerToFront={(elementId) =>
+          moveLayerToEdgeById(elementId, "front")
+        }
+        onSendLayerToBack={(elementId) =>
+          moveLayerToEdgeById(elementId, "back")
+        }
         onDeleteLayer={(elementId) => {
           if (selectedElementRef.current?.id === elementId) {
             handleDeleteEditorElement(elementId);
