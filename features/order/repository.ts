@@ -1184,7 +1184,8 @@ async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderPro
 
   const printImg1 = await uploadOrderPrintImage({
     fileName: `${draft.draftId || 'design'}-print-1.png`,
-    localUri: draft.printImg1Uri ?? draft.summary.printImg1Uri,
+    // 工厂合成图（定位图尺寸）优先上传；未完成合成时回退到编辑导出的设计图。
+    localUri: draft.factoryCompositeImg1Uri ?? draft.printImg1Uri ?? draft.summary.printImg1Uri,
     remoteUri: draft.printImg1RemoteUri ?? draft.summary.printImg1RemoteUri,
   });
 
@@ -1197,7 +1198,8 @@ async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderPro
   if (craftMode === 'dual') {
     printImg2 = await uploadOrderPrintImage({
       fileName: `${draft.draftId || 'design'}-print-2.png`,
-      localUri: draft.printImg2Uri ?? draft.summary.printImg2Uri,
+      // 工厂合成图（定位图尺寸）优先上传；未完成合成时回退到编辑导出的设计图。
+      localUri: draft.factoryCompositeImg2Uri ?? draft.printImg2Uri ?? draft.summary.printImg2Uri,
       remoteUri: draft.printImg2RemoteUri ?? draft.summary.printImg2RemoteUri,
     });
 

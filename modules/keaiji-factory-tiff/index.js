@@ -2,16 +2,16 @@ import { NativeModules } from 'react-native';
 
 const nativeModule = NativeModules.KeaijiFactoryTiff;
 
-export function generateFactoryTiff(input) {
-  if (!nativeModule?.generateFactoryTiff) {
+export function composeFactoryPng(input) {
+  if (!nativeModule?.composeFactoryPng) {
     return Promise.reject(
-      new Error('当前安装包暂不支持工厂 TIFF 合成，请重新安装最新开发包。')
+      new Error('当前安装包暂不支持工厂图合成，请重新安装最新开发包。')
     );
   }
 
-  return nativeModule.generateFactoryTiff(input);
+  return nativeModule.composeFactoryPng(input);
 }
 
 export default {
-  generateFactoryTiff,
+  composeFactoryPng,
 };

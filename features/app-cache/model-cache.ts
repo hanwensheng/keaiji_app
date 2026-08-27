@@ -180,7 +180,18 @@ async function downloadModelToCache(uri: string, resourceKind: ModelCacheResourc
 
   try {
     await deleteFileIfExists(tempUri);
-    await FileSystem.downloadAsync(uri, tempUri);
+    // 图片资源未下发 Cache-Control 时,okhttp 会按 Last-Modified 走启发式缓存,
+    // 同 URL 的重新下载仍可能拿到更新前的旧图(如线稿图换图未换 URL)。对图片
+    // 追加时间戳参数使缓存 key 失效,配合 no-cache 请求头,确保下载内容始终
+    // 来自服务器最新资源。GLB 模型体积大且靠 URL 版本化更新,保留 HTTP 缓存
+    // 以节省重复下载流量。
+    const bustCache = resourceKind === 'image';
+    const downloadUri = bustCache
+      ? `${uri}${uri.includes('?') ? '&' : '?'}t=${Date.now()}`
+      : uri;
+    await FileSystem.downloadAsync(downloadUri, tempUri, {
+      headers: bustCache ? { 'Cache-Control': 'no-cache, no-store', Pragma: 'no-cache' } : undefined,
+    });
     await deleteFileIfExists(targetUri);
     await FileSystem.moveAsync({
       from: tempUri,

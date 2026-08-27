@@ -226,6 +226,8 @@ export function createImageLikeElement(params: {
   height: number;
 }): DiyElement {
   const now = createNowIsoString();
+  // 保持“所见即所得”：新元素 contain 居中，由用户自行调整大小；
+  // 合成图忠实反映画布内容，未铺满的区域以空白/透明代替。
   const fitSize = calculateAssetFitSize(params.width, params.height);
 
   return {
@@ -410,6 +412,11 @@ export function createEmptyDraft(params: {
     factoryTifGeneratedAt: undefined,
     factoryTifTemplateKey: undefined,
     factoryTifError: undefined,
+    factoryCompositeStatus: 'idle',
+    factoryCompositeImg1Uri: undefined,
+    factoryCompositeImg2Uri: undefined,
+    factoryCompositeGeneratedAt: undefined,
+    factoryCompositeError: undefined,
     pendingCutoutAssetId: undefined,
     pendingCutoutSceneKey: undefined,
     summary: {

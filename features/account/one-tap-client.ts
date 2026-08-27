@@ -389,7 +389,7 @@ export async function warmUpOneTapLoginPage() {
   }
 }
 
-export async function requestOneTapAccessToken() {
+export async function requestOneTapAccessToken(): Promise<OneTapTokenPayload> {
   if (ONE_TAP_DEBUG_ACCESS_TOKEN) {
     return {
       accessToken: ONE_TAP_DEBUG_ACCESS_TOKEN,

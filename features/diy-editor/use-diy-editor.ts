@@ -40,6 +40,7 @@ import type {
 } from './types';
 import {
   buildDraftSummary,
+  calculateAssetFitSize,
   canAddDiyElement,
   clamp,
   cloneDraft,
@@ -48,6 +49,7 @@ import {
   createNowIsoString,
   createStickerElement,
   createTextElement,
+  getCenteredTransform,
   getSortedElements,
   getDiyElementCount,
   moveSceneElementLayer,
@@ -1171,6 +1173,74 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   );
 
   /**
+   * 双击图片：一键铺满画布（cover + 画布尺寸），再次双击还原 contain 居中。
+   * contain 下拖动只能撑大元素框，照片内容受原图比例限制四周留白；
+   * 提供显式铺满避免“虚线框铺满 ≠ 照片铺满”的误判，保证印刷图无留白。
+   * 单层工艺的主印刷图存放在 foreground 场景、双层在 background 场景，两场景均支持。
+   * 返回新的内容模式（'cover' | 'contain'），元素不可操作时返回 null。
+   */
+  const toggleFillImage = useCallback(
+    (elementId: string): 'cover' | 'contain' | null => {
+      const currentDraft = draftRef.current;
+      if (!currentDraft) {
+        return null;
+      }
+
+      const sceneEntry = (['background', 'foreground'] as const)
+        .map((sceneKey) => ({
+          sceneKey,
+          element: currentDraft.scenes[sceneKey].elements.find((item) => item.id === elementId),
+        }))
+        .find((entry) => entry.element);
+      const element = sceneEntry?.element;
+      if (!sceneEntry || !element || element.type !== 'image') {
+        return null;
+      }
+
+      const isFilled =
+        element.contentMode === 'cover' &&
+        element.transform.width === DIY_CANVAS_WIDTH &&
+        element.transform.height === DIY_CANVAS_HEIGHT;
+      const asset = currentDraft.assets.find((item) => item.id === element.assetId);
+      const nextContentMode: 'cover' | 'contain' = isFilled ? 'contain' : 'cover';
+
+      updateScene(
+        sceneEntry.sceneKey,
+        (sceneValue) =>
+          replaceSceneElement(sceneValue, element.id, (target) => {
+            if (isFilled) {
+              // 还原：按素材原比例适配居中，恢复“所见即所得”留白。
+              const fitSize = calculateAssetFitSize(asset?.width ?? 0, asset?.height ?? 0);
+              return {
+                ...target,
+                contentMode: 'contain',
+                transform: getCenteredTransform(fitSize.width, fitSize.height),
+              };
+            }
+
+            // 铺满：cover 裁剪铺满整张画布，印刷图四周无留白。
+            return {
+              ...target,
+              contentMode: 'cover',
+              transform: {
+                x: 0,
+                y: 0,
+                width: DIY_CANVAS_WIDTH,
+                height: DIY_CANVAS_HEIGHT,
+                rotation: 0,
+                flipX: false,
+                flipY: false,
+              },
+            };
+          }),
+        { withHistory: true }
+      );
+      return nextContentMode;
+    },
+    [updateScene]
+  );
+
+  /**
    * 复制当前选中元素。
    */
   const duplicateSelectedElement = useCallback(() => {
@@ -1475,6 +1545,15 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         if (options?.printImg2RemoteUri !== undefined) {
           nextDraft.printImg2RemoteUri = options.printImg2RemoteUri;
         }
+        // 印刷图已更新，旧的工厂合成图（定位图叠加）随之失效。
+        // 必须重置状态，否则订单确认页会复用上次合成的旧成图。
+        if (options?.printImg1Uri !== undefined || options?.printImg2Uri !== undefined) {
+          nextDraft.factoryCompositeStatus = 'idle';
+          nextDraft.factoryCompositeImg1Uri = undefined;
+          nextDraft.factoryCompositeImg2Uri = undefined;
+          nextDraft.factoryCompositeGeneratedAt = undefined;
+          nextDraft.factoryCompositeError = undefined;
+        }
         nextDraft.updatedAt = createNowIsoString();
 
         const savedDraft = await saveDiyDraft(nextDraft);
@@ -1542,6 +1621,15 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       }
       if (options?.printImg2RemoteUri !== undefined) {
         nextDraft.printImg2RemoteUri = options.printImg2RemoteUri;
+      }
+      // 印刷图已更新，旧的工厂合成图（定位图叠加）随之失效。
+      // 必须重置状态，否则订单确认页会复用上次合成的旧成图。
+      if (options?.printImg1Uri !== undefined || options?.printImg2Uri !== undefined) {
+        nextDraft.factoryCompositeStatus = 'idle';
+        nextDraft.factoryCompositeImg1Uri = undefined;
+        nextDraft.factoryCompositeImg2Uri = undefined;
+        nextDraft.factoryCompositeGeneratedAt = undefined;
+        nextDraft.factoryCompositeError = undefined;
       }
       nextDraft.updatedAt = createNowIsoString();
 
@@ -1777,6 +1865,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     toggleSelectedVisible,
     toggleSelectedLocked,
     deleteElementById,
+    toggleFillImage,
     undo,
     redo,
     saveNow,

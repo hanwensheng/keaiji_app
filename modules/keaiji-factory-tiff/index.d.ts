@@ -1,37 +1,21 @@
-export type FactoryTiffBounds = {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-};
-
-export type GenerateFactoryTiffInput = {
-  baseImageUri: string;
-  guideImageUri: string;
-  foregroundImageUri: string;
-  backgroundImageUri?: string;
+export type ComposeFactoryPngInput = {
+  designImageUri: string;
+  knifeImageUri: string;
   outputUri: string;
-  width: number;
-  height: number;
-  dpi: number;
-  foregroundBounds: FactoryTiffBounds;
-  backgroundBounds?: FactoryTiffBounds;
 };
 
-export type GenerateFactoryTiffResult = {
+export type ComposeFactoryPngResult = {
   uri: string;
   width: number;
   height: number;
-  dpi: number;
-  colorMode: 'CMYK';
 };
 
-export function generateFactoryTiff(
-  input: GenerateFactoryTiffInput
-): Promise<GenerateFactoryTiffResult>;
+export function composeFactoryPng(
+  input: ComposeFactoryPngInput
+): Promise<ComposeFactoryPngResult>;
 
 declare const _default: {
-  generateFactoryTiff: typeof generateFactoryTiff;
+  composeFactoryPng: typeof composeFactoryPng;
 };
 
 export default _default;

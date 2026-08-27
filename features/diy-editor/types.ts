@@ -338,16 +338,26 @@ export type DiyDraft = {
   printImg2Uri?: string;
   /** 下单用印刷图 2 远端地址。 */
   printImg2RemoteUri?: string;
-  /** 工厂 TIFF 本地合成状态。 */
+  /** 工厂 TIFF 本地合成状态(已废弃,保留字段兼容历史草稿)。 */
   factoryTifStatus?: 'idle' | 'generating' | 'ready' | 'failed';
-  /** 工厂 TIFF 本地 URI。 */
+  /** 工厂 TIFF 本地 URI(已废弃,保留字段兼容历史草稿)。 */
   factoryTifUri?: string;
-  /** 工厂 TIFF 最近生成时间。 */
+  /** 工厂 TIFF 最近生成时间(已废弃,保留字段兼容历史草稿)。 */
   factoryTifGeneratedAt?: string;
-  /** 工厂 TIFF 模板 key。 */
+  /** 工厂 TIFF 模板 key(已废弃,保留字段兼容历史草稿)。 */
   factoryTifTemplateKey?: string;
-  /** 工厂 TIFF 最近失败原因。 */
+  /** 工厂 TIFF 最近失败原因(已废弃,保留字段兼容历史草稿)。 */
   factoryTifError?: string;
+  /** 工厂合成图本地生成状态(出血+居中叠加定位图,下单支付时触发)。 */
+  factoryCompositeStatus?: 'idle' | 'generating' | 'ready' | 'failed';
+  /** 工厂合成图 1 本地 URI(单层为最终合成图;双层为背景层)。 */
+  factoryCompositeImg1Uri?: string;
+  /** 工厂合成图 2 本地 URI(双层为前景层)。 */
+  factoryCompositeImg2Uri?: string;
+  /** 工厂合成图最近生成时间。 */
+  factoryCompositeGeneratedAt?: string;
+  /** 工厂合成图最近失败原因。 */
+  factoryCompositeError?: string;
   /** 等待用户确认是否添加到画布的抠图结果资产 ID。 */
   pendingCutoutAssetId?: string;
   /** 等待确认抠图结果应插入的目标场景。 */

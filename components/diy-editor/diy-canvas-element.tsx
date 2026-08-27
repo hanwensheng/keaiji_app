@@ -12,6 +12,8 @@ type DiyCanvasElementProps = {
   isInteractive: boolean;
   /** 渲染缩放系数。 */
   renderScale: number;
+  /** 元素垂直方向渲染缩放系数,导出画布线稿图与逻辑画布比例不一致时独立提供。 */
+  renderScaleY?: number;
   /** 元素相对交互承载区的水平原点。 */
   offsetX?: number;
   /** 元素相对交互承载区的垂直原点。 */
@@ -38,6 +40,7 @@ const DiyCanvasElementBase = ({
   isSelected,
   isInteractive,
   renderScale,
+  renderScaleY,
   offsetX = 0,
   offsetY = 0,
   layerOpacity,
@@ -53,12 +56,13 @@ const DiyCanvasElementBase = ({
   // inactive scenes and the selected element must let the shared selection
   // overlay own drag, scale, and rotate gestures on both platforms.
   const pointerEvents = disablePress || isSelected || !isInteractive ? 'none' : 'auto';
+  const elementScaleY = renderScaleY ?? renderScale;
   const baseStyle = {
     position: 'absolute' as const,
     left: offsetX + element.transform.x * renderScale,
-    top: offsetY + element.transform.y * renderScale,
+    top: offsetY + element.transform.y * elementScaleY,
     width: element.transform.width * renderScale,
-    height: element.transform.height * renderScale,
+    height: element.transform.height * elementScaleY,
     transform: [{ rotate: `${element.transform.rotation}deg` }],
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
@@ -177,8 +181,8 @@ export const DiyCanvasElement = memo(DiyCanvasElementBase, (prev, next) => {
     (prev.element.type !== 'image' && prev.element.type !== 'cutout'
       ? true
       : (next.element.type === 'image' || next.element.type === 'cutout') &&
-        prev.element.assetId === next.element.assetId &&
-        prev.element.contentMode === next.element.contentMode) &&
+      prev.element.assetId === next.element.assetId &&
+      prev.element.contentMode === next.element.contentMode) &&
     prev.element.transform.x === next.element.transform.x &&
     prev.element.transform.y === next.element.transform.y &&
     prev.element.transform.width === next.element.transform.width &&
@@ -191,6 +195,7 @@ export const DiyCanvasElement = memo(DiyCanvasElementBase, (prev, next) => {
     prev.isSelected === next.isSelected &&
     prev.isInteractive === next.isInteractive &&
     prev.renderScale === next.renderScale &&
+    prev.renderScaleY === next.renderScaleY &&
     prev.offsetX === next.offsetX &&
     prev.offsetY === next.offsetY &&
     prev.layerOpacity === next.layerOpacity &&

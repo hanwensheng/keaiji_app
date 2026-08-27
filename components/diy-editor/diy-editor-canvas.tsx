@@ -10,6 +10,7 @@ import {
 } from '@/features/diy-editor/flipped-image-cache';
 import {
   resolveDiyLineArtInnerClip,
+  toLineArtPreviewUri,
   type DiyLineArtInnerClip,
 } from '@/features/diy-editor/line-art-inner-clip';
 import type { DiyElement, DiyScene } from '@/features/diy-editor/types';
@@ -58,12 +59,27 @@ type DiyEditorCanvasProps = {
   onDeleteSelected?: () => void;
   /** 双击当前选中的文字元素时触发。 */
   onDoubleTapSelectedText?: () => void;
+  /** 双击当前选中的图片时触发，用于一键铺满画布/还原。 */
+  onDoubleTapFillImage?: (elementId: string) => void;
   /** 选中框缩放/旋转控制点操作时同步底部刻度尺模式。 */
   onSelectTransformMode?: (mode: 'scale' | 'rotate') => void;
   /** 画布视口缩放系数，用于把手势位移换算回逻辑坐标。 */
   viewportScale?: number;
   /** 视觉显示缩放，仅影响画布在页面里的展示大小。 */
   displayScale?: number;
+  /** 导出画布渲染宽度(像素)，覆盖 displayScale 计算，用于高分辨率导出。 */
+  renderWidth?: number;
+  /** 导出画布渲染高度(像素)，覆盖 displayScale 计算，用于高分辨率导出。 */
+  renderHeight?: number;
+  /** 导出内容区像素宽度(线稿区，不含出血)。提供时元素按内容区对齐缩放，
+   * 而不是铺满整个画布，保证与编辑画布“线稿铺满”的所见即所得一致。 */
+  renderContentWidth?: number;
+  /** 导出内容区像素高度(线稿区，不含出血)，与 renderContentWidth 配套。 */
+  renderContentHeight?: number;
+  /** 内容区在导出画布内的水平偏移(出血像素)，作为元素渲染原点。 */
+  renderContentOffsetX?: number;
+  /** 内容区在导出画布内的垂直偏移(出血像素)。 */
+  renderContentOffsetY?: number;
   /** 主编辑态交互承载区宽度，默认等于手机壳画布宽度。 */
   interactionWidth?: number;
   /** 主编辑态交互承载区高度，默认等于手机壳画布高度。 */
@@ -120,9 +136,16 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     onFinishGesture,
     onDeleteSelected,
     onDoubleTapSelectedText,
+    onDoubleTapFillImage,
     onSelectTransformMode,
     viewportScale = 1,
     displayScale = 1,
+    renderWidth,
+    renderHeight,
+    renderContentWidth,
+    renderContentHeight,
+    renderContentOffsetX = 0,
+    renderContentOffsetY = 0,
     interactionWidth,
     interactionHeight,
     canvasOffsetX = 0,
@@ -145,8 +168,8 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   ref
 ) {
   const { scaleSize } = useDesignScale();
-  const canvasWidth = scaleSize(DIY_CANVAS_WIDTH) * displayScale;
-  const canvasHeight = scaleSize(DIY_CANVAS_HEIGHT) * displayScale;
+  const canvasWidth = renderWidth ?? scaleSize(DIY_CANVAS_WIDTH) * displayScale;
+  const canvasHeight = renderHeight ?? scaleSize(DIY_CANVAS_HEIGHT) * displayScale;
   const rootWidth = interactionWidth ?? canvasWidth;
   const rootHeight = interactionHeight ?? canvasHeight;
   // Android 的 SVG 图层既要覆盖交互视口，也要覆盖完整手机壳画布。
@@ -154,12 +177,30 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   // rootHeight，用户图层会先于壳体底图被截断，从而在底部露出一条壳体白边。
   const androidLayerViewportWidth = Math.max(rootWidth, canvasOffsetX + canvasWidth);
   const androidLayerViewportHeight = Math.max(rootHeight, canvasOffsetY + canvasHeight);
-  const renderScale = canvasWidth / DIY_CANVAS_WIDTH;
+  // 工厂图导出时画布 = 线稿区 + 四周出血;元素必须与线稿区(编辑所见的内容边界)
+  // 对齐,而不是铺满含出血的画布——否则设计内容相对壳体整体放大约一个出血位,
+  // 编辑时贴边的内容在合成图上会超出壳体可见区。
+  const renderScale = renderContentWidth
+    ? renderContentWidth / DIY_CANVAS_WIDTH
+    : canvasWidth / DIY_CANVAS_WIDTH;
+  // 线稿图与逻辑画布(220×460)比例不完全一致时，导出画布允许 X/Y 独立缩放，
+  // 与编辑画布中线稿图拉伸铺满的所见即所得保持一致。
+  const renderScaleY = renderContentHeight
+    ? renderContentHeight / DIY_CANVAS_HEIGHT
+    : renderHeight
+      ? canvasHeight / DIY_CANVAS_HEIGHT
+      : renderScale;
   const interactionScale = renderScale * viewportScale;
   const scaleCanvasValue = (value: number) => scaleSize(value) * displayScale;
   const [resolvedCaseBaseImageUri, setResolvedCaseBaseImageUri] = useState(caseBaseImageUri);
   const [resolvedCaseBackImageUri, setResolvedCaseBackImageUri] = useState(caseBackImageUri);
-  const [resolvedCaseLineImageUri, setResolvedCaseLineImageUri] = useState(caseLineImageUri);
+  // 线稿图仅用于展示与圆角检测，统一走 OSS 缩略图(低清)，避免纯 JS 解码高清线稿
+  // 阻塞主线程；尺寸读取与合成链路在 workspace 侧仍使用原始高清 URL。
+  const lineArtPreviewUri = useMemo(
+    () => (caseLineImageUri ? toLineArtPreviewUri(caseLineImageUri) : undefined),
+    [caseLineImageUri]
+  );
+  const [resolvedCaseLineImageUri, setResolvedCaseLineImageUri] = useState(lineArtPreviewUri);
   const [resolvedCaseMaskImageUri, setResolvedCaseMaskImageUri] = useState(caseMaskImageUri);
   const [lineArtClipState, setLineArtClipState] = useState<{
     uri?: string;
@@ -198,7 +239,9 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     void Promise.all([
       resolveCachedDeviceAssetUri(caseBaseImageUri, { strategy: 'fast', priority: 'high' }),
       resolveCachedDeviceAssetUri(caseBackImageUri, { strategy: 'fast', priority: 'high' }),
-      resolveCachedDeviceAssetUri(caseLineImageUri, { strategy: 'fast', priority: 'high' }),
+      // 线稿图仅用于展示与圆角检测，走 OSS 缩略图(低清)即可；
+      // 尺寸读取与合成链路在 workspace 侧仍使用原始高清 URL。
+      resolveCachedDeviceAssetUri(lineArtPreviewUri, { strategy: 'fast', priority: 'high' }),
       resolveCachedDeviceAssetUri(caseMaskImageUri, { strategy: 'fast', priority: 'high' }),
     ]).then(([baseUri, backUri, lineUri, maskUri]) => {
       if (cancelled) {
@@ -207,14 +250,14 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
 
       setResolvedCaseBaseImageUri(baseUri || caseBaseImageUri);
       setResolvedCaseBackImageUri(backUri || caseBackImageUri);
-      setResolvedCaseLineImageUri(lineUri || caseLineImageUri);
+      setResolvedCaseLineImageUri(lineUri || lineArtPreviewUri);
       setResolvedCaseMaskImageUri(maskUri || caseMaskImageUri);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [caseBackImageUri, caseBaseImageUri, caseLineImageUri, caseMaskImageUri]);
+  }, [caseBackImageUri, caseBaseImageUri, caseLineImageUri, caseMaskImageUri, lineArtPreviewUri]);
 
   useEffect(() => {
     let cancelled = false;
@@ -238,9 +281,9 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     () =>
       selectedElement && activeTransformOverride?.elementId === selectedElement.id
         ? {
-            ...selectedElement,
-            transform: activeTransformOverride.transform,
-          }
+          ...selectedElement,
+          transform: activeTransformOverride.transform,
+        }
         : selectedElement,
     [activeTransformOverride, selectedElement]
   );
@@ -385,9 +428,9 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       const renderElementValue =
         activeTransformOverride?.elementId === element.id
           ? {
-              ...element,
-              transform: activeTransformOverride.transform,
-            }
+            ...element,
+            transform: activeTransformOverride.transform,
+          }
           : element;
       const assetUri =
         element.type === 'image' || element.type === 'cutout'
@@ -400,6 +443,9 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           isSelected={isSelected}
           isInteractive={isInteractive}
           renderScale={renderScale}
+          renderScaleY={renderScaleY}
+          offsetX={renderContentOffsetX}
+          offsetY={renderContentOffsetY}
           layerOpacity={layerOpacity}
           assetUri={assetUri}
           scaleCanvasValue={stableScaleCanvasValue}
@@ -414,6 +460,9 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       interactiveSceneKey,
       assetUriMap,
       renderScale,
+      renderScaleY,
+      renderContentOffsetX,
+      renderContentOffsetY,
       stableScaleCanvasValue,
       onPressElement,
       ignoreElementOpacity,
@@ -422,11 +471,11 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
 
   const selectedOverflowElement =
     showOverflowPreview &&
-    isLineArtClipReady &&
-    !transparentBackground &&
-    selectedElementForOverlay?.visible &&
-    (selectedElementForOverlay.type === 'image' || selectedElementForOverlay.type === 'cutout') &&
-    (!interactiveSceneKey || selectedElementForOverlay.scene === interactiveSceneKey)
+      isLineArtClipReady &&
+      !transparentBackground &&
+      selectedElementForOverlay?.visible &&
+      (selectedElementForOverlay.type === 'image' || selectedElementForOverlay.type === 'cutout') &&
+      (!interactiveSceneKey || selectedElementForOverlay.scene === interactiveSceneKey)
       ? selectedElementForOverlay
       : undefined;
   const shouldClipLayersToCase = showCaseOverlay && !transparentBackground;
@@ -444,6 +493,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           isSelected
           isInteractive={false}
           renderScale={renderScale}
+          renderScaleY={renderScaleY}
           offsetX={canvasOffsetX}
           offsetY={canvasOffsetY}
           layerOpacity={0.3}
@@ -455,7 +505,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         />
       );
     },
-    [assetUriMap, canvasOffsetX, canvasOffsetY, renderScale, stableScaleCanvasValue]
+    [assetUriMap, canvasOffsetX, canvasOffsetY, renderScale, renderScaleY, stableScaleCanvasValue]
   );
 
   const renderLayerContent = () => (
@@ -463,21 +513,21 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
         {showBackgroundLayer
           ? backgroundElements.map((element, index) =>
-              renderElement(
-                element,
-                backgroundLayerOpacity,
-                true,
-                `background-layer-slot-${index}`
-              )
+            renderElement(
+              element,
+              backgroundLayerOpacity,
+              true,
+              `background-layer-slot-${index}`
             )
+          )
           : null}
       </View>
 
       <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
         {showForegroundLayer
           ? foregroundElements.map((element, index) =>
-              renderElement(element, 1, true, `foreground-layer-slot-${index}`)
-            )
+            renderElement(element, 1, true, `foreground-layer-slot-${index}`)
+          )
           : null}
       </View>
     </>
@@ -489,14 +539,14 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       <View
         style={lineArtInnerClip
           ? {
-              position: 'absolute',
-              left: scaleCanvasValue(lineArtInnerClip.x),
-              top: scaleCanvasValue(lineArtInnerClip.y),
-              width: scaleCanvasValue(lineArtInnerClip.width),
-              height: scaleCanvasValue(lineArtInnerClip.height),
-              borderRadius: scaleCanvasValue(lineArtInnerClip.radius),
-              overflow: 'hidden',
-            }
+            position: 'absolute',
+            left: scaleCanvasValue(lineArtInnerClip.x),
+            top: scaleCanvasValue(lineArtInnerClip.y),
+            width: scaleCanvasValue(lineArtInnerClip.width),
+            height: scaleCanvasValue(lineArtInnerClip.height),
+            borderRadius: scaleCanvasValue(lineArtInnerClip.radius),
+            overflow: 'hidden',
+          }
           : { position: 'absolute', inset: 0 }}>
         <Image
           source={caseBackSource}
@@ -562,7 +612,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           // 机型轮廓由底图和遮罩资源决定，统一圆角会错误裁掉不同机型的四周。
           overflow:
             transparentBackground ||
-            (Platform.OS === 'android' && shouldClipLayersToCase && Boolean(lineArtInnerClip))
+              (Platform.OS === 'android' && shouldClipLayersToCase && Boolean(lineArtInnerClip))
               ? 'visible'
               : 'hidden',
         }}>
@@ -641,8 +691,8 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
             pointerEvents="box-none"
             style={{
               position: 'absolute',
-              left: 0,
-              top: 0,
+              left: canvasOffsetX,
+              top: canvasOffsetY,
               width: canvasWidth,
               height: canvasHeight,
             }}
@@ -696,7 +746,11 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
             onDelete={onDeleteSelected}
             onSelectTransformMode={onSelectTransformMode}
             onDoubleTap={
-              selectedElementForOverlay.type === 'text' ? onDoubleTapSelectedText : undefined
+              selectedElementForOverlay.type === 'text'
+                ? onDoubleTapSelectedText
+                : selectedElementForOverlay.type === 'image'
+                  ? () => onDoubleTapFillImage?.(selectedElementForOverlay.id)
+                  : undefined
             }
           />
         </View>

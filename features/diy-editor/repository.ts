@@ -414,6 +414,11 @@ function clearDraftEditorContent(draft: DiyDraft) {
   draft.factoryTifGeneratedAt = undefined;
   draft.factoryTifTemplateKey = undefined;
   draft.factoryTifError = undefined;
+  draft.factoryCompositeStatus = 'idle';
+  draft.factoryCompositeImg1Uri = undefined;
+  draft.factoryCompositeImg2Uri = undefined;
+  draft.factoryCompositeGeneratedAt = undefined;
+  draft.factoryCompositeError = undefined;
   draft.pendingCutoutAssetId = undefined;
   draft.pendingCutoutSceneKey = undefined;
   draft.activeScene = draft.product.craftMode === 'dual' ? 'background' : 'foreground';
@@ -479,7 +484,15 @@ function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftMod
   updateField('caseBaseImageUri', true);
   updateField('caseBackImageUri', true);
   updateField('caseMaterialImageUri', true);
-  updateField('caseLineImageUri', false);
+  // 线稿图例外:只作为编辑底图与导出分辨率基准,不参与渲染产物;
+  // 换线稿/目录刷新后必须跟随最新 URL,否则导出会按旧线稿尺寸生成印刷图(分辨率错误)。
+  {
+    const nextLineImageUri = patch.caseLineImageUri;
+    if (nextLineImageUri && nextLineImageUri !== draft.product.caseLineImageUri) {
+      draft.product.caseLineImageUri = nextLineImageUri;
+      changed = true;
+    }
+  }
   updateField('caseMaskImageUri', true);
   updateField('caseModelGlbUri', true);
 

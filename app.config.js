@@ -52,5 +52,15 @@ module.exports = ({ config }) => {
     });
   }
 
+  if (isExpoGoMode && expo.extra?.eas?.projectId) {
+    // Expo Go 模式下移除 EAS projectId，跳过 EAS Update 远程更新检查，避免弱网环境加载中断。
+    delete expo.extra.eas.projectId;
+  }
+
+  if (isExpoGoMode && expo.owner) {
+    // Expo Go 模式下移除 owner 归属，避免 CLI 因未登录账号而弹出确认提示阻塞加载。
+    delete expo.owner;
+  }
+
   return expo;
 };

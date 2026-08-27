@@ -283,27 +283,83 @@ function patchIosPodfile() {
     return;
   }
 
-  const podfile = fs.readFileSync(podfilePath, 'utf8');
+  let podfile = fs.readFileSync(podfilePath, 'utf8');
   const podDeclaration = "  pod 'SDWebImage', :path => './vendor/SDWebImage-5.21.7'";
 
   if (!fs.existsSync(path.join(sdWebImageVendorPath, 'SDWebImage.podspec'))) {
     throw new Error('Missing ios/vendor/SDWebImage-5.21.7/SDWebImage.podspec. Restore the vendored SDWebImage source before building.');
   }
 
-  if (podfile.includes(podDeclaration)) {
-    return;
+  if (!podfile.includes(podDeclaration)) {
+    if (!podfile.includes('  use_expo_modules!')) {
+      throw new Error('Unable to patch ios/Podfile: use_expo_modules! marker not found.');
+    }
+    const withoutOldOverride = podfile.replace(/\n\s+pod 'SDWebImage'.*\n/, '\n');
+    podfile = withoutOldOverride.replace('  use_expo_modules!', `  use_expo_modules!\n\n${podDeclaration}`);
+    log('Patched ios/Podfile to use vendored SDWebImage.');
   }
 
-  if (!podfile.includes('  use_expo_modules!')) {
-    throw new Error('Unable to patch ios/Podfile: use_expo_modules! marker not found.');
+  podfile = patchPodfileExcludedArchs(podfile, podfilePath);
+}
+
+// WechatOpenSDK-XCFramework 的 podspec 会向 aggregate xcconfig 注入
+// EXCLUDED_ARCHS[sdk=iphonesimulator*]=arm64（2020 年 Apple Silicon 早期的
+// 过时兼容配置），但其 xcframework 实际包含 arm64-simulator slice，属误判。
+// Xcode 26 会在 destination 枚举阶段过滤掉无法构建 arm64 模拟器包的工程，
+// 导致模拟器列表为空、xcodebuild/expo run:ios 报
+// "Unable to find a destination" error 70。
+// expo prebuild 会重写 Podfile 洗掉这段 post_install，故在此幂等补回。
+const EXCLUDED_ARCHS_PODFILE_SNIPPET = `
+    # Xcode 26 在 destination 枚举阶段会过滤掉无 arm64 可构建架构的模拟器。
+    # WechatOpenSDK-XCFramework 的 podspec 向 aggregate xcconfig 注入
+    # EXCLUDED_ARCHS[sdk=iphonesimulator*]=arm64，但其 xcframework 实际包含
+    # arm64-simulator slice（ios-arm64_x86_64-simulator），属误判；
+    # 这里清空该排除项，恢复模拟器 destination 解析（否则 xcodebuild/
+    # expo run:ios 报 "Unable to find a destination" error 70）。
+    installer.aggregate_targets.each do |aggregate_target|
+      aggregate_target.xcconfigs.each do |config_name, xcconfig|
+        next unless xcconfig.attributes['EXCLUDED_ARCHS[sdk=iphonesimulator*]'] == 'arm64'
+        xcconfig.attributes['EXCLUDED_ARCHS[sdk=iphonesimulator*]'] = ''
+        xcconfig.save_as(aggregate_target.xcconfig_path(config_name))
+      end
+    end
+`;
+
+function patchPodfileExcludedArchs(podfile, podfilePath) {
+  const anchor = 'react_native_post_install(';
+  if (podfile.includes("xcconfig.attributes['EXCLUDED_ARCHS[sdk=iphonesimulator*]']")) {
+    return podfile;
   }
 
-  const withoutOldOverride = podfile.replace(/\n\s+pod 'SDWebImage'.*\n/, '\n');
-  fs.writeFileSync(
-    podfilePath,
-    withoutOldOverride.replace('  use_expo_modules!', `  use_expo_modules!\n\n${podDeclaration}`)
-  );
-  log('Patched ios/Podfile to use vendored SDWebImage.');
+  const anchorIndex = podfile.indexOf(anchor);
+  if (anchorIndex === -1) {
+    throw new Error('Unable to patch ios/Podfile: react_native_post_install anchor not found.');
+  }
+
+  // 注入到 post_install 块内、react_native_post_install(...) 调用之后。
+  // 从 anchor 起找到 react_native_post_install( 的闭合右括号，插在其后。
+  let depth = 0;
+  let insertIndex = -1;
+  for (let i = anchorIndex + anchor.length - 1; i < podfile.length; i += 1) {
+    const ch = podfile[i];
+    if (ch === '(') {
+      depth += 1;
+    } else if (ch === ')') {
+      depth -= 1;
+      if (depth === 0) {
+        insertIndex = i + 1;
+        break;
+      }
+    }
+  }
+  if (insertIndex === -1) {
+    throw new Error('Unable to patch ios/Podfile: react_native_post_install call not closed.');
+  }
+
+  const patched = `${podfile.slice(0, insertIndex)}\n${EXCLUDED_ARCHS_PODFILE_SNIPPET}${podfile.slice(insertIndex)}`;
+  fs.writeFileSync(podfilePath, patched);
+  log('Patched ios/Podfile to clear WechatOpenSDK EXCLUDED_ARCHS arm64 injection.');
+  return patched;
 }
 
 function runWithRetry(command, args, options = {}) {

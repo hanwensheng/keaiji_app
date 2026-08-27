@@ -40,6 +40,8 @@ import type {
   DiyToolKey,
 } from "@/features/diy-editor/types";
 import { hasRequiredDiyPreviewBackground } from "@/features/diy-editor/utils";
+import { FACTORY_BLEED_EXPORT_PX } from "@/features/factory-composite/constants";
+import { resolveLineArtPixelSize } from "@/features/factory-composite/line-art-size";
 import { useBottomSafeSpacing } from "@/hooks/use-bottom-safe-spacing";
 import { useDesignScale } from "@/hooks/use-design-scale";
 import { useRequireLogin } from "@/hooks/use-require-login";
@@ -86,6 +88,40 @@ function hasCompleteDraftExport(draft: DiyDraft, isDualMode: boolean) {
   );
 }
 type ExportCaptureResult = "tmpfile" | "data-uri";
+
+/**
+ * 工厂图导出出血位开关(当前禁用,2026-08-27)。
+ *
+ * 出血的本义:用户手动把图片拖大超出画布时,切割线附近是图片中段,图片仍有
+ * 内容可延伸到切割线外,出血能防止工厂切割误差切掉贴边内容。
+ *
+ * 但对"双击铺满"的 cover 图片,受限维度精确填满显示框,贴图片边缘的内容永远
+ * 贴框边——外扩出血只会把贴边内容推出切割线(合成图呈现放大效果,与预览不一致),
+ * 无法真正保护内容。此时所见即所得优先:导出图 = 线稿区,合成时居中放入定位图,
+ * 四周留白,预览与成品严格一致。
+ *
+ * 未来若恢复:置为 true 前必须先解决"cover 贴边内容的出血保护"策略
+ * (需要图片存在可向切割线外延伸的内容,如用户手动放大的图片)。
+ */
+const FACTORY_EXPORT_BLEED_ENABLED = false;
+
+/**
+ * 判断是否为"铺满整个画布的 cover 图片"。工厂图导出时这类元素向外扩展
+ * 覆盖出血区:cover 裁剪窗口变大只会多露出图片周围一圈内容(中心锚定),
+ * 编辑时贴边的内容因此退到出血带内,工厂切割误差不会切到设计内容。
+ * contain 元素内容不满框、文字/贴纸无周围内容可延伸,不做外扩。
+ */
+function isFullBleedCoverImageElement(element: DiyElement) {
+  if ((element.type !== "image" && element.type !== "cutout") || element.contentMode !== "cover") {
+    return false;
+  }
+
+  const { x, y, width, height, rotation } = element.transform;
+
+  return rotation === 0 && x <= 0 && y <= 0 &&
+    x + width >= DIY_CANVAS_WIDTH &&
+    y + height >= DIY_CANVAS_HEIGHT;
+}
 
 type TextStyleDraft = Pick<
   DiyTextElement,
@@ -377,6 +413,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const [exportCanvasMounted, setExportCanvasMounted] = useState(false);
   const [exportDraftSnapshot, setExportDraftSnapshot] =
     useState<DiyDraft | null>(null);
+  const [exportCanvasSize, setExportCanvasSize] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -466,6 +506,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     moveSelectedLayerToEdge,
     moveLayerToEdgeById,
     deleteElementById,
+    toggleFillImage,
     saveNow,
     submitDraft,
     reloadDraft,
@@ -744,7 +785,28 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       exportCanvasReadyRef.current = false;
       setExportCanvasMounted(true);
 
+      // 工厂印刷图按该机型线稿图的实际像素尺寸导出，上下左右各留出血位；
+      // 与编辑画布“线稿图拉伸铺满”的所见即所得一致。预览合成图与 web 降级
+      // 路径保持屏幕级分辨率，解析失败时同样回退，不阻塞用户流程。
+      let exportSize: { width: number; height: number } | null = null;
+
       try {
+        if (result === 'tmpfile' && mode !== 'composite') {
+          const lineArtSize = await resolveLineArtPixelSize(latestDraft.product.caseLineImageUri);
+
+          if (lineArtSize) {
+            // 出血位受 FACTORY_EXPORT_BLEED_ENABLED 开关控制;禁用时导出图 = 线稿区
+            // 实际像素,与编辑预览严格所见即所得(合成时居中放入定位图,四周留白)。
+            const bleedPx = FACTORY_EXPORT_BLEED_ENABLED ? FACTORY_BLEED_EXPORT_PX : 0;
+            exportSize = {
+              width: lineArtSize.width + bleedPx * 2,
+              height: lineArtSize.height + bleedPx * 2,
+            };
+          }
+        }
+
+        setExportCanvasSize(exportSize);
+
         // 本地素材已在编辑画布中完成解码。导出只等待 React 提交新模式和
         // 原生完成一轮布局，不再依赖 Android MaskedView 不稳定的 onLoadEnd。
         await waitForNextFrame();
@@ -759,12 +821,21 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           throw new Error("export canvas is unavailable");
         }
 
-        return await captureRefWithTimeout(captureTargetRef, {
+        const captureOptions: Parameters<typeof captureRefWithTimeout>[1] = {
           format: "png",
           quality: 1,
           result,
-        });
+        };
+
+        if (exportSize) {
+          // 显式指定输出像素尺寸，避免 view-shot 按 pixelRatio 放大屏幕级结果。
+          captureOptions.width = exportSize.width;
+          captureOptions.height = exportSize.height;
+        }
+
+        return await captureRefWithTimeout(captureTargetRef, captureOptions);
       } finally {
+        setExportCanvasSize(null);
         setExportCanvasMounted(false);
         exportCanvasReadyRef.current = false;
         await waitForNextFrame(20);
@@ -952,10 +1023,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             exportImages ??
             (latestDraft?.renderedPreviewUri && latestDraft.printImg1Uri
               ? {
-                  renderedPreviewUri: latestDraft.renderedPreviewUri,
-                  printImg1Uri: latestDraft.printImg1Uri,
-                  printImg2Uri: latestDraft.printImg2Uri,
-                }
+                renderedPreviewUri: latestDraft.renderedPreviewUri,
+                printImg1Uri: latestDraft.printImg1Uri,
+                printImg2Uri: latestDraft.printImg2Uri,
+              }
               : undefined);
           const uri =
             previewImages?.renderedPreviewUri ??
@@ -1188,7 +1259,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       const currentDraft = getCurrentDraft();
       const totalElementCount = currentDraft
         ? currentDraft.scenes.background.elements.length +
-          currentDraft.scenes.foreground.elements.length
+        currentDraft.scenes.foreground.elements.length
         : 0;
       const shouldReturnToOverview =
         workspaceMode === "fine-editor" && totalElementCount <= 1;
@@ -1212,6 +1283,21 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       selectElement,
       workspaceMode,
     ],
+  );
+
+  /**
+   * 双击图片：一键铺满画布或还原 contain 居中，并用 toast 反馈结果。
+   */
+  const handleDoubleTapFillImage = useCallback(
+    (elementId: string) => {
+      const nextContentMode = toggleFillImage(elementId);
+      if (nextContentMode === 'cover') {
+        showGlobalToast('已铺满画布，再次双击可还原');
+      } else if (nextContentMode === 'contain') {
+        showGlobalToast('已还原居中');
+      }
+    },
+    [toggleFillImage]
   );
 
   const runImagePicker = useCallback(
@@ -1768,6 +1854,49 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       return null;
     }
 
+    // 高分辨率工厂图导出:画布 = 线稿区(出血禁用时)或线稿区 + 四周出血。
+    // 元素坐标系与线稿区对齐(编辑画布"线稿铺满"的所见即所得),出血偏移作为
+    // 元素渲染原点;铺满画布的 cover 背景图向外扩出血逻辑量覆盖出血带。
+    // 出血禁用时 exportBleedPx=0,全部几何退化为"导出图=所见即所得"。
+    const exportBleedPx =
+      exportCanvasSize && FACTORY_EXPORT_BLEED_ENABLED ? FACTORY_BLEED_EXPORT_PX : 0;
+    const exportContentWidth = exportCanvasSize ? exportCanvasSize.width - exportBleedPx * 2 : undefined;
+    const exportContentHeight = exportCanvasSize ? exportCanvasSize.height - exportBleedPx * 2 : undefined;
+    // displayScale 与内容区对齐，保证 scaleCanvasValue 系计算与元素渲染同一坐标系。
+    const exportDisplayScale = exportContentWidth
+      ? exportContentWidth / scaleSize(DIY_CANVAS_WIDTH)
+      : canvasDisplayScale;
+    // 出血换算回逻辑坐标,用于满幅背景元素外扩(transform 是逻辑单位)。
+    const bleedLogicX = exportContentWidth ? (exportBleedPx * DIY_CANVAS_WIDTH) / exportContentWidth : 0;
+    const bleedLogicY = exportContentHeight ? (exportBleedPx * DIY_CANVAS_HEIGHT) / exportContentHeight : 0;
+    const expandExportScene = (scene: DiyDraft['scenes'][keyof DiyDraft['scenes']]) => {
+      if (bleedLogicX <= 0 || bleedLogicY <= 0) {
+        return scene;
+      }
+
+      return {
+        ...scene,
+        elements: scene.elements.map((element) => {
+          if (!isFullBleedCoverImageElement(element)) {
+            return element;
+          }
+
+          const transform = element.transform;
+
+          return {
+            ...element,
+            transform: {
+              ...transform,
+              x: transform.x - bleedLogicX,
+              y: transform.y - bleedLogicY,
+              width: transform.width + bleedLogicX * 2,
+              height: transform.height + bleedLogicY * 2,
+            },
+          };
+        }),
+      };
+    };
+
     return (
       <View
         collapsable={false}
@@ -1795,17 +1924,23 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           <DiyEditorCanvas
             key={`${exportDraftSnapshot.updatedAt}:${exportLayerMode}`}
             ref={exportCanvasRef}
-            backgroundScene={exportDraftSnapshot.scenes.background}
-            foregroundScene={exportDraftSnapshot.scenes.foreground}
+            backgroundScene={expandExportScene(exportDraftSnapshot.scenes.background)}
+            foregroundScene={expandExportScene(exportDraftSnapshot.scenes.foreground)}
             selectedElement={undefined}
             assetUriMap={assetUriMap}
-            onPressElement={() => {}}
-            onPressEmpty={() => {}}
-            onBeginGesture={() => {}}
-            onUpdateTransform={() => {}}
-            onFinishGesture={() => {}}
+            onPressElement={() => { }}
+            onPressEmpty={() => { }}
+            onBeginGesture={() => { }}
+            onUpdateTransform={() => { }}
+            onFinishGesture={() => { }}
             viewportScale={1}
-            displayScale={canvasDisplayScale}
+            displayScale={exportDisplayScale}
+            renderWidth={exportCanvasSize?.width}
+            renderHeight={exportCanvasSize?.height}
+            renderContentWidth={exportContentWidth}
+            renderContentHeight={exportContentHeight}
+            renderContentOffsetX={exportBleedPx}
+            renderContentOffsetY={exportBleedPx}
             interactiveSceneKey={undefined}
             showBackgroundLayer={
               exportLayerMode === "background" ||
@@ -2101,6 +2236,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                 }
               }}
               onDoubleTapSelectedText={handleOpenSelectedTextEditor}
+              onDoubleTapFillImage={handleDoubleTapFillImage}
               onSelectTransformMode={setRulerMode}
               viewportScale={1}
               displayScale={canvasDisplayScale}
@@ -2147,17 +2283,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                   ? (selectedTransform?.rotation ?? 0)
                   : selectedElement && selectedTransform
                     ? Math.max(
-                        DIY_EDITOR_MIN_SCALE,
-                        Math.min(
-                          DIY_EDITOR_MAX_SCALE,
-                          selectedTransform.width /
-                            Math.max(
-                              fineEditorScaleBaselines[selectedElement.id] ??
-                                selectedTransform.width,
-                              1,
-                            ),
-                        ),
+                      DIY_EDITOR_MIN_SCALE,
+                      Math.min(
+                        DIY_EDITOR_MAX_SCALE,
+                        selectedTransform.width /
+                        Math.max(fineEditorScaleBaselines[selectedElement.id] ?? selectedTransform.width, 1)
                       )
+                    )
                     : 1
               }
               onBegin={beginElementGesture}
@@ -2251,19 +2383,19 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               },
               ...(rulerMode === "rotate"
                 ? [
-                    {
-                      key: "horizontal",
-                      label: "水平",
-                      icon: FINE_EDITOR_FLIP_HORIZONTAL_ICON,
-                      onPress: () => flipSelectedElement("horizontal"),
-                    },
-                    {
-                      key: "vertical",
-                      label: "垂直",
-                      icon: FINE_EDITOR_FLIP_VERTICAL_ICON,
-                      onPress: () => flipSelectedElement("vertical"),
-                    },
-                  ]
+                  {
+                    key: "horizontal",
+                    label: "水平",
+                    icon: FINE_EDITOR_FLIP_HORIZONTAL_ICON,
+                    onPress: () => flipSelectedElement("horizontal"),
+                  },
+                  {
+                    key: "vertical",
+                    label: "垂直",
+                    icon: FINE_EDITOR_FLIP_VERTICAL_ICON,
+                    onPress: () => flipSelectedElement("vertical"),
+                  },
+                ]
                 : []),
             ].map((item) => (
               <Pressable

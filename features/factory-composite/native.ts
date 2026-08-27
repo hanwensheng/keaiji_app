@@ -1,0 +1,26 @@
+import { NativeModules, Platform } from 'react-native';
+
+type NativeFactoryCompositeModule = {
+  composeFactoryPng(input: {
+    designImageUri: string;
+    knifeImageUri: string;
+    outputUri: string;
+  }): Promise<{ uri: string; width: number; height: number }>;
+};
+
+// 历史模块名 KeaijiFactoryTiff 保留,方法已从 TIFF 编码改为 PNG 合成。
+const nativeModule = NativeModules.KeaijiFactoryTiff as NativeFactoryCompositeModule | undefined;
+
+export function isFactoryCompositeNativeAvailable() {
+  return Platform.OS !== 'web' && Boolean(nativeModule?.composeFactoryPng);
+}
+
+export async function composeFactoryPngNative(
+  input: Parameters<NativeFactoryCompositeModule['composeFactoryPng']>[0]
+) {
+  if (!nativeModule?.composeFactoryPng) {
+    throw new Error('当前安装包暂不支持工厂图合成，请重新安装最新开发包。');
+  }
+
+  return nativeModule.composeFactoryPng(input);
+}
