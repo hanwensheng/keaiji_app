@@ -1,33 +1,38 @@
-import { useEffect, useMemo, useState } from 'react';
-import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
-import { Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Text, View } from "react-native";
 
 import type {
   SelectionConfirmPayload,
   SelectionOption,
-} from '@/components/select/selection-option-page';
-import { SelectionOptionPage } from '@/components/select/selection-option-page';
-import { MATERIAL_VARIANTS } from '@/components/select/select-options';
+} from "@/components/select/selection-option-page";
+import { SelectionOptionPage } from "@/components/select/selection-option-page";
+import { MATERIAL_VARIANTS } from "@/components/select/select-options";
 import {
   prefetchModelUris,
   resolveCachedDeviceAssetUri,
-} from '@/features/app-cache/model-cache';
-import { getCatalogMaterialById, listCatalogMaterials, type CatalogMaterial } from '@/features/catalog';
+} from "@/features/app-cache/model-cache";
+import {
+  getCatalogMaterialById,
+  listCatalogMaterials,
+  type CatalogMaterial,
+} from "@/features/catalog";
 import {
   resolveDiyDraftSession,
   updateDraftProductSelection,
-} from '@/features/diy-editor/repository';
-import { useDesignScale } from '@/hooks/use-design-scale';
-import { toSafeRemoteNumber } from '@/utils/remote-data';
-import { pickFirstParam } from '@/utils/route-params';
+} from "@/features/diy-editor/repository";
+import { useDesignScale } from "@/hooks/use-design-scale";
+import { toSafeRemoteNumber } from "@/utils/remote-data";
+import { pickFirstParam } from "@/utils/route-params";
 
-const MATERIAL_MODEL_PREVIEW_ROUTE = '/material-model-preview' as Href;
-
-function resolveMaterialTotalPrice(material?: CatalogMaterial, variantKey?: string) {
+function resolveMaterialTotalPrice(
+  material?: CatalogMaterial,
+  variantKey?: string,
+) {
   const casePrice = toSafeRemoteNumber(material?.casePrice);
   const ringPrice = toSafeRemoteNumber(material?.ringPrice);
 
-  if (variantKey === 'mag-safe') {
+  if (variantKey === "mag-safe") {
     return Number((casePrice + ringPrice).toFixed(2));
   }
 
@@ -43,8 +48,8 @@ function resolveMaterialImageUris(material?: CatalogMaterial | null) {
     new Set(
       [material.imageUri, ...material.previewImageUris]
         .map((uri) => uri?.trim())
-        .filter((uri): uri is string => Boolean(uri))
-    )
+        .filter((uri): uri is string => Boolean(uri)),
+    ),
   );
 }
 
@@ -60,45 +65,55 @@ export function SelectMaterialScreen() {
     brand?: string | string[];
   }>();
   const [materialOptions, setMaterialOptions] = useState<CatalogMaterial[]>([]);
-  const [selectedKey, setSelectedKey] = useState('');
-  const [selectedVariantKey, setSelectedVariantKey] = useState('bare-shell');
-  const [selectedCaseMaterialImageUri, setSelectedCaseMaterialImageUri] = useState<string | null>(null);
-  const [draftId, setDraftId] = useState<string | null>(pickFirstParam(params.draftId) ?? null);
+  const [selectedKey, setSelectedKey] = useState("");
+  const [selectedVariantKey, setSelectedVariantKey] = useState("bare-shell");
+  const [selectedCaseMaterialImageUri, setSelectedCaseMaterialImageUri] =
+    useState<string | null>(null);
+  const [draftId, setDraftId] = useState<string | null>(
+    pickFirstParam(params.draftId) ?? null,
+  );
   const [isHydratingDraft, setIsHydratingDraft] = useState(true);
   const [isLoadingMaterials, setIsLoadingMaterials] = useState(true);
-  const [cachedMaterialUriMap, setCachedMaterialUriMap] = useState<Record<string, string>>({});
+  const [cachedMaterialUriMap, setCachedMaterialUriMap] = useState<
+    Record<string, string>
+  >({});
 
   const selectionOptions = useMemo<SelectionOption[]>(
     () =>
-      materialOptions
-        .reduce<SelectionOption[]>((options, item) => {
-          const materialImageUris = resolveMaterialImageUris(item);
-          const previewImages = materialImageUris.map((uri) => ({ uri: cachedMaterialUriMap[uri] ?? uri }));
-          const image = previewImages[0];
+      materialOptions.reduce<SelectionOption[]>((options, item) => {
+        const materialImageUris = resolveMaterialImageUris(item);
+        const previewImages = materialImageUris.map((uri) => ({
+          uri: cachedMaterialUriMap[uri] ?? uri,
+        }));
+        const image = previewImages[0];
 
-          if (!image) {
-            return options;
-          }
-
-          options.push({
-            key: item.key,
-            title: item.label,
-            subtitle: item.intro || '',
-            image,
-            previewImages,
-          });
-
+        if (!image) {
           return options;
-        }, []),
-    [cachedMaterialUriMap, materialOptions]
+        }
+
+        options.push({
+          key: item.key,
+          title: item.label,
+          subtitle: item.intro || "",
+          image,
+          previewImages,
+        });
+
+        return options;
+      }, []),
+    [cachedMaterialUriMap, materialOptions],
   );
   const selectedOption = useMemo(
-    () => selectionOptions.find((item) => item.key === selectedKey) ?? selectionOptions[0],
-    [selectionOptions, selectedKey]
+    () =>
+      selectionOptions.find((item) => item.key === selectedKey) ??
+      selectionOptions[0],
+    [selectionOptions, selectedKey],
   );
   const selectedMaterial = useMemo(
-    () => materialOptions.find((item) => item.key === selectedKey) ?? materialOptions[0],
-    [materialOptions, selectedKey]
+    () =>
+      materialOptions.find((item) => item.key === selectedKey) ??
+      materialOptions[0],
+    [materialOptions, selectedKey],
   );
   const initialPreviewIndex = useMemo(() => {
     if (!selectedCaseMaterialImageUri) {
@@ -106,7 +121,9 @@ export function SelectMaterialScreen() {
     }
 
     const materialImageUris = resolveMaterialImageUris(selectedMaterial);
-    const matchedIndex = materialImageUris.findIndex((uri) => uri === selectedCaseMaterialImageUri);
+    const matchedIndex = materialImageUris.findIndex(
+      (uri) => uri === selectedCaseMaterialImageUri,
+    );
 
     return matchedIndex >= 0 ? matchedIndex : 0;
   }, [selectedCaseMaterialImageUri, selectedMaterial]);
@@ -125,13 +142,23 @@ export function SelectMaterialScreen() {
         }
 
         setMaterialOptions(nextMaterials);
-        const materialUris = Array.from(new Set(nextMaterials.flatMap((item) => resolveMaterialImageUris(item))));
-        void prefetchModelUris(materialUris, 'normal', 'image');
+        const materialUris = Array.from(
+          new Set(
+            nextMaterials.flatMap((item) => resolveMaterialImageUris(item)),
+          ),
+        );
+        void prefetchModelUris(materialUris, "normal", "image");
         void Promise.all(
-          materialUris.map(async (uri) => [
-            uri,
-            await resolveCachedDeviceAssetUri(uri, { strategy: 'fast', priority: 'normal' }).catch(() => uri),
-          ] as const)
+          materialUris.map(
+            async (uri) =>
+              [
+                uri,
+                await resolveCachedDeviceAssetUri(uri, {
+                  strategy: "fast",
+                  priority: "normal",
+                }).catch(() => uri),
+              ] as const,
+          ),
         ).then((pairs) => {
           if (!isMounted) {
             return;
@@ -173,23 +200,31 @@ export function SelectMaterialScreen() {
 
       if (!nextDraft) {
         router.replace({
-          pathname: '/home',
+          pathname: "/home",
           params: {
-            tab: 'my-designs',
+            tab: "my-designs",
           },
         });
         return;
       }
 
-      if (!nextDraft.product.effectKey && !nextDraft.product.effectLabel && !nextDraft.summary.hasEffectSelection) {
-        router.replace('/home');
+      if (
+        !nextDraft.product.effectKey &&
+        !nextDraft.product.effectLabel &&
+        !nextDraft.summary.hasEffectSelection
+      ) {
+        router.replace("/home");
         return;
       }
 
       setDraftId(nextDraft.draftId);
-      setSelectedKey(nextDraft.product.materialKey ?? '');
-      setSelectedVariantKey(nextDraft.product.materialVariantKey ?? 'bare-shell');
-      setSelectedCaseMaterialImageUri(nextDraft.product.caseMaterialImageUri ?? null);
+      setSelectedKey(nextDraft.product.materialKey ?? "");
+      setSelectedVariantKey(
+        nextDraft.product.materialVariantKey ?? "bare-shell",
+      );
+      setSelectedCaseMaterialImageUri(
+        nextDraft.product.caseMaterialImageUri ?? null,
+      );
       setIsHydratingDraft(false);
     }
 
@@ -215,7 +250,7 @@ export function SelectMaterialScreen() {
       return;
     }
 
-    router.replace('/home');
+    router.replace("/home");
   };
 
   /**
@@ -226,19 +261,32 @@ export function SelectMaterialScreen() {
       const materialDetail = selectedMaterial?.id
         ? await getCatalogMaterialById(selectedMaterial.id, selectedMaterial)
         : selectedMaterial;
-      const selectedVariant = MATERIAL_VARIANTS.find((item) => item.key === selectedVariantKey);
-      const materialImageUris = resolveMaterialImageUris(materialDetail ?? selectedMaterial);
+      const selectedVariant = MATERIAL_VARIANTS.find(
+        (item) => item.key === selectedVariantKey,
+      );
+      const materialImageUris = resolveMaterialImageUris(
+        materialDetail ?? selectedMaterial,
+      );
       const selectedPreviewIndex = Math.max(0, payload?.previewIndex ?? 0);
       const selectedCaseMaterialImageUri =
         materialImageUris[selectedPreviewIndex] ?? materialImageUris[0];
       await updateDraftProductSelection(draftId, {
-        materialKey: materialDetail?.key ?? selectedMaterial?.key ?? selectedOption?.key,
+        materialKey:
+          materialDetail?.key ?? selectedMaterial?.key ?? selectedOption?.key,
         materialId: materialDetail?.id ?? selectedMaterial?.id,
-        materialLabel: materialDetail?.label ?? selectedMaterial?.label ?? selectedOption?.title,
+        materialLabel:
+          materialDetail?.label ??
+          selectedMaterial?.label ??
+          selectedOption?.title,
         caseMaterialImageUri: selectedCaseMaterialImageUri,
-        materialCasePrice: materialDetail?.casePrice ?? selectedMaterial?.casePrice,
-        materialRingPrice: materialDetail?.ringPrice ?? selectedMaterial?.ringPrice,
-        materialPrice: resolveMaterialTotalPrice(materialDetail ?? selectedMaterial, selectedVariantKey),
+        materialCasePrice:
+          materialDetail?.casePrice ?? selectedMaterial?.casePrice,
+        materialRingPrice:
+          materialDetail?.ringPrice ?? selectedMaterial?.ringPrice,
+        materialPrice: resolveMaterialTotalPrice(
+          materialDetail ?? selectedMaterial,
+          selectedVariantKey,
+        ),
         materialVariantKey: selectedVariantKey,
         materialVariantLabel: selectedVariant?.title,
       });
@@ -249,44 +297,52 @@ export function SelectMaterialScreen() {
 
   if (isHydratingDraft || isLoadingMaterials) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#F7F7F7', alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: '#222222', fontSize: scaleSize(14) }}>正在加载材质配置...</Text>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: "#F7F7F7",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Text style={{ color: "#222222", fontSize: scaleSize(14) }}>
+          正在加载材质配置...
+        </Text>
       </View>
     );
   }
 
   if (selectionOptions.length === 0) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#F7F7F7', alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: '#666666', fontSize: scaleSize(14) }}>暂无材质数据</Text>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: "#F7F7F7",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Text style={{ color: "#666666", fontSize: scaleSize(14) }}>
+          暂无材质数据
+        </Text>
       </View>
     );
   }
 
   return (
     <SelectionOptionPage
-        title="选择手机壳材质"
-        options={selectionOptions}
-        selectedKey={selectedOption?.key ?? selectionOptions[0].key}
-        onSelect={setSelectedKey}
-        initialPreviewIndex={initialPreviewIndex}
-        secondaryOptions={MATERIAL_VARIANTS}
-        selectedSecondaryKey={selectedVariantKey}
-        onSelectSecondary={setSelectedVariantKey}
-        onPressPreviewImage={() => {
-          router.push({
-            pathname: MATERIAL_MODEL_PREVIEW_ROUTE,
-            params: {
-              ...(draftId ? { draftId } : null),
-              ...(selectedMaterial?.key ? { selectedKey: selectedMaterial.key } : null),
-              previewIndex: String(initialPreviewIndex),
-            },
-          } as Href);
-        }}
-        onBack={goBackToCraft}
-        onConfirm={(payload) => {
-          void handleConfirm(payload);
-        }}
-      />
+      title="选择规格"
+      options={selectionOptions}
+      selectedKey={selectedOption?.key ?? selectionOptions[0].key}
+      onSelect={setSelectedKey}
+      initialPreviewIndex={initialPreviewIndex}
+      secondaryOptions={MATERIAL_VARIANTS}
+      selectedSecondaryKey={selectedVariantKey}
+      onSelectSecondary={setSelectedVariantKey}
+      onBack={goBackToCraft}
+      onConfirm={(payload) => {
+        void handleConfirm(payload);
+      }}
+    />
   );
 }
