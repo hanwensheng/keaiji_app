@@ -89,8 +89,10 @@ class KeaijiFactoryTiffModule(
             0
           }
         val bitmap = Bitmap.createBitmap(
-          canvasWidth,
-          canvasHeight,
+          // 兜底:上层已保证 canvasWidth/Height > 0,但保留判断以防未来上层
+          // 改动破坏该约束时 Bitmap.createBitmap 抛 IllegalArgumentException。
+          if (canvasWidth > 0) canvasWidth else knifeBitmap.width,
+          if (canvasHeight > 0) canvasHeight else knifeBitmap.height,
           Bitmap.Config.ARGB_8888
         )
         val canvas = Canvas(bitmap)
