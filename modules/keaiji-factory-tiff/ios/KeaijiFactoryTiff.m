@@ -189,14 +189,23 @@ RCT_REMAP_METHOD(composeFactoryPng,
       }
 
       // 最终画布:定位图(含居中设计)贴左上角(top:0/left:0),未覆盖区域(如底部)
-      // 填充底色。缺省时画布 = 定位图尺寸,行为与旧版一致(仅退出兼容老 JS 调用)。
-      double finalWidth = [input[@"finalCanvasWidth"] doubleValue];
-      double finalHeight = [input[@"finalCanvasHeight"] doubleValue];
-      if (finalWidth <= 0) {
-        finalWidth = knifeWidth;
+      // 填充底色。缺省 = 定位图尺寸(未传或传 0/负时),仅传入正值才覆盖,
+      // 不依赖 0 哨兵,避免 JS 误传 0 被静默当成"未传参"。
+      double finalWidth = knifeWidth;
+      double finalHeight = knifeHeight;
+      NSNumber *finalWidthValue = input[@"finalCanvasWidth"];
+      NSNumber *finalHeightValue = input[@"finalCanvasHeight"];
+      if (finalWidthValue) {
+        double value = [finalWidthValue doubleValue];
+        if (value > 0) {
+          finalWidth = value;
+        }
       }
-      if (finalHeight <= 0) {
-        finalHeight = knifeHeight;
+      if (finalHeightValue) {
+        double value = [finalHeightValue doubleValue];
+        if (value > 0) {
+          finalHeight = value;
+        }
       }
       UIColor *finalBgColor = nil;
       NSString *finalBgHex = input[@"finalCanvasBgColor"];
