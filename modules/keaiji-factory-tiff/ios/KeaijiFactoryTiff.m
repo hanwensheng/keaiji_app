@@ -178,6 +178,7 @@ RCT_REMAP_METHOD(composeFactoryPng,
         targetHeight = designImage.size.height;
       }
       // 出血图(设计内容+出血位)水平垂直居中,不铺满,四周留白可接受。
+      // 居中坐标以定位图(knife)为基准:design 相对 knife 居中,与最外层画布无关。
       CGFloat left = floor((knifeWidth - targetWidth) / 2.0);
       CGFloat top = floor((knifeHeight - targetHeight) / 2.0);
       if (left < 0) {
@@ -187,13 +188,46 @@ RCT_REMAP_METHOD(composeFactoryPng,
         top = 0;
       }
 
+      // 最终画布:定位图(含居中设计)贴左上角(top:0/left:0),未覆盖区域(如底部)
+      // 填充底色。缺省时画布 = 定位图尺寸,行为与旧版一致(仅退出兼容老 JS 调用)。
+      double finalWidth = [input[@"finalCanvasWidth"] doubleValue];
+      double finalHeight = [input[@"finalCanvasHeight"] doubleValue];
+      if (finalWidth <= 0) {
+        finalWidth = knifeWidth;
+      }
+      if (finalHeight <= 0) {
+        finalHeight = knifeHeight;
+      }
+      UIColor *finalBgColor = nil;
+      NSString *finalBgHex = input[@"finalCanvasBgColor"];
+      if (finalBgHex.length == 7 && [finalBgHex characterAtIndex:0] == '#') {
+        unsigned int rgb = 0;
+        [[NSScanner scannerWithString:[finalBgHex substringFromIndex:1]] scanHexInt:&rgb];
+        finalBgColor = [UIColor colorWithRed:((rgb >> 16) & 0xFF) / 255.0
+                                       green:((rgb >> 8) & 0xFF) / 255.0
+                                        blue:(rgb & 0xFF) / 255.0
+                                       alpha:1.0];
+      }
+
       UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
       format.scale = 1;
+      // 画布存在透明区域(定位图区域、画布超出部分),必须保持非不透明。
       format.opaque = NO;
-      UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(knifeWidth, knifeHeight) format:format];
+      // 关闭宽色域(Display P3)扩展:默认 extended range 在绘制时会对底色分量做
+      // sRGB↔P3 色彩管理往返,把 #221815(RGB 34,24,21)偏移成 #231715(35,23,21);
+      // 使用标准 sRGB,UIColor 分量原样写入 PNG,保证底色精确。
+      format.preferredRange = UIGraphicsImageRendererFormatRangeStandard;
+      UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(finalWidth, finalHeight) format:format];
       UIImage *composite = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        if (finalBgColor && finalHeight > knifeHeight) {
+          // 底色只填充定位图下方的空白区(y ∈ [knifeHeight, finalHeight)),
+          // 定位图所在区域保持透明,不整幅填充(否则定位图透明底会被染成底色)。
+          [finalBgColor setFill];
+          UIRectFill(CGRectMake(0, knifeHeight, finalWidth, finalHeight - knifeHeight));
+        }
+        // 设计图仍按 knife 居中(相对 knife 坐标),不随画布尺寸变化。
         [designImage drawInRect:CGRectMake(left, top, targetWidth, targetHeight)];
-        // 定位图覆盖在最上层(透明底,只露出四个定位点)。
+        // 定位图覆盖在最上层(透明底,只露出四个定位点),贴画布左上角。
         [knifeImage drawInRect:CGRectMake(0, 0, knifeImage.size.width, knifeImage.size.height)];
       }];
 
@@ -211,8 +245,8 @@ RCT_REMAP_METHOD(composeFactoryPng,
 
       resolve(@{
         @"uri": outputURL.absoluteString,
-        @"width": @(knifeWidth),
-        @"height": @(knifeHeight)
+        @"width": @((NSInteger)finalWidth),
+        @"height": @((NSInteger)finalHeight)
       });
     } @catch (NSException *exception) {
       reject(@"factory_composite_failed", exception.reason ?: @"工厂图合成失败。", nil);

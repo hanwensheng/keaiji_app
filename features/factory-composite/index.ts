@@ -7,7 +7,7 @@ import { debugLog } from '@/api';
 import { loadDiyDraft, saveDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyDraft } from '@/features/diy-editor/types';
 
-import { FACTORY_KNIFE_IMAGE_ASSET } from './constants';
+import { FACTORY_FINAL_CANVAS_BG_COLOR, FACTORY_FINAL_CANVAS_HEIGHT, FACTORY_FINAL_CANVAS_WIDTH, FACTORY_KNIFE_IMAGE_ASSET } from './constants';
 import { resolveLineArtPixelSize } from './line-art-size';
 import { composeFactoryPngNative, isFactoryCompositeNativeAvailable } from './native';
 import type { FactoryCompositeJobState, FactoryCompositeStatus } from './types';
@@ -225,6 +225,10 @@ async function runFactoryCompositeJob(draftId: string): Promise<FactoryComposite
         outputUri,
         targetWidth: lineArtSize?.width,
         targetHeight: lineArtSize?.height,
+        // 最终画布:定位图(含居中设计)贴左上角,未覆盖区域填底色。
+        finalCanvasWidth: FACTORY_FINAL_CANVAS_WIDTH,
+        finalCanvasHeight: FACTORY_FINAL_CANVAS_HEIGHT,
+        finalCanvasBgColor: FACTORY_FINAL_CANVAS_BG_COLOR,
       });
       debugLog('factory-composite', 'compose success', {
         draftId,

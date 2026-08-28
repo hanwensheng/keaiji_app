@@ -3,6 +3,7 @@ package com.keaiji.factorytiff
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.net.Uri
@@ -63,11 +64,45 @@ class KeaijiFactoryTiffModule(
         val knifeBitmap = decodeBitmap(knifeImageUri)
           ?: throw IOException("定位图解码失败。")
 
-        val bitmap = Bitmap.createBitmap(knifeBitmap.width, knifeBitmap.height, Bitmap.Config.ARGB_8888)
+        // 最终画布:定位图(含居中设计)贴左上角(top:0/left:0),未覆盖区域(如底部)
+        // 填充底色。缺省时画布 = 定位图尺寸,行为与旧版一致(仅退出兼容老 JS 调用)。
+        val canvasWidth =
+          if (input.hasKey("finalCanvasWidth")) input.getDouble("finalCanvasWidth").toInt() else 0
+        val canvasHeight =
+          if (input.hasKey("finalCanvasHeight")) input.getDouble("finalCanvasHeight").toInt() else 0
+        val bgColor =
+          if (input.hasKey("finalCanvasBgColor")) {
+            val hex = input.getString("finalCanvasBgColor")
+            if (hex != null && hex.length == 7 && hex.startsWith("#")) {
+              Color.parseColor(hex)
+            } else {
+              0
+            }
+          } else {
+            0
+          }
+        val bitmap = Bitmap.createBitmap(
+          if (canvasWidth > 0) canvasWidth else knifeBitmap.width,
+          if (canvasHeight > 0) canvasHeight else knifeBitmap.height,
+          Bitmap.Config.ARGB_8888
+        )
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+        // 底色只填充定位图下方的空白区(y ∈ [knifeHeight, canvasHeight)),
+        // 定位图所在区域保持透明,不整幅填充(否则定位图透明底会被染成底色)。
+        if (bgColor != 0 && bitmap.height > knifeBitmap.height) {
+          paint.color = bgColor
+          canvas.drawRect(
+            0f,
+            knifeBitmap.height.toFloat(),
+            bitmap.width.toFloat(),
+            bitmap.height.toFloat(),
+            paint
+          )
+        }
 
         // 出血图水平垂直居中,不铺满,四周留白可接受。
+        // 居中坐标以定位图(knife)为基准:design 相对 knife 居中,与最外层画布无关。
         val left = ((knifeBitmap.width - designBitmap.width) / 2f).coerceAtLeast(0f)
         val top = ((knifeBitmap.height - designBitmap.height) / 2f).coerceAtLeast(0f)
         canvas.drawBitmap(
@@ -78,7 +113,7 @@ class KeaijiFactoryTiffModule(
         )
         designBitmap.recycle()
 
-        // 定位图覆盖在最上层(透明底,只露出四个定位点)。
+        // 定位图覆盖在最上层(透明底,只露出四个定位点),贴画布左上角。
         canvas.drawBitmap(
           knifeBitmap,
           null,
@@ -102,8 +137,8 @@ class KeaijiFactoryTiffModule(
 
         val result = Arguments.createMap()
         result.putString("uri", Uri.fromFile(outputFile).toString())
-        result.putInt("width", knifeBitmap.width)
-        result.putInt("height", knifeBitmap.height)
+        result.putInt("width", bitmap.width)
+        result.putInt("height", bitmap.height)
         promise.resolve(result)
       } catch (error: Throwable) {
         Log.e(tag, "compose failed: ${error.message}", error)
