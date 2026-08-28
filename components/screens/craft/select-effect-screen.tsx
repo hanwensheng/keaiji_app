@@ -1,39 +1,86 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { useEffect, useMemo, useRef, useState } from "react";
+import { type Href, useLocalSearchParams, useRouter } from "expo-router";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 
-import { EffectMediaStage } from '@/components/screens/craft/effect-media-stage';
-import type { SelectionOption } from '@/components/select/selection-option-page';
-import { SelectionOptionPage } from '@/components/select/selection-option-page';
-import { resolveCraftModeByEffect } from '@/components/select/select-options';
-import { prefetchModelUris, resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
+import { EffectMediaStage } from "@/components/screens/craft/effect-media-stage";
+import type { SelectionOption } from "@/components/select/selection-option-page";
+import { SelectionOptionPage } from "@/components/select/selection-option-page";
+import { resolveCraftModeByEffect } from "@/components/select/select-options";
+import {
+  prefetchModelUris,
+  resolveCachedDeviceAssetUri,
+} from "@/features/app-cache/model-cache";
 import {
   buildCatalogEffectMediaItems,
   getCatalogEffectById,
   getCatalogEffectMediaModelCounter,
   listCatalogEffects,
   type CatalogEffect,
-} from '@/features/catalog';
+} from "@/features/catalog";
 import {
   resolveDiyDraftSession,
   updateDraftCraftMode,
   updateDraftProductSelection,
-} from '@/features/diy-editor/repository';
-import { useDesignScale } from '@/hooks/use-design-scale';
-import { pickFirstParam } from '@/utils/route-params';
+} from "@/features/diy-editor/repository";
+import { useDesignScale } from "@/hooks/use-design-scale";
+import { pickFirstParam } from "@/utils/route-params";
 
 function FullscreenIcon({ size, color }: { size: number; color: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
-      <Path d="M2.5 6V2.5H6" stroke={color} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M10 2.5H13.5V6" stroke={color} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M13.5 10V13.5H10" stroke={color} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M6 13.5H2.5V10" stroke={color} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M2.5 2.5L6.2 6.2" stroke={color} strokeWidth={1.4} strokeLinecap="round" />
-      <Path d="M13.5 2.5L9.8 6.2" stroke={color} strokeWidth={1.4} strokeLinecap="round" />
-      <Path d="M13.5 13.5L9.8 9.8" stroke={color} strokeWidth={1.4} strokeLinecap="round" />
-      <Path d="M2.5 13.5L6.2 9.8" stroke={color} strokeWidth={1.4} strokeLinecap="round" />
+      <Path
+        d="M2.5 6V2.5H6"
+        stroke={color}
+        strokeWidth={1.4}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M10 2.5H13.5V6"
+        stroke={color}
+        strokeWidth={1.4}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M13.5 10V13.5H10"
+        stroke={color}
+        strokeWidth={1.4}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M6 13.5H2.5V10"
+        stroke={color}
+        strokeWidth={1.4}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M2.5 2.5L6.2 6.2"
+        stroke={color}
+        strokeWidth={1.4}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M13.5 2.5L9.8 6.2"
+        stroke={color}
+        strokeWidth={1.4}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M13.5 13.5L9.8 9.8"
+        stroke={color}
+        strokeWidth={1.4}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M2.5 13.5L6.2 9.8"
+        stroke={color}
+        strokeWidth={1.4}
+        strokeLinecap="round"
+      />
     </Svg>
   );
 }
@@ -55,17 +102,24 @@ function resolveEffectImageUris(effect?: CatalogEffect | null) {
     new Set(
       [effect.imageUri, ...effect.previewImageUris]
         .map((uri) => uri?.trim())
-        .filter((uri): uri is string => Boolean(uri))
-    )
+        .filter((uri): uri is string => Boolean(uri)),
+    ),
   );
 }
 
-function buildSelectionOptions(effectOptions: CatalogEffect[], cachedEffectUriMap: Record<string, string>) {
+function buildSelectionOptions(
+  effectOptions: CatalogEffect[],
+  cachedEffectUriMap: Record<string, string>,
+) {
   return effectOptions.reduce<SelectionOption[]>((options, item) => {
-    const primaryImage = item.imageUri ? { uri: cachedEffectUriMap[item.imageUri] ?? item.imageUri } : undefined;
+    const primaryImage = item.imageUri
+      ? { uri: cachedEffectUriMap[item.imageUri] ?? item.imageUri }
+      : undefined;
     const previewImages = [
       ...(primaryImage ? [primaryImage] : []),
-      ...item.previewImageUris.map((uri) => ({ uri: cachedEffectUriMap[uri] ?? uri })),
+      ...item.previewImageUris.map((uri) => ({
+        uri: cachedEffectUriMap[uri] ?? uri,
+      })),
     ];
     const image = primaryImage ?? previewImages[0];
 
@@ -76,7 +130,7 @@ function buildSelectionOptions(effectOptions: CatalogEffect[], cachedEffectUriMa
     options.push({
       key: item.key,
       title: item.label,
-      subtitle: item.intro || '',
+      subtitle: item.intro || "",
       image,
       previewImages,
     });
@@ -98,32 +152,42 @@ export function SelectEffectScreen() {
     brand?: string | string[];
   }>();
   const [effectOptions, setEffectOptions] = useState<CatalogEffect[]>([]);
-  const [cachedEffectUriMap, setCachedEffectUriMap] = useState<Record<string, string>>({});
-  const [selectedKey, setSelectedKey] = useState('');
+  const [cachedEffectUriMap, setCachedEffectUriMap] = useState<
+    Record<string, string>
+  >({});
+  const [selectedKey, setSelectedKey] = useState("");
   const [mediaIndex, setMediaIndex] = useState(0);
-  const [draftId, setDraftId] = useState<string | null>(pickFirstParam(params.draftId) ?? null);
+  const [draftId, setDraftId] = useState<string | null>(
+    pickFirstParam(params.draftId) ?? null,
+  );
   const [isHydratingDraft, setIsHydratingDraft] = useState(true);
   const [isLoadingEffects, setIsLoadingEffects] = useState(true);
 
   const selectionOptions = useMemo(
     () => buildSelectionOptions(effectOptions, cachedEffectUriMap),
-    [cachedEffectUriMap, effectOptions]
+    [cachedEffectUriMap, effectOptions],
   );
   const selectedOption = useMemo(
-    () => selectionOptions.find((item) => item.key === selectedKey) ?? selectionOptions[0],
-    [selectionOptions, selectedKey]
+    () =>
+      selectionOptions.find((item) => item.key === selectedKey) ??
+      selectionOptions[0],
+    [selectionOptions, selectedKey],
   );
   const selectedEffect = useMemo(
-    () => effectOptions.find((item) => item.key === selectedKey) ?? effectOptions[0],
-    [effectOptions, selectedKey]
+    () =>
+      effectOptions.find((item) => item.key === selectedKey) ??
+      effectOptions[0],
+    [effectOptions, selectedKey],
   );
   const mediaItems = useMemo(
     () =>
-      buildCatalogEffectMediaItems(selectedEffect, 'mixed').map((item) => ({
+      buildCatalogEffectMediaItems(selectedEffect, "mixed").map((item) => ({
         ...item,
-        imageUri: item.imageUri ? cachedEffectUriMap[item.imageUri] ?? item.imageUri : undefined,
+        imageUri: item.imageUri
+          ? (cachedEffectUriMap[item.imageUri] ?? item.imageUri)
+          : undefined,
       })),
-    [cachedEffectUriMap, selectedEffect]
+    [cachedEffectUriMap, selectedEffect],
   );
 
   useEffect(() => {
@@ -141,14 +205,22 @@ export function SelectEffectScreen() {
 
         setEffectOptions(nextEffects);
         const effectImageUris = Array.from(
-          new Set(nextEffects.flatMap((effect) => resolveEffectImageUris(effect)))
+          new Set(
+            nextEffects.flatMap((effect) => resolveEffectImageUris(effect)),
+          ),
         );
-        void prefetchModelUris(effectImageUris, 'normal', 'image');
+        void prefetchModelUris(effectImageUris, "normal", "image");
         void Promise.all(
-          effectImageUris.map(async (uri) => [
-            uri,
-            await resolveCachedDeviceAssetUri(uri, { strategy: 'fast', priority: 'normal' }).catch(() => uri),
-          ] as const)
+          effectImageUris.map(
+            async (uri) =>
+              [
+                uri,
+                await resolveCachedDeviceAssetUri(uri, {
+                  strategy: "fast",
+                  priority: "normal",
+                }).catch(() => uri),
+              ] as const,
+          ),
         ).then((pairs) => {
           if (isMounted) {
             setCachedEffectUriMap(Object.fromEntries(pairs));
@@ -185,16 +257,16 @@ export function SelectEffectScreen() {
 
       if (!nextDraft) {
         router.replace({
-          pathname: '/home',
+          pathname: "/home",
           params: {
-            tab: 'my-designs',
+            tab: "my-designs",
           },
         });
         return;
       }
 
       setDraftId(nextDraft.draftId);
-      setSelectedKey(nextDraft.product.effectKey ?? '');
+      setSelectedKey(nextDraft.product.effectKey ?? "");
       setIsHydratingDraft(false);
     }
 
@@ -220,16 +292,22 @@ export function SelectEffectScreen() {
       return;
     }
 
-    const safeIndex = mediaItems.length > 0 ? ((mediaIndex % mediaItems.length) + mediaItems.length) % mediaItems.length : 0;
+    const safeIndex =
+      mediaItems.length > 0
+        ? ((mediaIndex % mediaItems.length) + mediaItems.length) %
+          mediaItems.length
+        : 0;
     const priorityIndexes = new Set([
       safeIndex,
       (safeIndex - 1 + mediaItems.length) % mediaItems.length,
       (safeIndex + 1) % mediaItems.length,
     ]);
     const priorityUris = mediaItems
-      .filter((item, index) => priorityIndexes.has(index) && item.type === 'model')
-      .map((item) => (item.type === 'model' ? item.modelUrl : undefined));
-    void prefetchModelUris(priorityUris, 'high');
+      .filter(
+        (item, index) => priorityIndexes.has(index) && item.type === "model",
+      )
+      .map((item) => (item.type === "model" ? item.modelUrl : undefined));
+    void prefetchModelUris(priorityUris, "high");
   }, [mediaIndex, mediaItems]);
 
   const goBackToCraft = () => {
@@ -238,7 +316,7 @@ export function SelectEffectScreen() {
       return;
     }
 
-    router.replace('/home');
+    router.replace("/home");
   };
 
   const handleConfirm = async () => {
@@ -247,16 +325,20 @@ export function SelectEffectScreen() {
         ? await getCatalogEffectById(selectedEffect.id, selectedEffect)
         : selectedEffect;
       const nextCraftMode = resolveCraftModeByEffect({
-        effectKey: effectDetail?.key ?? selectedEffect?.key ?? selectedOption?.key,
-        effectLabel: effectDetail?.label ?? selectedEffect?.label ?? selectedOption?.title,
+        effectKey:
+          effectDetail?.key ?? selectedEffect?.key ?? selectedOption?.key,
+        effectLabel:
+          effectDetail?.label ?? selectedEffect?.label ?? selectedOption?.title,
       });
 
       await updateDraftCraftMode(draftId, nextCraftMode);
       await updateDraftProductSelection(draftId, {
         craftMode: nextCraftMode,
-        effectKey: effectDetail?.key ?? selectedEffect?.key ?? selectedOption?.key,
+        effectKey:
+          effectDetail?.key ?? selectedEffect?.key ?? selectedOption?.key,
         effectId: effectDetail?.id ?? selectedEffect?.id,
-        effectLabel: effectDetail?.label ?? selectedEffect?.label ?? selectedOption?.title,
+        effectLabel:
+          effectDetail?.label ?? selectedEffect?.label ?? selectedOption?.title,
         effectPrice: effectDetail?.price ?? selectedEffect?.price,
       });
     }
@@ -273,12 +355,12 @@ export function SelectEffectScreen() {
     const nextIndex = wrapMediaIndex(mediaIndex, mediaItems.length);
     const currentItem = mediaItems[nextIndex];
 
-    if (currentItem?.type === 'model') {
-      void prefetchModelUris([currentItem.modelUrl], 'high');
+    if (currentItem?.type === "model") {
+      void prefetchModelUris([currentItem.modelUrl], "high");
     }
 
     router.push({
-      pathname: '/effect-model-preview',
+      pathname: "/effect-model-preview",
       params: {
         ...(draftId ? { draftId } : null),
         ...(selectedEffect?.key ? { selectedKey: selectedEffect.key } : null),
@@ -293,91 +375,110 @@ export function SelectEffectScreen() {
 
   const isInitialLoading = isHydratingDraft || isLoadingEffects;
   const hasEffectPreview = selectionOptions.length > 0 && mediaItems.length > 0;
-  const disabledMessage = isInitialLoading ? '正在加载效果配置...' : '暂无效果数据';
+  const disabledMessage = isInitialLoading
+    ? "正在加载效果配置..."
+    : "暂无效果数据";
 
   return (
-      <SelectionOptionPage
-        title="选择呈现效果"
-        options={selectionOptions}
-        appearance="darkPreview"
-        selectedKey={selectedOption?.key ?? selectionOptions[0]?.key ?? ''}
-        onSelect={setSelectedKey}
-        onBack={goBackToCraft}
-        confirmDisabled={!hasEffectPreview}
-        emptySubtitle={disabledMessage}
-        onConfirm={() => {
-          void handleConfirm();
-        }}
-        renderPreviewStage={({ previewStageHeight }) => (
-          (() => {
-            const controlsHeight = scaleSize(31);
-            const controlsGap = scaleSize(8);
-            const stageAvailableHeight = Math.max(0, previewStageHeight - controlsHeight - controlsGap);
-            const mediaStageHeight = Math.min(scaleSize(510), stageAvailableHeight);
-            const counter = getCatalogEffectMediaModelCounter(mediaItems, mediaIndex);
+    <SelectionOptionPage
+      title="选择呈现效果"
+      options={selectionOptions}
+      appearance="darkPreview"
+      selectedKey={selectedOption?.key ?? selectionOptions[0]?.key ?? ""}
+      onSelect={setSelectedKey}
+      onBack={goBackToCraft}
+      confirmDisabled={!hasEffectPreview}
+      emptySubtitle={disabledMessage}
+      onConfirm={() => {
+        void handleConfirm();
+      }}
+      renderPreviewStage={({ previewStageHeight }) =>
+        (() => {
+          const controlsHeight = scaleSize(31);
+          const controlsGap = scaleSize(8);
+          const stageAvailableHeight = Math.max(
+            0,
+            previewStageHeight - controlsHeight - controlsGap,
+          );
+          const mediaStageHeight = Math.min(
+            scaleSize(510),
+            stageAvailableHeight,
+          );
+          const counter = getCatalogEffectMediaModelCounter(
+            mediaItems,
+            mediaIndex,
+          );
 
-            if (!hasEffectPreview) {
-              return (
-                <View
-                  style={{
-                    flex: 1,
-                    minHeight: previewStageHeight,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}>
-                  {isInitialLoading ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: scaleSize(14) }}>
-                      暂无效果数据
-                    </Text>
-                  )}
-                </View>
-              );
-            }
-
+          if (!hasEffectPreview) {
             return (
               <View
                 style={{
                   flex: 1,
-                  minHeight: 0,
-                  justifyContent: 'flex-end',
-                  alignItems: 'center',
-                }}>
-                <View style={{ width: '100%', height: mediaStageHeight }}>
-                  <EffectMediaStage
-                    items={mediaItems}
-                    mediaIndex={mediaIndex}
-                    onChangeIndex={setMediaIndex}
-                    stageHeight={mediaStageHeight}
-                    renderMode="mixed"
-                    showCounter={false}
-                    sidePreviewMode="image"
-                    activeModelCacheStrategy="smart"
-                    renderActiveOnly
-                    preferStageViewer
-                    stagePreloadRadius={0}
-                    layout={{
-                      centerWidth: 286,
-                      centerHeight: 482,
-                      sideWidth: 236,
-                      sideHeight: 430,
-                      sideVisibleWidth: 48,
-                      counterGap: 8,
+                  minHeight: previewStageHeight,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {isInitialLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text
+                    style={{
+                      color: "rgba(255,255,255,0.72)",
+                      fontSize: scaleSize(14),
                     }}
-                  />
-                </View>
-                <View
-                  style={{
-                    width: '100%',
-                    minHeight: controlsHeight,
-                    marginTop: controlsGap,
-                    paddingHorizontal: scaleSize(20),
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}>
-                  <Pressable
+                  >
+                    暂无效果数据
+                  </Text>
+                )}
+              </View>
+            );
+          }
+
+          return (
+            <View
+              style={{
+                flex: 1,
+                minHeight: 0,
+                justifyContent: "flex-end",
+                alignItems: "center",
+              }}
+            >
+              <View style={{ width: "100%", height: mediaStageHeight }}>
+                <EffectMediaStage
+                  items={mediaItems}
+                  mediaIndex={mediaIndex}
+                  onChangeIndex={setMediaIndex}
+                  stageHeight={mediaStageHeight}
+                  renderMode="mixed"
+                  showCounter={false}
+                  sidePreviewMode="image"
+                  activeModelCacheStrategy="smart"
+                  renderActiveOnly
+                  preferStageViewer
+                  stagePreloadRadius={0}
+                  layout={{
+                    centerWidth: 286,
+                    centerHeight: 482,
+                    sideWidth: 236,
+                    sideHeight: 430,
+                    sideVisibleWidth: 48,
+                    counterGap: 8,
+                  }}
+                />
+              </View>
+              <View
+                style={{
+                  width: "100%",
+                  minHeight: controlsHeight,
+                  marginTop: controlsGap,
+                  paddingHorizontal: scaleSize(20),
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {/* <Pressable
                     accessibilityRole="button"
                     hitSlop={10}
                     onPress={openFullscreenPreview}
@@ -402,8 +503,8 @@ export function SelectEffectScreen() {
                       }}>
                       全屏
                     </Text>
-                  </Pressable>
-                  {counter ? (
+                  </Pressable> */}
+                {/* {counter ? (
                     <Text
                       style={{
                         position: 'absolute',
@@ -414,12 +515,12 @@ export function SelectEffectScreen() {
                       }}>
                       {counter}
                     </Text>
-                  ) : null}
-                </View>
+                  ) : null} */}
               </View>
-            );
-          })()
-        )}
-      />
+            </View>
+          );
+        })()
+      }
+    />
   );
 }
