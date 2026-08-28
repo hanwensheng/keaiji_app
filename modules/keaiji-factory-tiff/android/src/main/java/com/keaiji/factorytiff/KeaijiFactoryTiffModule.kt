@@ -89,8 +89,8 @@ class KeaijiFactoryTiffModule(
             0
           }
         val bitmap = Bitmap.createBitmap(
-          if (canvasWidth > 0) canvasWidth else knifeBitmap.width,
-          if (canvasHeight > 0) canvasHeight else knifeBitmap.height,
+          canvasWidth,
+          canvasHeight,
           Bitmap.Config.ARGB_8888
         )
         val canvas = Canvas(bitmap)
