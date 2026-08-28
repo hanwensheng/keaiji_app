@@ -831,6 +831,12 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           // 显式指定输出像素尺寸，避免 view-shot 按 pixelRatio 放大屏幕级结果。
           captureOptions.width = exportSize.width;
           captureOptions.height = exportSize.height;
+          // 高分辨率导出画布位于屏幕外（离屏渲染）。iOS Fabric 下
+          // drawViewHierarchyInRect:afterScreenUpdates: 对离屏大视图返回失败
+          // （"The view cannot be captured. drawViewHierarchyInRect was not successful."），
+          // 改用 renderInContext 路径（官方注释 work for large views，success 恒 YES），
+          // 兼容离屏 + 超大尺寸导出。
+          captureOptions.useRenderInContext = true;
         }
 
         return await captureRefWithTimeout(captureTargetRef, captureOptions);
