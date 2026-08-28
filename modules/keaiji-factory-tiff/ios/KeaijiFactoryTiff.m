@@ -77,7 +77,8 @@ static NSData *KeaijiFactoryTiffSetPNGDpi(NSData *pngData, NSInteger dpi)
       uint8_t crcBuffer[4] = {
         (uint8_t)(crc >> 24), (uint8_t)(crc >> 16), (uint8_t)(crc >> 8), (uint8_t)crc,
       };
-      [updated replaceBytesInRange:NSMakeRange(offset + 12 + 9, 4) withBytes:crcBuffer length:4];
+      // pHYs chunk: length(4) type(4) data(9) crc(4),crc 位于 offset+17..offset+20。
+      [updated replaceBytesInRange:NSMakeRange(offset + 8 + 9, 4) withBytes:crcBuffer length:4];
       return updated;
     }
 

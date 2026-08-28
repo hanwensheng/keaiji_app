@@ -223,10 +223,11 @@ class KeaijiFactoryTiffModule(
       if (isType(offset, "pHYs")) {
         System.arraycopy(dpiData, 0, png, offset + 8, 9)
         val crc = crc32(offset + 4, 13)
-        png[offset + 21] = (crc ushr 24).toByte()
-        png[offset + 22] = (crc ushr 16).toByte()
-        png[offset + 23] = (crc ushr 8).toByte()
-        png[offset + 24] = crc.toByte()
+        // pHYs chunk: length(4) type(4) data(9) crc(4),crc 位于 offset+17..offset+20。
+        png[offset + 17] = (crc ushr 24).toByte()
+        png[offset + 18] = (crc ushr 16).toByte()
+        png[offset + 19] = (crc ushr 8).toByte()
+        png[offset + 20] = crc.toByte()
         return png
       }
       if (isType(offset, "IDAT")) {
@@ -240,7 +241,8 @@ class KeaijiFactoryTiffModule(
       return png
     }
 
-    val chunk = ByteBuffer.allocate(17).apply {
+    // pHYs chunk = length(4) + type(4) + data(9) + crc(4) = 21 字节。
+    val chunk = ByteBuffer.allocate(21).apply {
       putInt(9)
       put("pHYs".toByteArray(Charsets.US_ASCII))
       put(dpiData)
