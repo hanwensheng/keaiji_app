@@ -8,6 +8,7 @@ import { loadDiyDraft, saveDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyDraft } from '@/features/diy-editor/types';
 
 import { FACTORY_KNIFE_IMAGE_ASSET } from './constants';
+import { resolveLineArtPixelSize } from './line-art-size';
 import { composeFactoryPngNative, isFactoryCompositeNativeAvailable } from './native';
 import type { FactoryCompositeJobState, FactoryCompositeStatus } from './types';
 
@@ -200,6 +201,13 @@ async function runFactoryCompositeJob(draftId: string): Promise<FactoryComposite
 
     const { craftMode, printImg1Uri, printImg2Uri } = resolveRequiredDesignImages(draft);
     const knifeImageUri = await resolveKnifeAssetUri();
+    // 线稿区像素尺寸(定位图包含四周边距,设计图层只应覆盖线稿区)。
+    // 导出画布按该尺寸渲染,但 iOS 的 view-shot 会把输出再乘设备像素密度
+    // (宽度/高度语义是"点"),导致 iOS 设计图尺寸是线稿像素的密度倍;合成前
+    // 必须把目标尺寸传给原生层,让设计图层缩放到正确的线稿区,否则 iOS 上
+    // 居中坐标被钳制到 0、内容反向放大错位(Android 的 view-shot 会精确缩放,
+    // 无此问题)。
+    const lineArtSize = await resolveLineArtPixelSize(draft.product.caseLineImageUri);
 
     const composeLayer = async (designImageUri: string, suffix: string) => {
       const outputUri = createOutputUri(draftId, suffix);
@@ -209,11 +217,14 @@ async function runFactoryCompositeJob(draftId: string): Promise<FactoryComposite
         designImageUri: describeUri(designImageUri),
         knifeImageUri: describeUri(knifeImageUri),
         outputUri: describeUri(outputUri),
+        lineArtSize,
       });
       const result = await composeFactoryPngNative({
         designImageUri,
         knifeImageUri,
         outputUri,
+        targetWidth: lineArtSize?.width,
+        targetHeight: lineArtSize?.height,
       });
       debugLog('factory-composite', 'compose success', {
         draftId,

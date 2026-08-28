@@ -67,9 +67,21 @@ RCT_REMAP_METHOD(composeFactoryPng,
 
       NSInteger knifeWidth = (NSInteger)knifeImage.size.width;
       NSInteger knifeHeight = (NSInteger)knifeImage.size.height;
+      // 目标尺寸:JS 侧上传的导出图按线稿像素渲染,但 iOS 的 view-shot 会把
+      // width/height 当作"点"再乘设备像素密度,读出的设计图像素是线稿像素的
+      // 密度倍。合成时必须按目标尺寸(线稿像素)把设计图缩小绘制到线稿区,
+      // 否则 left/top 居中坐标变为负数被钳制为 0,内容反向放大错位。
+      double targetWidth = [input[@"targetWidth"] doubleValue];
+      double targetHeight = [input[@"targetHeight"] doubleValue];
+      if (targetWidth <= 0) {
+        targetWidth = designImage.size.width;
+      }
+      if (targetHeight <= 0) {
+        targetHeight = designImage.size.height;
+      }
       // 出血图(设计内容+出血位)水平垂直居中,不铺满,四周留白可接受。
-      CGFloat left = floor((knifeImage.size.width - designImage.size.width) / 2.0);
-      CGFloat top = floor((knifeImage.size.height - designImage.size.height) / 2.0);
+      CGFloat left = floor((knifeWidth - targetWidth) / 2.0);
+      CGFloat top = floor((knifeHeight - targetHeight) / 2.0);
       if (left < 0) {
         left = 0;
       }
@@ -82,7 +94,7 @@ RCT_REMAP_METHOD(composeFactoryPng,
       format.opaque = NO;
       UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(knifeWidth, knifeHeight) format:format];
       UIImage *composite = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
-        [designImage drawInRect:CGRectMake(left, top, designImage.size.width, designImage.size.height)];
+        [designImage drawInRect:CGRectMake(left, top, targetWidth, targetHeight)];
         // 定位图覆盖在最上层(透明底,只露出四个定位点)。
         [knifeImage drawInRect:CGRectMake(0, 0, knifeImage.size.width, knifeImage.size.height)];
       }];
