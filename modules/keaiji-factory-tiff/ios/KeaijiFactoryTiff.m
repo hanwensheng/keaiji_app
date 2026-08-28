@@ -11,6 +11,103 @@ RCT_EXPORT_MODULE();
   return NO;
 }
 
+/** PNG 标准 CRC-32(多项式 0xEDB88320,初值/终值 0xFFFFFFFF)。 */
+static uint32_t KeaijiFactoryTiffPNGCRC32(const uint8_t *data, size_t length)
+{
+  static uint32_t table[256];
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    for (uint32_t i = 0; i < 256; i++) {
+      uint32_t c = i;
+      for (int k = 0; k < 8; k++) {
+        c = (c & 1) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
+      }
+      table[i] = c;
+    }
+  });
+
+  uint32_t crc = 0xFFFFFFFF;
+  for (size_t i = 0; i < length; i++) {
+    crc = table[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
+  }
+  return crc ^ 0xFFFFFFFF;
+}
+
+/**
+ * 重写 PNG 元数据(pHYs chunk)中的 DPI 为 dpi,像素与编码均不动。
+ * 600 DPI = 600/0.0254 ≈ 23622 pixels/meter。已存在 pHYs 时原位覆写,
+ * 否则在 IDAT 之前插入新 chunk,符合 PNG 规范(pHYs 只能出现一次)。
+ */
+static NSData *KeaijiFactoryTiffSetPNGDpi(NSData *pngData, NSInteger dpi)
+{
+  if (!pngData || dpi <= 0) {
+    return pngData;
+  }
+
+  const uint8_t *ptr = pngData.bytes;
+  NSUInteger length = pngData.length;
+  if (length < 33 || ptr[0] != 0x89 || ptr[1] != 0x50) {
+    return pngData;
+  }
+
+  uint32_t ppm = (uint32_t)lround(dpi / 0.0254);
+  uint8_t dpiData[9];
+  dpiData[0] = (uint8_t)(ppm >> 24);
+  dpiData[1] = (uint8_t)(ppm >> 16);
+  dpiData[2] = (uint8_t)(ppm >> 8);
+  dpiData[3] = (uint8_t)ppm;
+  dpiData[4] = (uint8_t)(ppm >> 24);
+  dpiData[5] = (uint8_t)(ppm >> 16);
+  dpiData[6] = (uint8_t)(ppm >> 8);
+  dpiData[7] = (uint8_t)ppm;
+  dpiData[8] = 1; // unit: 米
+
+  NSUInteger offset = 8;
+  while (offset + 8 <= length) {
+    uint32_t chunkLength = ((uint32_t)ptr[offset] << 24) | ((uint32_t)ptr[offset + 1] << 16) |
+      ((uint32_t)ptr[offset + 2] << 8) | (uint32_t)ptr[offset + 3];
+    BOOL isPhys = memcmp(ptr + offset + 4, "pHYs", 4) == 0;
+    BOOL isIDAT = memcmp(ptr + offset + 4, "IDAT", 4) == 0;
+
+    if (isPhys) {
+      NSMutableData *updated = [pngData mutableCopy];
+      [updated replaceBytesInRange:NSMakeRange(offset + 8, 9) withBytes:dpiData length:9];
+      const uint8_t *updatedPtr = updated.bytes;
+      uint32_t crc = KeaijiFactoryTiffPNGCRC32(updatedPtr + offset + 4, 4 + 9);
+      uint8_t crcBuffer[4] = {
+        (uint8_t)(crc >> 24), (uint8_t)(crc >> 16), (uint8_t)(crc >> 8), (uint8_t)crc,
+      };
+      [updated replaceBytesInRange:NSMakeRange(offset + 12 + 9, 4) withBytes:crcBuffer length:4];
+      return updated;
+    }
+
+    if (isIDAT) {
+      break;
+    }
+
+    offset += 12 + chunkLength;
+  }
+
+  // 未找到 IDAT:pHYs 必须插在 IDAT 前,此时无法安全插入,原样返回。
+  if (offset > length) {
+    return pngData;
+  }
+
+  // 未找到 pHYs:在 IDAT 起始处插入新 chunk。
+  NSMutableData *result = [NSMutableData dataWithCapacity:length + 17];
+  [result appendBytes:ptr length:offset];
+  uint8_t header[8] = {0, 0, 0, 9, 'p', 'H', 'Y', 's'};
+  [result appendBytes:header length:8];
+  [result appendBytes:dpiData length:9];
+  uint32_t crc = KeaijiFactoryTiffPNGCRC32((const uint8_t *)header + 4, 4 + 9);
+  uint8_t crcBuffer[4] = {
+    (uint8_t)(crc >> 24), (uint8_t)(crc >> 16), (uint8_t)(crc >> 8), (uint8_t)crc,
+  };
+  [result appendBytes:crcBuffer length:4];
+  [result appendBytes:ptr + offset length:length - offset];
+  return result;
+}
+
 static NSURL *KeaijiFactoryTiffURLFromString(NSString *value)
 {
   if ([value hasPrefix:@"file://"]) {
@@ -100,6 +197,9 @@ RCT_REMAP_METHOD(composeFactoryPng,
       }];
 
       NSData *pngData = UIImagePNGRepresentation(composite);
+      // 印刷分辨率标记:像素不变,仅把 pHYs 元数据从默认 72 DPI 改为 600 DPI,
+      // 方便工厂/印刷软件按 600 DPI 读取(600 DPI = 23622 pixels/meter)。
+      pngData = KeaijiFactoryTiffSetPNGDpi(pngData, 600);
       NSURL *outputURL = KeaijiFactoryTiffURLFromString(outputUri);
       [[NSFileManager defaultManager] createDirectoryAtURL:outputURL.URLByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
       NSError *writeError = nil;
