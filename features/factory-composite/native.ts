@@ -5,6 +5,9 @@ type NativeFactoryCompositeModule = {
     designImageUri: string;
     knifeImageUri: string;
     outputUri: string;
+    /** 期望输出的设计图层像素尺寸。 */
+    targetWidth?: number;
+    targetHeight?: number;
   }): Promise<{ uri: string; width: number; height: number }>;
 };
 

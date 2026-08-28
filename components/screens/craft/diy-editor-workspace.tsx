@@ -6,6 +6,7 @@ import {
   BackHandler,
   Image,
   InteractionManager,
+  PixelRatio,
   Platform,
   Pressable,
   ScrollView,
@@ -788,7 +789,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       // 工厂印刷图按该机型线稿图的实际像素尺寸导出，上下左右各留出血位；
       // 与编辑画布“线稿图拉伸铺满”的所见即所得一致。预览合成图与 web 降级
       // 路径保持屏幕级分辨率，解析失败时同样回退，不阻塞用户流程。
-      let exportSize: { width: number; height: number } | null = null;
+      // exportPixelSize = 线稿区像素(合成/native 目标)；exportRenderSize =
+      // 导出画布渲染尺寸(点/dp)。两平台 view-shot 输出像素语义不同
+      // (iOS width/height 被当“点”再乘屏密度、Android 精确当像素)，
+      // 统一改为“画布渲染成像素/屏密度、截图按画布物理尺寸输出”，
+      // 使两端截图像素都恰好等于线稿像素，避免 iOS 导出 3 倍大文件。
+      let exportPixelSize: { width: number; height: number } | null = null;
+      let exportRenderSize: { width: number; height: number } | null = null;
 
       try {
         if (result === 'tmpfile' && mode !== 'composite') {
@@ -798,14 +805,22 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             // 出血位受 FACTORY_EXPORT_BLEED_ENABLED 开关控制;禁用时导出图 = 线稿区
             // 实际像素,与编辑预览严格所见即所得(合成时居中放入定位图,四周留白)。
             const bleedPx = FACTORY_EXPORT_BLEED_ENABLED ? FACTORY_BLEED_EXPORT_PX : 0;
-            exportSize = {
+            exportPixelSize = {
               width: lineArtSize.width + bleedPx * 2,
               height: lineArtSize.height + bleedPx * 2,
+            };
+            // RN 长度单位是"点/dp":物理像素 = 点/dp × 屏密度。渲染尺寸取
+            // 像素/屏密度,view-shot 不传 width/height 时按画布物理尺寸输出,
+            // 即两平台都得到 exportPixelSize 像素;少部分机型密度非整数引起
+            // 的 1px 舍入由合成侧的 targetWidth/targetHeight(精确线稿像素)兜底。
+            exportRenderSize = {
+              width: Math.round(exportPixelSize.width / PixelRatio.get()),
+              height: Math.round(exportPixelSize.height / PixelRatio.get()),
             };
           }
         }
 
-        setExportCanvasSize(exportSize);
+        setExportCanvasSize(exportRenderSize);
 
         // 本地素材已在编辑画布中完成解码。导出只等待 React 提交新模式和
         // 原生完成一轮布局，不再依赖 Android MaskedView 不稳定的 onLoadEnd。
@@ -827,10 +842,17 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           result,
         };
 
-        if (exportSize) {
-          // 显式指定输出像素尺寸，避免 view-shot 按 pixelRatio 放大屏幕级结果。
-          captureOptions.width = exportSize.width;
-          captureOptions.height = exportSize.height;
+        if (exportPixelSize) {
+          // 不再传 width/height:iPhone 密度为 2/3,view-shot 会把该值当“点”
+          // 输出 width×密度 像素(文件 3 倍偏大,Android 又精确当像素,行为不一致);
+          // 画布已按像素/密度渲染,交由画布物理尺寸决定输出像素。
+          captureOptions.useRenderInContext = true;
+        } else if (captureTargetRef === exportCanvasRef.current) {
+          // 离屏导出画布统一走 renderInContext:composite 预览图同样在屏幕外渲染。
+          // iOS Fabric 下 drawViewHierarchyInRect:afterScreenUpdates: 对离屏大视图
+          // 返回失败（"The view cannot be captured..."），renderInContext 官方注释
+          // 明确 work for large views，success 恒 YES；Android 忽略该参数不受影响。
+          captureOptions.useRenderInContext = true;
         }
 
         return await captureRefWithTimeout(captureTargetRef, captureOptions);

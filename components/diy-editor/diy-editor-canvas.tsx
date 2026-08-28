@@ -691,8 +691,8 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
             pointerEvents="box-none"
             style={{
               position: 'absolute',
-              left: canvasOffsetX,
-              top: canvasOffsetY,
+              left: 0,
+              top: 0,
               width: canvasWidth,
               height: canvasHeight,
             }}

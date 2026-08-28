@@ -14,12 +14,15 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableMap
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.nio.ByteBuffer
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.zip.CRC32
 
 class KeaijiFactoryTiffModule(
   private val reactContext: ReactApplicationContext
@@ -85,13 +88,16 @@ class KeaijiFactoryTiffModule(
         knifeBitmap.recycle()
 
         Log.i(tag, "write png start output=${outputFile.absolutePath}")
-        val success = FileOutputStream(outputFile).use { stream ->
-          bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
-        }
+        val byteStream = ByteArrayOutputStream()
+        val compressOk = bitmap.compress(Bitmap.CompressFormat.PNG, 100, byteStream)
         bitmap.recycle()
-        if (!success) {
+        if (!compressOk) {
           throw IOException("工厂图 PNG 编码失败。")
         }
+        // 印刷分辨率标记:像素不变,仅把 pHYs 元数据改为 600 DPI(23622 pixels/meter),
+        // 方便工厂/印刷软件按 600 DPI 读取。
+        val pngBytes = withPngDpi(byteStream.toByteArray(), 600)
+        FileOutputStream(outputFile).use { it.write(pngBytes) }
         Log.i(tag, "compose success bytes=${outputFile.length()} output=${outputFile.absolutePath}")
 
         val result = Arguments.createMap()
@@ -171,6 +177,86 @@ class KeaijiFactoryTiffModule(
       File(parsed.path ?: uri)
     } else {
       File(uri)
+    }
+  }
+
+  /**
+   * 重写 PNG pHYs chunk 为指定 DPI(像素/米),像素与编码不变。
+   * 600 DPI = 600/0.0254 ≈ 23622 pixels/meter。已存在 pHYs 时原位覆写,
+   * 否则在 IDAT 之前插入新 chunk,符合 PNG 规范(pHYs 只能出现一次)。
+   */
+  private fun withPngDpi(png: ByteArray, dpi: Int): ByteArray {
+    if (png.size < 33 || png[0] != 0x89.toByte() || png[1] != 0x50.toByte() || dpi <= 0) {
+      return png
+    }
+
+    fun readUInt32(offset: Int): Int =
+      ((png[offset].toInt() and 0xff) shl 24) or
+        ((png[offset + 1].toInt() and 0xff) shl 16) or
+        ((png[offset + 2].toInt() and 0xff) shl 8) or
+        (png[offset + 3].toInt() and 0xff)
+
+    fun isType(offset: Int, type: String): Boolean =
+      offset + 8 <= png.size && png.copyOfRange(offset + 4, offset + 8).toString(Charsets.US_ASCII) == type
+
+    fun crc32(offset: Int, length: Int): Int {
+      val crc = CRC32()
+      crc.update(png, offset, length)
+      return crc.value.toInt()
+    }
+
+    val ppm = Math.round(dpi / 0.0254)
+    val dpiData = ByteArray(9)
+    dpiData[0] = (ppm ushr 24).toByte()
+    dpiData[1] = (ppm ushr 16).toByte()
+    dpiData[2] = (ppm ushr 8).toByte()
+    dpiData[3] = ppm.toByte()
+    dpiData[4] = (ppm ushr 24).toByte()
+    dpiData[5] = (ppm ushr 16).toByte()
+    dpiData[6] = (ppm ushr 8).toByte()
+    dpiData[7] = ppm.toByte()
+    dpiData[8] = 1 // unit: 米
+
+    var offset = 8
+    while (offset + 8 <= png.size) {
+      val chunkLength = readUInt32(offset)
+      if (isType(offset, "pHYs")) {
+        System.arraycopy(dpiData, 0, png, offset + 8, 9)
+        val crc = crc32(offset + 4, 13)
+        // pHYs chunk: length(4) type(4) data(9) crc(4),crc 位于 offset+17..offset+20。
+        png[offset + 17] = (crc ushr 24).toByte()
+        png[offset + 18] = (crc ushr 16).toByte()
+        png[offset + 19] = (crc ushr 8).toByte()
+        png[offset + 20] = crc.toByte()
+        return png
+      }
+      if (isType(offset, "IDAT")) {
+        break
+      }
+      offset += 12 + chunkLength
+    }
+
+    // 未找到 IDAT:pHYs 必须插在 IDAT 前,此时无法安全插入,原样返回。
+    if (offset > png.size) {
+      return png
+    }
+
+    // pHYs chunk = length(4) + type(4) + data(9) + crc(4) = 21 字节。
+    val chunk = ByteBuffer.allocate(21).apply {
+      putInt(9)
+      put("pHYs".toByteArray(Charsets.US_ASCII))
+      put(dpiData)
+      val crc = CRC32().apply {
+        update("pHYs".toByteArray(Charsets.US_ASCII))
+        update(dpiData)
+      }.value.toInt()
+      putInt(crc)
+    }.array()
+
+    return ByteArray(png.size + chunk.size).apply {
+      System.arraycopy(png, 0, this, 0, offset)
+      System.arraycopy(chunk, 0, this, offset, chunk.size)
+      System.arraycopy(png, offset, this, offset + chunk.size, png.size - offset)
     }
   }
 }
