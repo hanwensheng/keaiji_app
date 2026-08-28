@@ -10,6 +10,8 @@ import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 
 import { DiyEditorCanvas } from './diy-editor-canvas';
 import { DiyBackIcon } from './diy-editor-icons';
+import { useAccountProfile } from '@/features/account';
+import { useRouter } from 'expo-router';
 
 const VIEW_360_ICON = require('../../assets/images/ui/diy-editor/view-360.png');
 const UPLOAD_ICON = require('../../assets/images/ui/diy-editor/upload.png');
@@ -37,22 +39,13 @@ function hasVisibleContent(draft: DiyDraft, scene: DiySceneKey) {
   return draft.scenes[scene].elements.some((element) => element.visible);
 }
 
-export const DiyEditorOverview = memo(function DiyEditorOverview({
-  draft,
-  mode,
-  assetUriMap,
-  submitting,
-  previewing,
-  onBack,
-  onSelectScene,
-  onEdit,
-  onUpload,
-  onPreview,
-  onNext,
-  onSubmit,
-}: DiyEditorOverviewProps) {
+export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, assetUriMap, submitting, previewing, onBack, onSelectScene, onEdit, onUpload, onPreview, onNext, onSubmit }: DiyEditorOverviewProps) {
   const { scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
+
+  const router = useRouter();
+  const { profile } = useAccountProfile();
+
   const bottomSpacing = useBottomSafeSpacing({ minimum: scaleSize(34) });
   const [sourceSheetVisible, setSourceSheetVisible] = useState(false);
   const [pendingUploadSource, setPendingUploadSource] = useState<'camera' | 'library' | null>(null);
@@ -84,14 +77,15 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({
   return (
     <View style={{ flex: 1, backgroundColor: '#F6F6F6' }}>
       <View
-        pointerEvents="box-none"
+        pointerEvents='box-none'
         style={{
           paddingTop: insets.top,
           height: insets.top + scaleSize(mode === 'dual' ? DUAL_HEADER_HEIGHT : 52),
           position: 'relative',
           zIndex: 100,
           elevation: 100,
-        }}>
+        }}
+      >
         <Pressable
           onPress={onBack}
           hitSlop={12}
@@ -105,16 +99,15 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({
             justifyContent: 'center',
             zIndex: 101,
             elevation: 101,
-          }}>
+          }}
+        >
           <DiyBackIcon size={scaleSize(24)} />
         </Pressable>
         {mode === 'dual' ? (
           <>
             {(['background', 'foreground'] as const).map((scene, index) => {
               const active = scene === activeScene;
-              const titleCenterX = index === 0
-                ? DUAL_HEADER_ACTIVE_TITLE_CENTER_X
-                : DUAL_HEADER_INACTIVE_TITLE_CENTER_X;
+              const titleCenterX = index === 0 ? DUAL_HEADER_ACTIVE_TITLE_CENTER_X : DUAL_HEADER_INACTIVE_TITLE_CENTER_X;
 
               return (
                 <Pressable
@@ -130,14 +123,16 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({
                     justifyContent: 'center',
                     zIndex: 101,
                     elevation: 101,
-                  }}>
+                  }}
+                >
                   <Text
                     style={{
                       color: active ? '#15171E' : '#999999',
                       fontSize: scaleSize(active ? 16 : 14),
                       fontWeight: active ? '500' : '400',
                       textAlign: 'center',
-                    }}>
+                    }}
+                  >
                     {index + 1}. 设计{scene === 'background' ? '背景图' : '前景图'}
                   </Text>
                 </Pressable>
@@ -208,7 +203,15 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({
           />
           {!hasCurrentContent ? (
             <Pressable
-              onPress={() => setSourceSheetVisible(true)}
+              onPress={() => {
+                if (profile && !profile?.isLoggedIn) {
+                  router.push({
+                    pathname: '/mine-login',
+                  });
+                  return;
+                }
+                setSourceSheetVisible(true);
+              }}
               style={{
                 position: 'absolute',
                 left: '50%',
@@ -224,7 +227,8 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({
                 backgroundColor: '#F6F6F6',
                 alignItems: 'center',
                 justifyContent: 'center',
-              }}>
+              }}
+            >
               <Image source={UPLOAD_ICON} style={{ width: scaleSize(24), height: scaleSize(24) }} />
               <Text style={{ marginTop: scaleSize(6), color: '#222222', fontSize: scaleSize(12) }}>上传图片</Text>
             </Pressable>
@@ -232,13 +236,21 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({
         </View>
 
         <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="360°View"
+          accessibilityRole='button'
+          accessibilityLabel='360°View'
           accessibilityState={{ disabled: previewDisabled }}
           onPress={onPreview}
           disabled={previewDisabled}
-          style={{ marginTop: scaleSize(40), width: scaleSize(170), height: scaleSize(46), borderRadius: scaleSize(23), borderWidth: 0.5, borderColor: 'rgba(34,34,34,0.1)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', opacity: previewDisabled ? 0.45 : 1 }}>
-          {previewing ? <ActivityIndicator size="small" color="#222222" /> : <><Image source={VIEW_360_ICON} style={{ width: scaleSize(24), height: scaleSize(24) }} /><Text style={{ marginLeft: scaleSize(7), color: '#000000', fontSize: scaleSize(12) }}>360°View</Text></>}
+          style={{ marginTop: scaleSize(40), width: scaleSize(170), height: scaleSize(46), borderRadius: scaleSize(23), borderWidth: 0.5, borderColor: 'rgba(34,34,34,0.1)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', opacity: previewDisabled ? 0.45 : 1 }}
+        >
+          {previewing ? (
+            <ActivityIndicator size='small' color='#222222' />
+          ) : (
+            <>
+              <Image source={VIEW_360_ICON} style={{ width: scaleSize(24), height: scaleSize(24) }} />
+              <Text style={{ marginLeft: scaleSize(7), color: '#000000', fontSize: scaleSize(12) }}>360°View</Text>
+            </>
+          )}
         </Pressable>
       </View>
 
@@ -260,8 +272,14 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({
           setPendingUploadSource(null);
           onUpload(source);
         }}
-        sheetStyle={{ borderTopLeftRadius: scaleSize(22), borderTopRightRadius: scaleSize(22), overflow: 'hidden', backgroundColor: '#F6F6F6' }}>
-        {([{ label: '拍摄', source: 'camera' }, { label: '从手机相册选择', source: 'library' }] as const).map((item) => (
+        sheetStyle={{ borderTopLeftRadius: scaleSize(22), borderTopRightRadius: scaleSize(22), overflow: 'hidden', backgroundColor: '#F6F6F6' }}
+      >
+        {(
+          [
+            { label: '拍摄', source: 'camera' },
+            { label: '从手机相册选择', source: 'library' },
+          ] as const
+        ).map((item) => (
           <Pressable key={item.source} onPress={() => chooseSource(item.source)} style={{ height: scaleSize(57), backgroundColor: '#FFFFFF', borderBottomWidth: 0.5, borderBottomColor: '#EEEEEE', alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ color: '#15171E', fontSize: scaleSize(16) }}>{item.label}</Text>
           </Pressable>

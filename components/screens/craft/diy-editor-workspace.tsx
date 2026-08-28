@@ -73,6 +73,8 @@ import {
   DiyStickerPanel,
   DiyTextPanel,
 } from "@/components/diy-editor/panels/diy-editor-panels";
+import { useAccountProfile } from "@/features/account";
+import { useCurrentRouteReturnTo } from "@/hooks/use-current-route-return-to";
 
 type ExportLayerMode = "composite" | "foreground" | "background";
 const HIDDEN_DIY_TOOL_KEYS = new Set<DiyToolKey>(["cutout", "text", "sticker"]);
@@ -113,15 +115,22 @@ const FACTORY_EXPORT_BLEED_ENABLED = false;
  * contain 元素内容不满框、文字/贴纸无周围内容可延伸,不做外扩。
  */
 function isFullBleedCoverImageElement(element: DiyElement) {
-  if ((element.type !== "image" && element.type !== "cutout") || element.contentMode !== "cover") {
+  if (
+    (element.type !== "image" && element.type !== "cutout") ||
+    element.contentMode !== "cover"
+  ) {
     return false;
   }
 
   const { x, y, width, height, rotation } = element.transform;
 
-  return rotation === 0 && x <= 0 && y <= 0 &&
+  return (
+    rotation === 0 &&
+    x <= 0 &&
+    y <= 0 &&
     x + width >= DIY_CANVAS_WIDTH &&
-    y + height >= DIY_CANVAS_HEIGHT;
+    y + height >= DIY_CANVAS_HEIGHT
+  );
 }
 
 type TextStyleDraft = Pick<
@@ -387,6 +396,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const { width: screenWidth, scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
   const requireLogin = useRequireLogin();
+
+  const { profile, loading } = useAccountProfile();
+  const currentReturnTo = useCurrentRouteReturnTo();
+
   const params = useLocalSearchParams<{
     draftId?: string | string[];
     model?: string | string[];
@@ -798,13 +811,17 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       let exportRenderSize: { width: number; height: number } | null = null;
 
       try {
-        if (result === 'tmpfile' && mode !== 'composite') {
-          const lineArtSize = await resolveLineArtPixelSize(latestDraft.product.caseLineImageUri);
+        if (result === "tmpfile" && mode !== "composite") {
+          const lineArtSize = await resolveLineArtPixelSize(
+            latestDraft.product.caseLineImageUri,
+          );
 
           if (lineArtSize) {
             // 出血位受 FACTORY_EXPORT_BLEED_ENABLED 开关控制;禁用时导出图 = 线稿区
             // 实际像素,与编辑预览严格所见即所得(合成时居中放入定位图,四周留白)。
-            const bleedPx = FACTORY_EXPORT_BLEED_ENABLED ? FACTORY_BLEED_EXPORT_PX : 0;
+            const bleedPx = FACTORY_EXPORT_BLEED_ENABLED
+              ? FACTORY_BLEED_EXPORT_PX
+              : 0;
             exportPixelSize = {
               width: lineArtSize.width + bleedPx * 2,
               height: lineArtSize.height + bleedPx * 2,
@@ -1045,10 +1062,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             exportImages ??
             (latestDraft?.renderedPreviewUri && latestDraft.printImg1Uri
               ? {
-                renderedPreviewUri: latestDraft.renderedPreviewUri,
-                printImg1Uri: latestDraft.printImg1Uri,
-                printImg2Uri: latestDraft.printImg2Uri,
-              }
+                  renderedPreviewUri: latestDraft.renderedPreviewUri,
+                  printImg1Uri: latestDraft.printImg1Uri,
+                  printImg2Uri: latestDraft.printImg2Uri,
+                }
               : undefined);
           const uri =
             previewImages?.renderedPreviewUri ??
@@ -1281,7 +1298,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       const currentDraft = getCurrentDraft();
       const totalElementCount = currentDraft
         ? currentDraft.scenes.background.elements.length +
-        currentDraft.scenes.foreground.elements.length
+          currentDraft.scenes.foreground.elements.length
         : 0;
       const shouldReturnToOverview =
         workspaceMode === "fine-editor" && totalElementCount <= 1;
@@ -1313,13 +1330,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const handleDoubleTapFillImage = useCallback(
     (elementId: string) => {
       const nextContentMode = toggleFillImage(elementId);
-      if (nextContentMode === 'cover') {
-        showGlobalToast('已铺满画布，再次双击可还原');
-      } else if (nextContentMode === 'contain') {
-        showGlobalToast('已还原居中');
+      if (nextContentMode === "cover") {
+        showGlobalToast("已铺满画布，再次双击可还原");
+      } else if (nextContentMode === "contain") {
+        showGlobalToast("已还原居中");
       }
     },
-    [toggleFillImage]
+    [toggleFillImage],
   );
 
   const runImagePicker = useCallback(
@@ -1881,17 +1898,29 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     // 元素渲染原点;铺满画布的 cover 背景图向外扩出血逻辑量覆盖出血带。
     // 出血禁用时 exportBleedPx=0,全部几何退化为"导出图=所见即所得"。
     const exportBleedPx =
-      exportCanvasSize && FACTORY_EXPORT_BLEED_ENABLED ? FACTORY_BLEED_EXPORT_PX : 0;
-    const exportContentWidth = exportCanvasSize ? exportCanvasSize.width - exportBleedPx * 2 : undefined;
-    const exportContentHeight = exportCanvasSize ? exportCanvasSize.height - exportBleedPx * 2 : undefined;
+      exportCanvasSize && FACTORY_EXPORT_BLEED_ENABLED
+        ? FACTORY_BLEED_EXPORT_PX
+        : 0;
+    const exportContentWidth = exportCanvasSize
+      ? exportCanvasSize.width - exportBleedPx * 2
+      : undefined;
+    const exportContentHeight = exportCanvasSize
+      ? exportCanvasSize.height - exportBleedPx * 2
+      : undefined;
     // displayScale 与内容区对齐，保证 scaleCanvasValue 系计算与元素渲染同一坐标系。
     const exportDisplayScale = exportContentWidth
       ? exportContentWidth / scaleSize(DIY_CANVAS_WIDTH)
       : canvasDisplayScale;
     // 出血换算回逻辑坐标,用于满幅背景元素外扩(transform 是逻辑单位)。
-    const bleedLogicX = exportContentWidth ? (exportBleedPx * DIY_CANVAS_WIDTH) / exportContentWidth : 0;
-    const bleedLogicY = exportContentHeight ? (exportBleedPx * DIY_CANVAS_HEIGHT) / exportContentHeight : 0;
-    const expandExportScene = (scene: DiyDraft['scenes'][keyof DiyDraft['scenes']]) => {
+    const bleedLogicX = exportContentWidth
+      ? (exportBleedPx * DIY_CANVAS_WIDTH) / exportContentWidth
+      : 0;
+    const bleedLogicY = exportContentHeight
+      ? (exportBleedPx * DIY_CANVAS_HEIGHT) / exportContentHeight
+      : 0;
+    const expandExportScene = (
+      scene: DiyDraft["scenes"][keyof DiyDraft["scenes"]],
+    ) => {
       if (bleedLogicX <= 0 || bleedLogicY <= 0) {
         return scene;
       }
@@ -1946,15 +1975,19 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           <DiyEditorCanvas
             key={`${exportDraftSnapshot.updatedAt}:${exportLayerMode}`}
             ref={exportCanvasRef}
-            backgroundScene={expandExportScene(exportDraftSnapshot.scenes.background)}
-            foregroundScene={expandExportScene(exportDraftSnapshot.scenes.foreground)}
+            backgroundScene={expandExportScene(
+              exportDraftSnapshot.scenes.background,
+            )}
+            foregroundScene={expandExportScene(
+              exportDraftSnapshot.scenes.foreground,
+            )}
             selectedElement={undefined}
             assetUriMap={assetUriMap}
-            onPressElement={() => { }}
-            onPressEmpty={() => { }}
-            onBeginGesture={() => { }}
-            onUpdateTransform={() => { }}
-            onFinishGesture={() => { }}
+            onPressElement={() => {}}
+            onPressEmpty={() => {}}
+            onBeginGesture={() => {}}
+            onUpdateTransform={() => {}}
+            onFinishGesture={() => {}}
             viewportScale={1}
             displayScale={exportDisplayScale}
             renderWidth={exportCanvasSize?.width}
@@ -2002,6 +2035,17 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           previewing={previewing}
           onBack={handleRequestLeave}
           onSelectScene={(scene) => {
+
+            if (profile && !profile?.isLoggedIn) {
+              router.push({
+                pathname: "/mine-login",
+                params: {
+                  returnTo: currentReturnTo || "/mine",
+                },
+              });
+              return;
+            }
+
             if (
               scene === "foreground" &&
               !draft.summary.hasBackgroundContent &&
@@ -2014,10 +2058,31 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             selectElement(undefined);
           }}
           onEdit={() => {
+            if (profile && !profile?.isLoggedIn) {
+              router.push({
+                pathname: "/mine-login",
+                params: {
+                  returnTo: currentReturnTo || "/mine",
+                },
+              });
+              return;
+            }
+
             setRulerMode("scale");
             setWorkspaceMode("fine-editor");
           }}
           onUpload={(source) => {
+
+            if (profile && !profile?.isLoggedIn) {
+              router.push({
+                pathname: "/mine-login",
+                params: {
+                  returnTo: currentReturnTo || "/mine",
+                },
+              });
+              return;
+            }
+
             void runImagePicker(source).then((didAddImage) => {
               if (!didAddImage) return;
               setRulerMode("scale");
@@ -2305,13 +2370,17 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                   ? (selectedTransform?.rotation ?? 0)
                   : selectedElement && selectedTransform
                     ? Math.max(
-                      DIY_EDITOR_MIN_SCALE,
-                      Math.min(
-                        DIY_EDITOR_MAX_SCALE,
-                        selectedTransform.width /
-                        Math.max(fineEditorScaleBaselines[selectedElement.id] ?? selectedTransform.width, 1)
+                        DIY_EDITOR_MIN_SCALE,
+                        Math.min(
+                          DIY_EDITOR_MAX_SCALE,
+                          selectedTransform.width /
+                            Math.max(
+                              fineEditorScaleBaselines[selectedElement.id] ??
+                                selectedTransform.width,
+                              1,
+                            ),
+                        ),
                       )
-                    )
                     : 1
               }
               onBegin={beginElementGesture}
@@ -2405,19 +2474,19 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               },
               ...(rulerMode === "rotate"
                 ? [
-                  {
-                    key: "horizontal",
-                    label: "水平",
-                    icon: FINE_EDITOR_FLIP_HORIZONTAL_ICON,
-                    onPress: () => flipSelectedElement("horizontal"),
-                  },
-                  {
-                    key: "vertical",
-                    label: "垂直",
-                    icon: FINE_EDITOR_FLIP_VERTICAL_ICON,
-                    onPress: () => flipSelectedElement("vertical"),
-                  },
-                ]
+                    {
+                      key: "horizontal",
+                      label: "水平",
+                      icon: FINE_EDITOR_FLIP_HORIZONTAL_ICON,
+                      onPress: () => flipSelectedElement("horizontal"),
+                    },
+                    {
+                      key: "vertical",
+                      label: "垂直",
+                      icon: FINE_EDITOR_FLIP_VERTICAL_ICON,
+                      onPress: () => flipSelectedElement("vertical"),
+                    },
+                  ]
                 : []),
             ].map((item) => (
               <Pressable
