@@ -18,4 +18,4 @@ export const FACTORY_KNIFE_IMAGE_ASSET = require('@/assets/images/knife.png') as
  */
 export const FACTORY_FINAL_CANVAS_WIDTH = 2367;
 export const FACTORY_FINAL_CANVAS_HEIGHT = 5000;
-export const FACTORY_FINAL_CANVAS_BG_COLOR = '#221815';
+export const FACTORY_FINAL_CANVAS_BG_COLOR = '#FFFFFF';
