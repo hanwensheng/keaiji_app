@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File } from 'expo-file-system';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { SaveFormat, manipulateAsync } from 'expo-image-manipulator';
+import { Image } from 'react-native';
 
 import { getAccessToken, unwrapApiResult } from '@/api';
 import { userCutoutApi } from '@/api/modules';
@@ -1648,6 +1649,8 @@ async function uploadCutoutAssetToRemote(asset: DiyDraftAsset) {
     );
 
     const result = await userCutoutApi.saveByFile(formData, {
+      // 非 10000 的业务错误需要留在精调页的抠图失败态展示服务端 msg。
+      allowBusinessError: true,
       skipAuthRefresh: true,
     });
     const payload = unwrapApiResult<unknown>(result, {
@@ -1668,6 +1671,149 @@ async function uploadCutoutAssetToRemote(asset: DiyDraftAsset) {
   } catch (error) {
     throw error instanceof Error ? error : new Error('抠图失败，请稍后重试。');
   }
+}
+
+/** 已上传且可预览、但尚未写入草稿的抠图结果。 */
+export type PreparedSelectedImageCutout = {
+  elementId: string;
+  sourceAssetId: string;
+  remoteId?: string;
+  remoteUri: string;
+  fileName: string;
+  width: number;
+  height: number;
+};
+
+/** 上传选中图片并验证抠图结果；不修改草稿或画布。 */
+export async function requestSelectedImageCutout(params: {
+  draftId: string;
+  elementId: string;
+}) {
+  const draft = await loadDiyDraft(params.draftId);
+
+  if (!draft) {
+    return null;
+  }
+
+  const sceneKey = (['background', 'foreground'] as const).find((key) => {
+    return draft.scenes[key].elements.some((item) => item.id === params.elementId);
+  });
+  const sourceElement = sceneKey
+    ? draft.scenes[sceneKey].elements.find((item) => item.id === params.elementId)
+    : undefined;
+
+  if (!sceneKey || !sourceElement || sourceElement.type !== 'image') {
+    return null;
+  }
+
+  const sourceAsset = draft.assets.find((item) => item.id === sourceElement.assetId);
+
+  if (!sourceAsset?.uri) {
+    return null;
+  }
+
+  const uploadedAsset = await uploadCutoutAssetToRemote(sourceAsset);
+  const remoteUri = uploadedAsset.remoteUri;
+
+  if (!remoteUri) {
+    throw new Error('抠图失败，请稍后重试。');
+  }
+
+  if (!(await Image.prefetch(remoteUri))) {
+    throw new Error('抠图结果加载失败，请稍后重试。');
+  }
+
+  return {
+    elementId: sourceElement.id,
+    sourceAssetId: sourceAsset.id,
+    remoteId: uploadedAsset.remoteId,
+    remoteUri,
+    fileName: uploadedAsset.fileName,
+    width: uploadedAsset.width,
+    height: uploadedAsset.height,
+  } satisfies PreparedSelectedImageCutout;
+}
+
+/**
+ * 用户确认后，将已预览的透明抠图原位替换到当前图层。
+ */
+export async function replaceImageWithCutoutResult(params: {
+  draftId: string;
+  preparedCutout: PreparedSelectedImageCutout;
+}) {
+  const draft = await loadDiyDraft(params.draftId);
+
+  if (!draft) {
+    return null;
+  }
+
+  const sceneKey = (['background', 'foreground'] as const).find((key) => {
+    return draft.scenes[key].elements.some(
+      (item) => item.id === params.preparedCutout.elementId
+    );
+  });
+  const sourceElement = sceneKey
+    ? draft.scenes[sceneKey].elements.find(
+        (item) => item.id === params.preparedCutout.elementId
+      )
+    : undefined;
+
+  if (
+    !sceneKey ||
+    !sourceElement ||
+    sourceElement.type !== 'image' ||
+    sourceElement.assetId !== params.preparedCutout.sourceAssetId
+  ) {
+    return null;
+  }
+
+  const sourceAsset = draft.assets.find((item) => item.id === sourceElement.assetId);
+
+  if (!sourceAsset) {
+    return null;
+  }
+
+  const now = createNowIsoString();
+  const cutoutAsset: DiyDraftAsset = {
+    ...sourceAsset,
+    id: createDiyId('asset'),
+    fileName: params.preparedCutout.fileName,
+    uri: params.preparedCutout.remoteUri,
+    remoteId: params.preparedCutout.remoteId,
+    remoteUri: params.preparedCutout.remoteUri,
+    mimeType: 'image/png',
+    width: params.preparedCutout.width,
+    height: params.preparedCutout.height,
+    source: 'generated',
+    kind: 'cutout-result',
+    derivedFromAssetId: sourceAsset.id,
+    createdAt: now,
+  };
+
+  draft.assets.unshift(cutoutAsset);
+  draft.scenes[sceneKey].elements = draft.scenes[sceneKey].elements.map((element) => {
+    if (element.id !== sourceElement.id || element.type !== 'image') {
+      return element;
+    }
+
+    return {
+      ...element,
+      type: 'cutout' as const,
+      assetId: cutoutAsset.id,
+      updatedAt: now,
+    };
+  });
+  clearDraftRenderedImages(draft);
+  draft.status = 'editing';
+  draft.updatedAt = now;
+
+  const savedDraft = await saveDiyDraft(draft);
+
+  return {
+    draft: savedDraft,
+    asset: cutoutAsset,
+    elementId: sourceElement.id,
+  };
 }
 
 async function deleteRemoteCutoutAsset(remoteId?: string) {

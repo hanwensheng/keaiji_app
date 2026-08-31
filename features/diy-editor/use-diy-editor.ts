@@ -23,11 +23,14 @@ import {
   resolveDiyDraftSession,
   addImageAssetToDraft,
   addCutoutAssetToDraft,
+  replaceImageWithCutoutResult,
+  requestSelectedImageCutout,
   saveDiyDraft,
   storePendingCutoutAsset,
   syncRemoteCutoutLibrary,
   updateDraftProductSelection,
 } from './repository';
+import type { PreparedSelectedImageCutout } from './repository';
 import { listRemoteStickerPresets } from './sticker-repository';
 import type {
   DiyDraft,
@@ -168,6 +171,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   const [historyFuture, setHistoryFuture] = useState<DiyDraft[]>([]);
   const [stickerPresets, setStickerPresets] = useState<DiyStickerPreset[]>([]);
   const [activeTransformOverride, setActiveTransformOverride] = useState<ActiveTransformOverride | undefined>();
+  const [isCuttingOut, setIsCuttingOut] = useState(false);
   const draftRef = useRef<DiyDraft | null>(null);
   const lastKnownElementIdsRef = useRef<Set<string>>(new Set());
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -178,6 +182,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   const initialEditSignatureRef = useRef<{ draftId: string; signature: string } | null>(null);
   const saveNowPromiseRef = useRef<Promise<DiyDraft | null> | null>(null);
   const addingStickerRef = useRef(false);
+  const cuttingOutRef = useRef(false);
   const remoteCutoutSyncDraftIdRef = useRef<string | null>(null);
 
   /**
@@ -827,6 +832,119 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       return savedDraft;
     },
     [commitDraftState]
+  );
+
+  /** 请求当前选中图片的抠图预览，不修改草稿或画布。 */
+  const cutoutSelectedImage = useCallback(async () => {
+    if (cuttingOutRef.current) {
+      return null;
+    }
+
+    const currentDraft = draftRef.current;
+    const selectedLocation = findDiyElementLocation(currentDraft, selectedElementIdRef.current);
+
+    if (!currentDraft || !selectedLocation || selectedLocation.element.type !== 'image') {
+      setErrorMessage('请先选中一张普通图片。');
+      return null;
+    }
+
+    const selectedImageElement = selectedLocation.element;
+    const sourceAsset = currentDraft.assets.find(
+      (item) => item.id === selectedImageElement.assetId
+    );
+
+    if (!sourceAsset?.uri) {
+      setErrorMessage('未找到原始图片，请重新添加后再试。');
+      return null;
+    }
+
+    cuttingOutRef.current = true;
+    setIsCuttingOut(true);
+
+    try {
+      const preparedCutout = await requestSelectedImageCutout({
+        draftId: currentDraft.draftId,
+        elementId: selectedImageElement.id,
+      });
+
+      if (!preparedCutout) {
+        throw new Error('抠图失败，请稍后重试。');
+      }
+
+      return {
+        status: 'success' as const,
+        sourceUri: sourceAsset.uri,
+        resultUri: preparedCutout.remoteUri,
+        preparedCutout,
+      };
+    } catch (error) {
+      return {
+        status: 'failure' as const,
+        sourceUri: sourceAsset.uri,
+        message:
+          error instanceof Error && error.message.trim()
+            ? error.message
+            : '抠图失败，请稍后重试。',
+      };
+    } finally {
+      cuttingOutRef.current = false;
+      setIsCuttingOut(false);
+    }
+  }, []);
+
+  /** 用户确认预览结果后，才将透明图写入草稿并替换当前图层。 */
+  const confirmSelectedImageCutout = useCallback(
+    async (preparedCutout: PreparedSelectedImageCutout) => {
+      if (cuttingOutRef.current) {
+        return null;
+      }
+
+      const currentDraft = draftRef.current;
+      const sourceAsset = currentDraft?.assets.find(
+        (item) => item.id === preparedCutout.sourceAssetId
+      );
+
+      if (!currentDraft || !sourceAsset?.uri) {
+        return {
+          status: 'failure' as const,
+          sourceUri: sourceAsset?.uri ?? preparedCutout.remoteUri,
+          message: '原始图片已变更，请重新发起抠图。',
+        };
+      }
+
+      const previousDraft = cloneDraft(currentDraft);
+      cuttingOutRef.current = true;
+      setIsCuttingOut(true);
+
+      try {
+        await saveDiyDraft(currentDraft);
+        const savedResult = await replaceImageWithCutoutResult({
+          draftId: currentDraft.draftId,
+          preparedCutout,
+        });
+
+        if (!savedResult) {
+          throw new Error('原始图片已变更，请重新发起抠图。');
+        }
+
+        pushHistorySnapshot(previousDraft);
+        commitDraftState(savedResult.draft);
+        return { status: 'success' as const };
+      } catch (error) {
+        return {
+          status: 'failure' as const,
+          sourceUri: sourceAsset.uri,
+          message:
+            error instanceof Error && error.message.trim()
+              ? error.message
+              : '抠图替换失败，请稍后重试。',
+        };
+      } finally {
+        cuttingOutRef.current = false;
+        setIsCuttingOut(false);
+      }
+    },
+    [commitDraftState, pushHistorySnapshot]
   );
 
   /**
@@ -1819,6 +1937,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     hasUnsavedChanges,
     isLoading,
     isSaving,
+    isCuttingOut,
     errorMessage,
     elementCount: draft ? getDiyElementCount(draft) : 0,
     isAtElementLimit,
@@ -1847,6 +1966,8 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     addImageFromPicker,
     addCutoutFromPicker,
     addCutoutToCanvas,
+    cutoutSelectedImage,
+    confirmSelectedImageCutout,
     dismissPendingCutout,
     removeCutoutAsset,
     addTextElement,

@@ -34,6 +34,7 @@ import {
   createPreviewSession,
 } from "@/features/diy-editor/preview-session";
 import { useDiyEditor } from "@/features/diy-editor/use-diy-editor";
+import type { PreparedSelectedImageCutout } from "@/features/diy-editor/repository";
 import type {
   DiyDraft,
   DiyElement,
@@ -60,6 +61,8 @@ import {
   DiyBringToFrontIcon,
   DiyFineEditorConfirmIcon,
   DiyFineEditorDeleteIcon,
+  DiyFineCutoutCompletedIcon,
+  DiyFineCutoutFailedIcon,
 } from "@/components/diy-editor/diy-editor-icons";
 import { DiyEditorOpacitySlider } from "@/components/diy-editor/diy-editor-opacity-slider";
 import { DiyMissingForegroundDialog } from "@/components/diy-editor/diy-missing-foreground-dialog";
@@ -78,6 +81,14 @@ import { useCurrentRouteReturnTo } from "@/hooks/use-current-route-return-to";
 
 type ExportLayerMode = "composite" | "foreground" | "background";
 const HIDDEN_DIY_TOOL_KEYS = new Set<DiyToolKey>(["cutout", "text", "sticker"]);
+
+type SelectedImageCutoutState = {
+  status: "processing" | "success" | "failure";
+  sourceUri: string;
+  resultUri?: string;
+  message?: string;
+  preparedCutout?: PreparedSelectedImageCutout;
+};
 
 function hasVisibleSceneContent(elements: { visible: boolean }[]) {
   return elements.some((item) => item.visible);
@@ -235,6 +246,264 @@ function DiyEditorSheetCloseIcon({
         strokeLinecap="round"
       />
     </Svg>
+  );
+}
+
+function DiyCutoutCheckerboard({
+  width,
+  height,
+}: {
+  width: number;
+  height: number;
+}) {
+  const cols = 23;
+  const cellSize = width / cols;
+  const rows = Math.ceil(height / cellSize);
+  const totalCells = rows * cols;
+
+  return (
+    <View
+      pointerEvents="none"
+      style={{ position: "absolute", inset: 0, flexDirection: "row", flexWrap: "wrap" }}
+    >
+      {Array.from({ length: totalCells }).map((_, index) => {
+        const row = Math.floor(index / cols);
+        const column = index % cols;
+        return (
+          <View
+            key={index}
+            style={{
+              width: cellSize,
+              height: cellSize,
+              backgroundColor: (row + column) % 2 === 0 ? "#E5E5E5" : "#FFFFFF",
+            }}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+function DiySelectedImageCutoutDialog({
+  state,
+  onDone,
+  onConfirm,
+}: {
+  state: SelectedImageCutoutState | null;
+  onDone: () => void;
+  onConfirm: () => void;
+}) {
+  const { scaleSize } = useDesignScale();
+  const [imageLayout, setImageLayout] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
+  const [displayedPreviewUri, setDisplayedPreviewUri] = useState<string>();
+  const isProcessing = state?.status === "processing";
+  const isFailure = state?.status === "failure";
+  const previewUri = state?.resultUri ?? state?.sourceUri;
+  const title = isProcessing ? "抠图中..." : isFailure ? "抠图失败" : "抠图完成";
+  const maxPreviewWidth = scaleSize(200);
+  const maxPreviewHeight = scaleSize(300);
+  const previewLayout = imageLayout
+    ? {
+        width: Math.min(
+          maxPreviewWidth,
+          (imageLayout.width / imageLayout.height) * maxPreviewHeight,
+        ),
+        height: Math.min(
+          maxPreviewHeight,
+          (imageLayout.height / imageLayout.width) * maxPreviewWidth,
+        ),
+      }
+    : { width: maxPreviewWidth, height: maxPreviewHeight };
+  const bottomPadding = useBottomSafeSpacing({
+    minimum: scaleSize(20),
+    iosExtra: scaleSize(16),
+  });
+
+  useEffect(() => {
+    setDisplayedPreviewUri(state?.sourceUri);
+    setImageLayout(null);
+  }, [state?.sourceUri]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!displayedPreviewUri) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    Image.getSize(
+      displayedPreviewUri,
+      (width, height) => {
+        if (!cancelled && width > 0 && height > 0) {
+          setImageLayout({ width, height });
+        }
+      },
+      () => undefined,
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [displayedPreviewUri]);
+
+  return (
+    <BottomSheetModal
+      visible={Boolean(state)}
+      onClose={isProcessing ? undefined : onDone}
+      closeOnOverlayPress={false}
+      overlayOpacity={0.48}
+      sheetStyle={{
+        minHeight: scaleSize(322),
+        borderTopLeftRadius: scaleSize(18),
+        borderTopRightRadius: scaleSize(18),
+        backgroundColor: isProcessing ? "#D1D1D1" : "#FFFFFF",
+      }}
+    >
+      <View
+        style={{
+          minHeight: scaleSize(500),
+          width: "100%",
+          alignItems: "center",
+          paddingTop: scaleSize(40),
+          paddingHorizontal: scaleSize(24),
+          paddingBottom: bottomPadding,
+        }}
+      >
+        <View style={{height: 300, width:300, alignItems:'center', justifyContent:'center',  overflow: "hidden",
+}}>
+        <View
+          style={{
+            width: previewLayout.width,
+            height: previewLayout.height,
+
+
+            overflow: "hidden",
+            // backgroundColor: "#FFFFFF",
+          }}
+        >
+          {!isProcessing ? (
+            <DiyCutoutCheckerboard
+              width={previewLayout.width}
+              height={previewLayout.height}
+            />
+          ) : null}
+          {displayedPreviewUri ? (
+            <Image
+              source={{ uri: displayedPreviewUri }}
+              // resizeMode="contain"
+              style={{ width: "100%", height: "100%" }}
+            />
+          ) : null}
+          {previewUri && previewUri !== displayedPreviewUri ? (
+            <Image
+              source={{ uri: previewUri }}
+              onLoad={() => setDisplayedPreviewUri(previewUri)}
+              style={{ position: "absolute", width: 1, height: 1, opacity: 0 }}
+            />
+          ) : null}
+        </View>
+        </View>
+        <View
+          style={{
+            width: "100%",
+            minHeight: scaleSize(26),
+            marginTop: scaleSize(24),
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: scaleSize(7),
+          }}
+        >
+          {isProcessing ? <ActivityIndicator size="small" color="#222222" /> : null}
+          <Text
+            style={{
+              color: "#000",
+              fontSize: scaleSize(20),
+              fontWeight: "500",
+              textAlign: "center",
+            }}
+          >
+            {title}
+          </Text>
+          {state?.status === "success" ? (
+            <DiyFineCutoutCompletedIcon size={scaleSize(18)} color="#222222" />
+          ) : null}
+          {isFailure ? (
+            <View
+              style={{
+                width: scaleSize(16),
+                height: scaleSize(16),
+                borderRadius: scaleSize(8),
+                backgroundColor: "#FF4D4F",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Text style={{ color: "#FFFFFF", fontSize: scaleSize(11), fontWeight: "700" }}>!</Text>
+              {state?.status === "failure" ? (
+                <DiyFineCutoutFailedIcon size={scaleSize(18)} color="#FFFFFF" />
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+        {isFailure && state?.message ? (
+          <Text
+            style={{
+              width: "100%",
+              marginTop: scaleSize(6),
+              color: "rgba(28,28,30,0.55)",
+              fontSize: scaleSize(12),
+              textAlign: "center",
+            }}
+          >
+            {state.message}
+          </Text>
+        ) : null}
+        <View
+          style={{
+            marginTop: "auto",
+            width: "100%",
+            flexDirection: "row",
+            justifyContent: "space-between",
+            paddingHorizontal: scaleSize(4),
+          }}
+        >
+          <Pressable
+            disabled={isProcessing}
+            onPress={onDone}
+            hitSlop={10}
+            style={{
+              width: scaleSize(42),
+              height: scaleSize(42),
+              justifyContent: "center",
+              alignItems: "center",
+              opacity: isProcessing ? 0.35 : 1,
+            }}
+          >
+            <DiyEditorSheetCloseIcon size={scaleSize(30)} color="#111111" />
+          </Pressable>
+          <Pressable
+            disabled={isProcessing}
+            onPress={state?.status === "success" ? onConfirm : onDone}
+            hitSlop={10}
+            style={{
+              width: scaleSize(42),
+              height: scaleSize(42),
+              justifyContent: "center",
+              alignItems: "center",
+              opacity: isProcessing ? 0.35 : 1,
+            }}
+          >
+            <DiyFineEditorConfirmIcon size={scaleSize(30)} color="#222222" />
+          </Pressable>
+        </View>
+      </View>
+    </BottomSheetModal>
   );
 }
 
@@ -447,6 +716,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   >("overview");
   const [fineEditorConfirming, setFineEditorConfirming] = useState(false);
   const [rulerMode, setRulerMode] = useState<DiyEditorRulerMode>("scale");
+  const [selectedImageCutoutState, setSelectedImageCutoutState] =
+    useState<SelectedImageCutoutState | null>(null);
   const [textStyleDraft, setTextStyleDraft] = useState<TextStyleDraft>(
     DEFAULT_TEXT_STYLE_DRAFT,
   );
@@ -484,6 +755,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const {
     draft,
     isLoading,
+    isCuttingOut,
     hasUnsavedChanges,
     errorMessage,
     setErrorMessage,
@@ -506,6 +778,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     addImageFromPicker,
     addCutoutFromPicker,
     addCutoutToCanvas,
+    cutoutSelectedImage,
+    confirmSelectedImageCutout,
     dismissPendingCutout,
     removeCutoutAsset,
     addTextElement,
@@ -1633,6 +1907,75 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     openTool("text");
   }, [openTool, selectedTextElement, setTextDraft]);
 
+  const handleCutoutSelectedImage = useCallback(async () => {
+    if (fineEditorConfirming || isCuttingOut || selectedElement?.type !== "image") {
+      return;
+    }
+
+    const sourceUri = assetUriMap[selectedElement.assetId];
+
+    if (!sourceUri) {
+      setErrorMessage("未找到原始图片，请重新添加后再试。");
+      return;
+    }
+
+    setSelectedImageCutoutState({ status: "processing", sourceUri });
+    const result = await cutoutSelectedImage();
+
+    if (!result) {
+      setSelectedImageCutoutState(null);
+      return;
+    }
+
+    if (result.status === "failure") {
+      setSelectedImageCutoutState({
+        status: "failure",
+        sourceUri: result.sourceUri,
+        message: result.message,
+      });
+      return;
+    }
+
+    setSelectedImageCutoutState({
+      status: "success",
+      sourceUri: result.sourceUri,
+      resultUri: result.resultUri,
+      preparedCutout: result.preparedCutout,
+    });
+  }, [
+    assetUriMap,
+    cutoutSelectedImage,
+    fineEditorConfirming,
+    isCuttingOut,
+    selectedElement,
+    setErrorMessage,
+  ]);
+
+  const handleConfirmSelectedImageCutout = useCallback(async () => {
+    const preparedCutout = selectedImageCutoutState?.preparedCutout;
+
+    if (!preparedCutout || isCuttingOut) {
+      return;
+    }
+
+    const result = await confirmSelectedImageCutout(preparedCutout);
+
+    if (!result) {
+      return;
+    }
+
+    if (result.status === "failure") {
+      setSelectedImageCutoutState({
+        status: "failure",
+        sourceUri: result.sourceUri,
+        message: result.message,
+      });
+      return;
+    }
+
+    setSelectedImageCutoutState(null);
+  }, [confirmSelectedImageCutout, isCuttingOut, selectedImageCutoutState]);
+
   const buildCutoutGuideReturnTo = useCallback(() => {
     const returnToParams = new URLSearchParams();
     if (currentDraftId) {
@@ -2559,39 +2902,66 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           />
         </Pressable>
 
-        <View
+        <ScrollView
+          horizontal
+          bounces={false}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: scaleSize(18), paddingHorizontal: scaleSize(4) }}
           style={{
             position: "absolute",
-            left: scaleSize(139.5),
-            top: scaleSize(99),
-            width: scaleSize(96),
-            height: scaleSize(28),
-            flexDirection: "row",
-            gap: scaleSize(40),
+            left: scaleSize(84),
+            right: scaleSize(84),
+            top: scaleSize(96),
+            height: scaleSize(34),
           }}
         >
-          {(["scale", "rotate"] as const).map((item) => {
-            const active = rulerMode === item;
+          {[
+            { key: "scale", label: "缩放" },
+            { key: "rotate", label: "旋转" },
+            { key: "cutout", label: "抠图" },
+            { key: "outline", label: "描边" },
+            { key: "text", label: "文字" },
+          ].map((item) => {
+            const isRulerMode = item.key === "scale" || item.key === "rotate";
+            const active = isRulerMode && rulerMode === item.key;
+            const enabled =
+              (isRulerMode && !fineEditorConfirming && !isCuttingOut) ||
+              (item.key === "cutout" &&
+                selectedElement?.type === "image" &&
+                !fineEditorConfirming &&
+                !isCuttingOut);
+
             return (
               <Pressable
-                key={item}
-                disabled={fineEditorConfirming}
-                onPress={() => setRulerMode(item)}
+                key={item.key}
+                disabled={!enabled}
+                onPress={() => {
+                  if (item.key === "scale" || item.key === "rotate") {
+                    setRulerMode(item.key as DiyEditorRulerMode);
+                    return;
+                  }
+
+                  if (item.key === "cutout") {
+                    void handleCutoutSelectedImage();
+                  }
+                }}
                 style={{
-                  width: scaleSize(28),
-                  height: scaleSize(28),
+                  width: scaleSize(32),
+                  height: scaleSize(30),
                   position: "relative",
+                  alignItems: "center",
+                  opacity: enabled ? 1 : 0.35,
                 }}
               >
                 <Text
                   style={{
-                    width: scaleSize(28),
+                    width: scaleSize(32),
                     color: active ? "#1C1C1E" : "rgba(28,28,30,0.5)",
                     fontSize: scaleSize(14),
                     textAlign: "center",
                   }}
                 >
-                  {item === "scale" ? "缩放" : "旋转"}
+                  {item.label}
                 </Text>
                 {active ? (
                   <View
@@ -2599,7 +2969,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                       position: "absolute",
                       left: 0,
                       bottom: 0,
-                      width: scaleSize(28),
+                      width: scaleSize(32),
                       height: scaleSize(2),
                       backgroundColor: "#1C1C1E",
                     }}
@@ -2608,7 +2978,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
 
         <Pressable
           disabled={!selectedElement || fineEditorConfirming}
@@ -2723,6 +3093,12 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         onCancel={handleCancelPendingCutout}
         onConfirm={handleConfirmPendingCutout}
         closeOnOverlayPress={false}
+      />
+
+      <DiySelectedImageCutoutDialog
+        state={selectedImageCutoutState}
+        onDone={() => setSelectedImageCutoutState(null)}
+        onConfirm={() => void handleConfirmSelectedImageCutout()}
       />
 
       <DiyMissingForegroundDialog
