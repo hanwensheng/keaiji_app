@@ -135,6 +135,14 @@ export type DiyImageElement = DiyBaseElement & {
   assetId: string;
   /** 图片填充模式。 */
   contentMode: 'cover' | 'contain';
+  /** 描边颜色；未设置时不显示描边。 */
+  outlineColor?: string;
+  /** 用户通过取色器确认的描边颜色，用于再次编辑时恢复颜色项顺序。 */
+  outlineCustomColor?: string;
+  /** 当前描边色来自自定义项还是预置项，用于恢复唯一选中态。 */
+  outlineColorSource?: 'custom' | 'preset';
+  /** 描边粗细，使用逻辑画布坐标。 */
+  outlineWidth?: number;
 };
 
 /**

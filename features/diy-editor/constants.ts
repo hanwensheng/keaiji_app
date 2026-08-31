@@ -296,3 +296,26 @@ export const DIY_TEXT_COLOR_PRESETS = [
   '#9B51E0',
   '#EBDCF9',
 ];
+
+/** 描边面板的固定预置颜色，后续由设计师按视觉稿维护。 */
+export const DIY_IMAGE_OUTLINE_COLOR_PRESETS = [
+  '#FFFFFF',
+  '#000000',
+  '#FFFF9E',
+  '#FFEFA9',
+  '#FFC3A9',
+  '#FFA9A9',
+  '#F14800',
+  '#D8FFA9',
+  '#7DCF72',
+  '#DDE1FF',
+] as const;
+
+/** 图片描边的离散粗细档位，0 表示关闭描边。 */
+export const DIY_IMAGE_OUTLINE_WIDTH_PRESETS = [0, 2, 4, 6, 8, 10] as const;
+
+/** 用户首次打开描边面板时的预览颜色。 */
+export const DIY_DEFAULT_IMAGE_OUTLINE_COLOR = '#FFFFFF';
+
+/** 用户首次打开描边面板时的预览粗细。 */
+export const DIY_DEFAULT_IMAGE_OUTLINE_WIDTH = 4;

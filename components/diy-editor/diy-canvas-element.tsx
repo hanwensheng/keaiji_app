@@ -3,6 +3,8 @@ import { Image, Pressable, Text, View } from 'react-native';
 
 import type { DiyElement } from '@/features/diy-editor/types';
 
+import { DiyCutoutOutline } from './diy-cutout-outline';
+
 type DiyCanvasElementProps = {
   /** 元素数据。 */
   element: DiyElement;
@@ -81,6 +83,9 @@ const DiyCanvasElementBase = ({
   // 图片/抠图元素
   if (element.type === 'image' || element.type === 'cutout') {
     const imageSource = assetUri ? { uri: assetUri } : undefined;
+    // 草稿粗细是逻辑画布单位，RN 原生 Image 分支必须换算为当前实际渲染像素。
+    const outlineWidth = Math.max(0, element.outlineWidth ?? 0) * renderScale;
+    const showOutline = Boolean(imageSource && outlineWidth > 0 && element.outlineColor);
 
     return (
       <Pressable
@@ -89,6 +94,28 @@ const DiyCanvasElementBase = ({
         onPress={onPress}
         style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
         <View pointerEvents="none" style={contentStyle}>
+          {showOutline && element.type === 'image' ? (
+            // 普通图片没有透明 alpha 轮廓，因此保持可预期的矩形边框。
+            <View
+              style={{
+                position: 'absolute',
+                inset: -outlineWidth / 2,
+                borderWidth: outlineWidth,
+                borderColor: element.outlineColor,
+              }}
+            />
+          ) : null}
+          {showOutline && element.type === 'cutout' ? (
+            // 路径先绘制、原 PNG 后绘制，只保留 alpha 外侧和孔洞内侧的描边。
+            <DiyCutoutOutline
+              uri={assetUri}
+              width={element.transform.width * renderScale}
+              height={element.transform.height * elementScaleY}
+              outlineWidth={outlineWidth}
+              color={element.outlineColor!}
+              contentMode={element.contentMode}
+            />
+          ) : null}
           {imageSource ? (
             <Image
               source={imageSource}
@@ -182,7 +209,10 @@ export const DiyCanvasElement = memo(DiyCanvasElementBase, (prev, next) => {
       ? true
       : (next.element.type === 'image' || next.element.type === 'cutout') &&
       prev.element.assetId === next.element.assetId &&
-      prev.element.contentMode === next.element.contentMode) &&
+      prev.element.contentMode === next.element.contentMode &&
+      // memo 比较必须包含描边字段；否则面板实时预览只会在其他图层变化时才刷新。
+      prev.element.outlineColor === next.element.outlineColor &&
+      prev.element.outlineWidth === next.element.outlineWidth) &&
     prev.element.transform.x === next.element.transform.x &&
     prev.element.transform.y === next.element.transform.y &&
     prev.element.transform.width === next.element.transform.width &&

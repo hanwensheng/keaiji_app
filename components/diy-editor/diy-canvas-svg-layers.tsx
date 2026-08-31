@@ -14,6 +14,8 @@ import { getDiyFlippedImageVariantKey } from '@/features/diy-editor/flipped-imag
 import type { DiyLineArtInnerClip } from '@/features/diy-editor/line-art-inner-clip';
 import type { DiyElement, DiyScene } from '@/features/diy-editor/types';
 
+import { DiyCutoutOutline } from './diy-cutout-outline';
+
 type DiyCanvasSvgLayersProps = {
   backgroundScene: DiyScene;
   foregroundScene: DiyScene;
@@ -32,6 +34,11 @@ type DiyCanvasSvgLayersProps = {
   activeTransformOverride?: {
     elementId: string;
     transform: DiyElement['transform'];
+  };
+  outlinePreview?: {
+    elementId: string;
+    outlineColor: string;
+    outlineWidth: number;
   };
   interactiveSceneKey?: DiyElement['scene'];
   backgroundLayerOpacity: number;
@@ -88,6 +95,7 @@ export function DiyCanvasSvgLayers({
   innerClip,
   overflowPreviewElement,
   activeTransformOverride,
+  outlinePreview,
   interactiveSceneKey,
   backgroundLayerOpacity,
   showBackgroundLayer,
@@ -103,9 +111,28 @@ export function DiyCanvasSvgLayers({
   const viewportY = -canvasOffsetY / renderScale;
   const viewportLogicalWidth = viewportWidth / renderScale;
   const viewportLogicalHeight = viewportHeight / renderScale;
+  const getRenderedElement = (sourceElement: DiyElement) => {
+    // Android 主画布及其导出画布都可能传入手势变换；先合并变换，再叠加未持久化的描边预览。
+    const elementWithTransform =
+      activeTransformOverride?.elementId === sourceElement.id
+        ? { ...sourceElement, transform: activeTransformOverride.transform }
+        : sourceElement;
+
+    return outlinePreview?.elementId === sourceElement.id &&
+      (elementWithTransform.type === 'image' || elementWithTransform.type === 'cutout')
+      ? {
+          ...elementWithTransform,
+          outlineColor: outlinePreview.outlineColor,
+          outlineWidth: outlinePreview.outlineWidth,
+        }
+      : elementWithTransform;
+  };
   const renderRevisionKey = [backgroundScene, foregroundScene]
     .flatMap((scene) => scene.elements)
-    .map((element) => `${element.id}:${element.transform.flipX ? 1 : 0}:${element.transform.flipY ? 1 : 0}`)
+    .map((element) => {
+      const renderedElement = getRenderedElement(element);
+      return `${element.id}:${element.transform.flipX ? 1 : 0}:${element.transform.flipY ? 1 : 0}:${renderedElement.type === 'image' || renderedElement.type === 'cutout' ? renderedElement.outlineColor ?? '' : ''}:${renderedElement.type === 'image' || renderedElement.type === 'cutout' ? renderedElement.outlineWidth ?? 0 : 0}`;
+    })
     .join('|');
 
   const renderElement = (
@@ -118,10 +145,7 @@ export function DiyCanvasSvgLayers({
       return null;
     }
 
-    const element =
-      activeTransformOverride?.elementId === sourceElement.id
-        ? { ...sourceElement, transform: activeTransformOverride.transform }
-        : sourceElement;
+    const element = getRenderedElement(sourceElement);
     const { x, y, width: elementWidth, height: elementHeight } = element.transform;
     // 与现有画布 renderLayerContent(forceOpaque=true) 保持一致：编辑画布和成品
     // 贴图不继承素材节点自身透明度，双层背景淡化只由场景透明度控制。
@@ -147,12 +171,41 @@ export function DiyCanvasSvgLayers({
         return null;
       }
 
+      const outlineWidth = element.outlineWidth ?? 0;
+      const outlineColor = element.outlineColor;
+
       return (
         <G
           key={`${keyPrefix}:${sourceElement.id}:${flipX ? 1 : 0}:${flipY ? 1 : 0}:${uri}`}
           opacity={opacity}
           transform={getElementTransform(element, flipAlreadyBaked)}
           onPress={onPress}>
+          {outlineWidth > 0 && outlineColor && element.type === 'image' ? (
+            // 不透明图片仅渲染矩形 stroke；透明轮廓逻辑只适用于 cutout 元素。
+            <Rect
+              x={x - outlineWidth / 2}
+              y={y - outlineWidth / 2}
+              width={elementWidth + outlineWidth}
+              height={elementHeight + outlineWidth}
+              fill="none"
+              stroke={outlineColor}
+              strokeWidth={outlineWidth}
+            />
+          ) : null}
+          {outlineWidth > 0 && outlineColor && element.type === 'cutout' ? (
+            // 与 iOS/RN 分支共用 alpha 路径，避免 Android 再使用偏移图片近似描边。
+            <DiyCutoutOutline
+              uri={uri}
+              width={elementWidth}
+              height={elementHeight}
+              x={x}
+              y={y}
+              outlineWidth={outlineWidth}
+              color={outlineColor}
+              contentMode={element.contentMode}
+              asSvgLayer
+            />
+          ) : null}
           <SvgImage
             href={{ uri }}
             x={x}

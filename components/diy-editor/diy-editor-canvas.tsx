@@ -43,6 +43,12 @@ type DiyEditorCanvasProps = {
     elementId: string;
     transform: DiyElement['transform'];
   };
+  /** 描边面板打开期间的临时样式，只参与当前画布预览，绝不能传给隐藏导出画布。 */
+  outlinePreview?: {
+    elementId: string;
+    outlineColor: string;
+    outlineWidth: number;
+  };
   /** 资产 ID 到本地 URI 的映射。 */
   assetUriMap: Record<string, string>;
   /** 点击元素时触发。 */
@@ -128,6 +134,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     foregroundScene,
     selectedElement,
     activeTransformOverride,
+    outlinePreview,
     assetUriMap,
     onPressElement,
     onPressEmpty,
@@ -425,13 +432,23 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     ) => {
       const isSelected = selectedElement?.id === element.id;
       const isInteractive = !interactiveSceneKey || element.scene === interactiveSceneKey;
-      const renderElementValue =
+      const elementWithTransform =
         activeTransformOverride?.elementId === element.id
           ? {
             ...element,
             transform: activeTransformOverride.transform,
           }
           : element;
+      const renderElementValue =
+        // 把临时样式覆写到渲染副本，不修改 draft 中的元素；取消面板后自然恢复原样。
+        outlinePreview?.elementId === element.id &&
+        (elementWithTransform.type === 'image' || elementWithTransform.type === 'cutout')
+          ? {
+              ...elementWithTransform,
+              outlineColor: outlinePreview.outlineColor,
+              outlineWidth: outlinePreview.outlineWidth,
+            }
+          : elementWithTransform;
       const assetUri =
         element.type === 'image' || element.type === 'cutout'
           ? assetUriMap[element.assetId]
@@ -457,6 +474,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     [
       selectedElement?.id,
       activeTransformOverride,
+      outlinePreview,
       interactiveSceneKey,
       assetUriMap,
       renderScale,
@@ -486,10 +504,20 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         return null;
       }
 
+      const renderedElement =
+        // 越界 30% 预览也是同一图层的视觉副本，必须带上描边以避免内外边缘不一致。
+        outlinePreview?.elementId === element.id
+          ? {
+              ...element,
+              outlineColor: outlinePreview.outlineColor,
+              outlineWidth: outlinePreview.outlineWidth,
+            }
+          : element;
+
       return (
         <DiyCanvasElement
           key={`overflow-${element.id}`}
-          element={element}
+          element={renderedElement}
           isSelected
           isInteractive={false}
           renderScale={renderScale}
@@ -505,7 +533,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         />
       );
     },
-    [assetUriMap, canvasOffsetX, canvasOffsetY, renderScale, renderScaleY, stableScaleCanvasValue]
+    [assetUriMap, canvasOffsetX, canvasOffsetY, outlinePreview, renderScale, renderScaleY, stableScaleCanvasValue]
   );
 
   const renderLayerContent = () => (
@@ -679,6 +707,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               innerClip={lineArtInnerClip}
               overflowPreviewElement={selectedOverflowElement}
               activeTransformOverride={activeTransformOverride}
+              outlinePreview={outlinePreview}
               interactiveSceneKey={interactiveSceneKey}
               backgroundLayerOpacity={backgroundLayerOpacity}
               showBackgroundLayer={showBackgroundLayer}

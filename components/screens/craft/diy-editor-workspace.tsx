@@ -12,12 +12,15 @@ import {
   ScrollView,
   Text,
   View,
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { setStatusBarStyle, StatusBar } from "expo-status-bar";
 import { captureRef } from "react-native-view-shot";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
+import { Image as ExpoImage } from "expo-image";
 
 import { debugLog, getAccessToken } from "@/api";
 import {
@@ -26,7 +29,11 @@ import {
   DIY_DEFAULT_TEXT_COLOR,
   DIY_DEFAULT_TEXT_FONT_SIZE,
   DIY_DEFAULT_TEXT_FONT_PRESET_KEY,
+  DIY_DEFAULT_IMAGE_OUTLINE_COLOR,
+  DIY_DEFAULT_IMAGE_OUTLINE_WIDTH,
   DIY_ELEMENT_LIMIT_MESSAGE,
+  DIY_IMAGE_OUTLINE_COLOR_PRESETS,
+  DIY_IMAGE_OUTLINE_WIDTH_PRESETS,
   DIY_TEXT_FONT_PRESETS,
 } from "@/features/diy-editor/constants";
 import {
@@ -149,6 +156,123 @@ type TextStyleDraft = Pick<
   "color" | "fontPresetKey" | "fontFamily" | "fontWeight" | "fontSize"
 >;
 
+type ImageOutlineDraft = {
+  // 面板草稿与持久化图层分离：关闭/取消只丢弃这里的值，不产生撤销记录或导出失效。
+  elementId: string;
+  color: string;
+  // 自定义色需要随图层保存，重新打开时才能在预设色列表前恢复为独立色点。
+  customColor?: string;
+  // 不能只用颜色值推断来源：自定义色可能恰好与某个预设色相同。
+  colorSource: "custom" | "preset";
+  width: number;
+};
+
+/** 色盘内部使用 HSV；色相滑条和明度/饱和度二维面可以分别更新而不丢失其他通道。 */
+type HsvColor = {
+  hue: number;
+  saturation: number;
+  value: number;
+};
+
+type OutlineColorPickerLayout = {
+  width: number;
+  height: number;
+};
+
+// 非选中点按粗细递增显示，作为六档离散粗细的视觉提示，不参与实际粗细计算。
+const OUTLINE_WIDTH_DOT_SIZES = [6, 8, 10, 12, 14, 16] as const;
+
+function getInitialOutlineWidth(width: number | undefined) {
+  const normalizedWidth = width ?? -1;
+
+  return (DIY_IMAGE_OUTLINE_WIDTH_PRESETS as readonly number[]).includes(normalizedWidth)
+    ? normalizedWidth
+    : DIY_DEFAULT_IMAGE_OUTLINE_WIDTH;
+}
+
+function getNearestOutlineWidth(progress: number) {
+  const lastIndex = DIY_IMAGE_OUTLINE_WIDTH_PRESETS.length - 1;
+  const position = clampColorChannel(progress) * lastIndex;
+  const index = Math.max(0, Math.min(lastIndex, Math.ceil(position - 0.5)));
+
+  return DIY_IMAGE_OUTLINE_WIDTH_PRESETS[index];
+}
+
+/** 所有手势坐标在计算 HSV 前必须限于色盘范围，避免越界拖动生成无效颜色。 */
+function clampColorChannel(value: number) {
+  return Math.min(1, Math.max(0, value));
+}
+
+function hsvToHex({ hue, saturation, value }: HsvColor) {
+  // 颜色最终写进草稿的是跨平台稳定的 #RRGGBB，而不是临时 HSV 值。
+  const normalizedHue = ((hue % 360) + 360) % 360;
+  const chroma = clampColorChannel(value) * clampColorChannel(saturation);
+  const second = chroma * (1 - Math.abs(((normalizedHue / 60) % 2) - 1));
+  const match = clampColorChannel(value) - chroma;
+  const [red, green, blue] =
+    normalizedHue < 60
+      ? [chroma, second, 0]
+      : normalizedHue < 120
+        ? [second, chroma, 0]
+        : normalizedHue < 180
+          ? [0, chroma, second]
+          : normalizedHue < 240
+            ? [0, second, chroma]
+            : normalizedHue < 300
+              ? [second, 0, chroma]
+              : [chroma, 0, second];
+  const toHex = (channel: number) =>
+    Math.round((channel + match) * 255)
+      .toString(16)
+      .padStart(2, "0");
+
+  return `#${toHex(red)}${toHex(green)}${toHex(blue)}`.toUpperCase();
+}
+
+function hexToHsv(color: string): HsvColor {
+  // 草稿可能来自旧版本或手动编辑；格式异常时回退白色，避免色盘无法打开。
+  const normalized = color.replace("#", "");
+  if (!/^[0-9A-Fa-f]{6}$/.test(normalized)) {
+    return { hue: 0, saturation: 0, value: 1 };
+  }
+
+  const red = Number.parseInt(normalized.slice(0, 2), 16) / 255;
+  const green = Number.parseInt(normalized.slice(2, 4), 16) / 255;
+  const blue = Number.parseInt(normalized.slice(4, 6), 16) / 255;
+  const maximum = Math.max(red, green, blue);
+  const minimum = Math.min(red, green, blue);
+  const delta = maximum - minimum;
+  const hue =
+    delta === 0
+      ? 0
+      : maximum === red
+        ? 60 * (((green - blue) / delta) % 6)
+        : maximum === green
+          ? 60 * ((blue - red) / delta + 2)
+          : 60 * ((red - green) / delta + 4);
+
+  return {
+    hue: (hue + 360) % 360,
+    saturation: maximum === 0 ? 0 : delta / maximum,
+    value: maximum,
+  };
+}
+
+function getOutlineCheckmarkColor(color: string) {
+  // 勾选图标根据底色亮度自动切换黑/白，保证浅色和深色预设均可辨认。
+  const normalized = color.replace("#", "");
+  if (!/^[0-9A-Fa-f]{6}$/.test(normalized)) {
+    return "#1C1C1E";
+  }
+
+  const red = Number.parseInt(normalized.slice(0, 2), 16);
+  const green = Number.parseInt(normalized.slice(2, 4), 16);
+  const blue = Number.parseInt(normalized.slice(4, 6), 16);
+  const luminance = (red * 299 + green * 587 + blue * 114) / 1000;
+
+  return luminance < 96 ? "#FFFFFF" : "#1C1C1E";
+}
+
 const DEFAULT_TEXT_FONT_PRESET =
   DIY_TEXT_FONT_PRESETS.find(
     (item) => item.key === DIY_DEFAULT_TEXT_FONT_PRESET_KEY,
@@ -256,28 +380,37 @@ function DiyCutoutCheckerboard({
   width: number;
   height: number;
 }) {
-  const cols = 23;
+  const cols = 24;
   const cellSize = width / cols;
   const rows = Math.ceil(height / cellSize);
-  const totalCells = rows * cols;
 
+  // Keep fractional cell widths within each row; flexWrap can round their sum past the preview width.
   return (
     <View
       pointerEvents="none"
-      style={{ position: "absolute", inset: 0, flexDirection: "row", flexWrap: "wrap" }}
+      style={{ position: "absolute", inset: 0 }}
     >
-      {Array.from({ length: totalCells }).map((_, index) => {
-        const row = Math.floor(index / cols);
-        const column = index % cols;
+      {Array.from({ length: rows }).map((_, row) => {
+        const rowHeight = Math.min(cellSize, height - row * cellSize);
+
         return (
           <View
-            key={index}
+            key={row}
             style={{
-              width: cellSize,
-              height: cellSize,
-              backgroundColor: (row + column) % 2 === 0 ? "#E5E5E5" : "#FFFFFF",
+              flexDirection: "row",
+              height: rowHeight,
             }}
-          />
+          >
+            {Array.from({ length: cols }).map((_, column) => (
+              <View
+                key={column}
+                style={{
+                  flex: 1,
+                  backgroundColor: (row + column) % 2 === 0 ? "#E5E5E5" : "#FFFFFF",
+                }}
+              />
+            ))}
+          </View>
         );
       })}
     </View>
@@ -374,14 +507,11 @@ function DiySelectedImageCutoutDialog({
           paddingBottom: bottomPadding,
         }}
       >
-        <View style={{height: 300, width:300, alignItems:'center', justifyContent:'center',  overflow: "hidden",
-}}>
+        <View style={{height: 300, width:300, alignItems:'center', justifyContent:'center',  overflow: "hidden"}}>
         <View
           style={{
             width: previewLayout.width,
             height: previewLayout.height,
-
-
             overflow: "hidden",
             // backgroundColor: "#FFFFFF",
           }}
@@ -436,15 +566,11 @@ function DiySelectedImageCutoutDialog({
           {isFailure ? (
             <View
               style={{
-                width: scaleSize(16),
-                height: scaleSize(16),
+                width: scaleSize(18),
+                height: scaleSize(18),
                 borderRadius: scaleSize(8),
-                backgroundColor: "#FF4D4F",
-                alignItems: "center",
-                justifyContent: "center",
               }}
             >
-              <Text style={{ color: "#FFFFFF", fontSize: scaleSize(11), fontWeight: "700" }}>!</Text>
               {state?.status === "failure" ? (
                 <DiyFineCutoutFailedIcon size={scaleSize(18)} color="#FFFFFF" />
               ) : null}
@@ -678,6 +804,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const canvasRef = useRef<View>(null);
   const exportCanvasRef = useRef<View>(null);
   const exportTextureAtlasRef = useRef<View>(null);
+  const outlineWidthSliderRef = useRef<View>(null);
+  const outlineWidthSliderBoundsRef = useRef<{ x: number; width: number } | null>(
+    null,
+  );
   const selectedElementRef = useRef<DiyElement | undefined>(undefined);
   const [fineEditorScaleBaselines, setFineEditorScaleBaselines] = useState<
     Record<string, number>
@@ -721,6 +851,15 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const [textStyleDraft, setTextStyleDraft] = useState<TextStyleDraft>(
     DEFAULT_TEXT_STYLE_DRAFT,
   );
+  const [imageOutlineDraft, setImageOutlineDraft] =
+    useState<ImageOutlineDraft | null>(null);
+  // 取色器的颜色是 imageOutlineDraft 的二级暂存；点击取色器内取消不能改变主面板预览。
+  const [outlineColorPickerDraft, setOutlineColorPickerDraft] = useState<string | null>(null);
+  const [selectedOutlineColorItemKey, setSelectedOutlineColorItemKey] = useState<string | null>(null);
+  const [outlineColorPickerLayout, setOutlineColorPickerLayout] =
+    useState<OutlineColorPickerLayout | null>(null);
+  const [outlineHueSliderLayout, setOutlineHueSliderLayout] =
+    useState<OutlineColorPickerLayout | null>(null);
   const [editorViewportHeight, setEditorViewportHeight] = useState(0);
   const modelName = pickFirstParam(params.model)?.trim() || undefined;
   const brandName = pickFirstParam(params.brand)?.trim() || undefined;
@@ -784,6 +923,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     removeCutoutAsset,
     addTextElement,
     updateSelectedTextContent,
+    updateSelectedImageOutline,
     addStickerElement,
     beginElementGesture,
     updateSelectedTransform,
@@ -826,6 +966,19 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     : undefined;
   const selectedTextElement =
     selectedElement?.type === "text" ? selectedElement : undefined;
+  const selectedImageElement =
+    selectedElement?.type === "image" || selectedElement?.type === "cutout"
+      ? selectedElement
+      : undefined;
+  const outlinePreview =
+    // 只有面板仍对应当前选中图层才注入预览，切换图层时不能把样式带到新图层。
+    imageOutlineDraft && selectedImageElement?.id === imageOutlineDraft.elementId
+      ? {
+          elementId: imageOutlineDraft.elementId,
+          outlineColor: imageOutlineDraft.color,
+          outlineWidth: imageOutlineDraft.width,
+        }
+      : undefined;
   const currentDraftId = draft?.draftId ?? routeDraftId;
   const hasEditableContent = useMemo(
     () =>
@@ -864,10 +1017,201 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     selectedElement && activeTransformOverride?.elementId === selectedElement.id
       ? activeTransformOverride.transform
       : selectedElement?.transform;
+  const outlineColorItems = useMemo(() => {
+    // 自定义色始终放在预设色之前，且只在确实存在时渲染，防止出现空白占位色点。
+    const presetItems = DIY_IMAGE_OUTLINE_COLOR_PRESETS.map((color, index) => ({
+      key: `preset-${index}`,
+      color,
+    }));
+
+    return imageOutlineDraft?.customColor
+      ? [{ key: "custom", color: imageOutlineDraft.customColor }, ...presetItems]
+      : presetItems;
+  }, [imageOutlineDraft?.customColor]);
 
   useEffect(() => {
     selectedElementRef.current = selectedElement;
   }, [selectedElement]);
+
+  useEffect(() => {
+    // 选中图层在面板打开期间被删除、切换或替换时，立即放弃临时状态，避免确认到错误图层。
+    if (
+      imageOutlineDraft &&
+      (!selectedImageElement || selectedImageElement.id !== imageOutlineDraft.elementId)
+    ) {
+      setImageOutlineDraft(null);
+      setOutlineColorPickerDraft(null);
+      setSelectedOutlineColorItemKey(null);
+    }
+  }, [imageOutlineDraft, selectedImageElement]);
+
+  const handleOpenImageOutline = useCallback(() => {
+    if (!selectedImageElement || fineEditorConfirming || isCuttingOut) {
+      return;
+    }
+
+    // 旧草稿没有描边字段时只提供默认预览；此时尚未写入草稿。
+    const outlineColor =
+      selectedImageElement.outlineColor ?? DIY_DEFAULT_IMAGE_OUTLINE_COLOR;
+    const persistedCustomColor = selectedImageElement.outlineCustomColor;
+    // 兼容早期仅保存 outlineColor 的草稿：非预设色视作历史自定义色。
+    const customColor =
+      persistedCustomColor ??
+      ((DIY_IMAGE_OUTLINE_COLOR_PRESETS as readonly string[]).includes(outlineColor)
+        ? undefined
+        : outlineColor);
+    const colorSource =
+      customColor &&
+      (selectedImageElement.outlineColorSource === "custom" ||
+        (!selectedImageElement.outlineColorSource && outlineColor === customColor))
+        ? "custom"
+        : "preset";
+    const presetIndex = DIY_IMAGE_OUTLINE_COLOR_PRESETS.findIndex(
+      (color) => color === outlineColor,
+    );
+
+    setImageOutlineDraft({
+      elementId: selectedImageElement.id,
+      color: outlineColor,
+      customColor,
+      colorSource,
+      width: getInitialOutlineWidth(selectedImageElement.outlineWidth),
+    });
+    setSelectedOutlineColorItemKey(
+      colorSource === "custom"
+        ? "custom"
+        : `preset-${Math.max(presetIndex, 0)}`,
+    );
+  }, [fineEditorConfirming, isCuttingOut, selectedImageElement]);
+
+  const handleConfirmImageOutline = useCallback(() => {
+    if (!imageOutlineDraft || imageOutlineDraft.elementId !== selectedImageElement?.id) {
+      setImageOutlineDraft(null);
+      return;
+    }
+
+    // 唯一会写入图层的出口。hook 内部负责失效导出和压入撤销历史。
+    updateSelectedImageOutline({
+      outlineColor: imageOutlineDraft.color,
+      outlineCustomColor: imageOutlineDraft.customColor,
+      outlineColorSource: imageOutlineDraft.colorSource,
+      outlineWidth: imageOutlineDraft.width,
+    });
+    setImageOutlineDraft(null);
+  }, [imageOutlineDraft, selectedImageElement?.id, updateSelectedImageOutline]);
+
+  const handleCloseImageOutline = useCallback(() => {
+    // Overlay、取消按钮和图层切换均走这里，确保关闭没有任何草稿副作用。
+    setOutlineColorPickerDraft(null);
+    setSelectedOutlineColorItemKey(null);
+    setImageOutlineDraft(null);
+  }, []);
+
+  const handleOpenOutlineColorPicker = useCallback(() => {
+    if (imageOutlineDraft) {
+      setOutlineColorPickerDraft(imageOutlineDraft.color);
+    }
+  }, [imageOutlineDraft]);
+
+  const handleConfirmOutlineColorPicker = useCallback(() => {
+    if (!outlineColorPickerDraft) {
+      return;
+    }
+
+    // 取色器确认只回写主面板草稿；用户仍可在主面板取消整个描边编辑。
+    setImageOutlineDraft((current) =>
+      current
+        ? {
+            ...current,
+            color: outlineColorPickerDraft,
+            customColor: outlineColorPickerDraft,
+            colorSource: "custom",
+          }
+        : current,
+    );
+    setSelectedOutlineColorItemKey("custom");
+    setOutlineColorPickerDraft(null);
+  }, [outlineColorPickerDraft]);
+
+  const handleOutlineColorPickerLayout = useCallback((event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setOutlineColorPickerLayout({ width, height });
+  }, []);
+
+  const handleOutlineHueSliderLayout = useCallback((event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setOutlineHueSliderLayout({ width, height });
+  }, []);
+
+  const handleOutlineWidthSliderLayout = useCallback(() => {
+    outlineWidthSliderRef.current?.measureInWindow((x, _y, measuredWidth) => {
+      outlineWidthSliderBoundsRef.current = { x, width: measuredWidth };
+    });
+  }, []);
+
+  const handleOutlineColorPickerPress = useCallback(
+    (event: GestureResponderEvent) => {
+      if (!outlineColorPickerDraft || !outlineColorPickerLayout) {
+        return;
+      }
+
+      // 二维面固定当前色相，只更新饱和度和明度；坐标原点在左上角。
+      const { locationX, locationY } = event.nativeEvent;
+      const { hue } = hexToHsv(outlineColorPickerDraft);
+      setOutlineColorPickerDraft(
+        hsvToHex({
+          hue,
+          saturation: clampColorChannel(locationX / outlineColorPickerLayout.width),
+          value: clampColorChannel(1 - locationY / outlineColorPickerLayout.height),
+        }),
+      );
+    },
+    [outlineColorPickerDraft, outlineColorPickerLayout],
+  );
+
+  const handleOutlineHueSliderPress = useCallback(
+    (event: GestureResponderEvent) => {
+      if (!outlineColorPickerDraft || !outlineHueSliderLayout) {
+        return;
+      }
+
+      // 色相滑条只更新 hue，保留二维面已经选择的饱和度和明度。
+      const { locationX } = event.nativeEvent;
+      const { saturation, value } = hexToHsv(outlineColorPickerDraft);
+      setOutlineColorPickerDraft(
+        hsvToHex({
+          hue: clampColorChannel(locationX / outlineHueSliderLayout.width) * 360,
+          saturation,
+          value,
+        }),
+      );
+    },
+    [outlineColorPickerDraft, outlineHueSliderLayout],
+  );
+
+  const handleOutlineWidthSliderMove = useCallback(
+    (event: GestureResponderEvent) => {
+      const { pageX } = event.nativeEvent;
+      const bounds = outlineWidthSliderBoundsRef.current;
+
+      if (!bounds) {
+        return;
+      }
+
+      const horizontalPadding = scaleSize(9);
+      const trackWidth = Math.max(1, bounds.width - horizontalPadding * 2);
+      const outlineWidth = getNearestOutlineWidth(
+        (pageX - bounds.x - horizontalPadding) / trackWidth,
+      );
+
+      setImageOutlineDraft((current) =>
+        current && current.width !== outlineWidth
+          ? { ...current, width: outlineWidth }
+          : current,
+      );
+    },
+    [scaleSize],
+  );
 
   useEffect(() => {
     if (workspaceMode !== "fine-editor") {
@@ -2653,6 +2997,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               foregroundScene={draft.scenes.foreground}
               selectedElement={selectedElement}
               activeTransformOverride={activeTransformOverride}
+              outlinePreview={outlinePreview}
               assetUriMap={assetUriMap}
               onPressElement={handlePressElement}
               onPressEmpty={() => selectElement(undefined)}
@@ -2929,6 +3274,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               (item.key === "cutout" &&
                 selectedElement?.type === "image" &&
                 !fineEditorConfirming &&
+                !isCuttingOut) ||
+              (item.key === "outline" &&
+                Boolean(selectedImageElement) &&
+                !fineEditorConfirming &&
                 !isCuttingOut);
 
             return (
@@ -2943,6 +3292,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
                   if (item.key === "cutout") {
                     void handleCutoutSelectedImage();
+                    return;
+                  }
+
+                  if (item.key === "outline") {
+                    handleOpenImageOutline();
                   }
                 }}
                 style={{
@@ -3026,6 +3380,325 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           )}
         </Pressable>
       </View>
+
+      {/* 描边样式只在精调页展示；BottomSheet 受 imageOutlineDraft 控制，关闭不会写入草稿。 */}
+      <BottomSheetModal
+        visible={Boolean(imageOutlineDraft)}
+        onClose={handleCloseImageOutline}
+        closeOnOverlayPress={false}
+        overlayOpacity={0.48}
+        sheetStyle={{
+          minHeight: scaleSize(244),
+          borderTopLeftRadius: scaleSize(18),
+          borderTopRightRadius: scaleSize(18),
+          backgroundColor: "#FFFFFF",
+        }}
+      >
+        {imageOutlineDraft ? (
+          <View
+            style={{
+              paddingTop: scaleSize(24),
+              paddingHorizontal: scaleSize(16),
+              paddingBottom: Math.max(insets.bottom, scaleSize(20)),
+            }}
+          >
+            {outlineColorPickerDraft ? (
+              // 二级取色器：确认后仅更新 imageOutlineDraft，仍需回到主面板确认才持久化。
+              <View style={{ minHeight: scaleSize(192), justifyContent: "space-between" }}>
+                <View>
+                  <View
+                    accessibilityRole="adjustable"
+                    accessibilityLabel="描边颜色明度和饱和度"
+                    onLayout={handleOutlineColorPickerLayout}
+                    onMoveShouldSetResponder={() => true}
+                    onStartShouldSetResponder={() => true}
+                    onResponderGrant={handleOutlineColorPickerPress}
+                    onResponderMove={handleOutlineColorPickerPress}
+                    style={{ height: scaleSize(96), overflow: "hidden", borderRadius: scaleSize(12) }}
+                  >
+                    {(() => {
+                      const pickerColor = hexToHsv(outlineColorPickerDraft);
+                      const pointerLeft = pickerColor.saturation * (outlineColorPickerLayout?.width ?? 0);
+                      const pointerTop = (1 - pickerColor.value) * (outlineColorPickerLayout?.height ?? 0);
+
+                      return (
+                        <>
+                          <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <Defs>
+                              <LinearGradient id="outline-color-picker-white" x1="0" x2="1" y1="0" y2="0">
+                                <Stop offset="0" stopColor="#FFFFFF" />
+                                <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
+                              </LinearGradient>
+                              <LinearGradient id="outline-color-picker-black" x1="0" x2="0" y1="0" y2="1">
+                                <Stop offset="0" stopColor="#000000" stopOpacity="0" />
+                                <Stop offset="1" stopColor="#000000" />
+                              </LinearGradient>
+                            </Defs>
+                            <Rect width="100" height="100" fill={hsvToHex({ ...pickerColor, saturation: 1, value: 1 })} />
+                            <Rect width="100" height="100" fill="url(#outline-color-picker-white)" />
+                            <Rect width="100" height="100" fill="url(#outline-color-picker-black)" />
+                          </Svg>
+                          <View
+                            pointerEvents="none"
+                            style={{
+                              position: "absolute",
+                              left: pointerLeft - scaleSize(7),
+                              top: pointerTop - scaleSize(7),
+                              width: scaleSize(14),
+                              height: scaleSize(14),
+                              borderRadius: scaleSize(7),
+                              borderColor: "#FFFFFF",
+                              borderWidth: scaleSize(2),
+                              shadowColor: "#000000",
+                              shadowOpacity: 0.24,
+                              shadowRadius: scaleSize(2),
+                            }}
+                          />
+                        </>
+                      );
+                    })()}
+                  </View>
+                  <View
+                    accessibilityRole="adjustable"
+                    accessibilityLabel="描边色相"
+                    onLayout={handleOutlineHueSliderLayout}
+                    onMoveShouldSetResponder={() => true}
+                    onStartShouldSetResponder={() => true}
+                    onResponderGrant={handleOutlineHueSliderPress}
+                    onResponderMove={handleOutlineHueSliderPress}
+                    style={{ height: scaleSize(28), justifyContent: "center", marginTop: scaleSize(8) }}
+                  >
+                    {(() => {
+                      const hue = hexToHsv(outlineColorPickerDraft).hue;
+                      const pointerLeft = (hue / 360) * (outlineHueSliderLayout?.width ?? 0);
+
+                      return (
+                        <>
+                          <Svg width="100%" height={scaleSize(2)}>
+                            <Defs>
+                              <LinearGradient id="outline-hue-slider" x1="0" x2="1" y1="0" y2="0">
+                                <Stop offset="0" stopColor="#FF0000" />
+                                <Stop offset="0.17" stopColor="#FFFF00" />
+                                <Stop offset="0.33" stopColor="#00FF00" />
+                                <Stop offset="0.5" stopColor="#00FFFF" />
+                                <Stop offset="0.67" stopColor="#0000FF" />
+                                <Stop offset="0.83" stopColor="#FF00FF" />
+                                <Stop offset="1" stopColor="#FF0000" />
+                              </LinearGradient>
+                            </Defs>
+                            <Rect width="100%" height={scaleSize(2)} fill="url(#outline-hue-slider)" />
+                          </Svg>
+                          <View
+                            pointerEvents="none"
+                            style={{
+                              position: "absolute",
+                              left: pointerLeft - scaleSize(7),
+                              top: scaleSize(7),
+                              width: scaleSize(14),
+                              height: scaleSize(14),
+                              borderRadius: scaleSize(7),
+                              borderColor: "#1C1C1E",
+                              borderWidth: scaleSize(1.5),
+                              backgroundColor: "#FFFFFF",
+                            }}
+                          />
+                        </>
+                      );
+                    })()}
+                  </View>
+                </View>
+
+                <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: scaleSize(4) }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="取消取色"
+                    hitSlop={10}
+                    onPress={() => setOutlineColorPickerDraft(null)}
+                    style={{ width: scaleSize(42), height: scaleSize(42), alignItems: "center", justifyContent: "center" }}
+                  >
+                    <DiyEditorSheetCloseIcon size={scaleSize(30)} color="#111111" />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="确认取色"
+                    hitSlop={10}
+                    onPress={handleConfirmOutlineColorPicker}
+                    style={{ width: scaleSize(42), height: scaleSize(42), alignItems: "center", justifyContent: "center" }}
+                  >
+                    <DiyFineEditorConfirmIcon size={scaleSize(30)} color="#222222" />
+                  </Pressable>
+                </View>
+              </View>
+            ) : (
+              // 主面板：预设/自定义色和粗细都会实时驱动 outlinePreview。
+              <View style={{ minHeight: scaleSize(226), justifyContent: "space-between" }}>
+                <View>
+                  <View style={{ flexDirection: "row", alignItems: "center", marginTop:scaleSize(38) }}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="打开描边取色器"
+                      hitSlop={8}
+                      onPress={handleOpenOutlineColorPicker}
+                      style={{
+                        width: scaleSize(22),
+                        height: scaleSize(22),
+                        borderRadius: scaleSize(11),
+                        borderWidth: 1,
+                        borderColor: "#0000001A",
+                        overflow: "hidden",
+                      }}
+                    >
+                      <Image source={require("@/assets/images/ui/diy-editor/color-picker.png")} style={{ width: 22, height: 22, }} />
+                    </Pressable>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      style={{ flex: 1, marginLeft: scaleSize(12) }}
+                      contentContainerStyle={{
+                        alignItems: "center",
+                        gap: scaleSize(12),
+                        paddingRight: scaleSize(2),
+                      }}
+                    >
+                      {outlineColorItems.map((item) => {
+                        const active = item.key === selectedOutlineColorItemKey;
+                        const label = item.key === "custom" ? "描边自定义颜色" : "描边预置颜色";
+
+                        return (
+                          <Pressable
+                            key={item.key}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${label} ${item.color}`}
+                            accessibilityState={{ selected: active }}
+                            hitSlop={8}
+                            onPress={() => {
+                              setImageOutlineDraft((current) =>
+                                current
+                                  ? {
+                                      ...current,
+                                      color: item.color,
+                                      colorSource: item.key === "custom" ? "custom" : "preset",
+                                    }
+                                  : current,
+                              );
+                              setSelectedOutlineColorItemKey(item.key);
+                            }}
+                            style={{
+                              width: scaleSize(22),
+                              height: scaleSize(22),
+                              borderRadius: scaleSize(11),
+                              alignItems: "center",
+                              justifyContent: "center",
+                              backgroundColor: item.color,
+                              borderWidth: 1,
+                              borderColor: "#0000001A",
+                            }}
+                          >
+                            {active ? (
+                              <DiyFineEditorConfirmIcon
+                                size={scaleSize(16)}
+                                color={getOutlineCheckmarkColor(item.color)}
+                              />
+                            ) : null}
+                          </Pressable>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+
+                  <View style={{ flexDirection: "row", alignItems: "center", marginTop: scaleSize(40) }}>
+                    <Text style={{ color: "#000", fontSize: scaleSize(12), marginRight: scaleSize(20) }}>粗细</Text>
+                    <View
+                      ref={outlineWidthSliderRef}
+                      accessibilityRole="adjustable"
+                      accessibilityLabel="拖动调整描边粗细"
+                      onLayout={handleOutlineWidthSliderLayout}
+                      onMoveShouldSetResponder={() => true}
+                      onResponderGrant={handleOutlineWidthSliderMove}
+                      onResponderMove={handleOutlineWidthSliderMove}
+                      style={{ flex: 1, height: scaleSize(30), justifyContent: "center" }}
+                    >
+                      <View style={{ position: "absolute", left: scaleSize(8), right: scaleSize(8), height: 1, backgroundColor: "#D8D8D8" }} />
+                      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                        {DIY_IMAGE_OUTLINE_WIDTH_PRESETS.map((width) => {
+                          const active = width === imageOutlineDraft.width;
+                          const dotSize = OUTLINE_WIDTH_DOT_SIZES[
+                            DIY_IMAGE_OUTLINE_WIDTH_PRESETS.indexOf(width)
+                          ];
+
+                          return (
+                            <Pressable
+                              key={width}
+                              accessibilityRole="button"
+                              accessibilityLabel={`描边粗细 ${width} 像素`}
+                              accessibilityState={{ selected: active }}
+                              hitSlop={8}
+                              onPress={() =>
+                                setImageOutlineDraft((current) =>
+                                  current ? { ...current, width } : current,
+                                )
+                              }
+                              style={{
+                                width: scaleSize(18),
+                                height: scaleSize(18),
+                                borderRadius: scaleSize(9),
+                                alignItems: "center",
+                                justifyContent: "center",
+                              }}
+                            >
+                              <View
+                                pointerEvents="none"
+                                style={
+                                  active
+                                    ? {
+                                        width: scaleSize(16),
+                                        height: scaleSize(16),
+                                        borderRadius: scaleSize(8),
+                                        borderWidth: scaleSize(2),
+                                        borderColor: "#222222",
+                                        backgroundColor: "#FFFFFF",
+                                      }
+                                    : {
+                                        width: scaleSize(dotSize),
+                                        height: scaleSize(dotSize),
+                                        borderRadius: scaleSize(dotSize / 2),
+                                        backgroundColor: "#D8D8D8",
+                                      }
+                                }
+                              />
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  </View>
+                </View>
+
+                <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: scaleSize(4) }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="取消描边编辑"
+                    hitSlop={10}
+                    onPress={handleCloseImageOutline}
+                    style={{ width: scaleSize(42), height: scaleSize(42), alignItems: "center", justifyContent: "center" }}
+                  >
+                    <DiyEditorSheetCloseIcon size={scaleSize(30)} color="#111111" />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="确认描边编辑"
+                    hitSlop={10}
+                    onPress={handleConfirmImageOutline}
+                    style={{ width: scaleSize(42), height: scaleSize(42), alignItems: "center", justifyContent: "center" }}
+                  >
+                    <DiyFineEditorConfirmIcon size={scaleSize(30)} color="#222222" />
+                  </Pressable>
+                </View>
+              </View>
+            )}
+          </View>
+        ) : null}
+      </BottomSheetModal>
 
       <DiyImagePanel
         visible={uiState.activeTool === "image"}

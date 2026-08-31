@@ -36,6 +36,7 @@ import type {
   DiyDraft,
   DiyEditorUiState,
   DiyElement,
+  DiyImageElement,
   DiySceneKey,
   DiyStickerPreset,
   DiyTextElement,
@@ -90,6 +91,9 @@ function normalizeRotation(value: number) {
 type TextStylePatch = Partial<
   Pick<DiyTextElement, 'color' | 'fontPresetKey' | 'fontFamily' | 'fontWeight' | 'fontSize'>
 >;
+
+type ImageOutlinePatch = Required<Pick<DiyImageElement, 'outlineColor' | 'outlineWidth'>> &
+  Pick<DiyImageElement, 'outlineColorSource' | 'outlineCustomColor'>;
 
 /**
  * 拖拽开始时的快照数据。
@@ -1046,6 +1050,43 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   );
 
   /**
+   * 确认当前图片的描边样式；调用方在弹窗内自行维护临时预览。
+   *
+   * 必须经 updateScene 写入，才能统一触发撤销快照、草稿自动保存和预览/印刷图失效；
+   * 宽度为 0 时同时清空颜色及其来源，表示“关闭描边”而不是保存一条不可见样式。
+   */
+  const updateSelectedImageOutline = useCallback(
+    (patch: ImageOutlinePatch) => {
+      if (
+        !selectedElement ||
+        (selectedElement.type !== 'image' && selectedElement.type !== 'cutout')
+      ) {
+        return;
+      }
+
+      updateScene(
+        selectedElement.scene,
+        (sceneValue) =>
+          replaceSceneElement(sceneValue, selectedElement.id, (element) => {
+            if (element.type !== 'image' && element.type !== 'cutout') {
+              return element;
+            }
+
+            return {
+              ...element,
+              outlineColor: patch.outlineWidth > 0 ? patch.outlineColor : undefined,
+              outlineCustomColor: patch.outlineWidth > 0 ? patch.outlineCustomColor : undefined,
+              outlineColorSource: patch.outlineWidth > 0 ? patch.outlineColorSource : undefined,
+              outlineWidth: patch.outlineWidth > 0 ? patch.outlineWidth : undefined,
+              updatedAt: createNowIsoString(),
+            };
+          })
+      );
+    },
+    [selectedElement, updateScene]
+  );
+
+  /**
    * 新增贴纸元素。
    */
   const addStickerElement = useCallback(
@@ -1973,6 +2014,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     addTextElement,
     updateSelectedTextContent,
     updateSelectedTextStyle,
+    updateSelectedImageOutline,
     addStickerElement,
     beginElementGesture,
     updateSelectedTransform,
