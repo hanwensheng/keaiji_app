@@ -3,7 +3,6 @@ package com.keaiji.factorytiff
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.net.Uri
@@ -64,72 +63,39 @@ class KeaijiFactoryTiffModule(
         val knifeBitmap = decodeBitmap(knifeImageUri)
           ?: throw IOException("定位图解码失败。")
 
-        // 最终画布:定位图(含居中设计)贴左上角(top:0/left:0),未覆盖区域(如底部)
-        // 填充底色。缺省 = 定位图尺寸(未传或传 0/负时),仅传入正值才覆盖,
-        // 不依赖 0 哨兵,避免 JS 误传 0 被静默当成"未传参"。
-        val canvasWidth = if (input.hasKey("finalCanvasWidth")) {
-          input.getDouble("finalCanvasWidth").toInt().takeIf { it > 0 } ?: knifeBitmap.width
-        } else {
-          knifeBitmap.width
-        }
-        val canvasHeight = if (input.hasKey("finalCanvasHeight")) {
-          input.getDouble("finalCanvasHeight").toInt().takeIf { it > 0 } ?: knifeBitmap.height
-        } else {
-          knifeBitmap.height
-        }
-        val bgColor =
-          if (input.hasKey("finalCanvasBgColor")) {
-            val hex = input.getString("finalCanvasBgColor")
-            if (hex != null && hex.length == 7 && hex.startsWith("#")) {
-              Color.parseColor(hex)
-            } else {
-              0
-            }
-          } else {
-            0
-          }
+        // 画布尺寸 = 定位图整图(knife1/knife2 已为 2367×5000,含底部白色块),
+        // 不手动建画布、不再填充底色。
         val bitmap = Bitmap.createBitmap(
-          // 兜底:上层已保证 canvasWidth/Height > 0,但保留判断以防未来上层
-          // 改动破坏该约束时 Bitmap.createBitmap 抛 IllegalArgumentException。
-          if (canvasWidth > 0) canvasWidth else knifeBitmap.width,
-          if (canvasHeight > 0) canvasHeight else knifeBitmap.height,
+          knifeBitmap.width,
+          knifeBitmap.height,
           Bitmap.Config.ARGB_8888
         )
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-        // 底色只填充定位图下方的空白区(y ∈ [knifeHeight, canvasHeight)),
-        // 定位图所在区域保持透明,不整幅填充(否则定位图透明底会被染成底色)。
-        if (bgColor != 0 && bitmap.height > knifeBitmap.height) {
-          paint.color = bgColor
-          canvas.drawRect(
-            0f,
-            knifeBitmap.height.toFloat(),
-            bitmap.width.toFloat(),
-            bitmap.height.toFloat(),
-            paint
-          )
+
+        // 设计图相对"打印区"(缺省=定位图尺寸,JS 传入打印区 2367×4250,不含底部白块)
+        // 水平垂直居中,不铺满,四周留白可接受。
+        val centerWidth = if (input.hasKey("centerWidth")) {
+          input.getDouble("centerWidth").toInt().takeIf { it > 0 } ?: knifeBitmap.width
+        } else {
+          knifeBitmap.width
         }
+        val centerHeight = if (input.hasKey("centerHeight")) {
+          input.getDouble("centerHeight").toInt().takeIf { it > 0 } ?: knifeBitmap.height
+        } else {
+          knifeBitmap.height
+        }
+        val left = ((centerWidth - designBitmap.width) / 2f).coerceAtLeast(0f)
+        val top = ((centerHeight - designBitmap.height) / 2f).coerceAtLeast(0f)
+        val designRect = RectF(left, top, left + designBitmap.width, top + designBitmap.height)
+        val knifeRect = RectF(0f, 0f, knifeBitmap.width.toFloat(), knifeBitmap.height.toFloat())
 
-        // 出血图水平垂直居中,不铺满,四周留白可接受。
-        // 居中坐标以定位图(knife)为基准:design 相对 knife 居中,与最外层画布无关。
-        val left = ((knifeBitmap.width - designBitmap.width) / 2f).coerceAtLeast(0f)
-        val top = ((knifeBitmap.height - designBitmap.height) / 2f).coerceAtLeast(0f)
-        canvas.drawBitmap(
-          designBitmap,
-          null,
-          RectF(left, top, left + designBitmap.width, top + designBitmap.height),
-          paint
-        )
-        designBitmap.recycle()
-
-        // 定位图覆盖在最上层(透明底,只露出四个定位点),贴画布左上角。
-        canvas.drawBitmap(
-          knifeBitmap,
-          null,
-          RectF(0f, 0f, knifeBitmap.width.toFloat(), knifeBitmap.height.toFloat()),
-          paint
-        )
+        // 叠放顺序统一"定位图在下、设计图在上"(背景/前景一致,带磁环时磁环也被设计图覆盖,
+        // 定位点在四角、设计图居中不重叠,仍可见)。
+        canvas.drawBitmap(knifeBitmap, null, knifeRect, paint)
         knifeBitmap.recycle()
+        canvas.drawBitmap(designBitmap, null, designRect, paint)
+        designBitmap.recycle()
 
         Log.i(tag, "write png start output=${outputFile.absolutePath}")
         val byteStream = ByteArrayOutputStream()

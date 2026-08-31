@@ -7,7 +7,12 @@ import { debugLog } from '@/api';
 import { loadDiyDraft, saveDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyDraft } from '@/features/diy-editor/types';
 
-import { FACTORY_FINAL_CANVAS_BG_COLOR, FACTORY_FINAL_CANVAS_HEIGHT, FACTORY_FINAL_CANVAS_WIDTH, FACTORY_KNIFE_IMAGE_ASSET } from './constants';
+import {
+  FACTORY_KNIFE_BG_IMAGE_ASSET,
+  FACTORY_KNIFE_FG_RING_IMAGE_ASSET,
+  FACTORY_KNIFE_PRINT_HEIGHT,
+  FACTORY_KNIFE_PRINT_WIDTH,
+} from './constants';
 import { resolveLineArtPixelSize } from './line-art-size';
 import { composeFactoryPngNative, isFactoryCompositeNativeAvailable } from './native';
 import type { FactoryCompositeJobState, FactoryCompositeStatus } from './types';
@@ -81,8 +86,8 @@ async function updateDraftFactoryCompositeState(
   return saveDiyDraft(nextDraft);
 }
 
-async function resolveKnifeAssetUri() {
-  const asset = Asset.fromModule(FACTORY_KNIFE_IMAGE_ASSET);
+async function resolveKnifeAssetUri(imageModule: number) {
+  const asset = Asset.fromModule(imageModule);
   await asset.downloadAsync();
 
   if (!asset.localUri && !asset.uri) {
@@ -121,6 +126,14 @@ function resolveRequiredDesignImages(draft: DiyDraft) {
     printImg1Uri,
     printImg2Uri: craftMode === 'dual' ? draft.printImg2Uri ?? draft.summary.printImg2Uri : undefined,
   };
+}
+
+/**
+ * 是否选择"带磁环"。与下单端 `resolveIsRingFromDraft` 的磁环判定口径保持一致:
+ * 以材料规格 key `mag-safe` 为准,避免合成选图与订单 isRing 产生歧义。
+ */
+function hasRingSelection(draft: DiyDraft) {
+  return (draft.product.materialVariantKey ?? '').toLowerCase() === 'mag-safe';
 }
 
 /**
@@ -200,7 +213,6 @@ async function runFactoryCompositeJob(draftId: string): Promise<FactoryComposite
     }
 
     const { craftMode, printImg1Uri, printImg2Uri } = resolveRequiredDesignImages(draft);
-    const knifeImageUri = await resolveKnifeAssetUri();
     // 线稿区像素尺寸(定位图包含四周边距,设计图层只应覆盖线稿区)。
     // 导出画布按该尺寸渲染,但 iOS 的 view-shot 会把输出再乘设备像素密度
     // (宽度/高度语义是"点"),导致 iOS 设计图尺寸是线稿像素的密度倍;合成前
@@ -209,11 +221,28 @@ async function runFactoryCompositeJob(draftId: string): Promise<FactoryComposite
     // 无此问题)。
     const lineArtSize = await resolveLineArtPixelSize(draft.product.caseLineImageUri);
 
-    const composeLayer = async (designImageUri: string, suffix: string) => {
+    // 定位图选择:背景层恒用 knife1(正常定位图);前景层仅在"带磁环"时用 knife2,
+    // 否则统一回退 knife1。输出为定位图整图(2367×5000,已含底部白块)。
+    const hasRing = hasRingSelection(draft);
+    const backgroundKnifeAsset = FACTORY_KNIFE_BG_IMAGE_ASSET;
+    const foregroundKnifeAsset = hasRing ? FACTORY_KNIFE_FG_RING_IMAGE_ASSET : FACTORY_KNIFE_BG_IMAGE_ASSET;
+
+    /**
+     * 逐层合成。设计图相对打印区(FACTORY_KNIFE_PRINT_WIDTH×HEIGHT,不含底部白块)
+     * 水平垂直居中;画布尺寸 = 定位图整图(2367×5000,含底白块),无需前端手动建画布。
+     * 叠放顺序统一"定位图在下、设计图在上"(背景/前景一致,带磁环时磁环也被设计图覆盖)。
+     */
+    const composeLayer = async (
+      designImageUri: string,
+      suffix: string,
+      knifeAsset: number
+    ) => {
       const outputUri = createOutputUri(draftId, suffix);
+      const knifeImageUri = await resolveKnifeAssetUri(knifeAsset);
       debugLog('factory-composite', 'compose start', {
         draftId,
         craftMode,
+        hasRing,
         designImageUri: describeUri(designImageUri),
         knifeImageUri: describeUri(knifeImageUri),
         outputUri: describeUri(outputUri),
@@ -225,10 +254,8 @@ async function runFactoryCompositeJob(draftId: string): Promise<FactoryComposite
         outputUri,
         targetWidth: lineArtSize?.width,
         targetHeight: lineArtSize?.height,
-        // 最终画布:定位图(含居中设计)贴左上角,未覆盖区域填底色。
-        finalCanvasWidth: FACTORY_FINAL_CANVAS_WIDTH,
-        finalCanvasHeight: FACTORY_FINAL_CANVAS_HEIGHT,
-        finalCanvasBgColor: FACTORY_FINAL_CANVAS_BG_COLOR,
+        centerWidth: FACTORY_KNIFE_PRINT_WIDTH,
+        centerHeight: FACTORY_KNIFE_PRINT_HEIGHT,
       });
       debugLog('factory-composite', 'compose success', {
         draftId,
@@ -239,9 +266,11 @@ async function runFactoryCompositeJob(draftId: string): Promise<FactoryComposite
       return result.uri;
     };
 
-    const img1Uri = await composeLayer(printImg1Uri, '1');
+    const img1Uri = await composeLayer(printImg1Uri, '1', backgroundKnifeAsset);
     const img2Uri =
-      craftMode === 'dual' && printImg2Uri ? await composeLayer(printImg2Uri, '2') : undefined;
+      craftMode === 'dual' && printImg2Uri
+        ? await composeLayer(printImg2Uri, '2', foregroundKnifeAsset)
+        : undefined;
 
     await updateDraftFactoryCompositeState(draftId, {
       factoryCompositeImg1Uri: img1Uri,

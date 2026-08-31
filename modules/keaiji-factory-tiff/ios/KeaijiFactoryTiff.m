@@ -177,10 +177,27 @@ RCT_REMAP_METHOD(composeFactoryPng,
       if (targetHeight <= 0) {
         targetHeight = designImage.size.height;
       }
-      // 出血图(设计内容+出血位)水平垂直居中,不铺满,四周留白可接受。
-      // 居中坐标以定位图(knife)为基准:design 相对 knife 居中,与最外层画布无关。
-      CGFloat left = floor((knifeWidth - targetWidth) / 2.0);
-      CGFloat top = floor((knifeHeight - targetHeight) / 2.0);
+
+      // 设计图居中参考区:缺省 = 定位图尺寸;JS 传入打印区(2367×4250,不含底部
+      // 白块),让设计图相对打印区水平垂直居中,避免被下压进底部白块。
+      CGFloat centerWidth = knifeWidth;
+      CGFloat centerHeight = knifeHeight;
+      NSNumber *centerWidthValue = input[@"centerWidth"];
+      NSNumber *centerHeightValue = input[@"centerHeight"];
+      if (centerWidthValue) {
+        double value = [centerWidthValue doubleValue];
+        if (value > 0) {
+          centerWidth = value;
+        }
+      }
+      if (centerHeightValue) {
+        double value = [centerHeightValue doubleValue];
+        if (value > 0) {
+          centerHeight = value;
+        }
+      }
+      CGFloat left = floor((centerWidth - targetWidth) / 2.0);
+      CGFloat top = floor((centerHeight - targetHeight) / 2.0);
       if (left < 0) {
         left = 0;
       }
@@ -188,56 +205,26 @@ RCT_REMAP_METHOD(composeFactoryPng,
         top = 0;
       }
 
-      // 最终画布:定位图(含居中设计)贴左上角(top:0/left:0),未覆盖区域(如底部)
-      // 填充底色。缺省 = 定位图尺寸(未传或传 0/负时),仅传入正值才覆盖,
-      // 不依赖 0 哨兵,避免 JS 误传 0 被静默当成"未传参"。
-      double finalWidth = knifeWidth;
-      double finalHeight = knifeHeight;
-      NSNumber *finalWidthValue = input[@"finalCanvasWidth"];
-      NSNumber *finalHeightValue = input[@"finalCanvasHeight"];
-      if (finalWidthValue) {
-        double value = [finalWidthValue doubleValue];
-        if (value > 0) {
-          finalWidth = value;
-        }
-      }
-      if (finalHeightValue) {
-        double value = [finalHeightValue doubleValue];
-        if (value > 0) {
-          finalHeight = value;
-        }
-      }
-      UIColor *finalBgColor = nil;
-      NSString *finalBgHex = input[@"finalCanvasBgColor"];
-      if (finalBgHex.length == 7 && [finalBgHex characterAtIndex:0] == '#') {
-        unsigned int rgb = 0;
-        [[NSScanner scannerWithString:[finalBgHex substringFromIndex:1]] scanHexInt:&rgb];
-        finalBgColor = [UIColor colorWithRed:((rgb >> 16) & 0xFF) / 255.0
-                                       green:((rgb >> 8) & 0xFF) / 255.0
-                                        blue:(rgb & 0xFF) / 255.0
-                                       alpha:1.0];
-      }
+      // 输出尺寸 = 定位图整图(knife1/knife2 已为 2367×5000,含底部白色块),
+      // 不再手动建画布、不再填充底色。
+      CGFloat finalWidth = knifeWidth;
+      CGFloat finalHeight = knifeHeight;
 
       UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
       format.scale = 1;
-      // 画布存在透明区域(定位图区域、画布超出部分),必须保持非不透明。
+      // 画布存在透明区域(定位图区域),必须保持非不透明。
       format.opaque = NO;
-      // 关闭宽色域(Display P3)扩展:默认 extended range 在绘制时会对底色分量做
-      // sRGB↔P3 色彩管理往返,把 #221815(RGB 34,24,21)偏移成 #231715(35,23,21);
-      // 使用标准 sRGB,UIColor 分量原样写入 PNG,保证底色精确。
+      // 使用标准 sRGB 色彩空间,避免 iOS 对宽色域(P3)做 sRGB↔P3 往返转换时
+      // 使定位图内置白色块等颜色分量发生偏移。
       format.preferredRange = UIGraphicsImageRendererFormatRangeStandard;
+      // 叠放顺序统一"定位图在下、设计图在上"(背景/前景一致,带磁环时磁环也被设计图覆盖,
+      // 定位点在四角、设计图居中不重叠,仍可见)。
       UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(finalWidth, finalHeight) format:format];
       UIImage *composite = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
-        if (finalBgColor && finalHeight > knifeHeight) {
-          // 底色只填充定位图下方的空白区(y ∈ [knifeHeight, finalHeight)),
-          // 定位图所在区域保持透明,不整幅填充(否则定位图透明底会被染成底色)。
-          [finalBgColor setFill];
-          UIRectFill(CGRectMake(0, knifeHeight, finalWidth, finalHeight - knifeHeight));
-        }
-        // 设计图仍按 knife 居中(相对 knife 坐标),不随画布尺寸变化。
-        [designImage drawInRect:CGRectMake(left, top, targetWidth, targetHeight)];
-        // 定位图覆盖在最上层(透明底,只露出四个定位点),贴画布左上角。
-        [knifeImage drawInRect:CGRectMake(0, 0, knifeImage.size.width, knifeImage.size.height)];
+        CGRect designRect = CGRectMake(left, top, targetWidth, targetHeight);
+        CGRect knifeRect = CGRectMake(0, 0, knifeImage.size.width, knifeImage.size.height);
+        [knifeImage drawInRect:knifeRect];
+        [designImage drawInRect:designRect];
       }];
 
       NSData *pngData = UIImagePNGRepresentation(composite);
