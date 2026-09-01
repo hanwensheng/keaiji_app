@@ -123,7 +123,7 @@ export const DIY_DEFAULT_TEXT_COLOR = '#222222';
 /**
  * 新增文字元素的默认字体预设。
  */
-export const DIY_DEFAULT_TEXT_FONT_PRESET_KEY = 'sans-medium';
+export const DIY_DEFAULT_TEXT_FONT_PRESET_KEY = 'top-fun';
 
 /**
  * 新增贴纸元素的默认字号。

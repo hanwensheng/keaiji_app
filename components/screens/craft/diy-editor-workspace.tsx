@@ -23,11 +23,7 @@ import { debugLog, getAccessToken } from "@/api";
 import {
   DIY_CANVAS_HEIGHT,
   DIY_CANVAS_WIDTH,
-  DIY_DEFAULT_TEXT_COLOR,
-  DIY_DEFAULT_TEXT_FONT_SIZE,
-  DIY_DEFAULT_TEXT_FONT_PRESET_KEY,
   DIY_ELEMENT_LIMIT_MESSAGE,
-  DIY_TEXT_FONT_PRESETS,
 } from "@/features/diy-editor/constants";
 import {
   buildDiyPreviewTextures,
@@ -38,7 +34,6 @@ import type { PreparedSelectedImageCutout } from "@/features/diy-editor/reposito
 import type {
   DiyDraft,
   DiyElement,
-  DiyTextElement,
   DiyToolKey,
 } from "@/features/diy-editor/types";
 import { hasRequiredDiyPreviewBackground } from "@/features/diy-editor/utils";
@@ -63,6 +58,8 @@ import {
   DiyFineEditorDeleteIcon,
   DiyFineCutoutCompletedIcon,
   DiyFineCutoutFailedIcon,
+  DiyTextColorIcon,
+  DiyTextIcon,
 } from "@/components/diy-editor/diy-editor-icons";
 import { DiyEditorOpacitySlider } from "@/components/diy-editor/diy-editor-opacity-slider";
 import { DiyMissingForegroundDialog } from "@/components/diy-editor/diy-missing-foreground-dialog";
@@ -74,16 +71,19 @@ import {
   DiyImagePanel,
   DiyLayersPanel,
   DiyStickerPanel,
-  DiyTextPanel,
 } from "@/components/diy-editor/panels/diy-editor-panels";
 import { useAccountProfile } from "@/features/account";
 import { useCurrentRouteReturnTo } from "@/hooks/use-current-route-return-to";
 import { useSelectedImageCutout } from "./diy-editor-workspace/cutout/use-selected-image-cutout";
 import { ImageOutlineEditorSheet } from "./diy-editor-workspace/outline/image-outline-editor-sheet";
 import { useImageOutlineEditor } from "./diy-editor-workspace/outline/use-image-outline-editor";
+import { TextColorEditorSheet } from "./diy-editor-workspace/text/text-color-editor-sheet";
+import { TextFontEditorSheet } from "./diy-editor-workspace/text/text-font-editor-sheet";
+import { TextKeyboardInput } from "./diy-editor-workspace/text/text-keyboard-input";
+import { useTextEditor } from "./diy-editor-workspace/text/use-text-editor";
 
 type ExportLayerMode = "composite" | "foreground" | "background";
-const HIDDEN_DIY_TOOL_KEYS = new Set<DiyToolKey>(["cutout", "text", "sticker"]);
+const HIDDEN_DIY_TOOL_KEYS = new Set<DiyToolKey>(["cutout", "sticker"]);
 
 type SelectedImageCutoutState = {
   status: "processing" | "success" | "failure";
@@ -146,24 +146,6 @@ function isFullBleedCoverImageElement(element: DiyElement) {
     y + height >= DIY_CANVAS_HEIGHT
   );
 }
-
-type TextStyleDraft = Pick<
-  DiyTextElement,
-  "color" | "fontPresetKey" | "fontFamily" | "fontWeight" | "fontSize"
->;
-
-const DEFAULT_TEXT_FONT_PRESET =
-  DIY_TEXT_FONT_PRESETS.find(
-    (item) => item.key === DIY_DEFAULT_TEXT_FONT_PRESET_KEY,
-  ) ?? DIY_TEXT_FONT_PRESETS[0];
-
-const DEFAULT_TEXT_STYLE_DRAFT: TextStyleDraft = {
-  color: DIY_DEFAULT_TEXT_COLOR,
-  fontPresetKey: DEFAULT_TEXT_FONT_PRESET.key,
-  fontFamily: DEFAULT_TEXT_FONT_PRESET.fontFamily,
-  fontWeight: DEFAULT_TEXT_FONT_PRESET.fontWeight,
-  fontSize: DIY_DEFAULT_TEXT_FONT_SIZE,
-};
 
 const DIY_CANVAS_DISPLAY_SCALE = 1.06;
 const DIY_CANVAS_FRAME_TOP = 24;
@@ -671,7 +653,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const insets = useSafeAreaInsets();
   const requireLogin = useRequireLogin();
 
-  const { profile, loading } = useAccountProfile();
+  const { profile } = useAccountProfile();
   const currentReturnTo = useCurrentRouteReturnTo();
 
   const params = useLocalSearchParams<{
@@ -721,10 +703,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   >("overview");
   const [fineEditorConfirming, setFineEditorConfirming] = useState(false);
   const [rulerMode, setRulerMode] = useState<DiyEditorRulerMode>("scale");
-  const [textStyleDraft, setTextStyleDraft] = useState<TextStyleDraft>(
-    DEFAULT_TEXT_STYLE_DRAFT,
-  );
   const [editorViewportHeight, setEditorViewportHeight] = useState(0);
+  const [editingTextElementId, setEditingTextElementId] = useState<string>();
+  const [textInputRequestVersion, setTextInputRequestVersion] = useState(0);
   const modelName = pickFirstParam(params.model)?.trim() || undefined;
   const brandName = pickFirstParam(params.brand)?.trim() || undefined;
   const routeDraftId = pickFirstParam(params.draftId) || undefined;
@@ -763,8 +744,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     errorMessage,
     setErrorMessage,
     uiState,
-    textDraft,
-    setTextDraft,
     selectedElement,
     activeTransformOverride,
     activeScene,
@@ -787,6 +766,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     removeCutoutAsset,
     addTextElement,
     updateSelectedTextContent,
+    updateSelectedTextStyle,
     updateSelectedImageOutline,
     addStickerElement,
     beginElementGesture,
@@ -830,6 +810,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     : undefined;
   const selectedTextElement =
     selectedElement?.type === "text" ? selectedElement : undefined;
+  const editingTextElement =
+    selectedTextElement?.id === editingTextElementId
+      ? selectedTextElement
+      : undefined;
   const selectedImageElement =
     selectedElement?.type === "image" || selectedElement?.type === "cutout"
       ? selectedElement
@@ -838,6 +822,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     selectedImageElement,
     disabled: fineEditorConfirming || isCuttingOut,
     updateSelectedImageOutline,
+  });
+  const textEditor = useTextEditor({
+    selectedTextElement,
+    disabled: fineEditorConfirming || isCuttingOut,
+    updateSelectedTextStyle,
   });
   const selectedImageCutout = useSelectedImageCutout({
     selectedElement,
@@ -856,6 +845,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           elementId: imageOutlineDraft.elementId,
           outlineColor: imageOutlineDraft.color,
           outlineWidth: imageOutlineDraft.width,
+        }
+      : undefined;
+  const textColorPreview =
+    textEditor.colorDraft && selectedTextElement?.id === textEditor.colorDraft.elementId
+      ? {
+          elementId: textEditor.colorDraft.elementId,
+          color: textEditor.colorDraft.color,
         }
       : undefined;
   const currentDraftId = draft?.draftId ?? routeDraftId;
@@ -899,6 +895,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   useEffect(() => {
     selectedElementRef.current = selectedElement;
   }, [selectedElement]);
+  useEffect(() => {
+    if (editingTextElementId && selectedTextElement?.id !== editingTextElementId) {
+      setEditingTextElementId(undefined);
+    }
+  }, [editingTextElementId, selectedTextElement?.id]);
   const handleOpenImageOutline = imageOutlineEditor.open;
 
   useEffect(() => {
@@ -1066,30 +1067,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       },
     ]);
   }, [errorMessage, setErrorMessage]);
-
-  /**
-   * 当选中文字并打开文字面板时，自动回填文案。
-   */
-  useEffect(() => {
-    if (uiState.activeTool === "text" && selectedElement?.type === "text") {
-      setTextDraft(selectedElement.text);
-    }
-  }, [selectedElement, setTextDraft, uiState.activeTool]);
-
-  useEffect(() => {
-    if (uiState.activeTool === "text" && selectedTextElement) {
-      setTextStyleDraft({
-        color: selectedTextElement.color,
-        fontPresetKey:
-          selectedTextElement.fontPresetKey ??
-          DEFAULT_TEXT_STYLE_DRAFT.fontPresetKey,
-        fontFamily:
-          selectedTextElement.fontFamily ?? DEFAULT_TEXT_STYLE_DRAFT.fontFamily,
-        fontWeight: selectedTextElement.fontWeight,
-        fontSize: selectedTextElement.fontSize,
-      });
-    }
-  }, [selectedTextElement, uiState.activeTool]);
 
   const captureCanvasForExport = useCallback(
     async (mode: ExportLayerMode, result: ExportCaptureResult = "tmpfile") => {
@@ -1922,22 +1899,19 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     },
     [draft?.activeScene, isDualMode, selectElement],
   );
-
-  /**
-   * 双击已选中的文字后，直接打开文字编辑输入。
-   */
-  const handleOpenSelectedTextEditor = useCallback(() => {
-    if (!selectedTextElement) {
+  const handlePressSelectedText = useCallback(() => {
+    const element = selectedElementRef.current;
+    if (
+      fineEditorConfirming ||
+      isCuttingOut ||
+      element?.type !== "text"
+    ) {
       return;
     }
 
-    if (HIDDEN_DIY_TOOL_KEYS.has("text")) {
-      return;
-    }
-
-    setTextDraft(selectedTextElement.text);
-    openTool("text");
-  }, [openTool, selectedTextElement, setTextDraft]);
+    setEditingTextElementId(element.id);
+    setTextInputRequestVersion((current) => current + 1);
+  }, [fineEditorConfirming, isCuttingOut]);
 
   const handleCutoutSelectedImage = selectedImageCutout.start;
   const handleConfirmSelectedImageCutout = selectedImageCutout.confirm;
@@ -1964,6 +1938,16 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const handlePressTool = useCallback(
     (tool: DiyToolKey) => {
       if (fineEditorConfirming) {
+        return;
+      }
+
+      if (tool === "text") {
+        if (isAtElementLimit) {
+          setErrorMessage(DIY_ELEMENT_LIMIT_MESSAGE);
+          return;
+        }
+
+        addTextElement();
         return;
       }
 
@@ -1998,6 +1982,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     },
     [
       buildCutoutGuideReturnTo,
+      addTextElement,
       closeAllEditorPopups,
       closeTool,
       cutoutLibraryAssets.length,
@@ -2009,33 +1994,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       uiState.activeTool,
     ],
   );
-
-  /**
-   * 文字面板提交。
-   */
-  const handleSubmitText = useCallback(() => {
-    const nextText = textDraft.trim();
-
-    if (!nextText) {
-      Alert.alert("请输入文字", "文字内容不能为空。");
-      return;
-    }
-
-    if (selectedTextElement) {
-      updateSelectedTextContent(nextText);
-      closeTool();
-      return;
-    }
-
-    addTextElement(nextText, textStyleDraft);
-  }, [
-    addTextElement,
-    closeTool,
-    selectedTextElement,
-    textDraft,
-    textStyleDraft,
-    updateSelectedTextContent,
-  ]);
 
   /**
    * 抠图工具点击上传时，先切到说明视图。
@@ -2620,6 +2578,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               selectedElement={selectedElement}
               activeTransformOverride={activeTransformOverride}
               outlinePreview={outlinePreview}
+              textColorPreview={textColorPreview}
               assetUriMap={assetUriMap}
               onPressElement={handlePressElement}
               onPressEmpty={() => selectElement(undefined)}
@@ -2632,7 +2591,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                   handleDeleteEditorElement(currentSelectedElement.id);
                 }
               }}
-              onDoubleTapSelectedText={handleOpenSelectedTextEditor}
+              onPressSelectedText={handlePressSelectedText}
               onDoubleTapFillImage={handleDoubleTapFillImage}
               onSelectTransformMode={setRulerMode}
               viewportScale={1}
@@ -2770,35 +2729,19 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               justifyContent: "center",
             }}
           >
-            {[
-              {
-                key: "duplicate",
-                label: "复制",
-                icon: FINE_EDITOR_DUPLICATE_ICON,
-                onPress: duplicateSelectedElement,
-              },
-              {
-                key: "front",
-                label: "置顶",
-                onPress: () => moveSelectedLayerToEdge("front"),
-              },
-              ...(rulerMode === "rotate"
-                ? [
-                    {
-                      key: "horizontal",
-                      label: "水平",
-                      icon: FINE_EDITOR_FLIP_HORIZONTAL_ICON,
-                      onPress: () => flipSelectedElement("horizontal"),
-                    },
-                    {
-                      key: "vertical",
-                      label: "垂直",
-                      icon: FINE_EDITOR_FLIP_VERTICAL_ICON,
-                      onPress: () => flipSelectedElement("vertical"),
-                    },
-                  ]
-                : []),
-            ].map((item) => (
+            {(selectedTextElement
+              ? [
+                  { key: "font", label: "字体", onPress: textEditor.openFont },
+                  { key: "color", label: "颜色", onPress: textEditor.openColor },
+                  { key: "duplicate", label: "复制", icon: FINE_EDITOR_DUPLICATE_ICON, onPress: duplicateSelectedElement },
+                  { key: "front", label: "置顶", onPress: () => moveSelectedLayerToEdge("front") },
+                ]
+              : [
+                  { key: "duplicate", label: "复制", icon: FINE_EDITOR_DUPLICATE_ICON, onPress: duplicateSelectedElement },
+                  { key: "front", label: "置顶", onPress: () => moveSelectedLayerToEdge("front") },
+                  { key: "horizontal", label: "水平", icon: FINE_EDITOR_FLIP_HORIZONTAL_ICON, onPress: () => flipSelectedElement("horizontal") },
+                  { key: "vertical", label: "垂直", icon: FINE_EDITOR_FLIP_VERTICAL_ICON, onPress: () => flipSelectedElement("vertical") },
+                ]).map((item) => (
               <Pressable
                 key={item.key}
                 disabled={!selectedElement || fineEditorConfirming}
@@ -2823,6 +2766,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                       size={scaleSize(16)}
                       color="rgba(28,28,30,0.7)"
                     />
+                  </View>
+                ) : item.key === "font" ? (
+                  <View style={{ marginTop: scaleSize(4), width: scaleSize(16), height: scaleSize(16) }}>
+                    <DiyTextIcon size={scaleSize(16)} color="rgba(28,28,30,0.7)" />
+                  </View>
+                ) : item.key === "color" ? (
+                  <View style={{ marginTop: scaleSize(4), width: scaleSize(16), height: scaleSize(16) }}>
+                    <DiyTextColorIcon size={scaleSize(16)} color="rgba(28,28,30,0.7)" />
                   </View>
                 ) : (
                   <Image
@@ -2900,7 +2851,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               (item.key === "outline" &&
                 Boolean(selectedImageElement) &&
                 !fineEditorConfirming &&
-                !isCuttingOut);
+                !isCuttingOut) ||
+              (item.key === "text" && !fineEditorConfirming && !isCuttingOut);
 
             return (
               <Pressable
@@ -2919,6 +2871,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
                   if (item.key === "outline") {
                     handleOpenImageOutline();
+                    return;
+                  }
+
+                  if (item.key === "text") {
+                    handlePressTool("text");
                   }
                 }}
                 style={{
@@ -3004,6 +2961,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       </View>
 
       <ImageOutlineEditorSheet editor={imageOutlineEditor} />
+      <TextFontEditorSheet editor={textEditor} />
+      <TextColorEditorSheet editor={textEditor} />
+      <TextKeyboardInput
+        element={editingTextElement}
+        requestVersion={textInputRequestVersion}
+        disabled={fineEditorConfirming || isCuttingOut}
+        onChangeText={updateSelectedTextContent}
+      />
 
       <DiyImagePanel
         visible={uiState.activeTool === "image"}
@@ -3026,15 +2991,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         onSelectCutout={(assetId) => {
           void addCutoutToCanvas(assetId);
         }}
-      />
-
-      <DiyTextPanel
-        visible={uiState.activeTool === "text"}
-        onClose={closeTool}
-        value={textDraft}
-        onChangeText={setTextDraft}
-        onSubmit={handleSubmitText}
-        editingExisting={selectedElement?.type === "text"}
       />
 
       <DiyStickerPanel

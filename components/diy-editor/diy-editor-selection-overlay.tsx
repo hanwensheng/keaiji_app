@@ -32,6 +32,8 @@ type DiyEditorSelectionOverlayProps = {
   onFinishGesture: () => void;
   /** 双击当前选中对象时触发。 */
   onDoubleTap?: () => void;
+  /** 单击当前选中文字时触发。 */
+  onPressSelectedText?: () => void;
   /** 删除当前元素。 */
   onDelete?: () => void;
   /** 缩放/旋转控制点开始操作时同步底部工具模式。 */
@@ -77,6 +79,7 @@ export function DiyEditorSelectionOverlay({
   onUpdateTransform,
   onFinishGesture,
   onDoubleTap,
+  onPressSelectedText,
   onDelete,
   onSelectTransformMode,
 }: DiyEditorSelectionOverlayProps) {
@@ -88,6 +91,7 @@ export function DiyEditorSelectionOverlay({
     onUpdateTransform,
     onFinishGesture,
     onDoubleTap,
+    onPressSelectedText,
     onSelectTransformMode,
   });
   const dragSnapshotRef = useRef(element.transform);
@@ -121,9 +125,10 @@ export function DiyEditorSelectionOverlay({
       onUpdateTransform,
       onFinishGesture,
       onDoubleTap,
+      onPressSelectedText,
       onSelectTransformMode,
     };
-  }, [disabled, gestureScale, onBeginGesture, onFinishGesture, onUpdateTransform, onDoubleTap, onSelectTransformMode]);
+  }, [disabled, gestureScale, onBeginGesture, onFinishGesture, onUpdateTransform, onDoubleTap, onPressSelectedText, onSelectTransformMode]);
 
   /**
    * 节流更新函数：限制更新频率到 60fps。
@@ -318,13 +323,28 @@ export function DiyEditorSelectionOverlay({
     [disabled, onDoubleTap]
   );
 
+  const singleTapGesture = useMemo(
+    () =>
+      Gesture.Tap()
+        .enabled(Boolean(onPressSelectedText) && !disabled)
+        .numberOfTaps(1)
+        .maxDistance(8)
+        .runOnJS(true)
+        .onEnd((_event, success) => {
+          if (success) {
+            callbacksRef.current.onPressSelectedText?.();
+          }
+        }),
+    [disabled, onPressSelectedText]
+  );
+
   const rootGesture = useMemo(
     () =>
       Gesture.Simultaneous(
-        Gesture.Exclusive(doubleTapGesture, dragGesture),
+        Gesture.Exclusive(doubleTapGesture, singleTapGesture, dragGesture),
         Gesture.Simultaneous(multiTouchPanGesture, pinchGesture, rotationGesture)
       ),
-    [doubleTapGesture, dragGesture, multiTouchPanGesture, pinchGesture, rotationGesture]
+    [doubleTapGesture, dragGesture, multiTouchPanGesture, pinchGesture, rotationGesture, singleTapGesture]
   );
 
   const resizeGesture = useMemo(

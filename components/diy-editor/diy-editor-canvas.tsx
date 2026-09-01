@@ -49,6 +49,11 @@ type DiyEditorCanvasProps = {
     outlineColor: string;
     outlineWidth: number;
   };
+  /** 文字颜色编辑期间的临时预览，只参与当前可见画布。 */
+  textColorPreview?: {
+    elementId: string;
+    color: string;
+  };
   /** 资产 ID 到本地 URI 的映射。 */
   assetUriMap: Record<string, string>;
   /** 点击元素时触发。 */
@@ -63,8 +68,8 @@ type DiyEditorCanvasProps = {
   onFinishGesture: () => void;
   /** 删除当前选中元素。 */
   onDeleteSelected?: () => void;
-  /** 双击当前选中的文字元素时触发。 */
-  onDoubleTapSelectedText?: () => void;
+  /** 单击当前选中的文字元素时触发。 */
+  onPressSelectedText?: () => void;
   /** 双击当前选中的图片时触发，用于一键铺满画布/还原。 */
   onDoubleTapFillImage?: (elementId: string) => void;
   /** 选中框缩放/旋转控制点操作时同步底部刻度尺模式。 */
@@ -135,6 +140,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     selectedElement,
     activeTransformOverride,
     outlinePreview,
+    textColorPreview,
     assetUriMap,
     onPressElement,
     onPressEmpty,
@@ -142,7 +148,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     onUpdateTransform,
     onFinishGesture,
     onDeleteSelected,
-    onDoubleTapSelectedText,
+    onPressSelectedText,
     onDoubleTapFillImage,
     onSelectTransformMode,
     viewportScale = 1,
@@ -439,7 +445,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
             transform: activeTransformOverride.transform,
           }
           : element;
-      const renderElementValue =
+      const outlinePreviewElement =
         // 把临时样式覆写到渲染副本，不修改 draft 中的元素；取消面板后自然恢复原样。
         outlinePreview?.elementId === element.id &&
         (elementWithTransform.type === 'image' || elementWithTransform.type === 'cutout')
@@ -449,6 +455,10 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               outlineWidth: outlinePreview.outlineWidth,
             }
           : elementWithTransform;
+      const renderElementValue =
+        textColorPreview?.elementId === element.id && outlinePreviewElement.type === 'text'
+          ? { ...outlinePreviewElement, color: textColorPreview.color }
+          : outlinePreviewElement;
       const assetUri =
         element.type === 'image' || element.type === 'cutout'
           ? assetUriMap[element.assetId]
@@ -475,6 +485,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       selectedElement?.id,
       activeTransformOverride,
       outlinePreview,
+      textColorPreview,
       interactiveSceneKey,
       assetUriMap,
       renderScale,
@@ -708,6 +719,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               overflowPreviewElement={selectedOverflowElement}
               activeTransformOverride={activeTransformOverride}
               outlinePreview={outlinePreview}
+              textColorPreview={textColorPreview}
               interactiveSceneKey={interactiveSceneKey}
               backgroundLayerOpacity={backgroundLayerOpacity}
               showBackgroundLayer={showBackgroundLayer}
@@ -774,12 +786,15 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
             onFinishGesture={onFinishGesture}
             onDelete={onDeleteSelected}
             onSelectTransformMode={onSelectTransformMode}
-            onDoubleTap={
+            onPressSelectedText={
               selectedElementForOverlay.type === 'text'
-                ? onDoubleTapSelectedText
-                : selectedElementForOverlay.type === 'image'
-                  ? () => onDoubleTapFillImage?.(selectedElementForOverlay.id)
-                  : undefined
+                ? onPressSelectedText
+                : undefined
+            }
+            onDoubleTap={
+              selectedElementForOverlay.type === 'image'
+                ? () => onDoubleTapFillImage?.(selectedElementForOverlay.id)
+                : undefined
             }
           />
         </View>

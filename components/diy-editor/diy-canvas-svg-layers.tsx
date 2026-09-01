@@ -40,6 +40,10 @@ type DiyCanvasSvgLayersProps = {
     outlineColor: string;
     outlineWidth: number;
   };
+  textColorPreview?: {
+    elementId: string;
+    color: string;
+  };
   interactiveSceneKey?: DiyElement['scene'];
   backgroundLayerOpacity: number;
   showBackgroundLayer: boolean;
@@ -96,6 +100,7 @@ export function DiyCanvasSvgLayers({
   overflowPreviewElement,
   activeTransformOverride,
   outlinePreview,
+  textColorPreview,
   interactiveSceneKey,
   backgroundLayerOpacity,
   showBackgroundLayer,
@@ -118,7 +123,7 @@ export function DiyCanvasSvgLayers({
         ? { ...sourceElement, transform: activeTransformOverride.transform }
         : sourceElement;
 
-    return outlinePreview?.elementId === sourceElement.id &&
+    const outlinePreviewElement = outlinePreview?.elementId === sourceElement.id &&
       (elementWithTransform.type === 'image' || elementWithTransform.type === 'cutout')
       ? {
           ...elementWithTransform,
@@ -126,12 +131,16 @@ export function DiyCanvasSvgLayers({
           outlineWidth: outlinePreview.outlineWidth,
         }
       : elementWithTransform;
+
+    return textColorPreview?.elementId === sourceElement.id && outlinePreviewElement.type === 'text'
+      ? { ...outlinePreviewElement, color: textColorPreview.color }
+      : outlinePreviewElement;
   };
   const renderRevisionKey = [backgroundScene, foregroundScene]
     .flatMap((scene) => scene.elements)
     .map((element) => {
       const renderedElement = getRenderedElement(element);
-      return `${element.id}:${element.transform.flipX ? 1 : 0}:${element.transform.flipY ? 1 : 0}:${renderedElement.type === 'image' || renderedElement.type === 'cutout' ? renderedElement.outlineColor ?? '' : ''}:${renderedElement.type === 'image' || renderedElement.type === 'cutout' ? renderedElement.outlineWidth ?? 0 : 0}`;
+      return `${element.id}:${element.transform.flipX ? 1 : 0}:${element.transform.flipY ? 1 : 0}:${renderedElement.type === 'image' || renderedElement.type === 'cutout' ? renderedElement.outlineColor ?? '' : ''}:${renderedElement.type === 'image' || renderedElement.type === 'cutout' ? renderedElement.outlineWidth ?? 0 : 0}:${renderedElement.type === 'text' ? renderedElement.color : ''}`;
     })
     .join('|');
 
