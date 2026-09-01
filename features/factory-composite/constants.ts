@@ -15,18 +15,18 @@ export const FACTORY_KNIFE_PRINT_WIDTH = 2367;
 export const FACTORY_KNIFE_PRINT_HEIGHT = 4250;
 
 /**
- * 背景层定位图(knife1.png):正常定位图,始终用于合成背景图(print1)。
+ * 背景层定位图兜底资源(knife1.png):正常定位图,始终用于合成背景图(print1)。
  * 2367×5000,已含底部白色块,无需前端手动建画布或填充底色。
  *
- * 【接口方案】不同机型的定位点位置不同,应走接口按机型下发;后端每个机型提供两个定位图字段
- * (正常 knife + 带磁环 knife)。本资源为模拟阶段占位(当前 knife1/knife2 = iPhone17 定位点),
- * 接口就绪后 resolve 应从机型数据取图,缺失时回退本地 mock。尺寸恒定,居中区用 FACTORY_KNIFE_PRINT_*。
+ * 【接口方案(已实施)】定位图走机型接口下发(远端字段 modelCutterImg → draft.product.caseKnifeImageUri),
+ * 按机型区分定位点位置;接口缺失或下载失败时回退本资源(iPhone17 定位点 mock)。
+ * 尺寸恒定,居中区用 FACTORY_KNIFE_PRINT_*。
  */
 export const FACTORY_KNIFE_BG_IMAGE_ASSET = require('@/assets/images/knife1.png') as number;
 
 /**
- * 前景层带磁环定位图(knife2.png):仅当用户选择"带磁环"时用于合成前景图(print2)。
- * 2367×5000,已含底部白色块。未选磁环时前景层统一使用 FACTORY_KNIFE_BG_IMAGE_ASSET。
- * 同 knife1,为 iPhone17 定位点的模拟占位资源,按机型下发时由接口替换。
+ * 前景层带磁环定位图兜底资源(knife2.png):仅当用户选择"带磁环"时用于合成前景图(print2)。
+ * 2367×5000,已含底部白色块。未选磁环时前景层统一使用正常定位图。
+ * 接口方案同 knife1(远端字段 modelCutterRingImg → draft.product.caseKnifeRingImageUri),本资源为兜底。
  */
 export const FACTORY_KNIFE_FG_RING_IMAGE_ASSET = require('@/assets/images/knife2.png') as number;

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { debugLog } from '@/api';
+import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
 import { loadDiyDraft, saveDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyDraft } from '@/features/diy-editor/types';
 
@@ -86,7 +87,7 @@ async function updateDraftFactoryCompositeState(
   return saveDiyDraft(nextDraft);
 }
 
-async function resolveKnifeAssetUri(imageModule: number) {
+async function resolveLocalKnifeAssetUri(imageModule: number) {
   const asset = Asset.fromModule(imageModule);
   await asset.downloadAsync();
 
@@ -95,6 +96,47 @@ async function resolveKnifeAssetUri(imageModule: number) {
   }
 
   return asset.localUri ?? asset.uri;
+}
+
+/**
+ * 解析合成用定位图地址。定位图走机型接口下发(draft.product.caseKnifeImageUri /
+ * caseKnifeRingImageUri,远端字段 modelCutterImg / modelCutterRingImg):
+ * 远程 URL → 缓存为本地文件 → 原生模块用本地文件合成;接口缺失或下载失败时
+ * 回退本地兜底资源(knife1/knife2),不阻断下单。
+ */
+async function resolveKnifeImageUri(draft: DiyDraft, layer: 'background' | 'foreground', hasRing: boolean) {
+  const useRing = layer === 'foreground' && hasRing;
+  const remoteUri = useRing ? draft.product.caseKnifeRingImageUri : draft.product.caseKnifeImageUri;
+
+  if (remoteUri) {
+    try {
+      const cachedUri = await resolveCachedDeviceAssetUri(remoteUri);
+
+      // 下载失败时 resolveCachedDeviceAssetUri 会回退返回远程地址,
+      // 原生模块无法解码 http 远程图,此时降级本地兜底资源。
+      if (cachedUri && !/^https?:\/\//i.test(cachedUri)) {
+        return cachedUri;
+      }
+
+      debugLog(
+        'factory-composite',
+        'knife cache resolve returned remote uri, fallback to local asset',
+        { layer, hasRing, remoteUri: describeUri(remoteUri) },
+        'warn'
+      );
+    } catch (error) {
+      debugLog(
+        'factory-composite',
+        'knife cache resolve failed, fallback to local asset',
+        { layer, hasRing, remoteUri: describeUri(remoteUri), error },
+        'warn'
+      );
+    }
+  }
+
+  return resolveLocalKnifeAssetUri(
+    useRing ? FACTORY_KNIFE_FG_RING_IMAGE_ASSET : FACTORY_KNIFE_BG_IMAGE_ASSET
+  );
 }
 
 function createOutputUri(draftId: string, suffix: string) {
@@ -221,11 +263,9 @@ async function runFactoryCompositeJob(draftId: string): Promise<FactoryComposite
     // 无此问题)。
     const lineArtSize = await resolveLineArtPixelSize(draft.product.caseLineImageUri);
 
-    // 定位图选择:背景层恒用 knife1(正常定位图);前景层仅在"带磁环"时用 knife2,
-    // 否则统一回退 knife1。输出为定位图整图(2367×5000,已含底部白块)。
+    // 定位图选择:背景层恒用正常定位图;前景层仅在"带磁环"时用带磁环定位图,
+    // 否则统一正常定位图。输出为定位图整图(2367×5000,已含底部白块)。
     const hasRing = hasRingSelection(draft);
-    const backgroundKnifeAsset = FACTORY_KNIFE_BG_IMAGE_ASSET;
-    const foregroundKnifeAsset = hasRing ? FACTORY_KNIFE_FG_RING_IMAGE_ASSET : FACTORY_KNIFE_BG_IMAGE_ASSET;
 
     /**
      * 逐层合成。设计图相对打印区(FACTORY_KNIFE_PRINT_WIDTH×HEIGHT,不含底部白块)
@@ -235,10 +275,10 @@ async function runFactoryCompositeJob(draftId: string): Promise<FactoryComposite
     const composeLayer = async (
       designImageUri: string,
       suffix: string,
-      knifeAsset: number
+      layer: 'background' | 'foreground'
     ) => {
       const outputUri = createOutputUri(draftId, suffix);
-      const knifeImageUri = await resolveKnifeAssetUri(knifeAsset);
+      const knifeImageUri = await resolveKnifeImageUri(draft, layer, hasRing);
       debugLog('factory-composite', 'compose start', {
         draftId,
         craftMode,
@@ -266,10 +306,10 @@ async function runFactoryCompositeJob(draftId: string): Promise<FactoryComposite
       return result.uri;
     };
 
-    const img1Uri = await composeLayer(printImg1Uri, '1', backgroundKnifeAsset);
+    const img1Uri = await composeLayer(printImg1Uri, '1', 'background');
     const img2Uri =
       craftMode === 'dual' && printImg2Uri
-        ? await composeLayer(printImg2Uri, '2', foregroundKnifeAsset)
+        ? await composeLayer(printImg2Uri, '2', 'foreground')
         : undefined;
 
     await updateDraftFactoryCompositeState(draftId, {
