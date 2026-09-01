@@ -22,6 +22,8 @@ function buildModelAssets(model: CatalogModel) {
     caseBaseImageUri: model.caseBaseImageUri ?? model.caseBackImageUri ?? model.iconUri,
     caseBackImageUri: model.caseBackImageUri ?? model.caseBaseImageUri ?? model.iconUri,
     caseLineImageUri: model.caseLineImageUri,
+    caseKnifeImageUri: model.caseKnifeImageUri,
+    caseKnifeRingImageUri: model.caseKnifeRingImageUri,
     caseMaskImageUri: model.caseMaskImageUri,
     caseModelGlbUri: model.caseModelGlbUri,
   };

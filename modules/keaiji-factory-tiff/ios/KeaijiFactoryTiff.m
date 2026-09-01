@@ -177,9 +177,27 @@ RCT_REMAP_METHOD(composeFactoryPng,
       if (targetHeight <= 0) {
         targetHeight = designImage.size.height;
       }
-      // 出血图(设计内容+出血位)水平垂直居中,不铺满,四周留白可接受。
-      CGFloat left = floor((knifeWidth - targetWidth) / 2.0);
-      CGFloat top = floor((knifeHeight - targetHeight) / 2.0);
+
+      // 设计图居中参考区:缺省 = 定位图尺寸;JS 传入打印区(2367×4250,不含底部
+      // 白块),让设计图相对打印区水平垂直居中,避免被下压进底部白块。
+      CGFloat centerWidth = knifeWidth;
+      CGFloat centerHeight = knifeHeight;
+      NSNumber *centerWidthValue = input[@"centerWidth"];
+      NSNumber *centerHeightValue = input[@"centerHeight"];
+      if (centerWidthValue) {
+        double value = [centerWidthValue doubleValue];
+        if (value > 0) {
+          centerWidth = value;
+        }
+      }
+      if (centerHeightValue) {
+        double value = [centerHeightValue doubleValue];
+        if (value > 0) {
+          centerHeight = value;
+        }
+      }
+      CGFloat left = floor((centerWidth - targetWidth) / 2.0);
+      CGFloat top = floor((centerHeight - targetHeight) / 2.0);
       if (left < 0) {
         left = 0;
       }
@@ -187,14 +205,26 @@ RCT_REMAP_METHOD(composeFactoryPng,
         top = 0;
       }
 
+      // 输出尺寸 = 定位图整图(knife1/knife2 已为 2367×5000,含底部白色块),
+      // 不再手动建画布、不再填充底色。
+      CGFloat finalWidth = knifeWidth;
+      CGFloat finalHeight = knifeHeight;
+
       UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
       format.scale = 1;
+      // 画布存在透明区域(定位图区域),必须保持非不透明。
       format.opaque = NO;
-      UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(knifeWidth, knifeHeight) format:format];
+      // 使用标准 sRGB 色彩空间,避免 iOS 对宽色域(P3)做 sRGB↔P3 往返转换时
+      // 使定位图内置白色块等颜色分量发生偏移。
+      format.preferredRange = UIGraphicsImageRendererFormatRangeStandard;
+      // 叠放顺序统一"定位图在下、设计图在上"(背景/前景一致,带磁环时磁环也被设计图覆盖,
+      // 定位点在四角、设计图居中不重叠,仍可见)。
+      UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(finalWidth, finalHeight) format:format];
       UIImage *composite = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
-        [designImage drawInRect:CGRectMake(left, top, targetWidth, targetHeight)];
-        // 定位图覆盖在最上层(透明底,只露出四个定位点)。
-        [knifeImage drawInRect:CGRectMake(0, 0, knifeImage.size.width, knifeImage.size.height)];
+        CGRect designRect = CGRectMake(left, top, targetWidth, targetHeight);
+        CGRect knifeRect = CGRectMake(0, 0, knifeImage.size.width, knifeImage.size.height);
+        [knifeImage drawInRect:knifeRect];
+        [designImage drawInRect:designRect];
       }];
 
       NSData *pngData = UIImagePNGRepresentation(composite);
@@ -211,8 +241,8 @@ RCT_REMAP_METHOD(composeFactoryPng,
 
       resolve(@{
         @"uri": outputURL.absoluteString,
-        @"width": @(knifeWidth),
-        @"height": @(knifeHeight)
+        @"width": @((NSInteger)finalWidth),
+        @"height": @((NSInteger)finalHeight)
       });
     } @catch (NSException *exception) {
       reject(@"factory_composite_failed", exception.reason ?: @"工厂图合成失败。", nil);

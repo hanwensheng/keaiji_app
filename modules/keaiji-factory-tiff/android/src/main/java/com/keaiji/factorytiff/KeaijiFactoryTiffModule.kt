@@ -63,29 +63,39 @@ class KeaijiFactoryTiffModule(
         val knifeBitmap = decodeBitmap(knifeImageUri)
           ?: throw IOException("定位图解码失败。")
 
-        val bitmap = Bitmap.createBitmap(knifeBitmap.width, knifeBitmap.height, Bitmap.Config.ARGB_8888)
+        // 画布尺寸 = 定位图整图(knife1/knife2 已为 2367×5000,含底部白色块),
+        // 不手动建画布、不再填充底色。
+        val bitmap = Bitmap.createBitmap(
+          knifeBitmap.width,
+          knifeBitmap.height,
+          Bitmap.Config.ARGB_8888
+        )
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
 
-        // 出血图水平垂直居中,不铺满,四周留白可接受。
-        val left = ((knifeBitmap.width - designBitmap.width) / 2f).coerceAtLeast(0f)
-        val top = ((knifeBitmap.height - designBitmap.height) / 2f).coerceAtLeast(0f)
-        canvas.drawBitmap(
-          designBitmap,
-          null,
-          RectF(left, top, left + designBitmap.width, top + designBitmap.height),
-          paint
-        )
-        designBitmap.recycle()
+        // 设计图相对"打印区"(缺省=定位图尺寸,JS 传入打印区 2367×4250,不含底部白块)
+        // 水平垂直居中,不铺满,四周留白可接受。
+        val centerWidth = if (input.hasKey("centerWidth")) {
+          input.getDouble("centerWidth").toInt().takeIf { it > 0 } ?: knifeBitmap.width
+        } else {
+          knifeBitmap.width
+        }
+        val centerHeight = if (input.hasKey("centerHeight")) {
+          input.getDouble("centerHeight").toInt().takeIf { it > 0 } ?: knifeBitmap.height
+        } else {
+          knifeBitmap.height
+        }
+        val left = ((centerWidth - designBitmap.width) / 2f).coerceAtLeast(0f)
+        val top = ((centerHeight - designBitmap.height) / 2f).coerceAtLeast(0f)
+        val designRect = RectF(left, top, left + designBitmap.width, top + designBitmap.height)
+        val knifeRect = RectF(0f, 0f, knifeBitmap.width.toFloat(), knifeBitmap.height.toFloat())
 
-        // 定位图覆盖在最上层(透明底,只露出四个定位点)。
-        canvas.drawBitmap(
-          knifeBitmap,
-          null,
-          RectF(0f, 0f, knifeBitmap.width.toFloat(), knifeBitmap.height.toFloat()),
-          paint
-        )
+        // 叠放顺序统一"定位图在下、设计图在上"(背景/前景一致,带磁环时磁环也被设计图覆盖,
+        // 定位点在四角、设计图居中不重叠,仍可见)。
+        canvas.drawBitmap(knifeBitmap, null, knifeRect, paint)
         knifeBitmap.recycle()
+        canvas.drawBitmap(designBitmap, null, designRect, paint)
+        designBitmap.recycle()
 
         Log.i(tag, "write png start output=${outputFile.absolutePath}")
         val byteStream = ByteArrayOutputStream()
@@ -102,8 +112,8 @@ class KeaijiFactoryTiffModule(
 
         val result = Arguments.createMap()
         result.putString("uri", Uri.fromFile(outputFile).toString())
-        result.putInt("width", knifeBitmap.width)
-        result.putInt("height", knifeBitmap.height)
+        result.putInt("width", bitmap.width)
+        result.putInt("height", bitmap.height)
         promise.resolve(result)
       } catch (error: Throwable) {
         Log.e(tag, "compose failed: ${error.message}", error)

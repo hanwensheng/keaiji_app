@@ -251,6 +251,10 @@ export type BizModelBeanVO = {
   isShow?: number;
   modelDrawImg?: string;
   modelEditImg?: string;
+  /** 机型定位图(工厂印刷合成用)。 */
+  modelCutterImg?: string;
+  /** 机型带磁环定位图(工厂印刷合成用,仅带磁环前景)。 */
+  modelCutterRingImg?: string;
   modelImg?: string;
   modelLink3d?: string;
   modelName?: string;

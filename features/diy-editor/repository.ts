@@ -450,6 +450,8 @@ type DiyDraftModelPatch = Pick<
   | 'caseBackImageUri'
   | 'caseMaterialImageUri'
   | 'caseLineImageUri'
+  | 'caseKnifeImageUri'
+  | 'caseKnifeRingImageUri'
   | 'caseMaskImageUri'
   | 'caseModelGlbUri'
 >;
@@ -491,6 +493,19 @@ function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftMod
     const nextLineImageUri = patch.caseLineImageUri;
     if (nextLineImageUri && nextLineImageUri !== draft.product.caseLineImageUri) {
       draft.product.caseLineImageUri = nextLineImageUri;
+      changed = true;
+    }
+  }
+  // 定位图例外:决定工厂印刷合成产物内容,目录刷新后必须跟随最新 URL,不能走快照保护。
+  {
+    const nextKnifeImageUri = patch.caseKnifeImageUri;
+    if (nextKnifeImageUri && nextKnifeImageUri !== draft.product.caseKnifeImageUri) {
+      draft.product.caseKnifeImageUri = nextKnifeImageUri;
+      changed = true;
+    }
+    const nextKnifeRingImageUri = patch.caseKnifeRingImageUri;
+    if (nextKnifeRingImageUri && nextKnifeRingImageUri !== draft.product.caseKnifeRingImageUri) {
+      draft.product.caseKnifeRingImageUri = nextKnifeRingImageUri;
       changed = true;
     }
   }
@@ -933,6 +948,8 @@ export async function createDiyDraft(params: {
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
   caseLineImageUri?: string;
+  caseKnifeImageUri?: string;
+  caseKnifeRingImageUri?: string;
   caseMaskImageUri?: string;
   caseModelGlbUri?: string;
   craftMode?: DiyCraftMode;
@@ -962,6 +979,8 @@ export async function loadOrCreateDiyDraft(params: {
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
   caseLineImageUri?: string;
+  caseKnifeImageUri?: string;
+  caseKnifeRingImageUri?: string;
   caseMaskImageUri?: string;
   caseModelGlbUri?: string;
   craftMode?: DiyCraftMode;
@@ -997,6 +1016,8 @@ export async function resolveDiyDraftSession(params: {
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
   caseLineImageUri?: string;
+  caseKnifeImageUri?: string;
+  caseKnifeRingImageUri?: string;
   caseMaskImageUri?: string;
   caseModelGlbUri?: string;
   createIfMissing?: boolean;
@@ -1085,6 +1106,8 @@ export async function resolveDiyDraftSession(params: {
         caseBackImageUri: params.caseBackImageUri,
         caseMaterialImageUri: params.caseMaterialImageUri,
         caseLineImageUri: params.caseLineImageUri,
+        caseKnifeImageUri: params.caseKnifeImageUri,
+        caseKnifeRingImageUri: params.caseKnifeRingImageUri,
         caseMaskImageUri: params.caseMaskImageUri,
         caseModelGlbUri: params.caseModelGlbUri,
         craftMode: params.craftMode,
@@ -1233,6 +1256,8 @@ export async function replaceDraftDevice(
     caseBackImageUri?: string;
     caseMaterialImageUri?: string;
     caseLineImageUri?: string;
+    caseKnifeImageUri?: string;
+    caseKnifeRingImageUri?: string;
     caseMaskImageUri?: string;
     caseModelGlbUri?: string;
     modelId?: string;
@@ -1255,6 +1280,8 @@ export async function replaceDraftDevice(
   draft.product.caseBackImageUri = params.caseBackImageUri;
   draft.product.caseMaterialImageUri = params.caseMaterialImageUri;
   draft.product.caseLineImageUri = params.caseLineImageUri;
+  draft.product.caseKnifeImageUri = params.caseKnifeImageUri;
+  draft.product.caseKnifeRingImageUri = params.caseKnifeRingImageUri;
   draft.product.caseMaskImageUri = params.caseMaskImageUri;
   draft.product.caseModelGlbUri = params.caseModelGlbUri;
   draft.product.effectKey = undefined;

@@ -35,6 +35,8 @@ type DeviceModelAssetSource = {
   caseBaseImageUri?: string;
   caseBackImageUri?: string;
   caseLineImageUri?: string;
+  caseKnifeImageUri?: string;
+  caseKnifeRingImageUri?: string;
   caseMaskImageUri?: string;
   caseModelGlbUri?: string;
 };
@@ -399,6 +401,8 @@ export function getDeviceModelAssetUris(model?: DeviceModelAssetSource | null) {
     model.caseBaseImageUri,
     model.caseBackImageUri,
     model.caseLineImageUri,
+    model.caseKnifeImageUri,
+    model.caseKnifeRingImageUri,
     model.caseMaskImageUri,
     model.caseModelGlbUri,
   ];
