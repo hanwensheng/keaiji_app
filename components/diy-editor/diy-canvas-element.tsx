@@ -141,8 +141,11 @@ const DiyCanvasElementBase = ({
     const textStyle = {
       width: '100%' as const,
       fontSize: element.fontSize * renderScale,
+      lineHeight: element.fontSize * renderScale * 1.2,
       color: element.color,
       textAlign: element.align,
+      textAlignVertical: 'center' as const,
+      includeFontPadding: false,
       fontFamily: element.fontFamily,
       fontWeight: getDiyRenderedFontWeight(element.fontFamily, element.fontWeight),
     };

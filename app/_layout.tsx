@@ -5,6 +5,7 @@ import { useFonts } from "expo-font";
 import { useEffect, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { initializeAuthSession, registerAuthInterceptorHandlers } from "@/api";
@@ -86,34 +87,37 @@ export default function RootLayout() {
   if (!isAuthSessionReady || (!fontsLoaded && !fontLoadError)) {
     return (
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <View
-          style={{
-            flex: 1,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: "#FFFDE5",
-          }}
-        >
-          <BrandLogo size={110} />
-          <Text
+        <KeyboardProvider>
+          <View
             style={{
-              marginTop: 20,
-              color: "#000000",
-              fontSize: 16,
-              fontWeight: "400",
+              flex: 1,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: "#FFFDE5",
             }}
           >
-            壳爱记
-          </Text>
-        </View>
+            <BrandLogo size={110} />
+            <Text
+              style={{
+                marginTop: 20,
+                color: "#000000",
+                fontSize: 16,
+                fontWeight: "400",
+              }}
+            >
+              壳爱记
+            </Text>
+          </View>
+        </KeyboardProvider>
       </GestureHandlerRootView>
     );
   }
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <ThemeProvider value={DefaultTheme}>
+      <KeyboardProvider>
+        <SafeAreaProvider>
+          <ThemeProvider value={DefaultTheme}>
           <Stack
             key={appResetVersion}
             screenOptions={{
@@ -288,8 +292,9 @@ export default function RootLayout() {
           <StatusBar style="dark" translucent backgroundColor="transparent" />
           <GlobalToastHost />
           {/* <NetworkFloatingMonitor /> */}
-        </ThemeProvider>
-      </SafeAreaProvider>
+          </ThemeProvider>
+        </SafeAreaProvider>
+      </KeyboardProvider>
     </GestureHandlerRootView>
   );
 }

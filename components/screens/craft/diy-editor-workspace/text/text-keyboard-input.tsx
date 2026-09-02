@@ -3,9 +3,8 @@ import {
   Keyboard,
   Platform,
   TextInput,
-  useWindowDimensions,
-  View,
 } from 'react-native';
+import { KeyboardStickyView } from 'react-native-keyboard-controller';
 
 import type { DiyTextElement } from '@/features/diy-editor/types';
 import { DIY_DEFAULT_TEXT } from '@/features/diy-editor/constants';
@@ -27,18 +26,13 @@ export function TextKeyboardInput({
   onChangeText,
 }: TextKeyboardInputProps) {
   const inputRef = useRef<TextInput>(null);
-  const { height: windowHeight } = useWindowDimensions();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
     const showSubscription = Keyboard.addListener(showEvent, (event) => {
-      const nextHeight = Math.max(
-        event.endCoordinates.height,
-        windowHeight - event.endCoordinates.screenY,
-      );
-      setKeyboardHeight(nextHeight);
+      setKeyboardHeight(Math.max(event.endCoordinates.height, 0));
     });
     const hideSubscription = Keyboard.addListener(hideEvent, () => {
       setKeyboardHeight(0);
@@ -48,7 +42,7 @@ export function TextKeyboardInput({
       showSubscription.remove();
       hideSubscription.remove();
     };
-  }, [windowHeight]);
+  }, []);
 
   useEffect(() => {
     if (!element || requestVersion === 0 || disabled) {
@@ -64,13 +58,13 @@ export function TextKeyboardInput({
   }
 
   return (
-    <View
+    <KeyboardStickyView
       pointerEvents={keyboardHeight > 0 ? 'box-none' : 'none'}
       style={{
         position: 'absolute',
         left: 0,
         right: 0,
-        bottom: keyboardHeight,
+        bottom: 0,
         zIndex: 20000,
         elevation: 20000,
         paddingHorizontal: 16,
@@ -103,6 +97,6 @@ export function TextKeyboardInput({
           textAlignVertical: 'center',
         }}
       />
-    </View>
+    </KeyboardStickyView>
   );
 }

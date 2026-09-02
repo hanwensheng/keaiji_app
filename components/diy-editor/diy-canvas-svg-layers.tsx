@@ -299,8 +299,7 @@ export function DiyCanvasSvgLayers({
       <G
         key={`${keyPrefix}:${sourceElement.id}:${element.transform.flipX ? 1 : 0}:${element.transform.flipY ? 1 : 0}`}
         opacity={opacity}
-        transform={getElementTransform(element)}
-        onPress={onPress}>
+        transform={getElementTransform(element)}>
         <SvgText
           x={textX}
           y={y + elementHeight / 2 + element.fontSize * 0.35}
@@ -311,6 +310,31 @@ export function DiyCanvasSvgLayers({
           textAnchor={getTextAnchor(element.align)}>
           {element.text}
         </SvgText>
+      </G>
+    );
+  };
+
+  const renderTextHitTarget = (element: DiyElement) => {
+    if (
+      element.type !== 'text' ||
+      !element.visible ||
+      !interactiveSceneKey ||
+      element.scene !== interactiveSceneKey
+    ) {
+      return null;
+    }
+
+    return (
+      <G key={`text-hit-target:${element.id}`} transform={getElementTransform(element)}>
+        <Rect
+          x={element.transform.x}
+          y={element.transform.y}
+          width={element.transform.width}
+          height={element.transform.height}
+          // A nearly transparent fill keeps the complete text box in Android SVG hit testing.
+          fill="rgba(0,0,0,0.001)"
+          onPress={() => onPressElement(element)}
+        />
       </G>
     );
   };
@@ -398,6 +422,12 @@ export function DiyCanvasSvgLayers({
               : null}
             {showForegroundLayer
               ? foregroundScene.elements.map((element) => renderElement(element, 1))
+              : null}
+            {showBackgroundLayer
+              ? backgroundScene.elements.map(renderTextHitTarget)
+              : null}
+            {showForegroundLayer
+              ? foregroundScene.elements.map(renderTextHitTarget)
               : null}
           </G>
         </G>

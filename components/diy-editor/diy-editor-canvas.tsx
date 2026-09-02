@@ -1,6 +1,6 @@
 import { forwardRef, memo, useCallback, useEffect, useMemo, useState } from 'react';
 import MaskedView from '@react-native-masked-view/masked-view';
-import { Image, Platform, View } from 'react-native';
+import { Image, Platform, Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
@@ -589,6 +589,18 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       </View>
     </>
   );
+  const interactiveTextElements = useMemo(
+    () => [
+      ...(showBackgroundLayer ? backgroundElements : []),
+      ...(showForegroundLayer ? foregroundElements : []),
+    ].filter(
+      (element): element is Extract<DiyElement, { type: 'text' }> =>
+        element.type === 'text' &&
+        element.visible &&
+        element.scene === interactiveSceneKey,
+    ),
+    [backgroundElements, foregroundElements, interactiveSceneKey, showBackgroundLayer, showForegroundLayer],
+  );
   const renderCaseClipMask = () => (
     <View
       collapsable={false}
@@ -710,7 +722,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           </View>
         ) : null}
 
-        {!isLineArtClipReady ? null : shouldClipLayersToCase && Platform.OS === 'android' ? (
+        {shouldClipLayersToCase && Platform.OS === 'android' ? (
           <View
             pointerEvents="box-none"
             style={{
@@ -779,6 +791,36 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         ) : null}
 
       </View>
+
+      {Platform.OS !== 'android' && interactiveSceneKey && !transparentBackground ? (
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            left: canvasOffsetX,
+            top: canvasOffsetY,
+            width: canvasWidth,
+            height: canvasHeight,
+            zIndex: 2,
+          }}>
+          {interactiveTextElements.map((element) => (
+            <Pressable
+              key={`text-hit-target-${element.id}`}
+              accessibilityRole="button"
+              accessibilityLabel={element.text}
+              onPress={() => onPressElement(element)}
+              style={{
+                position: 'absolute',
+                left: element.transform.x * renderScale,
+                top: element.transform.y * renderScaleY,
+                width: element.transform.width * renderScale,
+                height: element.transform.height * renderScaleY,
+                transform: [{ rotate: `${element.transform.rotation}deg` }],
+              }}
+            />
+          ))}
+        </View>
+      ) : null}
 
       {selectedElementForOverlay && selectedElementForOverlay.visible ? (
         <View

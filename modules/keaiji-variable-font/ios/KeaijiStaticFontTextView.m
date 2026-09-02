@@ -30,11 +30,11 @@
   return [NSURL fileURLWithPath:self.fontUri];
 }
 
-- (CTTextAlignment)textAlignment
+- (NSTextAlignment)textAlignment
 {
-  if ([self.alignment isEqualToString:@"left"]) return kCTLeftTextAlignment;
-  if ([self.alignment isEqualToString:@"right"]) return kCTRightTextAlignment;
-  return kCTCenterTextAlignment;
+  if ([self.alignment isEqualToString:@"left"]) return NSTextAlignmentLeft;
+  if ([self.alignment isEqualToString:@"right"]) return NSTextAlignmentRight;
+  return NSTextAlignmentCenter;
 }
 
 - (void)drawRect:(CGRect)rect
@@ -52,7 +52,7 @@
   if (!font) return;
 
   NSMutableParagraphStyle *paragraph = [NSMutableParagraphStyle new];
-  paragraph.alignment = (NSTextAlignment)[self textAlignment];
+  paragraph.alignment = [self textAlignment];
   paragraph.lineBreakMode = NSLineBreakByWordWrapping;
   NSDictionary *attributes = @{
     (__bridge id)kCTFontAttributeName: (__bridge id)font,
