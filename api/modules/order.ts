@@ -17,6 +17,21 @@ import type {
 } from './openapi-types';
 
 /**
+ * 物流轨迹项（GET /v1/ordOrder/expressInfo/{pkId} 返回）。
+ * 该接口暂未收录进 openapi 文档，字段与电商通用轨迹结构保持一致。
+ */
+export type OrdExpressTraceItem = {
+  category?: number;
+  categoryName?: string;
+  operationRemark?: string;
+  operationTime?: string;
+  operationTitle?: string;
+  operatorName?: string;
+  state?: string;
+  waybillCode?: string;
+};
+
+/**
  * 优惠券接口。
  */
 export const couponApi = {
@@ -43,6 +58,10 @@ export const orderApi = {
 
   findById(pkId: ApiId, config?: ApiRequestConfig) {
     return http.get<ApiResult<OrdOrderBean>>(`/v1/ordOrder/findById/${pkId}`, config);
+  },
+
+  getExpressInfo(pkId: ApiId, config?: ApiRequestConfig) {
+    return http.get<ApiResult<OrdExpressTraceItem[]>>(`/v1/ordOrder/expressInfo/${pkId}`, config);
   },
 
   findPageBySearch(payload: OrdOrderBeanAO, config?: ApiRequestConfig) {

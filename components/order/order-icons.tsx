@@ -78,6 +78,40 @@ export function OrderDeliveredIcon({ size = 14, color = '#4F8BF8', ...rest }: Ic
   );
 }
 
+/** 物流信息页地址区块定位图标（assets/svgs/icon_location.svg）。 */
+export function OrderLocationIcon({ size = 16, color = '#1E1E1E', ...rest }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 20 20" fill="none" {...rest}>
+      <Path
+        d="M17.5 8.33334C17.5 14.1667 10 19.1667 10 19.1667C10 19.1667 2.5 14.1667 2.5 8.33334C2.5 6.34422 3.29018 4.43656 4.6967 3.03004C6.10322 1.62352 8.01088 0.833344 10 0.833344C11.9891 0.833344 13.8968 1.62352 15.3033 3.03004C16.7098 4.43656 17.5 6.34422 17.5 8.33334Z"
+        stroke={color}
+        strokeWidth={1.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M10 10.8333C11.3807 10.8333 12.5 9.71406 12.5 8.33334C12.5 6.95263 11.3807 5.83334 10 5.83334C8.61929 5.83334 7.5 6.95263 7.5 8.33334C7.5 9.71406 8.61929 10.8333 10 10.8333Z"
+        stroke={color}
+        strokeWidth={1.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+/** 物流时间线展开/收起箭头（assets/svgs/icon_down.svg）。 */
+export function OrderExpandArrowIcon({ size = 16, color = '#000000', ...rest }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 16 16" fill="none" {...rest}>
+      <Path
+        d="M4.26758 5.77637C4.07226 5.98555 4.04787 6.31107 4.19434 6.5498L4.26758 6.64648L7.60449 10.2236C7.82363 10.4585 8.17679 10.4588 8.39648 10.2236L11.7324 6.64648C11.9555 6.40655 11.9553 6.01549 11.7324 5.77637C11.5126 5.54121 11.16 5.54115 10.9404 5.77637L8.07324 8.85059L8 8.92969L7.92676 8.85059L5.05957 5.77637C4.86725 5.57035 4.57284 5.54469 4.35547 5.69922L4.26758 5.77637Z"
+        fill={color}
+      />
+    </Svg>
+  );
+}
+
 export function OrderInfoCircleIcon({ size = 16, color = '#999999', ...rest }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 16 16" fill="none" {...rest}>

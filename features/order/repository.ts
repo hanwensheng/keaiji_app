@@ -30,6 +30,7 @@ import type {
   CreateOrderInput,
   OrderAddressSnapshot,
   OrderCouponSnapshot,
+  OrderExpressTrace,
   OrderProductSnapshot,
   OrderRecord,
   OrderStatus,
@@ -1077,6 +1078,114 @@ export async function refreshOrderDetail(orderId: string) {
 
   const refreshedOrder = await refreshOrderByIdentity(currentOrder);
   return refreshedOrder;
+}
+
+/** 将接口返回的时间统一为 "YYYY-MM-DD HH:mm:ss"；支持毫秒/秒时间戳与日期字符串。 */
+function normalizeExpressTraceTime(raw: string) {
+  if (!raw) {
+    return '';
+  }
+
+  const trimmed = raw.trim();
+  const timestamp = /^\d{13}$/.test(trimmed)
+    ? Number(trimmed)
+    : /^\d{10}$/.test(trimmed)
+      ? Number(trimmed) * 1000
+      : undefined;
+
+  if (timestamp === undefined) {
+    return trimmed;
+  }
+
+  const date = new Date(timestamp);
+
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+
+  const pad = (value: number) => String(value).padStart(2, '0');
+
+  return [
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+    `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`,
+  ].join(' ');
+}
+
+/** 把单条轨迹原始数据映射为展示结构。 */
+function mapExpressTraceItem(source: Record<string, unknown>): OrderExpressTrace {
+  return {
+    statusText: readString(source, ['categoryName', 'operationTitle', 'logisticsStatusDesc', 'statusText', 'status']),
+    content: readString(source, ['desc', 'operationRemark', 'content', 'context', 'remark', 'description']),
+    operationTime: normalizeExpressTraceTime(
+      readString(source, ['time', 'operationTime', 'acceptTime', 'ftime', 'createTime'])
+    ),
+  };
+}
+
+/** 拉取订单物流轨迹（GET /v1/ordOrder/expressInfo/{pkId}），失败或缺少标识时返回空数组。 */
+export async function fetchOrderExpressTraces(order: OrderRecord | null): Promise<OrderExpressTrace[]> {
+  if (!order) {
+    return [];
+  }
+
+  if (!getAccessToken()) {
+    debugOrder('express traces skipped: no access token', { orderId: order.orderId });
+    return [];
+  }
+
+  const remoteIdentifier = toApiId(resolveRemoteOrderIdentifier(order));
+
+  if (remoteIdentifier === undefined) {
+    debugOrder('express traces skipped: no numeric remote pkId', {
+      orderId: order.orderId,
+      remoteId: order.remoteId ?? null,
+      orderIdRaw: order.orderId,
+    });
+    return [];
+  }
+
+  const result = await orderApi.getExpressInfo(remoteIdentifier);
+
+  // 部分环境可能直接返回裸数组而非 ApiResult 包裹，这里做双结构兼容。
+  let payload: unknown = result;
+
+  if (result && typeof result === 'object' && 'code' in result) {
+    payload = unwrapApiResult<unknown>(result, {
+      fallbackMessage: '获取物流信息失败。',
+      allowEmpty: true,
+    });
+  }
+
+  const packages = extractRemoteArray<Record<string, unknown>>(payload);
+  const traces: OrderExpressTrace[] = [];
+
+  for (const pkg of packages) {
+    const rawTraceList = pkg.logisticsTraceDetailList;
+    const statusDesc = readString(pkg, ['logisticsStatusDesc', 'statusText', 'status']);
+
+    if (Array.isArray(rawTraceList)) {
+      // 包裹结构：轨迹按时间升序返回，倒序后最新一条携带包裹级状态描述（如「已签收」）。
+      const packageTraces = rawTraceList
+        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+        .map(mapExpressTraceItem)
+        .filter((item) => Boolean(item.content || item.operationTime))
+        .reverse();
+
+      if (packageTraces.length > 0 && statusDesc && !packageTraces[0].statusText) {
+        packageTraces[0] = { ...packageTraces[0], statusText: statusDesc };
+      }
+
+      traces.push(...packageTraces);
+      continue;
+    }
+
+    // 兜底：单条轨迹直接平铺在包裹对象上的结构（如电商通用 getOrderTrace 返回）。
+    traces.push(mapExpressTraceItem(pkg));
+  }
+
+  debugOrder('express traces fetched', { remoteIdentifier, count: traces.length });
+
+  return traces;
 }
 
 function resolveRemoteOrderIdentifier(order: OrderRecord | null) {

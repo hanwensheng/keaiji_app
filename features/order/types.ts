@@ -97,6 +97,16 @@ export type OrderRecord = {
   review?: OrderReview;
 };
 
+/** 物流轨迹项（/v1/ordOrder/expressInfo 归一化结果）。 */
+export type OrderExpressTrace = {
+  /** 轨迹类目名，如「运输中」「已签收」，可能为空。 */
+  statusText: string;
+  /** 轨迹描述内容。 */
+  content: string;
+  /** 原始操作时间字符串，如 2026-07-06 20:34:00。 */
+  operationTime: string;
+};
+
 export type CreateOrderInput = {
   sourceDraftId?: string;
   quantity: number;

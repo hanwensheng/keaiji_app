@@ -489,7 +489,14 @@ export function MyOrdersScreen() {
               onCancel={() => setCancelOrderTarget(order)}
               onRefund={() => setRefundOrderTarget(order)}
               onConfirmReceive={() => setConfirmReceiveTarget(order)}
-              onViewLogistics={() => handleOpenDetail(order)}
+              onViewLogistics={() =>
+                router.push({
+                  pathname: '/order-logistics-detail',
+                  params: {
+                    orderId: order.orderId,
+                  },
+                })
+              }
               onReview={() =>
                 router.push({
                   pathname: '/order-review',

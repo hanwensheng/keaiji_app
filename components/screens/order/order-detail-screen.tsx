@@ -52,41 +52,10 @@ function isWechatPayCanceled(error: unknown) {
   return error instanceof Error && /用户已取消操作|支付已取消/u.test(error.message);
 }
 
-function buildLogisticsDetail(order: OrderRecord) {
-  return (
-    order.logisticsDetail ||
-    (order.courier && order.trackingNumber
-      ? `${order.courier} ${order.trackingNumber}`
-      : order.courier || order.trackingNumber)
-  );
-}
-
 function renderPendingReceiveLogisticsTitle(order: OrderRecord) {
-  const summary =
-    order.logisticsSummary ||
-    (order.courier ? `${order.courier}运输中` : "运输中");
-  const estimate = order.estimatedDeliveryText?.trim();
-
-  if (!estimate) {
-    return summary;
-  }
-
-  const normalizedEstimate = estimate.replace(/^预计[:：]?\s*/, "").trim();
-  const highlightMatch = normalizedEstimate.match(
-    /^(今天|明天|后天|\d{1,2}月\d{1,2}日|\d{1,2}-\d{1,2})/,
-  );
-  const highlightText = highlightMatch?.[0] ?? normalizedEstimate;
-  const suffixText = normalizedEstimate.slice(highlightText.length).trim();
-
   return (
-    <>
-      {summary}
-      {"，预计 "}
-      <Text style={{ color: "#FF4D4F", fontWeight: "600" }}>
-        {highlightText}
-      </Text>
-      {suffixText ? ` ${suffixText}` : ""}
-    </>
+    order.logisticsSummary ||
+    (order.courier ? `${order.courier}运输中` : "运输中")
   );
 }
 
@@ -457,23 +426,15 @@ export function OrderDetailScreen() {
     }
   };
 
-  const handleViewLogistics = async () => {
-    if (orderId) {
-      await refreshDetail(orderId).catch(() => undefined);
-    }
-
-    if (
-      !order?.courier &&
-      !order?.trackingNumber &&
-      !order?.logisticsDetail &&
-      !order?.shippedAt
-    ) {
-      showToast("暂无物流信息");
+  const handleViewLogistics = () => {
+    if (!order) {
       return;
     }
 
-    setExpanded(true);
-    showToast("物流信息已更新");
+    router.push({
+      pathname: "/order-logistics-detail",
+      params: { orderId: order.orderId },
+    });
   };
 
   if (!order) {
@@ -606,7 +567,7 @@ export function OrderDetailScreen() {
           ) : displayStatus === "completed" ? (
             <TripleFooter
               labels={[
-                { text: "查看物流", onPress: () => void handleViewLogistics() },
+                { text: "查看物流", onPress: handleViewLogistics },
                 {
                   text: "再买一单",
                   onPress: () =>
@@ -683,10 +644,9 @@ export function OrderDetailScreen() {
             >
               <OrderDetailTimeline
                 title={renderPendingReceiveLogisticsTitle(order)}
-                detail={buildLogisticsDetail(order)}
                 delivered
                 showMore
-                onPressMore={() => void handleViewLogistics()}
+                onPressMore={handleViewLogistics}
                 address={order.address}
                 onAction={
                   canOpenOrderAddressEditor(order)
