@@ -53,6 +53,16 @@ app-example
 /android_local_backup_*/
 /design/
 
+# local Python tooling environments and generated font subsets
+/py-scripts/.venv/
+/py-scripts/fonts/source/
+/py-scripts/fonts/output/
+/py-scripts/**/__pycache__/
+
 # native build outputs
 **/build/
 **/.cxx/
+
+
+settings.json
+.prettierrc.json
