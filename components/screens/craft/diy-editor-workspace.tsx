@@ -81,6 +81,7 @@ import { TextColorEditorSheet } from "./diy-editor-workspace/text/text-color-edi
 import { TextFontEditorSheet } from "./diy-editor-workspace/text/text-font-editor-sheet";
 import { TextKeyboardInput } from "./diy-editor-workspace/text/text-keyboard-input";
 import { useTextEditor } from "./diy-editor-workspace/text/use-text-editor";
+import { restoreCachedDiyFont } from "@/features/diy-editor/font-repository";
 
 type ExportLayerMode = "composite" | "foreground" | "background";
 const HIDDEN_DIY_TOOL_KEYS = new Set<DiyToolKey>(["cutout", "sticker"]);
@@ -854,6 +855,39 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           color: textEditor.colorDraft.color,
         }
       : undefined;
+  const textStylePreview =
+    textEditor.fontDraft && selectedTextElement?.id === textEditor.fontDraft.elementId
+      ? {
+          elementId: textEditor.fontDraft.elementId,
+          fontPresetKey: textEditor.fontDraft.fontPresetKey,
+          fontFamily: textEditor.fontDraft.fontFamily,
+          fontWeight: textEditor.fontDraft.fontWeight,
+        }
+      : undefined;
+  const [, setRemoteFontRevision] = useState(0);
+
+  useEffect(() => {
+    const families = Array.from(
+      new Set(
+        [
+          ...Object.values(draft?.scenes ?? {}).flatMap((scene) => scene.elements),
+        selectedTextElement,
+      ]
+          .filter((element): element is Extract<DiyElement, { type: "text" }> => element?.type === "text")
+          .map((element) => element.fontFamily)
+          .filter((fontFamily): fontFamily is string => Boolean(fontFamily)),
+      ),
+    );
+    if (!families.length) return;
+
+    let active = true;
+    void Promise.all(families.map((fontFamily) => restoreCachedDiyFont(fontFamily).catch(() => undefined))).then(() => {
+      if (active) setRemoteFontRevision((value) => value + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [draft, selectedTextElement]);
   const currentDraftId = draft?.draftId ?? routeDraftId;
   const hasEditableContent = useMemo(
     () =>
@@ -1947,7 +1981,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           return;
         }
 
-        addTextElement();
+        addTextElement(undefined, textEditor.defaultTextStyle);
         return;
       }
 
@@ -1991,6 +2025,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       openTool,
       requireLogin,
       setErrorMessage,
+      textEditor.defaultTextStyle,
       uiState.activeTool,
     ],
   );
@@ -2579,6 +2614,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               activeTransformOverride={activeTransformOverride}
               outlinePreview={outlinePreview}
               textColorPreview={textColorPreview}
+              textStylePreview={textStylePreview}
               assetUriMap={assetUriMap}
               onPressElement={handlePressElement}
               onPressEmpty={() => selectElement(undefined)}

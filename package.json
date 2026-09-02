@@ -91,6 +91,7 @@
     "fflate": "^0.8.2",
     "keaiji-exit-app": "file:modules/keaiji-exit-app",
     "keaiji-factory-tiff": "file:modules/keaiji-factory-tiff",
+    "keaiji-variable-font": "file:modules/keaiji-variable-font",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "react-native": "0.81.5",

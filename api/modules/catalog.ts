@@ -6,6 +6,8 @@ import type {
   ApiResult,
   BizBrandBeanAO,
   BizBrandBeanVO,
+  BizFontBeanAO,
+  BizFontBeanVO,
   BizModelBeanAO,
   BizModelBeanVO,
   BizPhoneCaseBean,
@@ -29,6 +31,13 @@ import type {
   BizStickerTypeBeanAO,
   BizStickerTypeBeanVO,
 } from './openapi-types';
+
+/** DIY 编辑器字体接口。 */
+export const fontApi = {
+  findAllBySearch(payload: BizFontBeanAO = {}, config?: ApiRequestConfig) {
+    return http.post<ApiResult<BizFontBeanVO[]>>('/v1/bizFont/findAllBySearch', payload, config);
+  },
+};
 
 /**
  * 品牌接口。

@@ -41,27 +41,12 @@ export type DiyElementTransform = {
 /**
  * 文字字体预设 key。
  */
-export type DiyTextFontPresetKey =
-  | 'top-fun'
-  | 'win-top'
-  | 'serif-regular'
-  | 'serif-medium'
-  | 'sans-medium'
-  | 'mono-bold'
-  | 'smiley-sans-oblique'
-  | 'source-han-sans-regular'
-  | 'source-han-sans-bold'
-  | 'alibaba-puhui-regular'
-  | 'alibaba-puhui-semibold'
-  | 'alimama-dao-li-ti'
-  | 'alimama-dongfang-da-kai'
-  | 'alimama-shu-hei-ti'
-  | 'dingtalk-jinbuti';
+export type DiyTextFontPresetKey = string;
 
 /**
  * 字重类型。
  */
-export type DiyFontWeight = '400' | '500' | '600' | '700';
+export type DiyFontWeight = '250' | '300' | '350' | '400' | '500' | '600' | '700' | '900';
 
 /**
  * 草稿素材资产类型。

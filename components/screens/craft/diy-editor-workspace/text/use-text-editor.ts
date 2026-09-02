@@ -2,10 +2,27 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { GestureResponderEvent, LayoutChangeEvent } from 'react-native';
 
 import { DIY_TEXT_COLOR_PRESETS } from '@/features/diy-editor/constants';
-import type { DiyTextElement } from '@/features/diy-editor/types';
+import {
+  ensureDiyRemoteFont,
+  getDiyRemoteFontDefaultVariant,
+  getDiyRemoteFontVariant,
+  isDiyRemoteFontCached,
+  listRemoteDiyFonts,
+} from '@/features/diy-editor/font-repository';
+import type { DiyRemoteFont } from '@/features/diy-editor/font-repository';
+import type { DiyFontWeight, DiyTextElement } from '@/features/diy-editor/types';
 
 type HsvColor = { hue: number; saturation: number; value: number };
 type PickerLayout = { width: number; height: number };
+type TextStylePatch = Pick<DiyTextElement, 'color'> | Partial<Pick<DiyTextElement, 'fontPresetKey' | 'fontFamily' | 'fontWeight'>>;
+type FontDraft = {
+  elementId: string;
+  fontPresetKey: string;
+  fontFamily?: string;
+  fontWeight: DiyFontWeight;
+  supportsWeight: boolean;
+  font?: DiyRemoteFont;
+};
 
 function clampChannel(value: number) {
   return Math.min(1, Math.max(0, value));
@@ -50,9 +67,15 @@ export function useTextEditor({
 }: {
   selectedTextElement?: DiyTextElement;
   disabled: boolean;
-  updateSelectedTextStyle: (patch: Pick<DiyTextElement, 'color'>) => void;
+  updateSelectedTextStyle: (patch: TextStylePatch) => void;
 }) {
   const [fontVisible, setFontVisible] = useState(false);
+  const [fontItems, setFontItems] = useState<DiyRemoteFont[]>([]);
+  const [fontListStatus, setFontListStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [fontLoadingId, setFontLoadingId] = useState<string | null>(null);
+  const [fontDownloadError, setFontDownloadError] = useState<string | null>(null);
+  const [defaultTextStyle, setDefaultTextStyle] = useState<Partial<Pick<DiyTextElement, 'fontPresetKey' | 'fontFamily' | 'fontWeight'>>>({});
+  const [fontDraft, setFontDraft] = useState<FontDraft | null>(null);
   const [colorDraft, setColorDraft] = useState<{ elementId: string; color: string; customColor?: string } | null>(null);
   const [colorPickerDraft, setColorPickerDraft] = useState<string | null>(null);
   const [colorPickerLayout, setColorPickerLayout] = useState<PickerLayout | null>(null);
@@ -72,14 +95,61 @@ export function useTextEditor({
     setColorDraft(null);
   }, []);
 
+  const loadFonts = useCallback(async () => {
+    setFontListStatus('loading');
+    try {
+      const items = await listRemoteDiyFonts();
+      setFontItems(items);
+      setFontDraft((current) => {
+        const selectedFont = items.find((item) => item.key === current?.fontPresetKey);
+        return current && selectedFont
+          ? { ...current, supportsWeight: selectedFont.supportsWeight, font: selectedFont }
+          : current;
+      });
+      const defaultFont = items[0];
+      if (defaultFont) {
+        try {
+          const defaultVariant = getDiyRemoteFontDefaultVariant(defaultFont);
+          const cached = await isDiyRemoteFontCached(defaultFont, defaultVariant?.weight);
+          if (!cached) setFontLoadingId(defaultFont.id);
+          await ensureDiyRemoteFont(defaultFont, defaultVariant?.weight);
+          setDefaultTextStyle({
+            fontPresetKey: defaultFont.key,
+            fontFamily: defaultVariant?.family ?? defaultFont.family,
+            fontWeight: defaultVariant?.weight ?? '400',
+          });
+        } catch {
+          setDefaultTextStyle({});
+        } finally {
+          setFontLoadingId(null);
+        }
+      }
+      setFontListStatus('ready');
+    } catch {
+      setFontListStatus('error');
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadFonts();
+  }, [loadFonts]);
+
+  const closeFont = useCallback(() => {
+    setFontVisible(false);
+    setFontLoadingId(null);
+    setFontDownloadError(null);
+    setFontDraft(null);
+  }, []);
+
   useEffect(() => {
     if (!selectedTextElement) {
-      setFontVisible(false);
+      closeFont();
       closeColor();
       return;
     }
+    if (fontDraft?.elementId !== selectedTextElement.id) closeFont();
     if (colorDraft?.elementId !== selectedTextElement.id) closeColor();
-  }, [closeColor, colorDraft?.elementId, selectedTextElement]);
+  }, [closeColor, closeFont, colorDraft?.elementId, fontDraft?.elementId, selectedTextElement]);
 
   const openColor = useCallback(() => {
     if (!selectedTextElement || disabled) return;
@@ -92,16 +162,101 @@ export function useTextEditor({
     closeColor();
   }, [closeColor, colorDraft, selectedTextElement?.id, updateSelectedTextStyle]);
 
+  const openFont = useCallback(() => {
+    if (!selectedTextElement || disabled) return;
+    const selectedFont = fontItems.find((item) => item.key === selectedTextElement.fontPresetKey);
+    setFontDownloadError(null);
+    setFontDraft({
+      elementId: selectedTextElement.id,
+      fontPresetKey: selectedTextElement.fontPresetKey,
+      fontFamily: selectedTextElement.fontFamily,
+      fontWeight: selectedTextElement.fontWeight,
+      supportsWeight: selectedFont?.supportsWeight ?? false,
+      font: selectedFont,
+    });
+    setFontVisible(true);
+    if (fontListStatus === 'idle' || fontListStatus === 'error') {
+      void loadFonts();
+    }
+  }, [disabled, fontItems, fontListStatus, loadFonts, selectedTextElement]);
+
+  const selectFont = useCallback(async (font: DiyRemoteFont) => {
+    if (!fontDraft || fontLoadingId) return;
+    setFontDownloadError(null);
+    try {
+      const defaultVariant = getDiyRemoteFontDefaultVariant(font);
+      const cached = await isDiyRemoteFontCached(font, defaultVariant?.weight);
+      if (!cached) setFontLoadingId(font.id);
+      await ensureDiyRemoteFont(font, defaultVariant?.weight);
+      setFontDraft((current) => current && current.elementId === fontDraft.elementId ? {
+        ...current,
+        fontPresetKey: font.key,
+        fontFamily: defaultVariant?.family ?? font.family,
+        fontWeight: defaultVariant?.weight ?? '400',
+        supportsWeight: font.supportsWeight,
+        font,
+      } : current);
+    } catch {
+      setFontDownloadError('字体下载失败，请重试。');
+    } finally {
+      setFontLoadingId(null);
+    }
+  }, [fontDraft, fontLoadingId]);
+
+  const selectFontWeight = useCallback(async (fontWeight: DiyFontWeight) => {
+    if (!fontDraft?.supportsWeight || !fontDraft.font || fontLoadingId) return;
+    const variant = getDiyRemoteFontVariant(fontDraft.font, fontWeight);
+    if (!variant) return;
+
+    setFontDownloadError(null);
+    try {
+      const cached = await isDiyRemoteFontCached(fontDraft.font, fontWeight);
+      if (!cached) setFontLoadingId(variant.id);
+      await ensureDiyRemoteFont(fontDraft.font, fontWeight);
+      setFontDraft((current) => current?.elementId === fontDraft.elementId
+        ? { ...current, fontFamily: variant.family, fontWeight }
+        : current);
+    } catch {
+      setFontDownloadError('字体下载失败，请重试。');
+    } finally {
+      setFontLoadingId(null);
+    }
+  }, [fontDraft, fontLoadingId]);
+
+  const confirmFont = useCallback(() => {
+    if (fontDraft && fontDraft.elementId === selectedTextElement?.id) {
+      updateSelectedTextStyle({
+        fontPresetKey: fontDraft.fontPresetKey,
+        fontFamily: fontDraft.fontFamily,
+        fontWeight: fontDraft.fontWeight,
+      });
+    }
+    closeFont();
+  }, [closeFont, fontDraft, selectedTextElement?.id, updateSelectedTextStyle]);
+
   return {
     fontVisible,
+    fontItems,
+    fontListStatus,
+    fontLoadingId,
+    fontDownloadError,
+    defaultTextStyle,
+    fontDraft,
     colorDraft,
     colorPickerDraft,
     colorItems,
     selectedColorItemKey,
     colorPickerLayout,
     hueSliderLayout,
-    openFont: () => !disabled && selectedTextElement && setFontVisible(true),
-    closeFont: () => setFontVisible(false),
+    openFont,
+    closeFont,
+    retryFonts: loadFonts,
+    selectFont,
+    selectFontWeight,
+    isFontWeightAvailable: (fontWeight: DiyFontWeight) => Boolean(
+      fontDraft?.supportsWeight && fontDraft.font && getDiyRemoteFontVariant(fontDraft.font, fontWeight)
+    ),
+    confirmFont,
     openColor,
     closeColor,
     confirmColor,

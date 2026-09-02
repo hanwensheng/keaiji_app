@@ -2,8 +2,10 @@ import { memo } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 
 import type { DiyElement } from '@/features/diy-editor/types';
+import { getDiyRenderedFontWeight, isRemoteDiyVariableFont } from '@/features/diy-editor/font-variation';
 
 import { DiyCutoutOutline } from './diy-cutout-outline';
+import { DiyVariableFontText } from './diy-variable-font-text';
 
 type DiyCanvasElementProps = {
   /** 元素数据。 */
@@ -134,13 +136,15 @@ const DiyCanvasElementBase = ({
 
   // 文字元素
   if (element.type === 'text') {
+    const textWidth = element.transform.width * renderScale;
+    const textHeight = element.transform.height * elementScaleY;
     const textStyle = {
       width: '100%' as const,
       fontSize: element.fontSize * renderScale,
       color: element.color,
       textAlign: element.align,
       fontFamily: element.fontFamily,
-      fontWeight: element.fontWeight,
+      fontWeight: getDiyRenderedFontWeight(element.fontFamily, element.fontWeight),
     };
 
     return (
@@ -150,7 +154,20 @@ const DiyCanvasElementBase = ({
         onPress={onPress}
         style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
         <View pointerEvents="none" style={contentStyle}>
-          <Text style={textStyle}>{element.text}</Text>
+          {isRemoteDiyVariableFont(element.fontFamily) ? (
+            <DiyVariableFontText
+              text={element.text}
+              fontFamily={element.fontFamily}
+              fontWeight={element.fontWeight}
+              fontSize={element.fontSize * renderScale}
+              color={element.color}
+              align={element.align}
+              width={textWidth}
+              height={textHeight}
+            />
+          ) : (
+            <Text style={textStyle}>{element.text}</Text>
+          )}
         </View>
       </Pressable>
     );

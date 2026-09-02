@@ -1,0 +1,10 @@
+{
+  "name": "keaiji-variable-font",
+  "version": "1.0.0",
+  "description": "Native static font renderer for cached Keaiji DIY fonts.",
+  "main": "index.js",
+  "react-native": "index.js",
+  "types": "index.d.ts",
+  "private": true,
+  "license": "UNLICENSED"
+}

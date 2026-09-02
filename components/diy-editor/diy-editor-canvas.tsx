@@ -54,6 +54,13 @@ type DiyEditorCanvasProps = {
     elementId: string;
     color: string;
   };
+  /** 文字字体编辑期间的临时预览，只参与当前可见画布。 */
+  textStylePreview?: {
+    elementId: string;
+    fontPresetKey: string;
+    fontFamily?: string;
+    fontWeight: '250' | '300' | '350' | '400' | '500' | '600' | '700' | '900';
+  };
   /** 资产 ID 到本地 URI 的映射。 */
   assetUriMap: Record<string, string>;
   /** 点击元素时触发。 */
@@ -141,6 +148,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     activeTransformOverride,
     outlinePreview,
     textColorPreview,
+    textStylePreview,
     assetUriMap,
     onPressElement,
     onPressEmpty,
@@ -455,10 +463,19 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               outlineWidth: outlinePreview.outlineWidth,
             }
           : elementWithTransform;
-      const renderElementValue =
-        textColorPreview?.elementId === element.id && outlinePreviewElement.type === 'text'
-          ? { ...outlinePreviewElement, color: textColorPreview.color }
-          : outlinePreviewElement;
+      const renderElementValue = outlinePreviewElement.type !== 'text'
+        ? outlinePreviewElement
+        : {
+            ...outlinePreviewElement,
+            ...(textColorPreview?.elementId === element.id ? { color: textColorPreview.color } : null),
+            ...(textStylePreview?.elementId === element.id
+              ? {
+                  fontPresetKey: textStylePreview.fontPresetKey,
+                  fontFamily: textStylePreview.fontFamily,
+                  fontWeight: textStylePreview.fontWeight,
+                }
+              : null),
+          };
       const assetUri =
         element.type === 'image' || element.type === 'cutout'
           ? assetUriMap[element.assetId]
@@ -486,6 +503,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       activeTransformOverride,
       outlinePreview,
       textColorPreview,
+      textStylePreview,
       interactiveSceneKey,
       assetUriMap,
       renderScale,
@@ -720,6 +738,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               activeTransformOverride={activeTransformOverride}
               outlinePreview={outlinePreview}
               textColorPreview={textColorPreview}
+              textStylePreview={textStylePreview}
               interactiveSceneKey={interactiveSceneKey}
               backgroundLayerOpacity={backgroundLayerOpacity}
               showBackgroundLayer={showBackgroundLayer}

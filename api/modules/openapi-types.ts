@@ -10,6 +10,22 @@ export type ApiResult<T = unknown> = {
   status?: boolean;
 };
 
+/** DIY 编辑器远端字体查询条件。 */
+export type BizFontBeanAO = Record<string, never>;
+
+/** DIY 编辑器远端字体。 */
+export type BizFontBeanVO = {
+  fontFullName?: string;
+  fontImg?: string;
+  fontLink?: string;
+  fontName?: string;
+  gmtCreate?: string;
+  gmtModified?: string;
+  isSupportModify?: boolean | number | string;
+  pkId?: ApiId;
+  sortNum?: number | string;
+};
+
 export type SecureImageUploadData = {
   showUrl?: string[];
   uploadUrl?: string[];

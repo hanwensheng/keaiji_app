@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 
 import type { DiyTextElement } from '@/features/diy-editor/types';
+import { DIY_DEFAULT_TEXT } from '@/features/diy-editor/constants';
 
 type TextKeyboardInputProps = {
   element?: DiyTextElement;
@@ -69,9 +70,7 @@ export function TextKeyboardInput({
         position: 'absolute',
         left: 0,
         right: 0,
-        // Android 默认会 resize 根视图，继续叠加键盘高度会让输入栏上移两次；iOS
-        // 保持原始窗口高度，因此需要按键盘高度抬起。
-        bottom: Platform.OS === 'ios' ? keyboardHeight : 0,
+        bottom: keyboardHeight,
         zIndex: 20000,
         elevation: 20000,
         paddingHorizontal: 16,
@@ -87,9 +86,9 @@ export function TextKeyboardInput({
         editable={!disabled}
         multiline
         maxLength={100}
-        value={element.text}
+        value={element.text === DIY_DEFAULT_TEXT ? '' : element.text}
         onChangeText={onChangeText}
-        placeholder='输入文字'
+        placeholder={DIY_DEFAULT_TEXT}
         placeholderTextColor='#999999'
         style={{
           minHeight: 40,

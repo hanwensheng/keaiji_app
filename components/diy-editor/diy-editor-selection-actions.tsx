@@ -5,6 +5,7 @@ import {
   DIY_TEXT_COLOR_PRESETS,
   DIY_TEXT_FONT_PRESETS,
 } from '@/features/diy-editor/constants';
+import { getDiyRenderedFontWeight } from '@/features/diy-editor/font-variation';
 import type { DiyElement, DiyTextFontPresetKey } from '@/features/diy-editor/types';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
@@ -385,7 +386,7 @@ export const DiyEditorSelectionActions = memo(function DiyEditorSelectionActions
                     style={{
                       color: active ? '#FFFFFF' : '#222222',
                       fontSize: scaleSize(12),
-                      fontWeight: preset.fontWeight,
+                      fontWeight: getDiyRenderedFontWeight(preset.fontFamily, preset.fontWeight),
                       fontFamily: preset.fontFamily,
                       includeFontPadding: false,
                     }}>
