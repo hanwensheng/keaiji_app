@@ -34,6 +34,8 @@ type DiyCanvasElementProps = {
   disablePress?: boolean;
   /** 导出贴图时忽略编辑态透明度，确保成品贴图始终 100% 不透明。 */
   ignoreOpacity?: boolean;
+  /** iOS 静态字体测得内容宽度后通知画布所有者，单位为逻辑画布坐标。 */
+  onTextContentWidthChange?: (elementId: string, width: number) => void;
 };
 
 /**
@@ -53,6 +55,7 @@ const DiyCanvasElementBase = ({
   onPress,
   disablePress = false,
   ignoreOpacity = false,
+  onTextContentWidthChange,
 }: DiyCanvasElementProps) => {
   const elementOpacity = element.visible ? (ignoreOpacity ? 1 : element.opacity) : 0;
   const pressDisabled = disablePress || isSelected || !element.visible || !isInteractive;
@@ -167,6 +170,7 @@ const DiyCanvasElementBase = ({
               align={element.align}
               width={textWidth}
               height={textHeight}
+              onContentWidthChange={(width) => onTextContentWidthChange?.(element.id, width / renderScale)}
             />
           ) : (
             <Text style={textStyle}>{element.text}</Text>
@@ -251,6 +255,7 @@ export const DiyCanvasElement = memo(DiyCanvasElementBase, (prev, next) => {
     prev.layerOpacity === next.layerOpacity &&
     prev.disablePress === next.disablePress &&
     prev.ignoreOpacity === next.ignoreOpacity &&
+    prev.onTextContentWidthChange === next.onTextContentWidthChange &&
     prev.assetUri === next.assetUri &&
     // 文字元素特有属性
     (prev.element.type !== 'text' ||

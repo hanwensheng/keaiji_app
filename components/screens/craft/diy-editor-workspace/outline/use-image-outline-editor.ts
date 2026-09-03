@@ -90,7 +90,9 @@ export function useImageOutlineEditor({
   const outlineWidthSliderRef = useRef<View>(null);
   const outlineWidthSliderBoundsRef = useRef<{ x: number; width: number } | null>(null);
   const [draft, setDraft] = useState<ImageOutlineDraft | null>(null);
-  const [colorPickerDraft, setColorPickerDraft] = useState<string | null>(null);
+  // Keep picker coordinates in HSV. Reconstructing HSV from an 8-bit hex value
+  // on every move lets RGB rounding shift the untouched hue thumb.
+  const [colorPickerDraft, setColorPickerDraft] = useState<HsvColor | null>(null);
   const [selectedColorItemKey, setSelectedColorItemKey] = useState<string | null>(null);
   const [colorPickerLayout, setColorPickerLayout] = useState<PickerLayout | null>(null);
   const [hueSliderLayout, setHueSliderLayout] = useState<PickerLayout | null>(null);
@@ -131,7 +133,8 @@ export function useImageOutlineEditor({
 
   const confirmColorPicker = useCallback(() => {
     if (!colorPickerDraft) return;
-    setDraft((current) => current ? { ...current, color: colorPickerDraft, customColor: colorPickerDraft, colorSource: "custom" } : current);
+    const color = hsvToHex(colorPickerDraft);
+    setDraft((current) => current ? { ...current, color, customColor: color, colorSource: "custom" } : current);
     setSelectedColorItemKey("custom");
     setColorPickerDraft(null);
   }, [colorPickerDraft]);
@@ -139,14 +142,19 @@ export function useImageOutlineEditor({
   const handleColorPickerPress = useCallback((event: GestureResponderEvent) => {
     if (!colorPickerDraft || !colorPickerLayout) return;
     const { locationX, locationY } = event.nativeEvent;
-    const { hue } = hexToHsv(colorPickerDraft);
-    setColorPickerDraft(hsvToHex({ hue, saturation: clampColorChannel(locationX / colorPickerLayout.width), value: clampColorChannel(1 - locationY / colorPickerLayout.height) }));
+    setColorPickerDraft({
+      ...colorPickerDraft,
+      saturation: clampColorChannel(locationX / colorPickerLayout.width),
+      value: clampColorChannel(1 - locationY / colorPickerLayout.height),
+    });
   }, [colorPickerDraft, colorPickerLayout]);
 
   const handleHueSliderPress = useCallback((event: GestureResponderEvent) => {
     if (!colorPickerDraft || !hueSliderLayout) return;
-    const { saturation, value } = hexToHsv(colorPickerDraft);
-    setColorPickerDraft(hsvToHex({ hue: clampColorChannel(event.nativeEvent.locationX / hueSliderLayout.width) * 360, saturation, value }));
+    setColorPickerDraft({
+      ...colorPickerDraft,
+      hue: clampColorChannel(event.nativeEvent.locationX / hueSliderLayout.width) * 360,
+    });
   }, [colorPickerDraft, hueSliderLayout]);
 
   const handleWidthSliderMove = useCallback((event: GestureResponderEvent) => {
@@ -168,7 +176,7 @@ export function useImageOutlineEditor({
     open,
     close,
     confirm,
-    openColorPicker: () => draft && setColorPickerDraft(draft.color),
+    openColorPicker: () => draft && setColorPickerDraft(hexToHsv(draft.color)),
     cancelColorPicker: () => setColorPickerDraft(null),
     confirmColorPicker,
     selectColor: (key: string, color: string) => {

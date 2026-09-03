@@ -1,6 +1,13 @@
 #import "KeaijiStaticFontTextView.h"
 
 #import <CoreText/CoreText.h>
+#import <math.h>
+
+@interface KeaijiStaticFontTextView ()
+
+@property (nonatomic, assign) CGFloat lastReportedContentWidth;
+
+@end
 
 @implementation KeaijiStaticFontTextView
 
@@ -37,6 +44,21 @@
   return NSTextAlignmentCenter;
 }
 
+- (void)reportSingleLineWidthForAttributedText:(NSAttributedString *)attributedText
+{
+  if (!self.onContentWidthChange || attributedText.length == 0) return;
+
+  CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)attributedText);
+  if (!line) return;
+
+  CGFloat width = ceil(CTLineGetTypographicBounds(line, NULL, NULL, NULL)) + 2;
+  CFRelease(line);
+
+  if (fabs(width - self.lastReportedContentWidth) < 0.5) return;
+  self.lastReportedContentWidth = width;
+  self.onContentWidthChange(@{ @"width": @(width) });
+}
+
 - (void)drawRect:(CGRect)rect
 {
   if (self.text.length == 0 || self.bounds.size.width <= 0 || self.bounds.size.height <= 0) return;
@@ -60,6 +82,10 @@
     NSParagraphStyleAttributeName: paragraph,
   };
   NSAttributedString *attributedText = [[NSAttributedString alloc] initWithString:self.text attributes:attributes];
+  // Report the intrinsic single-line width before constraining the drawing frame.
+  // JS persists the larger element width so the visible canvas, selection box and
+  // later export all share the same geometry.
+  [self reportSingleLineWidthForAttributedText:attributedText];
   CTFramesetterRef framesetter = CTFramesetterCreateWithAttributedString((__bridge CFAttributedStringRef)attributedText);
   CFRelease(font);
   if (!framesetter) return;

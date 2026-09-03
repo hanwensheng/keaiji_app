@@ -1021,6 +1021,49 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   );
 
   /**
+   * iOS static-font rendering reports its exact single-line width. Persist only
+   * growth and keep the element center fixed so text does not jump while typing.
+   */
+  const expandSelectedTextWidth = useCallback(
+    (elementId: string, measuredWidth: number) => {
+      if (!Number.isFinite(measuredWidth) || measuredWidth <= 0 || selectedElementIdRef.current !== elementId) {
+        return;
+      }
+
+      const location = findDiyElementLocation(draftRef.current, elementId);
+      if (!location || location.element.type !== 'text') {
+        return;
+      }
+
+      const currentWidth = location.element.transform.width;
+      const nextWidth = clamp(measuredWidth, currentWidth, DIY_CANVAS_WIDTH * DIY_MAX_ELEMENT_SCALE);
+      if (nextWidth <= currentWidth + 0.5) {
+        return;
+      }
+
+      updateScene(
+        location.sceneKey,
+        (sceneValue) =>
+          replaceSceneElement(sceneValue, elementId, (element) =>
+            element.type !== 'text'
+              ? element
+              : {
+                  ...element,
+                  transform: {
+                    ...element.transform,
+                    x: element.transform.x - (nextWidth - element.transform.width) / 2,
+                    width: nextWidth,
+                  },
+                  updatedAt: createNowIsoString(),
+                }
+          ),
+        { withHistory: false }
+      );
+    },
+    [updateScene]
+  );
+
+  /**
    * 更新当前选中文字样式。
    */
   const updateSelectedTextStyle = useCallback(
@@ -2020,6 +2063,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     removeCutoutAsset,
     addTextElement,
     updateSelectedTextContent,
+    expandSelectedTextWidth,
     updateSelectedTextStyle,
     updateSelectedImageOutline,
     addStickerElement,

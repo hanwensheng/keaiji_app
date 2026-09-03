@@ -138,6 +138,8 @@ type DiyEditorCanvasProps = {
   ignoreElementOpacity?: boolean;
   /** 当前画布的异步图片变体是否已经可以安全截图。 */
   onRenderReadyChange?: (ready: boolean) => void;
+  /** iOS 静态字体测得单行内容宽度后更新当前文字图层。 */
+  onTextContentWidthChange?: (elementId: string, width: number) => void;
 };
 
 /**
@@ -191,6 +193,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     showOverflowPreview = false,
     ignoreElementOpacity = false,
     onRenderReadyChange,
+    onTextContentWidthChange,
   },
   ref
 ) {
@@ -505,6 +508,9 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           scaleCanvasValue={stableScaleCanvasValue}
           onPress={() => onPressElement(element)}
           ignoreOpacity={ignoreElementOpacity || forceOpaque}
+          onTextContentWidthChange={
+            textStylePreview?.elementId === element.id ? undefined : onTextContentWidthChange
+          }
         />
       );
     },
@@ -523,6 +529,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       stableScaleCanvasValue,
       onPressElement,
       ignoreElementOpacity,
+      onTextContentWidthChange,
     ]
   );
 

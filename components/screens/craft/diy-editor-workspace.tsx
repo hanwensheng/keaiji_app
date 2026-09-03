@@ -771,6 +771,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     removeCutoutAsset,
     addTextElement,
     updateSelectedTextContent,
+    expandSelectedTextWidth,
     updateSelectedTextStyle,
     updateSelectedImageOutline,
     addStickerElement,
@@ -2681,6 +2682,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               onBeginGesture={beginElementGesture}
               onUpdateTransform={updateSelectedTransform}
               onFinishGesture={finishElementGesture}
+              onTextContentWidthChange={expandSelectedTextWidth}
               onDeleteSelected={() => {
                 const currentSelectedElement = selectedElementRef.current;
                 if (currentSelectedElement) {
