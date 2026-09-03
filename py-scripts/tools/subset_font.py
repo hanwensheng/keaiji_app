@@ -10,6 +10,7 @@ from pathlib import Path
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
 
 
 SCRIPT_ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +26,11 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE, help="source TTF or OTF font")
     parser.add_argument("--charset", type=Path, default=DEFAULT_CHARSET, help="UTF-8 character list")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="output TTF or OTF font")
+    parser.add_argument(
+        "--weight",
+        type=float,
+        help="freeze the source variable font at this wght axis value before subsetting",
+    )
     parser.add_argument(
         "--allow-missing",
         action="store_true",
@@ -55,6 +61,7 @@ def verify_subset(
     characters: str,
     *,
     source_is_variable: bool,
+    expect_variable: bool,
     allow_missing: bool,
 ) -> list[str]:
     if output_path.stat().st_size == 0:
@@ -63,7 +70,7 @@ def verify_subset(
         raise ValueError("subset font is not smaller than the source font")
 
     with TTFont(output_path, lazy=True) as font:
-        if source_is_variable and "fvar" not in font:
+        if expect_variable and "fvar" not in font:
             raise ValueError("subset font is missing the fvar variable-font table")
 
         cmap = font.getBestCmap() or {}
@@ -79,6 +86,7 @@ def create_subset(
     charset_path: Path,
     output_path: Path,
     *,
+    weight: float | None,
     allow_missing: bool,
 ) -> None:
     if not source_path.is_file():
@@ -87,6 +95,16 @@ def create_subset(
     characters = load_characters(charset_path)
     with TTFont(source_path, lazy=True) as source_font:
         source_is_variable = "fvar" in source_font
+        if weight is not None and not source_is_variable:
+            raise ValueError("--weight requires a variable source font with an fvar table")
+        if weight is not None:
+            weight_axis = next((axis for axis in source_font["fvar"].axes if axis.axisTag == "wght"), None)
+            if weight_axis is None:
+                raise ValueError("--weight requires a source font with a wght axis")
+            if not weight_axis.minValue <= weight <= weight_axis.maxValue:
+                raise ValueError(
+                    f"weight must be between {weight_axis.minValue:g} and {weight_axis.maxValue:g}"
+                )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(
@@ -97,10 +115,26 @@ def create_subset(
     ) as temporary_file:
         temporary_path = Path(temporary_file.name)
 
+    instance_path: Path | None = None
     try:
+        subset_source_path = source_path
+        if weight is not None:
+            with tempfile.NamedTemporaryFile(
+                dir=output_path.parent,
+                prefix=f".{output_path.stem}-instance-",
+                suffix=source_path.suffix,
+                delete=False,
+            ) as instance_file:
+                instance_path = Path(instance_file.name)
+
+            variable_font = TTFont(source_path)
+            instantiated_font = instantiateVariableFont(variable_font, {"wght": weight}, inplace=False)
+            instantiated_font.save(instance_path)
+            subset_source_path = instance_path
+
         subset.main(
             [
-                str(source_path),
+                str(subset_source_path),
                 f"--text-file={charset_path}",
                 f"--output-file={temporary_path}",
                 "--layout-features=*",
@@ -113,11 +147,14 @@ def create_subset(
             temporary_path,
             characters,
             source_is_variable=source_is_variable,
+            expect_variable=source_is_variable and weight is None,
             allow_missing=allow_missing,
         )
         os.replace(temporary_path, output_path)
     finally:
         temporary_path.unlink(missing_ok=True)
+        if instance_path:
+            instance_path.unlink(missing_ok=True)
 
     print(f"Generated: {output_path}")
     print(f"Characters: {len(characters)}")
@@ -133,6 +170,7 @@ def main() -> None:
             arguments.source,
             arguments.charset,
             arguments.output,
+            weight=arguments.weight,
             allow_missing=arguments.allow_missing,
         )
     except ValueError as error:

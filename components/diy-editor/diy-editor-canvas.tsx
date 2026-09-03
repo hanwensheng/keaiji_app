@@ -1,6 +1,6 @@
 import { forwardRef, memo, useCallback, useEffect, useMemo, useState } from 'react';
 import MaskedView from '@react-native-masked-view/masked-view';
-import { Image, Platform, View } from 'react-native';
+import { Image, Platform, Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
@@ -53,6 +53,13 @@ type DiyEditorCanvasProps = {
   textColorPreview?: {
     elementId: string;
     color: string;
+  };
+  /** 文字字体编辑期间的临时预览，只参与当前可见画布。 */
+  textStylePreview?: {
+    elementId: string;
+    fontPresetKey: string;
+    fontFamily?: string;
+    fontWeight: '250' | '300' | '350' | '400' | '500' | '600' | '700' | '900';
   };
   /** 资产 ID 到本地 URI 的映射。 */
   assetUriMap: Record<string, string>;
@@ -141,6 +148,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     activeTransformOverride,
     outlinePreview,
     textColorPreview,
+    textStylePreview,
     assetUriMap,
     onPressElement,
     onPressEmpty,
@@ -455,10 +463,19 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               outlineWidth: outlinePreview.outlineWidth,
             }
           : elementWithTransform;
-      const renderElementValue =
-        textColorPreview?.elementId === element.id && outlinePreviewElement.type === 'text'
-          ? { ...outlinePreviewElement, color: textColorPreview.color }
-          : outlinePreviewElement;
+      const renderElementValue = outlinePreviewElement.type !== 'text'
+        ? outlinePreviewElement
+        : {
+            ...outlinePreviewElement,
+            ...(textColorPreview?.elementId === element.id ? { color: textColorPreview.color } : null),
+            ...(textStylePreview?.elementId === element.id
+              ? {
+                  fontPresetKey: textStylePreview.fontPresetKey,
+                  fontFamily: textStylePreview.fontFamily,
+                  fontWeight: textStylePreview.fontWeight,
+                }
+              : null),
+          };
       const assetUri =
         element.type === 'image' || element.type === 'cutout'
           ? assetUriMap[element.assetId]
@@ -486,6 +503,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       activeTransformOverride,
       outlinePreview,
       textColorPreview,
+      textStylePreview,
       interactiveSceneKey,
       assetUriMap,
       renderScale,
@@ -570,6 +588,18 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           : null}
       </View>
     </>
+  );
+  const interactiveTextElements = useMemo(
+    () => [
+      ...(showBackgroundLayer ? backgroundElements : []),
+      ...(showForegroundLayer ? foregroundElements : []),
+    ].filter(
+      (element): element is Extract<DiyElement, { type: 'text' }> =>
+        element.type === 'text' &&
+        element.visible &&
+        element.scene === interactiveSceneKey,
+    ),
+    [backgroundElements, foregroundElements, interactiveSceneKey, showBackgroundLayer, showForegroundLayer],
   );
   const renderCaseClipMask = () => (
     <View
@@ -692,7 +722,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           </View>
         ) : null}
 
-        {!isLineArtClipReady ? null : shouldClipLayersToCase && Platform.OS === 'android' ? (
+        {shouldClipLayersToCase && Platform.OS === 'android' ? (
           <View
             pointerEvents="box-none"
             style={{
@@ -720,6 +750,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               activeTransformOverride={activeTransformOverride}
               outlinePreview={outlinePreview}
               textColorPreview={textColorPreview}
+              textStylePreview={textStylePreview}
               interactiveSceneKey={interactiveSceneKey}
               backgroundLayerOpacity={backgroundLayerOpacity}
               showBackgroundLayer={showBackgroundLayer}
@@ -760,6 +791,36 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         ) : null}
 
       </View>
+
+      {Platform.OS !== 'android' && interactiveSceneKey && !transparentBackground ? (
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            left: canvasOffsetX,
+            top: canvasOffsetY,
+            width: canvasWidth,
+            height: canvasHeight,
+            zIndex: 2,
+          }}>
+          {interactiveTextElements.map((element) => (
+            <Pressable
+              key={`text-hit-target-${element.id}`}
+              accessibilityRole="button"
+              accessibilityLabel={element.text}
+              onPress={() => onPressElement(element)}
+              style={{
+                position: 'absolute',
+                left: element.transform.x * renderScale,
+                top: element.transform.y * renderScaleY,
+                width: element.transform.width * renderScale,
+                height: element.transform.height * renderScaleY,
+                transform: [{ rotate: `${element.transform.rotation}deg` }],
+              }}
+            />
+          ))}
+        </View>
+      ) : null}
 
       {selectedElementForOverlay && selectedElementForOverlay.visible ? (
         <View

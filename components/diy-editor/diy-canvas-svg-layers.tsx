@@ -11,6 +11,9 @@ import Svg, {
 
 import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy-editor/constants';
 import { getDiyFlippedImageVariantKey } from '@/features/diy-editor/flipped-image-cache';
+import {
+  getDiyRenderedFontWeight,
+} from '@/features/diy-editor/font-variation';
 import type { DiyLineArtInnerClip } from '@/features/diy-editor/line-art-inner-clip';
 import type { DiyElement, DiyScene } from '@/features/diy-editor/types';
 
@@ -43,6 +46,12 @@ type DiyCanvasSvgLayersProps = {
   textColorPreview?: {
     elementId: string;
     color: string;
+  };
+  textStylePreview?: {
+    elementId: string;
+    fontPresetKey: string;
+    fontFamily?: string;
+    fontWeight: '250' | '300' | '350' | '400' | '500' | '600' | '700' | '900';
   };
   interactiveSceneKey?: DiyElement['scene'];
   backgroundLayerOpacity: number;
@@ -101,6 +110,7 @@ export function DiyCanvasSvgLayers({
   activeTransformOverride,
   outlinePreview,
   textColorPreview,
+  textStylePreview,
   interactiveSceneKey,
   backgroundLayerOpacity,
   showBackgroundLayer,
@@ -132,15 +142,27 @@ export function DiyCanvasSvgLayers({
         }
       : elementWithTransform;
 
-    return textColorPreview?.elementId === sourceElement.id && outlinePreviewElement.type === 'text'
-      ? { ...outlinePreviewElement, color: textColorPreview.color }
-      : outlinePreviewElement;
+    if (outlinePreviewElement.type !== 'text') {
+      return outlinePreviewElement;
+    }
+
+    return {
+      ...outlinePreviewElement,
+      ...(textColorPreview?.elementId === sourceElement.id ? { color: textColorPreview.color } : null),
+      ...(textStylePreview?.elementId === sourceElement.id
+        ? {
+            fontPresetKey: textStylePreview.fontPresetKey,
+            fontFamily: textStylePreview.fontFamily,
+            fontWeight: textStylePreview.fontWeight,
+          }
+        : null),
+    };
   };
   const renderRevisionKey = [backgroundScene, foregroundScene]
     .flatMap((scene) => scene.elements)
     .map((element) => {
       const renderedElement = getRenderedElement(element);
-      return `${element.id}:${element.transform.flipX ? 1 : 0}:${element.transform.flipY ? 1 : 0}:${renderedElement.type === 'image' || renderedElement.type === 'cutout' ? renderedElement.outlineColor ?? '' : ''}:${renderedElement.type === 'image' || renderedElement.type === 'cutout' ? renderedElement.outlineWidth ?? 0 : 0}:${renderedElement.type === 'text' ? renderedElement.color : ''}`;
+      return `${element.id}:${element.transform.flipX ? 1 : 0}:${element.transform.flipY ? 1 : 0}:${renderedElement.type === 'image' || renderedElement.type === 'cutout' ? renderedElement.outlineColor ?? '' : ''}:${renderedElement.type === 'image' || renderedElement.type === 'cutout' ? renderedElement.outlineWidth ?? 0 : 0}:${renderedElement.type === 'text' ? `${renderedElement.color}:${renderedElement.fontFamily ?? ''}:${renderedElement.fontWeight}` : ''}`;
     })
     .join('|');
 
@@ -277,18 +299,42 @@ export function DiyCanvasSvgLayers({
       <G
         key={`${keyPrefix}:${sourceElement.id}:${element.transform.flipX ? 1 : 0}:${element.transform.flipY ? 1 : 0}`}
         opacity={opacity}
-        transform={getElementTransform(element)}
-        onPress={onPress}>
+        transform={getElementTransform(element)}>
         <SvgText
           x={textX}
           y={y + elementHeight / 2 + element.fontSize * 0.35}
           fill={element.color}
           fontFamily={element.fontFamily}
           fontSize={element.fontSize}
-          fontWeight={element.fontWeight}
+          fontWeight={getDiyRenderedFontWeight(element.fontFamily, element.fontWeight)}
           textAnchor={getTextAnchor(element.align)}>
           {element.text}
         </SvgText>
+      </G>
+    );
+  };
+
+  const renderTextHitTarget = (element: DiyElement) => {
+    if (
+      element.type !== 'text' ||
+      !element.visible ||
+      !interactiveSceneKey ||
+      element.scene !== interactiveSceneKey
+    ) {
+      return null;
+    }
+
+    return (
+      <G key={`text-hit-target:${element.id}`} transform={getElementTransform(element)}>
+        <Rect
+          x={element.transform.x}
+          y={element.transform.y}
+          width={element.transform.width}
+          height={element.transform.height}
+          // A nearly transparent fill keeps the complete text box in Android SVG hit testing.
+          fill="rgba(0,0,0,0.001)"
+          onPress={() => onPressElement(element)}
+        />
       </G>
     );
   };
@@ -376,6 +422,12 @@ export function DiyCanvasSvgLayers({
               : null}
             {showForegroundLayer
               ? foregroundScene.elements.map((element) => renderElement(element, 1))
+              : null}
+            {showBackgroundLayer
+              ? backgroundScene.elements.map(renderTextHitTarget)
+              : null}
+            {showForegroundLayer
+              ? foregroundScene.elements.map(renderTextHitTarget)
               : null}
           </G>
         </G>
