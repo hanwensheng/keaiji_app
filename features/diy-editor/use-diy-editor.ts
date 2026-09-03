@@ -1845,6 +1845,37 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   );
 
   /**
+   * 切换机型颜色变体(modelImgList)。
+   * 整套替换底图/镜头图/3D 模型，用户图层保持不动；
+   * 变更经由 updateDraftProductSelection 自动失效旧的预览与成图。
+   */
+  const switchColorVariant = useCallback(
+    async (variantId: string) => {
+      const currentDraft = draftRef.current;
+
+      if (!currentDraft) {
+        return null;
+      }
+
+      const variant = currentDraft.product.colorVariants?.find((item) => item.id === variantId);
+
+      if (!variant) {
+        return null;
+      }
+
+      return syncProductSelection({
+        activeColorVariantId: variant.id,
+        ...(variant.baseImageUri
+          ? { caseBaseImageUri: variant.baseImageUri, caseBackImageUri: variant.baseImageUri }
+          : {}),
+        ...(variant.maskImageUri ? { caseMaskImageUri: variant.maskImageUri } : {}),
+        ...(variant.modelGlbUri ? { caseModelGlbUri: variant.modelGlbUri } : {}),
+      });
+    },
+    [syncProductSelection]
+  );
+
+  /**
    * 清空整个 DIY 编辑内容。
    */
   const resetEditorContent = useCallback(async () => {
@@ -2036,6 +2067,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     updateRenderedPreviewUri,
     reloadDraft,
     syncProductSelection,
+    switchColorVariant,
     resetEditorContent,
   };
 }

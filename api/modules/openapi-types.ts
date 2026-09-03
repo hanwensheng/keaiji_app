@@ -260,6 +260,20 @@ export type BizModelBeanAO = {
   pageSize?: number;
 };
 
+/** 机型颜色变体(modelImgList 项)，每个变体携带独立的底图/镜头图/3D 模型。 */
+export type BizModelImgBeanVO = {
+  gmtCreate?: string;
+  gmtModified?: string;
+  /** 变体颜色值(十六进制)，用于颜色轮播指示圆点。 */
+  modelColor?: string;
+  modelEditImg?: string;
+  modelId?: ApiId;
+  modelImg?: string;
+  modelLink3d?: string;
+  pkId?: ApiId;
+  sortNum?: number;
+};
+
 export type BizModelBeanVO = {
   brandId?: ApiId;
   brandName?: string;
@@ -272,6 +286,8 @@ export type BizModelBeanVO = {
   /** 机型带磁环定位图(工厂印刷合成用,仅带磁环前景)。 */
   modelCutterRingImg?: string;
   modelImg?: string;
+  /** 机型颜色变体列表；非空时优先于顶层单图字段。 */
+  modelImgList?: BizModelImgBeanVO[];
   modelLink3d?: string;
   modelName?: string;
   pkId?: ApiId;

@@ -33,6 +33,7 @@ import type {
   DiyDraft,
   DiyDraftAsset,
   DiyDraftAssetKind,
+  DiyDraftColorVariant,
   DiyDraftIndexItem,
   DiyDraftProduct,
   DiySceneKey,
@@ -446,6 +447,8 @@ type DiyDraftModelPatch = Pick<
   | 'brandLogoUri'
   | 'modelId'
   | 'modelName'
+  | 'colorVariants'
+  | 'activeColorVariantId'
   | 'caseBaseImageUri'
   | 'caseBackImageUri'
   | 'caseMaterialImageUri'
@@ -484,6 +487,24 @@ function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftMod
   updateField('brandLogoUri', false);
   updateField('modelId', false);
   updateField('modelName', false);
+  // 颜色变体:仅给旧草稿补齐缺失数据，不覆盖已有快照，也不影响渲染产物；
+  // 用户主动切换变体走 updateDraftProductSelection，由它负责失效旧成图。
+  {
+    const nextColorVariants = patch.colorVariants;
+    if (nextColorVariants && nextColorVariants.length > 0 && !draft.product.colorVariants) {
+      draft.product.colorVariants = nextColorVariants;
+      changed = true;
+    }
+    const nextActiveColorVariantId = patch.activeColorVariantId;
+    if (
+      nextActiveColorVariantId &&
+      !draft.product.activeColorVariantId &&
+      draft.product.colorVariants?.some((item) => item.id === nextActiveColorVariantId)
+    ) {
+      draft.product.activeColorVariantId = nextActiveColorVariantId;
+      changed = true;
+    }
+  }
   updateField('caseBaseImageUri', true);
   updateField('caseBackImageUri', true);
   updateField('caseMaterialImageUri', true);
@@ -944,6 +965,8 @@ export async function createDiyDraft(params: {
   modelId?: string;
   brandName?: string;
   brandLogoUri?: string;
+  colorVariants?: DiyDraftColorVariant[];
+  activeColorVariantId?: string;
   caseBaseImageUri?: string;
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
@@ -975,6 +998,8 @@ export async function loadOrCreateDiyDraft(params: {
   modelId?: string;
   brandName?: string;
   brandLogoUri?: string;
+  colorVariants?: DiyDraftColorVariant[];
+  activeColorVariantId?: string;
   caseBaseImageUri?: string;
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
@@ -1012,6 +1037,8 @@ export async function resolveDiyDraftSession(params: {
   modelId?: string;
   brandName?: string;
   brandLogoUri?: string;
+  colorVariants?: DiyDraftColorVariant[];
+  activeColorVariantId?: string;
   caseBaseImageUri?: string;
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
@@ -1102,6 +1129,8 @@ export async function resolveDiyDraftSession(params: {
         modelId: params.modelId,
         brandName: normalizedBrandName,
         brandLogoUri: params.brandLogoUri,
+        colorVariants: params.colorVariants,
+        activeColorVariantId: params.activeColorVariantId,
         caseBaseImageUri: params.caseBaseImageUri,
         caseBackImageUri: params.caseBackImageUri,
         caseMaterialImageUri: params.caseMaterialImageUri,
@@ -1252,6 +1281,8 @@ export async function replaceDraftDevice(
   params: {
     brandId?: string;
     brandLogoUri?: string;
+    colorVariants?: DiyDraftColorVariant[];
+    activeColorVariantId?: string;
     caseBaseImageUri?: string;
     caseBackImageUri?: string;
     caseMaterialImageUri?: string;
@@ -1276,6 +1307,8 @@ export async function replaceDraftDevice(
   draft.product.brandLogoUri = params.brandLogoUri;
   draft.product.modelId = params.modelId;
   draft.product.modelName = params.modelName;
+  draft.product.colorVariants = params.colorVariants;
+  draft.product.activeColorVariantId = params.activeColorVariantId;
   draft.product.caseBaseImageUri = params.caseBaseImageUri;
   draft.product.caseBackImageUri = params.caseBackImageUri;
   draft.product.caseMaterialImageUri = params.caseMaterialImageUri;

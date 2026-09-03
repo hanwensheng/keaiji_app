@@ -13,6 +13,7 @@ import {
   replaceDraftDevice,
   setActiveDiyDraftId,
 } from '@/features/diy-editor/repository';
+import { buildModelDraftAssets } from '@/features/device/supported-device-draft';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
@@ -41,15 +42,7 @@ export function SelectDeviceModelScreen() {
   const routeMode = pickFirstParam(params.mode);
   const routeDraftId = pickFirstParam(params.draftId);
 
-  const buildModelAssets = (model: CatalogModel) => ({
-    caseBaseImageUri: model.caseBaseImageUri ?? model.caseBackImageUri ?? model.iconUri,
-    caseBackImageUri: model.caseBackImageUri ?? model.caseBaseImageUri ?? model.iconUri,
-    caseLineImageUri: model.caseLineImageUri,
-    caseKnifeImageUri: model.caseKnifeImageUri,
-    caseKnifeRingImageUri: model.caseKnifeRingImageUri,
-    caseMaskImageUri: model.caseMaskImageUri,
-    caseModelGlbUri: model.caseModelGlbUri,
-  });
+  const buildModelAssets = (model: CatalogModel) => buildModelDraftAssets(model);
 
   const currentBrand = useMemo(
     () => brands.find((item) => item.key === selectedBrand) ?? brands[0] ?? null,

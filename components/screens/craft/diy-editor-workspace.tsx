@@ -783,6 +783,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     saveNow,
     submitDraft,
     reloadDraft,
+    switchColorVariant,
   } = useDiyEditor({
     draftId: routeDraftId,
     modelName,
@@ -2392,6 +2393,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             });
           }}
           onPreview={handleOpenPreview}
+          onSwitchColorVariant={(variantId) => {
+            void switchColorVariant(variantId);
+          }}
           onNext={() => {
             selectScene("foreground");
             selectElement(undefined);

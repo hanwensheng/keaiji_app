@@ -15,6 +15,7 @@ import {
 import type {
   DiyCraftMode,
   DiyDraft,
+  DiyDraftColorVariant,
   DiyDraftSummary,
   DiyElement,
   DiyElementType,
@@ -361,6 +362,8 @@ export function createEmptyDraft(params: {
   modelId?: string;
   brandName?: string;
   brandLogoUri?: string;
+  colorVariants?: DiyDraftColorVariant[];
+  activeColorVariantId?: string;
   caseBaseImageUri?: string;
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
@@ -386,6 +389,8 @@ export function createEmptyDraft(params: {
       brandLogoUri: params.brandLogoUri,
       modelId: params.modelId,
       modelName: params.modelName,
+      colorVariants: params.colorVariants,
+      activeColorVariantId: params.activeColorVariantId,
       caseBaseImageUri: params.caseBaseImageUri,
       caseBackImageUri: params.caseBackImageUri,
       caseMaterialImageUri: params.caseMaterialImageUri,
