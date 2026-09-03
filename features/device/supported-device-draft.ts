@@ -49,6 +49,7 @@ export function buildModelDraftAssets(model: CatalogModel) {
     caseBackImageUri:
       defaultVariant?.baseImageUri ?? model.caseBackImageUri ?? model.caseBaseImageUri ?? model.iconUri,
     caseLineImageUri: model.caseLineImageUri,
+    caseRingImageUri: model.caseRingImageUri,
     caseKnifeImageUri: model.caseKnifeImageUri,
     caseKnifeRingImageUri: model.caseKnifeRingImageUri,
     caseMaskImageUri: defaultVariant?.maskImageUri ?? model.caseMaskImageUri,

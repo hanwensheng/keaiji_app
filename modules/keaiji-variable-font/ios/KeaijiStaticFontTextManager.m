@@ -24,5 +24,6 @@ RCT_EXPORT_VIEW_PROPERTY(fontUri, NSString)
 RCT_EXPORT_VIEW_PROPERTY(fontSize, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(color, UIColor)
 RCT_EXPORT_VIEW_PROPERTY(alignment, NSString)
+RCT_EXPORT_VIEW_PROPERTY(onContentWidthChange, RCTBubblingEventBlock)
 
 @end

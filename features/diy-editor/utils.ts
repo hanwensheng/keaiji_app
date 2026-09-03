@@ -382,6 +382,7 @@ export function createEmptyDraft(params: {
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
   caseLineImageUri?: string;
+  caseRingImageUri?: string;
   caseKnifeImageUri?: string;
   caseKnifeRingImageUri?: string;
   caseMaskImageUri?: string;
@@ -409,6 +410,7 @@ export function createEmptyDraft(params: {
       caseBackImageUri: params.caseBackImageUri,
       caseMaterialImageUri: params.caseMaterialImageUri,
       caseLineImageUri: params.caseLineImageUri,
+      caseRingImageUri: params.caseRingImageUri,
       caseKnifeImageUri: params.caseKnifeImageUri,
       caseKnifeRingImageUri: params.caseKnifeRingImageUri,
       caseMaskImageUri: params.caseMaskImageUri,

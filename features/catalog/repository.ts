@@ -132,6 +132,7 @@ function mapRemoteModel(input: RemoteModelPayload): CatalogModel | null {
       ]) || undefined,
     caseKnifeImageUri: readRemoteString(input, ['modelCutterImg']) || undefined,
     caseKnifeRingImageUri: readRemoteString(input, ['modelCutterRingImg']) || undefined,
+    caseRingImageUri: readRemoteString(input, ['modelRingImg']) || undefined,
     caseMaskImageUri:
       readRemoteString(input, [
         'modelEditImg',
@@ -168,9 +169,11 @@ function mapRemoteModel(input: RemoteModelPayload): CatalogModel | null {
     rawModelDrawImg: readRemoteString(input, ['modelDrawImg']) || undefined,
     rawModelCutterImg: readRemoteString(input, ['modelCutterImg']) || undefined,
     rawModelCutterRingImg: readRemoteString(input, ['modelCutterRingImg']) || undefined,
+    rawModelRingImg: readRemoteString(input, ['modelRingImg']) || undefined,
     rawModelLink3d: readRemoteString(input, ['modelLink3d']) || undefined,
     caseBaseImageUri: mapped.caseBaseImageUri,
     caseBackImageUri: mapped.caseBackImageUri,
+    caseRingImageUri: mapped.caseRingImageUri,
     caseMaskImageUri: mapped.caseMaskImageUri,
     caseModelGlbUri: mapped.caseModelGlbUri,
   });

@@ -14,6 +14,7 @@ type TextKeyboardInputProps = {
   requestVersion: number;
   disabled: boolean;
   onChangeText: (text: string) => void;
+  onKeyboardVisibilityChange: (visible: boolean) => void;
 };
 
 /**
@@ -24,6 +25,7 @@ export function TextKeyboardInput({
   requestVersion,
   disabled,
   onChangeText,
+  onKeyboardVisibilityChange,
 }: TextKeyboardInputProps) {
   const inputRef = useRef<TextInput>(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -33,16 +35,18 @@ export function TextKeyboardInput({
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
     const showSubscription = Keyboard.addListener(showEvent, (event) => {
       setKeyboardHeight(Math.max(event.endCoordinates.height, 0));
+      onKeyboardVisibilityChange(true);
     });
     const hideSubscription = Keyboard.addListener(hideEvent, () => {
       setKeyboardHeight(0);
+      onKeyboardVisibilityChange(false);
     });
 
     return () => {
       showSubscription.remove();
       hideSubscription.remove();
     };
-  }, []);
+  }, [onKeyboardVisibilityChange]);
 
   useEffect(() => {
     if (!element || requestVersion === 0 || disabled) {

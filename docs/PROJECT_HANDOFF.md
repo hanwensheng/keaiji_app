@@ -204,7 +204,7 @@ Export rules:
 - Dual mode requires `printImg1Uri` and `printImg2Uri`.
 - 编辑内容变更只更新图层状态；保存、退出、预览、提交和前后台恢复时才生成新的合成图和打印图。总览页“提交制作”会在有限等待与重试后直接 replace 到 `/order-confirm`，成功、重试耗尽和失败均结束当前状态，不允许无限停留在“正在生成”。
 - 精调页确认本身也是导出保存边界：必须在返回总览前写入版本化 `renderedPreviewUri` 与单/双层打印图。Android 硬件返回键必须复用页面返回流程，不能直接弹出路由；首页第 3 步仅显示最终合成图，不使用原始素材兜底。
-- 双层总览按背景图/前景图页签推进；当前页签为空才显示上传按钮。精调页显示 `modelDrawImg`，并解析其轮廓像素来拟合壳体内侧裁剪几何；首页、订单和导出使用 `modelImg + modelEditImg + 背景/前景设计图`，线稿不作为最终合成内容。`modelImg`、`modelDrawImg`、`modelEditImg` 必须统一映射到 `230 x 474` 逻辑画布，不能分别按原图宽高比 `contain`，否则不同导出尺寸会造成精调边界和最终合成错位。
+- 双层总览按背景图/前景图页签推进；当前页签为空才显示上传按钮。精调页显示 `modelDrawImg`，并解析其轮廓像素来拟合壳体内侧裁剪几何；带磁吸规格会将机型的 `modelRingImg` 作为不可编辑层放在背景和前景设计图之间，360°View 另行捕获“前景+磁环”透明贴图，印刷图不包含磁环。首页、订单和导出使用 `modelImg + modelEditImg + 背景/前景设计图`，线稿不作为最终合成内容。`modelImg`、`modelDrawImg`、`modelEditImg` 和 `modelRingImg` 必须统一映射到 `230 x 474` 逻辑画布，不能分别按原图宽高比 `contain`，否则不同导出尺寸会造成精调边界和最终合成错位。
 - Preview texture mapping differs when dual mode has only background content versus both scenes.
 - Draft changes that affect the final image must invalidate stale preview, print, and factory TIFF state.
 - Background and foreground share a `24`-element total performance budget, chosen as roughly 60% of the verified high-pressure ceiling. Image/cutout/text/sticker insertion and duplication are blocked at the budget with a visible prompt; deletion, dragging, transforms, layer ordering, save, preview, back, and draft switching remain available. The repository repeats the check at the crop/import boundary so concurrent returns cannot bypass it.

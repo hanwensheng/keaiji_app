@@ -57,6 +57,8 @@ type DiyCanvasSvgLayersProps = {
   backgroundLayerOpacity: number;
   showBackgroundLayer: boolean;
   showForegroundLayer: boolean;
+  showRingLayer?: boolean;
+  ringImageUri?: string;
   onPressElement: (element: DiyElement) => void;
 };
 
@@ -115,6 +117,8 @@ export function DiyCanvasSvgLayers({
   backgroundLayerOpacity,
   showBackgroundLayer,
   showForegroundLayer,
+  showRingLayer = false,
+  ringImageUri,
   onPressElement,
 }: DiyCanvasSvgLayersProps) {
   const reactId = useId();
@@ -420,6 +424,16 @@ export function DiyCanvasSvgLayers({
                   renderElement(element, backgroundLayerOpacity)
                 )
               : null}
+            {showRingLayer && ringImageUri ? (
+              <SvgImage
+                href={{ uri: ringImageUri }}
+                x={0}
+                y={20}
+                width={DIY_CANVAS_WIDTH}
+                height={DIY_CANVAS_HEIGHT}
+                preserveAspectRatio="none"
+              />
+            ) : null}
             {showForegroundLayer
               ? foregroundScene.elements.map((element) => renderElement(element, 1))
               : null}

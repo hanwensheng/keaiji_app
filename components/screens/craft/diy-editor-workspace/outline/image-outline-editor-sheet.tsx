@@ -9,7 +9,6 @@ import { useDesignScale } from '@/hooks/use-design-scale';
 
 import {
   getOutlineCheckmarkColor,
-  hexToHsv,
   hsvToHex,
   OUTLINE_WIDTH_DOT_SIZES,
   type ImageOutlineEditorController,
@@ -72,7 +71,7 @@ export function ImageOutlineEditorSheet({ editor }: { editor: ImageOutlineEditor
                   style={{ height: scaleSize(96), overflow: 'hidden', borderRadius: scaleSize(12) }}
                 >
                   {(() => {
-                    const color = hexToHsv(colorPickerDraft);
+                    const color = colorPickerDraft;
                     const left = color.saturation * (colorPickerLayout?.width ?? 0);
                     const top = (1 - color.value) * (colorPickerLayout?.height ?? 0);
                     return (
@@ -123,7 +122,7 @@ export function ImageOutlineEditorSheet({ editor }: { editor: ImageOutlineEditor
                   style={{ height: scaleSize(28), justifyContent: 'center', marginTop: scaleSize(8) }}
                 >
                   {(() => {
-                    const hue = hexToHsv(colorPickerDraft).hue;
+                    const hue = colorPickerDraft.hue;
                     const left = (hue / 360) * (hueSliderLayout?.width ?? 0);
                     return (
                       <>

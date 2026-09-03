@@ -453,6 +453,7 @@ type DiyDraftModelPatch = Pick<
   | 'caseBackImageUri'
   | 'caseMaterialImageUri'
   | 'caseLineImageUri'
+  | 'caseRingImageUri'
   | 'caseKnifeImageUri'
   | 'caseKnifeRingImageUri'
   | 'caseMaskImageUri'
@@ -519,6 +520,8 @@ function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftMod
       compositeRelevantAssetChanged = true;
     }
   }
+  // 磁环线稿同样是目录资源。刷新时允许补齐旧草稿，保留既有地址保证已保存预览稳定。
+  updateField('caseRingImageUri', false);
   // 定位图例外:决定工厂印刷合成产物内容,目录刷新后必须跟随最新 URL,不能走快照保护。
   {
     const nextKnifeImageUri = patch.caseKnifeImageUri;
@@ -981,6 +984,7 @@ export async function createDiyDraft(params: {
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
   caseLineImageUri?: string;
+  caseRingImageUri?: string;
   caseKnifeImageUri?: string;
   caseKnifeRingImageUri?: string;
   caseMaskImageUri?: string;
@@ -1014,6 +1018,7 @@ export async function loadOrCreateDiyDraft(params: {
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
   caseLineImageUri?: string;
+  caseRingImageUri?: string;
   caseKnifeImageUri?: string;
   caseKnifeRingImageUri?: string;
   caseMaskImageUri?: string;
@@ -1053,6 +1058,7 @@ export async function resolveDiyDraftSession(params: {
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
   caseLineImageUri?: string;
+  caseRingImageUri?: string;
   caseKnifeImageUri?: string;
   caseKnifeRingImageUri?: string;
   caseMaskImageUri?: string;
@@ -1145,6 +1151,7 @@ export async function resolveDiyDraftSession(params: {
         caseBackImageUri: params.caseBackImageUri,
         caseMaterialImageUri: params.caseMaterialImageUri,
         caseLineImageUri: params.caseLineImageUri,
+        caseRingImageUri: params.caseRingImageUri,
         caseKnifeImageUri: params.caseKnifeImageUri,
         caseKnifeRingImageUri: params.caseKnifeRingImageUri,
         caseMaskImageUri: params.caseMaskImageUri,
@@ -1297,6 +1304,7 @@ export async function replaceDraftDevice(
     caseBackImageUri?: string;
     caseMaterialImageUri?: string;
     caseLineImageUri?: string;
+    caseRingImageUri?: string;
     caseKnifeImageUri?: string;
     caseKnifeRingImageUri?: string;
     caseMaskImageUri?: string;
@@ -1323,6 +1331,7 @@ export async function replaceDraftDevice(
   draft.product.caseBackImageUri = params.caseBackImageUri;
   draft.product.caseMaterialImageUri = params.caseMaterialImageUri;
   draft.product.caseLineImageUri = params.caseLineImageUri;
+  draft.product.caseRingImageUri = params.caseRingImageUri;
   draft.product.caseKnifeImageUri = params.caseKnifeImageUri;
   draft.product.caseKnifeRingImageUri = params.caseKnifeRingImageUri;
   draft.product.caseMaskImageUri = params.caseMaskImageUri;
@@ -1743,6 +1752,33 @@ async function uploadCutoutAssetToRemote(asset: DiyDraftAsset) {
   }
 }
 
+async function persistRemoteCutoutAsset(params: {
+  draftId: string;
+  remoteId?: string;
+  remoteUri: string;
+  fileName?: string;
+  width: number;
+  height: number;
+  derivedFromAssetId?: string;
+}) {
+  const localCutoutAsset = await copyLocalImageToDraft(params.draftId, {
+    uri: params.remoteUri,
+    fileName: params.fileName,
+    mimeType: 'image/png',
+    width: params.width,
+    height: params.height,
+    source: 'generated',
+    kind: 'cutout-result',
+    derivedFromAssetId: params.derivedFromAssetId,
+  });
+
+  return {
+    ...localCutoutAsset,
+    remoteId: params.remoteId,
+    remoteUri: params.remoteUri,
+  } satisfies DiyDraftAsset;
+}
+
 /** 已上传且可预览、但尚未写入草稿的抠图结果。 */
 export type PreparedSelectedImageCutout = {
   elementId: string;
@@ -1843,20 +1879,18 @@ export async function replaceImageWithCutoutResult(params: {
     return null;
   }
 
-  const now = createNowIsoString();
-  const cutoutAsset: DiyDraftAsset = {
-    ...sourceAsset,
-    id: createDiyId('asset'),
-    fileName: params.preparedCutout.fileName,
-    uri: params.preparedCutout.remoteUri,
+  const persistedCutoutAsset = await persistRemoteCutoutAsset({
+    draftId: params.draftId,
     remoteId: params.preparedCutout.remoteId,
     remoteUri: params.preparedCutout.remoteUri,
-    mimeType: 'image/png',
+    fileName: params.preparedCutout.fileName,
     width: params.preparedCutout.width,
     height: params.preparedCutout.height,
-    source: 'generated',
-    kind: 'cutout-result',
     derivedFromAssetId: sourceAsset.id,
+  });
+  const now = createNowIsoString();
+  const cutoutAsset: DiyDraftAsset = {
+    ...persistedCutoutAsset,
     createdAt: now,
   };
 
@@ -1930,9 +1964,24 @@ export async function storePendingCutoutAsset(params: {
     source: 'generated',
     derivedFromAssetId: params.derivedFromAssetId,
   });
-  const savedAsset = await uploadCutoutAssetToRemote(localSavedAsset);
+  const uploadedAsset = await uploadCutoutAssetToRemote(localSavedAsset);
+  const remoteUri = uploadedAsset.remoteUri;
 
-  savedAsset.fileName = params.name || savedAsset.fileName;
+  if (!remoteUri) {
+    throw new Error('抠图失败，请稍后重试。');
+  }
+
+  const savedAsset = await persistRemoteCutoutAsset({
+    draftId: params.draftId,
+    remoteId: uploadedAsset.remoteId,
+    remoteUri,
+    fileName: params.name || uploadedAsset.fileName,
+    width: uploadedAsset.width,
+    height: uploadedAsset.height,
+    derivedFromAssetId: params.derivedFromAssetId,
+  });
+  deleteFileIfExists(localSavedAsset.uri);
+
   draft.assets = [savedAsset, ...draft.assets.filter((item) => item.id !== savedAsset.id)];
   draft.pendingCutoutAssetId = savedAsset.id;
   draft.pendingCutoutSceneKey = params.scene;

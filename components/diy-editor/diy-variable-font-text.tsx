@@ -21,6 +21,7 @@ type DiyVariableFontTextProps = {
   align: 'left' | 'center' | 'right';
   width: number;
   height: number;
+  onContentWidthChange?: (width: number) => void;
 };
 
 function getTextAnchor(align: DiyVariableFontTextProps['align']) {
@@ -41,6 +42,7 @@ export function DiyVariableFontText({
   align,
   width,
   height,
+  onContentWidthChange,
 }: DiyVariableFontTextProps) {
   if (!isRemoteDiyVariableFont(fontFamily)) {
     return null;
@@ -61,6 +63,7 @@ export function DiyVariableFontText({
         fontSize={fontSize}
         color={color}
         alignment={align}
+        onContentWidthChange={(event) => onContentWidthChange?.(event.nativeEvent.width)}
         style={{ width, height }}
       />
     );

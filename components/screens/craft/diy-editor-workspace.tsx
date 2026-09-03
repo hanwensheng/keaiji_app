@@ -83,7 +83,7 @@ import { TextKeyboardInput } from "./diy-editor-workspace/text/text-keyboard-inp
 import { useTextEditor } from "./diy-editor-workspace/text/use-text-editor";
 import { restoreCachedDiyFont } from "@/features/diy-editor/font-repository";
 
-type ExportLayerMode = "composite" | "foreground" | "background";
+type ExportLayerMode = "composite" | "foreground" | "background" | "preview-foreground";
 const HIDDEN_DIY_TOOL_KEYS = new Set<DiyToolKey>(["cutout", "sticker"]);
 
 type SelectedImageCutoutState = {
@@ -704,6 +704,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   >("overview");
   const [fineEditorConfirming, setFineEditorConfirming] = useState(false);
   const [rulerMode, setRulerMode] = useState<DiyEditorRulerMode>("scale");
+  const [activeFineEditorTool, setActiveFineEditorTool] = useState<
+    "scale" | "rotate" | "cutout" | "outline" | "text"
+  >("scale");
+  const fineEditorReturnToolRef = useRef<DiyEditorRulerMode>("rotate");
   const [editorViewportHeight, setEditorViewportHeight] = useState(0);
   const [editingTextElementId, setEditingTextElementId] = useState<string>();
   const [textInputRequestVersion, setTextInputRequestVersion] = useState(0);
@@ -767,6 +771,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     removeCutoutAsset,
     addTextElement,
     updateSelectedTextContent,
+    expandSelectedTextWidth,
     updateSelectedTextStyle,
     updateSelectedImageOutline,
     addStickerElement,
@@ -789,6 +794,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     modelName,
     brandName,
   });
+  const shouldShowRingLayer = Boolean(
+    draft?.product.caseRingImageUri &&
+      draft.product.materialVariantKey?.toLowerCase() === "mag-safe",
+  );
   const cutoutPickerLaunchLockedRef = useRef(false);
   const pendingImagePickerSourceRef = useRef<"library" | "camera" | null>(null);
   const imagePickerLaunchTimeoutRef = useRef<ReturnType<
@@ -931,11 +940,34 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     selectedElementRef.current = selectedElement;
   }, [selectedElement]);
   useEffect(() => {
+    if (selectedElement?.type === "text") {
+      setActiveFineEditorTool("text");
+      return;
+    }
+
+    if (selectedElement?.type === "image" || selectedElement?.type === "cutout") {
+      setRulerMode("rotate");
+      setActiveFineEditorTool("rotate");
+    }
+  }, [selectedElement?.id, selectedElement?.type]);
+  useEffect(() => {
     if (editingTextElementId && selectedTextElement?.id !== editingTextElementId) {
       setEditingTextElementId(undefined);
     }
   }, [editingTextElementId, selectedTextElement?.id]);
   const handleOpenImageOutline = imageOutlineEditor.open;
+
+  useEffect(() => {
+    if (activeFineEditorTool === "cutout" && !selectedImageCutout.state) {
+      setActiveFineEditorTool(fineEditorReturnToolRef.current);
+    }
+  }, [activeFineEditorTool, selectedImageCutout.state]);
+
+  useEffect(() => {
+    if (activeFineEditorTool === "outline" && !imageOutlineEditor.draft) {
+      setActiveFineEditorTool(fineEditorReturnToolRef.current);
+    }
+  }, [activeFineEditorTool, imageOutlineEditor.draft]);
 
   useEffect(() => {
     if (workspaceMode !== "fine-editor") {
@@ -1407,6 +1439,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             printImg2Uri: previewImages?.printImg2Uri,
             hasForegroundContent,
           });
+          const ringForegroundTextureUri =
+            latestDraft?.product.caseRingImageUri &&
+            latestDraft.product.materialVariantKey?.toLowerCase() === "mag-safe"
+              ? await captureCanvasForExport("preview-foreground")
+              : undefined;
           const sessionId = createPreviewSession({
             source: "editor",
             title: "预览",
@@ -1423,6 +1460,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             caseMaterialTextureUri: latestDraft?.product.caseMaterialImageUri,
             maskTextureUri: latestDraft?.product.caseMaskImageUri,
             ...previewTextures,
+            foregroundTextureUri:
+              ringForegroundTextureUri ?? previewTextures.foregroundTextureUri,
             texturesReady: true,
             allowZRotation: false,
           });
@@ -1444,6 +1483,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       })();
     });
   }, [
+    captureCanvasForExport,
     captureOrderPrintImages,
     closeAllEditorPopups,
     draft,
@@ -1948,6 +1988,21 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     setTextInputRequestVersion((current) => current + 1);
   }, [fineEditorConfirming, isCuttingOut]);
 
+  const handleTextKeyboardVisibilityChange = useCallback((visible: boolean) => {
+    if (visible) {
+      setActiveFineEditorTool("text");
+    }
+  }, []);
+
+  const handleSelectFineEditorRulerMode = useCallback(
+    (nextMode: DiyEditorRulerMode) => {
+      setEditingTextElementId(undefined);
+      setRulerMode(nextMode);
+      setActiveFineEditorTool(nextMode);
+    },
+    [],
+  );
+
   const handleCutoutSelectedImage = selectedImageCutout.start;
   const handleConfirmSelectedImageCutout = selectedImageCutout.confirm;
 
@@ -2306,13 +2361,19 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             }
             showForegroundLayer={
               exportLayerMode === "foreground" ||
+              exportLayerMode === "preview-foreground" ||
               // 组合导出必须包含双层设计，不能跟随当前正在编辑的场景隐藏另一层。
               exportLayerMode === "composite"
+            }
+            showRingLayer={
+              exportLayerMode === "preview-foreground" &&
+              exportDraftSnapshot.product.materialVariantKey?.toLowerCase() === "mag-safe"
             }
             backgroundLayerOpacity={1}
             showCaseOverlay={exportLayerMode === "composite"}
             caseBaseImageUri={exportDraftSnapshot.product.caseBaseImageUri}
             caseBackImageUri={exportDraftSnapshot.product.caseBackImageUri}
+            caseRingImageUri={exportDraftSnapshot.product.caseRingImageUri}
             // 导出图由真机图 + 镜头编辑图 + 用户背景/前景图组成；线稿只用于精调页。
             caseMaskImageUri={exportDraftSnapshot.product.caseMaskImageUri}
             transparentBackground={exportLayerMode !== "composite"}
@@ -2625,6 +2686,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               onBeginGesture={beginElementGesture}
               onUpdateTransform={updateSelectedTransform}
               onFinishGesture={finishElementGesture}
+              onTextContentWidthChange={expandSelectedTextWidth}
               onDeleteSelected={() => {
                 const currentSelectedElement = selectedElementRef.current;
                 if (currentSelectedElement) {
@@ -2633,7 +2695,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               }}
               onPressSelectedText={handlePressSelectedText}
               onDoubleTapFillImage={handleDoubleTapFillImage}
-              onSelectTransformMode={setRulerMode}
+              onSelectTransformMode={handleSelectFineEditorRulerMode}
               viewportScale={1}
               displayScale={canvasDisplayScale}
               interactionWidth={contentWidth}
@@ -2654,6 +2716,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               caseBaseImageUri={draft.product.caseBaseImageUri}
               caseBackImageUri={draft.product.caseBackImageUri}
               caseLineImageUri={draft.product.caseLineImageUri}
+              caseRingImageUri={draft.product.caseRingImageUri}
+              showRingLayer={shouldShowRingLayer}
               transparentBackground={false}
               showOverflowPreview
             />
@@ -2669,6 +2733,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               overflow: "hidden",
               zIndex: 30,
               elevation: 30,
+              display: activeFineEditorTool === "text" ? "none" : "flex",
             }}
           >
             <DiyEditorRuler
@@ -2881,9 +2946,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             { key: "text", label: "文字" },
           ].map((item) => {
             const isRulerMode = item.key === "scale" || item.key === "rotate";
-            const active = isRulerMode && rulerMode === item.key;
+            const active = activeFineEditorTool === item.key;
             const enabled =
-              (isRulerMode && !fineEditorConfirming && !isCuttingOut) ||
+              (isRulerMode &&
+                !fineEditorConfirming &&
+                !isCuttingOut) ||
               (item.key === "cutout" &&
                 selectedElement?.type === "image" &&
                 !fineEditorConfirming &&
@@ -2900,21 +2967,28 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                 disabled={!enabled}
                 onPress={() => {
                   if (item.key === "scale" || item.key === "rotate") {
-                    setRulerMode(item.key as DiyEditorRulerMode);
+                    handleSelectFineEditorRulerMode(item.key);
                     return;
                   }
 
                   if (item.key === "cutout") {
+                    fineEditorReturnToolRef.current =
+                      activeFineEditorTool === "scale" ? "scale" : "rotate";
+                    setActiveFineEditorTool("cutout");
                     void handleCutoutSelectedImage();
                     return;
                   }
 
                   if (item.key === "outline") {
+                    fineEditorReturnToolRef.current =
+                      activeFineEditorTool === "scale" ? "scale" : "rotate";
+                    setActiveFineEditorTool("outline");
                     handleOpenImageOutline();
                     return;
                   }
 
                   if (item.key === "text") {
+                    setActiveFineEditorTool("text");
                     handlePressTool("text");
                   }
                 }}
@@ -3008,6 +3082,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         requestVersion={textInputRequestVersion}
         disabled={fineEditorConfirming || isCuttingOut}
         onChangeText={updateSelectedTextContent}
+        onKeyboardVisibilityChange={handleTextKeyboardVisibilityChange}
       />
 
       <DiyImagePanel

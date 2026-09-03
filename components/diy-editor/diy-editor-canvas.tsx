@@ -114,6 +114,8 @@ type DiyEditorCanvasProps = {
   showBackgroundLayer?: boolean;
   /** 是否显示前景场景。 */
   showForegroundLayer?: boolean;
+  /** 是否显示位于背景图和前景图之间的磁环线稿。 */
+  showRingLayer?: boolean;
   /** 是否显示手机壳模板覆盖层。 */
   showCaseOverlay?: boolean;
   /** 手机壳模板底图，优先取机型接口配置，没有时使用默认图。 */
@@ -122,6 +124,8 @@ type DiyEditorCanvasProps = {
   caseBackImageUri?: string;
   /** modelDrawImg 线稿图，用于精调页显示并识别壳体内侧裁剪边界，不参与最终合成。 */
   caseLineImageUri?: string;
+  /** modelRingImg 磁环线稿，仅带磁吸规格时显示。 */
+  caseRingImageUri?: string;
   /** modelEditImg 镜头编辑图，显示在最终合成最顶层。 */
   caseMaskImageUri?: string;
   /** 是否使用透明画布背景，导出 3D 贴图时启用。 */
@@ -134,6 +138,8 @@ type DiyEditorCanvasProps = {
   ignoreElementOpacity?: boolean;
   /** 当前画布的异步图片变体是否已经可以安全截图。 */
   onRenderReadyChange?: (ready: boolean) => void;
+  /** iOS 静态字体测得单行内容宽度后更新当前文字图层。 */
+  onTextContentWidthChange?: (elementId: string, width: number) => void;
 };
 
 /**
@@ -175,16 +181,19 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     backgroundLayerOpacity = 1,
     showBackgroundLayer = true,
     showForegroundLayer = true,
+    showRingLayer = false,
     showCaseOverlay = true,
     caseBaseImageUri,
     caseBackImageUri,
     caseLineImageUri,
+    caseRingImageUri,
     caseMaskImageUri,
     transparentBackground = false,
     clipInteractionToViewport = false,
     showOverflowPreview = false,
     ignoreElementOpacity = false,
     onRenderReadyChange,
+    onTextContentWidthChange,
   },
   ref
 ) {
@@ -222,6 +231,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     [caseLineImageUri]
   );
   const [resolvedCaseLineImageUri, setResolvedCaseLineImageUri] = useState(lineArtPreviewUri);
+  const [resolvedCaseRingImageUri, setResolvedCaseRingImageUri] = useState(caseRingImageUri);
   const [resolvedCaseMaskImageUri, setResolvedCaseMaskImageUri] = useState(caseMaskImageUri);
   const [lineArtClipState, setLineArtClipState] = useState<{
     uri?: string;
@@ -241,6 +251,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     : resolvedCaseMaskImageUri
       ? { uri: resolvedCaseMaskImageUri }
       : undefined;
+  const caseRingSource = resolvedCaseRingImageUri ? { uri: resolvedCaseRingImageUri } : undefined;
   const isLineArtClipReady =
     !resolvedCaseLineImageUri ||
     (lineArtClipState.resolved && lineArtClipState.uri === resolvedCaseLineImageUri);
@@ -263,8 +274,9 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       // 线稿图仅用于展示与圆角检测，走 OSS 缩略图(低清)即可；
       // 尺寸读取与合成链路在 workspace 侧仍使用原始高清 URL。
       resolveCachedDeviceAssetUri(lineArtPreviewUri, { strategy: 'fast', priority: 'high' }),
+      resolveCachedDeviceAssetUri(caseRingImageUri, { strategy: 'fast', priority: 'high' }),
       resolveCachedDeviceAssetUri(caseMaskImageUri, { strategy: 'fast', priority: 'high' }),
-    ]).then(([baseUri, backUri, lineUri, maskUri]) => {
+    ]).then(([baseUri, backUri, lineUri, ringUri, maskUri]) => {
       if (cancelled) {
         return;
       }
@@ -272,13 +284,14 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       setResolvedCaseBaseImageUri(baseUri || caseBaseImageUri);
       setResolvedCaseBackImageUri(backUri || caseBackImageUri);
       setResolvedCaseLineImageUri(lineUri || lineArtPreviewUri);
+      setResolvedCaseRingImageUri(ringUri || caseRingImageUri);
       setResolvedCaseMaskImageUri(maskUri || caseMaskImageUri);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [caseBackImageUri, caseBaseImageUri, caseLineImageUri, caseMaskImageUri, lineArtPreviewUri]);
+  }, [caseBackImageUri, caseBaseImageUri, caseLineImageUri, caseMaskImageUri, caseRingImageUri, lineArtPreviewUri]);
 
   useEffect(() => {
     let cancelled = false;
@@ -495,6 +508,9 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           scaleCanvasValue={stableScaleCanvasValue}
           onPress={() => onPressElement(element)}
           ignoreOpacity={ignoreElementOpacity || forceOpaque}
+          onTextContentWidthChange={
+            textStylePreview?.elementId === element.id ? undefined : onTextContentWidthChange
+          }
         />
       );
     },
@@ -513,6 +529,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       stableScaleCanvasValue,
       onPressElement,
       ignoreElementOpacity,
+      onTextContentWidthChange,
     ]
   );
 
@@ -579,6 +596,14 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           )
           : null}
       </View>
+
+      {showRingLayer && caseRingSource ? (
+        <Image
+          source={caseRingSource}
+          resizeMode={CASE_TEMPLATE_RESIZE_MODE}
+          style={{ position: 'absolute', inset: 0, width: canvasWidth, height: canvasHeight }}
+        />
+      ) : null}
 
       <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
         {showForegroundLayer
@@ -755,6 +780,8 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               backgroundLayerOpacity={backgroundLayerOpacity}
               showBackgroundLayer={showBackgroundLayer}
               showForegroundLayer={showForegroundLayer}
+              showRingLayer={showRingLayer}
+              ringImageUri={resolvedCaseRingImageUri}
               onPressElement={onPressElement}
             />
           </View>

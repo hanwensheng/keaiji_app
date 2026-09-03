@@ -35,6 +35,8 @@ export type CatalogModel = {
   caseBackImageUri?: string;
   /** 手机壳线稿透明图，用于标识可编辑区域，显示在底图和用户图层之间。 */
   caseLineImageUri?: string;
+  /** 手机壳磁环线稿，仅带磁吸规格时显示在背景图和前景图之间。 */
+  caseRingImageUri?: string;
   /** 机型定位图(modelCutterImg)，仅用于下单支付时工厂印刷图合成，不参与编辑画布渲染。 */
   caseKnifeImageUri?: string;
   /** 机型带磁环定位图(modelCutterRingImg)，仅在选择"带磁环"时的前景合成使用。 */
