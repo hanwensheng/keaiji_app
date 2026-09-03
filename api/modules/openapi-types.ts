@@ -267,6 +267,8 @@ export type BizModelBeanVO = {
   isShow?: number;
   modelDrawImg?: string;
   modelEditImg?: string;
+  /** 带磁吸规格在 DIY 编辑与 3D 预览中展示的磁环线稿。 */
+  modelRingImg?: string;
   /** 机型定位图(工厂印刷合成用)。 */
   modelCutterImg?: string;
   /** 机型带磁环定位图(工厂印刷合成用,仅带磁环前景)。 */

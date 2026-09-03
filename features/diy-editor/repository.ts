@@ -450,6 +450,7 @@ type DiyDraftModelPatch = Pick<
   | 'caseBackImageUri'
   | 'caseMaterialImageUri'
   | 'caseLineImageUri'
+  | 'caseRingImageUri'
   | 'caseKnifeImageUri'
   | 'caseKnifeRingImageUri'
   | 'caseMaskImageUri'
@@ -496,6 +497,8 @@ function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftMod
       changed = true;
     }
   }
+  // 磁环线稿同样是目录资源。刷新时允许补齐旧草稿，保留既有地址保证已保存预览稳定。
+  updateField('caseRingImageUri', false);
   // 定位图例外:决定工厂印刷合成产物内容,目录刷新后必须跟随最新 URL,不能走快照保护。
   {
     const nextKnifeImageUri = patch.caseKnifeImageUri;
@@ -948,6 +951,7 @@ export async function createDiyDraft(params: {
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
   caseLineImageUri?: string;
+  caseRingImageUri?: string;
   caseKnifeImageUri?: string;
   caseKnifeRingImageUri?: string;
   caseMaskImageUri?: string;
@@ -979,6 +983,7 @@ export async function loadOrCreateDiyDraft(params: {
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
   caseLineImageUri?: string;
+  caseRingImageUri?: string;
   caseKnifeImageUri?: string;
   caseKnifeRingImageUri?: string;
   caseMaskImageUri?: string;
@@ -1016,6 +1021,7 @@ export async function resolveDiyDraftSession(params: {
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
   caseLineImageUri?: string;
+  caseRingImageUri?: string;
   caseKnifeImageUri?: string;
   caseKnifeRingImageUri?: string;
   caseMaskImageUri?: string;
@@ -1106,6 +1112,7 @@ export async function resolveDiyDraftSession(params: {
         caseBackImageUri: params.caseBackImageUri,
         caseMaterialImageUri: params.caseMaterialImageUri,
         caseLineImageUri: params.caseLineImageUri,
+        caseRingImageUri: params.caseRingImageUri,
         caseKnifeImageUri: params.caseKnifeImageUri,
         caseKnifeRingImageUri: params.caseKnifeRingImageUri,
         caseMaskImageUri: params.caseMaskImageUri,
@@ -1256,6 +1263,7 @@ export async function replaceDraftDevice(
     caseBackImageUri?: string;
     caseMaterialImageUri?: string;
     caseLineImageUri?: string;
+    caseRingImageUri?: string;
     caseKnifeImageUri?: string;
     caseKnifeRingImageUri?: string;
     caseMaskImageUri?: string;
@@ -1280,6 +1288,7 @@ export async function replaceDraftDevice(
   draft.product.caseBackImageUri = params.caseBackImageUri;
   draft.product.caseMaterialImageUri = params.caseMaterialImageUri;
   draft.product.caseLineImageUri = params.caseLineImageUri;
+  draft.product.caseRingImageUri = params.caseRingImageUri;
   draft.product.caseKnifeImageUri = params.caseKnifeImageUri;
   draft.product.caseKnifeRingImageUri = params.caseKnifeRingImageUri;
   draft.product.caseMaskImageUri = params.caseMaskImageUri;

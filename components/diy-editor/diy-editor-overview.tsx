@@ -195,10 +195,15 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, 
             interactiveSceneKey={undefined}
             showBackgroundLayer={mode === 'dual'}
             showForegroundLayer={mode === 'single' || activeScene === 'foreground'}
+            showRingLayer={Boolean(
+              draft.product.caseRingImageUri &&
+                draft.product.materialVariantKey?.toLowerCase() === 'mag-safe'
+            )}
             backgroundLayerOpacity={mode === 'dual' && activeScene === 'foreground' ? draft.scenes.foreground.backgroundOpacity : 1}
             showCaseOverlay
             caseBaseImageUri={draft.product.caseBaseImageUri}
             caseBackImageUri={draft.product.caseBackImageUri}
+            caseRingImageUri={draft.product.caseRingImageUri}
             caseMaskImageUri={draft.product.caseMaskImageUri}
           />
           {!hasCurrentContent ? (
