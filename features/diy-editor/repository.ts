@@ -1709,6 +1709,33 @@ async function uploadCutoutAssetToRemote(asset: DiyDraftAsset) {
   }
 }
 
+async function persistRemoteCutoutAsset(params: {
+  draftId: string;
+  remoteId?: string;
+  remoteUri: string;
+  fileName?: string;
+  width: number;
+  height: number;
+  derivedFromAssetId?: string;
+}) {
+  const localCutoutAsset = await copyLocalImageToDraft(params.draftId, {
+    uri: params.remoteUri,
+    fileName: params.fileName,
+    mimeType: 'image/png',
+    width: params.width,
+    height: params.height,
+    source: 'generated',
+    kind: 'cutout-result',
+    derivedFromAssetId: params.derivedFromAssetId,
+  });
+
+  return {
+    ...localCutoutAsset,
+    remoteId: params.remoteId,
+    remoteUri: params.remoteUri,
+  } satisfies DiyDraftAsset;
+}
+
 /** 已上传且可预览、但尚未写入草稿的抠图结果。 */
 export type PreparedSelectedImageCutout = {
   elementId: string;
@@ -1809,20 +1836,18 @@ export async function replaceImageWithCutoutResult(params: {
     return null;
   }
 
-  const now = createNowIsoString();
-  const cutoutAsset: DiyDraftAsset = {
-    ...sourceAsset,
-    id: createDiyId('asset'),
-    fileName: params.preparedCutout.fileName,
-    uri: params.preparedCutout.remoteUri,
+  const persistedCutoutAsset = await persistRemoteCutoutAsset({
+    draftId: params.draftId,
     remoteId: params.preparedCutout.remoteId,
     remoteUri: params.preparedCutout.remoteUri,
-    mimeType: 'image/png',
+    fileName: params.preparedCutout.fileName,
     width: params.preparedCutout.width,
     height: params.preparedCutout.height,
-    source: 'generated',
-    kind: 'cutout-result',
     derivedFromAssetId: sourceAsset.id,
+  });
+  const now = createNowIsoString();
+  const cutoutAsset: DiyDraftAsset = {
+    ...persistedCutoutAsset,
     createdAt: now,
   };
 
@@ -1896,9 +1921,24 @@ export async function storePendingCutoutAsset(params: {
     source: 'generated',
     derivedFromAssetId: params.derivedFromAssetId,
   });
-  const savedAsset = await uploadCutoutAssetToRemote(localSavedAsset);
+  const uploadedAsset = await uploadCutoutAssetToRemote(localSavedAsset);
+  const remoteUri = uploadedAsset.remoteUri;
 
-  savedAsset.fileName = params.name || savedAsset.fileName;
+  if (!remoteUri) {
+    throw new Error('抠图失败，请稍后重试。');
+  }
+
+  const savedAsset = await persistRemoteCutoutAsset({
+    draftId: params.draftId,
+    remoteId: uploadedAsset.remoteId,
+    remoteUri,
+    fileName: params.name || uploadedAsset.fileName,
+    width: uploadedAsset.width,
+    height: uploadedAsset.height,
+    derivedFromAssetId: params.derivedFromAssetId,
+  });
+  deleteFileIfExists(localSavedAsset.uri);
+
   draft.assets = [savedAsset, ...draft.assets.filter((item) => item.id !== savedAsset.id)];
   draft.pendingCutoutAssetId = savedAsset.id;
   draft.pendingCutoutSceneKey = params.scene;
