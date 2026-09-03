@@ -13,9 +13,7 @@ import { SelectionPageShell } from '@/components/select/selection-page-shell';
 import {
   EFFECT_OPTIONS,
   MATERIAL_OPTIONS,
-  MATERIAL_VARIANTS,
   getOptionTitleByKey,
-  getSecondaryTitleByKey,
 } from '@/components/select/select-options';
 import { ConfirmActionSheet } from '@/components/ui/confirm-action-sheet';
 import { DraftDeleteDialogModal } from '@/components/select/draft-delete-dialog-modal';
@@ -547,7 +545,6 @@ export function SelectCraftScreen() {
   const [selectedEffectLabel, setSelectedEffectLabel] = useState<string | null>(null);
   const [selectedMaterialKey, setSelectedMaterialKey] = useState<string | null>(null);
   const [selectedMaterialLabel, setSelectedMaterialLabel] = useState<string | null>(null);
-  const [selectedVariantKey, setSelectedVariantKey] = useState<string | null>(null);
   const [currentDraftId, setCurrentDraftId] = useState<string | null>(
     getSingleParam(params.draftId) ?? null
   );
@@ -823,7 +820,6 @@ export function SelectCraftScreen() {
       setSelectedEffectLabel(null);
       setSelectedMaterialKey(null);
       setSelectedMaterialLabel(null);
-      setSelectedVariantKey(null);
       setDiySummary(null);
       setPreviewModelAssets({});
       setActiveHomePrimaryTab('craft');
@@ -838,7 +834,6 @@ export function SelectCraftScreen() {
     setSelectedEffectLabel(nextDraft.product.effectLabel ?? null);
     setSelectedMaterialKey(nextDraft.product.materialKey ?? null);
     setSelectedMaterialLabel(nextDraft.product.materialLabel ?? null);
-    setSelectedVariantKey(nextDraft.product.materialVariantKey ?? null);
     setDiySummary(nextDraft.summary);
     setPreviewModelAssets({
       caseBackImageUri: nextDraft.product.caseBackImageUri,
@@ -875,7 +870,6 @@ export function SelectCraftScreen() {
     setSelectedEffectLabel(null);
     setSelectedMaterialKey(null);
     setSelectedMaterialLabel(null);
-    setSelectedVariantKey(null);
     setDiySummary(null);
     setPreviewModelAssets({});
     setActiveHomePrimaryTab('craft');
@@ -892,7 +886,6 @@ export function SelectCraftScreen() {
     setSelectedEffectLabel(nextDraft.product.effectLabel ?? null);
     setSelectedMaterialKey(nextDraft.product.materialKey ?? null);
     setSelectedMaterialLabel(nextDraft.product.materialLabel ?? null);
-    setSelectedVariantKey(nextDraft.product.materialVariantKey ?? null);
     setDiySummary(nextDraft.summary);
     setPreviewModelAssets({
       caseBackImageUri: nextDraft.product.caseBackImageUri,
@@ -966,18 +959,14 @@ export function SelectCraftScreen() {
     selectedEffectLabel || getOptionTitleByKey(EFFECT_OPTIONS, selectedEffectKey);
   const selectedMaterialTitle =
     selectedMaterialLabel || getOptionTitleByKey(MATERIAL_OPTIONS, selectedMaterialKey);
-  const selectedVariantTitle = getSecondaryTitleByKey(MATERIAL_VARIANTS, selectedVariantKey);
-  const materialValue =
-    selectedMaterialTitle && selectedVariantTitle
-      ? selectedMaterialTitle
-      : selectedMaterialTitle || undefined;
+  const materialValue = selectedMaterialTitle || undefined;
   // 第 3 步只展示编辑器导出的最终合成图，不用原始素材冒充成品。
   const latestDesignPreviewUri = diySummary?.renderedPreviewUri;
   const designPreviewSource =
     diySummary?.hasEditorContent && latestDesignPreviewUri ? { uri: latestDesignPreviewUri } : undefined;
   const hasCompletedEffectStep = Boolean(selectedEffectKey || selectedEffectLabel || diySummary?.hasEffectSelection);
   const hasCompletedMaterialStep = Boolean(
-    selectedMaterialKey || selectedMaterialLabel || selectedVariantKey || diySummary?.hasMaterialSelection
+    selectedMaterialKey || selectedMaterialLabel || diySummary?.hasMaterialSelection
   );
   const hasCompletedEditorStep = Boolean(diySummary?.hasEditorContent);
   const hasPreviewBackground = Boolean(
@@ -1104,7 +1093,6 @@ export function SelectCraftScreen() {
         setSelectedEffectLabel(nextDraft.product.effectLabel ?? null);
         setSelectedMaterialKey(nextDraft.product.materialKey ?? null);
         setSelectedMaterialLabel(nextDraft.product.materialLabel ?? null);
-        setSelectedVariantKey(nextDraft.product.materialVariantKey ?? null);
         setDiySummary(nextDraft.summary);
         setPreviewModelAssets({
           caseBackImageUri: nextDraft.product.caseBackImageUri,
@@ -1203,7 +1191,6 @@ export function SelectCraftScreen() {
       setSelectedEffectLabel(latestDraft.product.effectLabel ?? null);
       setSelectedMaterialKey(latestDraft.product.materialKey ?? null);
       setSelectedMaterialLabel(latestDraft.product.materialLabel ?? null);
-      setSelectedVariantKey(latestDraft.product.materialVariantKey ?? null);
     }
 
     previewOpeningRef.current = true;
@@ -1352,7 +1339,6 @@ export function SelectCraftScreen() {
       setSelectedEffectLabel(null);
       setSelectedMaterialKey(null);
       setSelectedMaterialLabel(null);
-      setSelectedVariantKey(null);
       setDiySummary(null);
       setPreviewModelAssets({});
     } finally {
@@ -1497,15 +1483,14 @@ export function SelectCraftScreen() {
 
                 <StepCard
                   index="2."
-                  title="选择手机壳材质"
-                  subtitle="素肌壳质感高级/晶透壳简约"
+                  title="选择规格"
+                  subtitle="裸壳/磁环"
                   value={materialValue}
-                  secondaryValue={selectedVariantTitle || undefined}
                   active={hasCompletedMaterialStep}
                   showPreview
                   previewSource={selectedMaterialPreviewSource}
                   previewResizeMode="cover"
-                  selectedDescription="素肌壳质感高级/晶透壳简约"
+                  selectedDescription="裸壳/磁环"
                   onPressPreview={handleOpenMaterialSelection}
                   onPress={handleOpenMaterialSelection}
                   scaleSize={scaleSize}

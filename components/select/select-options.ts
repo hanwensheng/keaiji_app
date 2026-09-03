@@ -1,20 +1,9 @@
-import type {
-  SelectionOption,
-  SelectionSecondaryOption,
-} from '@/components/select/selection-option-page';
+import type { SelectionOption } from '@/components/select/selection-option-page';
 import type { DiyCraftMode } from '@/features/diy-editor/types';
 
 export const EFFECT_OPTIONS: SelectionOption[] = [];
 
 export const MATERIAL_OPTIONS: SelectionOption[] = [];
-
-/**
- * 材质页二级规格选项。
- */
-export const MATERIAL_VARIANTS: SelectionSecondaryOption[] = [
-  { key: 'bare-shell', title: '裸壳' },
-  { key: 'mag-safe', title: '磁环' },
-];
 
 export const IMAGE_OPTIONS: string[] = [];
 
@@ -22,16 +11,6 @@ export const IMAGE_OPTIONS: string[] = [];
  * 根据 key 获取选项标题。
  */
 export function getOptionTitleByKey(options: SelectionOption[], key?: string | null) {
-  return options.find((item) => item.key === key)?.title;
-}
-
-/**
- * 根据 key 获取二级规格标题。
- */
-export function getSecondaryTitleByKey(
-  options: SelectionSecondaryOption[],
-  key?: string | null
-) {
   return options.find((item) => item.key === key)?.title;
 }
 
