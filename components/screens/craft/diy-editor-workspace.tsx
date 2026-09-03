@@ -704,6 +704,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   >("overview");
   const [fineEditorConfirming, setFineEditorConfirming] = useState(false);
   const [rulerMode, setRulerMode] = useState<DiyEditorRulerMode>("scale");
+  const [activeFineEditorTool, setActiveFineEditorTool] = useState<
+    "scale" | "rotate" | "cutout" | "outline" | "text"
+  >("scale");
+  const fineEditorReturnToolRef = useRef<DiyEditorRulerMode>("rotate");
   const [editorViewportHeight, setEditorViewportHeight] = useState(0);
   const [editingTextElementId, setEditingTextElementId] = useState<string>();
   const [textInputRequestVersion, setTextInputRequestVersion] = useState(0);
@@ -934,11 +938,34 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     selectedElementRef.current = selectedElement;
   }, [selectedElement]);
   useEffect(() => {
+    if (selectedElement?.type === "text") {
+      setActiveFineEditorTool("text");
+      return;
+    }
+
+    if (selectedElement?.type === "image" || selectedElement?.type === "cutout") {
+      setRulerMode("rotate");
+      setActiveFineEditorTool("rotate");
+    }
+  }, [selectedElement?.id, selectedElement?.type]);
+  useEffect(() => {
     if (editingTextElementId && selectedTextElement?.id !== editingTextElementId) {
       setEditingTextElementId(undefined);
     }
   }, [editingTextElementId, selectedTextElement?.id]);
   const handleOpenImageOutline = imageOutlineEditor.open;
+
+  useEffect(() => {
+    if (activeFineEditorTool === "cutout" && !selectedImageCutout.state) {
+      setActiveFineEditorTool(fineEditorReturnToolRef.current);
+    }
+  }, [activeFineEditorTool, selectedImageCutout.state]);
+
+  useEffect(() => {
+    if (activeFineEditorTool === "outline" && !imageOutlineEditor.draft) {
+      setActiveFineEditorTool(fineEditorReturnToolRef.current);
+    }
+  }, [activeFineEditorTool, imageOutlineEditor.draft]);
 
   useEffect(() => {
     if (workspaceMode !== "fine-editor") {
@@ -1959,6 +1986,21 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     setTextInputRequestVersion((current) => current + 1);
   }, [fineEditorConfirming, isCuttingOut]);
 
+  const handleTextKeyboardVisibilityChange = useCallback((visible: boolean) => {
+    if (visible) {
+      setActiveFineEditorTool("text");
+    }
+  }, []);
+
+  const handleSelectFineEditorRulerMode = useCallback(
+    (nextMode: DiyEditorRulerMode) => {
+      setEditingTextElementId(undefined);
+      setRulerMode(nextMode);
+      setActiveFineEditorTool(nextMode);
+    },
+    [],
+  );
+
   const handleCutoutSelectedImage = selectedImageCutout.start;
   const handleConfirmSelectedImageCutout = selectedImageCutout.confirm;
 
@@ -2647,7 +2689,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               }}
               onPressSelectedText={handlePressSelectedText}
               onDoubleTapFillImage={handleDoubleTapFillImage}
-              onSelectTransformMode={setRulerMode}
+              onSelectTransformMode={handleSelectFineEditorRulerMode}
               viewportScale={1}
               displayScale={canvasDisplayScale}
               interactionWidth={contentWidth}
@@ -2685,6 +2727,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               overflow: "hidden",
               zIndex: 30,
               elevation: 30,
+              display: activeFineEditorTool === "text" ? "none" : "flex",
             }}
           >
             <DiyEditorRuler
@@ -2897,9 +2940,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             { key: "text", label: "文字" },
           ].map((item) => {
             const isRulerMode = item.key === "scale" || item.key === "rotate";
-            const active = isRulerMode && rulerMode === item.key;
+            const active = activeFineEditorTool === item.key;
             const enabled =
-              (isRulerMode && !fineEditorConfirming && !isCuttingOut) ||
+              (isRulerMode &&
+                !fineEditorConfirming &&
+                !isCuttingOut) ||
               (item.key === "cutout" &&
                 selectedElement?.type === "image" &&
                 !fineEditorConfirming &&
@@ -2916,21 +2961,28 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                 disabled={!enabled}
                 onPress={() => {
                   if (item.key === "scale" || item.key === "rotate") {
-                    setRulerMode(item.key as DiyEditorRulerMode);
+                    handleSelectFineEditorRulerMode(item.key);
                     return;
                   }
 
                   if (item.key === "cutout") {
+                    fineEditorReturnToolRef.current =
+                      activeFineEditorTool === "scale" ? "scale" : "rotate";
+                    setActiveFineEditorTool("cutout");
                     void handleCutoutSelectedImage();
                     return;
                   }
 
                   if (item.key === "outline") {
+                    fineEditorReturnToolRef.current =
+                      activeFineEditorTool === "scale" ? "scale" : "rotate";
+                    setActiveFineEditorTool("outline");
                     handleOpenImageOutline();
                     return;
                   }
 
                   if (item.key === "text") {
+                    setActiveFineEditorTool("text");
                     handlePressTool("text");
                   }
                 }}
@@ -3024,6 +3076,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         requestVersion={textInputRequestVersion}
         disabled={fineEditorConfirming || isCuttingOut}
         onChangeText={updateSelectedTextContent}
+        onKeyboardVisibilityChange={handleTextKeyboardVisibilityChange}
       />
 
       <DiyImagePanel

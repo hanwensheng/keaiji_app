@@ -1219,6 +1219,10 @@ export function SelectCraftScreen() {
         baseTextureUri: nextPreviewAssets.caseBackImageUri ?? nextPreviewAssets.caseBaseImageUri,
         caseMaterialTextureUri: nextPreviewAssets.caseMaterialImageUri,
         maskTextureUri: nextPreviewAssets.caseMaskImageUri,
+        ringTextureUri:
+          latestDraft?.product.materialVariantKey?.toLowerCase() === 'mag-safe'
+            ? latestDraft.product.caseRingImageUri
+            : undefined,
         ...previewTextures,
         allowZRotation: false,
       });

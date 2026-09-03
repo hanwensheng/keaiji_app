@@ -16,6 +16,8 @@ export type PreviewSessionPayload = {
   backgroundTextureUri?: string;
   backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
+  /** 磁环线稿；Viewer 与前景设计图合成后映射到 foreground mesh。 */
+  ringTextureUri?: string;
   texturesReady?: boolean;
   maskTextureUri?: string;
   allowZRotation?: boolean;

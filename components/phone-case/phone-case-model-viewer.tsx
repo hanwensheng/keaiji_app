@@ -23,6 +23,7 @@ type PhoneCaseModelViewerProps = {
   backgroundTextureUri?: string;
   backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
+  ringTextureUri?: string;
   renderModelAsAuthored?: boolean;
   allowZRotation?: boolean;
   autoRotateOnReady?: boolean;
@@ -53,6 +54,7 @@ function buildViewerSignature({
   backgroundTextureUri,
   backgroundLayerOpacity,
   foregroundTextureUri,
+  ringTextureUri,
   renderModelAsAuthored,
 }: Pick<
   PhoneCaseModelViewerProps,
@@ -62,6 +64,7 @@ function buildViewerSignature({
   | 'backgroundTextureUri'
   | 'backgroundLayerOpacity'
   | 'foregroundTextureUri'
+  | 'ringTextureUri'
   | 'renderModelAsAuthored'
 >) {
   return [
@@ -71,6 +74,7 @@ function buildViewerSignature({
     backgroundTextureUri ?? '',
     backgroundLayerOpacity ?? '',
     foregroundTextureUri ?? '',
+    ringTextureUri ?? '',
     renderModelAsAuthored ? 'authored' : 'mapped',
   ].join('|');
 }
@@ -84,6 +88,7 @@ export function hasLoadedPhoneCaseViewerPreview(
     | 'backgroundTextureUri'
     | 'backgroundLayerOpacity'
     | 'foregroundTextureUri'
+    | 'ringTextureUri'
     | 'renderModelAsAuthored'
   >
 ) {
@@ -164,6 +169,7 @@ function buildModelHtml(params: {
   backgroundTextureUri?: string;
   backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
+  ringTextureUri?: string;
   renderModelAsAuthored?: boolean;
   allowZRotation: boolean;
   cameraFitScale?: number;
@@ -1459,9 +1465,10 @@ ${viewerBundleSource}
 
 async function init() {
       setStatus('贴图加载中...');
-      const [rawBackgroundTexture, rawForegroundTexture] = await Promise.all([
+      const [rawBackgroundTexture, rawForegroundTexture, rawRingTexture] = await Promise.all([
         loadTexture(config.backgroundTextureUri),
         loadTexture(config.foregroundTextureUri),
+        loadTexture(config.ringTextureUri),
       ]);
 
       setStatus('模型渲染中...');
@@ -1494,7 +1501,23 @@ async function init() {
             );
             const backgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background', resolvedBackgroundUvBounds);
             const editableBackgroundTexture = createUvAtlasTexture(rawBackgroundTexture, 'background-editable', resolvedForegroundUvBounds);
-            const foregroundTexture = createUvAtlasTexture(rawForegroundTexture, 'foreground', resolvedForegroundUvBounds);
+            // 先分别按前景 mesh 的 UV 生成图集，再叠加。直接合成原始长图会先
+            // 变成正方形，导致后续图集转换丢失前景内容区比例并拉伸图案。
+            const ringTexture = createUvAtlasTexture(
+              rawRingTexture,
+              'ring',
+              resolvedForegroundUvBounds
+            );
+            const userForegroundTexture = createUvAtlasTexture(
+              rawForegroundTexture,
+              'foreground',
+              resolvedForegroundUvBounds
+            );
+            const foregroundTexture = createLayerCompositeTexture(
+              ringTexture,
+              userForegroundTexture,
+              1
+            );
             const meshNames = [];
             let appliedBackground = false;
             let appliedForeground = false;
@@ -1665,6 +1688,7 @@ function PhoneCaseModelViewerBase({
   backgroundTextureUri,
   backgroundLayerOpacity = 1,
   foregroundTextureUri,
+  ringTextureUri,
   renderModelAsAuthored = false,
   allowZRotation = false,
   autoRotateOnReady = false,
@@ -1698,6 +1722,7 @@ function PhoneCaseModelViewerBase({
         backgroundTextureUri,
         backgroundLayerOpacity,
         foregroundTextureUri,
+        ringTextureUri,
         renderModelAsAuthored,
       }),
     [
@@ -1706,6 +1731,7 @@ function PhoneCaseModelViewerBase({
       baseTextureUri,
       caseMaterialTextureUri,
       foregroundTextureUri,
+      ringTextureUri,
       renderModelAsAuthored,
       modelUrl,
     ]
@@ -1724,6 +1750,7 @@ function PhoneCaseModelViewerBase({
     backgroundTextureUri?: string;
     backgroundLayerOpacity?: number;
     foregroundTextureUri?: string;
+    ringTextureUri?: string;
   }>({});
   const resolvedBackgroundColor = backgroundColor || '#FFFFFF';
   const isBlackPresentation = presentationMode === 'black' || presentationMode === 'blackGrid';
@@ -1841,6 +1868,7 @@ function PhoneCaseModelViewerBase({
       backgroundTextureUri,
       backgroundLayerOpacity,
       foregroundTextureUri,
+      ringTextureUri,
       renderModelAsAuthored,
       allowZRotation,
       autoRotateOnReady,
@@ -1855,6 +1883,7 @@ function PhoneCaseModelViewerBase({
     baseTextureUri,
     caseMaterialTextureUri,
     foregroundTextureUri,
+    ringTextureUri,
     renderModelAsAuthored,
     modelUrl,
     modelViewportOffsetX,
@@ -1870,8 +1899,9 @@ function PhoneCaseModelViewerBase({
       resolveTextureForWebView(caseMaterialTextureUri),
       resolveTextureForWebView(backgroundTextureUri),
       resolveTextureForWebView(foregroundTextureUri),
+      resolveTextureForWebView(ringTextureUri),
     ])
-      .then(([nextBaseTextureUri, nextCaseMaterialTextureUri, nextBackgroundTextureUri, nextForegroundTextureUri]) => {
+      .then(([nextBaseTextureUri, nextCaseMaterialTextureUri, nextBackgroundTextureUri, nextForegroundTextureUri, nextRingTextureUri]) => {
         if (cancelled) {
           return;
         }
@@ -1882,6 +1912,7 @@ function PhoneCaseModelViewerBase({
           backgroundTextureUri: nextBackgroundTextureUri,
           backgroundLayerOpacity,
           foregroundTextureUri: nextForegroundTextureUri,
+          ringTextureUri: nextRingTextureUri,
         });
         setTexturesReady(true);
       })
@@ -1902,6 +1933,7 @@ function PhoneCaseModelViewerBase({
           backgroundTextureUri,
           backgroundLayerOpacity,
           foregroundTextureUri,
+          ringTextureUri,
         });
         setTexturesReady(true);
       });
@@ -1915,6 +1947,7 @@ function PhoneCaseModelViewerBase({
     backgroundTextureUri,
     backgroundLayerOpacity,
     foregroundTextureUri,
+    ringTextureUri,
   ]);
 
   useEffect(() => {
@@ -1968,6 +2001,7 @@ function PhoneCaseModelViewerBase({
         backgroundTextureUri: resolvedTextures.backgroundTextureUri,
         backgroundLayerOpacity: resolvedTextures.backgroundLayerOpacity,
         foregroundTextureUri: resolvedTextures.foregroundTextureUri,
+        ringTextureUri: resolvedTextures.ringTextureUri,
         renderModelAsAuthored,
         allowZRotation,
         cameraFitScale: cameraFitScaleRef.current,
@@ -1992,6 +2026,7 @@ function PhoneCaseModelViewerBase({
       resolvedTextures.baseTextureUri,
       resolvedTextures.caseMaterialTextureUri,
       resolvedTextures.foregroundTextureUri,
+      resolvedTextures.ringTextureUri,
       renderModelAsAuthored,
       usingDefaultModel,
       viewerBundleSource,

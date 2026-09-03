@@ -25,6 +25,7 @@ type PhoneCaseDesignPreviewProps = {
   backgroundTextureUri?: string;
   backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
+  ringTextureUri?: string;
   renderModelAsAuthored?: boolean;
   maskTextureUri?: string;
   fallbackImageUri?: string;
@@ -56,6 +57,7 @@ export function PhoneCaseDesignPreview({
   backgroundTextureUri,
   backgroundLayerOpacity = 1,
   foregroundTextureUri,
+  ringTextureUri,
   renderModelAsAuthored = false,
   maskTextureUri,
   fallbackImageUri,
@@ -95,6 +97,7 @@ export function PhoneCaseDesignPreview({
       backgroundTextureUri,
       backgroundLayerOpacity,
       foregroundTextureUri,
+      ringTextureUri,
       renderModelAsAuthored,
     });
   const [modelMountReady, setModelMountReady] = useState(!deferModelMount || hasWarmModelPreview);
@@ -175,6 +178,7 @@ export function PhoneCaseDesignPreview({
     modelUrl,
     backgroundTextureUri,
     foregroundTextureUri,
+    ringTextureUri,
     renderModelAsAuthored,
     baseTextureUri,
     caseMaterialTextureUri,
@@ -290,6 +294,7 @@ export function PhoneCaseDesignPreview({
         backgroundTextureUri={backgroundTextureUri}
         backgroundLayerOpacity={backgroundLayerOpacity}
         foregroundTextureUri={foregroundTextureUri}
+        ringTextureUri={ringTextureUri}
         renderModelAsAuthored={renderModelAsAuthored}
         allowZRotation={allowZRotation}
         autoRotateOnReady={autoRotateOnReady}

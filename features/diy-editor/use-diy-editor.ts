@@ -970,6 +970,13 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
           text || undefined,
           style
         );
+        const textOffset =
+          (scene.elements.filter((element) => element.type === 'text').length % 6) * 12;
+        nextElement.transform = {
+          ...nextElement.transform,
+          x: nextElement.transform.x + textOffset,
+          y: nextElement.transform.y + textOffset,
+        };
         insertedElementId = nextElement.id;
         scene.elements.push(nextElement);
       });
