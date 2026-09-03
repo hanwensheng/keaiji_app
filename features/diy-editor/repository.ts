@@ -43,6 +43,7 @@ import {
   cloneDraft,
   createDiyId,
   createEmptyDraft,
+  resetDraftFactoryComposite,
   createImageLikeElement,
   createNowIsoString,
   canAddDiyElement,
@@ -398,6 +399,9 @@ function clearDraftRenderedImages(draft: DiyDraft) {
   draft.printImg1RemoteUri = undefined;
   draft.printImg2Uri = undefined;
   draft.printImg2RemoteUri = undefined;
+  // 印刷图一旦失效,基于它合成的工厂合成图必然同样失效。
+  // 集中在此清空,避免修改点遗漏导致订单确认页复用上次合成的旧成图。
+  resetDraftFactoryComposite(draft);
 }
 
 /**
@@ -416,11 +420,7 @@ function clearDraftEditorContent(draft: DiyDraft) {
   draft.factoryTifGeneratedAt = undefined;
   draft.factoryTifTemplateKey = undefined;
   draft.factoryTifError = undefined;
-  draft.factoryCompositeStatus = 'idle';
-  draft.factoryCompositeImg1Uri = undefined;
-  draft.factoryCompositeImg2Uri = undefined;
-  draft.factoryCompositeGeneratedAt = undefined;
-  draft.factoryCompositeError = undefined;
+  // factoryComposite* 已由 clearDraftRenderedImages -> resetDraftFactoryComposite 统一清空。
   draft.pendingCutoutAssetId = undefined;
   draft.pendingCutoutSceneKey = undefined;
   draft.activeScene = draft.product.craftMode === 'dual' ? 'background' : 'foreground';
@@ -510,11 +510,13 @@ function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftMod
   updateField('caseMaterialImageUri', true);
   // 线稿图例外:只作为编辑底图与导出分辨率基准,不参与渲染产物;
   // 换线稿/目录刷新后必须跟随最新 URL,否则导出会按旧线稿尺寸生成印刷图(分辨率错误)。
+  let compositeRelevantAssetChanged = false;
   {
     const nextLineImageUri = patch.caseLineImageUri;
     if (nextLineImageUri && nextLineImageUri !== draft.product.caseLineImageUri) {
       draft.product.caseLineImageUri = nextLineImageUri;
       changed = true;
+      compositeRelevantAssetChanged = true;
     }
   }
   // 定位图例外:决定工厂印刷合成产物内容,目录刷新后必须跟随最新 URL,不能走快照保护。
@@ -523,11 +525,13 @@ function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftMod
     if (nextKnifeImageUri && nextKnifeImageUri !== draft.product.caseKnifeImageUri) {
       draft.product.caseKnifeImageUri = nextKnifeImageUri;
       changed = true;
+      compositeRelevantAssetChanged = true;
     }
     const nextKnifeRingImageUri = patch.caseKnifeRingImageUri;
     if (nextKnifeRingImageUri && nextKnifeRingImageUri !== draft.product.caseKnifeRingImageUri) {
       draft.product.caseKnifeRingImageUri = nextKnifeRingImageUri;
       changed = true;
+      compositeRelevantAssetChanged = true;
     }
   }
   updateField('caseMaskImageUri', true);
@@ -535,6 +539,12 @@ function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftMod
 
   if (!changed) {
     return false;
+  }
+
+  // 线稿/定位图变化只影响工厂合成产物,不应连带清掉用户已有的印刷/预览导出;
+  // 这里仅重置合成状态,使订单确认页按新输入重新合成,而不是复用旧定位图/旧尺寸的成图。
+  if (compositeRelevantAssetChanged) {
+    resetDraftFactoryComposite(draft);
   }
 
   if (shouldInvalidateRenderedImages) {

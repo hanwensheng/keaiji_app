@@ -60,6 +60,7 @@ import {
   moveSceneElementToEdge,
   removeSceneElement,
   replaceSceneElement,
+  resetDraftFactoryComposite,
 } from './utils';
 
 /**
@@ -153,6 +154,9 @@ function clearDraftRenderedImagesSnapshot(draft: DiyDraft) {
   draft.printImg1RemoteUri = undefined;
   draft.printImg2Uri = undefined;
   draft.printImg2RemoteUri = undefined;
+  // 编辑内容改动后旧印刷图即失效,基于它的工厂合成图也必须一并失效,
+  // 否则返回草稿/直接下单时会复用上次合成的旧成图。
+  resetDraftFactoryComposite(draft);
 }
 
 /**
@@ -1705,13 +1709,9 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
           nextDraft.printImg2RemoteUri = options.printImg2RemoteUri;
         }
         // 印刷图已更新，旧的工厂合成图（定位图叠加）随之失效。
-        // 必须重置状态，否则订单确认页会复用上次合成的旧成图。
+        // 必须重置状态(含输入指纹)，否则订单确认页会复用上次合成的旧成图。
         if (options?.printImg1Uri !== undefined || options?.printImg2Uri !== undefined) {
-          nextDraft.factoryCompositeStatus = 'idle';
-          nextDraft.factoryCompositeImg1Uri = undefined;
-          nextDraft.factoryCompositeImg2Uri = undefined;
-          nextDraft.factoryCompositeGeneratedAt = undefined;
-          nextDraft.factoryCompositeError = undefined;
+          resetDraftFactoryComposite(nextDraft);
         }
         nextDraft.updatedAt = createNowIsoString();
 
@@ -1782,13 +1782,9 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         nextDraft.printImg2RemoteUri = options.printImg2RemoteUri;
       }
       // 印刷图已更新，旧的工厂合成图（定位图叠加）随之失效。
-      // 必须重置状态，否则订单确认页会复用上次合成的旧成图。
+      // 必须重置状态(含输入指纹)，否则订单确认页会复用上次合成的旧成图。
       if (options?.printImg1Uri !== undefined || options?.printImg2Uri !== undefined) {
-        nextDraft.factoryCompositeStatus = 'idle';
-        nextDraft.factoryCompositeImg1Uri = undefined;
-        nextDraft.factoryCompositeImg2Uri = undefined;
-        nextDraft.factoryCompositeGeneratedAt = undefined;
-        nextDraft.factoryCompositeError = undefined;
+        resetDraftFactoryComposite(nextDraft);
       }
       nextDraft.updatedAt = createNowIsoString();
 

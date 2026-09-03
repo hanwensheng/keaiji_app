@@ -55,6 +55,13 @@ export type OrderProductSnapshot = {
   materialPrice?: number;
   unitSalePrice: number;
   unitOriginalPrice: number;
+  /**
+   * 创建订单时草稿的 updatedAt(设计版本戳)。
+   * 复用同草稿待支付订单前必须校验:草稿在设计版本戳之后发生过变更
+   * (重新设计/改规格等),旧待支付单即过期,必须新建订单并重新合成,
+   * 避免把旧设计的印刷图当成当前设计支付。
+   */
+  designUpdatedAt?: string;
 };
 
 export type OrderReview = {

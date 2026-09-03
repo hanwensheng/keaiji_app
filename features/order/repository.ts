@@ -8,6 +8,7 @@ import { getCurrentAccountStorageScope, loadAccountProfile, normalizePhoneNumber
 import { backfillDiyDraftCatalogIdentity } from '@/features/diy-editor/catalog-identity';
 import { loadDiyDraft, saveDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyCraftMode, DiyDraft } from '@/features/diy-editor/types';
+import { ensureFactoryCompositeForDraft } from '@/features/factory-composite';
 import { uploadImageToRemote } from '@/features/app-cache/upload-repository';
 import { getCachedGeneralSetting } from '@/features/general-setting/repository';
 import {
@@ -416,6 +417,8 @@ function mergeOrderProductSnapshot(
     materialId: remoteProduct.materialId ?? savedProduct.materialId,
     materialLabel: hasProductText(remoteProduct.materialLabel) ? remoteProduct.materialLabel : savedProduct.materialLabel,
     isRing: remoteProduct.isRing ?? savedProduct.isRing,
+    // 设计版本戳仅本地生成,远端不回传;刷新合并时以本地快照为准。
+    designUpdatedAt: remoteProduct.designUpdatedAt ?? savedProduct.designUpdatedAt,
   };
 }
 
@@ -1443,11 +1446,35 @@ function getWechatPayResultExtraInfo(result: WechatPayResult) {
   return result.extraInfo;
 }
 
-async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string): Promise<OrdOrderBean> {
+async function buildRemoteCreatePayload(
+  input: CreateOrderInput,
+  orderNo: string
+): Promise<{ payload: OrdOrderBean; designUpdatedAt?: string }> {
   let draft = input.sourceDraftId ? await loadDiyDraft(input.sourceDraftId) : null;
 
   if (draft) {
     draft = await backfillDiyDraftCatalogIdentity(draft);
+
+    // 合成图不缓存:每次下单前都在订单收口处强制重新合成,
+    // 上传给后端的 print 图必须来自"这一次"合成,杜绝复用历史旧图。
+    // 该步骤覆盖所有下单路径(编辑器提交/工艺页提交/再买一单),失败一律阻断,
+    // 不允许静默回退旧合成图或无定位点的裸设计图。
+    const composite = await ensureFactoryCompositeForDraft(draft.draftId);
+
+    if (composite.status !== 'ready') {
+      throw new Error(composite.error ?? '印刷图合成失败，请返回 DIY 编辑器重新提交制作。');
+    }
+
+    // 重新读取草稿,确保 resolveOrderPrintImages 拿到的是本次合成产物地址。
+    // 读不到说明草稿在支付过程中被删除,订单已无法代表该设计,必须失败而不是
+    // 拿着合成前的旧草稿对象继续(可能误传旧产物)。
+    const refreshedDraft = await loadDiyDraft(draft.draftId);
+
+    if (!refreshedDraft) {
+      throw new Error('当前设计草稿已被删除，请返回 DIY 编辑器重新提交制作。');
+    }
+
+    draft = refreshedDraft;
   }
 
   const isRing = resolveIsRingFromDraft(input, draft);
@@ -1487,7 +1514,11 @@ async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string
   const printImages = await resolveOrderPrintImages(draft, input.product);
   const showModel = await resolveOrderShowModel(input, draft);
 
-  return {
+  // 设计版本戳:取印刷图落库后草稿的 updatedAt(此刻之后草稿再无写入)。
+  // 用于待支付订单复用前校验"草稿是否仍是下单时的那一版设计"。
+  const designUpdatedAt = draft?.updatedAt;
+
+  const remotePayload: OrdOrderBean = {
     address: `${input.address.region}${input.address.addressLine}`.trim(),
     brandId,
     brandName,
@@ -1513,6 +1544,8 @@ async function buildRemoteCreatePayload(input: CreateOrderInput, orderNo: string
     showImg: printImages.previewUri,
     showModel,
   };
+
+  return { payload: remotePayload, designUpdatedAt };
 }
 
 export async function loadOrderRecords() {
@@ -1586,15 +1619,36 @@ export async function createPaidOrder(input: CreateOrderInput) {
     : undefined;
 
   if (existingPendingOrder) {
-    debugOrder('reuse pending order for payment', {
+    // 复用同草稿待支付订单(防重复下单/重复进确认页产生订单垃圾)的前提:
+    // 草稿仍是创建该订单时的那一版设计。用户复用前重新设计/改规格
+    // (草稿 updatedAt 变化)则旧单过期,必须走全新合成并创建新订单,
+    // 否则会把旧设计的印刷图当成当前设计支付。
+    const pendingDesignUpdatedAt = existingPendingOrder.product.designUpdatedAt;
+    const currentDraft = phaseOneInput.sourceDraftId
+      ? await loadDiyDraft(phaseOneInput.sourceDraftId)
+      : null;
+    const canReusePendingOrder =
+      Boolean(pendingDesignUpdatedAt) && currentDraft?.updatedAt === pendingDesignUpdatedAt;
+
+    if (canReusePendingOrder) {
+      debugOrder('reuse pending order for payment', {
+        orderId: existingPendingOrder.orderId,
+        draftId: phaseOneInput.sourceDraftId,
+        designUpdatedAt: pendingDesignUpdatedAt,
+      });
+      return payOrder(existingPendingOrder.orderId);
+    }
+
+    debugOrder('pending order outdated (design changed), create new order', {
       orderId: existingPendingOrder.orderId,
       draftId: phaseOneInput.sourceDraftId,
+      orderDesignUpdatedAt: pendingDesignUpdatedAt,
+      currentDraftUpdatedAt: currentDraft?.updatedAt,
     });
-    return payOrder(existingPendingOrder.orderId);
   }
 
   const orderNo = createOrderNo();
-  const payload = await buildRemoteCreatePayload(phaseOneInput, orderNo);
+  const { payload, designUpdatedAt } = await buildRemoteCreatePayload(phaseOneInput, orderNo);
   const isDualLayerDesign = Boolean(phaseOneInput.product.backgroundTextureUri);
   const persistedProductSnapshot: OrderProductSnapshot = {
     ...phaseOneInput.product,
@@ -1603,6 +1657,7 @@ export async function createPaidOrder(input: CreateOrderInput) {
     foregroundTextureUri:
       (isDualLayerDesign ? payload.printImg2 : payload.printImg1) ?? phaseOneInput.product.foregroundTextureUri,
     showModelUri: payload.showModel ?? phaseOneInput.product.showModelUri,
+    designUpdatedAt,
   };
   debugOrder('create order request payload', payload);
   const saveResult = await orderApi.save(payload);
