@@ -7,7 +7,6 @@ import type {
   SelectionOption,
 } from "@/components/select/selection-option-page";
 import { SelectionOptionPage } from "@/components/select/selection-option-page";
-import { MATERIAL_VARIANTS } from "@/components/select/select-options";
 import {
   prefetchModelUris,
   resolveCachedDeviceAssetUri,
@@ -25,18 +24,25 @@ import { useDesignScale } from "@/hooks/use-design-scale";
 import { toSafeRemoteNumber } from "@/utils/remote-data";
 import { pickFirstParam } from "@/utils/route-params";
 
-function resolveMaterialTotalPrice(
-  material?: CatalogMaterial,
-  variantKey?: string,
-) {
+/**
+ * 解析材质总价：磁环规格（ringPrice > 0）时为壳价 + 磁环价，否则仅壳价。
+ */
+function resolveMaterialTotalPrice(material?: CatalogMaterial) {
   const casePrice = toSafeRemoteNumber(material?.casePrice);
   const ringPrice = toSafeRemoteNumber(material?.ringPrice);
 
-  if (variantKey === "mag-safe") {
+  if (ringPrice > 0) {
     return Number((casePrice + ringPrice).toFixed(2));
   }
 
   return casePrice;
+}
+
+/**
+ * 根据材质记录的磁环价格推导磁环规格 key，与下单/工厂合成侧的判定口径保持一致。
+ */
+function resolveMaterialVariantKey(material?: CatalogMaterial | null) {
+  return toSafeRemoteNumber(material?.ringPrice) > 0 ? "mag-safe" : "bare-shell";
 }
 
 function resolveMaterialImageUris(material?: CatalogMaterial | null) {
@@ -66,7 +72,6 @@ export function SelectMaterialScreen() {
   }>();
   const [materialOptions, setMaterialOptions] = useState<CatalogMaterial[]>([]);
   const [selectedKey, setSelectedKey] = useState("");
-  const [selectedVariantKey, setSelectedVariantKey] = useState("bare-shell");
   const [selectedCaseMaterialImageUri, setSelectedCaseMaterialImageUri] =
     useState<string | null>(null);
   const [draftId, setDraftId] = useState<string | null>(
@@ -219,9 +224,6 @@ export function SelectMaterialScreen() {
 
       setDraftId(nextDraft.draftId);
       setSelectedKey(nextDraft.product.materialKey ?? "");
-      setSelectedVariantKey(
-        nextDraft.product.materialVariantKey ?? "bare-shell",
-      );
       setSelectedCaseMaterialImageUri(
         nextDraft.product.caseMaterialImageUri ?? null,
       );
@@ -261,34 +263,24 @@ export function SelectMaterialScreen() {
       const materialDetail = selectedMaterial?.id
         ? await getCatalogMaterialById(selectedMaterial.id, selectedMaterial)
         : selectedMaterial;
-      const selectedVariant = MATERIAL_VARIANTS.find(
-        (item) => item.key === selectedVariantKey,
-      );
-      const materialImageUris = resolveMaterialImageUris(
-        materialDetail ?? selectedMaterial,
-      );
+      const materialSource = materialDetail ?? selectedMaterial;
+      const materialVariantKey = resolveMaterialVariantKey(materialSource);
+      const materialImageUris = resolveMaterialImageUris(materialSource);
       const selectedPreviewIndex = Math.max(0, payload?.previewIndex ?? 0);
       const selectedCaseMaterialImageUri =
         materialImageUris[selectedPreviewIndex] ?? materialImageUris[0];
       await updateDraftProductSelection(draftId, {
-        materialKey:
-          materialDetail?.key ?? selectedMaterial?.key ?? selectedOption?.key,
-        materialId: materialDetail?.id ?? selectedMaterial?.id,
-        materialLabel:
-          materialDetail?.label ??
-          selectedMaterial?.label ??
-          selectedOption?.title,
+        materialKey: materialSource?.key ?? selectedOption?.key,
+        materialId: materialSource?.id,
+        materialLabel: materialSource?.label ?? selectedOption?.title,
         caseMaterialImageUri: selectedCaseMaterialImageUri,
-        materialCasePrice:
-          materialDetail?.casePrice ?? selectedMaterial?.casePrice,
-        materialRingPrice:
-          materialDetail?.ringPrice ?? selectedMaterial?.ringPrice,
-        materialPrice: resolveMaterialTotalPrice(
-          materialDetail ?? selectedMaterial,
-          selectedVariantKey,
-        ),
-        materialVariantKey: selectedVariantKey,
-        materialVariantLabel: selectedVariant?.title,
+        materialCasePrice: materialSource?.casePrice,
+        materialRingPrice: materialSource?.ringPrice,
+        materialPrice: resolveMaterialTotalPrice(materialSource),
+        materialVariantKey,
+        materialVariantLabel:
+          materialSource?.label ??
+          (materialVariantKey === "mag-safe" ? "磁环" : "裸壳"),
       });
     }
 
@@ -336,9 +328,6 @@ export function SelectMaterialScreen() {
       selectedKey={selectedOption?.key ?? selectionOptions[0].key}
       onSelect={setSelectedKey}
       initialPreviewIndex={initialPreviewIndex}
-      secondaryOptions={MATERIAL_VARIANTS}
-      selectedSecondaryKey={selectedVariantKey}
-      onSelectSecondary={setSelectedVariantKey}
       onBack={goBackToCraft}
       onConfirm={(payload) => {
         void handleConfirm(payload);
