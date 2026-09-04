@@ -588,7 +588,7 @@ function OrderSummaryCard({ order }: { order: OrderRecord }) {
               fontSize: scaleSize(12),
             }}
           >
-            注塑工艺：
+            呈现效果：
             {order.product.effectLabel}
           </Text>
           <Text
@@ -598,7 +598,7 @@ function OrderSummaryCard({ order }: { order: OrderRecord }) {
               fontSize: scaleSize(12),
             }}
           >
-            手机壳材质：
+            规格：
             {order.product.materialLabel}
           </Text>
         </View>
