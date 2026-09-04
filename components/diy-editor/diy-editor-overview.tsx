@@ -390,7 +390,7 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, 
           </View>
         ) : null}
 
-        <Pressable
+        {canSwitchColorVariant ? null :<Pressable
           accessibilityRole='button'
           accessibilityLabel='360°View'
           accessibilityState={{ disabled: previewDisabled }}
@@ -406,7 +406,7 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, 
               <Text style={{ marginLeft: scaleSize(7), color: '#000000', fontSize: scaleSize(12) }}>360°View</Text>
             </>
           )}
-        </Pressable>
+        </Pressable>}
       </View>
 
       <View style={{ paddingBottom: bottomSpacing, flexDirection: 'row', justifyContent: 'center', gap: scaleSize(15) }}>

@@ -276,25 +276,12 @@ export const DIY_TEXT_FONT_PRESETS: DiyTextFontPreset[] = [
  * 文字工具颜色面板预设。
  */
 export const DIY_TEXT_COLOR_PRESETS = [
-  '#333333',
-  '#666666',
-  '#CCCCCC',
-  '#EBEBEB',
-  '#F2F2F2',
   '#FFFFFF',
-  '#F95A2C',
-  '#FFE8E8',
-  '#F2994A',
-  '#FFBD12',
-  '#FFF4CC',
-  '#6159FF',
-  '#E9E7FC',
-  '#00C6AE',
-  '#D6FCF7',
-  '#67D6F1',
-  '#DBF3F9',
-  '#9B51E0',
-  '#EBDCF9',
+  '#FFE863',
+  '#5C85FF',
+  '#69FF78',
+  '#F14800',
+  '#000000',
 ];
 
 /** 描边面板的固定预置颜色，后续由设计师按视觉稿维护。 */
