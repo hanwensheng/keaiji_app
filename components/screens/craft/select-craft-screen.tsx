@@ -1520,7 +1520,7 @@ export function SelectCraftScreen() {
                   selectedDescription="轻松DIY，随心如意"
                   onPress={() => {
                     if (!hasCompletedEffectStep || !hasCompletedMaterialStep) {
-                      showToast('请先完成选择效果和选择材质');
+                      showToast('请先完成选择效果和选择规格');
                       return;
                     }
 
