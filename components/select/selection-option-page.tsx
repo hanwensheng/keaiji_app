@@ -179,8 +179,9 @@ function CurvedTabs({
     activeIndex === 0 ? `${inactiveWidthPercent}%` : `${activeWidthPercent}%`;
   const containerHeight = scaleSize(54);
   const svgHeight = scaleSize(54);
+  // 灰色底板相对选中白色 tab 下沉 4px，使选中项在视觉上高出未选中项 4px（Figma 原始结构）。
   const baseShapePath =
-    "M0 24C0 10.7452 10.7452 0 24 0H351C364.255 0 375 10.7452 375 24V54H0V24Z";
+    "M0 28C0 14.7452 10.7452 4 24 4H351C364.255 4 375 14.7452 375 28V54H0V28Z";
   const selectedLeftShapePath =
     "M0 24C0 10.7452 10.7452 0 24 0H167.092C178.183 0 187.781 7.618 191.358 18.117C196.704 33.806 205.604 54 216 54C211 54 0 54 0 54V24Z";
   const selectedRightShapePath =
@@ -626,10 +627,8 @@ export function SelectionOptionPage({
       <View
         onLayout={handleBottomPanelLayout}
         style={{
-          backgroundColor: "#FFFFFF",
-          borderTopLeftRadius: scaleSize(28),
-          borderTopRightRadius: scaleSize(28),
-          overflow: "hidden",
+          // 底部整体（tab 条 + 白面板）无背景，让 tab 条顶部的 4px 露出上方预览区底色，
+          // 从而呈现“选中白色 tab 高于未选中灰色 tab”的高低落差。
         }}
       >
         <CurvedTabs
@@ -656,6 +655,8 @@ export function SelectionOptionPage({
 
         <View
           style={{
+            // 白底不再包住 tab 条：白面板从 tab 条底部开始，顶部“曲线/落差”由
+            // CurvedTabs 内选中白块与灰板自身形状承担。
             backgroundColor: "#FFFFFF",
             paddingHorizontal: scaleSize(20),
             paddingTop: scaleSize(10),
