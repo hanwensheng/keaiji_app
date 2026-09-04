@@ -24,6 +24,7 @@ const DUAL_HEADER_INACTIVE_TITLE_CENTER_X = 263.5;
 
 /**
  * 将 #RRGGBB(/#RRGGBBAA) 颜色转换为带透明度的 rgba，解析失败时原样返回。
+ * 8 位输入自带 Alpha 通道时，与目标透明度相乘合并(叠加透明化)。
  */
 function withAlpha(color: string, alpha: number) {
   const hex = color.replace('#', '');
@@ -34,7 +35,12 @@ function withAlpha(color: string, alpha: number) {
     const blue = parseInt(hex.slice(4, 6), 16);
 
     if (![red, green, blue].some((value) => Number.isNaN(value))) {
-      return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+      const embeddedAlpha = hex.length === 8 ? parseInt(hex.slice(6, 8), 16) : NaN;
+      const mergedAlpha = Number.isNaN(embeddedAlpha)
+        ? alpha
+        : (embeddedAlpha / 255) * alpha;
+
+      return `rgba(${red}, ${green}, ${blue}, ${mergedAlpha})`;
     }
   }
 
