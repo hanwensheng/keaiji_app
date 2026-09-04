@@ -603,32 +603,35 @@ export function SelectionOptionPage({
               ))}
             </ScrollView>
 
-            <View
-              pointerEvents="none"
-              style={{
-                position: "absolute",
-                right: scaleSize(12),
-                // tab 条整体上叠到预览图底部，分页器需保持在 tab 条上方 10px。
-                bottom: tabStripHeight + scaleSize(10),
-                minWidth: scaleSize(32),
-                height: scaleSize(20),
-                paddingHorizontal: scaleSize(6),
-                borderRadius: scaleSize(10),
-                backgroundColor: "rgba(0,0,0,0.56)",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Text
+            {/* 只有一张预览图时无需分页，隐藏分页器。 */}
+            {previewImages.length > 1 ? (
+              <View
+                pointerEvents="none"
                 style={{
-                  fontSize: scaleSize(11),
-                  fontWeight: "500",
-                  color: "#FFFFFF",
+                  position: "absolute",
+                  right: scaleSize(12),
+                  // tab 条整体上叠到预览图底部，分页器需保持在 tab 条上方 10px。
+                  bottom: tabStripHeight + scaleSize(10),
+                  minWidth: scaleSize(32),
+                  height: scaleSize(20),
+                  paddingHorizontal: scaleSize(6),
+                  borderRadius: scaleSize(10),
+                  backgroundColor: "rgba(0,0,0,0.56)",
+                  alignItems: "center",
+                  justifyContent: "center",
                 }}
               >
-                {`${previewIndex + 1}/${Math.max(previewImages.length, 1)}`}
-              </Text>
-            </View>
+                <Text
+                  style={{
+                    fontSize: scaleSize(11),
+                    fontWeight: "500",
+                    color: "#FFFFFF",
+                  }}
+                >
+                  {`${previewIndex + 1}/${Math.max(previewImages.length, 1)}`}
+                </Text>
+              </View>
+            ) : null}
           </View>
         )}
       </View>
