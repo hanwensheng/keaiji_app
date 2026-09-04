@@ -6,14 +6,16 @@ import { useDesignScale } from '@/hooks/use-design-scale';
 
 import { HomeDeviceRecognitionAnimation } from './home-device-recognition-animation';
 
-const PHONE_IMAGE_RATIO = 256 / 480;
+const PHONE_IMAGE_RATIO = 229 / 477;
 const DEFAULT_MODEL_DRAW_SOURCE = require('@/assets/images/home-start-panel-default-model.png');
-const DESIGN_PHONE_WIDTH = 232;
-const DESIGN_BUTTON_TOP = 428;
-const DESIGN_PHONE_TOP = 148;
+const DESIGN_WELCOME_TOP = 98;
+const DESIGN_PHONE_WIDTH = 210;
+const DESIGN_PHONE_TOP = 208;
+const DESIGN_BUTTON_TOP = 388;
 const DESIGN_BUTTON_SIZE = 60;
 const DESIGN_PLUS_WIDTH = 26;
 const DESIGN_PLUS_THICKNESS = 4;
+const DESIGN_PHONE_MARGIN_TOP = 29;
 const ANIMATION_STAGE_WIDTH_RATIO = 1.54;
 const ANIMATION_IMAGE_RATIO = 682 / 1042;
 
@@ -61,7 +63,6 @@ export function HomeStartPanel({
   const plusWidth = scaleSize(DESIGN_PLUS_WIDTH);
   const plusThickness = Math.max(scaleSize(DESIGN_PLUS_THICKNESS), 3);
   const buttonTop = scaleSize(DESIGN_BUTTON_TOP - DESIGN_PHONE_TOP);
-  const panelOffsetY = scaleSize(18);
   const [resolvedModelDrawImageUri, setResolvedModelDrawImageUri] = useState(currentModelDrawImageUri);
   const [recognitionAnimationReady, setRecognitionAnimationReady] = useState(false);
   const previousShowRecognitionAnimationRef = useRef(showRecognitionAnimation);
@@ -105,16 +106,38 @@ export function HomeStartPanel({
         width: '100%',
         minHeight: panelMinHeight,
         alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 4,
+        paddingTop: scaleSize(DESIGN_WELCOME_TOP),
       }}>
+      <View style={{ alignItems: 'center' }}>
+        <Text
+          style={{
+            color: '#000000',
+            fontSize: scaleSize(28),
+            fontWeight: '400',
+            lineHeight: scaleSize(36),
+            textAlign: 'center',
+          }}>
+          Hi，欢迎来到壳爱记!
+        </Text>
+        <Text
+          style={{
+            marginTop: scaleSize(14),
+            marginBottom: scaleSize(16),
+            color: 'rgba(0, 0, 0, 0.7)',
+            fontSize: scaleSize(14),
+            lineHeight: scaleSize(22),
+            textAlign: 'center',
+          }}>
+          点击“+ 开始创作”{'\n'}即可快速创建您的专属手机壳
+        </Text>
+      </View>
       <View
         style={{
+          marginTop: scaleSize(DESIGN_PHONE_MARGIN_TOP),
           width: phoneWidth,
           height: phoneHeight,
           alignItems: 'center',
           justifyContent: 'center',
-          transform: [{ translateY: -panelOffsetY }],
         }}>
         <Image
           source={resolvedModelDrawImageUri ? { uri: resolvedModelDrawImageUri } : DEFAULT_MODEL_DRAW_SOURCE}
@@ -195,7 +218,7 @@ export function HomeStartPanel({
               hitSlop={scaleSize(8)}
               onPress={() => onStartPress?.(currentDeviceModel)}
               style={{
-                marginTop: scaleSize(16),
+                marginTop: scaleSize(14),
                 minWidth: scaleSize(96),
                 minHeight: scaleSize(28),
                 alignItems: 'center',
@@ -213,7 +236,6 @@ export function HomeStartPanel({
             </Pressable>
           </View>
         ) : null}
-
       </View>
       {showRecognitionAnimation ? (
         <HomeDeviceRecognitionAnimation
