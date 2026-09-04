@@ -206,7 +206,7 @@ export function LoginCodeScreen() {
                   textAlign: 'left',
                   textDecorationLine: resendCountdown > 0 ? 'underline' : 'none',
                 }}>
-                {resendCountdown > 0 ? `重新发送（${resendCountdown}s）` : '重新发送'}
+                {resendCountdown > 0 ? `重新发送(${resendCountdown}s)` : '重新发送'}
               </Text>
             </Pressable>
           </View>
