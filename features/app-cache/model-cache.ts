@@ -35,6 +35,7 @@ type DeviceModelAssetSource = {
   caseBaseImageUri?: string;
   caseBackImageUri?: string;
   caseLineImageUri?: string;
+  caseRingImageUri?: string;
   caseKnifeImageUri?: string;
   caseKnifeRingImageUri?: string;
   caseMaskImageUri?: string;
@@ -167,7 +168,7 @@ async function downloadModelToCache(uri: string, resourceKind: ModelCacheResourc
   const existingUri = await getExistingCachedModelUri(uri, resourceKind);
 
   if (existingUri) {
-    debugLog('model-cache', 'download skipped cached', { uri, cachedUri: existingUri });
+    // debugLog('model-cache', 'download skipped cached', { uri, cachedUri: existingUri });
     return existingUri;
   }
 
@@ -206,7 +207,7 @@ async function downloadModelToCache(uri: string, resourceKind: ModelCacheResourc
     return targetUri;
   } catch {
     await deleteFileIfExists(tempUri);
-    debugLog('model-cache', 'download failed', { uri, durationMs: Date.now() - startedAt }, 'warn');
+    // debugLog('model-cache', 'download failed', { uri, durationMs: Date.now() - startedAt }, 'warn');
 
     return uri;
   }
@@ -351,21 +352,21 @@ export function resolveCachedModelUri(uri?: string | null, options?: ResolveCach
   return getExistingCachedModelUri(normalizedUri, resourceKind)
     .then((cachedUri) => {
       if (cachedUri) {
-        debugLog('model-cache', 'hit', { uri: normalizedUri, cachedUri, strategy });
+        // debugLog('model-cache', 'hit', { uri: normalizedUri, cachedUri, strategy });
         return cachedUri;
       }
 
       if (strategy === 'fast') {
-        debugLog('model-cache', 'fast miss render remote', { uri: normalizedUri });
+        // debugLog('model-cache', 'fast miss render remote', { uri: normalizedUri });
         void resolveCachedModelFileUri(normalizedUri, priority, resourceKind).catch(() => normalizedUri);
         return normalizedUri;
       }
 
-      debugLog('model-cache', 'miss', { uri: normalizedUri, strategy, priority });
+      // debugLog('model-cache', 'miss', { uri: normalizedUri, strategy, priority });
       return resolveCachedModelFileUri(normalizedUri, priority, resourceKind).catch(() => normalizedUri);
     })
     .catch(() => {
-      debugLog('model-cache', 'lookup failed', { uri: normalizedUri, strategy }, 'warn');
+      // debugLog('model-cache', 'lookup failed', { uri: normalizedUri, strategy }, 'warn');
       if (strategy === 'fast') {
         void resolveCachedModelFileUri(normalizedUri, priority, resourceKind).catch(() => normalizedUri);
         return normalizedUri;
@@ -401,6 +402,7 @@ export function getDeviceModelAssetUris(model?: DeviceModelAssetSource | null) {
     model.caseBaseImageUri,
     model.caseBackImageUri,
     model.caseLineImageUri,
+    model.caseRingImageUri,
     model.caseKnifeImageUri,
     model.caseKnifeRingImageUri,
     model.caseMaskImageUri,

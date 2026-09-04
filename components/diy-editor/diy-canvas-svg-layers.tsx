@@ -428,7 +428,7 @@ export function DiyCanvasSvgLayers({
               <SvgImage
                 href={{ uri: ringImageUri }}
                 x={0}
-                y={20}
+                y={0}
                 width={DIY_CANVAS_WIDTH}
                 height={DIY_CANVAS_HEIGHT}
                 preserveAspectRatio="none"

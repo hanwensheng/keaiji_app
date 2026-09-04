@@ -16,6 +16,7 @@ export type PreviewSessionPayload = {
   backgroundTextureUri?: string;
   backgroundLayerOpacity?: number;
   foregroundTextureUri?: string;
+  foregroundTextureUnderRing?: boolean;
   /** 磁环线稿；Viewer 与前景设计图合成后映射到 foreground mesh。 */
   ringTextureUri?: string;
   texturesReady?: boolean;
@@ -34,6 +35,7 @@ export type DiyPreviewTextures = {
   backgroundTextureUri?: string;
   backgroundLayerOpacity: number;
   foregroundTextureUri?: string;
+  foregroundTextureUnderRing?: boolean;
 };
 
 const previewSessionStore = new Map<string, PreviewSessionPayload>();
@@ -57,6 +59,7 @@ export function buildDiyPreviewTextures({
     return {
       backgroundLayerOpacity: 1,
       foregroundTextureUri: printImg1Uri,
+      foregroundTextureUnderRing: true,
     };
   }
 

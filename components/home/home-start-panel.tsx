@@ -85,14 +85,14 @@ export function HomeStartPanel({
   useEffect(() => {
     let cancelled = false;
 
-    void resolveCachedDeviceAssetUri(currentModelDrawImageUri, {
-      strategy: 'fast',
-      priority: 'high',
-    }).then((uri) => {
-      if (!cancelled) {
-        setResolvedModelDrawImageUri(uri || currentModelDrawImageUri);
-      }
-    });
+    // void resolveCachedDeviceAssetUri(currentModelDrawImageUri, {
+    //   strategy: 'fast',
+    //   priority: 'high',
+    // }).then((uri) => {
+    //   if (!cancelled) {
+    //     setResolvedModelDrawImageUri(uri || currentModelDrawImageUri);
+    //   }
+    // });
 
     return () => {
       cancelled = true;
@@ -140,7 +140,8 @@ export function HomeStartPanel({
           justifyContent: 'center',
         }}>
         <Image
-          source={resolvedModelDrawImageUri ? { uri: resolvedModelDrawImageUri } : DEFAULT_MODEL_DRAW_SOURCE}
+          // source={resolvedModelDrawImageUri ? { uri: resolvedModelDrawImageUri } : DEFAULT_MODEL_DRAW_SOURCE}
+          source={DEFAULT_MODEL_DRAW_SOURCE}
           style={{
             width: phoneWidth,
             height: phoneHeight,
