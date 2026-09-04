@@ -312,6 +312,9 @@ export function SelectionOptionPage({
   const previewImages = getOptionPreviewImages(selectedOption);
   const bottomInset = hasTabBar ? 0 : detectedBottomInset;
   const bottomBarHeight = scaleSize(168) + bottomInset;
+  // tab 条自身高度：底部内容面板不包住 tab 条，tab 条整体上叠到预览图上，
+  // 预览图需相应向底部多延伸一个 tab 条高度作为底。
+  const tabStripHeight = scaleSize(54);
   const [bottomPanelHeight, setBottomPanelHeight] = useState<number | null>(
     null,
   );
@@ -335,7 +338,10 @@ export function SelectionOptionPage({
       topHeaderHeight -
       measuredBottomBarHeight -
       previewSectionTopPadding -
-      previewSectionBottomPadding,
+      previewSectionBottomPadding +
+      // 底部 tab 条整体上叠：预览区/图片向底部多延伸一个 tab 条高度，
+      // 让 tab 条顶部及圆角剪出的空档以“上方预览图”为底，而不是露白底。
+      tabStripHeight,
   );
   const previewStageHeight = renderPreviewStage
     ? Math.min(previewStageMaxHeight, previewStageAvailableHeight)
@@ -347,12 +353,14 @@ export function SelectionOptionPage({
   const previewImageWidth = width;
   const previewImageHeight = previewStageHeight;
   const isDarkPreview = appearance === "darkPreview";
-  const pageBackgroundColor = isDarkPreview ? "#000000" : "#F2F2F2";
+  // 浅色外观去掉 #F2F2F2 灰底：底部 tab 条叠在预览图上方时，露出的 4px 以预览图
+  // /白底为背景，避免灰底与灰板同色导致高差看不清。
+  const pageBackgroundColor = isDarkPreview ? "#000000" : "#FFFFFF";
   const headerTextColor = isDarkPreview ? "#FFFFFF" : "#15171E";
   const secondaryTextColor = isDarkPreview
     ? "rgba(255,255,255,0.62)"
     : "#999999";
-  const previewBackgroundColor = isDarkPreview ? "#000000" : "#F2F2F2";
+  const previewBackgroundColor = isDarkPreview ? "#000000" : "#FFFFFF";
 
   /**
    * 当选项变化时重置文案展开状态，避免切换后保持旧状态。
@@ -600,7 +608,8 @@ export function SelectionOptionPage({
               style={{
                 position: "absolute",
                 right: scaleSize(12),
-                bottom: scaleSize(18),
+                // tab 条整体上叠到预览图底部，分页器需保持在 tab 条上方 10px。
+                bottom: tabStripHeight + scaleSize(10),
                 minWidth: scaleSize(32),
                 height: scaleSize(20),
                 paddingHorizontal: scaleSize(6),
@@ -627,8 +636,10 @@ export function SelectionOptionPage({
       <View
         onLayout={handleBottomPanelLayout}
         style={{
-          // 底部整体（tab 条 + 白面板）无背景，让 tab 条顶部的 4px 露出上方预览区底色，
-          // 从而呈现“选中白色 tab 高于未选中灰色 tab”的高低落差。
+          // tab 条整体无背景并上叠到预览图区域：底部内容面板不包住 tab 条，
+          // 预览图延伸到 tab 条之后作为底，tab 条顶部/圆角剪出的空档露出的是预览图
+          // 而不是白底，选中白色 tab 相对未选中灰板的高度差由此呈现。
+          marginTop: -tabStripHeight,
         }}
       >
         <CurvedTabs
