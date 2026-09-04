@@ -5,7 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DIY_CANVAS_HEIGHT } from '@/features/diy-editor/constants';
 import type { DiyDraft, DiySceneKey } from '@/features/diy-editor/types';
-import { hasRequiredDiyPreviewBackground } from '@/features/diy-editor/utils';
+import {
+  hasRequiredDiyPreviewBackground,
+  shouldShowDiyRingLayer,
+} from '@/features/diy-editor/utils';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
@@ -82,6 +85,7 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, 
   const hasCurrentContent = hasVisibleContent(draft, activeScene);
   const hasBackground = hasVisibleContent(draft, 'background');
   const hasForeground = hasVisibleContent(draft, 'foreground');
+  const shouldShowRingLayer = shouldShowDiyRingLayer(draft);
   const previewDisabled =
     previewing ||
     !hasRequiredDiyPreviewBackground(mode, {
@@ -290,10 +294,8 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, 
               interactiveSceneKey={undefined}
               showBackgroundLayer={mode === 'dual'}
               showForegroundLayer={mode === 'single' || activeScene === 'foreground'}
-              showRingLayer={Boolean(
-                draft.product.caseRingImageUri &&
-                  draft.product.materialVariantKey?.toLowerCase() === 'mag-safe'
-              )}
+              showRingLayer={shouldShowRingLayer}
+              ringAboveForeground={mode === 'single'}
               backgroundLayerOpacity={mode === 'dual' && activeScene === 'foreground' ? draft.scenes.foreground.backgroundOpacity : 1}
               showCaseOverlay
               caseBaseImageUri={draft.product.caseBaseImageUri}

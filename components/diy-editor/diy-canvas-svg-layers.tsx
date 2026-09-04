@@ -58,6 +58,7 @@ type DiyCanvasSvgLayersProps = {
   showBackgroundLayer: boolean;
   showForegroundLayer: boolean;
   showRingLayer?: boolean;
+  ringAboveForeground?: boolean;
   ringImageUri?: string;
   onPressElement: (element: DiyElement) => void;
 };
@@ -118,6 +119,7 @@ export function DiyCanvasSvgLayers({
   showBackgroundLayer,
   showForegroundLayer,
   showRingLayer = false,
+  ringAboveForeground = false,
   ringImageUri,
   onPressElement,
 }: DiyCanvasSvgLayersProps) {
@@ -424,7 +426,7 @@ export function DiyCanvasSvgLayers({
                   renderElement(element, backgroundLayerOpacity)
                 )
               : null}
-            {showRingLayer && ringImageUri ? (
+            {!ringAboveForeground && showRingLayer && ringImageUri ? (
               <SvgImage
                 href={{ uri: ringImageUri }}
                 x={0}
@@ -437,6 +439,16 @@ export function DiyCanvasSvgLayers({
             {showForegroundLayer
               ? foregroundScene.elements.map((element) => renderElement(element, 1))
               : null}
+            {ringAboveForeground && showRingLayer && ringImageUri ? (
+              <SvgImage
+                href={{ uri: ringImageUri }}
+                x={0}
+                y={0}
+                width={DIY_CANVAS_WIDTH}
+                height={DIY_CANVAS_HEIGHT}
+                preserveAspectRatio="none"
+              />
+            ) : null}
             {showBackgroundLayer
               ? backgroundScene.elements.map(renderTextHitTarget)
               : null}

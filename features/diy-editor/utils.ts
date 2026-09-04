@@ -82,6 +82,22 @@ export function canAddDiyElement(draft: DiyDraft, maxElements: number) {
 }
 
 /**
+ * 磁环只在目标设计场景存在可见 DIY 元素时作为预览层显示。
+ * 单层设计内容位于 foreground，双层设计以 background 作为前提。
+ */
+export function shouldShowDiyRingLayer(draft?: DiyDraft | null) {
+  if (
+    !draft?.product.caseRingImageUri ||
+    draft.product.materialVariantKey?.toLowerCase() !== 'mag-safe'
+  ) {
+    return false;
+  }
+
+  const ringTargetScene = draft.product.craftMode === 'dual' ? 'background' : 'foreground';
+  return draft.scenes[ringTargetScene].elements.some((element) => element.visible);
+}
+
+/**
  * 判断 DIY 设计是否具备打开 360 预览所需的背景内容。
  * 单层设计的主印刷图存放在 foreground 场景；双层设计则必须先完成 background 场景。
  */

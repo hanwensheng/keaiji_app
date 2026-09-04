@@ -36,7 +36,10 @@ import type {
   DiyElement,
   DiyToolKey,
 } from "@/features/diy-editor/types";
-import { hasRequiredDiyPreviewBackground } from "@/features/diy-editor/utils";
+import {
+  hasRequiredDiyPreviewBackground,
+  shouldShowDiyRingLayer,
+} from "@/features/diy-editor/utils";
 import { FACTORY_BLEED_EXPORT_PX } from "@/features/factory-composite/constants";
 import { resolveLineArtPixelSize } from "@/features/factory-composite/line-art-size";
 import { useBottomSafeSpacing } from "@/hooks/use-bottom-safe-spacing";
@@ -794,7 +797,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     modelName,
     brandName,
   });
-  const shouldShowRingLayer = Boolean(
+  const shouldShowFineEditorRingLayer = Boolean(
     draft?.product.caseRingImageUri &&
       draft.product.materialVariantKey?.toLowerCase() === "mag-safe",
   );
@@ -1439,6 +1442,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             printImg2Uri: previewImages?.printImg2Uri,
             hasForegroundContent,
           });
+          const shouldShowPreviewRingLayer =
+            workspaceMode === "fine-editor"
+              ? Boolean(
+                  latestDraft?.product.caseRingImageUri &&
+                    latestDraft.product.materialVariantKey?.toLowerCase() === "mag-safe",
+                )
+              : shouldShowDiyRingLayer(latestDraft);
           const sessionId = createPreviewSession({
             source: "editor",
             title: "预览",
@@ -1455,9 +1465,12 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             caseMaterialTextureUri: latestDraft?.product.caseMaterialImageUri,
             maskTextureUri: latestDraft?.product.caseMaskImageUri,
             ...previewTextures,
+            ...(!isDualMode && shouldShowPreviewRingLayer
+              ? { foregroundTextureUnderRing: true }
+              : {}),
             ringTextureUri:
-              latestDraft?.product.materialVariantKey?.toLowerCase() === "mag-safe"
-                ? latestDraft.product.caseRingImageUri
+              shouldShowPreviewRingLayer
+                ? latestDraft?.product.caseRingImageUri
                 : undefined,
             texturesReady: true,
             allowZRotation: false,
@@ -1487,6 +1500,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     isDualMode,
     pendingCutoutAsset,
     router,
+    workspaceMode,
   ]);
 
   /**
@@ -2707,7 +2721,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               caseBackImageUri={draft.product.caseBackImageUri}
               caseLineImageUri={draft.product.caseLineImageUri}
               caseRingImageUri={draft.product.caseRingImageUri}
-              showRingLayer={shouldShowRingLayer}
+              showRingLayer={shouldShowFineEditorRingLayer}
+              ringAboveForeground={!isDualMode}
               transparentBackground={false}
               showOverflowPreview
             />

@@ -37,7 +37,10 @@ import {
 } from '@/features/diy-editor/repository';
 import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy-editor/preview-session';
 import type { DiyDraft, DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy-editor/types';
-import { hasRequiredDiyPreviewBackground } from '@/features/diy-editor/utils';
+import {
+  hasRequiredDiyPreviewBackground,
+  shouldShowDiyRingLayer,
+} from '@/features/diy-editor/utils';
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
 import { useCurrentRouteReturnTo } from '@/hooks/use-current-route-return-to';
 import { deleteUserDesignById, loadUserDesigns } from '@/features/my-designs';
@@ -1220,8 +1223,8 @@ export function SelectCraftScreen() {
         caseMaterialTextureUri: nextPreviewAssets.caseMaterialImageUri,
         maskTextureUri: nextPreviewAssets.caseMaskImageUri,
         ringTextureUri:
-          latestDraft?.product.materialVariantKey?.toLowerCase() === 'mag-safe'
-            ? latestDraft.product.caseRingImageUri
+          shouldShowDiyRingLayer(latestDraft)
+            ? latestDraft?.product.caseRingImageUri
             : undefined,
         ...previewTextures,
         allowZRotation: false,

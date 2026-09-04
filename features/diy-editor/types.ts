@@ -229,7 +229,7 @@ export type DiyDraftProduct = {
   caseMaterialImageUri?: string;
   /** modelDrawImg 线稿图，用于精调页标识并识别壳体内侧可编辑边界。 */
   caseLineImageUri?: string;
-  /** modelRingImg 磁环线稿，仅带磁吸规格时显示在背景图和前景图之间。 */
+  /** modelRingImg 磁环线稿；单层位于设计图上方，双层位于背景和前景之间。 */
   caseRingImageUri?: string;
   /** modelCutterImg 机型定位图，仅用于下单支付时工厂印刷图合成，不参与编辑画布渲染。 */
   caseKnifeImageUri?: string;

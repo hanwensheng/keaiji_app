@@ -114,8 +114,10 @@ type DiyEditorCanvasProps = {
   showBackgroundLayer?: boolean;
   /** 是否显示前景场景。 */
   showForegroundLayer?: boolean;
-  /** 是否显示位于背景图和前景图之间的磁环线稿。 */
+  /** 是否显示磁环线稿。 */
   showRingLayer?: boolean;
+  /** 是否将磁环置于前景场景上方。 */
+  ringAboveForeground?: boolean;
   /** 是否显示手机壳模板覆盖层。 */
   showCaseOverlay?: boolean;
   /** 手机壳模板底图，优先取机型接口配置，没有时使用默认图。 */
@@ -182,6 +184,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     showBackgroundLayer = true,
     showForegroundLayer = true,
     showRingLayer = false,
+    ringAboveForeground = false,
     showCaseOverlay = true,
     caseBaseImageUri,
     caseBackImageUri,
@@ -597,7 +600,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           : null}
       </View>
 
-      {showRingLayer && caseRingSource ? (
+      {!ringAboveForeground && showRingLayer && caseRingSource ? (
         <Image
           source={caseRingSource}
           resizeMode={CASE_TEMPLATE_RESIZE_MODE}
@@ -612,6 +615,14 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           )
           : null}
       </View>
+
+      {ringAboveForeground && showRingLayer && caseRingSource ? (
+        <Image
+          source={caseRingSource}
+          resizeMode={CASE_TEMPLATE_RESIZE_MODE}
+          style={{ position: 'absolute', inset: 0, width: canvasWidth, height: canvasHeight }}
+        />
+      ) : null}
     </>
   );
   const interactiveTextElements = useMemo(
@@ -781,6 +792,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               showBackgroundLayer={showBackgroundLayer}
               showForegroundLayer={showForegroundLayer}
               showRingLayer={showRingLayer}
+              ringAboveForeground={ringAboveForeground}
               ringImageUri={resolvedCaseRingImageUri}
               onPressElement={onPressElement}
             />
