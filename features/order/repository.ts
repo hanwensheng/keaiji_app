@@ -8,7 +8,7 @@ import { getCurrentAccountStorageScope, loadAccountProfile, normalizePhoneNumber
 import { backfillDiyDraftCatalogIdentity } from '@/features/diy-editor/catalog-identity';
 import { loadDiyDraft, saveDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyCraftMode, DiyDraft } from '@/features/diy-editor/types';
-import { ensureFactoryCompositeForDraft } from '@/features/factory-composite';
+import { ensureFactoryCompositeForDraft, resolveKnifeFallbackAssetUri } from '@/features/factory-composite';
 import { uploadImageToRemote } from '@/features/app-cache/upload-repository';
 import { getCachedGeneralSetting } from '@/features/general-setting/repository';
 import {
@@ -412,6 +412,9 @@ function mergeOrderProductSnapshot(
     backgroundTextureUri: remoteProduct.backgroundTextureUri ?? savedProduct.backgroundTextureUri,
     backgroundLayerOpacity: remoteProduct.backgroundLayerOpacity ?? savedProduct.backgroundLayerOpacity,
     foregroundTextureUri: remoteProduct.foregroundTextureUri ?? savedProduct.foregroundTextureUri,
+    // 远端刷新不回传定位图字段,以本地快照为准(缺失不覆盖已保存值)。
+    caseKnifeImageUri: remoteProduct.caseKnifeImageUri ?? savedProduct.caseKnifeImageUri,
+    caseKnifeRingImageUri: remoteProduct.caseKnifeRingImageUri ?? savedProduct.caseKnifeRingImageUri,
     effectId: remoteProduct.effectId ?? savedProduct.effectId,
     effectLabel: hasProductText(remoteProduct.effectLabel) ? remoteProduct.effectLabel : savedProduct.effectLabel,
     materialId: remoteProduct.materialId ?? savedProduct.materialId,
@@ -1251,20 +1254,61 @@ async function uploadOrderPrintImage(input: {
   return toRemoteImageUri(input.remoteUri);
 }
 
+/**
+ * 单层工艺的前景印刷图(printImg2) = 纯定位图(不带设计内容,不合成):
+ * 带磁环 → 带磁环定位图,否则正常定位图。优先直接复用远端地址(不重复下载/上传);
+ * 地址缺失(机型无定位图数据/老快照)时回退本地 knife 兜底资源并上传,
+ * 保证"一律两张"的铁律在下单草稿与复购(快照)两条路径上行为一致。
+ */
+async function resolveSingleLayerKnifePrint(input: {
+  /** 是否带磁环:决定复用正常还是带磁环定位图。 */
+  hasRing: boolean;
+  /** 正常定位图地址(草稿/快照同名字段)。 */
+  knifeImageUri?: string;
+  /** 带磁环定位图地址。 */
+  knifeRingImageUri?: string;
+  /** 兜底上传时的文件名前缀(草稿 ID 或订单标识)。 */
+  baseName: string;
+}) {
+  const remoteUri = toRemoteImageUri(input.hasRing ? input.knifeRingImageUri : input.knifeImageUri);
+
+  if (remoteUri) {
+    return remoteUri;
+  }
+
+  const fallbackKnifeUri = await resolveKnifeFallbackAssetUri(input.hasRing);
+  return uploadOrderPrintImage({
+    fileName: `${input.baseName}-knife-foreground.png`,
+    localUri: fallbackKnifeUri,
+  });
+}
+
 async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderProductSnapshot) {
   if (!draft) {
     const backgroundTextureUri = toRemoteImageUri(product.backgroundTextureUri);
     const foregroundTextureUri = toRemoteImageUri(product.foregroundTextureUri);
     const previewUri = toRemoteImageUri(product.previewUri);
+    const isDual = Boolean(backgroundTextureUri);
     const printImg1 = backgroundTextureUri ?? foregroundTextureUri ?? previewUri;
-    const printImg2 = backgroundTextureUri ? foregroundTextureUri : undefined;
+
+    // printImg2:双层 = 原订单前景合成图;单层(新格式) = 纯定位图,按磁环复用
+    // 下单时记录的定位图地址(快照 caseKnifeImageUri / caseKnifeRingImageUri)。
+    // 与下单草稿路径同一规则:地址缺失时回退本地 knife 兜底上传。
+    const printImg2 = isDual
+      ? foregroundTextureUri
+      : await resolveSingleLayerKnifePrint({
+          hasRing: product.isRing === 1,
+          knifeImageUri: product.caseKnifeImageUri,
+          knifeRingImageUri: product.caseKnifeRingImageUri,
+          baseName: product.draftId ?? 'design',
+        });
 
     if (!printImg1) {
       throw new Error('该订单缺少可复用的印刷图，请返回原设计重新提交制作。');
     }
 
     return {
-      previewUri: previewUri ?? printImg2 ?? printImg1,
+      previewUri: previewUri ?? printImg1,
       printImg1,
       printImg2,
     };
@@ -1318,6 +1362,16 @@ async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderPro
     if (printImg2) {
       draft.printImg2RemoteUri = printImg2;
     }
+  } else {
+    // 单层工艺也上传两张:前景图 = 纯定位图(不带设计内容,不合成)。
+    // 取图规则与复购(快照)路径共用 resolveSingleLayerKnifePrint:
+    // 远端地址直接复用(不重复下载/上传),缺失时回退本地 knife 兜底资源并上传。
+    printImg2 = await resolveSingleLayerKnifePrint({
+      hasRing: (draft.product.materialVariantKey ?? '').toLowerCase() === 'mag-safe',
+      knifeImageUri: draft.product.caseKnifeImageUri,
+      knifeRingImageUri: draft.product.caseKnifeRingImageUri,
+      baseName: draft.draftId ?? 'design',
+    });
   }
 
   if (!printImg1) {
@@ -1326,6 +1380,10 @@ async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderPro
 
   if (craftMode === 'dual' && !printImg2) {
     throw new Error('双层工艺需要同时生成背景图和前景图，请返回 DIY 编辑器重新提交制作。');
+  }
+
+  if (craftMode === 'single' && !printImg2) {
+    throw new Error('单层工艺需要同时上传背景合成图与前景定位图，请稍后重试。');
   }
 
   draft.updatedAt = new Date().toISOString();

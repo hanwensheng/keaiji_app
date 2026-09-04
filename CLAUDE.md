@@ -77,7 +77,7 @@ npm run pgyer:publish           # 蒲公英发布
 
 - **编辑器提交 ≠ 下单**：提交只保存草稿，下单是独立业务动作
 - **我的设计 = 已支付订单关联的草稿**；`pending-payment` 状态的订单不进入我的设计
-- 单层工艺必须产出 `printImg1`；双层工艺必须双图齐全
+- 印刷图上传一律两张：双层 = 背景/前景两组合成图；单层 = 背景合成图 + 前景纯定位图（不合成，带磁环用 `caseKnifeRingImageUri`，否则 `caseKnifeImageUri`，远端缺失回退本地 knife 兜底）
 - 版本号统一由 `scripts/bump-app-version.js` 管理，禁止手改 package.json/app.json
 
 ## 强制变更工作流

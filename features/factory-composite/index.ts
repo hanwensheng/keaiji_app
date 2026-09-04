@@ -77,6 +77,16 @@ async function resolveLocalKnifeAssetUri(imageModule: number) {
 }
 
 /**
+ * 单层工艺前景图=纯定位图(不合成,直接复用定位图本身上传)。
+ * 远端定位图缺失时的本地兜底资源:带磁环 → knife2(带磁环定位图),
+ * 否则 knife1(正常定位图);与合成链路 resolveKnifeImageUri 兜底口径一致。
+ * 返回本地文件 URI(bundled asset 落地),供上传链路直接使用。
+ */
+export async function resolveKnifeFallbackAssetUri(useRing: boolean) {
+  return resolveLocalKnifeAssetUri(useRing ? FACTORY_KNIFE_FG_RING_IMAGE_ASSET : FACTORY_KNIFE_BG_IMAGE_ASSET);
+}
+
+/**
  * 解析合成用定位图地址。定位图走机型接口下发(draft.product.caseKnifeImageUri /
  * caseKnifeRingImageUri,远端字段 modelCutterImg / modelCutterRingImg):
  * 远程 URL → 缓存为本地文件 → 原生模块用本地文件合成;接口缺失或下载失败时

@@ -73,6 +73,9 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
       draft.product.craftMode === 'dual'
         ? draft.printImg2RemoteUri ?? draft.summary.printImg2RemoteUri ?? draft.printImg2Uri ?? draft.summary.printImg2Uri
         : draft.printImg1RemoteUri ?? draft.summary.printImg1RemoteUri ?? draft.printImg1Uri ?? draft.summary.printImg1Uri,
+    // 单层工艺前景图=纯定位图(不合成),按磁环选图;随快照持久化供复购/待支付复用。
+    caseKnifeImageUri: draft.product.caseKnifeImageUri,
+    caseKnifeRingImageUri: draft.product.caseKnifeRingImageUri,
     modelName: draft.product.modelName,
     effectId: draft.product.effectId,
     effectLabel: draft.product.effectLabel,
