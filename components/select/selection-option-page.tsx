@@ -179,8 +179,9 @@ function CurvedTabs({
     activeIndex === 0 ? `${inactiveWidthPercent}%` : `${activeWidthPercent}%`;
   const containerHeight = scaleSize(54);
   const svgHeight = scaleSize(54);
+  // 灰色底板相对选中白色 tab 下沉 4px，使选中项在视觉上高出未选中项 4px（Figma 原始结构）。
   const baseShapePath =
-    "M0 24C0 10.7452 10.7452 0 24 0H351C364.255 0 375 10.7452 375 24V54H0V24Z";
+    "M0 28C0 14.7452 10.7452 4 24 4H351C364.255 4 375 14.7452 375 28V54H0V28Z";
   const selectedLeftShapePath =
     "M0 24C0 10.7452 10.7452 0 24 0H167.092C178.183 0 187.781 7.618 191.358 18.117C196.704 33.806 205.604 54 216 54C211 54 0 54 0 54V24Z";
   const selectedRightShapePath =
@@ -311,6 +312,9 @@ export function SelectionOptionPage({
   const previewImages = getOptionPreviewImages(selectedOption);
   const bottomInset = hasTabBar ? 0 : detectedBottomInset;
   const bottomBarHeight = scaleSize(168) + bottomInset;
+  // tab 条自身高度：底部内容面板不包住 tab 条，tab 条整体上叠到预览图上，
+  // 预览图需相应向底部多延伸一个 tab 条高度作为底。
+  const tabStripHeight = scaleSize(54);
   const [bottomPanelHeight, setBottomPanelHeight] = useState<number | null>(
     null,
   );
@@ -334,7 +338,10 @@ export function SelectionOptionPage({
       topHeaderHeight -
       measuredBottomBarHeight -
       previewSectionTopPadding -
-      previewSectionBottomPadding,
+      previewSectionBottomPadding +
+      // 底部 tab 条整体上叠：预览区/图片向底部多延伸一个 tab 条高度，
+      // 让 tab 条顶部及圆角剪出的空档以“上方预览图”为底，而不是露白底。
+      tabStripHeight,
   );
   const previewStageHeight = renderPreviewStage
     ? Math.min(previewStageMaxHeight, previewStageAvailableHeight)
@@ -346,12 +353,14 @@ export function SelectionOptionPage({
   const previewImageWidth = width;
   const previewImageHeight = previewStageHeight;
   const isDarkPreview = appearance === "darkPreview";
-  const pageBackgroundColor = isDarkPreview ? "#000000" : "#F2F2F2";
+  // 浅色外观去掉 #F2F2F2 灰底：底部 tab 条叠在预览图上方时，露出的 4px 以预览图
+  // /白底为背景，避免灰底与灰板同色导致高差看不清。
+  const pageBackgroundColor = isDarkPreview ? "#000000" : "#FFFFFF";
   const headerTextColor = isDarkPreview ? "#FFFFFF" : "#15171E";
   const secondaryTextColor = isDarkPreview
     ? "rgba(255,255,255,0.62)"
     : "#999999";
-  const previewBackgroundColor = isDarkPreview ? "#000000" : "#F2F2F2";
+  const previewBackgroundColor = isDarkPreview ? "#000000" : "#FFFFFF";
 
   /**
    * 当选项变化时重置文案展开状态，避免切换后保持旧状态。
@@ -594,31 +603,35 @@ export function SelectionOptionPage({
               ))}
             </ScrollView>
 
-            <View
-              pointerEvents="none"
-              style={{
-                position: "absolute",
-                right: scaleSize(12),
-                bottom: scaleSize(18),
-                minWidth: scaleSize(32),
-                height: scaleSize(20),
-                paddingHorizontal: scaleSize(6),
-                borderRadius: scaleSize(10),
-                backgroundColor: "rgba(0,0,0,0.56)",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Text
+            {/* 只有一张预览图时无需分页，隐藏分页器。 */}
+            {previewImages.length > 1 ? (
+              <View
+                pointerEvents="none"
                 style={{
-                  fontSize: scaleSize(11),
-                  fontWeight: "500",
-                  color: "#FFFFFF",
+                  position: "absolute",
+                  right: scaleSize(12),
+                  // tab 条整体上叠到预览图底部，分页器需保持在 tab 条上方 10px。
+                  bottom: tabStripHeight + scaleSize(10),
+                  minWidth: scaleSize(32),
+                  height: scaleSize(20),
+                  paddingHorizontal: scaleSize(6),
+                  borderRadius: scaleSize(10),
+                  backgroundColor: "rgba(0,0,0,0.56)",
+                  alignItems: "center",
+                  justifyContent: "center",
                 }}
               >
-                {`${previewIndex + 1}/${Math.max(previewImages.length, 1)}`}
-              </Text>
-            </View>
+                <Text
+                  style={{
+                    fontSize: scaleSize(11),
+                    fontWeight: "500",
+                    color: "#FFFFFF",
+                  }}
+                >
+                  {`${previewIndex + 1}/${Math.max(previewImages.length, 1)}`}
+                </Text>
+              </View>
+            ) : null}
           </View>
         )}
       </View>
@@ -626,10 +639,10 @@ export function SelectionOptionPage({
       <View
         onLayout={handleBottomPanelLayout}
         style={{
-          backgroundColor: "#FFFFFF",
-          borderTopLeftRadius: scaleSize(28),
-          borderTopRightRadius: scaleSize(28),
-          overflow: "hidden",
+          // tab 条整体无背景并上叠到预览图区域：底部内容面板不包住 tab 条，
+          // 预览图延伸到 tab 条之后作为底，tab 条顶部/圆角剪出的空档露出的是预览图
+          // 而不是白底，选中白色 tab 相对未选中灰板的高度差由此呈现。
+          marginTop: -tabStripHeight,
         }}
       >
         <CurvedTabs
@@ -656,6 +669,8 @@ export function SelectionOptionPage({
 
         <View
           style={{
+            // 白底不再包住 tab 条：白面板从 tab 条底部开始，顶部“曲线/落差”由
+            // CurvedTabs 内选中白块与灰板自身形状承担。
             backgroundColor: "#FFFFFF",
             paddingHorizontal: scaleSize(20),
             paddingTop: scaleSize(10),

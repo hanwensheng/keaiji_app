@@ -365,7 +365,7 @@ export function OrderConfirmScreen() {
                     color: '#5A5A5A',
                     fontSize: scaleSize(12),
                   }}>
-                  注塑工艺：
+                  呈现效果：
                   {product?.effectLabel ?? '未选择工艺'}
                 </Text>
                 <Text
@@ -374,7 +374,7 @@ export function OrderConfirmScreen() {
                     color: '#5A5A5A',
                     fontSize: scaleSize(12),
                   }}>
-                  手机壳材质：
+                  规格：
                   {product?.materialLabel ?? '未选择材质'}
                 </Text>
 

@@ -700,7 +700,8 @@ function OrderListCard({
             ) : (
               <>
                 <OrderActionButton label="删除订单" width={88} onPress={onDelete} />
-                <OrderActionButton label="去评价" width={88} onPress={onReview} />
+                {/* TODO: 评价功能暂时下线，隐藏入口 */}
+                {/* <OrderActionButton label="去评价" width={88} onPress={onReview} /> */}
               </>
             )
           ) : canDeleteOrderByStatus(displayStatus) ? (

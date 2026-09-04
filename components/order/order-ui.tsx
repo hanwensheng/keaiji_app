@@ -343,7 +343,7 @@ export function OrderProductHeader({
               color: '#4C4C4C',
               fontSize: scaleSize(compact ? 12 : 14),
             }}>
-            注塑工艺：
+            呈现效果：
             {order.product.effectLabel ?? '-'}
           </Text>
 
@@ -353,7 +353,7 @@ export function OrderProductHeader({
               color: '#4C4C4C',
               fontSize: scaleSize(compact ? 12 : 14),
             }}>
-            手机壳材质：
+            规格：
             {order.product.materialLabel ?? '-'}
           </Text>
         </View>

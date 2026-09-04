@@ -577,16 +577,17 @@ export function OrderDetailScreen() {
                     }),
                   variant: "ghost-red",
                 },
-                order.review
-                  ? null
-                  : {
-                      text: "去评价",
-                      onPress: () =>
-                        router.push({
-                          pathname: "/order-review",
-                          params: { orderId: order.orderId },
-                        }),
-                    },
+                // TODO: 评价功能暂时下线，隐藏入口
+                // order.review
+                //   ? null
+                //   : {
+                //       text: "去评价",
+                //       onPress: () =>
+                //         router.push({
+                //           pathname: "/order-review",
+                //           params: { orderId: order.orderId },
+                //         }),
+                //     },
               ]}
             />
           ) : null
