@@ -55,6 +55,15 @@ export type OrderProductSnapshot = {
   materialPrice?: number;
   unitSalePrice: number;
   unitOriginalPrice: number;
+  /**
+   * 创建订单时的设计签名(印刷图/工艺/磁环/定位图/线稿的指纹)。
+   * 复用同草稿待支付订单前必须校验签名与当前草稿一致:
+   * 一致 = 当前设计就是下单那一版 → 可复用;不一致(重新设计/改规格等)
+   * → 旧单过期,必须新建订单并重新合成,避免把旧设计的印刷图当成当前设计支付。
+   * 注意:不能用草稿 updatedAt 代替——它会被合成状态写入、目录回填等
+   * 与设计无关的保存刷新,导致"没改设计也被判过期"。
+   */
+  designSignature?: string;
 };
 
 export type OrderReview = {

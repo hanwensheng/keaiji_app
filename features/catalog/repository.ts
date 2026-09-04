@@ -13,7 +13,13 @@ import type {
   BizPrintEffectBeanVO,
 } from '@/api/modules/openapi-types';
 
-import type { CatalogBrand, CatalogEffect, CatalogMaterial, CatalogModel } from './types';
+import type {
+  CatalogBrand,
+  CatalogEffect,
+  CatalogMaterial,
+  CatalogModel,
+  CatalogModelColorVariant,
+} from './types';
 
 type RemoteBrandPayload = Partial<BizBrandBeanVO> & Record<string, unknown>;
 type RemoteModelPayload = Partial<BizModelBeanVO> & Record<string, unknown>;
@@ -52,6 +58,30 @@ function mapRemoteBrand(input: RemoteBrandPayload, index: number): CatalogBrand 
   };
 }
 
+function mapRemoteModelColorVariant(
+  input: RemoteModelPayload,
+  index: number
+): CatalogModelColorVariant | null {
+  const id = readRemoteId(input, ['pkId', 'id']) || undefined;
+  const color = readRemoteString(input, ['modelColor']) || undefined;
+  const baseImageUri = readRemoteString(input, ['modelImg']) || undefined;
+  const maskImageUri = readRemoteString(input, ['modelEditImg']) || undefined;
+  const modelGlbUri = readRemoteString(input, ['modelLink3d']) || undefined;
+
+  if (!id || (!color && !baseImageUri && !maskImageUri && !modelGlbUri)) {
+    return null;
+  }
+
+  return {
+    id,
+    color,
+    baseImageUri,
+    maskImageUri,
+    modelGlbUri,
+    sort: readRemoteNumber(input, ['sortNum', 'sort']) ?? index,
+  };
+}
+
 function mapRemoteModel(input: RemoteModelPayload): CatalogModel | null {
   const name = readRemoteString(input, ['modelName', 'name']);
 
@@ -79,6 +109,10 @@ function mapRemoteModel(input: RemoteModelPayload): CatalogModel | null {
     brandId: readRemoteId(input, ['brandId']) || undefined,
     brandName: readRemoteString(input, ['brandName']) || undefined,
     name,
+    colorVariants: extractRemoteArray<RemoteModelPayload>(input.modelImgList)
+      .map((item, index) => mapRemoteModelColorVariant(item, index))
+      .filter((item): item is CatalogModelColorVariant => Boolean(item))
+      .sort((left, right) => (left.sort ?? 9999) - (right.sort ?? 9999)),
     iconUri: readRemoteString(input, ['modelImg', 'icon', 'img']) || undefined,
     caseBaseImageUri,
     caseBackImageUri,

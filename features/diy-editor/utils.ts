@@ -15,6 +15,7 @@ import {
 import type {
   DiyCraftMode,
   DiyDraft,
+  DiyDraftColorVariant,
   DiyDraftSummary,
   DiyElement,
   DiyElementType,
@@ -352,6 +353,20 @@ export function buildDraftSummary(draft: DiyDraft): DiyDraftSummary {
 }
 
 /**
+ * 重置草稿的工厂合成状态。
+ * 合成产物只是"最近一次合成的记录",下单前会强制重新合成、不做缓存复用;
+ * 这里在印刷/渲染产物失效时一并清空,保证草稿上残留的记录始终与当前设计一致,
+ * 不会把"旧设计的合成图"误当作当前设计的产物。
+ */
+export function resetDraftFactoryComposite(draft: DiyDraft) {
+  draft.factoryCompositeStatus = 'idle';
+  draft.factoryCompositeImg1Uri = undefined;
+  draft.factoryCompositeImg2Uri = undefined;
+  draft.factoryCompositeGeneratedAt = undefined;
+  draft.factoryCompositeError = undefined;
+}
+
+/**
  * 创建全新的 DIY 草稿对象。
  */
 export function createEmptyDraft(params: {
@@ -361,6 +376,8 @@ export function createEmptyDraft(params: {
   modelId?: string;
   brandName?: string;
   brandLogoUri?: string;
+  colorVariants?: DiyDraftColorVariant[];
+  activeColorVariantId?: string;
   caseBaseImageUri?: string;
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
@@ -387,6 +404,8 @@ export function createEmptyDraft(params: {
       brandLogoUri: params.brandLogoUri,
       modelId: params.modelId,
       modelName: params.modelName,
+      colorVariants: params.colorVariants,
+      activeColorVariantId: params.activeColorVariantId,
       caseBaseImageUri: params.caseBaseImageUri,
       caseBackImageUri: params.caseBackImageUri,
       caseMaterialImageUri: params.caseMaterialImageUri,

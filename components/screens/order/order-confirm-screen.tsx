@@ -21,7 +21,6 @@ import {
   isPendingPaymentOrderError,
   useOrders,
 } from '@/features/order';
-import { useFactoryCompositeForDraft } from '@/features/factory-composite';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useTransientToast } from '@/hooks/use-transient-toast';
 import { toSafeRemoteNumber } from '@/utils/remote-data';
@@ -112,12 +111,12 @@ export function OrderConfirmScreen() {
   const orderId = pickFirstParam(params.orderId);
   const addressSelectionKey = `order-confirm:${orderId ?? draftId ?? 'new'}`;
   const selectedAddressId = useSelectedOrderAddressId(addressSelectionKey);
-  const factoryComposite = useFactoryCompositeForDraft(draftId);
   const activeAddress =
     profile?.addresses.find((address) => address.id === selectedAddressId) ?? getDefaultAddress(profile ?? null);
   const hasAddress = Boolean(activeAddress);
-  const isFactoryCompositeReady = !draftId || (factoryComposite.status === 'ready' && Boolean(factoryComposite.uri));
-  const isPayDisabled = paySubmitting || !hasAddress || !isFactoryCompositeReady;
+  // 印刷图合成不在此页预跑:点「立即支付」时由订单收口(createOrder)强制重新合成,
+  // 合成图不缓存,每次都是按当前设计/规格新生成的。
+  const isPayDisabled = paySubmitting || !hasAddress;
   const quantity = 1;
 
   useFocusEffect(
@@ -185,23 +184,15 @@ export function OrderConfirmScreen() {
       return;
     }
 
-    if (draftId && (factoryComposite.status !== 'ready' || !factoryComposite.uri)) {
-      if (factoryComposite.status !== 'generating') {
-        factoryComposite.retry();
-      }
-      showToast(
-        factoryComposite.status === 'failed'
-          ? '印刷图合成失败，请稍后重试'
-          : '印刷图合成中，请稍后再试'
-      );
-      return;
-    }
-
     try {
       paySubmittingRef.current = true;
       setPaySubmitting(true);
       const nextOrder = await createOrder({
-        sourceDraftId: product.draftId,
+        // draftId 入口 = 下单当前草稿:绑定活草稿,由订单收口强制全新合成。
+        // orderId 入口(再买一单) = 复购历史订单同款:不绑定活草稿,按既定约定
+        // 从订单商品快照复用商品 ID 与远端印刷图(快照已含原合成图远端地址),
+        // 不触发重新合成,也不受活草稿后续编辑影响。
+        sourceDraftId: draftId ? product.draftId : undefined,
         quantity,
         product,
         address: activeAddress,

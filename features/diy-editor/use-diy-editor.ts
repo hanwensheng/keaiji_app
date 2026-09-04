@@ -60,6 +60,7 @@ import {
   moveSceneElementToEdge,
   removeSceneElement,
   replaceSceneElement,
+  resetDraftFactoryComposite,
 } from './utils';
 
 /**
@@ -153,6 +154,9 @@ function clearDraftRenderedImagesSnapshot(draft: DiyDraft) {
   draft.printImg1RemoteUri = undefined;
   draft.printImg2Uri = undefined;
   draft.printImg2RemoteUri = undefined;
+  // 编辑内容改动后旧印刷图即失效,基于它的工厂合成图也必须一并失效,
+  // 否则返回草稿/直接下单时会复用上次合成的旧成图。
+  resetDraftFactoryComposite(draft);
 }
 
 /**
@@ -1755,13 +1759,9 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
           nextDraft.printImg2RemoteUri = options.printImg2RemoteUri;
         }
         // 印刷图已更新，旧的工厂合成图（定位图叠加）随之失效。
-        // 必须重置状态，否则订单确认页会复用上次合成的旧成图。
+        // 必须重置状态(含输入指纹)，否则订单确认页会复用上次合成的旧成图。
         if (options?.printImg1Uri !== undefined || options?.printImg2Uri !== undefined) {
-          nextDraft.factoryCompositeStatus = 'idle';
-          nextDraft.factoryCompositeImg1Uri = undefined;
-          nextDraft.factoryCompositeImg2Uri = undefined;
-          nextDraft.factoryCompositeGeneratedAt = undefined;
-          nextDraft.factoryCompositeError = undefined;
+          resetDraftFactoryComposite(nextDraft);
         }
         nextDraft.updatedAt = createNowIsoString();
 
@@ -1832,13 +1832,9 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
         nextDraft.printImg2RemoteUri = options.printImg2RemoteUri;
       }
       // 印刷图已更新，旧的工厂合成图（定位图叠加）随之失效。
-      // 必须重置状态，否则订单确认页会复用上次合成的旧成图。
+      // 必须重置状态(含输入指纹)，否则订单确认页会复用上次合成的旧成图。
       if (options?.printImg1Uri !== undefined || options?.printImg2Uri !== undefined) {
-        nextDraft.factoryCompositeStatus = 'idle';
-        nextDraft.factoryCompositeImg1Uri = undefined;
-        nextDraft.factoryCompositeImg2Uri = undefined;
-        nextDraft.factoryCompositeGeneratedAt = undefined;
-        nextDraft.factoryCompositeError = undefined;
+        resetDraftFactoryComposite(nextDraft);
       }
       nextDraft.updatedAt = createNowIsoString();
 
@@ -1892,6 +1888,37 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       return savedDraft;
     },
     [commitDraftState]
+  );
+
+  /**
+   * 切换机型颜色变体(modelImgList)。
+   * 整套替换底图/镜头图/3D 模型，用户图层保持不动；
+   * 变更经由 updateDraftProductSelection 自动失效旧的预览与成图。
+   */
+  const switchColorVariant = useCallback(
+    async (variantId: string) => {
+      const currentDraft = draftRef.current;
+
+      if (!currentDraft) {
+        return null;
+      }
+
+      const variant = currentDraft.product.colorVariants?.find((item) => item.id === variantId);
+
+      if (!variant) {
+        return null;
+      }
+
+      return syncProductSelection({
+        activeColorVariantId: variant.id,
+        ...(variant.baseImageUri
+          ? { caseBaseImageUri: variant.baseImageUri, caseBackImageUri: variant.baseImageUri }
+          : {}),
+        ...(variant.maskImageUri ? { caseMaskImageUri: variant.maskImageUri } : {}),
+        ...(variant.modelGlbUri ? { caseModelGlbUri: variant.modelGlbUri } : {}),
+      });
+    },
+    [syncProductSelection]
   );
 
   /**
@@ -2087,6 +2114,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     updateRenderedPreviewUri,
     reloadDraft,
     syncProductSelection,
+    switchColorVariant,
     resetEditorContent,
   };
 }

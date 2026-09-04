@@ -6,11 +6,28 @@ export type CatalogBrand = {
   sort?: number;
 };
 
+/** 机型颜色变体(modelImgList 项)，用于 DIY 编辑器颜色轮播。 */
+export type CatalogModelColorVariant = {
+  /** 远端变体 pkId。 */
+  id?: string;
+  /** 变体颜色值(十六进制)，用于轮播指示圆点。 */
+  color?: string;
+  /** 变体底图(modelImg)。 */
+  baseImageUri?: string;
+  /** 变体镜头编辑图(modelEditImg)。 */
+  maskImageUri?: string;
+  /** 变体 3D 模型地址(modelLink3d)。 */
+  modelGlbUri?: string;
+  sort?: number;
+};
+
 export type CatalogModel = {
   id?: string;
   brandId?: string;
   brandName?: string;
   name: string;
+  /** 颜色变体列表；非空时 DIY 编辑器默认取第一个变体作为当前资源。 */
+  colorVariants?: CatalogModelColorVariant[];
   iconUri?: string;
   /** 旧版 DIY 编辑器手机壳底图，没有时回退默认图。 */
   caseBaseImageUri?: string;

@@ -1,7 +1,9 @@
-import { memo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DIY_CANVAS_HEIGHT } from '@/features/diy-editor/constants';
 import type { DiyDraft, DiySceneKey } from '@/features/diy-editor/types';
 import { hasRequiredDiyPreviewBackground } from '@/features/diy-editor/utils';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
@@ -20,6 +22,31 @@ const DUAL_HEADER_HEIGHT = 44;
 const DUAL_HEADER_ACTIVE_TITLE_CENTER_X = 116;
 const DUAL_HEADER_INACTIVE_TITLE_CENTER_X = 263.5;
 
+/**
+ * 将 #RRGGBB(/#RRGGBBAA) 颜色转换为带透明度的 rgba，解析失败时原样返回。
+ * 8 位输入自带 Alpha 通道时，与目标透明度相乘合并(叠加透明化)。
+ */
+function withAlpha(color: string, alpha: number) {
+  const hex = color.replace('#', '');
+
+  if (hex.length === 6 || hex.length === 8) {
+    const red = parseInt(hex.slice(0, 2), 16);
+    const green = parseInt(hex.slice(2, 4), 16);
+    const blue = parseInt(hex.slice(4, 6), 16);
+
+    if (![red, green, blue].some((value) => Number.isNaN(value))) {
+      const embeddedAlpha = hex.length === 8 ? parseInt(hex.slice(6, 8), 16) : NaN;
+      const mergedAlpha = Number.isNaN(embeddedAlpha)
+        ? alpha
+        : (embeddedAlpha / 255) * alpha;
+
+      return `rgba(${red}, ${green}, ${blue}, ${mergedAlpha})`;
+    }
+  }
+
+  return color;
+}
+
 type DiyEditorOverviewProps = {
   draft: DiyDraft;
   mode: 'single' | 'dual';
@@ -31,6 +58,8 @@ type DiyEditorOverviewProps = {
   onEdit: () => void;
   onUpload: (source: 'camera' | 'library') => void;
   onPreview: () => void;
+  /** 切换机型颜色变体(modelImgList)，仅在设计内容为空时可用。 */
+  onSwitchColorVariant?: (variantId: string) => void;
   onNext: () => void;
   onSubmit: () => void;
 };
@@ -39,7 +68,7 @@ function hasVisibleContent(draft: DiyDraft, scene: DiySceneKey) {
   return draft.scenes[scene].elements.some((element) => element.visible);
 }
 
-export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, assetUriMap, submitting, previewing, onBack, onSelectScene, onEdit, onUpload, onPreview, onNext, onSubmit }: DiyEditorOverviewProps) {
+export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, assetUriMap, submitting, previewing, onBack, onSelectScene, onEdit, onUpload, onPreview, onSwitchColorVariant, onNext, onSubmit }: DiyEditorOverviewProps) {
   const { scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
 
@@ -63,6 +92,61 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, 
   const phoneWidth = scaleSize(231);
   const phoneHeight = scaleSize(475);
   const canvasScale = phoneWidth / scaleSize(220);
+  // 画布按宽度等比缩放后的实际高度(220×460 → 231 宽时约 483)，略大于固定容器高度(475)。
+  // 手势横带与图片均以该高度为准，保证图片底部、横带底部、圆点基准三者对齐。
+  const canvasRenderHeight = scaleSize(DIY_CANVAS_HEIGHT) * canvasScale;
+
+  /**
+   * 机型颜色变体(modelImgList)轮播。
+   * 仅在设计内容为空(背景场景未上传图片)时展示与切换；
+   * 每个变体整套切换底图/镜头图/3D 模型，用户图层不受影响。
+   */
+  const colorVariants = useMemo(() => draft.product.colorVariants ?? [], [draft.product.colorVariants]);
+  const activeColorVariantId = draft.product.activeColorVariantId;
+  const canSwitchColorVariant =
+    colorVariants.length > 1 && !hasCurrentContent && (mode === 'single' || activeScene === 'background');
+  const activeColorVariantIndex = useMemo(() => {
+    const index = colorVariants.findIndex((item) => item.id === activeColorVariantId);
+    return index >= 0 ? index : 0;
+  }, [colorVariants, activeColorVariantId]);
+
+  const handleColorSwipe = useCallback(
+    (translationX: number) => {
+      if (!canSwitchColorVariant || Math.abs(translationX) < 40) {
+        return;
+      }
+
+      // 环形轮播：滑到最后一个继续滑回到第一个，第一个向前滑跳到最后一个。
+      const count = colorVariants.length;
+
+      if (count === 0) {
+        return;
+      }
+
+      const step = translationX < 0 ? 1 : -1;
+      const nextIndex = (activeColorVariantIndex + step + count) % count;
+      const nextVariant = colorVariants[nextIndex];
+
+      if (nextVariant) {
+        onSwitchColorVariant?.(nextVariant.id);
+      }
+    },
+    [canSwitchColorVariant, activeColorVariantIndex, colorVariants, onSwitchColorVariant]
+  );
+
+  // 横向轻扫切换颜色；activeOffsetX 保证纵向滚动与点击上传不受影响，
+  // 不可切换时整体禁用，避免影响上传按钮交互。
+  const colorSwipeGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(canSwitchColorVariant)
+        .runOnJS(true)
+        .activeOffsetX([-20, 20])
+        .onEnd((event) => {
+          handleColorSwipe(event.translationX);
+        }),
+    [canSwitchColorVariant, handleColorSwipe]
+  );
 
   const chooseSource = (source: 'camera' | 'library') => {
     setPendingUploadSource(source);
@@ -179,66 +263,130 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, 
       </View>
 
       <View style={{ flex: 1, alignItems: 'center', zIndex: 1 }}>
-        <View style={{ marginTop: scaleSize(40), width: phoneWidth, height: phoneHeight }}>
-          <DiyEditorCanvas
-            backgroundScene={draft.scenes.background}
-            foregroundScene={draft.scenes.foreground}
-            assetUriMap={assetUriMap}
-            onPressElement={() => undefined}
-            onPressEmpty={() => undefined}
-            onBeginGesture={() => undefined}
-            onUpdateTransform={() => undefined}
-            onFinishGesture={() => undefined}
-            displayScale={canvasScale}
-            interactionWidth={phoneWidth}
-            interactionHeight={phoneHeight}
-            interactiveSceneKey={undefined}
-            showBackgroundLayer={mode === 'dual'}
-            showForegroundLayer={mode === 'single' || activeScene === 'foreground'}
-            showRingLayer={Boolean(
-              draft.product.caseRingImageUri &&
-                draft.product.materialVariantKey?.toLowerCase() === 'mag-safe'
-            )}
-            backgroundLayerOpacity={mode === 'dual' && activeScene === 'foreground' ? draft.scenes.foreground.backgroundOpacity : 1}
-            showCaseOverlay
-            caseBaseImageUri={draft.product.caseBaseImageUri}
-            caseBackImageUri={draft.product.caseBackImageUri}
-            caseRingImageUri={draft.product.caseRingImageUri}
-            caseMaskImageUri={draft.product.caseMaskImageUri}
-          />
-          {!hasCurrentContent ? (
-            <Pressable
-              onPress={() => {
-                if (profile && !profile?.isLoggedIn) {
-                  router.push({
-                    pathname: '/mine-login',
-                  });
-                  return;
-                }
-                setSourceSheetVisible(true);
-              }}
-              style={{
-                position: 'absolute',
-                left: '50%',
-                top: '57%',
-                marginLeft: scaleSize(-42.5),
-                marginTop: scaleSize(-42.5),
-                width: scaleSize(85),
-                height: scaleSize(85),
-                borderRadius: scaleSize(20),
-                borderWidth: 1,
-                borderStyle: 'dashed',
-                borderColor: 'rgba(28,28,30,0.3)',
-                backgroundColor: '#F6F6F6',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Image source={UPLOAD_ICON} style={{ width: scaleSize(24), height: scaleSize(24) }} />
-              <Text style={{ marginTop: scaleSize(6), color: '#222222', fontSize: scaleSize(12) }}>上传图片</Text>
-            </Pressable>
-          ) : null}
-        </View>
+        {/* 手势区域宽度撑满屏幕、高度与图片可见高度一致(含画布等比缩放溢出)：
+            图片内外水平滑动均可切换颜色 */}
+        <GestureDetector gesture={colorSwipeGesture}>
+          <View
+            style={{
+              marginTop: scaleSize(40),
+              width: '100%',
+              height: canvasRenderHeight,
+              alignItems: 'center',
+            }}
+          >
+            <View style={{ width: phoneWidth, height: phoneHeight }}>
+            <DiyEditorCanvas
+              backgroundScene={draft.scenes.background}
+              foregroundScene={draft.scenes.foreground}
+              assetUriMap={assetUriMap}
+              onPressElement={() => undefined}
+              onPressEmpty={() => undefined}
+              onBeginGesture={() => undefined}
+              onUpdateTransform={() => undefined}
+              onFinishGesture={() => undefined}
+              displayScale={canvasScale}
+              interactionWidth={phoneWidth}
+              interactionHeight={phoneHeight}
+              interactiveSceneKey={undefined}
+              showBackgroundLayer={mode === 'dual'}
+              showForegroundLayer={mode === 'single' || activeScene === 'foreground'}
+              showRingLayer={Boolean(
+                draft.product.caseRingImageUri &&
+                  draft.product.materialVariantKey?.toLowerCase() === 'mag-safe'
+              )}
+              backgroundLayerOpacity={mode === 'dual' && activeScene === 'foreground' ? draft.scenes.foreground.backgroundOpacity : 1}
+              showCaseOverlay
+              caseBaseImageUri={draft.product.caseBaseImageUri}
+              caseBackImageUri={draft.product.caseBackImageUri}
+              caseRingImageUri={draft.product.caseRingImageUri}
+              caseMaskImageUri={draft.product.caseMaskImageUri}
+            />
+            {!hasCurrentContent ? (
+              <Pressable
+                onPress={() => {
+                  if (profile && !profile?.isLoggedIn) {
+                    router.push({
+                      pathname: '/mine-login',
+                    });
+                    return;
+                  }
+                  setSourceSheetVisible(true);
+                }}
+                style={{
+                  position: 'absolute',
+                  left: '50%',
+                  top: '57%',
+                  marginLeft: scaleSize(-42.5),
+                  marginTop: scaleSize(-42.5),
+                  width: scaleSize(85),
+                  height: scaleSize(85),
+                  borderRadius: scaleSize(20),
+                  borderWidth: 1,
+                  borderStyle: 'dashed',
+                  borderColor: 'rgba(28,28,30,0.3)',
+                  backgroundColor: '#F6F6F6',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Image source={UPLOAD_ICON} style={{ width: scaleSize(24), height: scaleSize(24) }} />
+                <Text style={{ marginTop: scaleSize(6), color: '#222222', fontSize: scaleSize(12) }}>上传图片</Text>
+              </Pressable>
+            ) : null}
+            </View>
+          </View>
+        </GestureDetector>
+
+        {/* 颜色圆点指示器：位于背景图可见底部下方 23px */}
+        {canSwitchColorVariant ? (
+          <View
+            accessibilityLabel="机型颜色选择"
+            style={{
+              marginTop: scaleSize(23),
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: scaleSize(10),
+            }}
+          >
+            {colorVariants.map((variant, index) => {
+              const active = index === activeColorVariantIndex;
+              const variantColor = variant.color || '#CCCCCC';
+
+              return (
+                <Pressable
+                  key={variant.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`切换颜色 ${index + 1}`}
+                  accessibilityState={{ selected: active }}
+                  hitSlop={4}
+                  onPress={() => onSwitchColorVariant?.(variant.id)}
+                  style={{
+                    width: scaleSize(20),
+                    height: scaleSize(20),
+                    borderRadius: scaleSize(10),
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: active ? '#E5F6EB' : 'transparent',
+                    borderWidth: active ? 1 : 0,
+                    borderColor: '#77BE99',
+                  }}
+                >
+                  <View
+                    style={{
+                      width: scaleSize(14),
+                      height: scaleSize(14),
+                      borderRadius: scaleSize(7),
+                      backgroundColor: variantColor,
+                      borderWidth: 1,
+                      borderColor: withAlpha(variantColor, 0.7),
+                    }}
+                  />
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
 
         <Pressable
           accessibilityRole='button'

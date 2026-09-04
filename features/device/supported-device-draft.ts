@@ -1,6 +1,13 @@
 import { prefetchDeviceModelAssets } from '@/features/app-cache/model-cache';
 import { prefetchCatalogSelectionAssets } from '@/features/catalog/effect-model-prefetch';
-import { listCatalogBrands, listCatalogModelsByBrand, type CatalogBrand, type CatalogModel } from '@/features/catalog';
+import {
+  listCatalogBrands,
+  listCatalogModelsByBrand,
+  type CatalogBrand,
+  type CatalogModel,
+  type CatalogModelColorVariant,
+} from '@/features/catalog';
+import type { DiyDraftColorVariant } from '@/features/diy-editor/types';
 import {
   createDiyDraft,
   setActiveDiyDraftId,
@@ -17,17 +24,41 @@ export type ResolvedSupportedDevice = {
   model: CatalogModel;
 };
 
-function buildModelAssets(model: CatalogModel) {
+/**
+ * 将目录机型资源映射为草稿 product 字段。
+ * modelImgList 颜色变体非空时，顶层单图字段默认取第一个变体(默认颜色)，
+ * 旧的单图字段仅在无变体时兜底，行为与历史版本一致。
+ */
+export function buildModelDraftAssets(model: CatalogModel) {
+  const colorVariants: DiyDraftColorVariant[] = (model.colorVariants ?? [])
+    .filter((item): item is CatalogModelColorVariant & { id: string } => Boolean(item.id))
+    .map((item) => ({
+      id: item.id,
+      color: item.color,
+      baseImageUri: item.baseImageUri,
+      maskImageUri: item.maskImageUri,
+      modelGlbUri: item.modelGlbUri,
+    }));
+  const defaultVariant = colorVariants[0];
+
   return {
-    caseBaseImageUri: model.caseBaseImageUri ?? model.caseBackImageUri ?? model.iconUri,
-    caseBackImageUri: model.caseBackImageUri ?? model.caseBaseImageUri ?? model.iconUri,
+    colorVariants: colorVariants.length > 0 ? colorVariants : undefined,
+    activeColorVariantId: defaultVariant?.id,
+    caseBaseImageUri:
+      defaultVariant?.baseImageUri ?? model.caseBaseImageUri ?? model.caseBackImageUri ?? model.iconUri,
+    caseBackImageUri:
+      defaultVariant?.baseImageUri ?? model.caseBackImageUri ?? model.caseBaseImageUri ?? model.iconUri,
     caseLineImageUri: model.caseLineImageUri,
     caseRingImageUri: model.caseRingImageUri,
     caseKnifeImageUri: model.caseKnifeImageUri,
     caseKnifeRingImageUri: model.caseKnifeRingImageUri,
-    caseMaskImageUri: model.caseMaskImageUri,
-    caseModelGlbUri: model.caseModelGlbUri,
+    caseMaskImageUri: defaultVariant?.maskImageUri ?? model.caseMaskImageUri,
+    caseModelGlbUri: defaultVariant?.modelGlbUri ?? model.caseModelGlbUri,
   };
+}
+
+function buildModelAssets(model: CatalogModel) {
+  return buildModelDraftAssets(model);
 }
 
 export async function resolveSupportedDeviceByModel(deviceModel: string | null) {

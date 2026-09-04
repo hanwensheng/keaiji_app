@@ -33,6 +33,7 @@ import type {
   DiyDraft,
   DiyDraftAsset,
   DiyDraftAssetKind,
+  DiyDraftColorVariant,
   DiyDraftIndexItem,
   DiyDraftProduct,
   DiySceneKey,
@@ -42,6 +43,7 @@ import {
   cloneDraft,
   createDiyId,
   createEmptyDraft,
+  resetDraftFactoryComposite,
   createImageLikeElement,
   createNowIsoString,
   canAddDiyElement,
@@ -397,6 +399,9 @@ function clearDraftRenderedImages(draft: DiyDraft) {
   draft.printImg1RemoteUri = undefined;
   draft.printImg2Uri = undefined;
   draft.printImg2RemoteUri = undefined;
+  // 印刷图一旦失效,基于它合成的工厂合成图必然同样失效。
+  // 集中在此清空,避免修改点遗漏导致订单确认页复用上次合成的旧成图。
+  resetDraftFactoryComposite(draft);
 }
 
 /**
@@ -415,11 +420,7 @@ function clearDraftEditorContent(draft: DiyDraft) {
   draft.factoryTifGeneratedAt = undefined;
   draft.factoryTifTemplateKey = undefined;
   draft.factoryTifError = undefined;
-  draft.factoryCompositeStatus = 'idle';
-  draft.factoryCompositeImg1Uri = undefined;
-  draft.factoryCompositeImg2Uri = undefined;
-  draft.factoryCompositeGeneratedAt = undefined;
-  draft.factoryCompositeError = undefined;
+  // factoryComposite* 已由 clearDraftRenderedImages -> resetDraftFactoryComposite 统一清空。
   draft.pendingCutoutAssetId = undefined;
   draft.pendingCutoutSceneKey = undefined;
   draft.activeScene = draft.product.craftMode === 'dual' ? 'background' : 'foreground';
@@ -446,6 +447,8 @@ type DiyDraftModelPatch = Pick<
   | 'brandLogoUri'
   | 'modelId'
   | 'modelName'
+  | 'colorVariants'
+  | 'activeColorVariantId'
   | 'caseBaseImageUri'
   | 'caseBackImageUri'
   | 'caseMaterialImageUri'
@@ -485,16 +488,36 @@ function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftMod
   updateField('brandLogoUri', false);
   updateField('modelId', false);
   updateField('modelName', false);
+  // 颜色变体:仅给旧草稿补齐缺失数据，不覆盖已有快照，也不影响渲染产物；
+  // 用户主动切换变体走 updateDraftProductSelection，由它负责失效旧成图。
+  {
+    const nextColorVariants = patch.colorVariants;
+    if (nextColorVariants && nextColorVariants.length > 0 && !draft.product.colorVariants) {
+      draft.product.colorVariants = nextColorVariants;
+      changed = true;
+    }
+    const nextActiveColorVariantId = patch.activeColorVariantId;
+    if (
+      nextActiveColorVariantId &&
+      !draft.product.activeColorVariantId &&
+      draft.product.colorVariants?.some((item) => item.id === nextActiveColorVariantId)
+    ) {
+      draft.product.activeColorVariantId = nextActiveColorVariantId;
+      changed = true;
+    }
+  }
   updateField('caseBaseImageUri', true);
   updateField('caseBackImageUri', true);
   updateField('caseMaterialImageUri', true);
   // 线稿图例外:只作为编辑底图与导出分辨率基准,不参与渲染产物;
   // 换线稿/目录刷新后必须跟随最新 URL,否则导出会按旧线稿尺寸生成印刷图(分辨率错误)。
+  let compositeRelevantAssetChanged = false;
   {
     const nextLineImageUri = patch.caseLineImageUri;
     if (nextLineImageUri && nextLineImageUri !== draft.product.caseLineImageUri) {
       draft.product.caseLineImageUri = nextLineImageUri;
       changed = true;
+      compositeRelevantAssetChanged = true;
     }
   }
   // 磁环线稿同样是目录资源。刷新时允许补齐旧草稿，保留既有地址保证已保存预览稳定。
@@ -505,11 +528,13 @@ function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftMod
     if (nextKnifeImageUri && nextKnifeImageUri !== draft.product.caseKnifeImageUri) {
       draft.product.caseKnifeImageUri = nextKnifeImageUri;
       changed = true;
+      compositeRelevantAssetChanged = true;
     }
     const nextKnifeRingImageUri = patch.caseKnifeRingImageUri;
     if (nextKnifeRingImageUri && nextKnifeRingImageUri !== draft.product.caseKnifeRingImageUri) {
       draft.product.caseKnifeRingImageUri = nextKnifeRingImageUri;
       changed = true;
+      compositeRelevantAssetChanged = true;
     }
   }
   updateField('caseMaskImageUri', true);
@@ -517,6 +542,12 @@ function applyLatestDraftModelAssets(draft: DiyDraft, patch: Partial<DiyDraftMod
 
   if (!changed) {
     return false;
+  }
+
+  // 线稿/定位图变化只影响工厂合成产物,不应连带清掉用户已有的印刷/预览导出;
+  // 这里仅重置合成状态,使订单确认页按新输入重新合成,而不是复用旧定位图/旧尺寸的成图。
+  if (compositeRelevantAssetChanged) {
+    resetDraftFactoryComposite(draft);
   }
 
   if (shouldInvalidateRenderedImages) {
@@ -947,6 +978,8 @@ export async function createDiyDraft(params: {
   modelId?: string;
   brandName?: string;
   brandLogoUri?: string;
+  colorVariants?: DiyDraftColorVariant[];
+  activeColorVariantId?: string;
   caseBaseImageUri?: string;
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
@@ -979,6 +1012,8 @@ export async function loadOrCreateDiyDraft(params: {
   modelId?: string;
   brandName?: string;
   brandLogoUri?: string;
+  colorVariants?: DiyDraftColorVariant[];
+  activeColorVariantId?: string;
   caseBaseImageUri?: string;
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
@@ -1017,6 +1052,8 @@ export async function resolveDiyDraftSession(params: {
   modelId?: string;
   brandName?: string;
   brandLogoUri?: string;
+  colorVariants?: DiyDraftColorVariant[];
+  activeColorVariantId?: string;
   caseBaseImageUri?: string;
   caseBackImageUri?: string;
   caseMaterialImageUri?: string;
@@ -1108,6 +1145,8 @@ export async function resolveDiyDraftSession(params: {
         modelId: params.modelId,
         brandName: normalizedBrandName,
         brandLogoUri: params.brandLogoUri,
+        colorVariants: params.colorVariants,
+        activeColorVariantId: params.activeColorVariantId,
         caseBaseImageUri: params.caseBaseImageUri,
         caseBackImageUri: params.caseBackImageUri,
         caseMaterialImageUri: params.caseMaterialImageUri,
@@ -1259,6 +1298,8 @@ export async function replaceDraftDevice(
   params: {
     brandId?: string;
     brandLogoUri?: string;
+    colorVariants?: DiyDraftColorVariant[];
+    activeColorVariantId?: string;
     caseBaseImageUri?: string;
     caseBackImageUri?: string;
     caseMaterialImageUri?: string;
@@ -1284,6 +1325,8 @@ export async function replaceDraftDevice(
   draft.product.brandLogoUri = params.brandLogoUri;
   draft.product.modelId = params.modelId;
   draft.product.modelName = params.modelName;
+  draft.product.colorVariants = params.colorVariants;
+  draft.product.activeColorVariantId = params.activeColorVariantId;
   draft.product.caseBaseImageUri = params.caseBaseImageUri;
   draft.product.caseBackImageUri = params.caseBackImageUri;
   draft.product.caseMaterialImageUri = params.caseMaterialImageUri;

@@ -188,6 +188,22 @@ export type DiyScene = {
 };
 
 /**
+ * 机型颜色变体(modelImgList 项)，用于 DIY 编辑器颜色轮播与整套资源切换。
+ */
+export type DiyDraftColorVariant = {
+  /** 远端变体 pkId。 */
+  id: string;
+  /** 变体颜色值(十六进制)，用于轮播指示圆点。 */
+  color?: string;
+  /** 变体底图(modelImg)。 */
+  baseImageUri?: string;
+  /** 变体镜头编辑图(modelEditImg)。 */
+  maskImageUri?: string;
+  /** 变体 3D 模型地址(modelLink3d)。 */
+  modelGlbUri?: string;
+};
+
+/**
  * 商品选择摘要。
  */
 export type DiyDraftProduct = {
@@ -201,6 +217,10 @@ export type DiyDraftProduct = {
   modelId?: string;
   /** 手机型号。 */
   modelName: string;
+  /** 机型颜色变体列表(modelImgList)；非空时优先于顶层单图字段。 */
+  colorVariants?: DiyDraftColorVariant[];
+  /** 当前选中的颜色变体 pkId；为空时沿用顶层单图字段。 */
+  activeColorVariantId?: string;
   /** 机型资源未提供独立背板图时使用的当前底图。 */
   caseBaseImageUri?: string;
   /** modelImg 真机图，用于最终合成底图和 3D 模型 base 贴图。 */

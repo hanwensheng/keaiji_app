@@ -1,6 +1,5 @@
 import { Asset } from 'expo-asset';
 import { File, Paths } from 'expo-file-system';
-import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { debugLog } from '@/api';
@@ -16,10 +15,15 @@ import {
 } from './constants';
 import { resolveLineArtPixelSize } from './line-art-size';
 import { composeFactoryPngNative, isFactoryCompositeNativeAvailable } from './native';
-import type { FactoryCompositeJobState, FactoryCompositeStatus } from './types';
+import type { FactoryCompositeJobState } from './types';
 
 export type { FactoryCompositeJobState, FactoryCompositeStatus } from './types';
 
+/**
+ * 同一草稿的并发合成去重(单飞)。
+ * 注意:这里不做任何"已完成结果"的复用——合成图被视为一次性产物,
+ * 每次下单前都强制重新合成,杜绝"改了设计/规格却上传上次合成旧图"。
+ */
 const inFlightJobs = new Map<string, Promise<FactoryCompositeJobState>>();
 
 function describeUri(uri?: string) {
@@ -35,38 +39,12 @@ function describeUri(uri?: string) {
   };
 }
 
-function createIdleState(): FactoryCompositeJobState {
-  return {
-    status: 'idle',
-  };
-}
-
-function readFactoryCompositeState(draft: DiyDraft | null): FactoryCompositeJobState {
-  if (!draft) {
-    return createIdleState();
-  }
-
-  const status = draft.factoryCompositeStatus ?? (draft.factoryCompositeImg1Uri ? 'ready' : 'idle');
-
-  // 输出文件位于 cache 目录,系统清理后 URI 失效;此时视为未合成,
-  // 订单确认页会自动重新生成,避免"状态 ready 但上传文件缺失"的支付失败。
-  if (status === 'ready' && !hasValidFactoryCompositeFiles(draft)) {
-    return createIdleState();
-  }
-
-  return {
-    status,
-    uri: draft.factoryCompositeImg1Uri,
-    error: draft.factoryCompositeError,
-  };
-}
-
 async function updateDraftFactoryCompositeState(
   draftId: string,
   patch: {
     factoryCompositeImg1Uri?: string;
     factoryCompositeImg2Uri?: string;
-    factoryCompositeStatus: FactoryCompositeStatus;
+    factoryCompositeStatus: DiyDraft['factoryCompositeStatus'];
     factoryCompositeGeneratedAt?: string;
     factoryCompositeError?: string;
   }
@@ -179,39 +157,10 @@ function hasRingSelection(draft: DiyDraft) {
 }
 
 /**
- * 校验本地合成图文件是否仍然存在。合成产物写入 Paths.cache,系统可能清理该目录
- * (存储紧张/用户清缓存),而 ready 状态与 URI 会随草稿持久化跨会话复用;
- * 文件缺失时必须重新合成,否则上传失败且重试无法自愈。
+ * 执行一次全新的合成。不复用任何历史合成结果:
+ * 草稿上持久化的 factoryComposite* 字段只作为"最近一次合成产物记录"
+ * 供上传链路读取,绝不作为"跳过本次合成"的依据。
  */
-function factoryCompositeFileExists(uri: string) {
-  // 非 file URI(远程地址/web 场景)不做本地校验,保持原有行为。
-  if (!uri.startsWith('file://')) {
-    return true;
-  }
-
-  try {
-    return new File(uri).exists;
-  } catch {
-    return true;
-  }
-}
-
-function hasValidFactoryCompositeFiles(draft: DiyDraft) {
-  const uris = [draft.factoryCompositeImg1Uri, draft.factoryCompositeImg2Uri].filter(
-    (uri): uri is string => Boolean(uri)
-  );
-
-  return uris.length > 0 && uris.every((uri) => factoryCompositeFileExists(uri));
-}
-
-function isFactoryCompositeReusable(draft: DiyDraft) {
-  return (
-    draft.factoryCompositeStatus === 'ready' &&
-    Boolean(draft.factoryCompositeImg1Uri) &&
-    hasValidFactoryCompositeFiles(draft)
-  );
-}
-
 async function runFactoryCompositeJob(draftId: string): Promise<FactoryCompositeJobState> {
   const draft = await loadDiyDraft(draftId);
 
@@ -219,13 +168,6 @@ async function runFactoryCompositeJob(draftId: string): Promise<FactoryComposite
     return {
       status: 'failed',
       error: '未找到当前设计草稿，请返回重新提交制作。',
-    };
-  }
-
-  if (isFactoryCompositeReusable(draft)) {
-    return {
-      status: 'ready',
-      uri: draft.factoryCompositeImg1Uri,
     };
   }
 
@@ -237,7 +179,7 @@ async function runFactoryCompositeJob(draftId: string): Promise<FactoryComposite
   try {
     if (!isFactoryCompositeNativeAvailable()) {
       // web / Expo Go 等无原生合成能力的环境直接放行,由上传链路回退到设计图本身。
-      // 注意:降级结果不写入草稿,避免原生能力恢复后误判为已合成而跳过。
+      // 同时清掉草稿上可能残留的历史合成产物,避免降级环境误传旧合成图。
       debugLog(
         'factory-composite',
         'native compose unavailable, fallback to design image',
@@ -248,6 +190,12 @@ async function runFactoryCompositeJob(draftId: string): Promise<FactoryComposite
         },
         'warn'
       );
+      await updateDraftFactoryCompositeState(draftId, {
+        factoryCompositeStatus: 'idle',
+        factoryCompositeImg1Uri: undefined,
+        factoryCompositeImg2Uri: undefined,
+        factoryCompositeError: undefined,
+      });
       return {
         status: 'ready',
         uri: draft.printImg1Uri ?? draft.summary.printImg1Uri,
@@ -344,6 +292,10 @@ async function runFactoryCompositeJob(draftId: string): Promise<FactoryComposite
   }
 }
 
+/**
+ * 下单前的合成保证:每次调用都执行一次全新的合成(仅并发去重)。
+ * 上传给后端的印刷图必须来自"这一次"合成,不允许复用任何历史结果。
+ */
 export async function ensureFactoryCompositeForDraft(draftId: string) {
   const existingJob = inFlightJobs.get(draftId);
 
@@ -357,75 +309,4 @@ export async function ensureFactoryCompositeForDraft(draftId: string) {
 
   inFlightJobs.set(draftId, job);
   return job;
-}
-
-export async function getFactoryCompositeStateForDraft(draftId: string) {
-  const activeJob = inFlightJobs.get(draftId);
-
-  if (activeJob) {
-    const draft = await loadDiyDraft(draftId);
-    return {
-      ...readFactoryCompositeState(draft),
-      status: 'generating' as const,
-    };
-  }
-
-  return readFactoryCompositeState(await loadDiyDraft(draftId));
-}
-
-export function useFactoryCompositeForDraft(draftId?: string): FactoryCompositeJobState & { retry: () => void } {
-  const [state, setState] = useState<FactoryCompositeJobState>(createIdleState);
-  const runIdRef = useRef(0);
-
-  const startJob = useCallback(() => {
-    if (!draftId) {
-      setState(createIdleState());
-      return;
-    }
-
-    const runId = runIdRef.current + 1;
-    runIdRef.current = runId;
-    setState((current) => ({
-      status: current.status === 'ready' && current.uri ? 'ready' : 'generating',
-      uri: current.uri,
-      error: undefined,
-    }));
-
-    void ensureFactoryCompositeForDraft(draftId).then((nextState) => {
-      if (runIdRef.current === runId) {
-        setState(nextState);
-      }
-    });
-  }, [draftId]);
-
-  useEffect(() => {
-    if (!draftId) {
-      setState(createIdleState());
-      return;
-    }
-
-    let active = true;
-
-    void getFactoryCompositeStateForDraft(draftId).then((nextState) => {
-      if (!active) {
-        return;
-      }
-
-      setState(nextState);
-
-      if (nextState.status !== 'ready' || !nextState.uri) {
-        startJob();
-      }
-    });
-
-    return () => {
-      active = false;
-      runIdRef.current += 1;
-    };
-  }, [draftId, startJob]);
-
-  return {
-    ...state,
-    retry: startJob,
-  };
 }
