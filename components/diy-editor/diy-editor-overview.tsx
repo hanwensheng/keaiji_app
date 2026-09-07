@@ -17,6 +17,8 @@ import { DiyEditorCanvas } from './diy-editor-canvas';
 import { DiyBackIcon } from './diy-editor-icons';
 import { useAccountProfile } from '@/features/account';
 import { useRouter } from 'expo-router';
+import { useCurrentRouteReturnTo } from "@/hooks/use-current-route-return-to";
+
 
 const VIEW_360_ICON = require('../../assets/images/ui/diy-editor/view-360.png');
 const UPLOAD_ICON = require('../../assets/images/ui/diy-editor/upload.png');
@@ -77,7 +79,7 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, 
 
   const router = useRouter();
   const { profile } = useAccountProfile();
-
+  const currentReturnTo = useCurrentRouteReturnTo();
   const bottomSpacing = useBottomSafeSpacing({ minimum: scaleSize(34) });
   const [sourceSheetVisible, setSourceSheetVisible] = useState(false);
   const [pendingUploadSource, setPendingUploadSource] = useState<'camera' | 'library' | null>(null);
@@ -309,6 +311,9 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, 
                   if (profile && !profile?.isLoggedIn) {
                     router.push({
                       pathname: '/mine-login',
+                      params: {
+                        returnTo: currentReturnTo || "/mine",
+                      },  
                     });
                     return;
                   }
