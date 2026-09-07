@@ -62,7 +62,8 @@ type MyDesignRenderPlan = {
   overlayPrintLayers: boolean;
   backgroundTextureUri?: string;
   foregroundTextureUri?: string;
-  fallbackImageUri?: string;
+  /** 平面降级图。必填:buildDesignRenderPlan 所有分支都必须显式给出,值可随设计记录为 undefined。 */
+  fallbackImageUri: string | undefined;
   reason: string;
 };
 
