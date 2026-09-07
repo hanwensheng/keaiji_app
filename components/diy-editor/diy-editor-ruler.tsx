@@ -189,9 +189,9 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
             <View
               style={{
                 position: 'absolute',
-                left: rulerCenter - displayValue * pixelsPerUnit,
+                left: rulerCenter - scaleSize(1.5) - displayValue * pixelsPerUnit,
                 top: scaleSize(20),
-                width: scaleSize(2),
+                width: scaleSize(3),
                 height: scaleSize(3),
                 borderRadius: scaleSize(1.5),
                 backgroundColor: '#1C1C1E',
