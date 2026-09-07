@@ -55,6 +55,69 @@ function isHistoricalCompositedModel(design: UserDesignRecord) {
   return /(?:^|[/_-])(?:order|diy)-show-model[-_]/i.test(design.showModel ?? '');
 }
 
+type MyDesignRenderPlan = {
+  /** 用于 3D 展示的模型;缺印刷图又无合成模型时为 undefined,降级显示平面效果图。 */
+  modelUrl?: string;
+  /** 期望把印刷图作为纹理叠加到裸板模型上。 */
+  overlayPrintLayers: boolean;
+  backgroundTextureUri?: string;
+  foregroundTextureUri?: string;
+  fallbackImageUri?: string;
+  reason: string;
+};
+
+/**
+ * “我的设计”详情 3D 渲染契约(集中判定,避免散落):
+ * - showModelType 明确时以其为准;
+ * - 历史合成 GLB(order/diy-show-model-*)本身已含图案,直接展示、不叠加印刷图;
+ * - 裸板模型必须靠 printImg 叠加还原设计;缺少印刷图(旧数据字段不齐/上传缺失)
+ *   无法在 3D 上重建,降级显示服务端效果图 showImg,而不是渲染一只“裸空壳”。
+ */
+function buildDesignRenderPlan(
+  design: UserDesignRecord,
+  catalogFallbackModelUrl?: string
+): MyDesignRenderPlan {
+  const modelUrl = design.showModel?.trim() || catalogFallbackModelUrl;
+  const hasPrint = Boolean(design.printImg1);
+
+  if (!modelUrl) {
+    return {
+      overlayPrintLayers: false,
+      fallbackImageUri: design.showImg,
+      reason: 'no-model',
+    };
+  }
+
+  if (isHistoricalCompositedModel(design)) {
+    return {
+      modelUrl,
+      overlayPrintLayers: false,
+      fallbackImageUri: design.showImg,
+      reason: 'composited-model',
+    };
+  }
+
+  if (!hasPrint) {
+    return {
+      modelUrl: undefined,
+      overlayPrintLayers: false,
+      fallbackImageUri: design.showImg,
+      reason: 'missing-print',
+    };
+  }
+
+  const dualLayer = Boolean(design.printImg2);
+
+  return {
+    modelUrl,
+    overlayPrintLayers: true,
+    backgroundTextureUri: dualLayer ? design.printImg1 : undefined,
+    foregroundTextureUri: dualLayer ? design.printImg2 : design.printImg1,
+    fallbackImageUri: design.showImg,
+    reason: dualLayer ? 'raw-model-dual' : 'raw-model-single',
+  };
+}
+
 export function MyDesignDetailScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ designId?: string | string[] }>();
@@ -130,9 +193,7 @@ export function MyDesignDetailScreen() {
   }
 
   const footerBottom = Math.max(insets.bottom + scaleSize(20), scaleSize(40));
-  const resolvedModelUrl = design.showModel ?? fallbackModelUrl;
-  const shouldApplyPrintLayers = Boolean(resolvedModelUrl && design.printImg1) && !isHistoricalCompositedModel(design);
-  const isDualLayerDesign = Boolean(design.printImg2);
+  const renderPlan = buildDesignRenderPlan(design, fallbackModelUrl);
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
@@ -147,15 +208,15 @@ export function MyDesignDetailScreen() {
       <View style={{ flex: 1, alignItems: 'center', backgroundColor: '#000000' }}>
         <View style={{ width: screenWidth, flex: 1, backgroundColor: '#000000' }}>
           <PhoneCaseDesignPreview
-            modelUrl={resolvedModelUrl}
+            modelUrl={renderPlan.modelUrl}
             backgroundTextureUri={
-              shouldApplyPrintLayers && isDualLayerDesign ? design.printImg1 : undefined
+              renderPlan.overlayPrintLayers ? renderPlan.backgroundTextureUri : undefined
             }
             backgroundLayerOpacity={1}
             foregroundTextureUri={
-              shouldApplyPrintLayers ? (isDualLayerDesign ? design.printImg2 : design.printImg1) : undefined
+              renderPlan.overlayPrintLayers ? renderPlan.foregroundTextureUri : undefined
             }
-            fallbackImageUri={design.showImg}
+            fallbackImageUri={renderPlan.fallbackImageUri ?? design.showImg}
             allowZRotation
             autoRotateOnReady
             deferModelMount
@@ -163,7 +224,7 @@ export function MyDesignDetailScreen() {
             presentationMode="blackGrid"
             renderQuality="high"
             modelCacheStrategy="cache-first"
-            expectModel={Boolean(resolvedModelUrl)}
+            expectModel={Boolean(renderPlan.modelUrl)}
             hideModelFallbackMessage
             style={{ width: '100%', height: '100%', backgroundColor: '#000000' }}
             imageStyle={{ width: '100%', height: '100%' }}

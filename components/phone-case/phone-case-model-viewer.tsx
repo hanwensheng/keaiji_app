@@ -13,6 +13,7 @@ import {
   resolveCachedDeviceAssetUri,
   resolveCachedModelUri,
 } from '@/features/app-cache/model-cache';
+import { resolveBoundedPreviewTextureDataUri } from '@/features/phone-case/preview-texture';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { readFileBase64, readFileText } from '@/utils/file-system';
 
@@ -47,6 +48,28 @@ const VIEWER_BUNDLE_ASSET = require('@/assets/phone-case-viewer/phone-case-viewe
 let viewerBundleSourcePromise: Promise<string> | null = null;
 const textureDataUriCache = new Map<string, Promise<string | undefined>>();
 const loadedViewerSignatures = new Set<string>();
+const VIEWER_LOAD_WATCHDOG_MS = 45000;
+// cache-first 首次下载窗口:太小会让正常首下载反复放弃本地缓存改由 WebView 直连远端
+// (同文件下载两遍);过大又回到"弱网下载挂住无限 loading"。10s 兼顾两者,真正确保
+// downloadAsync 有界的根治在 model-cache 层(断点/超时),属于后续 P1。
+const MODEL_URL_RESOLVE_TIMEOUT_MS = 10000;
+const TEXTURE_FETCH_TIMEOUT_MS = 15000;
+
+function withTimeoutFallback<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {
+  return new Promise<T>((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(fallback);
+      }
+    );
+  });
+}
 
 function buildViewerSignature({
   modelUrl,
@@ -136,29 +159,36 @@ function resolveTextureMimeType(uri: string) {
 }
 
 async function fetchTextureAsDataUri(uri: string) {
-  const response = await fetch(uri);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TEXTURE_FETCH_TIMEOUT_MS);
 
-  if (!response.ok) {
-    throw new Error(`texture request failed: ${response.status}`);
+  try {
+    const response = await fetch(uri, { signal: controller.signal });
+
+    if (!response.ok) {
+      throw new Error(`texture request failed: ${response.status}`);
+    }
+
+    const blob = await response.blob();
+
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') {
+          resolve(reader.result);
+          return;
+        }
+
+        reject(new Error('texture blob read failed'));
+      };
+      reader.onerror = () => {
+        reject(new Error('texture blob read failed'));
+      };
+      reader.readAsDataURL(blob);
+    });
+  } finally {
+    clearTimeout(timer);
   }
-
-  const blob = await response.blob();
-
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      if (typeof reader.result === 'string') {
-        resolve(reader.result);
-        return;
-      }
-
-      reject(new Error('texture blob read failed'));
-    };
-    reader.onerror = () => {
-      reject(new Error('texture blob read failed'));
-    };
-    reader.readAsDataURL(blob);
-  });
 }
 
 function isTransparentBackgroundColor(color: string) {
@@ -1816,6 +1846,15 @@ function PhoneCaseModelViewerBase({
 
     if (!textureDataUriCache.has(uri)) {
       const resolutionPromise = (async () => {
+        // 主路径:先落地本地并压缩到 WebGL 安全尺寸,再读 base64(治慢/治吃性能/治贴不上)。
+        const boundedDataUri = await resolveBoundedPreviewTextureDataUri(uri, resolveTextureMimeType(uri)).catch(
+          () => null
+        );
+        if (boundedDataUri) {
+          return boundedDataUri;
+        }
+
+        // 兜底路径:Web 端 / 远程下载超时 / 处理失败,沿用原 fast 语义(本地读 base64,远程直连 fetch)。
         const resolvedUri = await resolveCachedDeviceAssetUri(uri, {
           strategy: 'fast',
           priority: 'high',
@@ -1823,7 +1862,15 @@ function PhoneCaseModelViewerBase({
         const textureUri = resolvedUri || uri;
 
         if (/^https?:\/\//i.test(textureUri)) {
-          return fetchTextureAsDataUri(textureUri);
+          const remoteDataUri = await withTimeoutFallback(
+            fetchTextureAsDataUri(textureUri),
+            TEXTURE_FETCH_TIMEOUT_MS,
+            ''
+          );
+          if (remoteDataUri) {
+            return remoteDataUri;
+          }
+          throw new Error(`texture fetch timeout: ${textureUri}`);
         }
 
         const base64 = await readFileBase64(textureUri);
@@ -1848,23 +1895,29 @@ function PhoneCaseModelViewerBase({
     modelLoadStartedAtRef.current = startedAt;
     setModelUrlReady(false);
 
-    void resolveCachedModelUri(modelUrl, {
-      strategy: modelCacheStrategy === 'smart' ? 'cache-first' : modelCacheStrategy,
-      priority: modelCacheStrategy === 'fast' ? 'normal' : 'high',
-    })
-      .then((nextModelUrl) => {
-        if (!cancelled) {
-          setResolvedModelUrl(nextModelUrl || modelUrl);
-          debugLog('phone-case-viewer', 'resolved model url', {
-            sourceUrl: modelUrl,
-            resolvedUrl: nextModelUrl || modelUrl,
-            cached: Boolean((nextModelUrl || modelUrl).startsWith('file://')),
-            strategy: modelCacheStrategy,
-            durationMs: Date.now() - startedAt,
-          });
-          setModelUrlReady(true);
-        }
-      });
+    void withTimeoutFallback(
+      resolveCachedModelUri(modelUrl, {
+        strategy: modelCacheStrategy === 'smart' ? 'cache-first' : modelCacheStrategy,
+        priority: modelCacheStrategy === 'fast' ? 'normal' : 'high',
+      }),
+      // 首次渲染不等缓存下载:超时后让 WebView 直连远端,缓存继续在后台落地。
+      MODEL_URL_RESOLVE_TIMEOUT_MS,
+      modelUrl
+    ).then((nextModelUrl) => {
+      if (!cancelled) {
+        const resolved = nextModelUrl || modelUrl;
+        setResolvedModelUrl(resolved);
+        debugLog('phone-case-viewer', 'resolved model url', {
+          sourceUrl: modelUrl,
+          resolvedUrl: resolved,
+          cached: resolved.startsWith('file://'),
+          remote: !resolved.startsWith('file://'),
+          strategy: modelCacheStrategy,
+          durationMs: Date.now() - startedAt,
+        });
+        setModelUrlReady(true);
+      }
+    });
 
     return () => {
       cancelled = true;
@@ -1973,6 +2026,45 @@ function PhoneCaseModelViewerBase({
     ringTextureUri,
     resolvedModelUrl,
     onModelStateChange,
+  ]);
+
+  // WebView 挂载后须在窗口期内收到 model:loaded / model:error,否则判定失败并给出重试,
+  // 避免任何下载/解析/渲染进程异常导致“一直 loading”。
+  useEffect(() => {
+    if (
+      !viewerBundleSource ||
+      !texturesReady ||
+      !modelUrlReady ||
+      modelReady ||
+      modelFailed
+    ) {
+      return;
+    }
+
+    const watchdog = setTimeout(() => {
+      debugLog(
+        'phone-case-viewer',
+        'model load watchdog timeout',
+        { modelUrl, webViewRevision },
+        'error'
+      );
+      setModelReady(false);
+      setModelFailed(true);
+      onModelStateChange?.('failed');
+    }, VIEWER_LOAD_WATCHDOG_MS);
+
+    return () => {
+      clearTimeout(watchdog);
+    };
+  }, [
+    modelFailed,
+    modelReady,
+    modelUrl,
+    modelUrlReady,
+    onModelStateChange,
+    texturesReady,
+    viewerBundleSource,
+    webViewRevision,
   ]);
 
   useEffect(() => {
@@ -2143,10 +2235,13 @@ function PhoneCaseModelViewerBase({
         const expectedForegroundApplied = Boolean(
           resolvedTextures.foregroundTextureUri || resolvedTextures.ringTextureUri
         );
+        const hasExpectedTextures = expectedBackgroundApplied || expectedForegroundApplied;
         const missingExpectedBackground =
           expectedBackgroundApplied && payload.payload?.appliedBackground === false;
         const missingExpectedForeground =
           expectedForegroundApplied && payload.payload?.appliedForeground === false;
+        const missingTextureLayer =
+          hasExpectedTextures && (missingExpectedBackground || missingExpectedForeground);
 
         debugLog('phone-case-viewer', 'model loaded texture state', {
           modelUrl,
@@ -2158,14 +2253,26 @@ function PhoneCaseModelViewerBase({
           appliedForeground: payload.payload?.appliedForeground,
           hasBackgroundTexture: payload.payload?.hasBackgroundTexture,
           hasForegroundTexture: payload.payload?.hasForegroundTexture,
-          usingDefaultModel: payload.payload?.usingDefaultModel,
+          missingTextureLayer,
+          meshNames: payload.payload?.meshNames,
           modelSize: payload.payload?.modelSize,
           cameraDistance: payload.payload?.cameraDistance,
-          meshNames: payload.payload?.meshNames,
-        }, missingExpectedBackground || missingExpectedForeground ? 'warn' : 'log');
+          usingDefaultModel: payload.payload?.usingDefaultModel,
+        }, missingTextureLayer ? 'error' : 'log');
+
+        // 期望贴图但某一层最终没贴到 mesh 上(mesh 命名契约不满足 / 纹理资源解码失败):
+        // 判定为渲染失败,交给上层降级为平面合成预览(带提示),避免用户看到“裸壳/缺样式”
+        // 还以为是正常设计效果。用户可点重试触发一次刷新后再次尝试。
+        if (missingTextureLayer) {
+          loadedViewerSignatures.delete(viewerSignature);
+          setModelReady(false);
+          setModelFailed(true);
+          onModelStateChange?.('failed');
+          return;
+        }
 
         // 双层贴图只能应用到约定的 background/foreground mesh。
-        // 无对应 mesh 的模型仍是有效模型，必须保留模型预览而不是误判为加载失败。
+        // 无对应 mesh 的模型仍是有效模型,必须保留模型预览而不是误判为加载失败。
 
         loadedViewerSignatures.add(viewerSignature);
         setModelReady(true);
