@@ -1277,7 +1277,6 @@ export function DiyLayersPanel({
                         height: scaleSize(44),
                         borderRadius: scaleSize(10),
                         overflow: 'hidden',
-                        backgroundColor: '#F5F5F5',
                       }}>
                       <Image
                         source={{ uri: previewUri }}
