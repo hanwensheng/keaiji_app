@@ -672,6 +672,10 @@ export function SelectionOptionPage({
             // 白底不再包住 tab 条：白面板从 tab 条底部开始，顶部“曲线/落差”由
             // CurvedTabs 内选中白块与灰板自身形状承担。
             backgroundColor: "#FFFFFF",
+            // 向上重叠 1px 咬住 tab 条底部：tab 条高度为 scaleSize 小数缩放时各视图
+            // 独立取整会在灰板底缘与白面板之间留出亚像素缝隙，露出灰色底板边线，
+            // 重叠后该边界被白面板覆盖，避免个别机型出现“灰色 border”。
+            marginTop: -1,
             paddingHorizontal: scaleSize(20),
             paddingTop: scaleSize(10),
             paddingBottom: scaleSize(14) + bottomInset,
@@ -683,8 +687,6 @@ export function SelectionOptionPage({
               minHeight: scaleSize(38),
               flexDirection: descriptionExpanded ? "column" : "row",
               alignItems: descriptionExpanded ? "stretch" : "center",
-              borderBottomWidth: 1,
-              borderBottomColor: "#F0F0F0",
               paddingBottom: scaleSize(11),
             }}
           >
