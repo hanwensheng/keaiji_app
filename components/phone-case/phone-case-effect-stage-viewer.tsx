@@ -10,6 +10,7 @@ import {
   refreshCachedModelUri,
   resolveCachedModelUri,
 } from '@/features/app-cache/model-cache';
+import { withTimeoutFallback } from '@/utils/promise-timeout';
 
 import { loadPhoneCaseViewerBundleSource } from './phone-case-model-viewer';
 
@@ -37,25 +38,6 @@ const STAGE_MODEL_CACHE_RESOLVE_TIMEOUT_MS = 1200;
 
 function serialize(value: unknown) {
   return JSON.stringify(value).replace(/</g, '\\u003c');
-}
-
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallbackValue: T) {
-  return new Promise<T>((resolve) => {
-    const timer = setTimeout(() => {
-      resolve(fallbackValue);
-    }, timeoutMs);
-
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      () => {
-        clearTimeout(timer);
-        resolve(fallbackValue);
-      }
-    );
-  });
 }
 
 function buildEffectStageHtml(params: {
@@ -1184,7 +1166,7 @@ function PhoneCaseEffectStageViewerBase({
 
           const isActiveModel = index === initialActiveIndex;
           model.modelUrl =
-            (await withTimeout(
+            (await withTimeoutFallback(
               resolveCachedModelUri(model.modelUrl, {
                 // The launch prefetch has already queued the initial GLB. Give that local
                 // request a short chance to complete instead of immediately re-downloading

@@ -16,6 +16,7 @@ import {
 import { resolveBoundedPreviewTextureDataUri } from '@/features/phone-case/preview-texture';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { readFileBase64, readFileText } from '@/utils/file-system';
+import { withTimeoutFallback } from '@/utils/promise-timeout';
 
 type PhoneCaseModelViewerProps = {
   modelUrl: string;
@@ -54,22 +55,6 @@ const VIEWER_LOAD_WATCHDOG_MS = 45000;
 // downloadAsync 有界的根治在 model-cache 层(断点/超时),属于后续 P1。
 const MODEL_URL_RESOLVE_TIMEOUT_MS = 10000;
 const TEXTURE_FETCH_TIMEOUT_MS = 15000;
-
-function withTimeoutFallback<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {
-  return new Promise<T>((resolve) => {
-    const timer = setTimeout(() => resolve(fallback), timeoutMs);
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      () => {
-        clearTimeout(timer);
-        resolve(fallback);
-      }
-    );
-  });
-}
 
 function buildViewerSignature({
   modelUrl,

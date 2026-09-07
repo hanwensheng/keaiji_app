@@ -216,7 +216,7 @@ export function MyDesignDetailScreen() {
             foregroundTextureUri={
               renderPlan.overlayPrintLayers ? renderPlan.foregroundTextureUri : undefined
             }
-            fallbackImageUri={renderPlan.fallbackImageUri ?? design.showImg}
+            fallbackImageUri={renderPlan.fallbackImageUri}
             allowZRotation
             autoRotateOnReady
             deferModelMount

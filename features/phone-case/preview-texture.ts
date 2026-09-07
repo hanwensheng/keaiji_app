@@ -3,6 +3,7 @@ import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
 import { IS_WEB, deleteFileIfExists, readFileBase64 } from '@/utils/file-system';
 import * as LegacyFileSystem from 'expo-file-system/legacy';
+import { withTimeoutFallback } from '@/utils/promise-timeout';
 
 /**
  * WebView 3D 预览纹理所用的最长边上限。
@@ -17,22 +18,6 @@ export const PREVIEW_TEXTURE_MAX_SIDE_PX = 2048;
 const DIMENSION_PROBE_BYTES = 64 * 1024;
 const TEXTURE_DOWNLOAD_TIMEOUT_MS = 10000;
 const TEXTURE_PROCESS_TIMEOUT_MS = 20000;
-
-function raceFallback<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {
-  return new Promise<T>((resolve) => {
-    const timer = setTimeout(() => resolve(fallback), timeoutMs);
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      () => {
-        clearTimeout(timer);
-        resolve(fallback);
-      }
-    );
-  });
-}
 
 function readUInt32BE(value: string, offset: number) {
   return (
@@ -109,7 +94,7 @@ async function resolveLocalTextureUri(uri: string) {
 
   // 远程纹理统一先落地本地缓存再处理;下载超时(弱网)返回 null,
   // 由调用方回退到"远程直连 data uri"旧路径,避免无限等待。
-  const cachedUri = await raceFallback(
+  const cachedUri = await withTimeoutFallback(
     resolveCachedDeviceAssetUri(uri, { strategy: 'cache-first', priority: 'high' }),
     TEXTURE_DOWNLOAD_TIMEOUT_MS,
     uri
@@ -127,7 +112,7 @@ async function resolveTextureDimension(uri: string) {
   // 头部探测失败(webp/svg 等):用无损空操作换一次尺寸,不阻塞流程。
   // 空操作会生成一份临时 PNG,只用于取尺寸,取完即删,避免每次泄漏文件。
   try {
-    const info = await raceFallback(
+    const info = await withTimeoutFallback(
       manipulateAsync(uri, [], { compress: 1, format: SaveFormat.PNG }),
       TEXTURE_PROCESS_TIMEOUT_MS,
       null
@@ -164,7 +149,7 @@ export async function resolveBoundedPreviewTextureDataUri(
 
   const tempUris: string[] = [];
   try {
-    const dimension = await raceFallback(
+    const dimension = await withTimeoutFallback(
       resolveTextureDimension(sourceUri),
       TEXTURE_PROCESS_TIMEOUT_MS,
       null
@@ -179,7 +164,7 @@ export async function resolveBoundedPreviewTextureDataUri(
       const nextWidth = Math.max(1, Math.round(dimension.width * scale));
       const nextHeight = Math.max(1, Math.round(dimension.height * scale));
       // 缩放同样设时限:超时则回退用原文件 base64(大但仍可用),保证整条纹理链有界。
-      const result = await raceFallback(
+      const result = await withTimeoutFallback(
         manipulateAsync(
           sourceUri,
           [{ resize: { width: nextWidth, height: nextHeight } }],
