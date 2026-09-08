@@ -637,6 +637,42 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     ),
     [backgroundElements, foregroundElements, interactiveSceneKey, showBackgroundLayer, showForegroundLayer],
   );
+  // Android 端画布由 react-native-svg 单一绘制面承载，元素的 onPress 依赖
+  // SVG 虚拟形状命中 + RN Responder，状态切换后常出现"第一次点不到、第二次才能选中"。
+  // 与 iOS 一致，由真实 Pressable 命中层覆盖到每个可见、未选中的元素，
+  // 让单/多图场景的"点空白失焦→点图片恢复"和"切换焦点"行为与 iOS 完全一致。
+  // 该命中层只对应 shouldClipLayersToCase 的 SVG 分支；若 showCaseOverlay 关闭
+  // 元素会退回 DiyCanvasElement Pressable 渲染，不应再叠加一层命中层。
+  const androidHitTargetElements = useMemo(() => {
+    if (Platform.OS !== 'android' || !interactiveSceneKey || !showCaseOverlay || transparentBackground) {
+      return [];
+    }
+
+    const excludedElementId = selectedElementForOverlay?.id;
+    const allElements: DiyElement[] = [];
+    if (showBackgroundLayer) {
+      allElements.push(...backgroundElements);
+    }
+    if (showForegroundLayer) {
+      allElements.push(...foregroundElements);
+    }
+
+    return allElements.filter(
+      (element) =>
+        element.visible &&
+        element.scene === interactiveSceneKey &&
+        element.id !== excludedElementId,
+    );
+  }, [
+    backgroundElements,
+    foregroundElements,
+    showBackgroundLayer,
+    showForegroundLayer,
+    interactiveSceneKey,
+    selectedElementForOverlay,
+    showCaseOverlay,
+    transparentBackground,
+  ]);
   const renderCaseClipMask = () => (
     <View
       collapsable={false}
@@ -858,6 +894,47 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               }}
             />
           ))}
+        </View>
+      ) : null}
+
+      {Platform.OS === 'android' && androidHitTargetElements.length > 0 ? (
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            left: canvasOffsetX,
+            top: canvasOffsetY,
+            width: canvasWidth,
+            height: canvasHeight,
+            zIndex: 2,
+          }}>
+          {androidHitTargetElements.map((element) => {
+            const elementScaleY = renderScaleY ?? renderScale;
+            const accessibilityLabel =
+              element.type === 'text'
+                ? element.text
+                : element.type === 'sticker'
+                  ? element.label
+                  : element.name;
+            return (
+              <Pressable
+                key={`android-hit-target-${element.id}`}
+                collapsable={false}
+                accessibilityRole="button"
+                accessibilityLabel={accessibilityLabel}
+                onPress={() => onPressElement(element)}
+                style={{
+                  position: 'absolute',
+                  left: element.transform.x * renderScale,
+                  top: element.transform.y * elementScaleY,
+                  width: element.transform.width * renderScale,
+                  height: element.transform.height * elementScaleY,
+                  transform: [{ rotate: `${element.transform.rotation}deg` }],
+                  backgroundColor: 'rgba(0,0,0,0.001)',
+                }}
+              />
+            );
+          })}
         </View>
       ) : null}
 
