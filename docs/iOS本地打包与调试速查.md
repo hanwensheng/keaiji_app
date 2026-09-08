@@ -113,6 +113,85 @@ open ios/app.xcworkspace    # Product → Archive → Distribute App
 
 debug 与 release 签名不同互不兼容，换装需先删旧 App；微信登录/支付只在 release 包可用，debug 开发走模拟（`EXPO_PUBLIC_WECHAT_AUTH/PAY_SIMULATION=1`）。
 
+## 7. 蒲公英 iOS 内测包（Ad Hoc）发布
+
+给测试人员发布 iOS 内测包到蒲公英，需要 Ad Hoc 签名（provisioning profile 内含已注册设备的 UDID 白名单）。两条路线：
+
+- **有 EAS 项目权限（owner `caohuiboss`）**：`npm run ios:build:test`（云端 preview-ipa）或 `npm run ios:local:build`（本地 preview-ipa）→ 产物固定 `tmp/local-ios-builds/keaiji-preview-ipa.ipa` → `npm run pgyer:publish:ios`。**推荐**。
+- **无 EAS 登录态**：走下方「本地 Xcode 云托管签名」路线（本机已趟通，2026-09-08）。
+
+### 7.1 无 EAS 的本地 Xcode 出包（2026-09 验证）
+
+**前置 1 —— metal-package 兼容（Xcode 26 必做一次）**
+
+现象：GUI Distribute 报 `Couldn't locate metal-package ...`。
+根因：app 内含 react-native-svg 滤镜的 `.metallib`（RNSVGFilters.bundle），ipatool 的 App Thinning 处理 `.metallib` 时仍调用 Xcode 14 起已移除的工具 `metal-package`。
+
+修复（免 sudo，stub 放用户 PATH）：
+```bash
+mkdir -p ~/.codebuddy/bin
+printf '#!/bin/sh\nexit 1\n' > ~/.codebuddy/bin/metal-package
+chmod +x ~/.codebuddy/bin/metal-package
+```
+- stub 必须 `exit 1`（ipatool 将其解读为「无需切片」）；`exit 0` 会走进解析 stderr 分支反而抛第二个错。
+- 使用前提：Xcode 须从带该 PATH 的**终端启动**（`open ios/app.xcworkspace`）；从 Dock/Finder 双击启动则 PATH 不含 stub，仍会报错。
+- 目录写不进 Xcode.app 内的 sudo 方案（root 也 `Operation not permitted`，受保护），无需尝试。
+
+**前置 2 —— 新测试设备加入**
+
+1. 拿 UDID：让测试者用 iPhone Safari 打开蒲公英 UDID 助手（`https://www.pgyer.com/udid`）自取；
+2. 网页添加（无需连线）：https://developer.apple.com/account/resources/devices/add
+3. 添加后**重新导出 ipa 即生效**（导出时会按 Apple Developer 当前全部注册设备重建 Ad Hoc profile），**无需重新 Archive**。
+
+**出包步骤（GUI）**：
+1. `cd <项目目录> && open ios/app.xcworkspace`（必须从终端启动）
+2. Product → Archive（Any iOS Device (arm64)）
+3. Organizer → Distribute App → **Release Testing (Ad Hoc)**（Xcode 26 中 Ad Hoc 改名为 Release Testing，描述 "Ad hoc distribute to registered devices"）
+4. **App Thinning 保持 None**
+5. **Automatically manage signing** → Team `PKSZAR4GAJ` → Export → 出 `app.ipa`
+
+**等价命令行导出（备选，绕开 GUI 选项）**：
+```bash
+ARCHIVE=$(ls -td ~/Library/Developer/Xcode/Archives/*/*.xcarchive | head -1)
+cat > /tmp/keaiji-adhoc.plist <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>method</key><string>ad-hoc</string>
+  <key>team</key><string>PKSZAR4GAJ</string>
+</dict></plist>
+EOF
+xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist /tmp/keaiji-adhoc.plist -exportPath ~/Desktop/keaiji-ipa -allowProvisioningUpdates
+```
+
+**上传蒲公英**：`npm run pgyer:publish:ios -- --ios-file "<导出的 app.ipa 绝对路径>" --notes "iOS 测试包"`；不带 `--ios-file` 时脚本固定读取 `tmp/local-ios-builds/keaiji-preview-ipa.ipa`。
+
+### 7.2 iOS 更新版本号的操作
+
+版本号统一由 `scripts/bump-app-version.js` 管理，**禁止手改** app.json/package.json。机制：
+- `version:bump[:local]` 只改 `app.json` / `package.json`，**不会**动 `ios/` 工程；
+- GUI Archive 直接用 `ios/` 工程内的版本号，**不会**随 `app.json` 自动 bump（对比 Android：`android:local:build` 内置 bump + prebuild，无需手动）；
+- 因此 iOS 出包要带上新版本，必须把版本号同步进 `ios/` 工程，即补一步 `ios:local:prebuild`。
+
+**场景 A —— 对齐现有 `app.json` 版本（如 Android 已 bump 到 1.0.43，iOS 想同号）**：
+```bash
+npm run ios:local:prebuild   # 把当前 app.json 版本写进 ios/ 工程（Info.plist）
+# → Xcode 重新 Archive / Distribute / Export
+```
+
+**场景 B —— 升一个全新版本**：
+```bash
+npm run version:bump:local    # ① app.json/package.json +1（10 分钟窗口内可复用）
+npm run ios:local:prebuild    # ② 同步版本号进 ios/ 工程
+# → Xcode 重新 Archive / Distribute / Export
+```
+
+验证同步是否生效：
+```bash
+plutil -p ios/app/Info.plist | grep CFBundleShortVersionString
+```
+应为最新版本号（如 `"CFBundleShortVersionString" => "1.0.43"`）。双平台同发时，若 Android 先构建 bump 而 iOS 未 prebuild，会出现「Android 新一档、iOS 旧一档」，属正常，按上面补一步即可对齐。
+
 ## 常用排查
 
 | 现象 | 处理 |
@@ -127,6 +206,7 @@ debug 与 release 签名不同互不兼容，换装需先删旧 App；微信登�
 | 构建输出被管道截断看不到错误 | 不要 `xcodebuild ... \| grep \| head`（SIGPIPE 还会杀构建）；用 `> /tmp/build.log 2>&1` 重定向后 grep 文件 |
 | 首次全量编译 10~20 分钟 | 正常（116 个 pods）；期间勿睡眠（`caffeinate -i`），勿并行第二个 xcodebuild（DerivedData 锁冲突） |
 | 装包报 `Failed to find matching arch` | 产物缺 arm64 切片（多为历史遗留，架构修复后不应出现）；确认修复在位后重编 |
+| GUI Distribute 报 `Couldn't locate metal-package` | Xcode 26 ipatool 残留调用已移除的工具（app 含 react-native-svg `.metallib` 才触发）。处理：App Thinning 保持 None；和/或装 `~/.codebuddy/bin/metal-package` stub（`exit 1`）+ 从终端 `open ios/app.xcworkspace` 启动。详见 §7.1 |
 
 ## 与裸 Expo/EAS 通用流程的差异（同事命令表对照）
 
