@@ -644,7 +644,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   // 该命中层只对应 shouldClipLayersToCase 的 SVG 分支；若 showCaseOverlay 关闭
   // 元素会退回 DiyCanvasElement Pressable 渲染，不应再叠加一层命中层。
   const androidHitTargetElements = useMemo(() => {
-    if (Platform.OS !== 'android' || !interactiveSceneKey || !showCaseOverlay || transparentBackground) {
+    if (Platform.OS !== 'android' || !interactiveSceneKey || !shouldClipLayersToCase) {
       return [];
     }
 
@@ -670,8 +670,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     showForegroundLayer,
     interactiveSceneKey,
     selectedElementForOverlay,
-    showCaseOverlay,
-    transparentBackground,
+    shouldClipLayersToCase,
   ]);
   const renderCaseClipMask = () => (
     <View
