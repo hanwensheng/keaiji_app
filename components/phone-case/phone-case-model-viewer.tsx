@@ -2115,7 +2115,7 @@ function PhoneCaseModelViewerBase({
         backgroundColor: resolvedBackgroundColor,
         presentationMode: presentationModeRef.current,
         renderQuality: renderQualityRef.current,
-        progressiveStartup: Platform.OS === 'android' && renderQualityRef.current !== 'low',
+        progressiveStartup: Platform.OS !== 'web' && renderQualityRef.current !== 'low',
         modelFallbackUrl: modelUrl,
         usingDefaultModel,
         viewerBundleSource: viewerBundleSource ?? '',

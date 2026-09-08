@@ -212,7 +212,7 @@ export function DesignPreviewScreen() {
               deferModelMount
               backgroundColor="#000000"
               presentationMode="blackGrid"
-              renderQuality="high"
+              renderQuality="balanced"
               modelCacheStrategy="cache-first"
               expectModel={payload.useModelPreview !== false}
               style={{

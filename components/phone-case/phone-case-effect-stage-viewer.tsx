@@ -1259,7 +1259,7 @@ function PhoneCaseEffectStageViewerBase({
           activeIndex: initialActiveIndex,
           cameraFitScale,
           renderQuality,
-          progressiveStartup: Platform.OS === 'android' && renderQuality !== 'low',
+          progressiveStartup: Platform.OS !== 'web' && renderQuality !== 'low',
           presentationMode,
           preloadRadius,
           showNeighborModels,
