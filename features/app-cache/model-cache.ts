@@ -8,6 +8,10 @@ const MAX_CONCURRENT_MODEL_DOWNLOADS = 1;
 const MAX_MODEL_CACHE_BYTES = 700 * 1024 * 1024;
 const MODEL_CACHE_TRIM_TARGET_BYTES = 560 * 1024 * 1024;
 const NORMAL_MODEL_DOWNLOAD_DELAY_MS = 2500;
+// 单个资源下载超时窗口。downloadAsync 底层(OkHttp/NSURLSession)在弱网下可能长时间挂起,
+// 曾导致 resolve 无限等待(上游再叠 resolve 层超时兜底)。这里通过 createDownloadResumable
+// + cancelAsync 真正取消,避免下载线程被永久占用阻塞队列中的其它模型。
+const MODEL_DOWNLOAD_TIMEOUT_MS = 30000;
 const inflightModelDownloads = new Map<string, Promise<string>>();
 const pendingModelDownloadTasks: (() => void)[] = [];
 let activeModelDownloadCount = 0;
@@ -158,6 +162,48 @@ async function trimModelCacheIfNeeded() {
   }
 }
 
+// cancelAsync 之后 native 通常会让 downloadAsync settle(返回 undefined),
+// 但为防御极端情况下取消也未 settle,再多给一段尾部时间硬回退,保证绝对有界。
+const MODEL_DOWNLOAD_CANCEL_SETTLE_MS = 10000;
+
+/**
+ * 带超时的可取消下载。expo legacy downloadAsync 无法取消,弱网挂起会永久占用
+ * 下载队列;改用 DownloadResumable(支持 cancelAsync),超时后取消并清理半成品。
+ * @returns 是否成功(2xx/3xx 且未超时)。
+ */
+async function downloadModelFileWithTimeout(
+  uri: string,
+  targetUri: string,
+  headers?: Record<string, string>
+) {
+  const task = FileSystem.createDownloadResumable(uri, targetUri, headers ? { headers } : undefined);
+  let hardStopTimer: ReturnType<typeof setTimeout> | null = null;
+  const cancelTimer = setTimeout(() => {
+    void task.cancelAsync().catch(() => undefined);
+  }, MODEL_DOWNLOAD_TIMEOUT_MS);
+  const hardStop = new Promise<null>((resolve) => {
+    hardStopTimer = setTimeout(
+      () => resolve(null),
+      MODEL_DOWNLOAD_TIMEOUT_MS + MODEL_DOWNLOAD_CANCEL_SETTLE_MS
+    );
+  });
+
+  try {
+    const result = await Promise.race([task.downloadAsync(), hardStop]);
+    if (!result) {
+      return false;
+    }
+    return result.status >= 200 && result.status < 400;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(cancelTimer);
+    if (hardStopTimer) {
+      clearTimeout(hardStopTimer);
+    }
+  }
+}
+
 async function downloadModelToCache(uri: string, resourceKind: ModelCacheResourceKind = 'model') {
   const startedAt = Date.now();
 
@@ -192,9 +238,16 @@ async function downloadModelToCache(uri: string, resourceKind: ModelCacheResourc
     const downloadUri = bustCache
       ? `${uri}${uri.includes('?') ? '&' : '?'}t=${Date.now()}`
       : uri;
-    await FileSystem.downloadAsync(downloadUri, tempUri, {
-      headers: bustCache ? { 'Cache-Control': 'no-cache, no-store', Pragma: 'no-cache' } : undefined,
-    });
+    const downloaded = await downloadModelFileWithTimeout(
+      downloadUri,
+      tempUri,
+      bustCache ? { 'Cache-Control': 'no-cache, no-store', Pragma: 'no-cache' } : undefined
+    );
+    if (!downloaded) {
+      // 超时/失败:清理半成品后回退远端 URL(WebView 直连渲染或稍后重试),不阻塞流程。
+      await deleteFileIfExists(tempUri);
+      return uri;
+    }
     await deleteFileIfExists(targetUri);
     await FileSystem.moveAsync({
       from: tempUri,

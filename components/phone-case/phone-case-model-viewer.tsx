@@ -49,6 +49,23 @@ const VIEWER_BUNDLE_ASSET = require('@/assets/phone-case-viewer/phone-case-viewe
 let viewerBundleSourcePromise: Promise<string> | null = null;
 const textureDataUriCache = new Map<string, Promise<string | undefined>>();
 const loadedViewerSignatures = new Set<string>();
+// module 级纹理缓存会随"每次预览新导出的 tmpfile uri"持续累积,设上限按插入序淘汰最旧,
+// 避免长会话内存缓慢增长。条目数为约定期,超限仅淘汰最旧项,不阻塞任何流程。
+const MAX_TEXTURE_DATA_URI_CACHE_ENTRIES = 60;
+
+function cacheTextureDataUri(uri: string, promise: Promise<string | undefined>) {
+  if (textureDataUriCache.has(uri)) {
+    textureDataUriCache.delete(uri);
+  }
+  if (textureDataUriCache.size >= MAX_TEXTURE_DATA_URI_CACHE_ENTRIES) {
+    const oldestKey = textureDataUriCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      textureDataUriCache.delete(oldestKey);
+    }
+  }
+  textureDataUriCache.set(uri, promise);
+}
+
 const VIEWER_LOAD_WATCHDOG_MS = 45000;
 // cache-first 首次下载窗口:太小会让正常首下载反复放弃本地缓存改由 WebView 直连远端
 // (同文件下载两遍);过大又回到"弱网下载挂住无限 loading"。10s 兼顾两者,真正确保
@@ -1863,7 +1880,7 @@ function PhoneCaseModelViewerBase({
         return `data:${resolveTextureMimeType(uri)};base64,${base64}`;
       })();
 
-      textureDataUriCache.set(uri, resolutionPromise);
+      cacheTextureDataUri(uri, resolutionPromise);
       void resolutionPromise.catch(() => {
         if (textureDataUriCache.get(uri) === resolutionPromise) {
           textureDataUriCache.delete(uri);
