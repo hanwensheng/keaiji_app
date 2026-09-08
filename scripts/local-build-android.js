@@ -92,6 +92,10 @@ Environment:
   ANDROID_SERIAL              adb device serial
   ANDROID_PACKAGE             Android package id, auto-detected when omitted
   APK_CERT_MD5                Expected signing cert MD5
+  LOCAL_ANDROID_ABIS          Gradle reactNativeArchitectures for the release APK.
+                                  Default: arm64-v8a (真机测试包瘦身，去掉模拟器架构).
+                                  Set to "all" (or comma list like "armeabi-v7a,arm64-v8a,x86,x86_64")
+                                  to restore the previous full-ABI universal APK.
   ANDROID_KEYSTORE_PATH       Release keystore path, default: keystore/keaiji.keystore
   ANDROID_KEYSTORE_PASSWORD   Release keystore password
   ANDROID_KEY_ALIAS           Release key alias, default: keaiji
@@ -411,6 +415,12 @@ function buildApk(options, env) {
     '--no-daemon',
   ];
 
+  if (options.abis) {
+    // 命令行项目属性优先级高于 gradle.properties 的 reactNativeArchitectures，
+    // 无需改 prebuild 生成的 android/ 文件即可限定本包只打指定 ABI。
+    args.push(`-PreactNativeArchitectures=${options.abis}`);
+  }
+
   if (options.skipLint) {
     args.push('-x', 'lintVitalAnalyzeRelease', '-x', 'lintVitalReportRelease', '-x', 'lintVitalRelease');
   }
@@ -634,6 +644,15 @@ function main() {
   ensureAndroidProject(options, env);
   applyNativePatches(env);
   configureReleaseSigning(env);
+
+  const requestedAbis = String(env.LOCAL_ANDROID_ABIS || process.env.LOCAL_ANDROID_ABIS || 'arm64-v8a').trim();
+  options.abis =
+    requestedAbis.toLowerCase() === 'all' ? null : requestedAbis;
+  log(
+    options.abis
+      ? `Android ABI(s): ${options.abis}`
+      : 'Android ABI(s): all (full universal APK, gradle.properties default)',
+  );
 
   const packageName = options.packageName || readPackageName();
   log(`Package: ${packageName || '(auto-detect failed)'}`);
