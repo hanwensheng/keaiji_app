@@ -66,3 +66,6 @@ app-example
 
 settings.json
 .prettierrc.json
+
+.trae/
+.codebuddy/
