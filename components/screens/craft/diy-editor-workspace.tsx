@@ -670,6 +670,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const exportCanvasRef = useRef<View>(null);
   const exportTextureAtlasRef = useRef<View>(null);
   const selectedElementRef = useRef<DiyElement | undefined>(undefined);
+  const lastSelectedElementIdRef = useRef<string | undefined>(undefined);
   const [fineEditorScaleBaselines, setFineEditorScaleBaselines] = useState<
     Record<string, number>
   >({});
@@ -710,7 +711,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const [activeFineEditorTool, setActiveFineEditorTool] = useState<
     "scale" | "rotate" | "cutout" | "outline" | "text"
   >("scale");
-  const fineEditorReturnToolRef = useRef<DiyEditorRulerMode>("rotate");
   const [editorViewportHeight, setEditorViewportHeight] = useState(0);
   const [editingTextElementId, setEditingTextElementId] = useState<string>();
   const [textInputRequestVersion, setTextInputRequestVersion] = useState(0);
@@ -943,16 +943,37 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     selectedElementRef.current = selectedElement;
   }, [selectedElement]);
   useEffect(() => {
+    const previousId = lastSelectedElementIdRef.current;
+    lastSelectedElementIdRef.current = selectedElement?.id;
+    if (selectedElement?.id === previousId) {
+      return;
+    }
+
     if (selectedElement?.type === "text") {
       setActiveFineEditorTool("text");
       return;
     }
 
     if (selectedElement?.type === "image" || selectedElement?.type === "cutout") {
-      setRulerMode("rotate");
-      setActiveFineEditorTool("rotate");
+      if (previousId === undefined) {
+        // 首次选中进入精修：默认停在缩放。
+        setRulerMode("scale");
+        setActiveFineEditorTool("scale");
+        return;
+      }
+      // 图层间切换：
+      // - 停在描边且目标仍是可描边元素 → 保持描边；
+      // - 停在缩放/旋转 → 保持当前选择；
+      // - 从文字/抠图等非尺子态切回 → 回到缩放。
+      if (
+        activeFineEditorTool === "text" ||
+        activeFineEditorTool === "cutout"
+      ) {
+        setRulerMode("scale");
+        setActiveFineEditorTool("scale");
+      }
     }
-  }, [selectedElement?.id, selectedElement?.type]);
+  }, [activeFineEditorTool, selectedElement?.id, selectedElement?.type]);
   useEffect(() => {
     if (editingTextElementId && selectedTextElement?.id !== editingTextElementId) {
       setEditingTextElementId(undefined);
@@ -960,17 +981,75 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   }, [editingTextElementId, selectedTextElement?.id]);
   const handleOpenImageOutline = imageOutlineEditor.open;
 
+  const fineEditorTopBarActions = useMemo(() => {
+    // 文字元素 + “文字”tab：固定展示字体/颜色/复制/置顶。
+    if (selectedTextElement && activeFineEditorTool === "text") {
+      return [
+        { key: "font", label: "字体", onPress: textEditor.openFont },
+        { key: "color", label: "颜色", onPress: textEditor.openColor },
+        { key: "duplicate", label: "复制", icon: FINE_EDITOR_DUPLICATE_ICON, onPress: duplicateSelectedElement },
+        { key: "front", label: "置顶", onPress: () => moveSelectedLayerToEdge("front") },
+      ];
+    }
+
+    // 描边 tab：颜色可重新唤起描边弹窗 / 复制 / 置顶。
+    if (activeFineEditorTool === "outline" && selectedImageElement) {
+      return [
+        { key: "color", label: "颜色", onPress: handleOpenImageOutline },
+        { key: "duplicate", label: "复制", icon: FINE_EDITOR_DUPLICATE_ICON, onPress: duplicateSelectedElement },
+        { key: "front", label: "置顶", onPress: () => moveSelectedLayerToEdge("front") },
+      ];
+    }
+
+    // 缩放 tab（或抠图中保持上一状态）：只保留复制/置顶。
+    if (rulerMode === "scale") {
+      return [
+        { key: "duplicate", label: "复制", icon: FINE_EDITOR_DUPLICATE_ICON, onPress: duplicateSelectedElement },
+        { key: "front", label: "置顶", onPress: () => moveSelectedLayerToEdge("front") },
+      ];
+    }
+
+    // 默认旋转 tab：复制/置顶/水平/垂直。
+    return [
+      { key: "duplicate", label: "复制", icon: FINE_EDITOR_DUPLICATE_ICON, onPress: duplicateSelectedElement },
+      { key: "front", label: "置顶", onPress: () => moveSelectedLayerToEdge("front") },
+      { key: "horizontal", label: "水平", icon: FINE_EDITOR_FLIP_HORIZONTAL_ICON, onPress: () => flipSelectedElement("horizontal") },
+      { key: "vertical", label: "垂直", icon: FINE_EDITOR_FLIP_VERTICAL_ICON, onPress: () => flipSelectedElement("vertical") },
+    ];
+  }, [
+    activeFineEditorTool,
+    duplicateSelectedElement,
+    flipSelectedElement,
+    handleOpenImageOutline,
+    moveSelectedLayerToEdge,
+    rulerMode,
+    selectedImageElement,
+    selectedTextElement,
+    textEditor.openColor,
+    textEditor.openFont,
+  ]);
+
   useEffect(() => {
+    // 抠图流程结束：统一回到缩放。
     if (activeFineEditorTool === "cutout" && !selectedImageCutout.state) {
-      setActiveFineEditorTool(fineEditorReturnToolRef.current);
+      setRulerMode("scale");
+      setActiveFineEditorTool("scale");
     }
   }, [activeFineEditorTool, selectedImageCutout.state]);
 
+  // 描边停留期间若失去可描边对象（取消选中、切到贴纸等，文字元素除外，
+  // 文字切到“文字”tab 由上方切图层 effect 管理），自动退回缩放，
+  // 避免“高亮描边但无对象可描”的陈旧态。
   useEffect(() => {
-    if (activeFineEditorTool === "outline" && !imageOutlineEditor.draft) {
-      setActiveFineEditorTool(fineEditorReturnToolRef.current);
+    if (
+      activeFineEditorTool === "outline" &&
+      selectedElement?.type !== "text" &&
+      !selectedImageElement
+    ) {
+      setRulerMode("scale");
+      setActiveFineEditorTool("scale");
     }
-  }, [activeFineEditorTool, imageOutlineEditor.draft]);
+  }, [activeFineEditorTool, selectedElement?.type, selectedImageElement]);
 
   useEffect(() => {
     if (workspaceMode !== "fine-editor") {
@@ -2839,19 +2918,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               justifyContent: "center",
             }}
           >
-            {(selectedTextElement
-              ? [
-                  { key: "font", label: "字体", onPress: textEditor.openFont },
-                  { key: "color", label: "颜色", onPress: textEditor.openColor },
-                  { key: "duplicate", label: "复制", icon: FINE_EDITOR_DUPLICATE_ICON, onPress: duplicateSelectedElement },
-                  { key: "front", label: "置顶", onPress: () => moveSelectedLayerToEdge("front") },
-                ]
-              : [
-                  { key: "duplicate", label: "复制", icon: FINE_EDITOR_DUPLICATE_ICON, onPress: duplicateSelectedElement },
-                  { key: "front", label: "置顶", onPress: () => moveSelectedLayerToEdge("front") },
-                  { key: "horizontal", label: "水平", icon: FINE_EDITOR_FLIP_HORIZONTAL_ICON, onPress: () => flipSelectedElement("horizontal") },
-                  { key: "vertical", label: "垂直", icon: FINE_EDITOR_FLIP_VERTICAL_ICON, onPress: () => flipSelectedElement("vertical") },
-                ]).map((item) => (
+            {fineEditorTopBarActions.map((item) => (
               <Pressable
                 key={item.key}
                 disabled={!selectedElement || fineEditorConfirming}
@@ -2934,7 +3001,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           horizontal
           bounces={false}
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: scaleSize(18), paddingHorizontal: scaleSize(4) }}
+          contentContainerStyle={{ gap: scaleSize(17), paddingHorizontal: scaleSize(4) }}
           style={{
             position: "absolute",
             left: scaleSize(84),
@@ -2977,16 +3044,12 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                   }
 
                   if (item.key === "cutout") {
-                    fineEditorReturnToolRef.current =
-                      activeFineEditorTool === "scale" ? "scale" : "rotate";
                     setActiveFineEditorTool("cutout");
                     void handleCutoutSelectedImage();
                     return;
                   }
 
                   if (item.key === "outline") {
-                    fineEditorReturnToolRef.current =
-                      activeFineEditorTool === "scale" ? "scale" : "rotate";
                     setActiveFineEditorTool("outline");
                     handleOpenImageOutline();
                     return;
