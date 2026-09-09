@@ -24,6 +24,8 @@ type DiyEditorSelectionOverlayProps = {
   offsetY?: number;
   /** 是否禁用拖拽。 */
   disabled?: boolean;
+  /** 无选中时是否整体隐藏（节点保持挂载以保留 RNGH 热态，仅不参与点击/不显示）。 */
+  hidden?: boolean;
   /** 手势开始时触发。 */
   onBeginGesture: () => void;
   /** 手势更新时触发。 */
@@ -75,6 +77,7 @@ export function DiyEditorSelectionOverlay({
   offsetX = 0,
   offsetY = 0,
   disabled = false,
+  hidden = false,
   onBeginGesture,
   onUpdateTransform,
   onFinishGesture,
@@ -471,7 +474,7 @@ export function DiyEditorSelectionOverlay({
     <GestureDetector gesture={rootGesture}>
       <View
         collapsable={false}
-        pointerEvents="auto"
+        pointerEvents={hidden ? 'none' : 'auto'}
         style={{
           position: 'absolute',
           left: offsetX + element.transform.x * renderScale,
@@ -480,6 +483,7 @@ export function DiyEditorSelectionOverlay({
           height: element.transform.height * renderScale,
           overflow: 'visible',
           backgroundColor: 'rgba(0,0,0,0.001)',
+          opacity: hidden ? 0 : 1,
           transform: [
             { rotate: `${selectionRotation}deg` },
           ],

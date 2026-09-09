@@ -1,4 +1,4 @@
-import { forwardRef, memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { forwardRef, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MaskedView from '@react-native-masked-view/masked-view';
 import { Image, Platform, Pressable, View } from 'react-native';
 
@@ -665,6 +665,23 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     interactiveSceneKey,
     shouldClipLayersToCase,
   ]);
+
+  // 选中浮层常驻：用 ref 记录最近一次"可见选中"的元素。失焦/重新选中只切换 hidden
+  // 与 geometry，不卸载/重建浮层原生子树与 RNGH handler，避免冷启动后首次取焦时
+  // 现场创建原生节点（Android 明显慢一拍）以及每次切换的挂载/卸载抖动。
+  const persistedOverlayElementRef = useRef<DiyElement | undefined>(undefined);
+  if (
+    selectedElementForOverlay &&
+    selectedElementForOverlay.visible &&
+    persistedOverlayElementRef.current?.id !== selectedElementForOverlay.id
+  ) {
+    persistedOverlayElementRef.current = selectedElementForOverlay;
+  }
+  const overlayHasSelection = Boolean(selectedElementForOverlay && selectedElementForOverlay.visible);
+  const overlayElement = overlayHasSelection
+    ? selectedElementForOverlay
+    : persistedOverlayElementRef.current;
+
   const renderCaseClipMask = () => (
     <View
       collapsable={false}
@@ -712,16 +729,16 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         // borderColor: '#CCCCCC',
         overflow: clipInteractionToViewport ? 'hidden' : 'visible',
       }}>
-      {/* 空白区失焦：用 RN Pressable 而不是 RNGH Tap。
+      {/* 空白区失焦：用 RN Pressable 而不是 RNGH Tap，并在按下（onPressIn）即触发。
           元素选中由上层 Pressable 命中层负责；RN Responder 保证一次触摸只交给
           命中点上最上层的那一个 Pressable，因此"点元素"与"点空白"天然互斥，
-          不会出现同一物理点击既选中又失焦的"焦点闪现"，也不受 RNGH 首次
-          手势 attach 时序影响（冷启动首击偶发需多点/延迟）——iOS 亦同构。 */}
+          不会出现同一物理点击既选中又失焦的"焦点闪现"。
+          空白区无拖拽语义，按下即失焦可绕过"抬手点击识别"的首击延迟，两端一致。 */}
       <Pressable
         collapsable={false}
         accessibilityRole="button"
         accessibilityLabel="画布空白"
-        onPress={onPressEmpty}
+        onPressIn={onPressEmpty}
         style={{
           position: 'absolute',
           left: canvasOffsetX,
@@ -920,7 +937,10 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
                 accessibilityRole="button"
                 accessibilityLabel={accessibilityLabel}
                 disabled={isSelected}
-                onPress={() => onPressElement(element)}
+                // Android 首次点选若等抬手"点击识别"会慢一拍，改为按下即选中；
+                // 本命中层只用于点选，拖拽/缩放/旋转由选中浮层手势接管，无
+                // "按住直接拖拽"语义，按下选中安全。
+                onPressIn={() => onPressElement(element)}
                 style={[
                   {
                     position: 'absolute',
@@ -939,7 +959,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         </View>
       ) : null}
 
-      {selectedElementForOverlay && selectedElementForOverlay.visible ? (
+      {overlayElement ? (
         <View
           pointerEvents="box-none"
           style={{
@@ -950,14 +970,16 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
             overflow: 'visible',
           }}>
           <DiyEditorSelectionOverlay
-            element={selectedElementForOverlay}
+            element={overlayElement}
             renderScale={renderScale}
             gestureScale={interactionScale}
             offsetX={canvasOffsetX}
             offsetY={canvasOffsetY}
+            hidden={!overlayHasSelection}
             disabled={
-              selectedElementForOverlay.locked ||
-              (interactiveSceneKey ? selectedElementForOverlay.scene !== interactiveSceneKey : false)
+              !overlayHasSelection ||
+              overlayElement.locked ||
+              (interactiveSceneKey ? overlayElement.scene !== interactiveSceneKey : false)
             }
             onBeginGesture={onBeginGesture}
             onUpdateTransform={onUpdateTransform}
@@ -965,13 +987,13 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
             onDelete={onDeleteSelected}
             onSelectTransformMode={onSelectTransformMode}
             onPressSelectedText={
-              selectedElementForOverlay.type === 'text'
+              overlayElement.type === 'text'
                 ? onPressSelectedText
                 : undefined
             }
             onDoubleTap={
-              selectedElementForOverlay.type === 'image'
-                ? () => onDoubleTapFillImage?.(selectedElementForOverlay.id)
+              overlayElement.type === 'image'
+                ? () => onDoubleTapFillImage?.(overlayElement.id)
                 : undefined
             }
           />
