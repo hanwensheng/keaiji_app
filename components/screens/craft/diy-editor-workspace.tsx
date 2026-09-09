@@ -3127,16 +3127,17 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         selectedElementId={selectedElement?.id}
         assetUriMap={assetUriMap}
         onSelectLayer={(elementId) => selectElement(elementId)}
-        onBringLayerToFront={(elementId) =>
-          moveLayerToEdgeById(elementId, "front")
-        }
-        onSendLayerToBack={(elementId) =>
-          moveLayerToEdgeById(elementId, "back")
-        }
+        onBringLayerToFront={(elementId) => {
+          selectElement(elementId);
+          moveLayerToEdgeById(elementId, "front");
+        }}
+        onSendLayerToBack={(elementId) => {
+          selectElement(elementId);
+          moveLayerToEdgeById(elementId, "back");
+        }}
         onDeleteLayer={(elementId) => {
-          if (selectedElementRef.current?.id === elementId) {
-            handleDeleteEditorElement(elementId);
-          }
+          selectElement(elementId);
+          handleDeleteEditorElement(elementId);
         }}
       />
 

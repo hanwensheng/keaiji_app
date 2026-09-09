@@ -1319,45 +1319,44 @@ export function DiyLayersPanel({
                   )}
                 </View>
 
-                {active ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(18) }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(18) }}>
                   {!isTopLayer ? (
                     <Pressable
-                    key="bring-to-front"
-                    accessibilityRole="button"
-                    accessibilityLabel="置顶层"
-                    hitSlop={8}
-                    onPress={(event) => {
-                      event.stopPropagation();
-                      onBringLayerToFront(item.id);
-                    }}
-                    style={{
-                      width: scaleSize(22),
-                      height: scaleSize(22),
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                    <DiyBringToFrontIcon size={scaleSize(18)} color={actionColor} />
+                      key="bring-to-front"
+                      accessibilityRole="button"
+                      accessibilityLabel="置顶层"
+                      hitSlop={8}
+                      onPress={(event) => {
+                        event.stopPropagation();
+                        onBringLayerToFront(item.id);
+                      }}
+                      style={{
+                        width: scaleSize(22),
+                        height: scaleSize(22),
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}>
+                      <DiyBringToFrontIcon size={scaleSize(18)} color={actionColor} />
                     </Pressable>
                   ) : null}
 
                   {!isBottomLayer ? (
                     <Pressable
-                    key="send-to-back"
-                    accessibilityRole="button"
-                    accessibilityLabel="置底层"
-                    hitSlop={8}
-                    onPress={(event) => {
-                      event.stopPropagation();
-                      onSendLayerToBack(item.id);
-                    }}
-                    style={{
-                      width: scaleSize(22),
-                      height: scaleSize(22),
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                    <DiySendToBackIcon size={scaleSize(18)} color={actionColor} />
+                      key="send-to-back"
+                      accessibilityRole="button"
+                      accessibilityLabel="置底层"
+                      hitSlop={8}
+                      onPress={(event) => {
+                        event.stopPropagation();
+                        onSendLayerToBack(item.id);
+                      }}
+                      style={{
+                        width: scaleSize(22),
+                        height: scaleSize(22),
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}>
+                      <DiySendToBackIcon size={scaleSize(18)} color={actionColor} />
                     </Pressable>
                   ) : null}
 
@@ -1378,8 +1377,7 @@ export function DiyLayersPanel({
                     }}>
                     <DiyRemoveCircleIcon size={scaleSize(18)} color={actionColor} />
                   </Pressable>
-                  </View>
-                ) : null}
+                </View>
               </Pressable>
             );
           })}
