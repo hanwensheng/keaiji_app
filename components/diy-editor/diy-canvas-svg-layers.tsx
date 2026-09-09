@@ -426,8 +426,12 @@ export function DiyCanvasSvgLayers({
                   renderElement(element, backgroundLayerOpacity)
                 )
               : null}
+            {/* 磁环线稿是纯视觉参考，绝不能参与点击命中；否则整画布会被这块
+                非交互的透明图占住，导致下层元素点选不到（RNSVG 命中会优先
+                返回覆盖在上的形状）。pointerEvents=none 后点击穿透到元素/空白。 */}
             {!ringAboveForeground && showRingLayer && ringImageUri ? (
               <SvgImage
+                pointerEvents="none"
                 href={{ uri: ringImageUri }}
                 x={0}
                 y={0}
@@ -441,6 +445,7 @@ export function DiyCanvasSvgLayers({
               : null}
             {ringAboveForeground && showRingLayer && ringImageUri ? (
               <SvgImage
+                pointerEvents="none"
                 href={{ uri: ringImageUri }}
                 x={0}
                 y={0}

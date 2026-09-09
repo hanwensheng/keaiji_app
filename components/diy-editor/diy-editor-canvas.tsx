@@ -600,12 +600,16 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           : null}
       </View>
 
+      {/* 磁环线稿是纯视觉参考，pointerEvents=none 让它绝不参与点击命中；
+          否则这块整画布大小的透明图会盖在元素之上拦截触摸。 */}
       {!ringAboveForeground && showRingLayer && caseRingSource ? (
-        <Image
-          source={caseRingSource}
-          resizeMode={CASE_TEMPLATE_RESIZE_MODE}
-          style={{ position: 'absolute', inset: 0, width: canvasWidth, height: canvasHeight }}
-        />
+        <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
+          <Image
+            source={caseRingSource}
+            resizeMode={CASE_TEMPLATE_RESIZE_MODE}
+            style={{ position: 'absolute', inset: 0, width: canvasWidth, height: canvasHeight }}
+          />
+        </View>
       ) : null}
 
       <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
@@ -617,11 +621,13 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       </View>
 
       {ringAboveForeground && showRingLayer && caseRingSource ? (
-        <Image
-          source={caseRingSource}
-          resizeMode={CASE_TEMPLATE_RESIZE_MODE}
-          style={{ position: 'absolute', inset: 0, width: canvasWidth, height: canvasHeight }}
-        />
+        <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
+          <Image
+            source={caseRingSource}
+            resizeMode={CASE_TEMPLATE_RESIZE_MODE}
+            style={{ position: 'absolute', inset: 0, width: canvasWidth, height: canvasHeight }}
+          />
+        </View>
       ) : null}
     </>
   );
