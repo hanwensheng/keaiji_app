@@ -356,15 +356,16 @@ export function LogisticsDetailScreen() {
             {infoExpanded ? (
               <OrderInfoRow label="商品总价" value={`¥${formatPrice(order.goodsAmount)}`} />
             ) : null}
-
-            <View
-              style={{
-                marginTop: scaleSize(6),
-                marginBottom: scaleSize(6),
-                borderTopWidth: 1,
-                borderTopColor: '#F0F0F0',
-              }}
-            />
+            {infoExpanded ? (
+              <View
+                style={{
+                  marginTop: scaleSize(6),
+                  marginBottom: scaleSize(6),
+                  borderTopWidth: 1,
+                  borderTopColor: '#F0F0F0',
+                }}
+              />
+            ) : null}
             <OrderInfoRow
               label="订单编号"
               rightSlot={
