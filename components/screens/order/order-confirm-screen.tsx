@@ -13,6 +13,7 @@ import {
 } from '@/components/order';
 import type { AccountProfile } from '@/features/account';
 import { useAccountProfile, useSelectedOrderAddressId } from '@/features/account';
+import { getCatalogEffectById, getCatalogMaterialById } from '@/features/catalog';
 import { loadDiyDraft } from '@/features/diy-editor/repository';
 import type { OrderProductSnapshot } from '@/features/order';
 import {
@@ -96,6 +97,60 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
   };
 }
 
+/**
+ * 「再买一单」(orderId 入口)的价格刷新：订单快照里存的是下单那一刻的旧价。
+ * 复购需按快照携带的 effectId/materialId/isRing 反查目录最新配置价,
+ * 重算 effectPrice + 材质价并重建 product,保证确认页展示与下单载荷都是最新价。
+ * 目录 findById 全部失败(如效果/材质已下架)时保留订单快照原价,不阻断复购。
+ */
+async function resolveLatestOrderProductPrices(base: OrderProductSnapshot): Promise<OrderProductSnapshot> {
+  const effectId = base.effectId?.trim();
+  const materialId = base.materialId?.trim();
+
+  if (!effectId && !materialId) {
+    return base;
+  }
+
+  const [effectResult, materialResult] = await Promise.allSettled([
+    effectId ? getCatalogEffectById(effectId) : Promise.resolve(null),
+    materialId ? getCatalogMaterialById(materialId) : Promise.resolve(null),
+  ]);
+  const effect = effectResult.status === 'fulfilled' ? effectResult.value : null;
+  const material = materialResult.status === 'fulfilled' ? materialResult.value : null;
+
+  if (!effect && !material) {
+    return base;
+  }
+
+  const updated: OrderProductSnapshot = { ...base };
+
+  if (effect?.price !== undefined) {
+    updated.effectPrice = toSafeRemoteNumber(effect.price);
+  }
+
+  if (material) {
+    const casePrice = toSafeRemoteNumber(material.casePrice);
+    const ringPrice = toSafeRemoteNumber(material.ringPrice);
+    // 复购沿用订单既定磁环规格;历史快照无 isRing 时才按材质 ringPrice 推断。
+    const isRing =
+      base.isRing === 0 || base.isRing === 1 ? base.isRing === 1 : ringPrice > 0;
+    updated.materialBasePrice = casePrice;
+    updated.materialRingPrice = ringPrice;
+    updated.isRing = isRing ? 1 : 0;
+    updated.materialPrice = isRing ? Number((casePrice + ringPrice).toFixed(2)) : casePrice;
+  }
+
+  const effectPrice = toSafeRemoteNumber(updated.effectPrice);
+  const materialPrice = toSafeRemoteNumber(updated.materialPrice);
+  const totalPrice = Number((effectPrice + materialPrice).toFixed(2));
+
+  return {
+    ...updated,
+    unitSalePrice: totalPrice,
+    unitOriginalPrice: totalPrice,
+  };
+}
+
 function formatPrice(amount: number) {
   return amount.toFixed(2);
 }
@@ -108,6 +163,10 @@ export function OrderConfirmScreen() {
   const { orders, createOrder } = useOrders();
   const { showToast } = useTransientToast();
   const [product, setProduct] = useState<OrderProductSnapshot | null>(null);
+  const [isSyncingLatestPrice, setIsSyncingLatestPrice] = useState(false);
+  // 记录最近一次已按「订单+价格构成」同步过最新价,避免订单列表因静默刷新
+  // 更新引用后重复触发 findById 取价。
+  const syncedSyncKeyRef = useRef<string | null>(null);
   const [paySubmitting, setPaySubmitting] = useState(false);
   const paySubmittingRef = useRef(false);
   const draftId = pickFirstParam(params.draftId);
@@ -119,7 +178,8 @@ export function OrderConfirmScreen() {
   const hasAddress = Boolean(activeAddress);
   // 印刷图合成不在此页预跑:点「立即支付」时由订单收口(createOrder)强制重新合成,
   // 合成图不缓存,每次都是按当前设计/规格新生成的。
-  const isPayDisabled = paySubmitting || !hasAddress;
+  // 同步最新价格期间禁付,避免用户按订单旧价快照发起支付。
+  const isPayDisabled = paySubmitting || !hasAddress || isSyncingLatestPrice;
   const quantity = 1;
 
   useFocusEffect(
@@ -163,7 +223,41 @@ export function OrderConfirmScreen() {
       }
 
       const targetOrder = orders.find((item) => item.orderId === orderId);
-      setProduct(targetOrder?.product ?? null);
+
+      if (!targetOrder) {
+        setProduct(null);
+        setIsSyncingLatestPrice(false);
+        return;
+      }
+
+      const snapshot = targetOrder.product;
+      const syncKey = [
+        orderId,
+        snapshot.effectId ?? '',
+        snapshot.materialId ?? '',
+        snapshot.isRing ?? '',
+        snapshot.effectPrice ?? '',
+        snapshot.materialPrice ?? '',
+      ].join(':');
+
+      if (syncedSyncKeyRef.current === syncKey) {
+        return;
+      }
+
+      // 先用订单快照渲染,再异步按目录最新价重建(价格同则页面无感;有调价则跳变到最新价)。
+      setProduct(snapshot);
+      setIsSyncingLatestPrice(true);
+      void resolveLatestOrderProductPrices(snapshot).then((refreshed) => {
+        if (!disposed) {
+          syncedSyncKeyRef.current = syncKey;
+          setProduct(refreshed);
+          setIsSyncingLatestPrice(false);
+        }
+      });
+
+      return () => {
+        disposed = true;
+      };
     }, [draftId, orderId, orders])
   );
 
@@ -283,7 +377,13 @@ export function OrderConfirmScreen() {
         bodyPaddingHorizontal={14}
         footer={
           <MinePrimaryButton
-            label={paySubmitting ? '支付中...' : `立即支付 ¥${formatPrice(payableAmount)}`}
+            label={
+              paySubmitting
+                ? '支付中...'
+                : isSyncingLatestPrice
+                  ? '正在同步最新价格...'
+                  : `立即支付 ¥${formatPrice(payableAmount)}`
+            }
             onPress={() => void handlePayNow()}
             disabled={isPayDisabled}
           />
