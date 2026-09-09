@@ -438,7 +438,7 @@ export function OrderProductHeader({
           )}
         </View>
       ) : null}
-
+      {/* TODO: 评价功能暂时下线，隐藏入口 */}
       {/* {showRatingHint ? (
         <View
           style={{
