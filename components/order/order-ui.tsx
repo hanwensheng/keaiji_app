@@ -439,7 +439,7 @@ export function OrderProductHeader({
         </View>
       ) : null}
 
-      {showRatingHint ? (
+      {/* {showRatingHint ? (
         <View
           style={{
             marginTop: scaleSize(compact ? 14 : 12),
@@ -470,7 +470,7 @@ export function OrderProductHeader({
             ))}
           </View>
         </View>
-      ) : null}
+      ) : null} */}
 
       {bottomActions ? (
         <View
