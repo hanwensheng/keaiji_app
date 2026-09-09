@@ -1,7 +1,6 @@
 import { forwardRef, memo, useCallback, useEffect, useMemo, useState } from 'react';
 import MaskedView from '@react-native-masked-view/masked-view';
 import { Image, Platform, Pressable, View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
 import {
@@ -437,18 +436,6 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   useEffect(() => {
     onRenderReadyChange?.(isCanvasRenderReady);
   }, [isCanvasRenderReady, onRenderReadyChange]);
-  const emptyTapGesture = useMemo(
-    () =>
-      Gesture.Tap()
-        .runOnJS(true)
-        .maxDuration(260)
-        .onEnd((_event, success) => {
-          if (success) {
-            onPressEmpty();
-          }
-        }),
-    [onPressEmpty]
-  );
 
   /**
    * 渲染单个画布元素，使用优化的 memo 组件。
@@ -645,16 +632,20 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   );
   // Android 端画布由 react-native-svg 单一绘制面承载，元素的 onPress 依赖
   // SVG 虚拟形状命中 + RN Responder，状态切换后常出现"第一次点不到、第二次才能选中"。
-  // 与 iOS 一致，由真实 Pressable 命中层覆盖到每个可见、未选中的元素，
-  // 让单/多图场景的"点空白失焦→点图片恢复"和"切换焦点"行为与 iOS 完全一致。
-  // 该命中层只对应 shouldClipLayersToCase 的 SVG 分支；若 showCaseOverlay 关闭
-  // 元素会退回 DiyCanvasElement Pressable 渲染，不应再叠加一层命中层。
+  // 与 iOS 一致，由真实 Pressable 命中层覆盖每个可见元素，让"点空白失焦→点图片恢复"
+  // 和"切换焦点"行为与 iOS 完全一致。
+  //
+  // 命中层必须对当前场景全部可见元素【常驻渲染】：iOS 的 DiyCanvasElement 在元素首次
+  // 加入后一直挂在树上，仅用 pointerEvents 区分是否参与点击；若这里按"当前选中元素"
+  // 排除挂载，首次上传的图片在"失焦→点回"时节点是现场新建的，Fabric 提交未落定前
+  // 这一下命中会落在旧层级上被吞掉（表现为首传后偶发像卡住、多点几次恢复）。
+  // 因此选中与否只切换 pointerEvents，不卸载节点。命中层只对应 shouldClipLayersToCase
+  // 的 SVG 分支；若 showCaseOverlay 关闭元素会退回 DiyCanvasElement Pressable 渲染。
   const androidHitTargetElements = useMemo(() => {
     if (Platform.OS !== 'android' || !interactiveSceneKey || !shouldClipLayersToCase) {
       return [];
     }
 
-    const excludedElementId = selectedElementForOverlay?.id;
     const allElements: DiyElement[] = [];
     if (showBackgroundLayer) {
       allElements.push(...backgroundElements);
@@ -664,10 +655,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     }
 
     return allElements.filter(
-      (element) =>
-        element.visible &&
-        element.scene === interactiveSceneKey &&
-        element.id !== excludedElementId,
+      (element) => element.visible && element.scene === interactiveSceneKey,
     );
   }, [
     backgroundElements,
@@ -675,7 +663,6 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     showBackgroundLayer,
     showForegroundLayer,
     interactiveSceneKey,
-    selectedElementForOverlay,
     shouldClipLayersToCase,
   ]);
   const renderCaseClipMask = () => (
@@ -725,21 +712,27 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         // borderColor: '#CCCCCC',
         overflow: clipInteractionToViewport ? 'hidden' : 'visible',
       }}>
-      <GestureDetector gesture={emptyTapGesture}>
-        <View
-          collapsable={false}
-          style={{
-            position: 'absolute',
-            left: canvasOffsetX,
-            top: canvasOffsetY,
-            width: canvasWidth,
-            height: canvasHeight,
-            // Keep an explicit native hit target on Android. A fully
-            // transparent, collapsable view can disappear from hit testing.
-            backgroundColor: 'rgba(0,0,0,0.001)',
-          }}
-        />
-      </GestureDetector>
+      {/* 空白区失焦：用 RN Pressable 而不是 RNGH Tap。
+          元素选中由上层 Pressable 命中层负责；RN Responder 保证一次触摸只交给
+          命中点上最上层的那一个 Pressable，因此"点元素"与"点空白"天然互斥，
+          不会出现同一物理点击既选中又失焦的"焦点闪现"，也不受 RNGH 首次
+          手势 attach 时序影响（冷启动首击偶发需多点/延迟）——iOS 亦同构。 */}
+      <Pressable
+        collapsable={false}
+        accessibilityRole="button"
+        accessibilityLabel="画布空白"
+        onPress={onPressEmpty}
+        style={{
+          position: 'absolute',
+          left: canvasOffsetX,
+          top: canvasOffsetY,
+          width: canvasWidth,
+          height: canvasHeight,
+          // Keep an explicit native hit target on Android. A fully
+          // transparent, collapsable view can disappear from hit testing.
+          backgroundColor: 'rgba(0,0,0,0.001)',
+        }}
+      />
 
       {selectedOverflowElement && Platform.OS !== 'android' ? (
         <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
@@ -828,14 +821,12 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               outlinePreview={outlinePreview}
               textColorPreview={textColorPreview}
               textStylePreview={textStylePreview}
-              interactiveSceneKey={interactiveSceneKey}
               backgroundLayerOpacity={backgroundLayerOpacity}
               showBackgroundLayer={showBackgroundLayer}
               showForegroundLayer={showForegroundLayer}
               showRingLayer={showRingLayer}
               ringAboveForeground={ringAboveForeground}
               ringImageUri={resolvedCaseRingImageUri}
-              onPressElement={onPressElement}
             />
           </View>
         ) : shouldClipLayersToCase ? (
@@ -915,6 +906,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           }}>
           {androidHitTargetElements.map((element) => {
             const elementScaleY = renderScaleY ?? renderScale;
+            const isSelected = element.id === selectedElementForOverlay?.id;
             const accessibilityLabel =
               element.type === 'text'
                 ? element.text
@@ -927,16 +919,20 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
                 collapsable={false}
                 accessibilityRole="button"
                 accessibilityLabel={accessibilityLabel}
+                disabled={isSelected}
                 onPress={() => onPressElement(element)}
-                style={{
-                  position: 'absolute',
-                  left: element.transform.x * renderScale,
-                  top: element.transform.y * elementScaleY,
-                  width: element.transform.width * renderScale,
-                  height: element.transform.height * elementScaleY,
-                  transform: [{ rotate: `${element.transform.rotation}deg` }],
-                  backgroundColor: 'rgba(0,0,0,0.001)',
-                }}
+                style={[
+                  {
+                    position: 'absolute',
+                    left: element.transform.x * renderScale,
+                    top: element.transform.y * elementScaleY,
+                    width: element.transform.width * renderScale,
+                    height: element.transform.height * elementScaleY,
+                    transform: [{ rotate: `${element.transform.rotation}deg` }],
+                    backgroundColor: 'rgba(0,0,0,0.001)',
+                  },
+                  isSelected ? { pointerEvents: 'none' as const } : null,
+                ]}
               />
             );
           })}

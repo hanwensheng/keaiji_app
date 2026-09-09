@@ -53,14 +53,12 @@ type DiyCanvasSvgLayersProps = {
     fontFamily?: string;
     fontWeight: '250' | '300' | '350' | '400' | '500' | '600' | '700' | '900';
   };
-  interactiveSceneKey?: DiyElement['scene'];
   backgroundLayerOpacity: number;
   showBackgroundLayer: boolean;
   showForegroundLayer: boolean;
   showRingLayer?: boolean;
   ringAboveForeground?: boolean;
   ringImageUri?: string;
-  onPressElement: (element: DiyElement) => void;
 };
 
 function getElementTransform(element: DiyElement, flipAlreadyBaked = false) {
@@ -92,8 +90,15 @@ function getTextAnchor(align: 'left' | 'center' | 'right') {
  * Android 专用的二维图层绘制面。
  *
  * MaskedView 在 Fabric 下会偶发丢失动态 Image 子树。这里把蒙版和所有视觉图层
- * 收敛到同一个 react-native-svg 原生节点中，选中态只影响上层操作框，不再改变
- * 壳内主图的宿主节点。
+ * 收敛到同一个 react-native-svg 原生节点中。
+ *
+ * ⚠️ 本绘制面是【纯渲染层】，不承担任何点击/responder 职责：元素选中由外层
+ * DiyEditorCanvas 的常驻 RN Pressable 命中层负责，空白失焦由其下方 RNGH
+ * empty-tap 负责。react-native-svg 的虚拟形状 onPress 依赖 SvgView 冷启动后
+ * 首帧 draw 才 enableTouchEvents 的时序，会与下层 empty-tap 及上层 Pressable
+ * 产生"同一点击多通道消费 / 首帧未命中"竞态（表现为安卓冷启动首传后失焦、
+ * 取焦需多点、焦点闪现）。因此这里全部形状不设 onPress、整层 pointerEvents
+ * = "none"，让触摸完全穿透到 RN 层处理。
  */
 export function DiyCanvasSvgLayers({
   backgroundScene,
@@ -114,14 +119,12 @@ export function DiyCanvasSvgLayers({
   outlinePreview,
   textColorPreview,
   textStylePreview,
-  interactiveSceneKey,
   backgroundLayerOpacity,
   showBackgroundLayer,
   showForegroundLayer,
   showRingLayer = false,
   ringAboveForeground = false,
   ringImageUri,
-  onPressElement,
 }: DiyCanvasSvgLayersProps) {
   const reactId = useId();
   const maskId = `diy-case-mask-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -175,8 +178,7 @@ export function DiyCanvasSvgLayers({
   const renderElement = (
     sourceElement: DiyElement,
     layerOpacity: number,
-    keyPrefix = 'main',
-    allowPress = true
+    keyPrefix = 'main'
   ) => {
     if (!sourceElement.visible) {
       return null;
@@ -187,9 +189,6 @@ export function DiyCanvasSvgLayers({
     // 与现有画布 renderLayerContent(forceOpaque=true) 保持一致：编辑画布和成品
     // 贴图不继承素材节点自身透明度，双层背景淡化只由场景透明度控制。
     const opacity = layerOpacity;
-    const canPress =
-      allowPress && (!interactiveSceneKey || element.scene === interactiveSceneKey);
-    const onPress = canPress ? () => onPressElement(sourceElement) : undefined;
     if (element.type === 'image' || element.type === 'cutout') {
       const sourceUri = assetUriMap[element.assetId];
 
@@ -215,8 +214,7 @@ export function DiyCanvasSvgLayers({
         <G
           key={`${keyPrefix}:${sourceElement.id}:${flipX ? 1 : 0}:${flipY ? 1 : 0}:${uri}`}
           opacity={opacity}
-          transform={getElementTransform(element, flipAlreadyBaked)}
-          onPress={onPress}>
+          transform={getElementTransform(element, flipAlreadyBaked)}>
           {outlineWidth > 0 && outlineColor && element.type === 'image' ? (
             // 不透明图片仅渲染矩形 stroke；透明轮廓逻辑只适用于 cutout 元素。
             <Rect
@@ -276,8 +274,7 @@ export function DiyCanvasSvgLayers({
         <G
           key={`${keyPrefix}:${sourceElement.id}:${flipX ? 1 : 0}:${flipY ? 1 : 0}:${uri}`}
           opacity={opacity}
-          transform={getElementTransform(element, flipAlreadyBaked)}
-          onPress={onPress}>
+          transform={getElementTransform(element, flipAlreadyBaked)}>
           <SvgImage
             href={{ uri }}
             x={x}
@@ -320,35 +317,10 @@ export function DiyCanvasSvgLayers({
     );
   };
 
-  const renderTextHitTarget = (element: DiyElement) => {
-    if (
-      element.type !== 'text' ||
-      !element.visible ||
-      !interactiveSceneKey ||
-      element.scene !== interactiveSceneKey
-    ) {
-      return null;
-    }
-
-    return (
-      <G key={`text-hit-target:${element.id}`} transform={getElementTransform(element)}>
-        <Rect
-          x={element.transform.x}
-          y={element.transform.y}
-          width={element.transform.width}
-          height={element.transform.height}
-          // A nearly transparent fill keeps the complete text box in Android SVG hit testing.
-          fill="rgba(0,0,0,0.001)"
-          onPress={() => onPressElement(element)}
-        />
-      </G>
-    );
-  };
-
   return (
     <Svg
       key={renderRevisionKey}
-      pointerEvents="box-none"
+      pointerEvents="none"
       width={viewportWidth}
       height={viewportHeight}
       viewBox={`0 0 ${viewportWidth} ${viewportHeight}`}>
@@ -416,7 +388,7 @@ export function DiyCanvasSvgLayers({
       <G transform={canvasTransform}>
         {innerClip && overflowPreviewElement ? (
           <G mask={`url(#${overflowMaskId})`}>
-            {renderElement(overflowPreviewElement, 0.3, 'overflow', false)}
+            {renderElement(overflowPreviewElement, 0.3, 'overflow')}
           </G>
         ) : null}
         <G clipPath={innerClip ? `url(#${outlineClipId})` : undefined}>
@@ -454,12 +426,6 @@ export function DiyCanvasSvgLayers({
                 preserveAspectRatio="none"
               />
             ) : null}
-            {showBackgroundLayer
-              ? backgroundScene.elements.map(renderTextHitTarget)
-              : null}
-            {showForegroundLayer
-              ? foregroundScene.elements.map(renderTextHitTarget)
-              : null}
           </G>
         </G>
       </G>
