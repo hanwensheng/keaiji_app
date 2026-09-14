@@ -5,6 +5,7 @@ import { SvgXml } from 'react-native-svg';
 
 import { MinePageShell } from '@/components/mine';
 import {
+  DeleteOrderSheet,
   getOrderStatusLabel,
   OrderActionButton,
   OrderCountdownActionButton,
@@ -692,18 +693,10 @@ function OrderListCard({
               <OrderActionButton label="确认收货" width={88} variant="filled" onPress={onConfirmReceive} />
             </>
           ) : displayStatus === 'completed' ? (
-            order.review ? (
-              <>
-                <OrderActionButton label="删除订单" width={88} onPress={onDelete} />
-                <OrderActionButton label="再买一单" width={88} onPress={onRebuy} />
-              </>
-            ) : (
-              <>
-                <OrderActionButton label="删除订单" width={88} onPress={onDelete} />
-                {/* TODO: 评价功能暂时下线，隐藏入口 */}
-                {/* <OrderActionButton label="去评价" width={88} onPress={onReview} /> */}
-              </>
-            )
+            <>
+              <OrderActionButton label="删除订单" width={88} onPress={onDelete} />
+              <OrderActionButton label="再买一单" width={88} onPress={onRebuy} />
+            </>
           ) : canDeleteOrderByStatus(displayStatus) ? (
             <>
               <OrderActionButton label="删除订单" width={88} onPress={onDelete} />
@@ -924,62 +917,6 @@ function SingleActionSheet({
         variant={actionVariant}
         style={{ marginTop: actionTopSpacing }}
         textStyle={{ fontSize: scaleSize(16), fontWeight: '500' }}
-      />
-    </OrderSheetContainer>
-  );
-}
-
-function DeleteOrderSheet({
-  visible,
-  title,
-  message,
-  submitting = false,
-  onClose,
-  onConfirm,
-}: {
-  visible: boolean;
-  title: string;
-  message: string;
-  submitting?: boolean;
-  onClose: () => void;
-  onConfirm: () => void;
-}) {
-  const { scaleSize } = useDesignScale();
-
-  return (
-    <OrderSheetContainer
-      visible={visible}
-      onClose={onClose}
-      title={title}
-      closeDisabled={submitting}
-      bodyTopSpacing={scaleSize(24)}
-      closeIconPlacement="topRight"
-      titleAlign="center"
-      titleHorizontalInset={20}
-      contentStyle={{
-        paddingTop: scaleSize(34),
-        paddingHorizontal: scaleSize(20),
-      }}>
-      <Text
-        style={{
-          color: '#222222',
-          fontSize: scaleSize(16),
-          fontWeight: '400',
-          textAlign: 'center',
-          includeFontPadding: false,
-        }}>
-        {message}
-      </Text>
-
-      <OrderSheetDualActions
-        cancelLabel="取消"
-        confirmLabel="确认删除"
-        disabled={submitting}
-        confirmLoading={submitting}
-        confirmLoadingLabel="删除中..."
-        marginTop={scaleSize(38)}
-        onCancel={onClose}
-        onConfirm={onConfirm}
       />
     </OrderSheetContainer>
   );

@@ -7,6 +7,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { MinePageShell } from "@/components/mine";
 import { ConfirmDialogModal } from "@/components/ui/confirm-dialog-modal";
 import {
+  DeleteOrderSheet,
   OrderActionButton,
   OrderAddressSummary,
   OrderCountdownActionButton,
@@ -164,6 +165,7 @@ export function OrderDetailScreen() {
     cancelOrder,
     requestRefund,
     confirmReceived,
+    deleteOrder,
     refreshDetail,
   } = useOrders();
   const { showToast } = useTransientToast();
@@ -190,6 +192,7 @@ export function OrderDetailScreen() {
   const [refundReason, setRefundReason] = useState("无法使用/少用/错用优惠券");
   const [refundSuccessVisible, setRefundSuccessVisible] = useState(false);
   const [confirmReceiveVisible, setConfirmReceiveVisible] = useState(false);
+  const [deleteVisible, setDeleteVisible] = useState(false);
   const [paySubmitting, setPaySubmitting] = useState(false);
   const [sheetSubmitting, setSheetSubmitting] = useState(false);
   const [addressLimitVisible, setAddressLimitVisible] = useState(false);
@@ -259,6 +262,38 @@ export function OrderDetailScreen() {
   const closeConfirmReceiveSheet = () => {
     if (!sheetSubmitting) {
       setConfirmReceiveVisible(false);
+    }
+  };
+
+  const closeDeleteSheet = () => {
+    if (!sheetSubmitting) {
+      setDeleteVisible(false);
+    }
+  };
+
+  const handleDeleteOrder = async () => {
+    if (!order) {
+      return;
+    }
+
+    const nextOrderId = order.orderId;
+
+    try {
+      setSheetSubmitting(true);
+      await deleteOrder(nextOrderId);
+      pendingSheetActionRef.current = () => {
+        router.replace({
+          pathname: "/mine-orders",
+          params: { tab: "all" },
+        });
+      };
+      setDeleteVisible(false);
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : "删除订单失败，请稍后重试",
+      );
+    } finally {
+      setSheetSubmitting(false);
     }
   };
 
@@ -567,7 +602,7 @@ export function OrderDetailScreen() {
           ) : displayStatus === "completed" ? (
             <TripleFooter
               labels={[
-                { text: "查看物流", onPress: handleViewLogistics },
+                { text: "删除订单", onPress: () => setDeleteVisible(true) },
                 {
                   text: "再买一单",
                   onPress: () =>
@@ -577,17 +612,7 @@ export function OrderDetailScreen() {
                     }),
                   variant: "ghost-red",
                 },
-                // TODO: 评价功能暂时下线，隐藏入口
-                // order.review
-                //   ? null
-                //   : {
-                //       text: "去评价",
-                //       onPress: () =>
-                //         router.push({
-                //           pathname: "/order-review",
-                //           params: { orderId: order.orderId },
-                //         }),
-                //     },
+                { text: "查看物流", onPress: handleViewLogistics },
               ]}
             />
           ) : null
@@ -907,6 +932,16 @@ export function OrderDetailScreen() {
         onClose={closeConfirmReceiveSheet}
         onAfterClose={runPendingSheetAction}
         onAction={() => void handleConfirmReceive()}
+      />
+
+      <DeleteOrderSheet
+        visible={deleteVisible}
+        title="确认删除订单？"
+        message="删除后将无法恢复，确定要删除该订单吗？"
+        submitting={sheetSubmitting}
+        onClose={closeDeleteSheet}
+        onAfterClose={runPendingSheetAction}
+        onConfirm={() => void handleDeleteOrder()}
       />
     </>
   );

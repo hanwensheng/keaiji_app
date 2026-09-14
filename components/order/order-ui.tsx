@@ -17,6 +17,7 @@ import {
   OrderStarIcon,
   OrderWechatIcon,
 } from './order-icons';
+import { OrderSheetContainer, OrderSheetDualActions } from './order-sheet-ui';
 
 const DEFAULT_PHONE_SOURCE = require('@/assets/images/default-phone.png');
 const DEFAULT_ADDRESS_BADGE_SVG = `
@@ -1227,4 +1228,63 @@ export function OrderInfoHint() {
   const { scaleSize } = useDesignScale();
 
   return <OrderInfoCircleIcon size={scaleSize(16)} />;
+}
+
+export function DeleteOrderSheet({
+  visible,
+  title,
+  message,
+  submitting = false,
+  onClose,
+  onAfterClose,
+  onConfirm,
+}: {
+  visible: boolean;
+  title: string;
+  message: string;
+  submitting?: boolean;
+  onClose: () => void;
+  onAfterClose?: () => void;
+  onConfirm: () => void;
+}) {
+  const { scaleSize } = useDesignScale();
+
+  return (
+    <OrderSheetContainer
+      visible={visible}
+      onClose={onClose}
+      onAfterClose={onAfterClose}
+      title={title}
+      closeDisabled={submitting}
+      bodyTopSpacing={scaleSize(24)}
+      closeIconPlacement="topRight"
+      titleAlign="center"
+      titleHorizontalInset={20}
+      contentStyle={{
+        paddingTop: scaleSize(34),
+        paddingHorizontal: scaleSize(20),
+      }}>
+      <Text
+        style={{
+          color: '#222222',
+          fontSize: scaleSize(16),
+          fontWeight: '400',
+          textAlign: 'center',
+          includeFontPadding: false,
+        }}>
+        {message}
+      </Text>
+
+      <OrderSheetDualActions
+        cancelLabel="取消"
+        confirmLabel="确认删除"
+        disabled={submitting}
+        confirmLoading={submitting}
+        confirmLoadingLabel="删除中..."
+        marginTop={scaleSize(38)}
+        onCancel={onClose}
+        onConfirm={onConfirm}
+      />
+    </OrderSheetContainer>
+  );
 }
