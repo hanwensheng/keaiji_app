@@ -69,7 +69,7 @@ export function OrderReviewScreen() {
   const safeBack = useSafeRouterBack("/mine-orders");
   const params = useLocalSearchParams<{ orderId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
-  const { orders, loading, submitReview } = useOrders();
+  const { orders, loading, submitReview, refreshDetail } = useOrders();
   const { showToast } = useTransientToast();
   const [rating, setRating] = useState(4);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -78,11 +78,22 @@ export function OrderReviewScreen() {
   const [reviewImages, setReviewImages] = useState<ReviewImageAsset[]>([]);
   const [successVisible, setSuccessVisible] = useState(false);
   const pendingSheetActionRef = useRef<(() => void) | null>(null);
+  // 订单不在本地列表时（订单较多，目标订单不在最近 100 条内）按订单号补拉一次，避免页面取不到数据。
+  const detailFetchedOrderIdRef = useRef<string | null>(null);
   const orderId = pickFirstParam(params.orderId);
   const order = useMemo(
     () => orders.find((item) => item.orderId === orderId) ?? null,
     [orderId, orders],
   );
+
+  useEffect(() => {
+    if (!orderId || order || loading || detailFetchedOrderIdRef.current === orderId) {
+      return;
+    }
+
+    detailFetchedOrderIdRef.current = orderId;
+    void refreshDetail(orderId).catch(() => undefined);
+  }, [loading, order, orderId, refreshDetail]);
 
   const runPendingSheetAction = () => {
     const action = pendingSheetActionRef.current;

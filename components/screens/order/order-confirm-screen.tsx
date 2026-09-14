@@ -160,13 +160,15 @@ export function OrderConfirmScreen() {
   const params = useLocalSearchParams<{ draftId?: string | string[]; orderId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
   const { profile } = useAccountProfile();
-  const { orders, createOrder } = useOrders();
+  const { orders, createOrder, refreshDetail } = useOrders();
   const { showToast } = useTransientToast();
   const [product, setProduct] = useState<OrderProductSnapshot | null>(null);
   const [isSyncingLatestPrice, setIsSyncingLatestPrice] = useState(false);
   // 记录最近一次已按「订单+价格构成」同步过最新价,避免订单列表因静默刷新
   // 更新引用后重复触发 findById 取价。
   const syncedSyncKeyRef = useRef<string | null>(null);
+  // 订单不在本地最近 100 条内时按订单号补拉一次，避免“再买一单”取不到订单快照。
+  const detailFetchedOrderIdRef = useRef<string | null>(null);
   const [paySubmitting, setPaySubmitting] = useState(false);
   const paySubmittingRef = useRef(false);
   const draftId = pickFirstParam(params.draftId);
@@ -225,6 +227,12 @@ export function OrderConfirmScreen() {
       const targetOrder = orders.find((item) => item.orderId === orderId);
 
       if (!targetOrder) {
+        // 补拉成功后 useOrders 的 orders 会更新，本 effect 随之重跑并重新查找；
+        // 用 ref 保证同一订单只补拉一次，避免失败时反复请求。
+        if (detailFetchedOrderIdRef.current !== orderId) {
+          detailFetchedOrderIdRef.current = orderId;
+          void refreshDetail(orderId).catch(() => undefined);
+        }
         setProduct(null);
         setIsSyncingLatestPrice(false);
         return;
@@ -258,7 +266,7 @@ export function OrderConfirmScreen() {
       return () => {
         disposed = true;
       };
-    }, [draftId, orderId, orders])
+    }, [draftId, orderId, orders, refreshDetail])
   );
 
   const goodsAmount = Number(((product?.unitSalePrice ?? 0) * quantity).toFixed(2));

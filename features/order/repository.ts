@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import { apiEnv, debugLog, getAccessToken, unwrapApiResult } from '@/api';
 import { orderApi, orderReviewApi, userRefundApplyApi } from '@/api/modules';
 import type { OrdOrderBean, OrdOrderBeanAO } from '@/api/modules/openapi-types';
-import { getCurrentAccountStorageScope, loadAccountProfile, normalizePhoneNumber } from '@/features/account/repository';
+import { getCurrentAccountStorageScope, normalizePhoneNumber } from '@/features/account/repository';
 import { backfillDiyDraftCatalogIdentity } from '@/features/diy-editor/catalog-identity';
 import { loadDiyDraft, saveDiyDraft } from '@/features/diy-editor/repository';
 import type { DiyCraftMode, DiyDraft } from '@/features/diy-editor/types';
@@ -880,20 +880,13 @@ export async function saveOrderRecords(orders: OrderRecord[]) {
   return orders;
 }
 
-async function resolveCurrentUserId() {
-  const profile = await loadAccountProfile();
-
-  return /^\d+$/.test(profile.userId) ? profile.userId : undefined;
-}
-
 async function fetchRemoteOrders(search: Partial<OrdOrderBeanAO> = {}) {
-  const userId = await resolveCurrentUserId();
+  // 用户身份由 Authorization 请求头携带，订单查询不再显式传 userId。
   const result = await orderApi.findPageBySearch({
     pageNum: search.pageNum ?? 1,
     pageSize: search.pageSize ?? 100,
     orderNo: search.orderNo,
     orderStatus: search.orderStatus,
-    userId: search.userId ?? userId,
   });
   const data = unwrapApiResult<unknown>(result, {
     allowEmpty: true,
@@ -1669,6 +1662,53 @@ export async function loadOrderRecords() {
   });
   await saveOrderRecords(ordersWithDraftIds);
   return ordersWithDraftIds;
+}
+
+/**
+ * 订单列表分页加载：按服务端 orderStatus（空 = 全部）与 pageNum/pageSize 拉取一页。
+ * 接口返回 Result<List<...>> 不带 total，调用方用「本页条数 === pageSize」判断是否还有下一页。
+ * 结果按 loadOrderRecords 同口径补齐（缓存快照合并 + 草稿 ID + 展示字段），
+ * 并 merge 进本地订单缓存（不覆盖），保证详情/复购/我的设计仍能命中未加载页的历史订单。
+ */
+export async function loadRemoteOrderPage(input: {
+  orderStatus?: number;
+  pageNum: number;
+  pageSize: number;
+}) {
+  if (!getAccessToken()) {
+    return [] as OrderRecord[];
+  }
+
+  const remoteOrders = await fetchRemoteOrders({
+    orderStatus: input.orderStatus,
+    pageNum: input.pageNum,
+    pageSize: input.pageSize,
+  });
+  const currentOrders = await readStoredOrderRecords();
+  const cache = new Map<string, OrderRecord>();
+
+  currentOrders.forEach((order) => {
+    cache.set(order.orderId, order);
+    cache.set(order.orderNo, order);
+  });
+
+  const pageOrders = remoteOrders.map((order) => {
+    const cachedOrder = cache.get(order.orderId) ?? cache.get(order.orderNo);
+    const reconciledOrder = reconcileRefreshedOrderStatus(order, cachedOrder);
+
+    return attachDraftIdToOrder(
+      {
+        ...reconciledOrder,
+        product: mergeOrderProductSnapshot(reconciledOrder.product, cachedOrder?.product),
+        address: resolveRefreshedOrderAddress(reconciledOrder, cachedOrder),
+        addressUpdateNum: resolveRefreshedOrderAddressUpdateNum(reconciledOrder, cachedOrder),
+      },
+      resolveCachedDraftId(reconciledOrder, cache)
+    );
+  });
+
+  await mergeOrdersIntoCache(pageOrders);
+  return pageOrders;
 }
 
 export async function loadCachedOrderRecords() {

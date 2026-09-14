@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
@@ -29,7 +29,7 @@ import {
   isPaymentConfirmedOrderStatus,
   isPendingPaymentOrderError,
   useOrderStatusClock,
-  useOrders,
+  usePagedOrders,
 } from '@/features/order';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
@@ -80,30 +80,17 @@ function isWechatPayCanceled(error: unknown) {
   return error instanceof Error && /用户已取消操作|支付已取消/u.test(error.message);
 }
 
-function getTabOrders(orders: OrderRecord[], tab: OrderTabKey) {
-  const sortTimestamp = (order: OrderRecord) => {
-    if (getDisplayOrderStatus(order) === 'pending-shipment') {
-      return Date.parse(order.paidAt ?? order.updatedAt ?? order.createdAt);
-    }
-
-    return Date.parse(order.updatedAt ?? order.createdAt);
-  };
-  const sortedOrders = [...orders].sort((left, right) => sortTimestamp(right) - sortTimestamp(left));
-
-  if (tab === 'all') {
-    return sortedOrders;
-  }
-
-  return sortedOrders.filter((order) => {
-    const displayStatus = getDisplayOrderStatus(order);
-
-    if (tab === 'completed') {
-      return displayStatus === 'completed';
-    }
-
-    return displayStatus === tab;
-  });
-}
+/**
+ * tab 切换由服务端 orderStatus 过滤承担，列表不再做前端状态筛选，
+ * 因此各状态角标无法从已加载的第一页推算，这里统一按 0 传（隐藏角标）。
+ */
+const EMPTY_ORDER_COUNTS: Record<OrderTabKey, number> = {
+  all: 0,
+  'pending-payment': 0,
+  'pending-shipment': 0,
+  'pending-receive': 0,
+  completed: 0,
+};
 
 function isFutureTime(value?: string) {
   if (!value) {
@@ -162,12 +149,25 @@ export function MyOrdersScreen() {
   const safeBack = useSafeRouterBack('/mine');
   const params = useLocalSearchParams<{ tab?: string | string[] }>();
   const { scaleSize } = useDesignScale();
-  const { orders, loading, errorMessage, refresh, payOrder, cancelOrder, requestRefund, confirmReceived, deleteOrder } =
-    useOrders();
   const { showToast } = useTransientToast();
-  useOrderStatusClock(orders.some((order) => order.status === 'pending-payment'));
   const initialTab = pickFirstParam(params.tab) as OrderTabKey | undefined;
   const [activeTab, setActiveTab] = useState<OrderTabKey>(initialTab ?? 'all');
+  const {
+    orders,
+    loading,
+    loadingMore,
+    refreshing,
+    hasMore,
+    errorMessage,
+    refresh,
+    loadMore,
+    payOrder,
+    cancelOrder,
+    requestRefund,
+    confirmReceived,
+    deleteOrder,
+  } = usePagedOrders(activeTab);
+  useOrderStatusClock(orders.some((order) => order.status === 'pending-payment'));
   const [paymentOrder, setPaymentOrder] = useState<OrderRecord | null>(null);
   const [paymentSheetVisible, setPaymentSheetVisible] = useState(false);
   const [cancelOrderTarget, setCancelOrderTarget] = useState<OrderRecord | null>(null);
@@ -180,10 +180,7 @@ export function MyOrdersScreen() {
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
   const [sheetSubmitting, setSheetSubmitting] = useState(false);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
   const pendingSheetActionRef = useRef<(() => void) | null>(null);
-  const loadMoreLockedRef = useRef(false);
 
   useEffect(() => {
     if (initialTab) {
@@ -197,59 +194,21 @@ export function MyOrdersScreen() {
     }
   }, [errorMessage, showToast]);
 
-  const counts = useMemo(
-    () => ({
-      all: orders.length,
-      'pending-payment': orders.filter((order) => getDisplayOrderStatus(order) === 'pending-payment').length,
-      'pending-shipment': orders.filter((order) => getDisplayOrderStatus(order) === 'pending-shipment').length,
-      'pending-receive': orders.filter((order) => getDisplayOrderStatus(order) === 'pending-receive').length,
-      completed: orders.filter((order) => getDisplayOrderStatus(order) === 'completed').length,
-    }),
-    [orders]
-  );
-  const visibleOrders = useMemo(() => getTabOrders(orders, activeTab), [activeTab, orders]);
-
+  // tab 切换只需要改 activeTab：usePagedOrders 会按新的 orderStatus 重新拉第一页。
   const handleChangeTab = (nextTab: OrderTabKey) => {
     setActiveTab(nextTab);
-    // A status tab is also an explicit sync action, so recovered networks get fresh orders immediately.
-    void refresh({ silent: true }).catch(() => undefined);
   };
 
-  const handleRefresh = async () => {
-    if (refreshing) {
+  const handleScroll = (offsetY: number, contentHeight: number, layoutHeight: number) => {
+    if (loading || loadingMore || !hasMore || !orders.length) {
       return;
     }
 
-    try {
-      setRefreshing(true);
-      await refresh({ silent: true });
-    } catch {
-      // toast handled by hook error message effect
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
-  const handleMaybeLoadMore = async (offsetY: number, contentHeight: number, layoutHeight: number) => {
-    const distanceToBottom = contentHeight - (offsetY + layoutHeight);
-
-    if (distanceToBottom > scaleSize(80) || loadMoreLockedRef.current || refreshing || loadingMore || loading) {
-      if (distanceToBottom > scaleSize(140)) {
-        loadMoreLockedRef.current = false;
-      }
+    if (contentHeight - (offsetY + layoutHeight) > scaleSize(80)) {
       return;
     }
 
-    loadMoreLockedRef.current = true;
-
-    try {
-      setLoadingMore(true);
-      await refresh({ silent: true });
-    } catch {
-      // toast handled by hook error message effect
-    } finally {
-      setLoadingMore(false);
-    }
+    void loadMore();
   };
 
   const runPendingSheetAction = () => {
@@ -344,8 +303,6 @@ export function MyOrdersScreen() {
       const nextOrder = await payOrder(nextOrderId);
       const nextStatus = Array.isArray(nextOrder) ? undefined : nextOrder?.status;
       pendingSheetActionRef.current = () => {
-        void refresh({ silent: true }).catch(() => undefined);
-
         if (isPaymentConfirmedOrderStatus(nextStatus)) {
           showToast(getPaymentConfirmedMessage(nextStatus));
           setActiveTab(getOrderTabForStatus(nextStatus));
@@ -450,7 +407,7 @@ export function MyOrdersScreen() {
         bodyPaddingTop={0}
         scrollable={false}>
         <View style={{ backgroundColor: '#F2F2F2', paddingHorizontal: scaleSize(20) }}>
-          <OrderStatusTabs activeTab={activeTab} counts={counts} onChange={handleChangeTab} />
+          <OrderStatusTabs activeTab={activeTab} counts={EMPTY_ORDER_COUNTS} onChange={handleChangeTab} />
         </View>
 
         <ScrollView
@@ -461,7 +418,7 @@ export function MyOrdersScreen() {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => void handleRefresh()}
+              onRefresh={() => void refresh()}
               tintColor="#222222"
               colors={['#222222']}
               title={refreshing ? '正在更新订单' : undefined}
@@ -471,14 +428,14 @@ export function MyOrdersScreen() {
           scrollEventThrottle={16}
           onScroll={(event) => {
             const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-            void handleMaybeLoadMore(contentOffset.y, contentSize.height, layoutMeasurement.height);
+            handleScroll(contentOffset.y, contentSize.height, layoutMeasurement.height);
           }}
           contentContainerStyle={{
             paddingHorizontal: scaleSize(20),
             paddingTop: scaleSize(8),
             paddingBottom: scaleSize(28),
           }}>
-          {visibleOrders.map((order) => (
+          {orders.map((order) => (
             <OrderListCard
               key={order.orderId}
               order={order}
@@ -518,9 +475,9 @@ export function MyOrdersScreen() {
             />
           ))}
 
-          {!visibleOrders.length && !loading ? <MyOrdersEmptyState /> : null}
+          {!orders.length && !loading ? <MyOrdersEmptyState /> : null}
 
-          {loadingMore && visibleOrders.length > 0 ? (
+          {loadingMore && orders.length > 0 ? (
             <View
               style={{
                 paddingTop: scaleSize(4),
@@ -537,6 +494,23 @@ export function MyOrdersScreen() {
                   fontSize: scaleSize(12),
                 }}>
                 加载中...
+              </Text>
+            </View>
+          ) : null}
+
+          {!loadingMore && !hasMore && orders.length > 0 ? (
+            <View
+              style={{
+                paddingTop: scaleSize(8),
+                paddingBottom: scaleSize(6),
+                alignItems: 'center',
+              }}>
+              <Text
+                style={{
+                  color: '#B0B0B0',
+                  fontSize: scaleSize(12),
+                }}>
+                没有更多了
               </Text>
             </View>
           ) : null}
