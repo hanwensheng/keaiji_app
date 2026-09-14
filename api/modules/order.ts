@@ -32,6 +32,12 @@ export type OrdExpressTraceItem = {
 };
 
 /**
+ * 订单状态计数（GET /v1/ordOrder/countOrderStatus 返回）。
+ * 该接口暂未收录进 openapi 文档：data 以 orderStatus 数字为 key，value 为对应状态的数量。
+ */
+export type OrdOrderStatusCountMap = Record<string, number | string>;
+
+/**
  * 优惠券接口。
  */
 export const couponApi = {
@@ -50,6 +56,10 @@ export const orderApi = {
 
   confirmReceipt(pkId: ApiId, config?: ApiRequestConfig) {
     return http.post<ApiResult>(`/v1/ordOrder/confirmReceipt/${pkId}`, undefined, config);
+  },
+
+  countOrderStatus(config?: ApiRequestConfig) {
+    return http.get<ApiResult<OrdOrderStatusCountMap>>('/v1/ordOrder/countOrderStatus', config);
   },
 
   deleteById(pkId: ApiId, config?: ApiRequestConfig) {

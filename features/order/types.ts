@@ -1,5 +1,8 @@
 export type OrderTabKey = 'all' | 'pending-payment' | 'pending-shipment' | 'pending-receive' | 'completed';
 
+/** 各状态订单数量（「我的」页角标），键与订单 tab 一致。 */
+export type OrderStatusCounts = Record<OrderTabKey, number>;
+
 export type OrderStatus =
   | 'pending-payment'
   | 'pending-shipment'

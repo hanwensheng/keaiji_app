@@ -69,8 +69,10 @@ export function OrderReviewScreen() {
   const safeBack = useSafeRouterBack("/mine-orders");
   const params = useLocalSearchParams<{ orderId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
-  const { orders, loading, submitReview, refreshDetail } = useOrders();
   const { showToast } = useTransientToast();
+  const orderId = pickFirstParam(params.orderId);
+  // 评价页只需要这一条订单，不再请求整个订单列表。
+  const { orders, loading, submitReview, refreshDetail } = useOrders({ orderDetailId: orderId });
   const [rating, setRating] = useState(4);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [content, setContent] = useState("");
@@ -80,7 +82,6 @@ export function OrderReviewScreen() {
   const pendingSheetActionRef = useRef<(() => void) | null>(null);
   // 订单不在本地列表时（订单较多，目标订单不在最近 100 条内）按订单号补拉一次，避免页面取不到数据。
   const detailFetchedOrderIdRef = useRef<string | null>(null);
-  const orderId = pickFirstParam(params.orderId);
   const order = useMemo(
     () => orders.find((item) => item.orderId === orderId) ?? null,
     [orderId, orders],

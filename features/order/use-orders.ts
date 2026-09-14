@@ -9,6 +9,7 @@ import {
   confirmOrderReceived as confirmOrderReceivedRepo,
   createPaidOrder as createPaidOrderRepo,
   deleteOrder as deleteOrderRepo,
+  loadCachedOrderRecords,
   loadOrderRecords as loadOrderRecordsRepo,
   payOrder as payOrderRepo,
   refreshOrderDetail as refreshOrderDetailRepo,
@@ -23,7 +24,16 @@ function getErrorMessage(error: unknown, fallback = '订单数据同步失败，
   return error instanceof Error ? error.message : fallback;
 }
 
-export function useOrders() {
+/**
+ * 订单数据 Hook。
+ *
+ * 默认加载订单列表（远端第一页 + 本地快照合并），适用于“要在一批订单里查某条”的场景。
+ * 传 `{ orderDetailId }` 时进入单条模式：只按该订单号查询，不再请求整个订单列表；
+ * `orderDetailId` 为空表示当前场景不需要订单（例如草稿下单入口），直接返回空列表。
+ */
+export function useOrders(options?: { orderDetailId?: string | null }) {
+  const isDetailMode = options !== undefined;
+  const orderDetailId = options?.orderDetailId ?? null;
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
@@ -42,8 +52,27 @@ export function useOrders() {
   }, []);
 
   const loadConfiguredOrders = useCallback(async () => {
-    return applyConfiguredPaymentDeadline(await loadOrderRecordsRepo());
-  }, [applyConfiguredPaymentDeadline]);
+    if (!isDetailMode) {
+      return applyConfiguredPaymentDeadline(await loadOrderRecordsRepo());
+    }
+
+    if (!orderDetailId) {
+      return [] as OrderRecord[];
+    }
+
+    try {
+      const detailOrder = await refreshOrderDetailRepo(orderDetailId);
+      return detailOrder ? applyConfiguredPaymentDeadline([detailOrder]) : [];
+    } catch {
+      // 单条模式下“查不到该订单”是正常结果（例如删除订单后重新查询必然查不到），
+      // 不能当作失败向上抛，否则会把“订单已删除”等成功操作覆盖成错误提示。
+      // 同时回退本地缓存的同一条订单，避免网络异常时整页空白。
+      const cachedOrder =
+        (await loadCachedOrderRecords()).find((order) => order.orderId === orderDetailId) ?? null;
+
+      return cachedOrder ? applyConfiguredPaymentDeadline([cachedOrder]) : [];
+    }
+  }, [applyConfiguredPaymentDeadline, isDetailMode, orderDetailId]);
 
   useEffect(() => {
     ordersRef.current = orders;

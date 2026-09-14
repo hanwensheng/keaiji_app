@@ -9,6 +9,7 @@ import {
   claimInviteAllowance,
   deleteAccount,
   deleteAccountAddress,
+  loadAccountAddresses,
   loadAccountProfile,
   loginWithWechatAuth,
   loginWithOneTap,
@@ -27,8 +28,12 @@ import {
 
 /**
  * “我的”板块跨页共享状态 Hook。
+ *
+ * `addressesOnly`：只消费收货地址的页面（地址管理、地址表单、订单确认）使用，
+ * 此时加载走 `loadAccountAddresses()`，不再为地址额外请求用户信息。
  */
-export function useAccountProfile() {
+export function useAccountProfile(options?: { addressesOnly?: boolean }) {
+  const addressesOnly = Boolean(options?.addressesOnly);
   const [profile, setProfile] = useState<AccountProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const profileRef = useRef<AccountProfile | null>(null);
@@ -39,31 +44,40 @@ export function useAccountProfile() {
 
   useEffect(() => subscribeToAccountProfileUpdates(setProfile), []);
 
-  const refresh = useCallback(async (options?: { silent?: boolean }) => {
-    const shouldKeepCurrentContent = options?.silent && profileRef.current !== null;
+  const refresh = useCallback(
+    async (refreshOptions?: { silent?: boolean }) => {
+      const shouldKeepCurrentContent = refreshOptions?.silent && profileRef.current !== null;
 
-    if (!shouldKeepCurrentContent) {
-      setLoading(true);
-    }
-
-    try {
-      const nextProfile = await loadAccountProfile();
-      setProfile(nextProfile);
-      return nextProfile;
-    } finally {
       if (!shouldKeepCurrentContent) {
-        setLoading(false);
+        setLoading(true);
       }
-    }
-  }, []);
+
+      try {
+        const nextProfile = addressesOnly
+          ? await loadAccountAddresses()
+          : await loadAccountProfile();
+        setProfile(nextProfile);
+        return nextProfile;
+      } finally {
+        if (!shouldKeepCurrentContent) {
+          setLoading(false);
+        }
+      }
+    },
+    [addressesOnly]
+  );
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
+  // 用户信息与地址的变更都会经 saveAccountProfile 广播给所有订阅者，
+  // 因此返回页面时无需重新请求；只有首次还没有数据时才加载。
   useFocusEffect(
     useCallback(() => {
-      void refresh({ silent: true });
+      if (profileRef.current === null) {
+        void refresh();
+      }
     }, [refresh])
   );
 

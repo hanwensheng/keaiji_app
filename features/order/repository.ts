@@ -35,6 +35,7 @@ import type {
   OrderProductSnapshot,
   OrderRecord,
   OrderStatus,
+  OrderStatusCounts,
   SubmitOrderReviewInput,
 } from './types';
 import { isPaymentConfirmedOrderStatus } from './display-status';
@@ -1031,7 +1032,29 @@ async function waitForConfirmedPayment(order: OrderRecord) {
   return null;
 }
 
+const orderDetailRequests = new Map<string, Promise<OrderRecord | null>>();
+
+/**
+ * 按订单号查询单条订单详情。
+ * 同一订单的在途查询只保留一次：页面自身的聚焦查询与 useOrders 的聚焦刷新几乎同时触发时，
+ * 后续调用复用同一个 Promise，避免同一条订单被请求两次。
+ */
 export async function refreshOrderDetail(orderId: string) {
+  const inFlightRequest = orderDetailRequests.get(orderId);
+
+  if (inFlightRequest) {
+    return inFlightRequest;
+  }
+
+  const request = fetchOrderDetail(orderId).finally(() => {
+    orderDetailRequests.delete(orderId);
+  });
+  orderDetailRequests.set(orderId, request);
+
+  return request;
+}
+
+async function fetchOrderDetail(orderId: string) {
   const currentOrders = await readStoredOrderRecords();
   const currentOrder = currentOrders.find((order) => order.orderId === orderId) ?? null;
 
@@ -1622,7 +1645,26 @@ function createOrderDesignSignature(draft: DiyDraft) {
   });
 }
 
+let orderRecordsRequest: Promise<OrderRecord[]> | null = null;
+
+/**
+ * 拉取订单列表（远端第一页 + 本地快照合并）。
+ * 同一时刻只保留一次在途请求：页面挂载与聚焦几乎同时触发（useEffect + useFocusEffect）时，
+ * 后续调用复用同一个 Promise，避免订单列表被重复请求与并发写缓存。
+ */
 export async function loadOrderRecords() {
+  if (orderRecordsRequest) {
+    return orderRecordsRequest;
+  }
+
+  orderRecordsRequest = fetchOrderRecords().finally(() => {
+    orderRecordsRequest = null;
+  });
+
+  return orderRecordsRequest;
+}
+
+async function fetchOrderRecords(): Promise<OrderRecord[]> {
   if (!getAccessToken()) {
     await saveOrderRecords([]);
     return [] as OrderRecord[];
@@ -1717,6 +1759,62 @@ export async function loadCachedOrderRecords() {
   }
 
   return readStoredOrderRecords();
+}
+
+/** 各状态订单数量的零值（未登录或接口无数据时使用）。 */
+export const EMPTY_ORDER_STATUS_COUNTS: OrderStatusCounts = {
+  all: 0,
+  'pending-payment': 0,
+  'pending-shipment': 0,
+  'pending-receive': 0,
+  completed: 0,
+};
+
+/** 各 tab 状态在计数接口里的 orderStatus 数字码（与后端订单状态枚举一致）。 */
+const ORDER_STATUS_COUNT_CODES = {
+  'pending-payment': '0',
+  'pending-shipment': '3',
+  'pending-receive': '4',
+  completed: '1',
+} as const;
+
+/**
+ * 拉取各状态订单数量（GET /v1/ordOrder/countOrderStatus）。
+ * 供「我的」页角标使用，避免为了几个数字去请求整个订单列表。
+ * 接口返回 data 为 { orderStatus: 数量 } 的字典，数量可能是字符串。
+ */
+export async function loadOrderStatusCounts(): Promise<OrderStatusCounts> {
+  if (!getAccessToken()) {
+    return EMPTY_ORDER_STATUS_COUNTS;
+  }
+
+  const result = await orderApi.countOrderStatus();
+  const payload = unwrapApiResult<unknown>(result, {
+    allowEmpty: true,
+    fallbackMessage: '获取订单数量失败。',
+  });
+
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return EMPTY_ORDER_STATUS_COUNTS;
+  }
+
+  const source = payload as Record<string, unknown>;
+  const readCount = (code: string) => {
+    const parsed = Number(source[code]);
+
+    return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
+  };
+  const all = Object.keys(source)
+    .filter((key) => /^\d+$/.test(key))
+    .reduce((total, key) => total + readCount(key), 0);
+
+  return {
+    all,
+    'pending-payment': readCount(ORDER_STATUS_COUNT_CODES['pending-payment']),
+    'pending-shipment': readCount(ORDER_STATUS_COUNT_CODES['pending-shipment']),
+    'pending-receive': readCount(ORDER_STATUS_COUNT_CODES['pending-receive']),
+    completed: readCount(ORDER_STATUS_COUNT_CODES.completed),
+  };
 }
 
 export async function createPaidOrder(input: CreateOrderInput) {

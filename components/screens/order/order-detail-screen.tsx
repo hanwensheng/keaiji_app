@@ -158,6 +158,9 @@ export function OrderDetailScreen() {
   const safeBack = useSafeRouterBack("/mine-orders");
   const params = useLocalSearchParams<{ orderId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
+  const { showToast } = useTransientToast();
+  const orderId = pickFirstParam(params.orderId);
+  // 详情页只需要这一条订单，不再请求整个订单列表。
   const {
     orders,
     errorMessage,
@@ -167,9 +170,7 @@ export function OrderDetailScreen() {
     confirmReceived,
     deleteOrder,
     refreshDetail,
-  } = useOrders();
-  const { showToast } = useTransientToast();
-  const orderId = pickFirstParam(params.orderId);
+  } = useOrders({ orderDetailId: orderId });
   const order = useMemo(
     () => orders.find((item) => item.orderId === orderId) ?? null,
     [orderId, orders],

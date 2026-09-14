@@ -77,7 +77,7 @@ export function AddressManagementScreen() {
     selectedAddressId?: string | string[];
   }>();
   const { scaleSize } = useDesignScale();
-  const { profile, loading } = useAccountProfile();
+  const { profile, loading } = useAccountProfile({ addressesOnly: true });
   const mode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
   const selectionMode = mode === 'select';
   const orderEditMode = mode === 'order-edit';

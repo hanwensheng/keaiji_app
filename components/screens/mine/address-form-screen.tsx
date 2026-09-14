@@ -16,7 +16,11 @@ import { ChinaRegionField } from '@/components/ui/china-region-field';
 import { AlignedTextInput } from '@/components/ui/aligned-text-input';
 import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
 import { showGlobalToast } from '@/components/ui/toast-service';
-import { normalizePhoneNumber, type AccountAddressInput, useAccountProfile } from '@/features/account';
+import {
+  normalizePhoneNumber,
+  type AccountAddressInput,
+  useAccountProfile,
+} from '@/features/account';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 type AddressFormMode = 'create' | 'edit';
@@ -85,7 +89,8 @@ function AddressFormScreen({ mode }: { mode: AddressFormMode }) {
   }>();
   const returnTo = pickFirstParam(params.returnTo);
   const { scaleSize } = useDesignScale();
-  const { profile, loading, addAddress, updateAddress, deleteAddress, parseAddressText } = useAccountProfile();
+  const { profile, loading, addAddress, updateAddress, deleteAddress, parseAddressText } =
+    useAccountProfile({ addressesOnly: true });
   const [form, setForm] = useState<AccountAddressInput>(EMPTY_ADDRESS_FORM);
   const [clipboardExpanded, setClipboardExpanded] = useState(false);
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);

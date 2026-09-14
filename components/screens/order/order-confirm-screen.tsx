@@ -159,8 +159,11 @@ export function OrderConfirmScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ draftId?: string | string[]; orderId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
-  const { profile } = useAccountProfile();
-  const { orders, createOrder, refreshDetail } = useOrders();
+  const { profile } = useAccountProfile({ addressesOnly: true });
+  const draftId = pickFirstParam(params.draftId);
+  const orderId = pickFirstParam(params.orderId);
+  // 下单页只需要这一条订单；草稿入口不需要订单，传 null 避免加载订单列表。
+  const { orders, createOrder, refreshDetail } = useOrders({ orderDetailId: orderId ?? null });
   const { showToast } = useTransientToast();
   const [product, setProduct] = useState<OrderProductSnapshot | null>(null);
   const [isSyncingLatestPrice, setIsSyncingLatestPrice] = useState(false);
@@ -171,13 +174,12 @@ export function OrderConfirmScreen() {
   const detailFetchedOrderIdRef = useRef<string | null>(null);
   const [paySubmitting, setPaySubmitting] = useState(false);
   const paySubmittingRef = useRef(false);
-  const draftId = pickFirstParam(params.draftId);
-  const orderId = pickFirstParam(params.orderId);
   const addressSelectionKey = `order-confirm:${orderId ?? draftId ?? 'new'}`;
   const selectedAddressId = useSelectedOrderAddressId(addressSelectionKey);
   const activeAddress =
     profile?.addresses.find((address) => address.id === selectedAddressId) ?? getDefaultAddress(profile ?? null);
   const hasAddress = Boolean(activeAddress);
+
   // 印刷图合成不在此页预跑:点「立即支付」时由订单收口(createOrder)强制重新合成,
   // 合成图不缓存,每次都是按当前设计/规格新生成的。
   // 同步最新价格期间禁付,避免用户按订单旧价快照发起支付。

@@ -76,9 +76,10 @@ export function LogisticsDetailScreen() {
   const safeBack = useSafeRouterBack('/mine-orders');
   const params = useLocalSearchParams<{ orderId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
-  const { orders, refreshDetail } = useOrders();
   const { showToast } = useTransientToast();
   const orderId = pickFirstParam(params.orderId);
+  // 物流页只需要这一条订单，不再请求整个订单列表。
+  const { orders, refreshDetail } = useOrders({ orderDetailId: orderId });
   const order = useMemo(
     () => orders.find((item) => item.orderId === orderId) ?? null,
     [orderId, orders],

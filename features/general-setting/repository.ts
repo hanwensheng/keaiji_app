@@ -44,7 +44,31 @@ export function getCachedGeneralSetting() {
   return cachedGeneralSetting;
 }
 
-export async function loadGeneralSetting() {
+let generalSettingRequest: Promise<GeneralSetting> | null = null;
+
+/**
+ * 读取系统配置（客服电话、协议文本、订单关闭时长等）。
+ * 配置在 App 运行期间基本不变，因此命中内存缓存后不再请求；
+ * 需要拉最新配置时显式传 `{ force: true }`。
+ * 同时做在途请求合并：页面挂载与聚焦几乎同时触发时，后续调用复用同一个 Promise。
+ */
+export async function loadGeneralSetting(options?: { force?: boolean }) {
+  if (!options?.force && cachedGeneralSetting) {
+    return cachedGeneralSetting;
+  }
+
+  if (generalSettingRequest) {
+    return generalSettingRequest;
+  }
+
+  generalSettingRequest = fetchGeneralSetting().finally(() => {
+    generalSettingRequest = null;
+  });
+
+  return generalSettingRequest;
+}
+
+async function fetchGeneralSetting(): Promise<GeneralSetting> {
   try {
     const result = await generalSettingApi.find();
     const payload = unwrapApiResult<SetGeneralSettingBean | undefined>(result, {

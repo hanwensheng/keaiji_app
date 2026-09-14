@@ -508,10 +508,36 @@ async function withRemoteAddresses(profile: AccountProfile) {
   }
 }
 
+let accountProfileRequest: Promise<AccountProfile> | null = null;
+let accountProfileCache: AccountProfile | null = null;
+
 /**
  * 读取账号原型数据。
+ *
+ * 用户资料在 App 运行期间基本不变，且任何变更都会经 saveAccountProfile 写入并广播，
+ * 因此命中内存缓存时直接返回，避免每个页面首次进入都请求一次 getUserInfo；
+ * 需要强制拉取时传 `{ force: true }`。
+ *
+ * 同时做在途请求合并：页面挂载与聚焦几乎同时触发时，后续调用复用同一个 Promise。
  */
-export async function loadAccountProfile() {
+export async function loadAccountProfile(options?: { force?: boolean }) {
+  // token 已被清除（登录失效）时不能使用缓存，否则会残留“已登录”状态。
+  if (!options?.force && accountProfileCache && getAccessToken()) {
+    return accountProfileCache;
+  }
+
+  if (accountProfileRequest) {
+    return accountProfileRequest;
+  }
+
+  accountProfileRequest = fetchAccountProfile().finally(() => {
+    accountProfileRequest = null;
+  });
+
+  return accountProfileRequest;
+}
+
+async function fetchAccountProfile(): Promise<AccountProfile> {
   const localProfile = await readStoredAccountProfile();
   const accessToken = getAccessToken();
 
@@ -544,10 +570,25 @@ export async function loadAccountProfile() {
             isLoggedIn: true,
           }),
     });
-    const syncedProfile = await withRemoteAddresses(nextProfile);
+    // 地址列表与账号信息解耦：只有地址相关页面按需调用 loadAccountAddresses。
+    // 否则每个使用 useAccountProfile 的页面都会多请求一次地址接口。
+    if (!getAccessToken()) {
+      // 请求期间登录态可能已被清除（用户主动退出登录/注销，或拦截器判定登录失效）。
+      // 此时不能把“已登录”资料写回本地与内存缓存，否则页面会重新显示为已登录。
+      const signedOutProfile = mergeAccountProfile({
+        ...nextProfile,
+        isLoggedIn: false,
+        wechatBound: false,
+        loginMethod: 'unknown',
+        wechatOpenId: undefined,
+      });
 
-    await saveAccountProfile(syncedProfile);
-    return syncedProfile;
+      await saveAccountProfile(signedOutProfile);
+      return signedOutProfile;
+    }
+
+    await saveAccountProfile(nextProfile);
+    return nextProfile;
   } catch (error) {
     if (error instanceof ApiError && (error.isNetworkError || error.isTimeout)) {
       return mergeAccountProfile({
@@ -571,10 +612,53 @@ export async function loadAccountProfile() {
   }
 }
 
+let accountAddressesRequest: Promise<AccountProfile> | null = null;
+
+/**
+ * 同步收货地址列表到账号资料。
+ * 地址只被地址管理、地址表单与订单确认页消费，因此从账号信息加载中拆出按需调用；
+ * 地址变更类操作（新增/编辑/删除/设默认）内部已各自同步并广播，不需要重复调用。
+ * 同一时刻只保留一次在途请求，避免页面挂载与聚焦同时触发时重复请求地址接口。
+ */
+export async function loadAccountAddresses() {
+  if (accountAddressesRequest) {
+    return accountAddressesRequest;
+  }
+
+  accountAddressesRequest = fetchAccountAddresses().finally(() => {
+    accountAddressesRequest = null;
+  });
+
+  return accountAddressesRequest;
+}
+
+async function fetchAccountAddresses(): Promise<AccountProfile> {
+  const current = await readStoredAccountProfile();
+
+  if (!getAccessToken()) {
+    return current;
+  }
+
+  const syncedProfile = await withRemoteAddresses(current);
+
+  if (syncedProfile !== current) {
+    // 请求期间登录态可能已被清除（用户退出登录/注销），此时不能把账号地址写回。
+    if (!getAccessToken()) {
+      return current;
+    }
+
+    await saveAccountProfile(syncedProfile);
+  }
+
+  return syncedProfile;
+}
+
 /**
  * 保存账号原型数据。
  */
 export async function saveAccountProfile(profile: AccountProfile) {
+  // 持久化即最新：同步内存缓存，后续读取无需再请求用户信息接口。
+  accountProfileCache = profile;
   await AsyncStorage.setItem(ACCOUNT_PROFILE_STORAGE_KEY, JSON.stringify(profile));
   notifyAccountProfileUpdated(profile);
   return profile;
@@ -1270,6 +1354,7 @@ export async function deleteAccount() {
   await clearAccountLocalData();
 
   const next = mergeAccountProfile();
-  notifyAccountProfileUpdated(next);
+  // 与退出登录一致：必须走 saveAccountProfile，否则内存缓存会残留注销前的已登录资料。
+  await saveAccountProfile(next);
   return next;
 }

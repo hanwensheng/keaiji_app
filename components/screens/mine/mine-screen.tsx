@@ -21,12 +21,7 @@ import {
   DEFAULT_SERVICE_PHONE,
   loadGeneralSetting,
 } from "@/features/general-setting";
-import {
-  getDisplayOrderStatus,
-  useOrderStatusClock,
-  useOrders,
-  type OrderTabKey,
-} from "@/features/order";
+import { useOrderStatusCounts } from "@/features/order";
 import { useCurrentRouteReturnTo } from "@/hooks/use-current-route-return-to";
 import { useDesignScale } from "@/hooks/use-design-scale";
 
@@ -143,10 +138,9 @@ export function MineScreen() {
   const currentReturnTo = useCurrentRouteReturnTo();
   const { scaleSize } = useDesignScale();
   const { profile, loading } = useAccountProfile();
-  const { orders } = useOrders();
-  useOrderStatusClock(
-    orders.some((order) => order.status === "pending-payment"),
-  );
+  // 角标走独立计数接口，不再为此请求整个订单列表。
+  // 「我的」页不展示任何倒计时，因此不需要订单状态时钟（原实现会让整页每秒重渲染一次）。
+  const orderCounts = useOrderStatusCounts();
   const mineHomeCardSurface = {
     borderRadius: scaleSize(MINE_HOME_CARD_RADIUS),
     overflow: "hidden" as const,
@@ -158,21 +152,6 @@ export function MineScreen() {
   const showLoggedInState = Boolean(loggedInProfile);
   const [contactSheetVisible, setContactSheetVisible] = useState(false);
   const [servicePhone, setServicePhone] = useState(DEFAULT_SERVICE_PHONE);
-  const orderCounts: Record<OrderTabKey, number> = {
-    all: orders.length,
-    "pending-payment": orders.filter(
-      (order) => getDisplayOrderStatus(order) === "pending-payment",
-    ).length,
-    "pending-shipment": orders.filter(
-      (order) => getDisplayOrderStatus(order) === "pending-shipment",
-    ).length,
-    "pending-receive": orders.filter(
-      (order) => getDisplayOrderStatus(order) === "pending-receive",
-    ).length,
-    completed: orders.filter(
-      (order) => getDisplayOrderStatus(order) === "completed",
-    ).length,
-  };
 
   const handleOpenOrders = (
     tab?: (typeof ORDER_STATUS_ITEMS)[number]["key"] | "all",
