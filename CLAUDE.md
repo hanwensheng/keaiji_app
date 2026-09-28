@@ -8,7 +8,7 @@
 - 已开启：`typedRoutes`、`reactCompiler`（experiments）、`newArchEnabled: true`
 - 状态管理：**无 Redux/Zustand**。采用「自定义 Hook + 领域仓储 repository + 内存 listener 订阅 + AsyncStorage/FileSystem 持久化」模式（如 `useAccountProfile` 订阅 `subscribeToAccountProfileUpdates`）
 - 网络层：axios（`api/client.ts` 请求门面 + `api/interceptors.ts` 拦截器）
-- 3D 预览：three.js 打包进 WebView 查看器 bundle（`assets/phone-case-viewer/`），非 RN 组件直渲
+- 3D 预览：three.js 打包进统一 WebView Runtime（`assets/case-3d-viewer/`），非 RN 组件直渲
 - 本地原生模块：`modules/keaiji-exit-app`（退出 App）、`modules/keaiji-factory-tiff`（历史模块名保留；工厂印刷图合成 `composeFactoryPng`：设计图居中叠加定位图后 PNG 输出，原 CMYK TIFF 编码已废弃）
 - 微信登录/支付：`expo-wechat`，封装于 `features/wechat/client.ts`；**仅 Dev Client 或正式包可用，Expo Go 不支持**
 - 阿里一键登录：`react-native-ali-auth-modern`，配合 `patches/` 原生补丁（postinstall 自动应用）
@@ -24,7 +24,7 @@
 | `hooks/` | 跨页面复用行为（登录门禁、启动门禁、安全返回、设计比例换算等） |
 | `api/` | axios 实例、拦截器、按域拆分的接口模块（`modules/auth.ts`、`catalog.ts`、`order.ts`、`user.ts`）、`openapi-types.ts` |
 | `utils/`、`constants/` | 通用工具（远程字段归一化、机型归一化、文件系统）、主题常量 |
-| `assets/` | 图片/字体/3D 模型（`models/*.glb`）/`phone-case-viewer/`（查看器 bundle，须同步提交） |
+| `assets/` | 图片/字体/3D 模型（`models/*.glb`）/`case-3d-viewer/`（查看器源码与生成 bundle，须同步提交） |
 | `modules/`、`patches/` | 本地原生模块、原生依赖补丁源文件 |
 | `scripts/` | 构建、版本、发布、检查脚本（详见下文） |
 | `docs/` | 项目文档：`adr/`（4 份 ADR）、`plans/`（实施留痕）、`daily-reports/`（日报） |
@@ -65,7 +65,7 @@ npm run pgyer:publish           # 蒲公英发布
 
 **API 层**（`api/interceptors.ts`）：请求注入 `X-App-Env`、`X-Request-Id`、`Authorization`；业务码 `10000` 判定成功；`3003/3004/3005` 视为登录失效（去重 toast + 清 token + 跳 `/mine-login`，经 `getLatestLoginReturnTo()` 回跳）；HTTP 401 单飞（single-flight）刷新 token 后重放请求；业务错误默认全局 toast。
 
-**Phone-case 3D 查看器**：`components/phone-case/phone-case-model-viewer.tsx` 通过 WebView 加载 `assets/phone-case-viewer/phone-case-viewer.bundle`（源码 `viewer-entry.js`，esbuild 打包为 IIFE，全局 `PhoneCaseViewerRuntime`）。纹理以 base64/postMessage 注入，GLB 经 `features/app-cache/model-cache.ts` 缓存。**修改查看器源码必须 `npm run viewer:build` 并同步提交 bundle**；模型约定 mesh 名 `background`/`foreground` 为贴图目标。
+**Phone-case 3D 查看器**：业务继续从 `components/phone-case/` 兼容门面接入，底层由 `components/case-3d/` Host/适配器与 `features/case-3d/` 资源会话统一管理，并通过 WebView 加载 `assets/case-3d-viewer/case-3d-viewer.bundle`（源码 `viewer-entry.js`，全局 `Case3dViewerRuntime`）。DIY 纹理先转换为尺寸受控的会话 PNG，再以文件 URI 传给 Runtime；GLB 经 `features/app-cache/model-cache.ts` 缓存。页面失焦或 App 后台会销毁 WebGL Runtime，恢复时重建；WebView 进程最多自动恢复一次。**修改查看器源码必须 `npm run viewer:build` 并同步提交 bundle**；DIY 模型约定 mesh 名 `background`/`foreground` 为贴图目标，作者原样模型不受该贴图契约限制。
 
 **DIY 编辑器**：原生 RN 实现（非 WebView）——`features/diy-editor/use-diy-editor.ts` 状态机 + `diy-editor-canvas.tsx`（react-native-svg 图层 + MaskedView 裁剪 + gesture-handler 手势）。Draft-First 模型：AsyncStorage 索引 + FileSystem 草稿目录持久化；导出用 `react-native-view-shot`，抠图走远端 `userCutoutApi` Service Seam（见 `docs/adr/0002~0004`，0001 的 Skia 方案已被实际 SVG 实现取代）。
 

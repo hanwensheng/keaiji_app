@@ -285,7 +285,6 @@ export function MaterialModelPreviewScreen() {
               autoRotateOnReady
               deferModelMount
               modelCacheStrategy="cache-first"
-              renderQuality="balanced"
               expectModel
               allowZRotation
               backgroundColor="#000000"

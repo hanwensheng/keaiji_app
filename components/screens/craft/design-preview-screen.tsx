@@ -164,6 +164,7 @@ export function DesignPreviewScreen() {
 
           <Text
             numberOfLines={1}
+            onPress={handleBack}
             style={{
               position: 'absolute',
               left: scaleSize(26),
@@ -212,7 +213,6 @@ export function DesignPreviewScreen() {
               deferModelMount
               backgroundColor="#000000"
               presentationMode="blackGrid"
-              renderQuality="balanced"
               modelCacheStrategy="cache-first"
               expectModel={payload.useModelPreview !== false}
               style={{

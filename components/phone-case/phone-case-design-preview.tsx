@@ -4,6 +4,7 @@ import { ActivityIndicator, Image, InteractionManager, Pressable, Text, View } f
 import { useEffect, useState } from 'react';
 
 import { debugLog } from '@/api';
+import { CASE_3D_DEFAULT_RENDER_QUALITY } from '@/features/case-3d';
 import { refreshCachedModelUri } from '@/features/app-cache/model-cache';
 import { loadDefaultPhoneCaseModelUri } from '@/features/phone-case/default-model';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -38,7 +39,7 @@ type PhoneCaseDesignPreviewProps = {
   deferModelMount?: boolean;
   backgroundColor?: string;
   presentationMode?: 'default' | 'black' | 'blackGrid' | 'transparent';
-  renderQuality?: 'high' | 'balanced' | 'performance' | 'low';
+  renderQuality?: 'custom' | 'high' | 'balanced' | 'performance' | 'low';
   modelCacheStrategy?: 'fast' | 'cache-first' | 'smart';
   expectModel?: boolean;
   suppressModelFallback?: boolean;
@@ -71,7 +72,7 @@ export function PhoneCaseDesignPreview({
   deferModelMount = false,
   backgroundColor = '#FFFFFF',
   presentationMode = 'default',
-  renderQuality = 'balanced',
+  renderQuality = CASE_3D_DEFAULT_RENDER_QUALITY,
   modelCacheStrategy = 'fast',
   expectModel = false,
   suppressModelFallback = false,

@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import { PhoneCaseDesignPreview, PhoneCaseEffectStageViewer, type PhoneCaseEffectStageModel } from '@/components/phone-case';
 import type { CatalogEffectMediaItem, CatalogEffectRenderMode } from '@/features/catalog';
 import { getCatalogEffectMediaModelCounter } from '@/features/catalog';
+import { CASE_3D_DEFAULT_RENDER_QUALITY } from '@/features/case-3d';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 const CENTER_MODEL_CAMERA_FIT_SCALE = 1.08;
@@ -48,7 +49,7 @@ type EffectMediaStageProps = {
 };
 
 type ModelPoolPlacement = 'center' | 'left' | 'right' | 'hidden';
-type ModelRenderQuality = 'high' | 'balanced' | 'performance' | 'low';
+type ModelRenderQuality = 'custom' | 'high' | 'balanced' | 'performance' | 'low';
 type ModelCacheStrategy = 'fast' | 'cache-first' | 'smart';
 const MODEL_STAGE_AUTO_ROTATE_DELAY_MS = 400;
 const LOW_MEMORY_BYTES = 4 * 1024 * 1024 * 1024;
@@ -405,7 +406,7 @@ function CenterPreview({
   width,
   height,
   onDoublePress,
-  renderQuality = 'balanced',
+  renderQuality = CASE_3D_DEFAULT_RENDER_QUALITY,
   modelCacheStrategy = 'fast',
   deferModelMount = true,
   cameraFitScale = CENTER_MODEL_CAMERA_FIT_SCALE,
@@ -854,9 +855,12 @@ export function EffectMediaStage({
   const shouldUseImageSidePreviews = sidePreviewMode === 'image' || (renderMode === 'mixed' && !shouldUseModelPool);
   const previousSideItem = shouldUseImageSidePreviews ? getImageSideItem(previousItem, renderMode) : previousItem;
   const nextSideItem = shouldUseImageSidePreviews ? getImageSideItem(nextItem, renderMode) : nextItem;
+  // 设备能力只决定是否并发驻留多个模型，不得静默降低用户正在查看的中心模型画质。
   const centerRenderQuality: ModelRenderQuality =
-    activeRenderQuality ?? (isConservativeModelDevice ? 'performance' : 'high');
-  const sideRenderQuality: ModelRenderQuality = isConservativeModelDevice ? 'balanced' : 'high';
+    activeRenderQuality ?? CASE_3D_DEFAULT_RENDER_QUALITY;
+  const sideRenderQuality: ModelRenderQuality = isConservativeModelDevice
+    ? 'balanced'
+    : CASE_3D_DEFAULT_RENDER_QUALITY;
   const stageViewerModels = hasModelItems
     ? items.map(
         (item): PhoneCaseEffectStageModel => ({

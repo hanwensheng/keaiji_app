@@ -223,7 +223,6 @@ export function MyDesignDetailScreen() {
             deferModelMount
             backgroundColor="#000000"
             presentationMode="blackGrid"
-            renderQuality="balanced"
             modelCacheStrategy="cache-first"
             expectModel={Boolean(renderPlan.modelUrl)}
             hideModelFallbackMessage

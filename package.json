@@ -58,8 +58,12 @@
     "api:flow:check": "node scripts/api-page-flow-connectivity-check.js",
     "api:pressure:readonly": "node scripts/api-readonly-pressure-check.js",
     "viewer:build": "node scripts/build-phone-case-viewer.js",
+    "viewer:test": "node --test assets/case-3d-viewer/runtime-protocol.test.mjs",
     "device-aliases:generate": "node scripts/generate-android-device-aliases.js",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "ios:device": "./scripts/ios-device-select.sh",
+    "ios:release-device": "./scripts/ios-release-select.sh"
+
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",

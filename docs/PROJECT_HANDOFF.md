@@ -220,7 +220,7 @@ Both fine-editor rotation controls allow continuous circular gestures, while the
 
 The hidden export canvas is a sibling of the clipped interactive viewport, not its child. Dual-layer submit closes the confirmation Sheet first, then captures composite/background/foreground outputs with a native timeout; moving the export host under an `overflow: hidden` ancestor can stall `captureRef`.
 
-The current general stage lighting is Scheme 02: Neutral tone mapping, exposure `0.72`, environment intensity `0.30`, ambient light `0.25`, key light `0.35`, and fill light `0.06`. My Designs detail and the DIY model 360-degree preview remain on their existing lighting paths.
+The authored-model and stage lighting profile is Neutral tone mapping, exposure `0.72`, environment intensity `0.30`, ambient light `0.25`, key light `0.35`, and fill light `0.06`. DIY mapped previews use the separate ACES profile.
 
 ### 4.4 Preview And 3D Rendering
 
@@ -230,26 +230,26 @@ Primary files:
 - `components/screens/craft/design-preview-screen.tsx`
 - `components/phone-case/phone-case-design-preview.tsx`
 
-Effect selection, material model preview, and hot-work detail use `renderModelAsAuthored`: every GLB mesh and authored PBR material remains visible, and the viewer does not require printable-layer compatibility for these catalog previews. This direct-render mode uses Neutral tone mapping with exposure `0.72`, environment intensity `0.45`, ambient light `0.25`, key light `0.18`, and fill light `0.04`. DIY editor 360-degree preview and My Designs detail retain their existing ACES and lighting values. Authored transparent materials are cloned without replacing their maps or PBR parameters, keep `depthWrite=false`, and receive deterministic object ordering so a layered `base`/`background`/`foreground` GLB cannot lose its foreground or soft shadow when the camera crosses a transparent-sort boundary. This is render stabilization, not mesh filtering or texture remapping.
-The historical values in the preceding sentence are superseded for general stages by Scheme 02 above; only DIY editor 360-degree preview and My Designs detail keep their prior values.
-- `components/phone-case/phone-case-model-viewer.tsx`
-- `components/phone-case/phone-case-effect-stage-viewer.tsx`
+Effect selection, material model preview, and hot-work detail use `renderModelAsAuthored`: every GLB mesh and authored PBR material remains visible, and the viewer does not require printable-layer compatibility for these catalog previews. Authored models and every stage use Neutral tone mapping with exposure `0.72`, environment intensity `0.30`, ambient light `0.25`, key light `0.35`, and fill light `0.06`; DIY mapped previews use the ACES profile. Authored transparent materials are cloned without replacing their maps or PBR parameters, keep `depthWrite=false`, and receive deterministic object ordering so a layered `base`/`background`/`foreground` GLB cannot lose its foreground when the camera crosses a transparent-sort boundary. This is render stabilization, not mesh filtering or texture remapping.
+- `components/case-3d/`（新 3D Host 与单模型/舞台实现）
+- `features/case-3d/`（协议、配置、会话纹理）
+- `components/phone-case/phone-case-model-viewer.tsx`、`phone-case-effect-stage-viewer.tsx`（兼容门面）
 - `features/app-cache/model-cache.ts`
 - `features/phone-case/default-model.ts`
-- `assets/phone-case-viewer/viewer-entry.js`
-- `assets/phone-case-viewer/phone-case-viewer.bundle`
+- `assets/case-3d-viewer/viewer-entry.js`
+- `assets/case-3d-viewer/case-3d-viewer.bundle`
 
 Design preview passes only `sessionId` through the route. The payload is stored in memory and does not survive a full reload.
 
 `PhoneCaseDesignPreview` owns model/fallback/loading/retry behavior. When a caller sets `expectModel` but has no remote model URL, it loads `assets/models/iphone17promax-clean.glb` as the default model.
 
-`PhoneCaseModelViewer` owns model and texture cache resolution, HTML creation, WebView messages, Three.js scene/material behavior, and recovery. It increments `webViewRevision` after returning active/focused or when Android/iOS reports a renderer/content-process loss.
+`components/case-3d` owns model/texture preparation, HTML, versioned WebView messages and recovery. On native platforms it writes the lightweight Host HTML to the model-cache directory and loads that `file://` document so iOS applies `allowingReadAccessToURL` to cached models and session PNG textures; web keeps the inline HTML path. The temporary Host document is deleted with the WebView lifecycle. The bundled Runtime owns Three.js scenes and idempotent GPU disposal. Renderer/content-process loss is rebuilt once; a repeated loss becomes a visible failure/2D fallback.
 
-In `blackGrid` mode, both `PhoneCaseModelViewer` and the effect-selection `PhoneCaseEffectStageViewer` render the inclined Three.js ground grid with a separate fixed camera. Model orbit must not move or flatten the grid; review both viewers for grid changes.
+In `blackGrid` mode, both public viewers use the same Runtime grid and camera behavior; review both single-model and effect-stage callers for any grid change.
 
-Both viewers keep the same light directions and shadow-map settings, while direct catalog/work rendering and DIY/design rendering use separate intensity and tone-mapping profiles. The floor does not receive a model drop shadow. `PhoneCaseModelViewer` additionally maps design textures. When a GLB exposes separate `background` and `foreground` meshes and both DIY textures exist, the foreground is lifted along its averaged normal by a bounded, model-relative amount and uses its alpha map for a soft shadow on the background layer; this gives orbiting a visible layer depth without changing alpha, UV atlas, or grid-camera behavior. Single-layer, missing-mesh, and low-quality paths do not add the lift.
+Both modes now share quality and lifecycle configuration. DIY textures are materialized as session-owned PNG files capped by quality (`balanced=1536px`, `performance/low=1024px`, `high=2048px`) and mapped only to the `background` / `foreground` contract; authored catalog/work models preserve their original materials. A quality preset applies the same WebGL pixel ratio on iOS and Android instead of clamping it to WebView `devicePixelRatio`. The visible center model in the effect stage honors only its explicit quality or the global default; device heuristics may limit concurrent model residency but must not silently lower center quality. HTML must not contain generated DIY Base64.
 
-On Android, both viewer implementations use a progressive real-model startup profile instead of a flat-image placeholder. The hidden warm-up frame uses pixel ratio `1` and `20fps`, with shadows disabled and PMREM environment generation deferred; it must not be exposed as an incomplete black canvas. After the model, textures, environment, and final quality have rendered for stable frames, the viewer reveals the real model and restores the requested final quality, lighting, shadows, and ready animation. iOS keeps the existing immediate final-quality path.
+On Android, non-`low` quality uses progressive real-model startup. Hidden warm-up frames use pixel ratio `1`, PMREM creation is deferred until the model and textures have settled, and the canvas is revealed only after target-quality stable frames. iOS starts at target quality but also waits for stable WebGL frames before reporting loaded. `INTERACTION_QUALITY_REDUCTION_ENABLED` is the single global gesture-quality switch and defaults to `false`, so dragging keeps the selected pixel ratio; do not add page-specific copies. The first left/right ready hint also stays at target quality and must not resize the Canvas. The first quality profile per App run reports CSS viewport, Drawing Buffer, device DPR and GPU limits for cross-platform comparison. The current Runtime does not create shadows. Losing route focus or backgrounding the App disposes and unmounts the Runtime; returning rebuilds it from the current configuration.
 
 Do not add more persistent WebViews to fix a black-screen issue. Trace cache readiness, focus/AppState recovery, viewer messages, and model/material mapping first.
 
