@@ -31,7 +31,6 @@ import {
   updateDraftProductSelection,
 } from './repository';
 import type { PreparedSelectedImageCutout } from './repository';
-import { listRemoteStickerPresets } from './sticker-repository';
 import type {
   DiyDraft,
   DiyEditorUiState,
@@ -177,7 +176,6 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   const [textDraft, setTextDraft] = useState('');
   const [historyPast, setHistoryPast] = useState<DiyDraft[]>([]);
   const [historyFuture, setHistoryFuture] = useState<DiyDraft[]>([]);
-  const [stickerPresets, setStickerPresets] = useState<DiyStickerPreset[]>([]);
   const [activeTransformOverride, setActiveTransformOverride] = useState<ActiveTransformOverride | undefined>();
   const [isCuttingOut, setIsCuttingOut] = useState(false);
   const draftRef = useRef<DiyDraft | null>(null);
@@ -342,27 +340,6 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       isMounted = false;
     };
   }, [brandName, commitDraftState, draftId, modelName]);
-
-  useEffect(() => {
-    let mounted = true;
-    void listRemoteStickerPresets()
-      .then((remotePresets) => {
-        if (!mounted) {
-          return;
-        }
-
-        setStickerPresets(remotePresets);
-      })
-      .catch(() => {
-        if (mounted) {
-          setStickerPresets([]);
-        }
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
 
   /**
    * 自动保存当前草稿。
@@ -2073,7 +2050,6 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     pendingCutoutAsset,
     orderedActiveElements,
     orderedLayerElements,
-    stickerPresets,
     canUndo: historyPast.length > 0,
     canRedo: historyFuture.length > 0,
     selectScene,

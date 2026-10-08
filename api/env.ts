@@ -26,6 +26,7 @@ function readStringEnv(name: string, fallback = ''): string {
     EXPO_PUBLIC_WS_BASE_URL: process.env.EXPO_PUBLIC_WS_BASE_URL,
     EXPO_PUBLIC_API_TIMEOUT: process.env.EXPO_PUBLIC_API_TIMEOUT,
     EXPO_PUBLIC_DEBUG_LOGS: process.env.EXPO_PUBLIC_DEBUG_LOGS,
+    EXPO_PUBLIC_CASE3D_TRACE: process.env.EXPO_PUBLIC_CASE3D_TRACE,
   }[name];
 
   if (typeof value !== 'string') {
@@ -89,6 +90,12 @@ export const apiEnv = {
   wsBaseUrl: readStringEnv('EXPO_PUBLIC_WS_BASE_URL', DEFAULT_WS_BASE_URL),
   apiTimeout: readNumberEnv('EXPO_PUBLIC_API_TIMEOUT', DEFAULT_API_TIMEOUT),
   debugLogs: readBooleanEnv('EXPO_PUBLIC_DEBUG_LOGS', __DEV__),
+  /**
+   * 3D 预览追踪日志开关（下载队列 / 纹理处理 / 运行时分段耗时）。
+   * 未配置时跟随 __DEV__；排查非 3D 问题时设为 0 即可让这批打印一行都不输出。
+   * 取值范围：1/true/yes/on 开启，0/false/no/off 关闭。
+   */
+  case3dTrace: readBooleanEnv('EXPO_PUBLIC_CASE3D_TRACE', __DEV__),
 };
 
 if (!apiEnv.wsBaseUrl) {

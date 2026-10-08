@@ -21,6 +21,8 @@ function isTransparentBackgroundColor(color: string) {
 
 type PhoneCaseDesignPreviewProps = {
   modelUrl?: string;
+  /** 可选页面挂载时间戳，用于把页面等待与 3D Runtime 启动耗时串联。 */
+  traceStartedAt?: number;
   baseTextureUri?: string;
   caseMaterialTextureUri?: string;
   backgroundTextureUri?: string;
@@ -54,6 +56,7 @@ type PhoneCaseDesignPreviewProps = {
 
 export function PhoneCaseDesignPreview({
   modelUrl,
+  traceStartedAt,
   baseTextureUri,
   caseMaterialTextureUri,
   backgroundTextureUri,
@@ -293,6 +296,7 @@ export function PhoneCaseDesignPreview({
     return (
       <PhoneCaseModelViewer
         modelUrl={effectiveModelUrl}
+        traceStartedAt={traceStartedAt}
         usingDefaultModel={shouldUseDefaultModel}
         baseTextureUri={baseTextureUri}
         caseMaterialTextureUri={caseMaterialTextureUri}

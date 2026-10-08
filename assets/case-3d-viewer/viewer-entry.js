@@ -5,12 +5,9 @@
  * 可调参数统一放在 runtime-config.mjs，Bridge 校验放在 runtime-protocol.mjs。
  */
 import * as THREE from 'three';
-import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import {
   CAMERA_CONFIG,
   CONTROL_CONFIG,
@@ -35,29 +32,18 @@ function normalizeName(value) {
   return String(value || '').trim().toLowerCase();
 }
 
-/** 从可能带签名参数的 URL 中提取模型扩展名。 */
-function extensionOf(url) {
-  const value = String(url || '').split('?')[0].split('#')[0].toLowerCase();
-  const match = value.match(/\.([a-z0-9]+)$/);
-  return match?.[1] || 'glb';
-}
-
-/** 按扩展名选择 Loader；未知格式按项目主格式 GLTF/GLB 处理。 */
-function createLoader(extension) {
-  if (extension === 'fbx') return new FBXLoader();
-  if (extension === 'obj') return new OBJLoader();
-  if (extension === 'stl') return new STLLoader();
+/**
+ * 创建模型 Loader。
+ *
+ * 项目模型统一为 GLB/GLTF，因此只保留 GLTFLoader：FBX/OBJ/STL 三条 Loader 及其依赖
+ * 已从 Bundle 移除（约减少 10% 体积）。新增格式必须在此处补 Loader 并同步重新打包。
+ */
+function createLoader() {
   return new GLTFLoader();
 }
 
-/** 将不同 Loader 的返回值统一为可加入 Scene 的 Object3D。 */
-function normalizeLoadedModel(extension, loaded) {
-  if (extension === 'stl') {
-    return new THREE.Mesh(
-      loaded,
-      new THREE.MeshStandardMaterial({ color: 0xf3f3f3, metalness: 0.08, roughness: 0.78 })
-    );
-  }
+/** 将 GLTFLoader 的返回值统一为可加入 Scene 的 Object3D。 */
+function normalizeLoadedModel(loaded) {
   return loaded?.scene || loaded;
 }
 
@@ -67,21 +53,15 @@ function modelBasePath(url) {
   return slashIndex >= 0 ? cleanUrl.slice(0, slashIndex + 1) : '';
 }
 
-/** 解析本地文件二进制，并把同步异常收敛到同一个 onError 出口。 */
-function parseModelBuffer(loader, extension, url, buffer, onLoad, onError, resourceBaseUrl = url) {
+/**
+ * 解析本地文件二进制，并把同步异常收敛到同一个 onError 出口。
+ *
+ * 缓存 GLB 虽在本地读取，但其外部图片依赖仍位于原远端模型目录，
+ * 因此 GLTF 资源根路径使用 resourceBaseUrl，而不是 app-cache 本地路径。
+ */
+function parseModelBuffer(loader, url, buffer, onLoad, onError, resourceBaseUrl = url) {
   try {
-    if (extension === 'glb' || extension === 'gltf') {
-      // Cached GLB files are read locally, but their external image dependencies
-      // still live beside the original remote model. Use that directory as the
-      // GLTF resource path instead of resolving relative images under app-cache.
-      loader.parse(buffer, modelBasePath(resourceBaseUrl), onLoad, onError);
-      return;
-    }
-    if (extension === 'obj') {
-      onLoad(loader.parse(new TextDecoder().decode(buffer)));
-      return;
-    }
-    onLoad(loader.parse(buffer, modelBasePath(url)));
+    loader.parse(buffer, modelBasePath(resourceBaseUrl), onLoad, onError);
   } catch (error) {
     onError(error);
   }
@@ -91,7 +71,7 @@ function parseModelBuffer(loader, extension, url, buffer, onLoad, onError, resou
  * Android WebView 对 file:// 的 fetch 支持不稳定，因此本地模型统一通过 XHR 读取二进制后解析。
  * status=0 是 WebView 成功读取本地文件时的正常状态。
  */
-function loadLocalModelFile(loader, extension, url, onLoad, onError, resourceBaseUrl = url) {
+function loadLocalModelFile(loader, url, onLoad, onError, resourceBaseUrl = url) {
   const request = new XMLHttpRequest();
   request.open('GET', url, true);
   request.responseType = 'arraybuffer';
@@ -99,7 +79,7 @@ function loadLocalModelFile(loader, extension, url, onLoad, onError, resourceBas
     const status = Number(request.status || 0);
     const buffer = request.response;
     if ((status === 0 || (status >= 200 && status < 400)) && buffer?.byteLength > 0) {
-      parseModelBuffer(loader, extension, url, buffer, onLoad, () => {
+      parseModelBuffer(loader, url, buffer, onLoad, () => {
         onError(new Error('model parse failed (file)'));
       }, resourceBaseUrl);
       return;
@@ -174,6 +154,8 @@ function getUvBounds(model, meshName) {
 
 /**
  * 按目标 Mesh 的 UV 范围生成方形贴图。受控尺寸可提升清晰度，同时避免原图直接占满显存。
+ *
+ * 只复制位图数据，不持有传入的 Image；调用方在绘入完成后即可释放原图。
  */
 function createCanvasTexture(layers, bounds, maxSidePx, anisotropy) {
   const visibleLayers = layers.filter((layer) => layer?.image);
@@ -242,7 +224,11 @@ function createRuntime(initialConfig) {
   const models = new Map();
   const stageLoads = new Map();
   const ownedTextures = new Set();
+  /** 仍在读取字节的 Blob XHR；dispose 时统一中断，避免 ArrayBuffer 在卸载后继续占内存。 */
+  const blobsInFlight = new Set();
   const timers = new Set();
+  /** 在途的稳定帧 rAF 等待；pause / dispose 时立即放行，避免等待无限挂起。 */
+  const frameWaiters = new Set();
   let environmentTarget = null;
   let grid = null;
   let animationFrame = null;
@@ -334,7 +320,8 @@ function createRuntime(initialConfig) {
     const cssViewportHeight = Math.max(1, root.clientHeight);
     const drawingBufferWidth = renderer.domElement.width;
     const drawingBufferHeight = renderer.domElement.height;
-    const qualityRank = { low: 0, performance: 1, balanced: 2, custom: 3, high: 3 };
+    // custom 是旧查看器的高保真兼容档（2048 纹理 + 8 倍各向异性），等级高于当前默认档 high。
+    const qualityRank = { low: 0, performance: 1, balanced: 2, high: 3, custom: 4 };
     const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
     send('case3d:quality-profile', {
       qualityPhase,
@@ -365,19 +352,47 @@ function createRuntime(initialConfig) {
     });
   }
 
-  /** 直接提交指定数量的 WebGL 帧；模型成功事件必须等待这些帧完成。 */
+  /** 等待一帧 rAF；暂停或销毁时必须立即结束，避免等待被无限挂起。 */
+  function waitForAnimationFrame() {
+    return new Promise((resolve) => {
+      if (disposed || paused) {
+        resolve();
+        return;
+      }
+      let settled = false;
+      // 兜底：帧回调被 WebView 节流或暂停时（首帧超时约等于 2 帧预算），保证等待有界结束。
+      const timer = setTimer(() => {
+        settle();
+      }, STARTUP_CONFIG.stableFrameTimeoutMs);
+      frameWaiters.add(settle);
+
+      function settle() {
+        if (settled) return;
+        settled = true;
+        frameWaiters.delete(settle);
+        if (timer !== null) {
+          clearTimeout(timer);
+          timers.delete(timer);
+        }
+        resolve();
+      }
+
+      requestAnimationFrame(() => {
+        if (!disposed && !paused) {
+          controls.update();
+          renderer.render(scene, camera);
+        }
+        settle();
+      });
+    });
+  }
+
+  /** 直接提交指定数量的 WebGL 帧；模型成功事件必须等待这些帧完成，但不得无限挂起。 */
   async function renderStableFrames(frameCount = STARTUP_CONFIG.stableFrameCount) {
     for (let count = 0; count < frameCount; count += 1) {
-      await new Promise((resolve) => {
-        requestAnimationFrame(() => {
-          if (!disposed) {
-            controls.update();
-            renderer.render(scene, camera);
-          }
-          resolve();
-        });
-      });
-      if (disposed) return;
+      await waitForAnimationFrame();
+      // 暂停或销毁时不提交后续帧：恢复后会按当前帧重新计时。
+      if (disposed || paused) return;
     }
   }
 
@@ -562,13 +577,33 @@ function createRuntime(initialConfig) {
     return String(uri || '').split('#')[0].split('?')[0];
   }
 
+  /**
+   * 释放一张已解码纹理并撤销所有权登记。
+   *
+   * 原始位图只用于 createCanvasTexture 的一次绘制，派生 CanvasTexture 生成后
+   * 就不再被引用；越早释放越能压低渲染进程峰值内存（M2）。重复调用是安全的。
+   */
+  function releaseDecodedTexture(texture) {
+    if (!texture) return;
+    ownedTextures.delete(texture);
+    texture.dispose();
+  }
+
+  /**
+   * Android WebView 支持直接以 file:// URL 解码；此时可省掉 ArrayBuffer + Blob 两份中间拷贝（M2）。
+   * iOS WKWebView 对 file:// 的 ImageLoader 支持不可靠，继续走 Blob 路径，行为不变。
+   */
+  const DIRECT_TEXTURE_DECODE_ENABLED = /Android/i.test(String(navigator.userAgent || ''));
+
   /** Read bytes before decoding so iOS WKWebView can use a Blob URL instead of file:// ImageLoader. */
   function readTextureAsBlobUrl(uri, label) {
     return new Promise((resolve, reject) => {
       const request = new XMLHttpRequest();
       request.open('GET', uri, true);
       request.responseType = 'arraybuffer';
+      blobsInFlight.add(request);
       request.onload = () => {
+        blobsInFlight.delete(request);
         const status = Number(request.status || 0);
         const bytes = request.response;
         const contentType = request.getResponseHeader('content-type') || 'application/octet-stream';
@@ -580,54 +615,98 @@ function createRuntime(initialConfig) {
         resolve({ blobUrl: URL.createObjectURL(blob), status, contentType });
       };
       request.onerror = () => {
+        blobsInFlight.delete(request);
         reject(new Error('texture read failed: ' + label + ' (' + getTextureSourceKind(uri) + ', status ' + Number(request.status || 0) + ', uri ' + getSafeTextureUri(uri) + ')'));
+      };
+      // dispose 会中断在途读取；这里给出明确的结束原因，避免 Promise 永久悬挂。
+      request.onabort = () => {
+        blobsInFlight.delete(request);
+        reject(new Error('texture read aborted: ' + label));
       };
       request.send();
     });
   }
 
+  /** 统一用 TextureLoader 解码，解码完成即回收 Blob URL（若存在），并登记纹理所有权。 */
+  function decodeTexture(url, { uri, label, status, contentType, path, blobUrl }) {
+    return new Promise((resolve, reject) => {
+      textureLoader.load(
+        url,
+        (texture) => {
+          if (blobUrl) URL.revokeObjectURL(blobUrl);
+          if (disposed) {
+            texture.dispose();
+            reject(new Error('disposed'));
+            return;
+          }
+          texture.colorSpace = THREE.SRGBColorSpace;
+          texture.flipY = false;
+          ownedTextures.add(texture);
+          send('case3d:texture-debug', {
+            label,
+            source: getSafeTextureUri(uri),
+            sourceKind: getTextureSourceKind(uri),
+            status,
+            contentType,
+            path,
+            phase: 'decoded',
+          });
+          resolve(texture);
+        },
+        undefined,
+        () => {
+          if (blobUrl) URL.revokeObjectURL(blobUrl);
+          reject(
+            new Error(
+              'texture decode failed: ' + label + ' (' + getSafeTextureUri(uri) + ', ' + contentType + ')'
+            )
+          );
+        }
+      );
+    });
+  }
+
+  /** Blob 路径：读字节 → Blob URL → 解码。 */
+  function loadTextureViaBlob(uri, label) {
+    return readTextureAsBlobUrl(uri, label).then(({ blobUrl, status, contentType }) =>
+      decodeTexture(blobUrl, {
+        uri,
+        label,
+        status,
+        contentType,
+        path: 'blob',
+        blobUrl,
+      })
+    );
+  }
+
+  /**
+   * 解码一张会话纹理。
+   *
+   * Android 优先直接解码 file://，失败则自动回退 Blob 路径（只重试一次），
+   * 保证任何一张纹理都不会因为省拷贝而变得不可用。
+   */
   function loadTexture(uri, label = 'unknown') {
     if (!uri) return Promise.resolve(null);
-    const safeUri = getSafeTextureUri(uri);
-    return readTextureAsBlobUrl(uri, label).then(
-      ({ blobUrl, status, contentType }) =>
-        new Promise((resolve, reject) => {
-          textureLoader.load(
-            blobUrl,
-            (texture) => {
-              URL.revokeObjectURL(blobUrl);
-              if (disposed) {
-                texture.dispose();
-                reject(new Error('disposed'));
-                return;
-              }
-              texture.colorSpace = THREE.SRGBColorSpace;
-              texture.flipY = false;
-              ownedTextures.add(texture);
-              send('case3d:texture-debug', {
-                label,
-                source: safeUri,
-                sourceKind: getTextureSourceKind(uri),
-                status,
-                contentType,
-                phase: 'decoded',
-              });
-              resolve(texture);
-            },
-            undefined,
-            () => {
-              URL.revokeObjectURL(blobUrl);
-              reject(new Error('texture decode failed: ' + label + ' (' + safeUri + ', ' + contentType + ')'));
-            }
-          );
-        })
-    );
+    if (!DIRECT_TEXTURE_DECODE_ENABLED) {
+      return loadTextureViaBlob(uri, label);
+    }
+    return decodeTexture(uri, { uri, label, path: 'direct' }).catch((error) => {
+      if (disposed) throw error;
+      send('case3d:texture-debug', {
+        label,
+        source: getSafeTextureUri(uri),
+        path: 'direct',
+        phase: 'direct-fallback',
+        reason: String(error?.message || error),
+      });
+      return loadTextureViaBlob(uri, label);
+    });
   }
 
   /** 加载单个模型；缓存文件读取失败时保留远端 URL 的一次回退机会。 */
   function loadModel(item) {
-    const extension = extensionOf(item.modelUrl);
-    const loader = createLoader(extension);
+    const loader = createLoader();
     if (loader.manager) {
       loader.manager.onError = (url) => {
         send('case3d:texture-debug', {
@@ -640,7 +719,7 @@ function createRuntime(initialConfig) {
     }
     return new Promise((resolve, reject) => {
       const handleLoaded = (loaded) => {
-        const model = normalizeLoadedModel(extension, loaded);
+        const model = normalizeLoadedModel(loaded);
         if (!model || disposed) {
           disposeObject(model);
           reject(new Error(disposed ? 'disposed' : 'model normalize failed'));
@@ -664,7 +743,6 @@ function createRuntime(initialConfig) {
       if (getCase3dModelSourceKind(item.modelUrl) === 'file') {
         loadLocalModelFile(
           loader,
-          extension,
           item.modelUrl,
           handleLoaded,
           handleError,
@@ -728,19 +806,24 @@ function createRuntime(initialConfig) {
     });
   }
 
-  /** 并行准备模型和业务纹理，完成 Mesh 契约映射后才向原生侧报告加载成功。 */
+  /**
+   * 准备模型与业务纹理，完成 Mesh 契约映射后才向原生侧报告加载成功。
+   *
+   * 时序（M2）：模型解析在后台并行推进，纹理串行解码，背景原图用完即释放，
+   * 因此渲染进程内同时驻留的原始位图峰值为 2 张（原实现为 3 张）。
+   */
   async function initializeSingle() {
     send('case3d:loading');
-    const textureTask = (async () => {
-      const backgroundRaw = await loadTexture(config.backgroundTextureUri, 'background');
-      const foregroundRaw = await loadTexture(config.foregroundTextureUri, 'foreground');
-      const ringRaw = await loadTexture(config.ringTextureUri, 'ring');
-      return { backgroundRaw, foregroundRaw, ringRaw };
-    })();
-    const [{ backgroundRaw, foregroundRaw, ringRaw }, model] = await Promise.all([
-      textureTask,
-      loadModel({ modelUrl: config.modelUrl, modelFallbackUrl: config.modelFallbackUrl }),
-    ]);
+    const modelTask = loadModel({ modelUrl: config.modelUrl, modelFallbackUrl: config.modelFallbackUrl });
+    // 纹理解码期间模型可能先失败；这里先挂一个空处理器避免触发「未处理的 Promise 拒绝」告警，
+    // 错误仍会在下面的 await modelTask 处原样抛出。
+    modelTask.catch(() => {});
+    // 纹理按「解码 → 生成 CanvasTexture → 立即释放原图」推进（M2）：
+    // 背景与前景先解码（各自都与模型解析并行），背景原图在生成 backgroundTexture 后即释放，
+    // 因此渲染进程内同时驻留的原始位图最多 2 张，而不是原来的 3 张。
+    const backgroundRaw = await loadTexture(config.backgroundTextureUri, 'background');
+    const foregroundRaw = await loadTexture(config.foregroundTextureUri, 'foreground');
+    const model = await modelTask;
     if (disposed) return;
 
     const meshNames = [];
@@ -764,9 +847,6 @@ function createRuntime(initialConfig) {
       );
       const backgroundBounds = getUvBounds(model, 'background');
       const foregroundBounds = getUvBounds(model, 'foreground');
-      const foregroundLayers = config.foregroundTextureUnderRing
-        ? [{ image: foregroundRaw?.image }, { image: ringRaw?.image }]
-        : [{ image: ringRaw?.image }, { image: foregroundRaw?.image }];
       // 只创建实际会绑定到 Mesh 的派生纹理，避免高清档产生无消费者的 1536² CanvasTexture。
       const backgroundTexture = hasBackgroundMesh
         ? createCanvasTexture(
@@ -776,6 +856,20 @@ function createRuntime(initialConfig) {
             textureAnisotropy
           )
         : null;
+      // 只有「单 Mesh 模型」或「前景与圆环都未提供」时，背景原图才会在后续合成中再次使用；
+      // 标准双层模型在此处即可释放背景原图，把峰值让给接下来解码的前景与圆环。
+      const backgroundRawNeededLater =
+        !hasBackgroundMesh || (!config.foregroundTextureUri && !config.ringTextureUri);
+      if (!backgroundRawNeededLater) {
+        releaseDecodedTexture(backgroundRaw);
+      }
+      const ringRaw = await loadTexture(config.ringTextureUri, 'ring');
+      if (disposed) return;
+
+      // 圆环原图到手后才组装图层；顺序沿用既有约定，圆环在上/在下由配置决定。
+      const foregroundLayers = config.foregroundTextureUnderRing
+        ? [{ image: foregroundRaw?.image }, { image: ringRaw?.image }]
+        : [{ image: ringRaw?.image }, { image: foregroundRaw?.image }];
       const foregroundTexture = createCanvasTexture(
         foregroundLayers,
         foregroundBounds,
@@ -802,10 +896,8 @@ function createRuntime(initialConfig) {
         .filter(Boolean)
         .forEach((texture) => ownedTextures.add(texture));
       // TextureLoader 产物只承担图片解码；CanvasTexture 已生成后即可提前释放其 WebGL 资源。
-      [backgroundRaw, foregroundRaw, ringRaw].filter(Boolean).forEach((texture) => {
-        ownedTextures.delete(texture);
-        texture.dispose();
-      });
+      // releaseDecodedTexture 幂等，已提前释放的背景原图会被安全跳过。
+      [backgroundRaw, foregroundRaw, ringRaw].forEach(releaseDecodedTexture);
 
       model.traverse((node) => {
         const name = normalizeName(node.name);
@@ -953,9 +1045,13 @@ function createRuntime(initialConfig) {
     animationFrame = null;
     for (const timer of timers) clearTimeout(timer);
     timers.clear();
+    // 在途的稳定帧等待立即结束，避免卸载后仍有 Promise 悬挂。
+    for (const settle of [...frameWaiters]) settle();
     window.removeEventListener('resize', resize);
     resizeObserver?.disconnect();
     resizeObserver = null;
+    for (const request of blobsInFlight) request.abort();
+    blobsInFlight.clear();
     document.removeEventListener('message', handleMessage);
     window.removeEventListener('message', handleMessage);
     window.removeEventListener('pagehide', dispose);
@@ -998,9 +1094,12 @@ function createRuntime(initialConfig) {
       config.cameraFitScale = message.cameraFitScale;
       config.modelViewportOffsetX = message.modelViewportOffsetX;
       config.presentationMode = message.presentationMode;
-      config.renderQuality = message.renderQuality;
       applyBackground();
-      applyQuality();
+      // 画质不支持运行期变更（R4）：本档位的原生生成本与已生成的 CanvasTexture 不会跟随更新，
+      // 因此忽略载荷中的 renderQuality；画质变化必须由 Host 重建请求与会话。
+      // 取景参数变化必须重新取景（R3），否则画面保持旧构图。
+      const activeModel = config.mode === 'single' ? currentSingleModel : models.get(activeIndex);
+      if (activeModel) frameObject(activeModel);
       invalidate();
       return;
     }
@@ -1010,6 +1109,8 @@ function createRuntime(initialConfig) {
       paused = true;
       if (animationFrame !== null) cancelAnimationFrame(animationFrame);
       animationFrame = null;
+      // 显式中断在途的稳定帧等待，让 settleVisibleFrame 立即结束而不是挂到 rAF 被节流。
+      for (const settle of [...frameWaiters]) settle();
     }
     if (message.command === 'resume') {
       paused = false;
@@ -1110,4 +1211,17 @@ function createRuntime(initialConfig) {
   return { dispose };
 }
 
-window.Case3dViewerRuntime = { createRuntime };
+/**
+ * 从 window.__case3dConfig 启动 Runtime。
+ *
+ * Host 把大型 Bundle 拆成独立脚本文件后，入口文档只写轻量配置：
+ * 两个 script 按序执行，Bundle 定义 createRuntime，再由这里用 window 上的配置启动。
+ * 保留 createRuntime(config) 供测试与内联回退路径直接调用。
+ */
+function bootstrap() {
+  const config = window.__case3dConfig;
+  if (!config) throw new Error('case-3d runtime config missing');
+  return createRuntime(config);
+}
+
+window.Case3dViewerRuntime = { createRuntime, bootstrap };

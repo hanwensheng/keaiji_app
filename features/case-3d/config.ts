@@ -25,7 +25,7 @@ export const CASE_3D_MAX_RENDER_PROCESS_RECOVERIES = 1;
  */
 export const CASE_3D_TEXTURE_MAX_SIDE_BY_QUALITY: Record<Case3dRenderQuality, number> = {
   custom: 2048,
-  high: 2048,
+  high: 1536,
   balanced: 1536,
   performance: 1024,
   low: 1024,

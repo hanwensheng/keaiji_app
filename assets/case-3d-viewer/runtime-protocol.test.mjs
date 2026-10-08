@@ -29,6 +29,14 @@ const effectStageSource = readFileSync(
   new URL('../../components/screens/craft/effect-media-stage.tsx', import.meta.url),
   'utf8'
 );
+const modelCacheSource = readFileSync(
+  new URL('../../features/app-cache/model-cache.ts', import.meta.url),
+  'utf8'
+);
+const textureSessionSource = readFileSync(
+  new URL('../../features/case-3d/texture-session.ts', import.meta.url),
+  'utf8'
+);
 
 test('keeps every quality preset inside the documented safety limits', () => {
   assert.equal(DEFAULT_RENDER_QUALITY, 'high');
@@ -55,15 +63,27 @@ test('keeps every quality preset inside the documented safety limits', () => {
   );
 });
 
-test('keeps custom aligned with the legacy high visual-quality settings', () => {
+test('keeps custom as the legacy high-fidelity preset above the current default', () => {
   assert.deepEqual(RENDER_QUALITY_CONFIG.custom, {
     pixelRatio: 2,
     textureMaxSidePx: 2048,
-    textureAnisotropy: 1,
+    textureAnisotropy: 8,
     antialias: true,
     interactionPixelRatio: 2,
   });
+  // custom 是旧查看器高保真兼容档：纹理上限与各向异性都高于当前默认档 high。
+  assert.ok(RENDER_QUALITY_CONFIG.custom.textureMaxSidePx > RENDER_QUALITY_CONFIG.high.textureMaxSidePx);
+  assert.ok(RENDER_QUALITY_CONFIG.custom.textureAnisotropy > RENDER_QUALITY_CONFIG.high.textureAnisotropy);
   assert.match(runtimeSource, /getQualityConfig\(\)\.interactionPixelRatio/);
+  // 画质等级映射必须让 custom 高于默认档，否则 custom 会被误报为「已降级」。
+  const rankStart = runtimeSource.indexOf('const qualityRank = {');
+  const rankEnd = runtimeSource.indexOf('};', rankStart);
+  const rankSource = runtimeSource.slice(rankStart, rankEnd);
+  const rankOf = (name) => Number(rankSource.match(new RegExp(`${name}: (\\d+)`))?.[1]);
+  assert.ok(rankOf('custom') > rankOf('high'), 'custom must rank above the default quality');
+  assert.ok(rankOf('high') > rankOf('balanced'));
+  assert.ok(rankOf('balanced') > rankOf('performance'));
+  assert.ok(rankOf('performance') > rankOf('low'));
 });
 
 test('keeps interaction quality reduction behind an explicit disabled-by-default switch', () => {
@@ -175,6 +195,103 @@ test('hosts the native runtime from a file so iOS read access is effective', () 
   assert.match(hostSource, /Platform\.OS === 'web'/);
   assert.match(hostSource, /\? \{ uri: runtimeDocument\.uri \}/);
   assert.match(hostSource, /allowingReadAccessToURL=\{fileReadAccessUrl\}/);
+  // 读权限根必须覆盖模型缓存与运行时宿主目录两层（app-cache/），不能收窄到宿主子目录，
+  // 否则 iOS 会按前缀判定拒绝读取 app-cache/model-assets/ 下的会话纹理（status 0）。
+  assert.match(hostSource, /const fileReadAccessUrl = getAppCacheRootUri\(\)/);
+  // 写入目标仍是宿主子目录，且两个用途不得退化回同一个变量。
+  assert.match(hostSource, /const runtimeHostUri = getCase3dRuntimeHostUri\(\)/);
+  assert.match(hostSource, /createRuntimeDocument\(runtimeHostUri, fileName, runtimeHtml\)/);
+  assert.doesNotMatch(hostSource, /const fileReadAccessUrl = getCase3dRuntimeHostUri\(\)/);
+  assert.match(modelCacheSource, /export function getAppCacheRootUri\(\)/);
+});
+
+test('writes the large viewer bundle once and keeps only a light entry document per preview', () => {
+  // Bundle 文本按内容哈希命名，命中时只登记不重写；入口文档只引用脚本文件与轻量配置。
+  assert.match(hostSource, /async function ensureBundleScriptFile\(/);
+  assert.match(hostSource, /RUNTIME_BUNDLE_PREFIX\}\$\{hashString\(bundleSource\)\}\.js/);
+  assert.match(hostSource, /function buildRuntimeEntryDocument\(/);
+  assert.match(hostSource, /window\.__case3dConfig = \$\{serialize\(config\)\}/);
+  assert.match(hostSource, /<script src="\.\/\$\{bundleScriptName\}"><\/script>/);
+  // 文档键保留原有失效语义（配置 + Bundle 版本），但文件入口下改复用脚本文件名。
+  assert.match(hostSource, /const runtimeDocumentKey = useMemo\(/);
+  assert.match(hostSource, /const bundleVersionKey = prefersFileHost/);
+  assert.match(hostSource, /\? bundleScriptName \?\? ''/);
+  assert.match(hostSource, /\$\{hashString\(serialize\(config\)\)\}:\$\{bundleVersionKey\}/);
+  // 文件入口在限定时间内没有收到 Runtime 事件时回退内联文档。
+  assert.match(hostSource, /setRuntimeFileUnavailable\(true\)/);
+  assert.match(hostSource, /RUNTIME_FILE_FALLBACK_MS/);
+  assert.match(runtimeSource, /function bootstrap\(\)/);
+  assert.match(runtimeSource, /window\.Case3dViewerRuntime = \{ createRuntime, bootstrap \}/);
+});
+
+test('settles the bundle script before the inline fallback document', () => {
+  // 脚本文件必须与 bundleSource 在同一批状态更新中落地，否则本次挂载会先写一版内联文档
+  // （整份 Bundle 写入）再被文件入口替换，等于把 S2 要消掉的写入开销做两遍。
+  const loadStart = hostSource.indexOf('loadCase3dViewerBundleSource()');
+  const scriptReady = hostSource.indexOf('await ensureBundleScriptFile(hostRoot, source)', loadStart);
+  const setSource = hostSource.indexOf('setBundleSource(source)', scriptReady);
+
+  assert.ok(loadStart >= 0 && scriptReady > loadStart && setSource > scriptReady);
+  assert.match(hostSource, /if \(scriptName\) setBundleScriptName\(scriptName\);/);
+});
+
+test('keeps the runtime host directory separate from the trimmable model cache', () => {
+  // 模型缓存裁剪与 3D 运行时宿主目录必须分目录，否则裁剪可能删掉正在使用的入口文档。
+  assert.match(modelCacheSource, /const MODEL_CACHE_DIR = 'model-assets'/);
+  assert.match(modelCacheSource, /return root \? `\$\{root\}\$\{MODEL_CACHE_DIR\}\/` : ''/);
+  assert.match(hostSource, /const RUNTIME_HOST_DIR = 'case3d-runtime\/'/);
+  assert.match(hostSource, /cleanupOrphanRuntimeDocuments\(hostRoot\)/);
+  // 孤儿清理由「每进程一次」改为有节流的有界重复执行。
+  assert.match(hostSource, /ORPHAN_CLEANUP_INTERVAL_MS/);
+});
+
+test('does not bundle unused non-GLB loaders', () => {
+  assert.doesNotMatch(runtimeSource, /FBXLoader/);
+  assert.doesNotMatch(runtimeSource, /OBJLoader/);
+  assert.doesNotMatch(runtimeSource, /STLLoader/);
+  assert.match(runtimeSource, /function createLoader\(\) \{\s*return new GLTFLoader\(\);/);
+});
+
+test('keeps update-options away from runtime quality changes', () => {
+  const updateStart = runtimeSource.indexOf("if (message.type === 'case3d:update-options')");
+  const commandBranch = runtimeSource.indexOf("if (message.type !== 'case3d:command')", updateStart);
+  const updateSource = runtimeSource.slice(updateStart, commandBranch);
+
+  assert.ok(updateStart >= 0 && commandBranch > updateStart);
+  // R4：画质不支持运行期变更，载荷里的 renderQuality 不得生效。
+  assert.doesNotMatch(updateSource, /config\.renderQuality = message\.renderQuality/);
+  assert.doesNotMatch(updateSource, /applyQuality\(/);
+  // R3：取景参数变化必须重新取景。
+  assert.match(updateSource, /frameObject\(activeModel\)/);
+});
+
+test('bounds every stable-frame wait so a paused runtime cannot hang the load', () => {
+  const initializeStart = runtimeSource.indexOf('function waitForAnimationFrame()');
+  const timeoutStart = runtimeSource.indexOf('STARTUP_CONFIG.stableFrameTimeoutMs', initializeStart);
+  const waiterRegistration = runtimeSource.indexOf('frameWaiters.add(settle)', timeoutStart);
+
+  assert.ok(initializeStart >= 0);
+  assert.ok(timeoutStart > initializeStart, 'stable frame waits need a timeout budget');
+  assert.ok(waiterRegistration > timeoutStart);
+  // pause 必须显式中断在途等待，而不是等到 rAF 被节流后无限挂起。
+  assert.match(runtimeSource, /for \(const settle of \[\.\.\.frameWaiters\]\) settle\(\);/);
+  assert.match(runtimeSource, /if \(animationFrame !== null\) cancelAnimationFrame\(animationFrame\)/);
+});
+
+test('drops duplicated and unreferenced model cache helpers', () => {
+  assert.doesNotMatch(modelCacheSource, /getCachedModelUriSnapshot/);
+  assert.doesNotMatch(modelCacheSource, /resolveCachedModelUriFast/);
+  // 未命中与查询失败合并到同一出口，不再各写一份重复实现。
+  const resolveCachedStart = modelCacheSource.indexOf('export function resolveCachedModelUri(');
+  const resolveCachedEnd = modelCacheSource.indexOf('export async function prefetchModelUris(', resolveCachedStart);
+  assert.ok(resolveCachedStart >= 0 && resolveCachedEnd > resolveCachedStart);
+  assert.equal(
+    (modelCacheSource
+      .slice(resolveCachedStart, resolveCachedEnd)
+      .match(/resolveCachedModelFileUri\(normalizedUri, priority, resourceKind\)/g) || []).length,
+    1,
+    'resolveCachedModelUri must keep a single miss path'
+  );
 });
 
 test('reports single-model success only after stable WebGL frames', () => {
@@ -213,20 +330,46 @@ test('disposes a stage result that no longer owns its load token', () => {
 
 test('decodes business textures serially while the model loads in parallel', () => {
   const initializeStart = runtimeSource.indexOf('async function initializeSingle()');
-  const textureTaskStart = runtimeSource.indexOf('const textureTask = (async () =>', initializeStart);
-  const backgroundLoad = runtimeSource.indexOf("await loadTexture(config.backgroundTextureUri, 'background')", textureTaskStart);
+  const modelTaskStart = runtimeSource.indexOf('const modelTask = loadModel(', initializeStart);
+  const backgroundLoad = runtimeSource.indexOf("await loadTexture(config.backgroundTextureUri, 'background')", modelTaskStart);
   const foregroundLoad = runtimeSource.indexOf("await loadTexture(config.foregroundTextureUri, 'foreground')", backgroundLoad);
-  const ringLoad = runtimeSource.indexOf("await loadTexture(config.ringTextureUri, 'ring')", foregroundLoad);
-  const joinedTasks = runtimeSource.indexOf('await Promise.all([', ringLoad);
-  const modelLoad = runtimeSource.indexOf('loadModel({ modelUrl:', joinedTasks);
+  const modelWait = runtimeSource.indexOf('await modelTask', foregroundLoad);
+  const ringLoad = runtimeSource.indexOf("await loadTexture(config.ringTextureUri, 'ring')", modelWait);
 
   assert.ok(initializeStart >= 0);
-  assert.ok(textureTaskStart > initializeStart);
-  assert.ok(backgroundLoad > textureTaskStart);
+  assert.ok(modelTaskStart > initializeStart);
+  assert.ok(backgroundLoad > modelTaskStart);
   assert.ok(foregroundLoad > backgroundLoad);
-  assert.ok(ringLoad > foregroundLoad);
-  assert.ok(joinedTasks > ringLoad);
-  assert.ok(modelLoad > joinedTasks);
+  assert.ok(modelWait > foregroundLoad);
+  assert.ok(ringLoad > modelWait);
+});
+
+test('releases the background ImageBitmap before decoding the magnetic-ring texture', () => {
+  const initializeStart = runtimeSource.indexOf('async function initializeSingle()');
+  const backgroundTextureBuild = runtimeSource.indexOf('const backgroundTexture = hasBackgroundMesh', initializeStart);
+  const earlyRelease = runtimeSource.indexOf('releaseDecodedTexture(backgroundRaw)', backgroundTextureBuild);
+  const ringLoad = runtimeSource.indexOf("await loadTexture(config.ringTextureUri, 'ring')", backgroundTextureBuild);
+
+  assert.ok(backgroundTextureBuild >= 0);
+  assert.ok(earlyRelease > backgroundTextureBuild);
+  assert.ok(ringLoad > earlyRelease);
+  // 只有单 Mesh 模型或前景/圆环都缺失时才需要继续持有背景原图。
+  assert.match(runtimeSource, /backgroundRawNeededLater/);
+  // 圆环图层必须在 ringRaw 解码之后才组装，避免读取未初始化的变量。
+  const layers = runtimeSource.indexOf('const foregroundLayers = config.foregroundTextureUnderRing', initializeStart);
+  assert.ok(layers > ringLoad, 'foregroundLayers must be built after ringRaw is decoded');
+});
+
+test('keeps Android on a direct file decode with an automatic Blob fallback', () => {
+  const loadStart = runtimeSource.indexOf('function loadTexture(uri, label');
+  const directBranch = runtimeSource.indexOf("path: 'direct'", loadStart);
+  const fallback = runtimeSource.indexOf('return loadTextureViaBlob(uri, label)', directBranch);
+
+  assert.ok(loadStart >= 0);
+  assert.ok(directBranch > loadStart);
+  assert.ok(fallback > directBranch);
+  assert.match(runtimeSource, /DIRECT_TEXTURE_DECODE_ENABLED = \/Android\/i\.test/);
+  assert.match(runtimeSource, /phase: 'direct-fallback'/);
 });
 
 test('uses the authored lighting profile for every stage scene', () => {
@@ -234,6 +377,63 @@ test('uses the authored lighting profile for every stage scene', () => {
     runtimeSource,
     /const usesAuthoredMaterials = config\.mode === 'stage' \|\| config\.renderModelAsAuthored;/
   );
+});
+
+test('runs model and image downloads on separate queues with concurrency above one', () => {
+  const [, modelConcurrency, imageConcurrency] = modelCacheSource.match(
+    /MAX_CONCURRENT_DOWNLOADS_BY_KIND: Record<ModelCacheResourceKind, number> = \{\s*model: (\d+),\s*image: (\d+),\s*\};/
+  );
+  assert.ok(Number(modelConcurrency) >= 2, 'model downloads must not be limited to a single slot');
+  assert.ok(Number(imageConcurrency) >= 1, 'image queue must have at least one slot');
+  assert.match(modelCacheSource, /const downloadQueues: Record<ModelCacheResourceKind, ModelDownloadQueueState> = \{/);
+  assert.match(modelCacheSource, /for \(const queue of Object\.values\(downloadQueues\)\)/);
+});
+
+test('lets a high-priority download preempt the pending normal delay', () => {
+  const enqueueStart = modelCacheSource.indexOf('function enqueueModelDownload(');
+  const highBranch = modelCacheSource.indexOf("if (priority === 'high') {", enqueueStart);
+  const unshift = modelCacheSource.indexOf('queue.pending.unshift(runTask)', highBranch);
+  const immediateRun = modelCacheSource.indexOf('runNextModelDownload(resourceKind)', unshift);
+
+  assert.ok(enqueueStart >= 0);
+  assert.ok(highBranch > enqueueStart);
+  assert.ok(unshift > highBranch);
+  assert.ok(immediateRun > unshift);
+  assert.match(modelCacheSource, /const NORMAL_MODEL_DOWNLOAD_DELAY_MS = 1200;/);
+  assert.match(modelCacheSource, /function clearNormalDownloadTimer\(queue: ModelDownloadQueueState\)/);
+});
+
+test('fills every free download slot instead of releasing one task per completion', () => {
+  const runStart = modelCacheSource.indexOf('function runNextModelDownload(');
+  const whileLoop = modelCacheSource.indexOf('while (queue.active < maxConcurrent) {', runStart);
+  const shiftTask = modelCacheSource.indexOf('const nextTask = queue.pending.shift();', whileLoop);
+  const increment = modelCacheSource.indexOf('queue.active += 1;', shiftTask);
+
+  assert.ok(runStart >= 0);
+  assert.ok(whileLoop > runStart);
+  assert.ok(shiftTask > whileLoop);
+  assert.ok(increment > shiftTask);
+});
+
+test('downsamples textures at decode time and keeps the resize path as a fallback', () => {
+  assert.match(textureSessionSource, /Image\.loadAsync\(sourceUri, \{ maxWidth: maxSidePx, maxHeight: maxSidePx \}\)/);
+  assert.match(textureSessionSource, /if \(!outputImage && !usedDownsampledDecode\) \{/);
+  assert.match(textureSessionSource, /resizedContext\.resize\(/);
+  assert.match(textureSessionSource, /decodePath: usedDownsampledDecode \? 'downsampled' : 'fallback'/);
+});
+
+test('renames the encoded texture into the session directory instead of copying it', () => {
+  assert.match(textureSessionSource, /await FileSystem\.moveAsync\(\{ from: result\.uri, to: targetUri \}\)/);
+  assert.ok(
+    textureSessionSource.indexOf('moveAsync') < textureSessionSource.indexOf('FileSystem.copyAsync({ from: result.uri, to: targetUri })'),
+    'moveAsync must be attempted before the copy fallback'
+  );
+});
+
+test('keeps 3D trace logging behind the dedicated runtime trace switch', () => {
+  assert.match(hostSource, /import \{ case3dTrace, debugLog \} from '@\/api'/);
+  assert.match(hostSource, /case3dTrace\('3D运行时', '分段耗时', \{/);
+  assert.match(hostSource, /timing\.reportedSegment = true;/);
 });
 
 test('keeps the grid as a camera-fixed horizontal floor independent from the model', () => {

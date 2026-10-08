@@ -7,7 +7,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, View, type ViewStyle } from 'react-native';
 
-import { debugLog } from '@/api';
+import { case3dTrace, debugLog } from '@/api';
 import { refreshCachedModelUri, resolveCachedModelUri } from '@/features/app-cache/model-cache';
 import {
   CASE_3D_DEFAULT_RENDER_QUALITY,
@@ -34,6 +34,7 @@ import {
 
 export type PhoneCaseModelViewerProps = {
   modelUrl: string;
+  traceStartedAt?: number;
   baseTextureUri?: string;
   caseMaterialTextureUri?: string;
   backgroundTextureUri?: string;
@@ -100,6 +101,7 @@ export function hasLoadedCase3dPreview(props: Parameters<typeof buildSignature>[
 /** 单模型组件实现；外部导出 memo 版本，避免页面状态变化重复创建 WebView。 */
 function Case3dModelViewerBase({
   modelUrl,
+  traceStartedAt,
   baseTextureUri,
   caseMaterialTextureUri,
   backgroundTextureUri,
@@ -235,6 +237,15 @@ function Case3dModelViewerBase({
           requestId,
           modelUrl: textureSession.modelUri || resolvedModelUrl || modelUrl,
           textureSession,
+        });
+        case3dTrace('case-3d', '资源准备完成', {
+          requestId,
+          modelUriKind: textureSession.modelUri?.startsWith('file://') ? 'file' : 'remote',
+          hasBackgroundTexture: Boolean(textureSession.backgroundTextureUri),
+          hasForegroundTexture: Boolean(textureSession.foregroundTextureUri),
+          hasRingTexture: Boolean(textureSession.ringTextureUri),
+          inferredLayerMode: textureSession.backgroundTextureUri && textureSession.foregroundTextureUri ? 'dual' : 'single',
+          ...textureSession.diagnostics,
         });
       })
       .catch((error) => {
@@ -403,6 +414,7 @@ function Case3dModelViewerBase({
         <Case3dWebView
           ref={hostRef}
           config={config}
+          traceStartedAt={traceStartedAt}
           revision={revision}
           backgroundColor={viewerBackground}
           style={{ flex: 1 }}

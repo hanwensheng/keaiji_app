@@ -31,6 +31,10 @@
 状态：已确认，暂未修复  
 归属：DIY 实时导出与页面跳转时序，不属于 GLB 模型或 Three.js Runtime
 
+> 2026-09-30 补充：已用分段计时把耗时定位到跳转前的三次串行 `captureRef`（双层实测约 7.5 s / 总导出 8.8 s），
+> 并补上 `[DIY导出] captureRef截图`、`线稿尺寸查询`、`画布就绪等待` 分段日志；
+> 入口清单、优先级建议和复测口径见 [post-rebuild-todo-diy-preview-latency.md](./post-rebuild-todo-diy-preview-latency.md)。
+
 ### 当前行为与原因
 
 `components/screens/craft/diy-editor-workspace.tsx` 的 `handleOpenPreview` 在执行 `router.push('/design-preview')` 之前，会等待 `InteractionManager.runAfterInteractions`，并通过 `captureOrderPrintImages({ textureResult: 'tmpfile' })` 生成当前最新纹理。
@@ -63,4 +67,3 @@
 - 锁定时保留明确的加载反馈；失败后必须释放锁，不能让页面永久不可操作。
 
 回归时覆盖：点击预览后立即点击编辑/返回/场景切换、连续点击预览、导出失败，以及页面失焦后旧任务完成。
-

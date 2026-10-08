@@ -73,13 +73,19 @@ export type Case3dRuntimeConfig = Case3dScene & {
 export type Case3dHostCommand =
   | { type: 'case3d:command'; requestId: string; command: 'pause' | 'resume' | 'reset' | 'dispose' }
   | { type: 'case3d:set-active'; requestId: string; activeIndex: number }
+  /**
+   * 运行期增量更新。
+   *
+   * 只包含无需重建会话即可生效的字段：取景（cameraFitScale / modelViewportOffsetX）会重新取景，
+   * 显示模式会切换背景与网格。**不含 renderQuality**：画质变化会改变原生生成本与已生成的
+   * CanvasTexture，必须由 Host 重建请求与会话，不支持运行期变更。
+   */
   | {
       type: 'case3d:update-options';
       requestId: string;
       cameraFitScale?: number;
       modelViewportOffsetX: number;
       presentationMode: Case3dPresentationMode;
-      renderQuality: Case3dRenderQuality;
     };
 
 /** Runtime 返回给 Host 的事件；requestId 用于丢弃旧请求的迟到消息。 */

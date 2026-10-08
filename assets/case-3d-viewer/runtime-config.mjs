@@ -25,18 +25,21 @@ export const INTERACTION_QUALITY_REDUCTION_ENABLED = false;
  * - antialias：只在 custom/high 开启，避免低档位增加持续 GPU 压力。
  */
 export const RENDER_QUALITY_CONFIG = Object.freeze({
-  /** 旧查看器 high 兼容档：交互期间保持 2x，不主动提高各向异性。 */
+  /**
+   * 旧查看器高清兼容档，等级高于默认档 high：2048px 纹理 + 8 倍各向异性，交互期间保持 2x。
+   * 仅用于截图检查等需要最高清晰度的场景，启用前必须验证内存与帧率。
+   */
   custom: Object.freeze({
     pixelRatio: 2,
     textureMaxSidePx: 2048,
-    textureAnisotropy: 1,
+    textureAnisotropy: 8,
     antialias: true,
     interactionPixelRatio: 2,
   }),
   high: Object.freeze({
     pixelRatio: 2,
-    textureMaxSidePx: 2048,
-    textureAnisotropy: 8,
+    textureMaxSidePx: 1536,
+    textureAnisotropy: 1,
     antialias: true,
   }),
   balanced: Object.freeze({
@@ -115,6 +118,14 @@ export const STARTUP_CONFIG = Object.freeze({
   progressivePixelRatio: 1,
   qualityUpgradeDelayMs: 120,
   stableFrameCount: 2,
+  /**
+   * 单帧 rAF 等待的上限，单位毫秒。
+   *
+   * WebView 进入后台或页面失焦时 rAF 会被节流甚至完全暂停；没有该上限时稳定帧等待
+   * 会一直挂起，model-loaded 无法上报，用户只能等到 Host 侧 30s 看门狗落 failed。
+   * 取值需明显大于一帧正常耗时（60FPS 约 16.7ms），同时远小于看门狗，避免正常帧被误判。
+   */
+  stableFrameTimeoutMs: 250,
 });
 
 /** 网格只作为空间参照，不参与模型尺寸和相机距离计算。 */

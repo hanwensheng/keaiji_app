@@ -1,5 +1,6 @@
 export * from './auth-storage';
 export * from './auth-session';
+export * from './case3d-trace';
 export * from './client';
 export * from './debug-log';
 export * from './env';

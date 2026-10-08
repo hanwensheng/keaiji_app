@@ -19,7 +19,7 @@ import { setStatusBarStyle, StatusBar } from "expo-status-bar";
 import { captureRef } from "react-native-view-shot";
 import Svg, { Path } from "react-native-svg";
 
-import { debugLog, getAccessToken } from "@/api";
+import { case3dElapsedMs, case3dTrace, debugLog, getAccessToken } from "@/api";
 import {
   DIY_CANVAS_HEIGHT,
   DIY_CANVAS_WIDTH,
@@ -73,7 +73,6 @@ import {
   DiyCutoutResultSheet,
   DiyImagePanel,
   DiyLayersPanel,
-  DiyStickerPanel,
 } from "@/components/diy-editor/panels/diy-editor-panels";
 import { useAccountProfile } from "@/features/account";
 import { useCurrentRouteReturnTo } from "@/hooks/use-current-route-return-to";
@@ -192,6 +191,33 @@ async function waitForExportCanvasReady(readyRef: { current: boolean }) {
       throw new Error("DIY export canvas preparation timed out");
     }
     await new Promise<void>((resolve) => setTimeout(resolve, 30));
+  }
+}
+
+async function traceDiyExportStage<T>(
+  stage: string,
+  mode: ExportLayerMode,
+  operation: () => Promise<T>,
+) {
+  const startedAt = Date.now();
+  case3dTrace("DIY导出", `${stage}开始`, { mode, platform: Platform.OS });
+
+  try {
+    const result = await operation();
+    case3dTrace("DIY导出", `${stage}完成`, {
+      mode,
+      platform: Platform.OS,
+      durationMs: case3dElapsedMs(startedAt),
+    });
+    return result;
+  } catch (error) {
+    case3dTrace("DIY导出", `${stage}失败`, {
+      mode,
+      platform: Platform.OS,
+      durationMs: case3dElapsedMs(startedAt),
+      message: error instanceof Error ? error.message : String(error),
+    }, "error");
+    throw error;
   }
 }
 
@@ -759,7 +785,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     cutoutLibraryAssets,
     pendingCutoutAsset,
     orderedLayerElements,
-    stickerPresets,
     selectScene,
     openTool,
     closeTool,
@@ -777,7 +802,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     expandSelectedTextWidth,
     updateSelectedTextStyle,
     updateSelectedImageOutline,
-    addStickerElement,
     beginElementGesture,
     updateSelectedTransform,
     finishElementGesture,
@@ -1244,8 +1268,12 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
       try {
         if (result === "tmpfile" && mode !== "composite") {
-          const lineArtSize = await resolveLineArtPixelSize(
-            latestDraft.product.caseLineImageUri,
+          const lineArtSize = await traceDiyExportStage(
+            "线稿尺寸查询",
+            mode,
+            () => resolveLineArtPixelSize(
+              latestDraft.product.caseLineImageUri,
+            ),
           );
 
           if (lineArtSize) {
@@ -1274,7 +1302,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         // 本地素材已在编辑画布中完成解码。导出只等待 React 提交新模式和
         // 原生完成一轮布局，不再依赖 Android MaskedView 不稳定的 onLoadEnd。
         await waitForNextFrame();
-        await waitForExportCanvasReady(exportCanvasReadyRef);
+        await traceDiyExportStage(
+          "画布就绪等待",
+          mode,
+          () => waitForExportCanvasReady(exportCanvasReadyRef),
+        );
         await waitForNextFrame(30);
         const captureTargetRef =
           result === "data-uri" && mode !== "composite"
@@ -1304,7 +1336,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           captureOptions.useRenderInContext = true;
         }
 
-        return await captureRefWithTimeout(captureTargetRef, captureOptions);
+        return await traceDiyExportStage(
+          "captureRef截图",
+          mode,
+          () => captureRefWithTimeout(captureTargetRef, captureOptions),
+        );
       } finally {
         setExportCanvasSize(null);
         setExportCanvasMounted(false);
@@ -1367,11 +1403,44 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   );
 
   const captureOrderPrintImages = useCallback(
-    async (options?: { textureResult?: ExportCaptureResult }) => {
+    async (options?: { textureResult?: ExportCaptureResult; traceSource?: "preview" | "submit" | "save" }) => {
       const previousTask = exportQueueRef.current;
+      const queuedAt = Date.now();
+      case3dTrace("DIY导出", "截图任务入队", {
+        source: options?.traceSource ?? "未标记",
+        platform: Platform.OS,
+      });
       const currentTask = previousTask
         .catch(() => undefined)
-        .then(() => performCaptureOrderPrintImages(options));
+        .then(async () => {
+          const startedAt = Date.now();
+          case3dTrace("DIY导出", "截图开始", {
+            source: options?.traceSource ?? "未标记",
+            platform: Platform.OS,
+            queueWaitMs: case3dElapsedMs(queuedAt),
+          });
+
+          try {
+            const result = await performCaptureOrderPrintImages(options);
+            case3dTrace("DIY导出", "截图完成", {
+              source: options?.traceSource ?? "未标记",
+              platform: Platform.OS,
+              durationMs: case3dElapsedMs(startedAt),
+              hasPreview: Boolean(result.renderedPreviewUri),
+              hasPrintImg1: Boolean(result.printImg1Uri),
+              hasPrintImg2: Boolean(result.printImg2Uri),
+            });
+            return result;
+          } catch (error) {
+            case3dTrace("DIY导出", "截图失败", {
+              source: options?.traceSource ?? "未标记",
+              platform: Platform.OS,
+              durationMs: case3dElapsedMs(startedAt),
+              message: error instanceof Error ? error.message : String(error),
+            }, "error");
+            throw error;
+          }
+        });
 
       exportQueueRef.current = currentTask.then(
         () => undefined,
@@ -1393,7 +1462,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const captureOrderPrintImagesForSubmit = useCallback(async () => {
     for (let attempt = 1; attempt <= SUBMIT_EXPORT_MAX_ATTEMPTS; attempt += 1) {
       try {
-        return await captureOrderPrintImages();
+        return await captureOrderPrintImages({ traceSource: "submit" });
       } catch (error) {
         if (
           submitExportCancelledRef.current ||
@@ -1451,9 +1520,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     previewOpeningRef.current = true;
     setPreviewing(true);
     closeAllEditorPopups();
+    const previewRequestedAt = Date.now();
     const requestToken = previewRequestTokenRef.current + 1;
     previewRequestTokenRef.current = requestToken;
     InteractionManager.runAfterInteractions(() => {
+      case3dTrace("DIY预览", "交互等待完成", {
+        platform: Platform.OS,
+        waitMs: case3dElapsedMs(previewRequestedAt),
+      });
       void (async () => {
         let didNavigate = false;
 
@@ -1475,6 +1549,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             try {
               exportImages = await captureOrderPrintImages({
                 textureResult: "tmpfile",
+                traceSource: "preview",
               });
             } catch (error) {
               liveCaptureError = error;
@@ -1612,6 +1687,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           try {
             exportImages = await captureOrderPrintImages({
               textureResult: SAVED_EXPORT_CAPTURE_RESULT,
+              traceSource: "save",
             });
             break;
           } catch (error) {
@@ -3174,13 +3250,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         onSelectCutout={(assetId) => {
           void addCutoutToCanvas(assetId);
         }}
-      />
-
-      <DiyStickerPanel
-        visible={uiState.activeTool === "sticker"}
-        onClose={closeTool}
-        presets={stickerPresets}
-        onSelectSticker={addStickerElement}
       />
 
       <DiyLayersPanel

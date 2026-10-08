@@ -22,7 +22,7 @@ Host 到 Runtime：
 
 - `case3d:command`：`pause`、`resume`、`reset`、`dispose`。
 - `case3d:set-active`：舞台切换活动模型。
-- `case3d:update-options`：更新相机、显示模式和画质配置。
+- `case3d:update-options`：运行期更新取景（`cameraFitScale` / `modelViewportOffsetX`，会重新取景）与显示模式（切换背景与网格）。**不支持画质运行期变更**：画质会改变原生纹理预处理上限与已生成的 CanvasTexture，必须由 Host 重建请求与会话，因此载荷中不含 `renderQuality`。
 
 Runtime 到 Host：
 
@@ -31,6 +31,8 @@ Runtime 到 Host：
 - `case3d:double-press`、`case3d:disposed`。
 - `case3d:quality-profile`：每个 App 进程只记录首个会话的最终档位、CSS 视口、Drawing Buffer、设备 DPR、手势降质开关、纹理上限、各向异性和抗锯齿，用于双端画质诊断。
 - `case3d:error`：错误类别为 `bundle/model/texture/contract/timeout/webview/webgl`。
+
+文件入口下的 Runtime 启动：入口文档只写轻量配置（`window.__case3dConfig`）并按 `<script src>` 引入 Bundle 脚本文件，Bundle 定义 `Case3dViewerRuntime` 后由 `bootstrap()` 读取配置启动。`createRuntime(config)` 保留，供测试与内联回退路径使用。
 
 ## 模型与纹理契约
 

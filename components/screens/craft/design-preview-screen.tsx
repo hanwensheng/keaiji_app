@@ -38,6 +38,7 @@ export function DesignPreviewScreen() {
   const [contentReady, setContentReady] = useState(false);
   const closingRef = useRef(false);
   const closeFrameRef = useRef<number | null>(null);
+  const screenMountedAtRef = useRef(Date.now());
 
   useEffect(() => {
     const nextPayload = readPreviewSession(sessionId);
@@ -199,6 +200,7 @@ export function DesignPreviewScreen() {
           {contentReady && (payload.texturesReady ?? true) ? (
             <PhoneCaseDesignPreview
               modelUrl={payload.useModelPreview === false ? undefined : payload.modelUrl}
+              traceStartedAt={screenMountedAtRef.current}
               baseTextureUri={payload.baseTextureUri}
               caseMaterialTextureUri={payload.caseMaterialTextureUri}
               backgroundTextureUri={payload.backgroundTextureUri}

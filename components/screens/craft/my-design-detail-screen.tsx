@@ -1,10 +1,11 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { case3dElapsedMs, case3dTrace } from '@/api';
 import { PhoneCaseDesignPreview, PreviewBrandMark } from '@/components/phone-case';
 import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
 import { findCatalogModelById, listCatalogBrands, type CatalogBrand } from '@/features/catalog';
@@ -129,6 +130,7 @@ export function MyDesignDetailScreen() {
   const [brandLogoUri, setBrandLogoUri] = useState<string | undefined>();
   const [fallbackModelUrl, setFallbackModelUrl] = useState<string | undefined>();
   const designId = getSingleParam(params.designId);
+  const screenMountedAtRef = useRef(Date.now());
 
   useFocusEffect(
     useCallback(() => {
@@ -139,8 +141,18 @@ export function MyDesignDetailScreen() {
         return undefined;
       }
 
+      const detailQueryStartedAt = Date.now();
+      case3dTrace('我的设计', '详情查询开始', {
+        platform: Platform.OS,
+      });
       void loadUserDesignById(designId)
         .then(async (nextDesign) => {
+          case3dTrace('我的设计', '详情查询完成', {
+            platform: Platform.OS,
+            durationMs: case3dElapsedMs(detailQueryStartedAt),
+            hasModel: Boolean(nextDesign.showModel),
+            hasModelId: Boolean(nextDesign.modelId),
+          });
           if (cancelled) {
             return;
           }
@@ -149,12 +161,25 @@ export function MyDesignDetailScreen() {
           setFallbackModelUrl(undefined);
 
           if (!nextDesign.showModel && nextDesign.modelId) {
+            const catalogQueryStartedAt = Date.now();
+            case3dTrace('我的设计', '目录模型查询开始', {
+              platform: Platform.OS,
+            });
             try {
               const catalogModel = await findCatalogModelById(nextDesign.modelId, nextDesign.brandId);
+              case3dTrace('我的设计', '目录模型查询完成', {
+                platform: Platform.OS,
+                durationMs: case3dElapsedMs(catalogQueryStartedAt),
+                found: Boolean(catalogModel?.caseModelGlbUri),
+              });
               if (!cancelled) {
                 setFallbackModelUrl(catalogModel?.caseModelGlbUri);
               }
             } catch {
+              case3dTrace('我的设计', '目录模型查询失败', {
+                platform: Platform.OS,
+                durationMs: case3dElapsedMs(catalogQueryStartedAt),
+              }, 'warn');
               if (!cancelled) {
                 setFallbackModelUrl(undefined);
               }
@@ -177,7 +202,12 @@ export function MyDesignDetailScreen() {
             }
           }
         })
-        .catch(() => {
+        .catch((error) => {
+          case3dTrace('我的设计', '详情查询失败', {
+            platform: Platform.OS,
+            durationMs: case3dElapsedMs(detailQueryStartedAt),
+            message: error instanceof Error ? error.message : String(error),
+          }, 'error');
           if (!cancelled) {
             router.back();
           }
@@ -210,6 +240,7 @@ export function MyDesignDetailScreen() {
         <View style={{ width: screenWidth, flex: 1, backgroundColor: '#000000' }}>
           <PhoneCaseDesignPreview
             modelUrl={renderPlan.modelUrl}
+            traceStartedAt={screenMountedAtRef.current}
             backgroundTextureUri={
               renderPlan.overlayPrintLayers ? renderPlan.backgroundTextureUri : undefined
             }

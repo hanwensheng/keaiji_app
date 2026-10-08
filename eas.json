@@ -13,6 +13,7 @@
         "EXPO_PUBLIC_WS_BASE_URL": "wss://api.zhonghantong.vip/ws",
         "EXPO_PUBLIC_API_TIMEOUT": "15000",
         "EXPO_PUBLIC_DEBUG_LOGS": "1",
+        "EXPO_PUBLIC_CASE3D_TRACE": "1",
         "EXPO_PUBLIC_WECHAT_APP_ID": "wx109e8b9ce115cc8c",
         "EXPO_PUBLIC_WECHAT_UNIVERSAL_LINK": "https://zhonghantong.vip/app/",
         "EXPO_PUBLIC_ALI_AUTH_CODE_IOS": "a7I46N4n5Hj+eT90rWVq+5BHFUDnaCSa3sC7JFtPTUhDhWqeh54Z4gwNp/XLp5jnlj+Eou3HVH7tLItDRneFOxhMWoC8c7mtSK5zcSwnEBULctGkxxwm/VoJ4lO+wNLXUVxFS0J1F68RxSyXFS+/B961SWHZbX9an+x7ig/0kZJMmlEGFtD/3CxQh0vtYJAj+8OZivAY9c6Ji80hoH51AbClo0fCO1sqUUw55T30Qcshvc/V56/r4lhy11Bw55lRwvAR2zvHmMA=",
@@ -32,6 +33,7 @@
         "EXPO_PUBLIC_WS_BASE_URL": "wss://api.zhonghantong.vip/ws",
         "EXPO_PUBLIC_API_TIMEOUT": "15000",
         "EXPO_PUBLIC_DEBUG_LOGS": "0",
+        "EXPO_PUBLIC_CASE3D_TRACE": "0",
         "EXPO_PUBLIC_WECHAT_APP_ID": "wx109e8b9ce115cc8c",
         "EXPO_PUBLIC_WECHAT_UNIVERSAL_LINK": "https://zhonghantong.vip/app/",
         "EXPO_PUBLIC_ALI_AUTH_CODE_IOS": "a7I46N4n5Hj+eT90rWVq+5BHFUDnaCSa3sC7JFtPTUhDhWqeh54Z4gwNp/XLp5jnlj+Eou3HVH7tLItDRneFOxhMWoC8c7mtSK5zcSwnEBULctGkxxwm/VoJ4lO+wNLXUVxFS0J1F68RxSyXFS+/B961SWHZbX9an+x7ig/0kZJMmlEGFtD/3CxQh0vtYJAj+8OZivAY9c6Ji80hoH51AbClo0fCO1sqUUw55T30Qcshvc/V56/r4lhy11Bw55lRwvAR2zvHmMA=",
@@ -58,7 +60,8 @@
     "preview-ipa-debug": {
       "extends": "preview-ipa",
       "env": {
-        "EXPO_PUBLIC_DEBUG_LOGS": "1"
+        "EXPO_PUBLIC_DEBUG_LOGS": "1",
+        "EXPO_PUBLIC_CASE3D_TRACE": "1"
       }
     },
     "ios-simulator": {
@@ -75,6 +78,7 @@
         "EXPO_PUBLIC_WS_BASE_URL": "wss://api.zhonghantong.vip/ws",
         "EXPO_PUBLIC_API_TIMEOUT": "15000",
         "EXPO_PUBLIC_DEBUG_LOGS": "0",
+        "EXPO_PUBLIC_CASE3D_TRACE": "0",
         "EXPO_PUBLIC_WECHAT_APP_ID": "wx109e8b9ce115cc8c",
         "EXPO_PUBLIC_WECHAT_UNIVERSAL_LINK": "https://zhonghantong.vip/app/",
         "EXPO_PUBLIC_ALI_AUTH_CODE_IOS": "a7I46N4n5Hj+eT90rWVq+5BHFUDnaCSa3sC7JFtPTUhDhWqeh54Z4gwNp/XLp5jnlj+Eou3HVH7tLItDRneFOxhMWoC8c7mtSK5zcSwnEBULctGkxxwm/VoJ4lO+wNLXUVxFS0J1F68RxSyXFS+/B961SWHZbX9an+x7ig/0kZJMmlEGFtD/3CxQh0vtYJAj+8OZivAY9c6Ji80hoH51AbClo0fCO1sqUUw55T30Qcshvc/V56/r4lhy11Bw55lRwvAR2zvHmMA=",
