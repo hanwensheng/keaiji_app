@@ -67,7 +67,7 @@ while IFS= read -r file; do
   esac
 
   case "$file" in
-    features/catalog/*|components/screens/craft/select-effect-screen.tsx|components/screens/craft/effect-media-stage.tsx|components/screens/craft/effect-model-preview-screen.tsx|components/screens/craft/select-material-screen.tsx|components/screens/craft/material-model-preview-screen.tsx|components/phone-case/*|features/phone-case/*|features/app-cache/model-cache.ts|assets/phone-case-viewer/*|assets/models/*|scripts/build-phone-case-viewer.js)
+    features/catalog/*|components/screens/craft/select-effect-screen.tsx|components/screens/craft/effect-media-stage.tsx|components/screens/craft/effect-model-preview-screen.tsx|components/screens/craft/select-material-screen.tsx|components/screens/craft/material-model-preview-screen.tsx|components/phone-case/*|components/case-3d/*|features/phone-case/*|features/case-3d/*|features/app-cache/model-cache.ts|assets/case-3d-viewer/*|assets/models/*|scripts/build-phone-case-viewer.js)
       add_unique DOMAINS "catalog-3d"
       add_unique CHECKS "Effect/material selection, full-screen return, low-end quality, model retry, default model, textures, and app focus recovery."
       ;;

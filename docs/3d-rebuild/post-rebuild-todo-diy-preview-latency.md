@@ -102,7 +102,7 @@
 
 - 每次 `captureCanvasForExport` 都会以 `${updatedAt}:${mode}` 为 key 重新挂载一整块 `DiyEditorCanvas`（见 `diy-editor-workspace.tsx` 约 2498~2543 行），三次截图 = 三次全量图层渲染 + 三次素材解码。位图素材越多、越大，重复解码成本越高；foreground 比 background 慢可能与这一点直接相关。
 - 可验证方向：在同一次导出里给「画布挂载到 `onRenderReadyChange`」和「素材解码」各补一条计时，与 `captureRef截图` 对比，判断时间是在渲染前准备还是在截图本身。
-- 已排除的方向：三次截图改成并行不会解决这个问题，反而会把三块高分辨率画布与解码缓冲同时压进内存，违反现有内存治理口径（参考 `2026-09-28-3d-preview-optimization-points.md` 的 M1/M2）。
+- 已排除的方向：三次截图改成并行不会解决这个问题，反而会把三块高分辨率画布与解码缓冲同时压进内存，违反现有内存治理口径（原生侧同一纹理的多份位图与 WebView 渲染进程内的多份拷贝，见 `architecture.md` 资源链路与 `quality-and-tuning.md` 的显存估算）。
 
 ### P1 预览准备期间锁住会改变设计状态的操作
 

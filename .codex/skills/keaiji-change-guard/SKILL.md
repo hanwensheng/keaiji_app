@@ -73,7 +73,7 @@ Do not violate these rules:
 - Put low-level endpoints and transport DTOs in `api/`.
 - Put cross-page React behavior in `hooks/` and pure normalization/calculation in `utils/`.
 - Wrap native modules through a feature boundary; update iOS, Android, JS, types, and build configuration together.
-- When changing `assets/phone-case-viewer/viewer-entry.js`, run `npm run viewer:build` and include the generated bundle.
+- When changing `assets/case-3d-viewer/viewer-entry.js`, run `npm run viewer:build` and `npm run viewer:test`, then include the regenerated bundle.
 - Do not expose cutout, text, or sticker by changing only the toolbar. Their current UI is intentionally hidden and requires complete workflow regression.
 
 Keep edits narrow. Do not fix unrelated lint warnings or refactor neighboring modules unless the requested change requires it.

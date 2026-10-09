@@ -15,7 +15,7 @@
 ## 资源链路
 
 1. 模型继续使用 `features/app-cache/model-cache.ts`。远程模型缓存命中后传 `file://`；本地内置模型会复制到当前 WebView 可读的会话目录。
-2. 背景、前景和磁环纹理在原生侧下载/读取，并按画质档压成受控尺寸 PNG：`high=2048px`、`balanced=1536px`、`performance/low=1024px`。模型 I/O 与纹理处理并行，三张业务纹理在原生侧和 WebView 侧均串行解码，避免同时持有多张大图。
+2. 背景、前景和磁环纹理在原生侧下载/读取，并按画质档压成受控尺寸 PNG：`custom=2048px`、`high/balanced=1536px`、`performance/low=1024px`。模型 I/O 与纹理处理并行，三张业务纹理在原生侧和 WebView 侧均串行解码，避免同时持有多张大图。
 3. 原生端把 710KB 级 Runtime Bundle 单独写成一个按内容哈希命名的脚本文件（同一版本每个 JS 进程只写一次），每次预览只写几百字节的入口文档（配置 + `<script src>` 引用该脚本），再让 WebView 从 `file://` 启动；读取授权根为 `app-cache/`，同时覆盖模型缓存与运行时宿主目录。若文件入口在 3s 内没有启动 Runtime，本次挂载回退到内联 HTML；Web 端始终使用内联 HTML。DIY Base64 不再进入 HTML。
 4. Runtime 根据 `background` / `foreground` UV 直接把所需图层绘入最终 CanvasTexture，不再先建立中间合成 Canvas；磁环沿用既有叠放规则，并使用有限各向异性过滤改善斜视角清晰度。
 5. 会话结束删除派生纹理、临时模型和 Host 入口文件；孤儿清理由「每进程一次」改为有节流的有界执行（同一 JS 进程内最快每 60s 一次），覆盖入口文档、Bundle 脚本文件与纹理会话目录。共享模型/图片缓存不随组件卸载删除。
@@ -26,7 +26,7 @@
 
 模型加载只保留 `GLTFLoader`：项目模型统一为 GLB/GLTF，FBX/OBJ/STL 三条 Loader 及其依赖已从 Bundle 移除（约减少 10% 体积）。新增模型格式必须补 Loader 并重新执行 `npm run viewer:build`。
 
-默认业务预览读取 `runtime-config.mjs` 的 `DEFAULT_RENDER_QUALITY`，当前为 `high`。2048² RGBA 单张纹理理论基础占用约 16 MiB，必须在目标 Android 真机验证内存和帧率。档位像素密度直接决定 Drawing Buffer，不再按 WebView 的设备 DPR 静默降低。呈现效果中心模型不接受设备年份、屏宽或内存启发式的静默画质覆盖。`INTERACTION_QUALITY_REDUCTION_ENABLED` 是全局手势降质开关，当前默认关闭；首次左右提示只改变相机位置，全程保持目标像素密度且不重设 Canvas。
+默认业务预览读取 `runtime-config.mjs` 的 `DEFAULT_RENDER_QUALITY`，当前为 `high`（1536px，单张纹理理论基础占用约 9 MiB）；仅 `custom` 档使用 2048px（约 16 MiB），启用前必须在目标 Android 真机验证内存和帧率。档位像素密度直接决定 Drawing Buffer，不再按 WebView 的设备 DPR 静默降低。呈现效果中心模型不接受设备年份、屏宽或内存启发式的静默画质覆盖。`INTERACTION_QUALITY_REDUCTION_ENABLED` 是全局手势降质开关，当前默认关闭；首次左右提示只改变相机位置，全程保持目标像素密度且不重设 Canvas。
 
 Android 非 `low` 档仍先用隐藏的 `1x` Canvas 完成 shader、纹理和 PMREM 预热；Runtime 升级到目标档并提交稳定帧后才显示 Canvas。iOS 直接从目标档启动。该差异只属于加载阶段，加载完成后的档位、纹理上限和 Drawing Buffer 规则保持一致。
 

@@ -43,6 +43,6 @@ Runtime 到 Host：
 - `renderModelAsAuthored=true` 时保留 GLB 自带材质和纹理，不执行 DIY 材质替换。
 - 模型或纹理损坏、缺少必要可打印 Mesh 时进入失败状态，由 `PhoneCaseDesignPreview` 切换现有 2D 预览。
 
-`renderQuality` 同时控制 WebGL 像素密度、抗锯齿、纹理最长边和各向异性等级；当前 Runtime 不创建阴影。当前档位为：`custom=2048px/2x`（旧查看器高清参数兼容档）、`high=2048px/2x`、`balanced=1536px/1.5x`、`performance/low=1024px/1x`。档位像素密度只受工程硬边界约束，不再取设备 `devicePixelRatio` 的较小值。
+`renderQuality` 同时控制 WebGL 像素密度、抗锯齿、纹理最长边和各向异性等级；当前 Runtime 不创建阴影。当前档位为：`custom=2048px/2x`（旧查看器高清参数兼容档）、`high=1536px/2x`、`balanced=1536px/1.5x`、`performance/low=1024px/1x`。档位像素密度只受工程硬边界约束，不再取设备 `devicePixelRatio` 的较小值。
 
 档位不是任意数值接口，业务调用方只能选择上述枚举。呈现效果中心模型使用页面显式 `activeRenderQuality`，未传入时使用全局默认；设备能力启发式不得覆盖该值。手势期间是否临时降质由 `INTERACTION_QUALITY_REDUCTION_ENABLED` 全局控制，默认关闭，不增加页面 Props。首次左右提示始终保持目标档位。需要调整档位内部数值时修改 `runtime-config.mjs`，纹理最长边同时同步到 `features/case-3d/config.ts`；完整边界见 `quality-and-tuning.md`。
