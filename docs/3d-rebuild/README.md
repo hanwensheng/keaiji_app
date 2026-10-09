@@ -18,8 +18,7 @@
 - [interfaces.md](./interfaces.md)：React 兼容接口、Bridge 协议和模型契约。
 - [quality-and-tuning.md](./quality-and-tuning.md)：清晰度范围、显存估算，以及灯光、手势等 Runtime 参数的调试方法。
 - [verification.md](./verification.md)：自动检查与双端验收矩阵。
-- [known-issues.md](./known-issues.md)：已确认但不属于本期 3D 核心重构的业务待修项。
-- [post-rebuild-todo-diy-preview-latency.md](./post-rebuild-todo-diy-preview-latency.md)：重构后待办——DIY 预览导出耗时定位、3D 预览入口清单与优化优先级。
+- DIY 预览耗时与业务待修项已移至 [../diy-rebuild/preview-latency.md](../diy-rebuild/preview-latency.md)（2026-10-09 搬迁，原 `known-issues.md` 与 `post-rebuild-todo-diy-preview-latency.md` 已删除）。
 - [CHANGELOG.md](./CHANGELOG.md)：本分支变更记录。
 
 历史调研：`docs/3D预览实现与闪退优化方案.md` 和 H5 方案仅用于解释决策，不是当前实现说明。
