@@ -286,11 +286,11 @@ function patchIosPodfile() {
   let podfile = fs.readFileSync(podfilePath, 'utf8');
   const podDeclaration = "  pod 'SDWebImage', :path => './vendor/SDWebImage-5.21.7'";
 
-  if (!fs.existsSync(path.join(sdWebImageVendorPath, 'SDWebImage.podspec'))) {
-    throw new Error('Missing ios/vendor/SDWebImage-5.21.7/SDWebImage.podspec. Restore the vendored SDWebImage source before building.');
-  }
-
-  if (!podfile.includes(podDeclaration)) {
+  const hasVendoredPod = fs.existsSync(path.join(sdWebImageVendorPath, 'SDWebImage.podspec'));
+  if (!hasVendoredPod) {
+    podfile = podfile.replace(/\n\s+pod 'SDWebImage'.*\n/, '\n');
+    log('未找到 SDWebImage vendor，使用 Expo/CocoaPods 默认依赖。');
+  } else if (!podfile.includes(podDeclaration)) {
     if (!podfile.includes('  use_expo_modules!')) {
       throw new Error('Unable to patch ios/Podfile: use_expo_modules! marker not found.');
     }

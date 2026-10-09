@@ -6,7 +6,7 @@
 
 | 项目 | 位置/要求 | 说明 |
 | --- | --- | --- |
-| Xcode | 26.6（`/Applications/Xcode.app`） | RN 0.81 要求 ≥16.1；含 iOS 26.5 模拟器运行时（arm64-only） |
+| Xcode | 27（`/Applications/Xcode.app`） | RN 0.81 要求 ≥16.1；iOS 27 SDK 构建需使用 UIKit Scene 生命周期 |
 | CocoaPods | 1.17.0（brew 安装） | Homebrew bottle 源已换中科大镜像（`HOMEBREW_BOTTLE_DOMAIN`） |
 | Node.js | v24.19.0 | 同 Android |
 | Apple 签名 | **云托管证书**（Xcode 自动管理签名） | Team `PKSZAR4GAJ`，母账号已授权；不产生 .p12/.mobileprovision |
@@ -15,7 +15,7 @@
 
 ### 关键约定：三条铁律
 
-1. **原生目录只能用 `npm run ios:local:prebuild` 生成/刷新**。它会自动打两个 Podfile 补丁：SDWebImage vendor 行 + EXCLUDED_ARCHS 架构修复（见「常用排查」第 1 条）。裸跑 `expo prebuild` / `npm run ios` 会洗掉补丁。
+1. **原生目录只能用 `npm run ios:local:prebuild` 生成/刷新**。它会自动生成 iOS Scene 生命周期配置，并补回 EXCLUDED_ARCHS 架构修复（见「常用排查」第 1 条）；若 `ios/vendor/SDWebImage-5.21.7` 存在才使用该 vendor 覆盖，否则使用 Expo/CocoaPods 默认依赖。裸跑 `expo prebuild` / `npm run ios` 会洗掉 Podfile 后处理补丁。
 2. **禁止 `rm -rf ios/build`**。`ios/build/generated/` 里有 RN codegen 产物（`*-generated.cpp`），删了构建报 "Build input file cannot be found"，恢复需重跑 `cd ios && pod install`（约 12s）。要清缓存只删 `ios/build/Build`。
 3. **版本号禁止手改 app.json/package.json**，统一由 `scripts/bump-app-version.js` 管理（`npm run version:bump[:local]`）。
 
@@ -73,6 +73,8 @@ xcodebuild -workspace ios/app.xcworkspace -scheme app -configuration Debug \
 真机 UDID 从 `xcrun devicectl list devices` 获取（**不是** `simctl list`，那列出的是模拟器）。
 
 ### 4. 修改代码后要不要重建？分层判断
+
+Xcode 27 / iOS 27 SDK 要求应用使用 `UIApplicationSceneManifest` 与 SceneDelegate。项目通过 `plugins/with-ios27-scene-lifecycle.js` 在 prebuild 时生成配置并适配窗口、前后台及 URL/Universal Link 回调；不要直接手改被忽略的 `ios/` 目录。修改该插件后必须重新 prebuild 并重建 Dev Client。
 
 | 改了什么 | 需要做什么 |
 | --- | --- |
