@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 
+import { classifyDiyImageAsset } from './image-format';
 import {
+  DIY_ANIMATED_IMAGE_UNSUPPORTED_MESSAGE,
   DIY_CANVAS_HEIGHT,
   DIY_CANVAS_WIDTH,
   DIY_IMAGE_OVERFLOW_RATIO,
@@ -41,6 +43,7 @@ import type {
   DiyTextElement,
   DiyToolKey,
 } from './types';
+import { readFileHeaderBytes } from '@/utils/file-system';
 import {
   buildDraftSummary,
   calculateAssetFitSize,
@@ -565,6 +568,32 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
   );
 
   /**
+   * 拒绝进入画布的动图格式。
+   *
+   * Android 的原生 SVG 图片渲染遇到多帧图片（GIF / 动画 WebP）会拿不到 Bitmap
+   * 并直接崩溃，动画 WebP 的 3D 纹理也会静默为空，因此在写入草稿前统一拦截。
+   * 只读文件头字节，不会把整张图片读进内存；读取失败时按 mime/文件名兜底。
+   */
+  const rejectAnimatedPickerAsset = useCallback(
+    async (asset: { uri: string; fileName?: string | null; mimeType?: string | null }) => {
+      const headBytes = await readFileHeaderBytes(asset.uri);
+      const kind = classifyDiyImageAsset({
+        fileName: asset.fileName,
+        mimeType: asset.mimeType,
+        headBytes,
+      });
+
+      if (kind === 'static-image') {
+        return false;
+      }
+
+      setErrorMessage(DIY_ANIMATED_IMAGE_UNSUPPORTED_MESSAGE);
+      return true;
+    },
+    []
+  );
+
+  /**
    * 从相册或相机选择图片并直接加入当前编辑场景。
    * 普通图片不再经过裁剪页，原图会复制到草稿沙盒后生成可编辑图层。
    */
@@ -608,6 +637,11 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       }
 
       const pickedAsset = result.assets[0];
+
+      if (await rejectAnimatedPickerAsset(pickedAsset)) {
+        return false;
+      }
+
       const previousDraft = cloneDraft(currentDraft);
       // The repository inserts against the persisted draft. Flush any recent
       // drag/layer edits first so returning from the native picker cannot
@@ -650,7 +684,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       );
       return false;
     }
-  }, [commitDraftState, pushHistorySnapshot, rejectElementAddition]);
+  }, [commitDraftState, pushHistorySnapshot, rejectAnimatedPickerAsset, rejectElementAddition]);
 
   /**
    * 发起“相册选择 -> 裁剪页”的抠图链路。
@@ -681,6 +715,11 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
       }
 
       const pickedAsset = result.assets[0];
+
+      if (await rejectAnimatedPickerAsset(pickedAsset)) {
+        return;
+      }
+
       selectedElementIdRef.current = undefined;
       setUiState((current) => ({
         ...current,
@@ -706,7 +745,7 @@ export function useDiyEditor({ draftId, modelName, brandName }: UseDiyEditorPara
     } catch {
       setErrorMessage('读取相册失败，请检查权限或稍后再试。');
     }
-  }, [rejectElementAddition, router]);
+  }, [rejectAnimatedPickerAsset, rejectElementAddition, router]);
 
   /**
    * 将图库中的抠图结果真正添加到目标编辑场景。

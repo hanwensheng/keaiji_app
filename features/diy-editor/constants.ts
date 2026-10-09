@@ -67,6 +67,12 @@ export const DIY_MAX_IMAGE_ELEMENT_SCALE = 3;
  */
 export const DIY_MAX_TOTAL_ELEMENTS = 24;
 
+/**
+ * 选中动图（GIF / 动画 WebP）时的统一提示。
+ * 编辑器与 3D 预览都不支持多帧图片，必须在选图阶段拦下。
+ */
+export const DIY_ANIMATED_IMAGE_UNSUPPORTED_MESSAGE = '暂不支持动图，请选择静态图片。';
+
 export const DIY_ELEMENT_LIMIT_MESSAGE = `当前设计最多支持 ${DIY_MAX_TOTAL_ELEMENTS} 个图层，请先删除部分图层后再添加。`;
 
 /**

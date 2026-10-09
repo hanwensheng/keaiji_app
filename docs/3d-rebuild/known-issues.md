@@ -67,3 +67,14 @@
 - 锁定时保留明确的加载反馈；失败后必须释放锁，不能让页面永久不可操作。
 
 回归时覆盖：点击预览后立即点击编辑/返回/场景切换、连续点击预览、导出失败，以及页面失焦后旧任务完成。
+
+## DIY 编辑器不支持动图输入（GIF / 动画 WebP）
+
+状态：已知限制，选图阶段已拦截  
+归属：DIY 图片导入入口，不属于 GLB 模型或 Three.js Runtime
+
+### 限制说明
+
+Android 精调页的图层由 `react-native-svg` 的 `<Image>` 渲染，底层 Fresco 解码多帧图片（GIF、动画 WebP）时拿不到可用的 `CloseableBitmap`，原生 `ImageView` 会在 null Bitmap 上调用 `getWidth()` 直接抛 `NullPointerException` 崩溃；动画 WebP 即使不崩溃也会让 `features/case-3d/texture-session.ts` 的纹理静默为空，编辑页与 3D 预览都不展示该图片。iOS 走 SDWebImage 取首帧，不受影响。
+
+当前在选图阶段（`features/diy-editor/use-diy-editor.ts` 的相册、相机与抠图入口）用 `features/diy-editor/image-format.ts` 读取文件头字节判定，命中 GIF（`GIF87a`/`GIF89a`）或动画 WebP（`VP8X` 动画标志位或 `ANIM` 块）时提示“暂不支持动图，请选择静态图片。”并放弃写入草稿；静态 WebP（`VP8 `/`VP8L`）、PNG、JPEG 不受影响。相册/相机选择器的 `mediaTypes` 在 Android Photo Picker 与 iOS PHPicker 上都无法表达“仅静态图片”，因此过滤只能发生在选择之后。

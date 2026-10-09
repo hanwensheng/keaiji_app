@@ -163,6 +163,43 @@ export async function readFileText(uri: string) {
   return response.text();
 }
 
+/**
+ * 只读取文件头若干字节，用于格式嗅探。
+ *
+ * 原生实现用 base64 的 position/length 直接 seek + 定长读取，不会把整张图片
+ * 读进内存；任何读取失败（不支持的 scheme、文件缺失等）都返回 null，
+ * 由调用方按 mime/文件名兜底。
+ */
+export async function readFileHeaderBytes(uri: string, length = 64) {
+  if (length <= 0) {
+    return null;
+  }
+
+  try {
+    if (!IS_WEB) {
+      const base64 = await LegacyFileSystem.readAsStringAsync(uri, {
+        encoding: LegacyFileSystem.EncodingType.Base64,
+        position: 0,
+        length,
+      });
+
+      return base64ToBytes(base64);
+    }
+
+    const response = await fetch(uri);
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const buffer = new Uint8Array(await response.arrayBuffer());
+
+    return buffer.subarray(0, length);
+  } catch {
+    return null;
+  }
+}
+
 export async function readFileBytes(uri: string) {
   if (!IS_WEB) {
     return base64ToBytes(await readFileBase64(uri));
