@@ -1,0 +1,67 @@
+/**
+ * S5 选中图片抠图模块：从旧工作区迁入，保留既有 UI、状态与事件顺序。
+ * 草稿写回和素材操作继续依赖旧领域；本文件不创建第二份草稿或历史栈。
+ */
+import { useCallback, useState } from "react";
+
+import type { DiyElement } from "@/features/diy-editor/types";
+
+import type { SelectedImageCutoutState } from '../index.type';
+
+type CutoutRequestResult = Exclude<SelectedImageCutoutState, { status: "processing" }>;
+
+export function useSelectedImageCutout({
+  selectedElement,
+  assetUriMap,
+  fineEditorConfirming,
+  isCuttingOut,
+  cutoutSelectedImage,
+  confirmSelectedImageCutout,
+  setErrorMessage,
+}: {
+  selectedElement?: DiyElement;
+  assetUriMap: Record<string, string>;
+  fineEditorConfirming: boolean;
+  isCuttingOut: boolean;
+  cutoutSelectedImage: () => Promise<CutoutRequestResult | null>;
+  confirmSelectedImageCutout: (preparedCutout: NonNullable<SelectedImageCutoutState["preparedCutout"]>) => Promise<{ status: "success" } | CutoutRequestResult | null>;
+  setErrorMessage: (message: string) => void;
+}) {
+  const [state, setState] = useState<SelectedImageCutoutState | null>(null);
+
+  const dismiss = useCallback(() => setState(null), []);
+
+  /** 仅选中 image 且未提交/抠图时启动；先展示处理中，再使用领域请求结果。 */
+  const start = useCallback(async () => {
+    if (fineEditorConfirming || isCuttingOut || selectedElement?.type !== "image") return;
+
+    const sourceUri = assetUriMap[selectedElement.assetId];
+    if (!sourceUri) {
+      setErrorMessage("未找到原始图片，请重新添加后再试。");
+      return;
+    }
+
+    setState({ status: "processing", sourceUri });
+    const result = await cutoutSelectedImage();
+    if (!result) {
+      setState(null);
+    } else {
+      setState(result);
+    }
+  }, [assetUriMap, cutoutSelectedImage, fineEditorConfirming, isCuttingOut, selectedElement, setErrorMessage]);
+
+  /** 预处理结果不会直接入草稿；用户确认才由领域校验目标并写回，失败保留重试态。 */
+  const confirm = useCallback(async () => {
+    const preparedCutout = state?.preparedCutout;
+    if (!preparedCutout || isCuttingOut) return;
+
+    const result = await confirmSelectedImageCutout(preparedCutout);
+    if (!result || result.status === "success") {
+      if (result?.status === "success") setState(null);
+      return;
+    }
+    setState(result);
+  }, [confirmSelectedImageCutout, isCuttingOut, state?.preparedCutout]);
+
+  return { state, start, confirm, dismiss };
+}

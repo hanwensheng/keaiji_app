@@ -1,33 +1,30 @@
+import { useDiyExport, waitForNextFrame, waitBeforeExportRetry, SAVE_EXPORT_MAX_ATTEMPTS, SAVED_EXPORT_CAPTURE_RESULT } from './use-diy-export';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, AppState, BackHandler, InteractionManager, PixelRatio, Platform, View } from "react-native";
+import { Alert, AppState, BackHandler, InteractionManager, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { setStatusBarStyle } from "expo-status-bar";
-import { captureRef } from "react-native-view-shot";
 
-import { case3dElapsedMs, case3dTrace, debugLog, getAccessToken } from "@/api";
+import { case3dElapsedMs, case3dTrace, debugLog } from "@/api";
 import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH, DIY_ELEMENT_LIMIT_MESSAGE } from "@/features/diy-editor/constants";
 import { buildDiyPreviewTextures, createPreviewSession } from "@/features/diy-editor/preview-session";
 import { useDiyEditor } from "@/features/diy-editor/use-diy-editor";
 import type { DiyDraft, DiyElement, DiyToolKey } from "@/features/diy-editor/types";
 import { hasRequiredDiyPreviewBackground, shouldShowDiyRingLayer } from "@/features/diy-editor/utils";
-import { FACTORY_BLEED_EXPORT_PX } from "@/features/factory-composite/constants";
-import { resolveLineArtPixelSize } from "@/features/factory-composite/line-art-size";
 import { useDesignScale } from "@/hooks/use-design-scale";
-import { useRequireLogin } from "@/hooks/use-require-login";
 import { pickFirstParam } from "@/utils/route-params";
 import { type DiyEditorRulerMode } from "@/components/diy-editor/diy-editor-ruler";
 import { showGlobalToast } from "@/components/ui/toast-service";
 import { useAccountProfile } from "@/features/account";
 import { useCurrentRouteReturnTo } from "@/hooks/use-current-route-return-to";
-import { useSelectedImageCutout } from "@/components/screens/craft/diy-editor-workspace/cutout/use-selected-image-cutout";
-import { useImageOutlineEditor } from "@/components/screens/craft/diy-editor-workspace/outline/use-image-outline-editor";
-import { useTextEditor } from "@/components/screens/craft/diy-editor-workspace/text/use-text-editor";
-import { restoreCachedDiyFont } from "@/features/diy-editor/font-repository";
+import { useSelectedImageCutout } from "./cutout/use-selected-image-cutout";
+import { useImageOutlineEditor } from "./outline/use-image-outline-editor";
+import { useTextEditor } from "./text/use-text-editor";
+import { useWorkspaceFonts } from './text/use-workspace-fonts';
 
+import { useTransformEditor } from './transform/use-transform-editor';
+import { useLayerEditor } from './layers/use-layer-editor';
 import type { DiyEditorWorkspaceProps, DiyEditorOverviewProps } from './index.type';
 
-type ExportLayerMode = "composite" | "foreground" | "background";
 const HIDDEN_DIY_TOOL_KEYS = new Set<DiyToolKey>(["cutout", "sticker"]);
 
 
@@ -42,61 +39,12 @@ function hasCompleteDraftExport(draft: DiyDraft, isDualMode: boolean) {
     (!isDualMode || draft.printImg2Uri),
   );
 }
-type ExportCaptureResult = "tmpfile" | "data-uri";
-
-/**
- * 工厂图导出出血位开关(当前禁用,2026-08-27)。
- *
- * 出血的本义:用户手动把图片拖大超出画布时,切割线附近是图片中段,图片仍有
- * 内容可延伸到切割线外,出血能防止工厂切割误差切掉贴边内容。
- *
- * 但对"双击铺满"的 cover 图片,受限维度精确填满显示框,贴图片边缘的内容永远
- * 贴框边——外扩出血只会把贴边内容推出切割线(合成图呈现放大效果,与预览不一致),
- * 无法真正保护内容。此时所见即所得优先:导出图 = 线稿区,合成时居中放入定位图,
- * 四周留白,预览与成品严格一致。
- *
- * 未来若恢复:置为 true 前必须先解决"cover 贴边内容的出血保护"策略
- * (需要图片存在可向切割线外延伸的内容,如用户手动放大的图片)。
- */
-export const FACTORY_EXPORT_BLEED_ENABLED = false;
-
-/**
- * 判断是否为"铺满整个画布的 cover 图片"。工厂图导出时这类元素向外扩展
- * 覆盖出血区:cover 裁剪窗口变大只会多露出图片周围一圈内容(中心锚定),
- * 编辑时贴边的内容因此退到出血带内,工厂切割误差不会切到设计内容。
- * contain 元素内容不满框、文字/贴纸无周围内容可延伸,不做外扩。
- */
-export function isFullBleedCoverImageElement(element: DiyElement) {
-  if (
-    (element.type !== "image" && element.type !== "cutout") ||
-    element.contentMode !== "cover"
-  ) {
-    return false;
-  }
-
-  const { x, y, width, height, rotation } = element.transform;
-
-  return (
-    rotation === 0 &&
-    x <= 0 &&
-    y <= 0 &&
-    x + width >= DIY_CANVAS_WIDTH &&
-    y + height >= DIY_CANVAS_HEIGHT
-  );
-}
 
 const DIY_CANVAS_DISPLAY_SCALE = 1.06;
 export const DIY_CANVAS_FRAME_TOP = 24;
 const DIY_EDITOR_CONTENT_HEIGHT = 594;
 export const DIY_OPACITY_SLIDER_LEFT = 6;
 const DIY_OPACITY_SLIDER_GROUP_HEIGHT = 272;
-const EXPORT_LAYER_CAPTURE_DELAY_MS = 120;
-const EXPORT_CAPTURE_TIMEOUT_MS = 15000;
-const SUBMIT_EXPORT_RETRY_DELAY_MS = 700;
-const SUBMIT_EXPORT_MAX_ATTEMPTS = 3;
-const SAVE_EXPORT_MAX_ATTEMPTS = Platform.OS === "android" ? 3 : 2;
-const SAVED_EXPORT_CAPTURE_RESULT: ExportCaptureResult =
-  Platform.OS === "web" ? "data-uri" : "tmpfile";
 const MANUAL_SAVE_MIN_LOADING_MS = 1000;
 const FINE_EDITOR_DUPLICATE_ICON = require("@/assets/images/ui/diy-editor/figma/duplicate.png");
 const FINE_EDITOR_FLIP_HORIZONTAL_ICON = require("@/assets/images/ui/diy-editor/figma/horizontal.png");
@@ -104,87 +52,11 @@ const FINE_EDITOR_FLIP_VERTICAL_ICON = require("@/assets/images/ui/diy-editor/fi
 export const FINE_EDITOR_IMAGE_ICON = require("@/assets/images/ui/diy-editor/image.png");
 export const FINE_EDITOR_LAYERS_ICON = require("@/assets/images/ui/diy-editor/layers.png");
 
-async function waitForNextFrame(ms = EXPORT_LAYER_CAPTURE_DELAY_MS) {
-  await new Promise((resolve) => requestAnimationFrame(resolve));
-  await new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function waitBeforeExportRetry(attempt: number) {
-  const delay = Math.min(
-    SUBMIT_EXPORT_RETRY_DELAY_MS * Math.max(attempt, 1),
-    3000,
-  );
-  await new Promise<void>((resolve) => setTimeout(resolve, delay));
-  await waitForNextFrame(80);
-}
-
-async function waitForExportCanvasReady(readyRef: { current: boolean }) {
-  const startedAt = Date.now();
-  while (!readyRef.current) {
-    if (Date.now() - startedAt >= EXPORT_CAPTURE_TIMEOUT_MS) {
-      throw new Error("DIY export canvas preparation timed out");
-    }
-    await new Promise<void>((resolve) => setTimeout(resolve, 30));
-  }
-}
-
-async function traceDiyExportStage<T>(
-  stage: string,
-  mode: ExportLayerMode,
-  operation: () => Promise<T>,
-) {
-  const startedAt = Date.now();
-  case3dTrace("DIY导出", `${stage}开始`, { mode, platform: Platform.OS });
-
-  try {
-    const result = await operation();
-    case3dTrace("DIY导出", `${stage}完成`, {
-      mode,
-      platform: Platform.OS,
-      durationMs: case3dElapsedMs(startedAt),
-    });
-    return result;
-  } catch (error) {
-    case3dTrace("DIY导出", `${stage}失败`, {
-      mode,
-      platform: Platform.OS,
-      durationMs: case3dElapsedMs(startedAt),
-      message: error instanceof Error ? error.message : String(error),
-    }, "error");
-    throw error;
-  }
-}
-
-async function captureRefWithTimeout(
-  target: Parameters<typeof captureRef>[0],
-  options: Parameters<typeof captureRef>[1],
-) {
-  let timeoutId: ReturnType<typeof setTimeout> | null = null;
-
-  try {
-    return await Promise.race([
-      captureRef(target, options),
-      new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(
-          () => reject(new Error("DIY export capture timed out")),
-          EXPORT_CAPTURE_TIMEOUT_MS,
-        );
-      }),
-    ]);
-  } finally {
-    if (timeoutId) {
-      clearTimeout(timeoutId);
-    }
-    setStatusBarStyle("dark");
-  }
-}
-
 /** 保留原工作区 Hook 顺序、交互锁和导出队列；后续按功能逐项拆分。 */
 export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
   const router = useRouter();
   const { width: screenWidth, scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
-  const requireLogin = useRequireLogin();
 
   const { profile } = useAccountProfile();
   const currentReturnTo = useCurrentRouteReturnTo();
@@ -193,42 +65,20 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     draftId?: string | string[];
     model?: string | string[];
     brand?: string | string[];
-    openCutoutGuide?: string | string[];
   }>();
   const canvasRef = useRef<View>(null);
-  const exportCanvasRef = useRef<View>(null);
-  const exportTextureAtlasRef = useRef<View>(null);
   const selectedElementRef = useRef<DiyElement | undefined>(undefined);
   const lastSelectedElementIdRef = useRef<string | undefined>(undefined);
-  const [fineEditorScaleBaselines, setFineEditorScaleBaselines] = useState<
-    Record<string, number>
-  >({});
   const fineEditorAutoSelectKeyRef = useRef<string | null>(null);
   const previewRequestTokenRef = useRef(0);
   const previewOpeningRef = useRef(false);
-  const exportQueueRef = useRef<Promise<void>>(Promise.resolve());
-  const exportCanvasReadyRef = useRef(false);
-  const submitExportCancelledRef = useRef(false);
   const manualSaveInFlightRef = useRef(false);
   const nativePickerActiveRef = useRef(false);
   const backgroundCheckpointPendingRef = useRef(false);
-  const [exportLayerMode, setExportLayerMode] =
-    useState<ExportLayerMode>("composite");
-  const [exportCanvasMounted, setExportCanvasMounted] = useState(false);
-  const [exportDraftSnapshot, setExportDraftSnapshot] =
-    useState<DiyDraft | null>(null);
-  const [exportCanvasSize, setExportCanvasSize] = useState<{
-    width: number;
-    height: number;
-  } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [, setManualSaveLoading] = useState(false);
-  const [cutoutPanelVisible, setCutoutPanelVisible] = useState(false);
-  const [cutoutPanelMode, setCutoutPanelMode] = useState<"library" | "guide">(
-    "library",
-  );
   const [leaveConfirmVisible, setLeaveConfirmVisible] = useState(false);
   const [missingForegroundConfirmVisible, setMissingForegroundConfirmVisible] =
     useState(false);
@@ -246,10 +96,6 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
   const modelName = pickFirstParam(params.model)?.trim() || undefined;
   const brandName = pickFirstParam(params.brand)?.trim() || undefined;
   const routeDraftId = pickFirstParam(params.draftId) || undefined;
-  const shouldOpenCutoutGuideFromRoute =
-    pickFirstParam(params.openCutoutGuide) === "1";
-  const shouldReturnHomeFromLoginFlow =
-    shouldOpenCutoutGuideFromRoute && Boolean(getAccessToken());
   const isDualMode = mode === "dual";
   const baseContentHeight = scaleSize(DIY_EDITOR_CONTENT_HEIGHT);
   const editorContentScale =
@@ -285,8 +131,6 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     activeTransformOverride,
     activeScene,
     getCurrentDraft,
-    cutoutLibraryAssets,
-    pendingCutoutAsset,
     orderedLayerElements,
     selectScene,
     openTool,
@@ -294,24 +138,20 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     selectElement,
     updateSceneOpacity,
     addImageFromPicker,
-    addCutoutFromPicker,
-    addCutoutToCanvas,
     cutoutSelectedImage,
     confirmSelectedImageCutout,
-    dismissPendingCutout,
-    removeCutoutAsset,
     addTextElement,
     updateSelectedTextContent,
     expandSelectedTextWidth,
     updateSelectedTextStyle,
     updateSelectedImageOutline,
-    beginElementGesture,
-    updateSelectedTransform,
-    finishElementGesture,
-    duplicateSelectedElement,
+    beginElementGesture: domainBeginElementGesture,
+    updateSelectedTransform: domainUpdateSelectedTransform,
+    finishElementGesture: domainFinishElementGesture,
+    duplicateSelectedElement: domainDuplicateSelectedElement,
     isAtElementLimit,
-    flipSelectedElement,
-    moveSelectedLayerToEdge,
+    flipSelectedElement: domainFlipSelectedElement,
+    moveSelectedLayerToEdge: domainMoveSelectedLayerToEdge,
     moveLayerToEdgeById,
     deleteElementById,
     toggleFillImage,
@@ -324,31 +164,23 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     modelName,
     brandName,
   });
+  // 同一个导出 Hook 服务保存、预览和提交，保持原串行队列和同步快照来源。
+  const { exportCanvasRef, exportTextureAtlasRef, exportCanvasReadyRef, submitExportCancelledRef,
+    exportLayerMode, exportCanvasMounted, exportDraftSnapshot, exportCanvasSize,
+    captureOrderPrintImages, captureOrderPrintImagesForSubmit } = useDiyExport({ getCurrentDraft, isDualMode });
   const shouldShowFineEditorRingLayer = Boolean(
     draft?.product.caseRingImageUri &&
       draft.product.materialVariantKey?.toLowerCase() === "mag-safe",
   );
-  const cutoutPickerLaunchLockedRef = useRef(false);
   const pendingImagePickerSourceRef = useRef<"library" | "camera" | null>(null);
   const imagePickerLaunchTimeoutRef = useRef<ReturnType<
     typeof setTimeout
   > | null>(null);
-  const pendingCutoutPickerLaunchRef = useRef(false);
-  const cutoutPickerLaunchTimeoutRef = useRef<ReturnType<
-    typeof setTimeout
-  > | null>(null);
-  const consumedCutoutGuideReturnRef = useRef<string | null>(null);
-
   const assetUriMap = useMemo(() => {
     return Object.fromEntries(
       (draft?.assets ?? []).map((item) => [item.id, item.uri]),
     );
   }, [draft?.assets]);
-  const pendingCutoutPreviewUri = pendingCutoutAsset
-    ? (assetUriMap[pendingCutoutAsset.id] ??
-      pendingCutoutAsset.remoteUri ??
-      pendingCutoutAsset.uri)
-    : undefined;
   const selectedTextElement =
     selectedElement?.type === "text" ? selectedElement : undefined;
   const editingTextElement =
@@ -378,57 +210,9 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     confirmSelectedImageCutout,
     setErrorMessage,
   });
-  const imageOutlineDraft = imageOutlineEditor.draft;
-  const outlinePreview =
-    // 只有面板仍对应当前选中图层才注入预览，切换图层时不能把样式带到新图层。
-    imageOutlineDraft && selectedImageElement?.id === imageOutlineDraft.elementId
-      ? {
-          elementId: imageOutlineDraft.elementId,
-          outlineColor: imageOutlineDraft.color,
-          outlineWidth: imageOutlineDraft.width,
-        }
-      : undefined;
-  const textColorPreview =
-    textEditor.colorDraft && selectedTextElement?.id === textEditor.colorDraft.elementId
-      ? {
-          elementId: textEditor.colorDraft.elementId,
-          color: textEditor.colorDraft.color,
-        }
-      : undefined;
-  const textStylePreview =
-    textEditor.fontDraft && selectedTextElement?.id === textEditor.fontDraft.elementId
-      ? {
-          elementId: textEditor.fontDraft.elementId,
-          fontPresetKey: textEditor.fontDraft.fontPresetKey,
-          fontFamily: textEditor.fontDraft.fontFamily,
-          fontWeight: textEditor.fontDraft.fontWeight,
-        }
-      : undefined;
-  const [, setRemoteFontRevision] = useState(0);
-
-  useEffect(() => {
-    const families = Array.from(
-      new Set(
-        [
-          ...Object.values(draft?.scenes ?? {}).flatMap((scene) => scene.elements),
-        selectedTextElement,
-      ]
-          .filter((element): element is Extract<DiyElement, { type: "text" }> => element?.type === "text")
-          .map((element) => element.fontFamily)
-          .filter((fontFamily): fontFamily is string => Boolean(fontFamily)),
-      ),
-    );
-    if (!families.length) return;
-
-    let active = true;
-    void Promise.all(families.map((fontFamily) => restoreCachedDiyFont(fontFamily).catch(() => undefined))).then(() => {
-      if (active) setRemoteFontRevision((value) => value + 1);
-    });
-    return () => {
-      active = false;
-    };
-  }, [draft, selectedTextElement]);
-  const currentDraftId = draft?.draftId ?? routeDraftId;
+  const { outlinePreview } = imageOutlineEditor;
+  const { textColorPreview, textStylePreview } = textEditor;
+  useWorkspaceFonts(draft);
   const hasEditableContent = useMemo(
     () =>
       Boolean(
@@ -462,10 +246,28 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
       ),
     }),
   );
-  const selectedTransform =
-    selectedElement && activeTransformOverride?.elementId === selectedElement.id
-      ? activeTransformOverride.transform
-      : selectedElement?.transform;
+  const {
+    handlePressElement, handleDeleteEditorElement, handleDeleteSelected,
+    handleBringLayerToFront, handleSendLayerToBack, handleDeleteLayer,
+    duplicateSelectedElement, moveSelectedLayerToEdge,
+  } = useLayerEditor({
+    draft, getCurrentDraft, selectElement, closeTool, deleteElementById,
+    duplicateSelectedElement: domainDuplicateSelectedElement,
+    moveSelectedLayerToEdge: domainMoveSelectedLayerToEdge,
+    moveLayerToEdgeById, isDualMode, workspaceMode, setWorkspaceMode, selectedElementRef,
+  });
+  const {
+    selectedTransform, rulerValue, handleRulerChange, handleSelectFineEditorRulerMode,
+    handleDoubleTapFillImage, beginElementGesture, updateSelectedTransform,
+    finishElementGesture, flipSelectedElement,
+  } = useTransformEditor({
+    selectedElement, activeTransformOverride, workspaceMode, rulerMode,
+    setRulerMode, setActiveFineEditorTool, setEditingTextElementId,
+    beginElementGesture: domainBeginElementGesture,
+    updateSelectedTransform: domainUpdateSelectedTransform,
+    finishElementGesture: domainFinishElementGesture,
+    flipSelectedElement: domainFlipSelectedElement, toggleFillImage,
+  });
   useEffect(() => {
     selectedElementRef.current = selectedElement;
   }, [selectedElement]);
@@ -579,28 +381,6 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
   }, [activeFineEditorTool, selectedElement?.type, selectedImageElement]);
 
   useEffect(() => {
-    if (workspaceMode !== "fine-editor") {
-      setFineEditorScaleBaselines({});
-      return;
-    }
-
-    if (!selectedElement) {
-      return;
-    }
-
-    setFineEditorScaleBaselines((current) => {
-      if (current[selectedElement.id]) {
-        return current;
-      }
-
-      return {
-        ...current,
-        [selectedElement.id]: Math.max(selectedElement.transform.width, 1),
-      };
-    });
-  }, [selectedElement, workspaceMode]);
-
-  useEffect(() => {
     if (workspaceMode !== "fine-editor" || !draft) {
       if (workspaceMode !== "fine-editor") {
         fineEditorAutoSelectKeyRef.current = null;
@@ -633,7 +413,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     return () => {
       submitExportCancelledRef.current = true;
     };
-  }, []);
+  }, [submitExportCancelledRef]);
 
   useEffect(() => {
     if (!draft || isDualMode) {
@@ -645,34 +425,9 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     }
   }, [draft, isDualMode, selectScene]);
 
-  useEffect(() => {
-    return () => {
-      if (cutoutPickerLaunchTimeoutRef.current) {
-        clearTimeout(cutoutPickerLaunchTimeoutRef.current);
-        cutoutPickerLaunchTimeoutRef.current = null;
-      }
-    };
-  }, []);
-
   const closeAllEditorPopups = useCallback(() => {
-    pendingCutoutPickerLaunchRef.current = false;
-    setCutoutPanelMode("library");
-    setCutoutPanelVisible(false);
     closeTool();
   }, [closeTool]);
-
-  /**
-   * 抠图工具面板使用单一 sheet，在“图库 / 说明”之间切换内容，
-   * 避免两个 ActionSheet 连续切换导致 Android 卡死。
-   */
-  useEffect(() => {
-    if (uiState.activeTool === "cutout") {
-      setCutoutPanelVisible(true);
-      return;
-    }
-
-    setCutoutPanelVisible(false);
-  }, [uiState.activeTool]);
 
   /**
    * 返回编辑器页时刷新草稿。
@@ -703,31 +458,6 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     }, [draft?.draftId, reloadDraft]),
   );
 
-  useFocusEffect(
-    useCallback(() => {
-      if (
-        !shouldOpenCutoutGuideFromRoute ||
-        !getAccessToken() ||
-        !draft?.draftId
-      ) {
-        return undefined;
-      }
-
-      if (HIDDEN_DIY_TOOL_KEYS.has("cutout")) {
-        return undefined;
-      }
-
-      if (consumedCutoutGuideReturnRef.current === draft.draftId) {
-        return undefined;
-      }
-
-      consumedCutoutGuideReturnRef.current = draft.draftId;
-      setCutoutPanelMode("guide");
-      openTool("cutout");
-      return undefined;
-    }, [draft?.draftId, openTool, shouldOpenCutoutGuideFromRoute]),
-  );
-
   /**
    * 错误统一用原生弹窗提示，避免静默失败。
    */
@@ -744,263 +474,11 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     ]);
   }, [errorMessage, setErrorMessage]);
 
-  const captureCanvasForExport = useCallback(
-    async (mode: ExportLayerMode, result: ExportCaptureResult = "tmpfile") => {
-      const latestDraft = getCurrentDraft();
-      if (!latestDraft) {
-        throw new Error("latest draft is unavailable for export");
-      }
-
-      // 草稿 ref 是编辑事务的同步真值。显式锁定调用瞬间的对象快照，避免
-      // “翻转后立即确认”时隐藏画布仍读取上一轮 React render 的 draft。
-      setExportDraftSnapshot(latestDraft);
-      setExportLayerMode(mode);
-      exportCanvasReadyRef.current = false;
-      setExportCanvasMounted(true);
-
-      // 工厂印刷图按该机型线稿图的实际像素尺寸导出，上下左右各留出血位；
-      // 与编辑画布“线稿图拉伸铺满”的所见即所得一致。预览合成图与 web 降级
-      // 路径保持屏幕级分辨率，解析失败时同样回退，不阻塞用户流程。
-      // exportPixelSize = 线稿区像素(合成/native 目标)；exportRenderSize =
-      // 导出画布渲染尺寸(点/dp)。两平台 view-shot 输出像素语义不同
-      // (iOS width/height 被当“点”再乘屏密度、Android 精确当像素)，
-      // 统一改为“画布渲染成像素/屏密度、截图按画布物理尺寸输出”，
-      // 使两端截图像素都恰好等于线稿像素，避免 iOS 导出 3 倍大文件。
-      let exportPixelSize: { width: number; height: number } | null = null;
-      let exportRenderSize: { width: number; height: number } | null = null;
-
-      try {
-        if (result === "tmpfile" && mode !== "composite") {
-          const lineArtSize = await traceDiyExportStage(
-            "线稿尺寸查询",
-            mode,
-            () => resolveLineArtPixelSize(
-              latestDraft.product.caseLineImageUri,
-            ),
-          );
-
-          if (lineArtSize) {
-            // 出血位受 FACTORY_EXPORT_BLEED_ENABLED 开关控制;禁用时导出图 = 线稿区
-            // 实际像素,与编辑预览严格所见即所得(合成时居中放入定位图,四周留白)。
-            const bleedPx = FACTORY_EXPORT_BLEED_ENABLED
-              ? FACTORY_BLEED_EXPORT_PX
-              : 0;
-            exportPixelSize = {
-              width: lineArtSize.width + bleedPx * 2,
-              height: lineArtSize.height + bleedPx * 2,
-            };
-            // RN 长度单位是"点/dp":物理像素 = 点/dp × 屏密度。渲染尺寸取
-            // 像素/屏密度,view-shot 不传 width/height 时按画布物理尺寸输出,
-            // 即两平台都得到 exportPixelSize 像素;少部分机型密度非整数引起
-            // 的 1px 舍入由合成侧的 targetWidth/targetHeight(精确线稿像素)兜底。
-            exportRenderSize = {
-              width: Math.round(exportPixelSize.width / PixelRatio.get()),
-              height: Math.round(exportPixelSize.height / PixelRatio.get()),
-            };
-          }
-        }
-
-        setExportCanvasSize(exportRenderSize);
-
-        // 本地素材已在编辑画布中完成解码。导出只等待 React 提交新模式和
-        // 原生完成一轮布局，不再依赖 Android MaskedView 不稳定的 onLoadEnd。
-        await waitForNextFrame();
-        await traceDiyExportStage(
-          "画布就绪等待",
-          mode,
-          () => waitForExportCanvasReady(exportCanvasReadyRef),
-        );
-        await waitForNextFrame(30);
-        const captureTargetRef =
-          result === "data-uri" && mode !== "composite"
-            ? exportTextureAtlasRef.current
-            : exportCanvasRef.current;
-
-        if (!captureTargetRef) {
-          throw new Error("export canvas is unavailable");
-        }
-
-        const captureOptions: Parameters<typeof captureRefWithTimeout>[1] = {
-          format: "png",
-          quality: 1,
-          result,
-        };
-
-        if (exportPixelSize) {
-          // 不再传 width/height:iPhone 密度为 2/3,view-shot 会把该值当“点”
-          // 输出 width×密度 像素(文件 3 倍偏大,Android 又精确当像素,行为不一致);
-          // 画布已按像素/密度渲染,交由画布物理尺寸决定输出像素。
-          captureOptions.useRenderInContext = true;
-        } else if (captureTargetRef === exportCanvasRef.current) {
-          // 离屏导出画布统一走 renderInContext:composite 预览图同样在屏幕外渲染。
-          // iOS Fabric 下 drawViewHierarchyInRect:afterScreenUpdates: 对离屏大视图
-          // 返回失败（"The view cannot be captured..."），renderInContext 官方注释
-          // 明确 work for large views，success 恒 YES；Android 忽略该参数不受影响。
-          captureOptions.useRenderInContext = true;
-        }
-
-        return await traceDiyExportStage(
-          "captureRef截图",
-          mode,
-          () => captureRefWithTimeout(captureTargetRef, captureOptions),
-        );
-      } finally {
-        setExportCanvasSize(null);
-        setExportCanvasMounted(false);
-        exportCanvasReadyRef.current = false;
-        await waitForNextFrame(20);
-        setExportDraftSnapshot(null);
-      }
-    },
-    [getCurrentDraft],
-  );
-
-  const performCaptureOrderPrintImages = useCallback(
-    async (options?: { textureResult?: ExportCaptureResult }) => {
-      const textureResult = options?.textureResult ?? "tmpfile";
-
-      try {
-        await waitForNextFrame(80);
-        const compositeUri = await captureCanvasForExport("composite");
-
-        if (!isDualMode) {
-          const foregroundUri = await captureCanvasForExport(
-            "foreground",
-            textureResult,
-          );
-
-          if (!compositeUri || !foregroundUri) {
-            throw new Error("single-layer export is incomplete");
-          }
-
-          return {
-            renderedPreviewUri: compositeUri,
-            printImg1Uri: foregroundUri,
-            printImg2Uri: undefined,
-          };
-        }
-
-        const backgroundUri = await captureCanvasForExport(
-          "background",
-          textureResult,
-        );
-        const foregroundUri = await captureCanvasForExport(
-          "foreground",
-          textureResult,
-        );
-
-        if (!compositeUri || !backgroundUri || !foregroundUri) {
-          throw new Error("dual-layer export is incomplete");
-        }
-
-        return {
-          renderedPreviewUri: compositeUri,
-          printImg1Uri: backgroundUri,
-          printImg2Uri: foregroundUri,
-        };
-      } finally {
-        setExportLayerMode("composite");
-      }
-    },
-    [captureCanvasForExport, isDualMode],
-  );
-
-  const captureOrderPrintImages = useCallback(
-    async (options?: { textureResult?: ExportCaptureResult; traceSource?: "preview" | "submit" | "save" }) => {
-      const previousTask = exportQueueRef.current;
-      const queuedAt = Date.now();
-      case3dTrace("DIY导出", "截图任务入队", {
-        source: options?.traceSource ?? "未标记",
-        platform: Platform.OS,
-      });
-      const currentTask = previousTask
-        .catch(() => undefined)
-        .then(async () => {
-          const startedAt = Date.now();
-          case3dTrace("DIY导出", "截图开始", {
-            source: options?.traceSource ?? "未标记",
-            platform: Platform.OS,
-            queueWaitMs: case3dElapsedMs(queuedAt),
-          });
-
-          try {
-            const result = await performCaptureOrderPrintImages(options);
-            case3dTrace("DIY导出", "截图完成", {
-              source: options?.traceSource ?? "未标记",
-              platform: Platform.OS,
-              durationMs: case3dElapsedMs(startedAt),
-              hasPreview: Boolean(result.renderedPreviewUri),
-              hasPrintImg1: Boolean(result.printImg1Uri),
-              hasPrintImg2: Boolean(result.printImg2Uri),
-            });
-            return result;
-          } catch (error) {
-            case3dTrace("DIY导出", "截图失败", {
-              source: options?.traceSource ?? "未标记",
-              platform: Platform.OS,
-              durationMs: case3dElapsedMs(startedAt),
-              message: error instanceof Error ? error.message : String(error),
-            }, "error");
-            throw error;
-          }
-        });
-
-      exportQueueRef.current = currentTask.then(
-        () => undefined,
-        () => undefined,
-      );
-
-      return currentTask;
-    },
-    [performCaptureOrderPrintImages],
-  );
-
-  /**
-   * 提交制作必须拿到完整的最新导出结果。
-   * 原生 Image 在 iOS/Android 上可能在导出画布首次挂载后才完成解码，
-   * 因此一次 capture 失败不能被当作业务失败；这里允许有限次数重试。
-   * 不回退旧导出结果，避免用户刚改完图却提交了旧成图。
-   * 重试耗尽必须退出 loading，不能让页面永久停留在“正在生成”。
-   */
-  const captureOrderPrintImagesForSubmit = useCallback(async () => {
-    for (let attempt = 1; attempt <= SUBMIT_EXPORT_MAX_ATTEMPTS; attempt += 1) {
-      try {
-        return await captureOrderPrintImages({ traceSource: "submit" });
-      } catch (error) {
-        if (
-          submitExportCancelledRef.current ||
-          attempt === SUBMIT_EXPORT_MAX_ATTEMPTS
-        ) {
-          throw error;
-        }
-
-        debugLog(
-          "diy-editor",
-          "submit export retry",
-          {
-            attempt,
-            message: error instanceof Error ? error.message : String(error),
-          },
-          "warn",
-        );
-
-        await waitBeforeExportRetry(attempt);
-      }
-    }
-
-    throw new Error("DIY submit export retry limit reached");
-  }, [captureOrderPrintImages]);
-
   /**
    * 打开预览。
    */
   const handleOpenPreview = useCallback(async () => {
     if (previewOpeningRef.current) {
-      return;
-    }
-
-    if (pendingCutoutAsset) {
-      showGlobalToast("请先确认或取消当前抠图结果");
       return;
     }
 
@@ -1155,7 +633,6 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     draft,
     getCurrentDraft,
     isDualMode,
-    pendingCutoutAsset,
     router,
     workspaceMode,
   ]);
@@ -1315,56 +792,6 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     submitting,
   ]);
 
-  /**
-   * 精调页统一删除入口。删除最后一个图层后，先让画布完成删除事务，
-   * 再于下一帧返回概览页，避免空精调页残留或 Fabric 同帧卸载闪动。
-   */
-  const handleDeleteEditorElement = useCallback(
-    (elementId: string) => {
-      const currentDraft = getCurrentDraft();
-      const totalElementCount = currentDraft
-        ? currentDraft.scenes.background.elements.length +
-          currentDraft.scenes.foreground.elements.length
-        : 0;
-      const shouldReturnToOverview =
-        workspaceMode === "fine-editor" && totalElementCount <= 1;
-
-      deleteElementById(elementId);
-
-      if (!shouldReturnToOverview) {
-        return;
-      }
-
-      closeTool();
-      selectElement(undefined);
-      requestAnimationFrame(() => {
-        setWorkspaceMode("overview");
-      });
-    },
-    [
-      closeTool,
-      deleteElementById,
-      getCurrentDraft,
-      selectElement,
-      workspaceMode,
-    ],
-  );
-
-  /**
-   * 双击图片：一键铺满画布或还原 contain 居中，并用 toast 反馈结果。
-   */
-  const handleDoubleTapFillImage = useCallback(
-    (elementId: string) => {
-      const nextContentMode = toggleFillImage(elementId);
-      if (nextContentMode === "cover") {
-        showGlobalToast("已铺满画布，再次双击可还原");
-      } else if (nextContentMode === "contain") {
-        showGlobalToast("已还原居中");
-      }
-    },
-    [toggleFillImage],
-  );
-
   const runImagePicker = useCallback(
     async (source: "library" | "camera") => {
       nativePickerActiveRef.current = true;
@@ -1428,19 +855,9 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
       return;
     }
 
-    if (pendingCutoutAsset) {
-      showGlobalToast("请先确认或取消当前抠图结果");
-      return;
-    }
-
     closeAllEditorPopups();
 
     if (!hasUnsavedChanges) {
-      if (shouldReturnHomeFromLoginFlow) {
-        router.replace("/home");
-        return;
-      }
-
       if (router.canGoBack()) {
         router.back();
         return;
@@ -1455,9 +872,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     closeAllEditorPopups,
     hasUnsavedChanges,
     leaving,
-    pendingCutoutAsset,
     router,
-    shouldReturnHomeFromLoginFlow,
     submitting,
   ]);
 
@@ -1481,11 +896,6 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
       return;
     }
 
-    if (shouldReturnHomeFromLoginFlow) {
-      router.replace("/home");
-      return;
-    }
-
     if (router.canGoBack()) {
       router.back();
       return;
@@ -1497,7 +907,6 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     hasEditableContent,
     leaving,
     router,
-    shouldReturnHomeFromLoginFlow,
   ]);
 
   useFocusEffect(
@@ -1525,11 +934,6 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
   /** 提交制作后直接进入订单确认，订单页继续承接登录和支付。 */
   const handleSubmit = useCallback(async () => {
     if (submitting) {
-      return;
-    }
-
-    if (pendingCutoutAsset) {
-      showGlobalToast("请先确认或取消当前抠图结果");
       return;
     }
 
@@ -1579,7 +983,6 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     captureOrderPrintImagesForSubmit,
     closeAllEditorPopups,
     mode,
-    pendingCutoutAsset,
     router,
     submitDraft,
     submitting,
@@ -1587,11 +990,6 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
 
   const handleRequestSubmit = useCallback(() => {
     if (leaving || submitting) {
-      return;
-    }
-
-    if (pendingCutoutAsset) {
-      showGlobalToast("请先确认或取消当前抠图结果");
       return;
     }
 
@@ -1621,27 +1019,9 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     hasEditableContent,
     isDualMode,
     leaving,
-    pendingCutoutAsset,
     submitting,
   ]);
 
-  /**
-   * 点击画布元素时自动切换到对应场景。
-   */
-  const handlePressElement = useCallback(
-    (element: DiyElement) => {
-      if (!isDualMode && element.scene !== "foreground") {
-        return;
-      }
-
-      if (isDualMode && draft?.activeScene !== element.scene) {
-        return;
-      }
-
-      selectElement(element.id);
-    },
-    [draft?.activeScene, isDualMode, selectElement],
-  );
   const handlePressSelectedText = useCallback(() => {
     const element = selectedElementRef.current;
     if (
@@ -1662,33 +1042,8 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     }
   }, []);
 
-  const handleSelectFineEditorRulerMode = useCallback(
-    (nextMode: DiyEditorRulerMode) => {
-      setEditingTextElementId(undefined);
-      setRulerMode(nextMode);
-      setActiveFineEditorTool(nextMode);
-    },
-    [],
-  );
-
   const handleCutoutSelectedImage = selectedImageCutout.start;
   const handleConfirmSelectedImageCutout = selectedImageCutout.confirm;
-
-  const buildCutoutGuideReturnTo = useCallback(() => {
-    const returnToParams = new URLSearchParams();
-    if (currentDraftId) {
-      returnToParams.set("draftId", currentDraftId);
-    } else {
-      if (modelName) {
-        returnToParams.set("model", modelName);
-      }
-      if (brandName) {
-        returnToParams.set("brand", brandName);
-      }
-    }
-    returnToParams.set("openCutoutGuide", "1");
-    return `/diy-editor?${returnToParams.toString()}`;
-  }, [brandName, currentDraftId, modelName]);
 
   /**
    * 切换工具面板，点击同一个工具时收起。
@@ -1725,122 +1080,18 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
         return;
       }
 
-      if (tool === "cutout" && !requireLogin(buildCutoutGuideReturnTo())) {
-        closeAllEditorPopups();
-        return;
-      }
-
-      if (tool === "cutout") {
-        setCutoutPanelMode(
-          cutoutLibraryAssets.length > 0 ? "library" : "guide",
-        );
-      }
-
       openTool(tool);
     },
     [
-      buildCutoutGuideReturnTo,
       addTextElement,
-      closeAllEditorPopups,
       closeTool,
-      cutoutLibraryAssets.length,
       fineEditorConfirming,
       isAtElementLimit,
       openTool,
-      requireLogin,
       setErrorMessage,
       textEditor.defaultTextStyle,
       uiState.activeTool,
     ],
-  );
-
-  /**
-   * 抠图工具点击上传时，先切到说明视图。
-   */
-  const handleOpenCutoutGuide = useCallback(() => {
-    const isLoggedIn = requireLogin(buildCutoutGuideReturnTo());
-
-    if (!isLoggedIn) {
-      closeAllEditorPopups();
-      return;
-    }
-
-    setCutoutPanelMode("guide");
-  }, [buildCutoutGuideReturnTo, closeAllEditorPopups, requireLogin]);
-
-  /**
-   * 关闭抠图面板。
-   */
-  const handleCloseCutoutPanel = useCallback(() => {
-    setCutoutPanelMode("library");
-    closeTool();
-  }, [closeTool]);
-
-  const handleCancelPendingCutout = useCallback(() => {
-    void dismissPendingCutout();
-  }, [dismissPendingCutout]);
-
-  const handleConfirmPendingCutout = useCallback(() => {
-    if (!pendingCutoutAsset?.id) {
-      return;
-    }
-
-    void addCutoutToCanvas(pendingCutoutAsset.id);
-  }, [addCutoutToCanvas, pendingCutoutAsset?.id]);
-
-  const handleBlockedPendingCutoutClose = useCallback(() => {
-    showGlobalToast("请先确认或取消当前抠图结果");
-  }, []);
-
-  /**
-   * 阅读抠图说明后，正式进入选图与裁剪流程。
-   */
-  const handleAcknowledgeCutoutGuide = useCallback(() => {
-    if (cutoutPickerLaunchLockedRef.current) {
-      return;
-    }
-
-    cutoutPickerLaunchLockedRef.current = true;
-    pendingCutoutPickerLaunchRef.current = true;
-    setCutoutPanelMode("library");
-    closeTool();
-  }, [closeTool]);
-
-  /**
-   * 只有在抠图面板真正关闭之后，才去拉起系统相册。
-   * 这样可以避免 Android 下弹层遮罩和系统面板抢占焦点导致的卡死。
-   */
-  const handleAfterCloseCutoutPanel = useCallback(() => {
-    if (!pendingCutoutPickerLaunchRef.current) {
-      return;
-    }
-
-    pendingCutoutPickerLaunchRef.current = false;
-
-    if (cutoutPickerLaunchTimeoutRef.current) {
-      clearTimeout(cutoutPickerLaunchTimeoutRef.current);
-    }
-
-    cutoutPickerLaunchTimeoutRef.current = setTimeout(() => {
-      cutoutPickerLaunchTimeoutRef.current = null;
-      InteractionManager.runAfterInteractions(() => {
-        nativePickerActiveRef.current = true;
-        void addCutoutFromPicker().finally(() => {
-          nativePickerActiveRef.current = false;
-          cutoutPickerLaunchLockedRef.current = false;
-        });
-      });
-    }, 120);
-  }, [addCutoutFromPicker]);
-
-  /**
-   * 删除图库中的单个抠图结果。
-   */
-  const handleDeleteCutoutAsset = useCallback(
-    (assetId: string) => {
-      void removeCutoutAsset(assetId);
-    },
-    [removeCutoutAsset],
   );
 
   /** 总览操作在逻辑层编排，保留原登录门禁、场景切换与选图完成时序。 */
@@ -1921,7 +1172,12 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     exportCanvasRef,
     exportTextureAtlasRef,
     selectedElementRef,
-    fineEditorScaleBaselines,
+    rulerValue,
+    handleRulerChange,
+    handleDeleteSelected,
+    handleBringLayerToFront,
+    handleSendLayerToBack,
+    handleDeleteLayer,
     exportCanvasReadyRef,
     exportLayerMode,
     exportCanvasMounted,
@@ -1930,8 +1186,6 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     submitting,
     leaving,
     previewing,
-    cutoutPanelVisible,
-    cutoutPanelMode,
     leaveConfirmVisible,
     setLeaveConfirmVisible,
     missingForegroundConfirmVisible,
@@ -1960,13 +1214,10 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     selectedElement,
     activeTransformOverride,
     activeScene,
-    cutoutLibraryAssets,
-    pendingCutoutAsset,
     orderedLayerElements,
     closeTool,
     selectElement,
     updateSceneOpacity,
-    addCutoutToCanvas,
     updateSelectedTextContent,
     expandSelectedTextWidth,
     beginElementGesture,
@@ -1975,7 +1226,6 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     moveLayerToEdgeById,
     shouldShowFineEditorRingLayer,
     assetUriMap,
-    pendingCutoutPreviewUri,
     editingTextElement,
     selectedImageElement,
     imageOutlineEditor,
@@ -2006,14 +1256,6 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     handleCutoutSelectedImage,
     handleConfirmSelectedImageCutout,
     handlePressTool,
-    handleOpenCutoutGuide,
-    handleCloseCutoutPanel,
-    handleCancelPendingCutout,
-    handleConfirmPendingCutout,
-    handleBlockedPendingCutoutClose,
-    handleAcknowledgeCutoutGuide,
-    handleAfterCloseCutoutPanel,
-    handleDeleteCutoutAsset,
     overviewActions,
   };
 }

@@ -618,53 +618,21 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
       ) : null}
     </>
   );
-  const interactiveTextElements = useMemo(
-    () => [
-      ...(showBackgroundLayer ? backgroundElements : []),
-      ...(showForegroundLayer ? foregroundElements : []),
-    ].filter(
-      (element): element is Extract<DiyElement, { type: 'text' }> =>
-        element.type === 'text' &&
-        element.visible &&
-        element.scene === interactiveSceneKey,
-    ),
-    [backgroundElements, foregroundElements, interactiveSceneKey, showBackgroundLayer, showForegroundLayer],
-  );
-  // Android 端画布由 react-native-svg 单一绘制面承载，元素的 onPress 依赖
-  // SVG 虚拟形状命中 + RN Responder，状态切换后常出现"第一次点不到、第二次才能选中"。
-  // 与 iOS 一致，由真实 Pressable 命中层覆盖每个可见元素，让"点空白失焦→点图片恢复"
-  // 和"切换焦点"行为与 iOS 完全一致。
-  //
-  // 命中层必须对当前场景全部可见元素【常驻渲染】：iOS 的 DiyCanvasElement 在元素首次
-  // 加入后一直挂在树上，仅用 pointerEvents 区分是否参与点击；若这里按"当前选中元素"
-  // 排除挂载，首次上传的图片在"失焦→点回"时节点是现场新建的，Fabric 提交未落定前
-  // 这一下命中会落在旧层级上被吞掉（表现为首传后偶发像卡住、多点几次恢复）。
-  // 因此选中与否只切换 pointerEvents，不卸载节点。命中层只对应 shouldClipLayersToCase
-  // 的 SVG 分支；若 showCaseOverlay 关闭元素会退回 DiyCanvasElement Pressable 渲染。
-  const androidHitTargetElements = useMemo(() => {
-    if (Platform.OS !== 'android' || !interactiveSceneKey || !shouldClipLayersToCase) {
-      return [];
-    }
-
-    const allElements: DiyElement[] = [];
-    if (showBackgroundLayer) {
-      allElements.push(...backgroundElements);
-    }
-    if (showForegroundLayer) {
-      allElements.push(...foregroundElements);
-    }
-
-    return allElements.filter(
-      (element) => element.visible && element.scene === interactiveSceneKey,
-    );
-  }, [
-    backgroundElements,
-    foregroundElements,
-    showBackgroundLayer,
-    showForegroundLayer,
-    interactiveSceneKey,
-    shouldClipLayersToCase,
+  // 命中与绘制保持同一底→顶顺序，不按类型分组。选中浮层也必须遵循
+  // 该顺序，否则已选图片的手势区域会挡住视觉上置顶的文字。
+  // 此处合并旧 androidHitTargetElements，不撤销它的首次点击防护：真实
+  // Pressable 常驻、稳定 key、选中仅关闭点击，Android 仍在 onPressIn 选中。
+  // 本批修复重叠层级，不代表已在设备证明所有首次点选/原生提交时序问题消失。
+  const hitTargetElements = useMemo(() => [
+    ...(showBackgroundLayer ? backgroundElements : []),
+    ...(showForegroundLayer ? foregroundElements : []),
+  ].filter((element) => element.visible && element.scene === interactiveSceneKey), [
+    backgroundElements, foregroundElements, interactiveSceneKey,
+    showBackgroundLayer, showForegroundLayer,
   ]);
+  const selectionHitZIndex = Math.max(0,
+    hitTargetElements.findIndex((element) => element.id === selectedElementForOverlay?.id),
+  ) + 1;
 
   // 选中浮层常驻：用 ref 记录最近一次"可见选中"的元素。失焦/重新选中只切换 hidden
   // 与 geometry，不卸载/重建浮层原生子树与 RNGH handler，避免冷启动后首次取焦时
@@ -880,84 +848,39 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
 
       </View>
 
-      {Platform.OS !== 'android' && interactiveSceneKey && !transparentBackground ? (
-        <View
-          pointerEvents="box-none"
-          style={{
-            position: 'absolute',
-            left: canvasOffsetX,
-            top: canvasOffsetY,
-            width: canvasWidth,
-            height: canvasHeight,
-            zIndex: 2,
-          }}>
-          {interactiveTextElements.map((element) => (
+      {/* 命中目标与浮层共享宿主，使原生触摸排序遵循混合图层顺序。
+          目标常驻，只切 pointerEvents；导出不生成命中目标。
+          不按 selectedId 过滤 map，否则失焦后重选会重新创建原生节点，
+          可能再次出现 Fabric 提交前第一次点击落空。 */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0, zIndex: 2 }}>
+        {interactiveSceneKey && !transparentBackground ? hitTargetElements.map((element, index) => {
+          const isSelected = element.id === selectedElementForOverlay?.id;
+          return (
             <Pressable
-              key={`text-hit-target-${element.id}`}
+              key={element.id}
+              collapsable={false}
+              pointerEvents={isSelected ? 'none' : 'auto'}
               accessibilityRole="button"
-              accessibilityLabel={element.text}
-              onPress={() => onPressElement(element)}
+              accessibilityLabel={element.type === 'text' ? element.text : element.type === 'sticker' ? element.label : element.name}
+              disabled={isSelected}
+              // Android 按下即选中，避免等抬手识别造成慢一拍；不是按住直接拖拽，
+              // 拖动由选中浮层接管。后续统一 SVG 也不能直接删掉此原生命中边界。
+              // iOS 保留点击完成时选中。
+              onPressIn={Platform.OS === 'android' ? () => onPressElement(element) : undefined}
+              onPress={Platform.OS !== 'android' ? () => onPressElement(element) : undefined}
               style={{
                 position: 'absolute',
-                left: element.transform.x * renderScale,
-                top: element.transform.y * renderScaleY,
+                left: canvasOffsetX + element.transform.x * renderScale,
+                top: canvasOffsetY + element.transform.y * renderScaleY,
                 width: element.transform.width * renderScale,
                 height: element.transform.height * renderScaleY,
                 transform: [{ rotate: `${element.transform.rotation}deg` }],
+                zIndex: index + 1,
+                backgroundColor: 'rgba(0,0,0,0.001)',
               }}
             />
-          ))}
-        </View>
-      ) : null}
-
-      {Platform.OS === 'android' && androidHitTargetElements.length > 0 ? (
-        <View
-          pointerEvents="box-none"
-          style={{
-            position: 'absolute',
-            left: canvasOffsetX,
-            top: canvasOffsetY,
-            width: canvasWidth,
-            height: canvasHeight,
-            zIndex: 2,
-          }}>
-          {androidHitTargetElements.map((element) => {
-            const elementScaleY = renderScaleY ?? renderScale;
-            const isSelected = element.id === selectedElementForOverlay?.id;
-            const accessibilityLabel =
-              element.type === 'text'
-                ? element.text
-                : element.type === 'sticker'
-                  ? element.label
-                  : element.name;
-            return (
-              <Pressable
-                key={`android-hit-target-${element.id}`}
-                collapsable={false}
-                accessibilityRole="button"
-                accessibilityLabel={accessibilityLabel}
-                disabled={isSelected}
-                // Android 首次点选若等抬手"点击识别"会慢一拍，改为按下即选中；
-                // 本命中层只用于点选，拖拽/缩放/旋转由选中浮层手势接管，无
-                // "按住直接拖拽"语义，按下选中安全。
-                onPressIn={() => onPressElement(element)}
-                style={[
-                  {
-                    position: 'absolute',
-                    left: element.transform.x * renderScale,
-                    top: element.transform.y * elementScaleY,
-                    width: element.transform.width * renderScale,
-                    height: element.transform.height * elementScaleY,
-                    transform: [{ rotate: `${element.transform.rotation}deg` }],
-                    backgroundColor: 'rgba(0,0,0,0.001)',
-                  },
-                  isSelected ? { pointerEvents: 'none' as const } : null,
-                ]}
-              />
-            );
-          })}
-        </View>
-      ) : null}
+          );
+        }) : null}
 
       {overlayElement ? (
         <View
@@ -965,8 +888,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           style={{
             position: 'absolute',
             inset: 0,
-            zIndex: 10000,
-            elevation: 10000,
+            zIndex: selectionHitZIndex,
             overflow: 'visible',
           }}>
           <DiyEditorSelectionOverlay
@@ -999,6 +921,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           />
         </View>
       ) : null}
+      </View>
     </View>
   );
 });

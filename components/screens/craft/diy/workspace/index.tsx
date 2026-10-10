@@ -1,26 +1,26 @@
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from "react-native";
+import { FineEditorToolbar } from './components/fine-editor-toolbar';
+import { WorkspaceExportCanvas } from './components/workspace-export-canvas';
+import { Pressable, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 
-import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from "@/features/diy-editor/constants";
-import type { DiyDraft } from "@/features/diy-editor/types";
-import { FACTORY_BLEED_EXPORT_PX } from "@/features/factory-composite/constants";
 import { DiyEditorCanvas } from "@/components/diy-editor/diy-editor-canvas";
 import { DiyEditorOverview } from "./components/workspace-overview";
-import { DIY_EDITOR_MAX_SCALE, DIY_EDITOR_MIN_SCALE, DiyEditorRuler } from "@/components/diy-editor/diy-editor-ruler";
-import { DiyBackIcon, DiyBringToFrontIcon, DiyFineEditorConfirmIcon, DiyFineEditorDeleteIcon, DiyTextColorIcon, DiyTextIcon } from "@/components/diy-editor/diy-editor-icons";
+import { DiyEditorRuler } from "@/components/diy-editor/diy-editor-ruler";
+import { DiyBackIcon } from "@/components/diy-editor/diy-editor-icons";
 import { DiyEditorOpacitySlider } from "@/components/diy-editor/diy-editor-opacity-slider";
 import { DiyMissingForegroundDialog } from "@/components/diy-editor/diy-missing-foreground-dialog";
-import { DiyCutoutPanel, DiyCutoutResultSheet, DiyImagePanel } from "@/components/diy-editor/panels/diy-editor-panels";
-import { ImageOutlineEditorSheet } from "@/components/screens/craft/diy-editor-workspace/outline/image-outline-editor-sheet";
-import { TextColorEditorSheet } from "@/components/screens/craft/diy-editor-workspace/text/text-color-editor-sheet";
-import { TextFontEditorSheet } from "@/components/screens/craft/diy-editor-workspace/text/text-font-editor-sheet";
-import { TextKeyboardInput } from "@/components/screens/craft/diy-editor-workspace/text/text-keyboard-input";
+import { DiyImagePanel } from "@/components/diy-editor/panels/diy-editor-panels";
+import { ImageOutlineEditorSheet } from "./outline/image-outline-editor-sheet";
+import { TextColorEditorSheet } from "./text/text-color-editor-sheet";
+import { TextFontEditorSheet } from "./text/text-font-editor-sheet";
+import { TextKeyboardInput } from "./text/text-keyboard-input";
 
 import { FineEditorHeader } from './components/fine-editor-header';
 import { FineEditorViewport } from './components/fine-editor-viewport';
 import { DiyWorkspaceLayersPanel } from './components/layers-panel';
-import { DiyLeaveConfirmSheet, DiySelectedImageCutoutDialog } from './components/workspace-dialogs';
-import { useDiyWorkspaceLogic, FACTORY_EXPORT_BLEED_ENABLED, isFullBleedCoverImageElement, DIY_CANVAS_FRAME_TOP, DIY_OPACITY_SLIDER_LEFT, FINE_EDITOR_IMAGE_ICON, FINE_EDITOR_LAYERS_ICON } from './index.logic';
+import { DiyLeaveConfirmSheet } from './components/workspace-dialogs';
+import { DiySelectedImageCutoutDialog } from './cutout/selected-image-cutout-dialog';
+import { useDiyWorkspaceLogic, DIY_OPACITY_SLIDER_LEFT } from './index.logic';
 import type { DiyEditorWorkspaceProps } from './index.type';
 
 /** 组合工作区视图；导出画布保持在精调裁剪容器外，不改变原生截图层级。 */
@@ -32,8 +32,12 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     canvasRef,
     exportCanvasRef,
     exportTextureAtlasRef,
-    selectedElementRef,
-    fineEditorScaleBaselines,
+    rulerValue,
+    handleRulerChange,
+    handleDeleteSelected,
+    handleBringLayerToFront,
+    handleSendLayerToBack,
+    handleDeleteLayer,
     exportCanvasReadyRef,
     exportLayerMode,
     exportCanvasMounted,
@@ -42,8 +46,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     submitting,
     leaving,
     previewing,
-    cutoutPanelVisible,
-    cutoutPanelMode,
     leaveConfirmVisible,
     setLeaveConfirmVisible,
     missingForegroundConfirmVisible,
@@ -72,22 +74,17 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     selectedElement,
     activeTransformOverride,
     activeScene,
-    cutoutLibraryAssets,
-    pendingCutoutAsset,
     orderedLayerElements,
     closeTool,
     selectElement,
     updateSceneOpacity,
-    addCutoutToCanvas,
     updateSelectedTextContent,
     expandSelectedTextWidth,
     beginElementGesture,
     updateSelectedTransform,
     finishElementGesture,
-    moveLayerToEdgeById,
     shouldShowFineEditorRingLayer,
     assetUriMap,
-    pendingCutoutPreviewUri,
     editingTextElement,
     selectedImageElement,
     imageOutlineEditor,
@@ -98,12 +95,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     textStylePreview,
     hasEditorLayers,
     hasPreviewBackground,
-    selectedTransform,
     handleOpenImageOutline,
     fineEditorTopBarActions,
     handleOpenPreview,
     handleConfirmFineEditor,
-    handleDeleteEditorElement,
     handleDoubleTapFillImage,
     handleSelectImageSource,
     handleAfterCloseImagePanel,
@@ -118,14 +113,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     handleCutoutSelectedImage,
     handleConfirmSelectedImageCutout,
     handlePressTool,
-    handleOpenCutoutGuide,
-    handleCloseCutoutPanel,
-    handleCancelPendingCutout,
-    handleConfirmPendingCutout,
-    handleBlockedPendingCutoutClose,
-    handleAcknowledgeCutoutGuide,
-    handleAfterCloseCutoutPanel,
-    handleDeleteCutoutAsset,
     overviewActions,
   } = useDiyWorkspaceLogic({ mode });
 
@@ -200,141 +187,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     );
   }
 
-  const renderExportCanvas = () => {
-    if (!exportCanvasMounted || !exportDraftSnapshot) {
-      return null;
-    }
-
-    // 高分辨率工厂图导出:画布 = 线稿区(出血禁用时)或线稿区 + 四周出血。
-    // 元素坐标系与线稿区对齐(编辑画布"线稿铺满"的所见即所得),出血偏移作为
-    // 元素渲染原点;铺满画布的 cover 背景图向外扩出血逻辑量覆盖出血带。
-    // 出血禁用时 exportBleedPx=0,全部几何退化为"导出图=所见即所得"。
-    const exportBleedPx =
-      exportCanvasSize && FACTORY_EXPORT_BLEED_ENABLED
-        ? FACTORY_BLEED_EXPORT_PX
-        : 0;
-    const exportContentWidth = exportCanvasSize
-      ? exportCanvasSize.width - exportBleedPx * 2
-      : undefined;
-    const exportContentHeight = exportCanvasSize
-      ? exportCanvasSize.height - exportBleedPx * 2
-      : undefined;
-    // displayScale 与内容区对齐，保证 scaleCanvasValue 系计算与元素渲染同一坐标系。
-    const exportDisplayScale = exportContentWidth
-      ? exportContentWidth / scaleSize(DIY_CANVAS_WIDTH)
-      : canvasDisplayScale;
-    // 出血换算回逻辑坐标,用于满幅背景元素外扩(transform 是逻辑单位)。
-    const bleedLogicX = exportContentWidth
-      ? (exportBleedPx * DIY_CANVAS_WIDTH) / exportContentWidth
-      : 0;
-    const bleedLogicY = exportContentHeight
-      ? (exportBleedPx * DIY_CANVAS_HEIGHT) / exportContentHeight
-      : 0;
-    const expandExportScene = (
-      scene: DiyDraft["scenes"][keyof DiyDraft["scenes"]],
-    ) => {
-      if (bleedLogicX <= 0 || bleedLogicY <= 0) {
-        return scene;
-      }
-
-      return {
-        ...scene,
-        elements: scene.elements.map((element) => {
-          if (!isFullBleedCoverImageElement(element)) {
-            return element;
-          }
-
-          const transform = element.transform;
-
-          return {
-            ...element,
-            transform: {
-              ...transform,
-              x: transform.x - bleedLogicX,
-              y: transform.y - bleedLogicY,
-              width: transform.width + bleedLogicX * 2,
-              height: transform.height + bleedLogicY * 2,
-            },
-          };
-        }),
-      };
-    };
-
-    return (
-      <View
-        collapsable={false}
-        pointerEvents="none"
-        style={{
-          position: "absolute",
-          left: -canvasRenderHeight - scaleSize(240),
-          top: insets.top + scaleEditorSize(DIY_CANVAS_FRAME_TOP),
-        }}
-      >
-        <View
-          ref={exportTextureAtlasRef}
-          collapsable={false}
-          renderToHardwareTextureAndroid
-          needsOffscreenAlphaCompositing
-          style={{
-            width: canvasRenderHeight,
-            height: canvasRenderHeight,
-            backgroundColor: "rgba(0,0,0,0)",
-            overflow: "hidden",
-            alignItems: "flex-start",
-            justifyContent: "flex-start",
-          }}
-        >
-          <DiyEditorCanvas
-            key={`${exportDraftSnapshot.updatedAt}:${exportLayerMode}`}
-            ref={exportCanvasRef}
-            backgroundScene={expandExportScene(
-              exportDraftSnapshot.scenes.background,
-            )}
-            foregroundScene={expandExportScene(
-              exportDraftSnapshot.scenes.foreground,
-            )}
-            selectedElement={undefined}
-            assetUriMap={assetUriMap}
-            onPressElement={() => {}}
-            onPressEmpty={() => {}}
-            onBeginGesture={() => {}}
-            onUpdateTransform={() => {}}
-            onFinishGesture={() => {}}
-            viewportScale={1}
-            displayScale={exportDisplayScale}
-            renderWidth={exportCanvasSize?.width}
-            renderHeight={exportCanvasSize?.height}
-            renderContentWidth={exportContentWidth}
-            renderContentHeight={exportContentHeight}
-            renderContentOffsetX={exportBleedPx}
-            renderContentOffsetY={exportBleedPx}
-            interactiveSceneKey={undefined}
-            showBackgroundLayer={
-              exportLayerMode === "background" ||
-              (exportLayerMode === "composite" && isDualMode)
-            }
-            showForegroundLayer={
-              exportLayerMode === "foreground" ||
-              // 组合导出必须包含双层设计，不能跟随当前正在编辑的场景隐藏另一层。
-              exportLayerMode === "composite"
-            }
-            backgroundLayerOpacity={1}
-            showCaseOverlay={exportLayerMode === "composite"}
-            caseBaseImageUri={exportDraftSnapshot.product.caseBaseImageUri}
-            caseBackImageUri={exportDraftSnapshot.product.caseBackImageUri}
-            // 导出图由真机图 + 镜头编辑图 + 用户背景/前景图组成；线稿只用于精调页。
-            caseMaskImageUri={exportDraftSnapshot.product.caseMaskImageUri}
-            transparentBackground={exportLayerMode !== "composite"}
-            ignoreElementOpacity
-            onRenderReadyChange={(ready) => {
-              exportCanvasReadyRef.current = ready;
-            }}
-          />
-        </View>
-      </View>
-    );
-  };
-
   if (workspaceMode === "overview") {
     return (
       <>
@@ -354,7 +206,22 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           onNext={overviewActions.onNext}
           onSubmit={handleRequestSubmit}
         />
-        {renderExportCanvas()}
+        <WorkspaceExportCanvas
+          exportCanvasMounted={exportCanvasMounted}
+          exportDraftSnapshot={exportDraftSnapshot}
+          exportCanvasSize={exportCanvasSize}
+          scaleSize={scaleSize}
+          canvasDisplayScale={canvasDisplayScale}
+          canvasRenderHeight={canvasRenderHeight}
+          insets={insets}
+          scaleEditorSize={scaleEditorSize}
+          exportTextureAtlasRef={exportTextureAtlasRef}
+          exportLayerMode={exportLayerMode}
+          exportCanvasRef={exportCanvasRef}
+          assetUriMap={assetUriMap}
+          isDualMode={isDualMode}
+          exportCanvasReadyRef={exportCanvasReadyRef}
+        />
         <DiyMissingForegroundDialog
           visible={missingForegroundConfirmVisible}
           submitting={submitting}
@@ -491,12 +358,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               onUpdateTransform={updateSelectedTransform}
               onFinishGesture={finishElementGesture}
               onTextContentWidthChange={expandSelectedTextWidth}
-              onDeleteSelected={() => {
-                const currentSelectedElement = selectedElementRef.current;
-                if (currentSelectedElement) {
-                  handleDeleteEditorElement(currentSelectedElement.id);
-                }
-              }}
+              onDeleteSelected={handleDeleteSelected}
               onPressSelectedText={handlePressSelectedText}
               onDoubleTapFillImage={handleDoubleTapFillImage}
               onSelectTransformMode={handleSelectFineEditorRulerMode}
@@ -544,324 +406,49 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             <DiyEditorRuler
               mode={rulerMode}
               disabled={!selectedElement || fineEditorConfirming}
-              value={
-                rulerMode === "rotate"
-                  ? (selectedTransform?.rotation ?? 0)
-                  : selectedElement && selectedTransform
-                    ? Math.max(
-                        DIY_EDITOR_MIN_SCALE,
-                        Math.min(
-                          DIY_EDITOR_MAX_SCALE,
-                          selectedTransform.width /
-                            Math.max(
-                              fineEditorScaleBaselines[selectedElement.id] ??
-                                selectedTransform.width,
-                              1,
-                            ),
-                        ),
-                      )
-                    : 1
-              }
+              value={rulerValue}
               onBegin={beginElementGesture}
-              onChange={(value) => {
-                if (!selectedElement || !selectedTransform) return;
-                if (rulerMode === "rotate") {
-                  updateSelectedTransform({ rotation: value });
-                  return;
-                }
-
-                const current = selectedTransform;
-                const baselineWidth = Math.max(
-                  fineEditorScaleBaselines[selectedElement.id] ?? current.width,
-                  1,
-                );
-                const nextWidth = baselineWidth * value;
-                const ratio = nextWidth / Math.max(current.width, 1);
-                const nextHeight = current.height * ratio;
-                updateSelectedTransform({
-                  width: nextWidth,
-                  height: nextHeight,
-                  x: current.x + (current.width - nextWidth) / 2,
-                  y: current.y + (current.height - nextHeight) / 2,
-                });
-              }}
+              onChange={handleRulerChange}
               onEnd={finishElementGesture}
             />
           </View>
         </View>
       </FineEditorViewport>
 
-      {renderExportCanvas()}
+      <WorkspaceExportCanvas
+        exportCanvasMounted={exportCanvasMounted}
+        exportDraftSnapshot={exportDraftSnapshot}
+        exportCanvasSize={exportCanvasSize}
+        scaleSize={scaleSize}
+        canvasDisplayScale={canvasDisplayScale}
+        canvasRenderHeight={canvasRenderHeight}
+        insets={insets}
+        scaleEditorSize={scaleEditorSize}
+        exportTextureAtlasRef={exportTextureAtlasRef}
+        exportLayerMode={exportLayerMode}
+        exportCanvasRef={exportCanvasRef}
+        assetUriMap={assetUriMap}
+        isDualMode={isDualMode}
+        exportCanvasReadyRef={exportCanvasReadyRef}
+      />
 
-      <View style={{ height: scaleSize(172), position: "relative" }}>
-        <Pressable
-          disabled={fineEditorConfirming}
-          onPress={() => handlePressTool("image")}
-          style={{
-            position: "absolute",
-            left: scaleSize(20),
-            top: scaleSize(26),
-            width: scaleSize(24),
-            height: scaleSize(36),
-          }}
-        >
-          <Image
-            source={FINE_EDITOR_IMAGE_ICON}
-            resizeMode="contain"
-            style={{ width: "100%", height: "100%" }}
-          />
-        </Pressable>
-
-        <View
-          style={{
-            position: "absolute",
-            left: scaleSize(65),
-            top: scaleSize(16),
-            width: scaleSize(245),
-            height: scaleSize(56),
-            borderRadius: scaleSize(28),
-            borderWidth: 0.5,
-            borderColor: "rgba(34,34,34,0.1)",
-            overflow: "hidden",
-          }}
-        >
-          <ScrollView
-            horizontal
-            bounces={false}
-            scrollEnabled={!fineEditorConfirming}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{
-              flexGrow: 1,
-              height: "100%",
-              paddingHorizontal: scaleSize(8),
-              alignItems: "center",
-              gap: scaleSize(4),
-              justifyContent: "center",
-            }}
-          >
-            {fineEditorTopBarActions.map((item) => (
-              <Pressable
-                key={item.key}
-                disabled={!selectedElement || fineEditorConfirming}
-                onPress={item.onPress}
-                style={{
-                  width: scaleSize(57),
-                  height: scaleSize(42),
-                  alignItems: "center",
-                  justifyContent: "flex-start",
-                  opacity: selectedElement ? 1 : 0.35,
-                }}
-              >
-                {item.key === "front" ? (
-                  <View
-                    style={{
-                      marginTop: scaleSize(4),
-                      width: scaleSize(16),
-                      height: scaleSize(16),
-                    }}
-                  >
-                    <DiyBringToFrontIcon
-                      size={scaleSize(16)}
-                      color="rgba(28,28,30,0.7)"
-                    />
-                  </View>
-                ) : item.key === "font" ? (
-                  <View style={{ marginTop: scaleSize(4), width: scaleSize(16), height: scaleSize(16) }}>
-                    <DiyTextIcon size={scaleSize(16)} color="rgba(28,28,30,0.7)" />
-                  </View>
-                ) : item.key === "color" ? (
-                  <View style={{ marginTop: scaleSize(4), width: scaleSize(16), height: scaleSize(16) }}>
-                    <DiyTextColorIcon size={scaleSize(16)} color="rgba(28,28,30,0.7)" />
-                  </View>
-                ) : (
-                  <Image
-                    source={item.icon!}
-                    resizeMode="contain"
-                    style={{
-                      marginTop: scaleSize(4),
-                      width: scaleSize(16),
-                      height: scaleSize(16),
-                    }}
-                  />
-                )}
-                <Text
-                  style={{
-                    marginTop: scaleSize(4),
-                    width: scaleSize(57),
-                    color: "rgba(28,28,30,0.7)",
-                    fontSize: scaleSize(12),
-                    textAlign: "center",
-                  }}
-                >
-                  {item.label}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-
-        <Pressable
-          disabled={fineEditorConfirming}
-          onPress={() => handlePressTool("layers")}
-          style={{
-            position: "absolute",
-            left: scaleSize(331),
-            top: scaleSize(26),
-            width: scaleSize(24),
-            height: scaleSize(36),
-          }}
-        >
-          <Image
-            source={FINE_EDITOR_LAYERS_ICON}
-            resizeMode="contain"
-            style={{ width: "100%", height: "100%" }}
-          />
-        </Pressable>
-
-        <ScrollView
-          horizontal
-          bounces={false}
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: scaleSize(17), paddingHorizontal: scaleSize(4) }}
-          style={{
-            position: "absolute",
-            left: scaleSize(84),
-            right: scaleSize(84),
-            top: scaleSize(96),
-            height: scaleSize(34),
-          }}
-        >
-          {[
-            { key: "scale", label: "缩放" },
-            { key: "rotate", label: "旋转" },
-            { key: "cutout", label: "抠图" },
-            { key: "outline", label: "描边" },
-            { key: "text", label: "文字" },
-          ].map((item) => {
-            const isRulerMode = item.key === "scale" || item.key === "rotate";
-            const active = activeFineEditorTool === item.key;
-            const enabled =
-              (isRulerMode &&
-                !fineEditorConfirming &&
-                !isCuttingOut) ||
-              (item.key === "cutout" &&
-                selectedElement?.type === "image" &&
-                !fineEditorConfirming &&
-                !isCuttingOut) ||
-              (item.key === "outline" &&
-                Boolean(selectedImageElement) &&
-                !fineEditorConfirming &&
-                !isCuttingOut) ||
-              (item.key === "text" && !fineEditorConfirming && !isCuttingOut);
-
-            return (
-              <Pressable
-                key={item.key}
-                disabled={!enabled}
-                onPress={() => {
-                  if (item.key === "scale" || item.key === "rotate") {
-                    handleSelectFineEditorRulerMode(item.key);
-                    return;
-                  }
-
-                  if (item.key === "cutout") {
-                    setActiveFineEditorTool("cutout");
-                    void handleCutoutSelectedImage();
-                    return;
-                  }
-
-                  if (item.key === "outline") {
-                    setActiveFineEditorTool("outline");
-                    handleOpenImageOutline();
-                    return;
-                  }
-
-                  if (item.key === "text") {
-                    setActiveFineEditorTool("text");
-                    handlePressTool("text");
-                  }
-                }}
-                style={{
-                  width: scaleSize(32),
-                  height: scaleSize(30),
-                  position: "relative",
-                  alignItems: "center",
-                  opacity: enabled ? 1 : 0.35,
-                }}
-              >
-                <Text
-                  style={{
-                    width: scaleSize(32),
-                    color: active ? "#1C1C1E" : "rgba(28,28,30,0.5)",
-                    fontSize: scaleSize(14),
-                    textAlign: "center",
-                  }}
-                >
-                  {item.label}
-                </Text>
-                {active ? (
-                  <View
-                    style={{
-                      position: "absolute",
-                      left: 0,
-                      bottom: 0,
-                      width: scaleSize(32),
-                      height: scaleSize(2),
-                      backgroundColor: "#1C1C1E",
-                    }}
-                  />
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        <Pressable
-          disabled={!selectedElement || fineEditorConfirming}
-          onPress={() => {
-            const currentSelectedElement = selectedElementRef.current;
-            if (currentSelectedElement) {
-              handleDeleteEditorElement(currentSelectedElement.id);
-            }
-          }}
-          style={{
-            position: "absolute",
-            left: scaleSize(20),
-            top: scaleSize(88),
-            width: scaleSize(50),
-            height: scaleSize(50),
-            borderRadius: scaleSize(25),
-            backgroundColor: "#1C1C1E",
-            alignItems: "center",
-            justifyContent: "center",
-            opacity: selectedElement && !fineEditorConfirming ? 1 : 0.32,
-          }}
-        >
-          <DiyFineEditorDeleteIcon size={scaleSize(24)} />
-        </Pressable>
-        <Pressable
-          disabled={!hasEditorLayers || fineEditorConfirming}
-          onPress={() => void handleConfirmFineEditor()}
-          style={{
-            position: "absolute",
-            right: scaleSize(20),
-            top: scaleSize(88),
-            width: scaleSize(50),
-            height: scaleSize(50),
-            borderRadius: scaleSize(25),
-            backgroundColor: "#1C1C1E",
-            alignItems: "center",
-            justifyContent: "center",
-            opacity: hasEditorLayers && !fineEditorConfirming ? 1 : 0.32,
-          }}
-        >
-          {fineEditorConfirming ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
-          ) : (
-            <DiyFineEditorConfirmIcon size={scaleSize(25)} />
-          )}
-        </Pressable>
-      </View>
+      <FineEditorToolbar
+        scaleSize={scaleSize}
+        fineEditorConfirming={fineEditorConfirming}
+        handlePressTool={handlePressTool}
+        fineEditorTopBarActions={fineEditorTopBarActions}
+        selectedElement={selectedElement}
+        activeFineEditorTool={activeFineEditorTool}
+        isCuttingOut={isCuttingOut}
+        selectedImageElement={selectedImageElement}
+        handleSelectFineEditorRulerMode={handleSelectFineEditorRulerMode}
+        setActiveFineEditorTool={setActiveFineEditorTool}
+        handleCutoutSelectedImage={handleCutoutSelectedImage}
+        handleOpenImageOutline={handleOpenImageOutline}
+        handleDeleteSelected={handleDeleteSelected}
+        hasEditorLayers={hasEditorLayers}
+        handleConfirmFineEditor={handleConfirmFineEditor}
+      />
 
       <ImageOutlineEditorSheet editor={imageOutlineEditor} />
       <TextFontEditorSheet editor={textEditor} />
@@ -882,49 +469,16 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         onSelectFromAlbum={() => handleSelectImageSource("library")}
       />
 
-      <DiyCutoutPanel
-        visible={cutoutPanelVisible}
-        mode={cutoutPanelMode}
-        onClose={handleCloseCutoutPanel}
-        onAfterClose={handleAfterCloseCutoutPanel}
-        libraryAssets={cutoutLibraryAssets}
-        assetUriMap={assetUriMap}
-        onPressAdd={handleOpenCutoutGuide}
-        onAcknowledgeGuide={handleAcknowledgeCutoutGuide}
-        onDeleteCutout={handleDeleteCutoutAsset}
-        onSelectCutout={(assetId) => {
-          void addCutoutToCanvas(assetId);
-        }}
-      />
-
       <DiyWorkspaceLayersPanel
         visible={uiState.activeTool === "layers"}
         onClose={closeTool}
         layers={orderedLayerElements}
         selectedElementId={selectedElement?.id}
         assetUriMap={assetUriMap}
-        onSelectLayer={(elementId) => selectElement(elementId)}
-        onBringLayerToFront={(elementId) => {
-          selectElement(elementId);
-          moveLayerToEdgeById(elementId, "front");
-        }}
-        onSendLayerToBack={(elementId) => {
-          selectElement(elementId);
-          moveLayerToEdgeById(elementId, "back");
-        }}
-        onDeleteLayer={(elementId) => {
-          selectElement(elementId);
-          handleDeleteEditorElement(elementId);
-        }}
-      />
-
-      <DiyCutoutResultSheet
-        visible={Boolean(pendingCutoutAsset)}
-        previewUri={pendingCutoutPreviewUri}
-        onClose={handleBlockedPendingCutoutClose}
-        onCancel={handleCancelPendingCutout}
-        onConfirm={handleConfirmPendingCutout}
-        closeOnOverlayPress={false}
+        onSelectLayer={selectElement}
+        onBringLayerToFront={handleBringLayerToFront}
+        onSendLayerToBack={handleSendLayerToBack}
+        onDeleteLayer={handleDeleteLayer}
       />
 
       <DiySelectedImageCutoutDialog

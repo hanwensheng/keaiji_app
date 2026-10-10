@@ -6,6 +6,9 @@ import type { useDiyWorkspaceLogic } from './index.logic';
 /** 工作区沿用旧版工艺模式，页面不创建第二份领域状态。 */
 export type DiyEditorWorkspaceProps = { mode: 'single' | 'dual' };
 
+/** 精修高亮仍由工作区持有，各操作 Hook 只请求切换，不复制页面状态。 */
+export type FineEditorTool = 'scale' | 'rotate' | 'cutout' | 'outline' | 'text';
+
 export type SelectedImageCutoutState = {
   status: "processing" | "success" | "failure";
   sourceUri: string;

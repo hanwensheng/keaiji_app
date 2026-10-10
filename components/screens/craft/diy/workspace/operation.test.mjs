@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+/** 用轻量 Hook 驱动器执行真实操作闭包；不模拟原生绘制或 React 生命周期验收。 */
+function loadHook(path, dependencies = {}) {
+  const states = [];
+  let cursor = 0;
+  const effects = [];
+  const react = {
+    useCallback: (callback) => callback,
+    useMemo: (callback) => callback(),
+    useRef: (value) => ({ current: value }),
+    useEffect: (callback) => effects.push(callback),
+    useState: (initial) => {
+      const index = cursor++;
+      if (!(index in states)) states[index] = initial;
+      return [states[index], (value) => { states[index] = typeof value === 'function' ? value(states[index]) : value; }];
+    },
+  };
+  const module = { exports: {} };
+  const frames = [];
+  const code = ts.transpileModule(read(path), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  runInNewContext(code, {
+    module, exports: module.exports,
+    requestAnimationFrame: (callback) => frames.push(callback),
+    require: (name) => {
+      if (name === 'react') return react;
+      if (name in dependencies) return dependencies[name];
+      if (name.endsWith('diy-editor-ruler')) return { DIY_EDITOR_MIN_SCALE: 0.1, DIY_EDITOR_MAX_SCALE: 10 };
+      if (name.endsWith('toast-service')) return { showGlobalToast: () => {} };
+      throw new Error('未提供测试依赖：' + name);
+    },
+  });
+  return {
+    render: (name, options) => { cursor = 0; effects.length = 0; return module.exports[name](options); },
+    runEffects: () => effects.splice(0).forEach((effect) => effect()),
+    frames,
+  };
+}
+
+test('S4 刻度尺保持中心比例、旋转只改角度、无选中不写回', () => {
+  const runner = loadHook('./transform/use-transform-editor.ts');
+  const patches = [];
+  const events = [];
+  const options = {
+    selectedElement: { id: 'image', transform: { x: 10, y: 20, width: 100, height: 50, rotation: 30 } },
+    workspaceMode: 'fine-editor', rulerMode: 'scale',
+    updateSelectedTransform: (patch) => patches.push(JSON.parse(JSON.stringify(patch))),
+    beginElementGesture: () => {}, finishElementGesture: () => {}, flipSelectedElement: () => {},
+    toggleFillImage: () => 'cover',
+    setEditingTextElementId: (value) => events.push(['text', value]),
+    setRulerMode: (value) => events.push(['ruler', value]),
+    setActiveFineEditorTool: (value) => events.push(['tool', value]),
+  };
+  runner.render('useTransformEditor', options);
+  runner.runEffects();
+  let editor = runner.render('useTransformEditor', options);
+  editor.handleRulerChange(2);
+  assert.deepEqual(patches.pop(), { width: 200, height: 100, x: -40, y: -5 });
+  editor.handleSelectFineEditorRulerMode('rotate');
+  assert.deepEqual(events, [['text', undefined], ['ruler', 'rotate'], ['tool', 'rotate']]);
+  editor = runner.render('useTransformEditor', { ...options, rulerMode: 'rotate' });
+  editor.handleRulerChange(90);
+  assert.deepEqual(patches.pop(), { rotation: 90 });
+  runner.render('useTransformEditor', { ...options, selectedElement: undefined }).handleRulerChange(3);
+  assert.equal(patches.length, 0);
+  editor = runner.render('useTransformEditor', { ...options, activeTransformOverride: { elementId: 'image', transform: { width: 200, height: 100, x: -40, y: -5, rotation: 45 } } });
+  assert.equal(editor.rulerValue, 2);
+});
+
+test('S4 图层门禁、先选再排序、末层删除下一帧回总览', () => {
+  const runner = loadHook('./layers/use-layer-editor.ts');
+  const events = [];
+  const options = {
+    draft: { activeScene: 'background' }, isDualMode: true, workspaceMode: 'fine-editor',
+    getCurrentDraft: () => ({ scenes: { background: { elements: [{}] }, foreground: { elements: [] } } }),
+    selectElement: (id) => events.push(['select', id]), closeTool: () => events.push(['close']),
+    deleteElementById: (id) => events.push(['delete', id]),
+    moveLayerToEdgeById: (id, edge) => events.push(['move', id, edge]),
+    setWorkspaceMode: (mode) => events.push(['mode', mode]),
+    selectedElementRef: { current: { id: 'last' } },
+    duplicateSelectedElement: () => {}, moveSelectedLayerToEdge: () => {},
+  };
+  const editor = runner.render('useLayerEditor', options);
+  editor.handlePressElement({ id: 'wrong', scene: 'foreground' });
+  assert.equal(events.length, 0);
+  editor.handleBringLayerToFront('last');
+  assert.deepEqual(events.splice(0), [['select', 'last'], ['move', 'last', 'front']]);
+  editor.handleDeleteSelected();
+  assert.deepEqual(events.splice(0), [['delete', 'last'], ['close'], ['select', undefined]]);
+  assert.equal(runner.frames.length, 1);
+  runner.frames.shift()();
+  assert.deepEqual(events, [['mode', 'overview']]);
+});
+
+test('S5 抠图只处理 image，结果确认后才调用领域写回', async () => {
+  const runner = loadHook('./cutout/use-selected-image-cutout.ts');
+  const events = [];
+  const result = { status: 'success', sourceUri: 'original', preparedCutout: { elementId: 'image' } };
+  const options = {
+    selectedElement: { id: 'image', type: 'image', assetId: 'asset' }, assetUriMap: { asset: 'original' },
+    fineEditorConfirming: false, isCuttingOut: false,
+    cutoutSelectedImage: async () => { events.push('request'); return result; },
+    confirmSelectedImageCutout: async () => { events.push('write'); return { status: 'success' }; },
+    setErrorMessage: (message) => events.push(message),
+  };
+  await runner.render('useSelectedImageCutout', { ...options, selectedElement: { type: 'text' } }).start();
+  assert.equal(events.length, 0);
+  await runner.render('useSelectedImageCutout', options).start();
+  assert.deepEqual(events, ['request']);
+  let editor = runner.render('useSelectedImageCutout', options);
+  assert.equal(editor.state.status, 'success');
+  await editor.confirm();
+  assert.deepEqual(events, ['request', 'write']);
+  assert.equal(runner.render('useSelectedImageCutout', options).state, null);
+  await runner.render('useSelectedImageCutout', { ...options, isCuttingOut: true }).start();
+  assert.equal(events.length, 2);
+});
+
+test('S5 描边预览不写草稿，换选中对象不得确认旧预览', () => {
+  const runner = loadHook('./outline/use-image-outline-editor.ts', {
+    '@/features/diy-editor/constants': { DIY_DEFAULT_IMAGE_OUTLINE_COLOR: '#000000', DIY_DEFAULT_IMAGE_OUTLINE_WIDTH: 2, DIY_IMAGE_OUTLINE_COLOR_PRESETS: ['#000000'], DIY_IMAGE_OUTLINE_WIDTH_PRESETS: [0, 2, 4] },
+    '@/hooks/use-design-scale': { useDesignScale: () => ({ scaleSize: (value) => value }) },
+  });
+  const patches = [];
+  const options = { selectedImageElement: { id: 'first' }, disabled: false, updateSelectedImageOutline: (patch) => patches.push(patch) };
+  runner.render('useImageOutlineEditor', options).open();
+  let editor = runner.render('useImageOutlineEditor', options);
+  editor.selectWidth(4);
+  editor = runner.render('useImageOutlineEditor', options);
+  assert.equal(editor.outlinePreview.outlineWidth, 4);
+  assert.equal(patches.length, 0);
+  editor = runner.render('useImageOutlineEditor', { ...options, selectedImageElement: { id: 'second' } });
+  assert.equal(editor.outlinePreview, undefined);
+  editor.confirm();
+  assert.equal(patches.length, 0);
+  runner.render('useImageOutlineEditor', options).open();
+  runner.render('useImageOutlineEditor', options).confirm();
+  assert.equal(patches.length, 1);
+});
+
+test('S5 文字颜色取消不写回、确认只写当前对象，字体失败可重试', async () => {
+  let failFonts = true;
+  const runner = loadHook('./text/use-text-editor.ts', {
+    '@/features/diy-editor/constants': { DIY_TEXT_COLOR_PRESETS: ['#000000'] },
+    '../index.api': { listRemoteDiyFonts: async () => { if (failFonts) throw new Error('字体目录失败'); return []; } },
+  });
+  const patches = [];
+  const options = { selectedTextElement: { id: 'text', color: '#000000' }, disabled: false, updateSelectedTextStyle: (patch) => patches.push(patch) };
+  runner.render('useTextEditor', options).openColor();
+  let editor = runner.render('useTextEditor', options);
+  editor.selectColor('#FFFFFF');
+  editor = runner.render('useTextEditor', options);
+  assert.equal(editor.textColorPreview.color, '#FFFFFF');
+  editor.closeColor();
+  assert.equal(patches.length, 0);
+  runner.render('useTextEditor', options).openColor();
+  runner.render('useTextEditor', options).confirmColor();
+  assert.equal(patches.length, 1);
+  runner.render('useTextEditor', options).openColor();
+  runner.render('useTextEditor', { ...options, selectedTextElement: { id: 'other', color: '#FFFFFF' } }).confirmColor();
+  assert.equal(patches.length, 1);
+  await runner.render('useTextEditor', options).retryFonts();
+  assert.equal(runner.render('useTextEditor', options).fontListStatus, 'error');
+  failFonts = false;
+  await runner.render('useTextEditor', options).retryFonts();
+  assert.equal(runner.render('useTextEditor', options).fontListStatus, 'ready');
+});

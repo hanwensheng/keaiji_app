@@ -11,12 +11,16 @@ const newSource = parse(read('./index.tsx'));
 const logicSource = parse(read('./index.logic.ts'));
 const findFunction = (source, name) => source.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === name);
 
-/** 忽略缩进和注释，保留字符串、数字、操作符与执行顺序。 */
+/** JSX 不能用普通 scanner 比较：它会把标签间文本吞成大块。
+ * 比较语法树的节点类型/字面量/子节点顺序，忽略注释、引号风格与纯排版空白。 */
 function tokens(text) {
-  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, text);
-  const result = [];
-  while (scanner.scan() !== ts.SyntaxKind.EndOfFileToken) result.push(scanner.getTokenText());
-  return result;
+  const walk = (node) => {
+    if (ts.isJsxText(node) && !node.text.trim()) return null;
+    const children = [];
+    ts.forEachChild(node, (child) => { const value = walk(child); if (value) children.push(value); });
+    return [node.kind, !ts.isSourceFile(node) && typeof node.text === 'string' ? node.text.trim() : null, children];
+  };
+  return walk(parse(text));
 }
 
 function findNodes(node, predicate) {
@@ -29,15 +33,21 @@ function findNodes(node, predicate) {
   return result;
 }
 
-test('工作区状态、Hook 顺序、事件与导出队列原样迁入逻辑层', () => {
-  const oldBody = findFunction(oldSource, 'DiyEditorWorkspace').body.statements;
-  const newBody = findFunction(logicSource, 'useDiyWorkspaceLogic').body.statements;
-  const split = oldBody.findIndex((node) => ts.isIfStatement(node) && node.expression.getText(oldSource) === 'isLoading');
-  assert.ok(split > 0);
-  assert.deepEqual(
-    newBody.slice(0, split).map((node) => tokens(node.getText(logicSource))),
-    oldBody.slice(0, split).map((node) => tokens(node.getText(oldSource))),
-  );
+test('拆分后保存、精调确认、选图与串行导出闭包保持原执行顺序', () => {
+  // 图库已明确废弃，不再要求整个主 Hook 与旧版逐字一致；保留高风险事务对照。
+  const initializer = (source, name) => findNodes(source, (node) =>
+    ts.isVariableDeclaration(node) && node.name.getText(source) === name)[0]?.initializer;
+  const exportSource = parse(read('./use-diy-export.ts'));
+  for (const name of ['handleSave', 'handleConfirmFineEditor', 'runImagePicker',
+    'launchPendingImagePicker', 'handleSelectImageSource', 'handleAfterCloseImagePanel']) {
+    assert.deepEqual(tokens(initializer(logicSource, name).getText(logicSource)),
+      tokens(initializer(oldSource, name).getText(oldSource)), name);
+  }
+  for (const name of ['captureCanvasForExport', 'performCaptureOrderPrintImages',
+    'captureOrderPrintImages', 'captureOrderPrintImagesForSubmit']) {
+    assert.deepEqual(tokens(initializer(exportSource, name).getText(exportSource)),
+      tokens(initializer(oldSource, name).getText(oldSource)), name);
+  }
   assert.equal(findNodes(logicSource, (node) => ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)).length, 0);
 });
 
@@ -67,7 +77,7 @@ test('总览视图迁移仅变更依赖路径与类型位置', () => {
 test('顶部栏与可视区展开后布局一致，导出画布仍是可视区兄弟节点', () => {
   const oldBody = findFunction(oldSource, 'DiyEditorWorkspace').body;
   const newBody = findFunction(newSource, 'DiyEditorWorkspace').body;
-  const oldReturn = oldBody.statements.at(-1).expression.getText(oldSource);
+  let oldReturn = oldBody.statements.at(-1).expression.getText(oldSource);
   let newReturn = newBody.statements.at(-1).expression.getText(newSource);
   const headerSource = parse(read('./components/fine-editor-header.tsx'));
   const header = findFunction(headerSource, 'FineEditorHeader').body.statements.at(-1).expression.expression.getText(headerSource);
@@ -75,13 +85,47 @@ test('顶部栏与可视区展开后布局一致，导出画布仍是可视区�
   const viewport = findFunction(viewportSource, 'FineEditorViewport').body.statements.at(-1).expression.expression;
   const headerUse = findNodes(newBody, (node) => ts.isJsxSelfClosingElement(node) && node.tagName.getText(newSource) === 'FineEditorHeader')[0];
   const viewportUse = findNodes(newBody, (node) => ts.isJsxElement(node) && node.openingElement.tagName.getText(newSource) === 'FineEditorViewport')[0];
+  const toolbarSource = parse(read('./components/fine-editor-toolbar.tsx'));
+  const toolbar = findFunction(toolbarSource, 'FineEditorToolbar').body.statements.at(-1).expression.expression.getText(toolbarSource);
+  const toolbarUse = findNodes(newBody, (node) => ts.isJsxSelfClosingElement(node) && node.tagName.getText(newSource) === 'FineEditorToolbar')[0];
+  newReturn = newReturn.replace(toolbarUse.getText(newSource), toolbar);
+  // 只删除明确废弃的图库 UI；有效图片抠图弹窗不在这两个节点中。
+  for (const node of findNodes(oldBody, (node) => ts.isJsxSelfClosingElement(node) &&
+    ['DiyCutoutPanel', 'DiyCutoutResultSheet'].includes(node.tagName.getText(oldSource)))) {
+    oldReturn = oldReturn.replace(node.getText(oldSource), '');
+  }
+  for (const node of findNodes(oldBody, (node) => ts.isJsxExpression(node) &&
+    node.expression && ts.isCallExpression(node.expression) && node.expression.expression.getText(oldSource) === 'renderExportCanvas')) {
+    oldReturn = oldReturn.replace(node.getText(oldSource), '<ExportCanvas />');
+  }
+  for (const node of findNodes(newBody, (node) => ts.isJsxSelfClosingElement(node) && node.tagName.getText(newSource) === 'WorkspaceExportCanvas')) {
+    newReturn = newReturn.replace(node.getText(newSource), '<ExportCanvas />');
+  }
   newReturn = newReturn.replaceAll('DiyWorkspaceLayersPanel', 'DiyLayersPanel')
     .replace(headerUse.getText(newSource), header)
     .replace(viewportUse.openingElement.getText(newSource), viewport.openingElement.getText(viewportSource))
     .replace(viewportUse.closingElement.getText(newSource), viewport.closingElement.getText(viewportSource));
+  // 仅归一化已拆出的事件/值绑定；其行为由 operation.test.mjs 运行验证。
+  const oldAttributes = findNodes(oldBody, ts.isJsxAttribute);
+  const newAttributes = findNodes(newBody, ts.isJsxAttribute);
+  for (const [tag, name] of [
+    ['DiyEditorCanvas', 'onDeleteSelected'], ['DiyEditorRuler', 'value'], ['DiyEditorRuler', 'onChange'],
+    ['DiyLayersPanel', 'onSelectLayer'], ['DiyLayersPanel', 'onBringLayerToFront'],
+    ['DiyLayersPanel', 'onSendLayerToBack'], ['DiyLayersPanel', 'onDeleteLayer'],
+  ]) {
+    const matches = (attr, source, expected) => attr.name.getText(source) === name && attr.parent.parent.tagName?.getText(source) === expected;
+    const oldAttr = oldAttributes.find((attr) => matches(attr, oldSource, tag));
+    const newAttr = newAttributes.find((attr) => matches(attr, newSource, tag === 'DiyLayersPanel' ? 'DiyWorkspaceLayersPanel' : tag));
+    assert.ok(oldAttr && newAttr, tag + '.' + name);
+    oldReturn = oldReturn.replace(oldAttr.getText(oldSource), newAttr.getText(newSource));
+  }
+  const oldDelete = oldAttributes.find((attr) => attr.name.getText(oldSource) === 'onPress' && attr.getText(oldSource).includes('const currentSelectedElement = selectedElementRef.current'));
+  assert.ok(oldDelete);
+  oldReturn = oldReturn.replace(oldDelete.getText(oldSource), 'onPress={handleDeleteSelected}');
   assert.deepEqual(tokens(newReturn), tokens(oldReturn));
-  assert.equal(findNodes(viewportUse, (node) => ts.isCallExpression(node) && node.expression.getText(newSource) === 'renderExportCanvas').length, 0);
-  const exportDeclaration = (body, source) => findNodes(body, (node) => ts.isVariableDeclaration(node) && node.name.getText(source) === 'renderExportCanvas')[0].initializer.getText(source);
-  assert.deepEqual(tokens(exportDeclaration(newBody, newSource)), tokens(exportDeclaration(oldBody, oldSource)));
+  assert.equal(findNodes(viewportUse, (node) => ts.isJsxSelfClosingElement(node) && node.tagName.getText(newSource) === 'WorkspaceExportCanvas').length, 0);
+  const exportSource = parse(read('./components/workspace-export-canvas.tsx'));
+  const oldExport = findNodes(oldBody, (node) => ts.isVariableDeclaration(node) && node.name.getText(oldSource) === 'renderExportCanvas')[0].initializer.body;
+  assert.deepEqual(tokens(findFunction(exportSource, 'WorkspaceExportCanvas').body.getText(exportSource)), tokens(oldExport.getText(oldSource)));
   assert.ok(read('../index.tsx').includes("from './workspace'"));
 });

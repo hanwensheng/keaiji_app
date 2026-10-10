@@ -174,6 +174,12 @@ Material cannot be opened before an effect is selected.
 
 ### 4.3 DIY Editor
 
+2026-10-10 本批收窄：底部工具区/隐藏导出画布与串行截图分别迁入 FineEditorToolbar、WorkspaceExportCanvas、useDiyExport；保存/导航锁仍在主逻辑，S6 未全部完成。字体恢复改用草稿/字体集合依赖，避免移动/改色重复刷新；共享画布修复选中图片浮层挡住置顶文字的命中层级。新工作区只保留当前图片接口抠图，旧图库接线删除；旧领域/仓储/API 消费者随 S7/D4 清理。28 项测试、TypeScript 通过，Lint 0 错误/19 既有警告；无 Computer Use，双端重叠选中、截图和登录回跳待设备验收。性能债优先级、准确回退与剩余边界见 ui-operation-steps.md 第 10 节。
+
+2026-10-10 首批代码交付：S4 transform/layers 操作 Hook 已接线；S5 text/outline/cutout 实际 UI/Hook 已迁入 workspace 新目录，原 UI/事件保持，字体数据经 index.api.ts，预览派生归功能 Hook。跨功能协调仍在主逻辑，旧领域/画布未换，设备验收待完成。撤销/重做无消费者，不再列历史回归能力；D3 在旧 diy-editor 领域重构时删除历史栈/方法/图标，保留手势事务和草稿提交。详见 ui-operation-steps.md 第 9 节及 D3。
+
+2026-10-10 任务细化（尚未实现）：S4-A/B/C 收口变换、图层操作与历史回归；S5-A/B/C 分别迁移文字、描边、选中图片抠图，共用旧领域状态。贴纸已明确废弃，D1 清理专用入口/死代码，D2 随 S7 删除 v2 类型及渲染/导出消费分支，不清设备数据。来源、边界、验证与回退见 docs/diy-rebuild/ui-operation-steps.md 第 8 节。
+
 2026-10-10 S4 进度：图层面板 UI 已迁入 workspace/components/layers-panel.tsx，操作与画布保持旧实现；6 项迁移检查、TypeScript 通过，Lint 0 错误/19 个既有警告。基础编辑拆分和设备 UI 验收仍待完成，S5 在 S4 完成后启动。精确回退及验收范围见 docs/diy-rebuild/ui-operation-steps.md 第 7 节。
 
 2026-10-10 更新：UI-first S1/S2 与 S3 裁剪子批次代码已迁移。craft 导出将 `/diy-editor` 与 `/design-preview` 接到新 `components/screens/craft/diy/` 的分层页面；工作区已迁入新 workspace/index.tsx、index.logic.ts 和局部 UI；旧领域 Hook、画布、未迁移操作组件、会话与 v2 存储暂时复用，裁剪页已迁入 image-crop/index.* 与局部舞台并切正式导出（图片面板/选图操作仍待迁）。用户已允许过渡期旧依赖与逐页正式路由切换。分步状态、设备验证限制和精确回退导出见 `docs/diy-rebuild/ui-operation-steps.md`。领域/画布替换与删除门禁仍有效。
