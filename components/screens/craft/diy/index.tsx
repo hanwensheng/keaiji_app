@@ -1,9 +1,9 @@
-import { DiyEditorWorkspace } from '../diy-editor-workspace';
+import { DiyEditorWorkspace } from './workspace';
 
 import { EditorLoading } from './components/editor-loading';
 import { useDiyEditorEntryLogic } from './index.logic';
 
-/** DIY 页面入口；工作区在后续按功能迁移，当前保留旧版 UI 与操作。 */
+/** DIY 页面入口；使用新工作区编排，继续复用旧领域与画布。 */
 export function DiyEditorScreen() {
   const { isLoading, mode } = useDiyEditorEntryLogic();
 

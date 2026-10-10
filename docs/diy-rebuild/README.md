@@ -1,7 +1,7 @@
 # DIY 编辑器重构
 
-状态：UI 与操作层分步迁移中（S1 入口与预览页已拆分，设备验收待完成）
-分支：`diy_rebuild`（从 `main` 拉出；领域、工作区与画布暂时复用旧实现）
+状态：UI 与操作层分步迁移中（S1 入口/预览与 S2 工作区基础 UI 已拆分，设备验收待完成）
+分支：`diy_rebuild`（从 `main` 拉出；领域与画布暂时复用旧实现，工作区已迁入新页面分层）
 开始日期：2026-10-09
 数据来源：`diy_rebuild` 分支的当前代码。代码事实优先于本文。
 
@@ -61,7 +61,7 @@
 ## 当前实施进度
 
 - 已完成：对旧实现的静态梳理、目标架构、接口草案、阶段计划与验收矩阵。
-- 当前代码：正式 DIY 入口与预览页已通过 craft 导出切到新 `components/screens/craft/diy/`；裁剪页、工作区及领域仍为旧实现。草稿 schema 为 v2，共享图层上限为 24；后续目标为 v3 与 20 层，尚无 `features/diy/` 或 `npm run diy:test`。
+- 当前代码：正式 DIY 入口与预览页已通过 craft 导出切到新 `components/screens/craft/diy/`；工作区已迁到新 workspace 的视图/逻辑分层；裁剪页及领域仍为旧实现。草稿 schema 为 v2，共享图层上限为 24；后续目标为 v3 与 20 层，尚无 `features/diy/` 或 `npm run diy:test`。
 - 当前行为：普通相册/相机图片直接加入画布；显式抠图流程才进入裁剪页。iOS 使用 `MaskedView + RN Image`，Android 使用 `react-native-svg + RN Pressable 命中层 + RNGH 选中浮层`。
 - P0 已知问题：Android 冷启动首次进入 DIY 时，默认选中图层的拖动会短暂不跟手，数秒后跳到手势终点。现有线稿 PNG 的纯 JS 解压、Alpha 解码与逐像素内侧几何分析是首要排查对象；该问题必须在统一画布切换前完成分段诊断并消除。
 - 待完成：P0 四组合双端证据、Android 首次拖动诊断、全部新目录与 schema v3 实现、统一 SVG 渲染器、导出/预览管线、消费者迁移和双端人工验收。

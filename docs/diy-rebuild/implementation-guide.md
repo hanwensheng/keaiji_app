@@ -1,6 +1,6 @@
 # DIY 模块重构实施指南（开发文档）
 
-> 状态：2026-10-10 开始 UI/操作层优先拆分，已迁移入口与预览页；领域与工作区仍复用旧代码。当前执行顺序与逐步回退以 [ui-operation-steps.md](./ui-operation-steps.md) 为准。
+> 状态：2026-10-10 已迁移入口、预览与工作区基础 UI；workspace 已分离视图/逻辑并抽出总览、顶部栏、可视区与局部弹层，领域、画布及未迁移操作组件仍复用旧代码。当前执行顺序与逐步回退以 [ui-operation-steps.md](./ui-operation-steps.md) 为准。
 > 分支：`diy_rebuild`。事实以代码为准，本文件与代码冲突时以代码为准并回填本文件。
 > 前置阅读：`current-state.md`（现状与死代码）、`target-architecture.md`（目标分层）、`interfaces.md`（契约）、`preview-latency.md`（预览链路）、`verification.md`（验收）。
 
@@ -89,7 +89,7 @@ hooks/                                        跨页面行为（沿用）
 | P6 切换 | 保留但不再被正式路由引用 | 完成新旧对照后一次性切换三个正式路由 |
 | P7 清理 | 删除 | 新实现 |
 
-当前接入方式：三个薄路由不改；`components/screens/craft/index.ts` 已将 DIY 入口与预览页切到新 `diy/`，裁剪页仍使用旧页面。新入口暂接旧 workspace，新预览页接旧内存会话。
+当前接入方式：三个薄路由不改；`components/screens/craft/index.ts` 已将 DIY 入口与预览页切到新 `diy/`，裁剪页仍使用旧页面。新入口接新 workspace，继续复用旧领域与画布；新预览页接旧内存会话。
 
 **切换前必须**：P0 在旧实现冻结 JSON、素材、导出图和录像；新旧实现在独立工作树、构建或受控测试入口中分别导入这批固定样本，完成导出与预览对照。不得依赖 schema v3 清空后的本机旧草稿。结果记入 `verification.md`。
 
