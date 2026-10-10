@@ -1,7 +1,7 @@
 export { DesignPreviewScreen } from './diy/design-preview';
 export { DualLayerDiyEditorScreen } from './dual-layer-diy-editor-screen';
 export { DiyEditorScreen } from './diy';
-export { DiyImageCropScreen } from './diy-image-crop-screen';
+export { DiyImageCropScreen } from './diy/image-crop';
 export { EffectModelPreviewScreen } from './effect-model-preview-screen';
 export { MaterialModelPreviewScreen } from './material-model-preview-screen';
 export { MissingDeviceModelScreen } from './missing-device-model-screen';

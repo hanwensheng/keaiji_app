@@ -17,7 +17,7 @@
 | S0 基线 | 最高 | 冻结单双层 × 裸壳/磁环四组合的 JSON、素材、导出图与双端录像；诊断 Android 首次拖动阻塞 | 使用相同素材比较 UI、输出尺寸与拖动反馈 | 待设备验证；不阻止保行为页面拆分，但阻止画布替换 |
 | S1 入口与预览页 | 高 | DIY 入口、360° 预览页按完整 `index.* + components/` 模板拆分，切正式页面导出 | 加载态、单双层分派、预览/查看文案、会话读取、退出时序 | 代码已迁移；静态与设备结果见第 4 节 |
 | S2 工作区总览与基础 UI | 高 | 新建 workspace 模板，先拆顶部栏、总览态、精调容器；原有事件与导出画布布局逐项搬迁 | 总览→精调→确认→总览；单双层切换；隐藏导出画布仍是裁剪容器的兄弟节点 | 代码已迁移、静态对照通过；设备验收待完成，见第 5 节 |
-| S3 图片与裁剪 | 高 | 图片面板、相机/相册操作与 image-crop 页面迁移；API 文件只承载本页数据访问 | 普通图片直接入画布，显式流程才裁剪；权限失败、取消、动图拦截、裁剪写回 | 待实施 |
+| S3 图片与裁剪 | 高 | 图片面板、相机/相册操作与 image-crop 页面迁移；API 文件只承载本页数据访问 | 普通图片直接入画布，显式流程才裁剪；权限失败、取消、动图拦截、裁剪写回 | 裁剪子批次代码已迁移；图片面板/选图操作待迁，设备验收待完成，见第 6 节 |
 | S4 图层与基础编辑 | 高 | 图层面板和选中操作 UI，拆拖动、缩放、旋转、翻转、复制、删除、排序及 undo/redo 编排 | 选中框跟随；非活动场景不可编辑；排序不丢层；单层无透明度控件 | 待实施 |
 | S5 文字、描边与抠图 | 中 | 按文字→描边→选中图片抠图三个独立批次迁移现有 sheet 与操作 Hook | 字体/颜色恢复；取消与确认；请求失败可重试；弹层不重叠 | 待实施 |
 | S6 保存、提交与导航 | 高 | 将现有导出和交互锁移入 workspace/use-diy-export.ts；拆保存、离开确认与预览跳转编排 | 最新状态导出；失败解锁；保存重开；提交≠下单；单/双层印刷图齐全 | 待实施 |
@@ -31,19 +31,21 @@
 
 无需新增原生配置或路由参数。真机用现有 Dev Client，执行 `npm run start -- --dev-client --lan`，手机与电脑连接同一局域网。复用现有 Metro 时不重复启动；API 地址不能使用手机上的 `127.0.0.1`。从首页选择机型、效果和材质后进入原 `/diy-editor`，再从 360° 按钮进入原 `/design-preview`。
 
-当前唯一切换点是 `components/screens/craft/index.ts` 的两个导出：
+当前唯一切换点是 `components/screens/craft/index.ts` 的三个导出：
 
 ```ts
-// 当前：新入口与新预览页，内部仍使用旧领域数据。
+// 当前：新入口、预览与裁剪页，内部仍使用旧领域数据。
 export { DiyEditorScreen } from './diy';
 export { DesignPreviewScreen } from './diy/design-preview';
+export { DiyImageCropScreen } from './diy/image-crop';
 
-// 回退时：将上面两行分别替换为以下旧导出，不能同时保留同名导出。
+// 回退时：将上面三行分别替换为以下旧导出，不能同时保留同名导出。
 export { DiyEditorScreen } from './diy-editor-screen';
 export { DesignPreviewScreen } from './design-preview-screen';
+export { DiyImageCropScreen } from './diy-image-crop-screen';
 ```
 
-可单独回退其中一页；新旧预览页共用原内存会话，入口参数没有变化。`app/` 的三个薄路由和 Stack 配置不需要修改。裁剪页尚未切换。改完后重载 App，并按相同草稿与相同素材复测；不用 `git reset`，不用删除新目录或重建原生包。
+可单独回退其中一页；新旧预览页共用原内存会话，入口参数没有变化。`app/` 的三个薄路由和 Stack 配置不需要修改。裁剪页已切换，可按上面导出单独回退，不影响 S1/S2。改完后重载 App，并按相同草稿与相同素材复测；不用 `git reset`，不用删除新目录或重建原生包。
 
 过渡期共享旧草稿，编辑会正常写回；如需严格新旧输出对照，先归档 S0 素材与 JSON，不能把同一草稿连续修改后的两次结果当作等价证据。新领域接入时必须落实 interfaces.md 的隔离存储，避免测试新页面清空旧草稿。
 
@@ -71,3 +73,13 @@ export { DesignPreviewScreen } from './design-preview-screen';
 - 真机待验：四组合分别完成总览→上传/编辑→精调→顶部/底部确认→总览；双层场景及下一步；取消选图不跳精调；预览不可用/准备中禁用态；保存重开；离开确认和提交；游客登录门禁及短信登录回跳。对照旧版间距、标题、安全区、透明度条、按钮状态和导出图。
 
 只回退 S2（保留 S1 的新入口与预览）：将 `components/screens/craft/diy/index.tsx` 首行导入从 `./workspace` 改回 `../diy-editor-workspace`。完整退回旧入口仍使用第 3 节 craft 导出切回方法；旧 workspace 与旧 overview 均未修改。回退后重载 App，无需清草稿或重建原生包。
+
+## 6. S3 裁剪子批次留痕（2026-10-10）
+
+- 已迁移：`image-crop/index.tsx` 组合视图；`index.logic.ts` 承接原参数解析、状态/effects、五个手势、预设与确认写回；`index.type.ts` 定义路由与舞台契约；`components/crop-stage.tsx` 保留图片、四块遮罩、九宫格、四角句柄和加载态。
+- 数据边界：`index.api.ts` 暂时直接转发旧仓储的 `loadDiyDraft` / `addImageAssetToDraft` / `storePendingCutoutAsset` 与 Expo 图片处理；旧裁剪几何工具和图标仍复用。抠图上传/待确认、素材复制、24 层预算和导出失效仍由旧领域负责；不新增 key、请求、schema、原生配置或生成资产。
+- 保持原行为：默认自由裁剪，比例顺序自由→4:3→9:16→1:1；普通图片长边超过 2000px 时裁剪并缩放为 JPEG/0.85，其余 PNG/1，抠图不缩小；图片处理后等待 120ms 再写回。普通图片确认前重读草稿并校验 24 层；抠图必须有 remoteUri 才返回。原文件名/mimeType 元数据、返回按钮与错误提示不做顺手修复。
+- 上下游：旧 `useDiyEditor.addCutoutFromPicker` 继续生产原 `/diy-image-crop` 参数，仓储继续生成待确认素材并由原工作区消费。当前调用来自隐藏抠图图库流程，本批不开放入口；精修工具条的选中图片抠图流程不变。普通相机/相册选图仍直接入画布，不强制裁剪。图片面板及相机/相册操作的独立迁移仍待后续 S3 子批次。
+- 路由与回退：只修改 `components/screens/craft/index.ts` 的裁剪导出为 `./diy/image-crop`；切回 `./diy-image-crop-screen` 即单独回退。本轮旧裁剪页、`app/diy-image-crop.tsx`、Stack、旧 Hook/仓储均未改动，无需清草稿或重建原生包。
+- 自动检查：`node --test components/screens/craft/diy/image-crop/migration.test.mjs components/screens/craft/diy/workspace/migration.test.mjs` 8 项通过（裁剪 4 项、工作区 4 项）。裁剪测试对照完整 Hook/确认语句、原路由参数、预设/文件名规则、展开后的完整 JSX/事件/舞台 props 与 API 转发；属于迁移期源码对照，S7 删除旧页时移除，不代替运行时验收。`npx tsc --noEmit` 通过；`npm run lint` 0 错误、19 个现有警告；`git diff --check` 通过。影响报告脚本不存在，已以调用链搜索确认范围。
+- 设备验收待完成：当前工具清单无技能要求的 `mcp__node_repl__js` / Computer Use，未执行模拟器操作，无设备截图。四组合（单双层 × 裸壳/磁环）需对照普通图片直入画布、取消无新增、保存重开；裁剪显式路由需带真实草稿/图片参数验普通 image 模式与 cutout 模式，不通过开放隐藏图库来测试。验收四种比例、移动/四角缩放、缺宽高读取、确认禁用/提交态、取消、2000px 边界、满 24 层拒绝、写回失败解锁、抠图失败/待确认与双层场景；游客门禁和短信登录回跳也待设备回归。
