@@ -1,16 +1,19 @@
 # DIY 模块重构实施指南（开发文档）
 
-> 状态：实施中。新领域核心与可独立测试的导出/预览基础已落地，生产入口尚未切换。
+> 状态：2026-10-10 开始 UI/操作层优先拆分，已迁移入口与预览页；领域与工作区仍复用旧代码。当前执行顺序与逐步回退以 [ui-operation-steps.md](./ui-operation-steps.md) 为准。
 > 分支：`diy_rebuild`。事实以代码为准，本文件与代码冲突时以代码为准并回填本文件。
 > 前置阅读：`current-state.md`（现状与死代码）、`target-architecture.md`（目标分层）、`interfaces.md`（契约）、`preview-latency.md`（预览链路）、`verification.md`（验收）。
 
 ## 1. 目标与边界
 
-**目标**：在原地完全重构 DIY 模块，删除并行死代码，统一双端画布实现，修复已确认缺陷，改善 iOS/Android 体验；功能等价，不新增用户可见入口。
+**目标**：在原地完全重构 DIY 模块的目录、页面编排、逻辑、接口、状态、持久化和画布实现。旧版 UI 与操作行为是不可变验收基线，本次不做视觉重设计；iOS/Android 可以统一底层实现，但页面布局、样式、弹层、操作顺序、手势反馈和输出结果必须与旧版一致。只有完整人工验收及消费者迁移完成后，才删除旧实现。
 
 **必须遵守的边界**：
 
 - 只改 DIY 模块：路由 `/diy-editor`、`/diy-image-crop`、`/design-preview`，以及 DIY 的画布、面板、草稿仓储、导出、预览组装。
+- 页面模块按 `index.tsx`、`index.logic.ts`、`index.api.ts`、`index.type.ts` 与 `components/` 拆分；`index.api.ts` 只处理接口调用与 DTO 映射，`index.logic.ts` 只处理页面/业务逻辑。
+- 上述五项是每个 DIY 页面目录的强制模板；页面暂时没有远端接口时仍保留 `index.api.ts` 作为窄接口边界，不得用它制造无意义请求或承载 UI 状态。该模板不套用于按领域职责拆分的 `features/diy/`。
+- 新功能代码不得继续写入旧 `components/diy-editor/`、`features/diy-editor/` 或旧 workspace；这些目录仅用于重构期对照、回退和未迁移消费者。
 - **不改**：`features/case-3d`、`assets/case-3d-viewer`（3D Runtime）、`modules/keaiji-factory-tiff`、`features/factory-composite`、`features/order`、下单与支付流程。
 - 对外函数名与签名保持不变；P7 前将上述当前消费者的 import 迁移到 `features/diy`，仅改引用路径，不改变业务逻辑。
 
@@ -23,37 +26,24 @@ app/
   design-preview.tsx          薄路由（不改）
 
 components/screens/craft/diy/                ← 页面编排层（新）
-  diy-editor-screen.tsx                      解析路由参数、挂载工作区
-  diy-image-crop-screen.tsx                  裁剪页（由现 craft/diy-image-crop-screen.tsx 迁入）
-  use-diy-workspace.ts                       总览/精调态切换、离开保护、保存编排
-  use-diy-export.ts                          导出/提交编排 + 页面级交互锁 + 请求 token
-  views/
-    diy-overview-view.tsx                    总览态视图
-    diy-fine-editor-view.tsx                 精调态视图
-    fine-editor-toolbar.tsx                  精修工具条（缩放/旋转/抠图/描边/文字）
-  sheets/
-    diy-image-panel.tsx
-    diy-layers-panel.tsx
-    diy-cutout-panel.tsx                     抠图（对选中图片）
-    diy-cutout-result-sheet.tsx
-    text-keyboard-input.tsx
-    text-font-editor-sheet.tsx
-    text-color-editor-sheet.tsx
-    image-outline-editor-sheet.tsx
-    diy-leave-confirm-sheet.tsx
-  dialogs/
-    diy-selected-image-cutout-dialog.tsx
-    diy-missing-foreground-dialog.tsx
-  canvas/                                    ← 画布组件（新）
-    diy-canvas.tsx                           可见画布薄壳：布局 + 事件接线
-    diy-canvas-renderer.tsx                  唯一绘制实现（react-native-svg）
-    diy-canvas-hit-area.tsx                  唯一命中实现（RNGH 手势，可降级）
-    diy-canvas-selection-overlay.tsx         选中框/手柄（迁入）
-    diy-canvas-element.tsx                   图片/文字/抠图渲染件
-    diy-canvas-svg-layers.tsx                SVG 图层绘制（合并进 renderer）
-    diy-cutout-outline.tsx
-    diy-editor-ruler.tsx
-    diy-editor-opacity-slider.tsx
+  index.tsx                                  DIY 路由页组合
+  index.logic.ts                             页面状态与业务编排
+  index.api.ts                               接口调用与 DTO 映射
+  index.type.ts                              页面类型契约
+  components/                               当前页面局部组件
+  workspace/                                总览与精调工作区
+    index.tsx                                UI 组合，复用旧版布局与样式
+    index.logic.ts                           手势、选中、图层与保存编排
+    index.api.ts                             工作区接口边界
+    index.type.ts                            工作区类型契约
+    use-diy-export.ts                        导出/提交编排与交互锁
+    components/                              工具栏、弹层、画布局部组件
+  image-crop/                               显式裁剪/处理流程
+    index.tsx index.logic.ts index.api.ts index.type.ts components/
+  design-preview/                           360° 草稿预览页
+    index.tsx index.logic.ts index.api.ts index.type.ts components/
+  canvas/                                    跨页面画布接线组件
+    diy-canvas-hit-area.tsx                  统一命中实现
 
 features/diy/                                ← 领域层（新）
   index.ts                                  对外统一导出（同名同签名）
@@ -79,17 +69,27 @@ hooks/                                        跨页面行为（沿用）
 **依赖方向**：`app → components/screens/craft/diy → features/diy → api/utils/constants`。
 `features/diy/document` 不得 import React、页面或路由。
 
+页面目录职责固定如下：
+
+- `index.tsx`：只组合旧版 UI、绑定状态和事件，不直接访问远端接口或写持久化规则。
+- `index.logic.ts`：承载页面状态、业务编排、手势提交、导航时序和领域命令调用。
+- `index.api.ts`：承载本页需要的接口调用与 DTO 映射，不放 UI 状态或手势逻辑。
+- `index.type.ts`：声明页面参数、视图模型和事件契约。
+- `components/`：只放当前页面局部 UI，视觉样式以旧版页面为基线。
+
 ## 3. 并行策略与切换点
+
+2026-10-10 用户确认调整：UI 迁移阶段允许临时依赖旧领域、画布和工作区；已迁移页面直接切正式导出，并保留旧页面供切回。下表 P0–P7 是最终架构替换的门禁，不再限制保行为的页面拆分与逐页接入。完整切换、旧依赖移除与删除仍需人工验收。
 
 重构期间**旧代码保留**，便于新旧功能对比；新代码全部落在上述新目录。
 
 | 阶段 | 旧代码状态 | 路由指向 |
 | --- | --- | --- |
-| P0–P5 | 保留，仍可运行 | 旧实现 |
-| P6 切换 | 保留但不再被引用 | 新实现（改 `components/screens/craft/index.ts` 的导出来源） |
+| P0–P5 | 保留，仍可运行 | UI/操作层可逐页接正式路由；新 v3 领域必须隔离数据后再验收 |
+| P6 切换 | 保留但不再被正式路由引用 | 完成新旧对照后一次性切换三个正式路由 |
 | P7 清理 | 删除 | 新实现 |
 
-切换方式：`components/screens/craft/index.ts` 中 `DiyEditorScreen` / `DiyImageCropScreen` / `DesignPreviewScreen` 改从新目录导出；三个薄路由文件与 `app/_layout.tsx` 的路由声明均不需要改。
+当前接入方式：三个薄路由不改；`components/screens/craft/index.ts` 已将 DIY 入口与预览页切到新 `diy/`，裁剪页仍使用旧页面。新入口暂接旧 workspace，新预览页接旧内存会话。
 
 **切换前必须**：P0 在旧实现冻结 JSON、素材、导出图和录像；新旧实现在独立工作树、构建或受控测试入口中分别导入这批固定样本，完成导出与预览对照。不得依赖 schema v3 清空后的本机旧草稿。结果记入 `verification.md`。
 
@@ -104,15 +104,17 @@ hooks/                                        跨页面行为（沿用）
 - 每个样本在 iOS/Android 各导出 `composite` / `printImg1` / `printImg2`，记录像素尺寸与关键区域截图。
 - 导出对应草稿 JSON 作为结构参照；录制编辑主链路视频。
 - 产出：`verification.md` 第 1 节的证据归档。
+- Android 冷启动专项：进入带默认选中图层的编辑器后立即拖动，记录手势开始、首帧视觉更新和手势结束时间；同步记录线稿下载/读取、PNG 解压、Alpha 解码、内侧几何扫描和字体恢复耗时。当前“拖动数秒不动、随后跳到终点”列为 P0 阻断项。
+- 诊断结论必须定位到首个阻塞边界。优先验证 `resolveDiyLineArtInnerClip` 的纯 JS 解压和逐像素扫描，但不得在无数据时把它直接写成唯一根因。
 
 ### P1 领域核心 `features/diy/document`（1.5–2 人周）
 
 - `types.ts`：`DiyDocument` / 元素 / 场景（见 `interfaces.md` 第 1 节）；对外保留 `DiyDraft` 类型别名。
 - `commands.ts`：`(doc, payload) => DiyDocument | null` 纯函数命令集（见 `interfaces.md` 第 2 节）。
 - `history.ts`：快照式 undo/redo。`queries.ts`：排序、命中几何、计数、摘要。
-- `constants.ts`：`DIY_MAX_TOTAL_ELEMENTS = 20`（由 24 收紧）、画布尺寸、描边/字号档位、`DIY_EXPORT_MAX_ATTEMPTS`。
+- `constants.ts`：`DIY_MAX_TOTAL_ELEMENTS = 20`（当前旧版为 24，本次按已确认产品规则调整）、画布尺寸、描边/字号档位、`DIY_EXPORT_MAX_ATTEMPTS`。
 - 单测：`commands.test.mjs`、`history.test.mjs`、`queries.test.mjs`（含 `hitTestElement`），并在本阶段新增 `npm run diy:test` 统一执行这些测试。
-- 验收：命令层可脱离 UI 单测通过；第 20 个元素可加、第 21 个被拒。
+- 验收：命令层可脱离 UI 单测通过；第 20 个元素可加，第 21 个新增、复制或裁剪回写均被拒绝并显示统一提示。
 
 ### P2 持久化 `features/diy/draft`（1–1.5 人周）
 
@@ -123,11 +125,11 @@ hooks/                                        跨页面行为（沿用）
 
 ### P3 统一渲染器与命中组件（2–3 人周，关键路径）
 
-- `diy-canvas-renderer.tsx`：一份 `react-native-svg` 绘制，承载图层、机型蒙版、线稿内侧裁切、越界预览、翻转渲染、抠图轮廓；删除 iOS 的 `MaskedView` 分支。
+- `diy-canvas-renderer.tsx`：目标使用一份 `react-native-svg` 绘制，承载图层、机型蒙版、线稿内侧裁切、越界预览、翻转渲染、抠图轮廓；只有统一实现通过双端人工对照后，才删除 iOS 的 `MaskedView` 分支。
 - `diy-canvas-hit-area.tsx`：**唯一命中实现**，详见第 5.1 节。
-- 删除 Android 每元素常驻 `Pressable` 命中层及其 `accessibilityLabel` 分支；元素级 `Pressable` 不再承担选择职责。
+- Android 每元素常驻 `Pressable` 命中层仅在新命中方案达到旧版选择、手势和可访问行为后删除；元素级 `Pressable` 不再承担选择职责。
 - 平台差异只保留两处：翻转变体缓存是否必需（保留 `flipped-image-cache`）、导出重试次数（配置化）。
-- 验收：冷启动首次点选、失焦后点回、新上传图片立即点选、点空白取消选中、越界元素可选中，双端一致。
+- 验收：冷启动首次点选、失焦后点回、新上传图片立即点选、点空白取消选中、越界元素可选中，双端结果与旧版一致。统一技术实现不是牺牲 UI、手势或稳定性的理由。
 
 ### P4 导出与预览 `features/diy/export` + `features/diy/preview`（1.5–2 人周）
 
@@ -138,8 +140,9 @@ hooks/                                        跨页面行为（沿用）
 
 ### P5 页面编排拆分（1–1.5 人周）
 
-- 把 `diy-editor-workspace.tsx`（3315 行）拆为 `use-diy-workspace` + `use-diy-export` + `views/` + `sheets/` + `dialogs/`。
-- 验收信号：单文件 ≤ 400 行；编排 hook 不直接包含 JSX；页面层不再出现 `Platform.OS` 决定草稿结构或导出规则的判断。
+- 把 `diy-editor-workspace.tsx`（3315 行）拆为 `workspace/index.tsx`、`index.logic.ts`、`index.api.ts`、`index.type.ts`、`use-diy-export.ts` 与 `components/`。
+- 旧版 UI 样式可直接迁入新 `components/`，但旧文件不得成为新目录的运行时依赖。
+- 验收信号：页面组合、逻辑、接口和类型职责清晰；页面层不再出现 `Platform.OS` 决定草稿结构或导出规则的判断；视觉和操作逐项对照旧版无回归。
 
 ### P6 切换与对照验证（0.5 人周）
 
@@ -205,7 +208,8 @@ hooks/                                        跨页面行为（沿用）
 
 ## 6. 测试与验收
 
-- 自动化：`npm run lint`、`npx tsc --noEmit` 必过；单测覆盖命令、history、`hitTestElement`、导出计划、图层上限、预览变体尺寸。
+- 自动化仅作辅助：`npm run lint`、`npx tsc --noEmit` 必过；最小单测守护命令、history、`hitTestElement`、导出计划、图层上限和预览会话。人工验收稳定后，可精简重复且维护成本高的测试文件，但不能提前移除关键领域不变量保护。
+- 人工验收是最终标准：在 iOS/Android 上逐项对照旧版页面布局、工具栏、弹层、按钮状态、手势反馈、选中态、图层顺序、保存/返回/重开和导出结果。自动测试或静态检查通过不能替代该结论。
 - 画布命中专项：冷启动首次点选、失焦点回、新上传图片立即点选、点空白取消、越界元素可选中；`gesture` 与 `fallback` 两 variant 均需通过。
 - 预览专项：`editor` 与 `craft` 分别测「点击 → 图片 loading 完成 → 跳转 → 模型显示」分段耗时，单/双层各 3 次取中位数；确认无旧纹理、预览期无法改设计。我的设计和热门作品只做既有路径无回归检查。
 - 大图专项：导入 >10 MB 图片，观察缩放旋转帧率、导出清晰度、翻转无残影。

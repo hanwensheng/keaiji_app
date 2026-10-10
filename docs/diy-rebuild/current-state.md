@@ -3,6 +3,8 @@
 > 核对日期：2026-10-09  
 > 核对分支：`diy_rebuild`（与 `main` 代码一致，仅新增文档）  
 > 事实来源：当前代码与运行时行为。本文结论如与旧文档冲突，以代码为准。
+> 校准补充（2026-10-10，S1 前）：此前已经实现的 v3 代码已废弃，本文件冻结当时的旧实现基线。S1 已将 DIY 入口与预览页拆到新页面目录并切正式导出，工作区/画布/领域/裁剪仍复用下文旧实现。`features/diy/` 与 schema v3 尚未实现；当前状态和后续步骤见 ui-operation-steps.md。
+> 基线说明：本文记录的旧页面 UI、弹层、工具栏、操作顺序、手势反馈和输出结果均是重构验收基线。本次允许重写目录、逻辑和跨平台画布实现，不允许把内部重构演变为视觉或操作改版。
 
 ## 1. 一句话结论
 
@@ -95,6 +97,8 @@ app/design-preview.tsx → DesignPreviewScreen（消费内存 Preview Session + 
 
 ## 6. iOS / Android 平台差异（全部需要收敛）
 
+平台实现收敛是内部重构目标，不是用户可见行为变更。下列差异可以由新实现统一，但页面样式、触摸命中、拖动/缩放/旋转/翻转结果、越界预览和导出结果必须分别在 iOS 与 Android 上对照旧版人工验收；任一项不一致都不能视为“已收敛”。
+
 | 差异点 | iOS / 非 Android | Android |
 | --- | --- | --- |
 | 图层绘制宿主 | `MaskedView` + `DiyCanvasElement`（RN Image） | `DiyCanvasSvgLayers`（react-native-svg） |
@@ -115,7 +119,7 @@ app/design-preview.tsx → DesignPreviewScreen（消费内存 Preview Session + 
 | D3 | 预览准备期间其他编辑按钮仍可点击，可能连续跳页 | 页面交互锁 | 同上 | 页面级交互锁 + 请求 token |
 | D4 | 导出必须等待全部 PNG 翻转变体就绪，否则截旧图 | 导出快照 | `docs/项目说明文档.md` | 导出前 await 快照所需全部变体 |
 | D5 | 动图输入（GIF/动画 WebP）在 Android 崩溃 | 选图入口 | `preview-latency.md` 第 5 节 | 保留文件头拦截 |
-| D6 | 当前图层预算 24 个（背景+前景共享），超限拒绝新增 | 编辑状态机 | constants | P1 目标收紧为 20，实施前仍以 24 为准 |
+| D6 | 当前图层预算为 24 个（背景+前景共享），超限拒绝新增 | 编辑状态机 | `features/diy-editor/constants.ts` | 已确认的重构目标为 20 个；新增、复制与裁剪回写统一由领域命令层校验，第 20 个允许写入，第 21 个拒绝并提示 |
 | D7 | 元素可越界 `DIY_MAX_ELEMENT_SCALE = 3`、`DIY_IMAGE_OVERFLOW_RATIO = 1.2` | 画布 | constants | 保持，统一两端 |
 | D8 | 单层主图存 foreground、双层存 background，双场景映射易错 | 领域模型 | 代码 | 目标结构显式表达该映射 |
 
@@ -162,7 +166,7 @@ DIY 领域被以下**非 DIY 目录**消费，重构时需保持这些接口或�
 | `features/order/repository.ts` | `loadDiyDraft`、`saveDiyDraft`、`backfillDiyDraftCatalogIdentity`、`DiyDraft`/`DiyCraftMode` |
 | `features/factory-composite/index.ts` | `loadDiyDraft`、`saveDiyDraft`、`DiyDraft` |
 | `features/app-cache/repository.ts` | `clearAllDiyDrafts` |
-| `components/screens/craft/select-craft-screen.tsx` | `loadDiyDraft` 系列、`buildDiyPreviewTextures`、`createPreviewSession`、`DiyDraft` 系列类型、`hasRequiredDiyPreviewBackground`、`shouldShowDiyRingLayer` |
+| `components/screens/craft/select-craft-screen.tsx` | 当前使用 `loadDiyDraft`、`buildDiyPreviewTextures`、`createPreviewSession`、`DiyDraft` 类型及预览图层判断辅助函数 |
 | `components/screens/craft/select-device-model-screen.tsx` | `features/diy-editor/repository` 的草稿创建接口 |
 | `components/screens/order/order-confirm-screen.tsx` | `loadDiyDraft` |
 | `components/screens/craft/design-preview-screen.tsx` | `preview-session`、`features/case-3d/texture-session` |

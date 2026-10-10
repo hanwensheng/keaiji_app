@@ -172,14 +172,14 @@ export async function runExport(
 
 | 项 | 值 |
 | --- | --- |
-| 结构版本 key | `@keaiji/diy-draft-schema-version`（版本变化即清空旧草稿） |
-| 索引 key | `@keaiji/diy-draft-index` |
-| 激活草稿 key | `@keaiji/diy-active-draft-id` |
-| 草稿目录 | `diy-drafts/`（FileSystem；Web 走 AsyncStorage） |
+| 目标验收结构版本 key | `@keaiji/diy-v3/schema-version` |
+| 目标验收索引 key | `@keaiji/diy-v3/draft-index` |
+| 目标验收激活草稿 key | `@keaiji/diy-v3/active-draft-id` |
+| 目标验收草稿目录 | `diy-documents-v3/`（FileSystem；Web 走 AsyncStorage） |
 
-对外函数（签名不变）：`createDiyDraft`、`loadOrCreateDiyDraft`、`resolveDiyDraftSession`、`loadDiyDraft`、`saveDiyDraft`、`readDiyDraftIndex`、`deleteDiyDraft`、`duplicateDiyDraft`、`clearAllDiyDrafts`、`getActiveDiyDraftId`/`setActiveDiyDraftId`/`clearActiveDiyDraftId`、`updateDraftProductSelection`、`updateDraftCraftMode`、`replaceDraftDevice`、`clearDraftDesign`、`addImageAssetToDraft`、`copyPickerAssetToDraft`、`copyLocalImageToDraft`、`removeDraftAsset`、`requestSelectedImageCutout`、`replaceImageWithCutoutResult`、`storePendingCutoutAsset`、`clearPendingCutoutAsset`、`addCutoutAssetToDraft`、`syncRemoteCutoutLibrary`。
+以上均为待实现契约。v3 页面不得复用旧 key 或 `diy-drafts/`，避免打开受控验收页面即清空生产草稿。旧仓储和旧草稿必须保留到完整验收及消费者迁移完成；最终清理旧实现时再决定是否收敛正式 key。
 
-新增（仅 DIY 内部使用）：`loadDiyDocument` / `saveDiyDocument` 作为类型细化后的别名，不改变旧函数行为。
+新模块对外使用：`createDiyDocument`、`resolveDiyDocumentSession`、`loadDiyDocument`、`saveDiyDocument`、`readDiyDraftIndex`、`deleteDiyDocument`、`clearAllDiyDrafts` 与激活草稿读写函数；不反向调用旧 repository。
 
 ## 5. 路由与预览会话契约
 
@@ -203,9 +203,9 @@ export type DiyPreviewTextureInput = {
 };
 
 export function buildDiyPreviewTextures(input: DiyPreviewTextureInput): DiyPreviewTextures;
-export function createPreviewSession(payload: PreviewSessionPayload): string;
-export function readPreviewSession(sessionId?: string | null): PreviewSessionPayload | null;
-export function deletePreviewSession(sessionId?: string | null): void;
+export function createDiyPreviewSession(payload: DiyPreviewSessionPayload): string;
+export function readDiyPreviewSession(sessionId?: string | null): DiyPreviewSessionPayload | null;
+export function deleteDiyPreviewSession(sessionId?: string | null): void;
 ```
 
 映射规则：
@@ -257,6 +257,6 @@ export type DiyCanvasHitAreaProps = {
 
 保持现值不变：`DIY_CANVAS_WIDTH=220`、`DIY_CANVAS_HEIGHT=460`、`DIY_MIN_ELEMENT_SIZE=36`、`DIY_MAX_ELEMENT_SCALE=3`、`DIY_IMAGE_OVERFLOW_RATIO=1.2`、`DIY_MIN_VISIBLE_EDGE=24`、`DIY_DEFAULT_DUAL_BACKGROUND_OPACITY=0.5`、字号/透明度/描边档位。
 
-本次调整：`DIY_MAX_TOTAL_ELEMENTS` 由 `24` 收紧为 `20`（背景与前景共享预算，提示文案由常量插值）。
+`DIY_MAX_TOTAL_ELEMENTS` 由当前 `24` 调整为目标 `20`（背景与前景共享预算，提示文案由常量插值）。这是已经确认的产品规则变化，不是运行时根据设备性能静默降级；新增、复制、裁剪回写和其他增加元素的命令必须执行同一校验。
 
 新增：`DIY_EXPORT_MAX_ATTEMPTS = Platform.OS === 'android' ? 3 : 2`（把现状硬编码提为常量）。

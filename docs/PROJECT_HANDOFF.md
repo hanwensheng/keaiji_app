@@ -111,7 +111,17 @@ Primary files:
 - `features/device/supported-device-draft.ts`
 - `utils/normalize-device-model.ts`
 
-Flow:
+Target flow after the DIY rebuild:
+
+```text
+app/diy-editor.tsx
+  -> components/screens/craft/diy/index.tsx
+  -> index.logic.ts / index.api.ts / index.type.ts
+  -> workspace/index.tsx + workspace/components/*
+  -> features/diy/editor + document + draft + export + preview
+```
+
+Current home/device flow:
 
 ```text
 SelectCraftScreen
@@ -164,14 +174,16 @@ Material cannot be opened before an effect is selected.
 
 ### 4.3 DIY Editor
 
-The `diy_rebuild` branch currently routes `/diy-editor`, `/diy-image-crop`, and `/design-preview` directly to `components/screens/craft/diy/**` for in-app acceptance. The new domain owner is `features/diy/**`, using isolated `@keaiji/diy-v3/` keys and `diy-documents-v3/`. Legacy files listed below remain as the production baseline and for unmigrated consumers; do not add new refactor features to them. Delete them only after feature parity, consumer migration, order/factory contract checks, and iOS/Android E2E pass.
+2026-10-10 更新：UI-first S1 已落地。craft 导出将 `/diy-editor` 与 `/design-preview` 接到新 `components/screens/craft/diy/` 的分层页面；旧 workspace、领域 Hook、会话与 v2 存储暂时复用，裁剪页未切换。用户已允许过渡期旧依赖与逐页正式路由切换。分步状态、设备验证限制和精确回退导出见 `docs/diy-rebuild/ui-operation-steps.md`。领域/画布替换与删除门禁仍有效。
 
-New primary files:
+The UI-first S1 entry and design-preview pages now exist under `components/screens/craft/diy/` and are used by the original routes. The crop screen, workspace, and `features/diy-editor/**` remain in use during the transition. `features/diy/**`, isolated v3 storage keys, and `diy-documents-v3/` are still unimplemented target architecture. The current shared element budget is 24; the confirmed rebuild target is 20. The old DIY UI and operation flow are the acceptance baseline; this refactor does not redesign the page. Every target page directory must contain `index.tsx`, `index.logic.ts`, `index.api.ts`, `index.type.ts`, and `components/`, including a narrow `index.api.ts` when no remote API is currently needed. Delete the legacy implementation only after feature parity, all consumer imports are migrated, order/factory contracts are checked, and manual iOS/Android UI and functional acceptance passes; do not retain legacy-path re-exports. Automated tests are supporting evidence, not the final acceptance decision.
+
+Target primary files (not implemented yet):
 
 - `components/screens/craft/diy/**`
 - `features/diy/**`
 
-Legacy primary files retained during acceptance:
+Current primary files:
 
 - `components/screens/craft/diy-editor-screen.tsx`
 - `components/screens/craft/single-layer-diy-editor-screen.tsx`
