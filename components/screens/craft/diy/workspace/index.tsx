@@ -10,7 +10,7 @@ import { DIY_EDITOR_MAX_SCALE, DIY_EDITOR_MIN_SCALE, DiyEditorRuler } from "@/co
 import { DiyBackIcon, DiyBringToFrontIcon, DiyFineEditorConfirmIcon, DiyFineEditorDeleteIcon, DiyTextColorIcon, DiyTextIcon } from "@/components/diy-editor/diy-editor-icons";
 import { DiyEditorOpacitySlider } from "@/components/diy-editor/diy-editor-opacity-slider";
 import { DiyMissingForegroundDialog } from "@/components/diy-editor/diy-missing-foreground-dialog";
-import { DiyCutoutPanel, DiyCutoutResultSheet, DiyImagePanel, DiyLayersPanel } from "@/components/diy-editor/panels/diy-editor-panels";
+import { DiyCutoutPanel, DiyCutoutResultSheet, DiyImagePanel } from "@/components/diy-editor/panels/diy-editor-panels";
 import { ImageOutlineEditorSheet } from "@/components/screens/craft/diy-editor-workspace/outline/image-outline-editor-sheet";
 import { TextColorEditorSheet } from "@/components/screens/craft/diy-editor-workspace/text/text-color-editor-sheet";
 import { TextFontEditorSheet } from "@/components/screens/craft/diy-editor-workspace/text/text-font-editor-sheet";
@@ -18,6 +18,7 @@ import { TextKeyboardInput } from "@/components/screens/craft/diy-editor-workspa
 
 import { FineEditorHeader } from './components/fine-editor-header';
 import { FineEditorViewport } from './components/fine-editor-viewport';
+import { DiyWorkspaceLayersPanel } from './components/layers-panel';
 import { DiyLeaveConfirmSheet, DiySelectedImageCutoutDialog } from './components/workspace-dialogs';
 import { useDiyWorkspaceLogic, FACTORY_EXPORT_BLEED_ENABLED, isFullBleedCoverImageElement, DIY_CANVAS_FRAME_TOP, DIY_OPACITY_SLIDER_LEFT, FINE_EDITOR_IMAGE_ICON, FINE_EDITOR_LAYERS_ICON } from './index.logic';
 import type { DiyEditorWorkspaceProps } from './index.type';
@@ -896,7 +897,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         }}
       />
 
-      <DiyLayersPanel
+      <DiyWorkspaceLayersPanel
         visible={uiState.activeTool === "layers"}
         onClose={closeTool}
         layers={orderedLayerElements}

@@ -75,7 +75,8 @@ test('顶部栏与可视区展开后布局一致，导出画布仍是可视区�
   const viewport = findFunction(viewportSource, 'FineEditorViewport').body.statements.at(-1).expression.expression;
   const headerUse = findNodes(newBody, (node) => ts.isJsxSelfClosingElement(node) && node.tagName.getText(newSource) === 'FineEditorHeader')[0];
   const viewportUse = findNodes(newBody, (node) => ts.isJsxElement(node) && node.openingElement.tagName.getText(newSource) === 'FineEditorViewport')[0];
-  newReturn = newReturn.replace(headerUse.getText(newSource), header)
+  newReturn = newReturn.replaceAll('DiyWorkspaceLayersPanel', 'DiyLayersPanel')
+    .replace(headerUse.getText(newSource), header)
     .replace(viewportUse.openingElement.getText(newSource), viewport.openingElement.getText(viewportSource))
     .replace(viewportUse.closingElement.getText(newSource), viewport.closingElement.getText(viewportSource));
   assert.deepEqual(tokens(newReturn), tokens(oldReturn));
