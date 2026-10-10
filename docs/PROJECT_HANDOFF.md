@@ -164,7 +164,14 @@ Material cannot be opened before an effect is selected.
 
 ### 4.3 DIY Editor
 
-Primary files:
+The `diy_rebuild` branch currently routes `/diy-editor`, `/diy-image-crop`, and `/design-preview` directly to `components/screens/craft/diy/**` for in-app acceptance. The new domain owner is `features/diy/**`, using isolated `@keaiji/diy-v3/` keys and `diy-documents-v3/`. Legacy files listed below remain as the production baseline and for unmigrated consumers; do not add new refactor features to them. Delete them only after feature parity, consumer migration, order/factory contract checks, and iOS/Android E2E pass.
+
+New primary files:
+
+- `components/screens/craft/diy/**`
+- `features/diy/**`
+
+Legacy primary files retained during acceptance:
 
 - `components/screens/craft/diy-editor-screen.tsx`
 - `components/screens/craft/single-layer-diy-editor-screen.tsx`
@@ -207,7 +214,7 @@ Export rules:
 - 双层总览按背景图/前景图页签推进；当前页签为空才显示上传按钮。精调页显示 `modelDrawImg`，并解析其轮廓像素来拟合壳体内侧裁剪几何；带磁吸规格会将机型的 `modelRingImg` 作为不可编辑层放在背景和前景设计图之间，首页与编辑页 360°View 均把磁环作为独立纹理交给共享 Viewer 合成，印刷图不包含磁环。首页、订单和导出使用 `modelImg + modelEditImg + 背景/前景设计图`，线稿不作为最终合成内容。`modelImg`、`modelDrawImg`、`modelEditImg` 和 `modelRingImg` 必须统一映射到 `230 x 474` 逻辑画布，不能分别按原图宽高比 `contain`，否则不同导出尺寸会造成精调边界和最终合成错位。
 - Preview texture mapping differs when dual mode has only background content versus both scenes.
 - Draft changes that affect the final image must invalidate stale preview, print, and factory TIFF state.
-- Background and foreground share a `24`-element total performance budget, chosen as roughly 60% of the verified high-pressure ceiling. Image/cutout/text/sticker insertion and duplication are blocked at the budget with a visible prompt; deletion, dragging, transforms, layer ordering, save, preview, back, and draft switching remain available. The repository repeats the check at the crop/import boundary so concurrent returns cannot bypass it.
+- Background and foreground share a `20`-element total performance budget. Image/cutout/text insertion and duplication are blocked at the budget with a visible prompt; deletion, dragging, transforms, layer ordering, save, preview, back, and draft switching remain available. The repository repeats the check at the crop/import boundary so concurrent returns cannot bypass it.
 - DIY 图层数组是唯一顺序事实，数组从底到顶排列；上移、下移、置顶、置底直接调整数组顺序，不使用领域 `zIndex`。总览画布和精调页共用同一套元素坐标、变换和渲染组件，避免重复原生节点导致排序后闪烁、隐藏或选中框与图片脱离。
 
 The editor's overflow layer interaction is bounded by the middle workspace: enlarged images and selection handles remain usable outside the phone-case outline but must not draw over or intercept the header, toolbar, or footer. Design preview must unmount its native 3D WebView before popping the route so the returned editor cannot inherit a stale native touch surface.
@@ -224,10 +231,11 @@ The authored-model and stage lighting profile is Neutral tone mapping, exposure 
 
 ### 4.4 Preview And 3D Rendering
 
-Primary files:
+Primary files on `diy_rebuild`:
 
-- `features/diy-editor/preview-session.ts`
-- `components/screens/craft/design-preview-screen.tsx`
+- `features/diy/preview/session.ts`
+- `components/screens/craft/diy/design-preview/**`
+- Legacy fallback: `features/diy-editor/preview-session.ts`, `components/screens/craft/design-preview-screen.tsx`
 - `components/phone-case/phone-case-design-preview.tsx`
 
 Effect selection, material model preview, and hot-work detail use `renderModelAsAuthored`: every GLB mesh and authored PBR material remains visible, and the viewer does not require printable-layer compatibility for these catalog previews. Authored models and every stage use Neutral tone mapping with exposure `0.72`, environment intensity `0.30`, ambient light `0.25`, key light `0.35`, and fill light `0.06`; DIY mapped previews use the ACES profile. Authored transparent materials are cloned without replacing their maps or PBR parameters, keep `depthWrite=false`, and receive deterministic object ordering so a layered `base`/`background`/`foreground` GLB cannot lose its foreground when the camera crosses a transparent-sort boundary. This is render stabilization, not mesh filtering or texture remapping.
@@ -337,7 +345,7 @@ SMS, WeChat, and one-tap login converge on token/profile synchronization and ret
 | Draft assets/body | `features/diy-editor/repository.ts` | FileSystem `diy-drafts/` + storage fallback |
 | Orders | `features/order/repository.ts` | Remote API + scoped `order.records.v1:<scope>` cache |
 | Model/texture cache | `features/app-cache/model-cache.ts` | FileSystem document cache |
-| Preview route payload | `features/diy-editor/preview-session.ts` | In-memory map only |
+| Preview route payload | `features/diy/preview/session.ts` | In-memory map only; route passes short `sessionId` |
 | Launch gates | `LaunchScreen` / `use-launch-gates.ts` | AsyncStorage |
 | Recognition animation | `features/home-entry-animation/repository.ts` | AsyncStorage + module-level decision promise |
 | Factory TIFF | `features/factory-tiff` | cache file + draft status fields |
