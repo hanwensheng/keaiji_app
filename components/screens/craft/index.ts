@@ -1,6 +1,6 @@
-export { DesignPreviewScreen } from './design-preview-screen';
+export { DesignPreviewScreen } from './diy/design-preview';
 export { DualLayerDiyEditorScreen } from './dual-layer-diy-editor-screen';
-export { DiyEditorScreen } from './diy-editor-screen';
+export { DiyEditorScreen } from './diy';
 export { DiyImageCropScreen } from './diy-image-crop-screen';
 export { EffectModelPreviewScreen } from './effect-model-preview-screen';
 export { MaterialModelPreviewScreen } from './material-model-preview-screen';
