@@ -6,14 +6,14 @@ import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
 import {
   getDiyFlippedImageVariantKey,
   resolveDiyFlippedImageUri,
-} from '@/features/diy-editor/flipped-image-cache';
+} from '@/features/diy/image/flipped-image-cache';
 import {
   resolveDiyLineArtInnerClip,
   toLineArtPreviewUri,
   type DiyLineArtInnerClip,
-} from '@/features/diy-editor/line-art-inner-clip';
-import type { DiyElement, DiyScene } from '@/features/diy-editor/types';
-import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy-editor/constants';
+} from '@/features/diy/image/line-art-inner-clip';
+import type { DiyElement, DiyScene } from '@/features/diy/document/types';
+import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy/document/constants';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import { DiyCanvasElement } from './diy-canvas-element';

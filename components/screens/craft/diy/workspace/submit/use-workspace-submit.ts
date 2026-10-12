@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { useRouter } from 'expo-router';
 import { debugLog } from '@/api';
-import type { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
+import type { useDiyEditor } from '@/features/diy/editor/use-diy-editor';
 import { showGlobalToast } from '@/components/ui/toast-service';
 import { waitForNextFrame, type useDiyExport } from '../export/use-diy-export';
 

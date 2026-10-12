@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Rect } from 'react-native-svg';
 
-import type { DiyElement } from '@/features/diy-editor/types';
+import type { DiyElement } from '@/features/diy/document/types';
 
 import {
   DiySelectionDeleteHandleIcon,

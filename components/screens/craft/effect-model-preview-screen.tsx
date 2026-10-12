@@ -16,7 +16,7 @@ import {
   type CatalogBrand,
   type CatalogEffect,
 } from '@/features/catalog';
-import { resolveDiyDraftSession } from '@/features/diy-editor/repository';
+import { resolveDiyDraftSession } from '@/features/diy/draft';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { pickFirstParam } from '@/utils/route-params';
 

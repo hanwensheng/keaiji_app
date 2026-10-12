@@ -34,13 +34,13 @@ import {
   readDiyDraftIndex,
   resolveDiyDraftSession,
   setActiveDiyDraftId,
-} from '@/features/diy-editor/repository';
-import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy-editor/preview-session';
-import type { DiyDraft, DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy-editor/types';
+} from '@/features/diy/draft';
+import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy/preview/session';
+import type { DiyDraft, DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy/document/types';
 import {
   hasRequiredDiyPreviewBackground,
   shouldShowDiyRingLayer,
-} from '@/features/diy-editor/utils';
+} from '@/features/diy/document/queries';
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
 import { useCurrentRouteReturnTo } from '@/hooks/use-current-route-return-to';
 import { deleteUserDesignById, loadUserDesigns } from '@/features/my-designs';

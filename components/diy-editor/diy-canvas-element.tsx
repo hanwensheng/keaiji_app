@@ -1,8 +1,8 @@
 import { memo } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 
-import type { DiyElement } from '@/features/diy-editor/types';
-import { getDiyRenderedFontWeight, isRemoteDiyVariableFont } from '@/features/diy-editor/font-variation';
+import type { DiyElement } from '@/features/diy/document/types';
+import { getDiyRenderedFontWeight, isRemoteDiyVariableFont } from '@/features/diy/font/variation';
 
 import { DiyCutoutOutline } from './diy-cutout-outline';
 import { DiyVariableFontText } from './diy-variable-font-text';

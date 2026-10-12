@@ -8,7 +8,7 @@ import Svg, { Path } from 'react-native-svg';
 import { PhoneCaseDesignPreview } from '@/components/phone-case';
 import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
 import { listCatalogMaterials, type CatalogMaterial } from '@/features/catalog';
-import { resolveDiyDraftSession } from '@/features/diy-editor/repository';
+import { resolveDiyDraftSession } from '@/features/diy/draft';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { pickFirstParam } from '@/utils/route-params';
 

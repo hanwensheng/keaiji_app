@@ -48,9 +48,11 @@ components/screens/craft/diy/                ← 页面编排层（新）
 features/diy/                                ← 领域层（新）
   index.ts                                  对外统一导出（同名同签名）
   document/                                 唯一可编辑事实
-    types.ts commands.ts history.ts queries.ts validate.ts constants.ts
+    types.ts commands.ts queries.ts validate.ts constants.ts
+  editor/                                   唯一编辑状态、手势事务与自动保存
+  font/                                     字体仓储与字重处理
   draft/                                    持久化
-    index.ts storage.ts assets.ts cutout-library.ts
+    index.ts storage.ts assets.ts
   export/                                   导出
     snapshot.ts plan.ts run.ts
   preview/                                  360° 预览
@@ -61,7 +63,7 @@ features/diy/                                ← 领域层（新）
     crop-utils.ts image-format.ts flipped-image-cache.ts
     line-art-inner-clip.ts line-art-inner-clip-detection.ts
     png-alpha-decoder.ts cutout-outline.ts
-    font-repository.ts font-variation.ts
+    字体仓储与字重工具归 font/
 
 hooks/                                        跨页面行为（沿用）
 ```
@@ -91,7 +93,7 @@ hooks/                                        跨页面行为（沿用）
 
 当前接入方式：三个薄路由不改；`components/screens/craft/index.ts` 已将 DIY 入口与预览页切到新 `diy/`，裁剪页仍使用旧页面。新入口接新 workspace，继续复用旧领域与画布；新预览页接旧内存会话。
 
-**切换前必须**：P0 在旧实现冻结 JSON、素材、导出图和录像；新旧实现在独立工作树、构建或受控测试入口中分别导入这批固定样本，完成导出与预览对照。不得依赖 schema v3 清空后的本机旧草稿。结果记入 `verification.md`。
+**切换前必须**：P0 在旧实现冻结 JSON、素材、导出图和录像；新旧实现在独立工作树、构建或受控测试入口中分别导入这批固定样本，完成导出与预览对照。不得依赖 切换 v3 后不可见的本机旧草稿。结果记入 `verification.md`。
 
 **删除清单（P7 执行，独立提交）**：`components/diy-editor/`、`features/diy-editor/`、`components/screens/craft/diy-editor-workspace.tsx`、`components/screens/craft/diy-editor-workspace/`、`diy-editor-screen.tsx`、`single/dual-layer-diy-editor-screen.tsx`、`diy-image-crop-screen.tsx`；以及死代码 `sticker-repository.ts`、`diy-editor-toolbar/header/footer/selection-actions/preview-modal/submit-confirm-modal`、`diy-editor-panels.tsx` 中的 `DiyTextPanel`/`DiyStickerPanel`/`DiyCutoutGuideSheet`、贴纸类型与 `createStickerElement`/`addStickerElement`。P7 前必须完成 `features/order`、`features/factory-composite`、`features/device`、`features/app-cache`、选机/效果/材质和首页草稿预览的 import 迁移；不保留旧路径转发层。
 
@@ -111,16 +113,16 @@ hooks/                                        跨页面行为（沿用）
 
 - `types.ts`：`DiyDocument` / 元素 / 场景（见 `interfaces.md` 第 1 节）；对外保留 `DiyDraft` 类型别名。
 - `commands.ts`：`(doc, payload) => DiyDocument | null` 纯函数命令集（见 `interfaces.md` 第 2 节）。
-- `history.ts`：快照式 undo/redo。`queries.ts`：排序、命中几何、计数、摘要。
+- queries 管理排序、命中几何、计数与摘要；新领域不实现撤销历史，editor/ 保留手势事务快照。
 - `constants.ts`：`DIY_MAX_TOTAL_ELEMENTS = 20`（当前旧版为 24，本次按已确认产品规则调整）、画布尺寸、描边/字号档位、`DIY_EXPORT_MAX_ATTEMPTS`。
-- 单测：`commands.test.mjs`、`history.test.mjs`、`queries.test.mjs`（含 `hitTestElement`），并在本阶段新增 `npm run diy:test` 统一执行这些测试。
+- 单测：`commands.test.mjs`、`queries.test.mjs`（含 `hitTestElement`），并在本阶段新增 `npm run diy:test` 统一执行这些测试。
 - 验收：命令层可脱离 UI 单测通过；第 20 个元素可加，第 21 个新增、复制或裁剪回写均被拒绝并显示统一提示。
 
 ### P2 持久化 `features/diy/draft`（1–1.5 人周）
 
-- 由现 `features/diy-editor/repository.ts` 拆为 `storage`（索引与文件）、`assets`（素材复制/写盘/派生图）、`cutout-library`（远端同步）。
+- 旧仓储拆为 draft/storage、draft/assets 及 image/ 当前图片抠图服务；不迁移独立图库同步。
 - `index.ts` 保持全部对外函数同名同签名（清单见 `interfaces.md` 第 4 节）。
-- schema 升到 v3：沿用「版本变化即清空旧草稿」策略，账号/订单/模型缓存不受影响。
+- v3 使用 interfaces.md 定义的独立 keys 与目录，旧 v2 不读取、不迁移、不清空；账号、订单和公共缓存不受影响。
 - 验收：`features/order`、`features/factory-composite`、`features/device`、`features/app-cache` 等消费者仅完成 import 迁移即可编译通过，业务行为与 P0 基线一致。
 
 ### P3 统一渲染器与命中组件（2–3 人周，关键路径）
@@ -195,7 +197,7 @@ hooks/                                        跨页面行为（沿用）
 - 生成用解码期降采样（`expo-image` 的 `Image.loadAsync(uri, { maxWidth })`）避免先解全图；落盘到草稿目录；失败可重试且不阻塞导入。
 - 编辑器画布读 `previewAssetUriMap`，导出读 `assetUriMap`；两者宽高比一致，`transform` 与 `contentMode` 几何不变。
 - Android 翻转变体（`flipped-image-cache`）基于预览变体生成，降低旋转翻转时的内存与掉帧。
-- 草稿 schema 新增 `assets[].previewUri`；旧草稿不迁移（v3 清空）。
+- 草稿 schema 新增 `assets[].previewUri`；旧草稿不迁移（v3 独立存储）。
 
 ### 5.4 导出计划
 
@@ -208,7 +210,7 @@ hooks/                                        跨页面行为（沿用）
 
 ## 6. 测试与验收
 
-- 自动化仅作辅助：`npm run lint`、`npx tsc --noEmit` 必过；最小单测守护命令、history、`hitTestElement`、导出计划、图层上限和预览会话。人工验收稳定后，可精简重复且维护成本高的测试文件，但不能提前移除关键领域不变量保护。
+- 自动化仅作辅助：`npm run lint`、`npx tsc --noEmit` 必过；最小单测守护命令、手势事务、`hitTestElement`、导出计划、图层上限和预览会话。人工验收稳定后，可精简重复且维护成本高的测试文件，但不能提前移除关键领域不变量保护。
 - 人工验收是最终标准：在 iOS/Android 上逐项对照旧版页面布局、工具栏、弹层、按钮状态、手势反馈、选中态、图层顺序、保存/返回/重开和导出结果。自动测试或静态检查通过不能替代该结论。
 - 画布命中专项：冷启动首次点选、失焦点回、新上传图片立即点选、点空白取消、越界元素可选中；`gesture` 与 `fallback` 两 variant 均需通过。
 - 预览专项：`editor` 与 `craft` 分别测「点击 → 图片 loading 完成 → 跳转 → 模型显示」分段耗时，单/双层各 3 次取中位数；确认无旧纹理、预览期无法改设计。我的设计和热门作品只做既有路径无回归检查。

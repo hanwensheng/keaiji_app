@@ -25,11 +25,11 @@ import {
   type DiyCropFrame,
   type DiyCropHandle,
   type DiyCropRect,
-} from '@/features/diy-editor/crop-utils';
-import { addImageAssetToDraft, loadDiyDraft, storePendingCutoutAsset } from '@/features/diy-editor/repository';
-import { DIY_ELEMENT_LIMIT_MESSAGE, DIY_MAX_TOTAL_ELEMENTS } from '@/features/diy-editor/constants';
-import { canAddDiyElement } from '@/features/diy-editor/utils';
-import type { DiySceneKey } from '@/features/diy-editor/types';
+} from '@/features/diy/image/crop-utils';
+import { addImageAssetToDraft, loadDiyDraft, storePendingCutoutAsset } from '@/features/diy/draft';
+import { DIY_ELEMENT_LIMIT_MESSAGE, DIY_MAX_TOTAL_ELEMENTS } from '@/features/diy/document/constants';
+import { canAddDiyElement } from '@/features/diy/document/queries';
+import type { DiySceneKey } from '@/features/diy/document/types';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { pickFirstParam } from '@/utils/route-params';

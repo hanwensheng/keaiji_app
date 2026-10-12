@@ -1,11 +1,11 @@
 /**
  * S5 文字模块：从旧工作区迁入，保留既有 UI、状态与事件顺序。
- * 草稿写回和素材操作继续依赖旧领域；本文件不创建第二份草稿或历史栈。
+ * 草稿写回和素材操作由 features/diy 领域持有；本文件只协调 UI，不创建第二份草稿或历史栈。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { GestureResponderEvent, LayoutChangeEvent } from 'react-native';
 
-import { DIY_TEXT_COLOR_PRESETS } from '@/features/diy-editor/constants';
+import { DIY_TEXT_COLOR_PRESETS } from '@/features/diy/document/constants';
 import {
   ensureDiyRemoteFont,
   getDiyRemoteFontDefaultVariant,
@@ -13,8 +13,8 @@ import {
   isDiyRemoteFontCached,
   listRemoteDiyFonts,
 } from '../index.api';
-import type { DiyRemoteFont } from '@/features/diy-editor/font-repository';
-import type { DiyFontWeight, DiyTextElement } from '@/features/diy-editor/types';
+import type { DiyRemoteFont } from '@/features/diy/font/repository';
+import type { DiyFontWeight, DiyTextElement } from '@/features/diy/document/types';
 
 type HsvColor = { hue: number; saturation: number; value: number };
 type PickerLayout = { width: number; height: number };

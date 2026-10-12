@@ -1,6 +1,6 @@
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 
-import type { DiyElement } from '@/features/diy-editor/types';
+import type { DiyElement } from '@/features/diy/document/types';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
@@ -24,7 +24,7 @@ type LayersPanelProps = {
   assetUriMap: Record<string, string>;
   /** 点击图层后回写 workspace 的选中状态。 */
   onSelectLayer: (elementId: string) => void;
-  /** 图层操作仍调用旧 useDiyEditor 的操作门面。 */
+  /** 图层操作调用新领域 useDiyEditor 组合入口暴露的方法。 */
   onBringLayerToFront: (elementId: string) => void;
   onSendLayerToBack: (elementId: string) => void;
   onDeleteLayer: (elementId: string) => void;
@@ -32,7 +32,7 @@ type LayersPanelProps = {
 
 /**
  * S4 图层管理 UI：原样迁移旧面板布局及回调，不持有或直接写入草稿。
- * 状态、门禁和写回顺序继续由 workspace/index.logic.ts 与旧领域 Hook 负责。
+ * 页面协调归 workspace/index.logic.ts；领域状态、门禁和写回归 features/diy/editor。
  */
 export function DiyWorkspaceLayersPanel({
   visible,

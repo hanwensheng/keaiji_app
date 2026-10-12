@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { GestureResponderEvent, LayoutChangeEvent } from 'react-native';
 
-import { DIY_TEXT_COLOR_PRESETS } from '@/features/diy-editor/constants';
+import { DIY_TEXT_COLOR_PRESETS } from '@/features/diy/document/constants';
 import {
   ensureDiyRemoteFont,
   getDiyRemoteFontDefaultVariant,
   getDiyRemoteFontVariant,
   isDiyRemoteFontCached,
   listRemoteDiyFonts,
-} from '@/features/diy-editor/font-repository';
-import type { DiyRemoteFont } from '@/features/diy-editor/font-repository';
-import type { DiyFontWeight, DiyTextElement } from '@/features/diy-editor/types';
+} from '@/features/diy/font/repository';
+import type { DiyRemoteFont } from '@/features/diy/font/repository';
+import type { DiyFontWeight, DiyTextElement } from '@/features/diy/document/types';
 
 type HsvColor = { hue: number; saturation: number; value: number };
 type PickerLayout = { width: number; height: number };

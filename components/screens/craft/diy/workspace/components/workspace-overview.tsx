@@ -5,9 +5,9 @@ import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DIY_CANVAS_HEIGHT } from '@/features/diy-editor/constants';
-import type { DiyDraft, DiySceneKey } from '@/features/diy-editor/types';
-import { hasRequiredDiyPreviewBackground, shouldShowDiyRingLayer } from '@/features/diy-editor/utils';
+import { DIY_CANVAS_HEIGHT } from '@/features/diy/document/constants';
+import type { DiyDraft, DiySceneKey } from '@/features/diy/document/types';
+import { hasRequiredDiyPreviewBackground, shouldShowDiyRingLayer } from '@/features/diy/document/queries';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';

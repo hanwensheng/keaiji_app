@@ -1,8 +1,8 @@
 import { memo } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 
-import type { DiyToolKey } from '@/features/diy-editor/types';
-import { DIY_TOOL_LABELS } from '@/features/diy-editor/constants';
+import type { DiyToolKey } from '@/features/diy/document/types';
+import { DIY_TOOL_LABELS } from '@/features/diy/document/constants';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import {

@@ -2,9 +2,9 @@ import { useCallback, useRef, useState } from 'react';
 import { InteractionManager, Platform } from 'react-native';
 import { useFocusEffect, type useRouter } from 'expo-router';
 import { case3dElapsedMs, case3dTrace, debugLog } from '@/api';
-import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy-editor/preview-session';
-import { hasRequiredDiyPreviewBackground, shouldShowDiyRingLayer } from '@/features/diy-editor/utils';
-import type { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
+import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy/preview/session';
+import { hasRequiredDiyPreviewBackground, shouldShowDiyRingLayer } from '@/features/diy/document/queries';
+import type { useDiyEditor } from '@/features/diy/editor/use-diy-editor';
 import { showGlobalToast } from '@/components/ui/toast-service';
 import type { useDiyExport } from '../export/use-diy-export';
 

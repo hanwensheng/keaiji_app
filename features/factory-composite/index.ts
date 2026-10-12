@@ -4,8 +4,8 @@ import { Platform } from 'react-native';
 
 import { debugLog } from '@/api';
 import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
-import { loadDiyDraft, saveDiyDraft } from '@/features/diy-editor/repository';
-import type { DiyDraft } from '@/features/diy-editor/types';
+import { loadDiyDraft, saveDiyDraft } from '@/features/diy/draft';
+import type { DiyDraft } from '@/features/diy/document/types';
 
 import {
   FACTORY_KNIFE_BG_IMAGE_ASSET,

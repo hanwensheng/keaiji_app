@@ -4,9 +4,9 @@ import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-na
 import {
   DIY_TEXT_COLOR_PRESETS,
   DIY_TEXT_FONT_PRESETS,
-} from '@/features/diy-editor/constants';
-import { getDiyRenderedFontWeight } from '@/features/diy-editor/font-variation';
-import type { DiyElement, DiyTextFontPresetKey } from '@/features/diy-editor/types';
+} from '@/features/diy/document/constants';
+import { getDiyRenderedFontWeight } from '@/features/diy/font/variation';
+import type { DiyElement, DiyTextFontPresetKey } from '@/features/diy/document/types';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import {

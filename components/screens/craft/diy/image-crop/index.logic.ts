@@ -7,10 +7,10 @@ import {
   applyAspectRatioToCropRect, clampCropRect, createCenteredCropRect,
   mapCropRectToImage, moveCropRect, resizeCropRect,
   type DiyCropFrame, type DiyCropHandle, type DiyCropRect,
-} from '@/features/diy-editor/crop-utils';
-import { DIY_ELEMENT_LIMIT_MESSAGE, DIY_MAX_TOTAL_ELEMENTS } from '@/features/diy-editor/constants';
-import { canAddDiyElement } from '@/features/diy-editor/utils';
-import type { DiySceneKey } from '@/features/diy-editor/types';
+} from '@/features/diy/image/crop-utils';
+import { DIY_ELEMENT_LIMIT_MESSAGE, DIY_MAX_TOTAL_ELEMENTS } from '@/features/diy/document/constants';
+import { canAddDiyElement } from '@/features/diy/document/queries';
+import type { DiySceneKey } from '@/features/diy/document/types';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { pickFirstParam } from '@/utils/route-params';
@@ -52,7 +52,7 @@ function createCutoutFileName(fileName: string) {
   return `${strippedName}-cutout.png`;
 }
 
-/** 裁剪页操作编排；暂时复用旧几何工具与仓储，不改变写回或返回时序。 */
+/** 裁剪页操作编排；使用新领域几何工具与草稿 API，保持写回和返回时序。 */
 export function useDiyImageCropLogic() {
   const router = useRouter();
   const insets = useSafeAreaInsets();

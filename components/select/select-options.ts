@@ -1,5 +1,5 @@
 import type { SelectionOption } from '@/components/select/selection-option-page';
-import type { DiyCraftMode } from '@/features/diy-editor/types';
+import type { DiyCraftMode } from '@/features/diy/document/types';
 
 export const EFFECT_OPTIONS: SelectionOption[] = [];
 

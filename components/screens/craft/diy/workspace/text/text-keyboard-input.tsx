@@ -1,6 +1,6 @@
 /**
  * S5 文字模块：从旧工作区迁入，保留既有 UI、状态与事件顺序。
- * 草稿写回和素材操作继续依赖旧领域；本文件不创建第二份草稿或历史栈。
+ * 草稿写回和素材操作由 features/diy 领域持有；本文件只协调 UI，不创建第二份草稿或历史栈。
  */
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -10,8 +10,8 @@ import {
 } from 'react-native';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 
-import type { DiyTextElement } from '@/features/diy-editor/types';
-import { DIY_DEFAULT_TEXT } from '@/features/diy-editor/constants';
+import type { DiyTextElement } from '@/features/diy/document/types';
+import { DIY_DEFAULT_TEXT } from '@/features/diy/document/constants';
 
 type TextKeyboardInputProps = {
   element?: DiyTextElement;

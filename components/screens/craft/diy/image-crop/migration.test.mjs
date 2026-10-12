@@ -82,13 +82,13 @@ test('裁剪舞台展开后全部布局、遮罩、按钮与事件绑定和旧�
   assert.deepEqual(viewTree(newReturn), viewTree(oldReturn));
 });
 
-test('原路由切新页、旧页可回退，数据访问仅复用原仓储与图片处理', () => {
+test('原路由切新页、保留旧页源文件，数据访问接入新草稿领域与原图片处理', () => {
   assert.ok(read('../../index.ts').includes("export { DiyImageCropScreen } from './diy/image-crop';"));
   assert.ok(findFunction(oldSource, 'DiyImageCropScreen'));
   assert.ok(read('../../../../../app/diy-image-crop.tsx').includes("from '@/components/screens'"));
   const api = parse(read('./index.api.ts'));
   assert.deepEqual(api.statements.map((node) => node.getText(api)), [
-    "export { addImageAssetToDraft, loadDiyDraft, storePendingCutoutAsset } from '@/features/diy-editor/repository';",
+    "export { addImageAssetToDraft, loadDiyDraft, storePendingCutoutAsset } from '@/features/diy/draft';",
     "export { SaveFormat, manipulateAsync } from 'expo-image-manipulator';",
   ]);
 });

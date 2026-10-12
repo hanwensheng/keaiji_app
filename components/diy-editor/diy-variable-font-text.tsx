@@ -5,12 +5,12 @@ import {
   isStaticFontTextAvailable,
 } from 'keaiji-variable-font';
 
-import { getCachedDiyFontUri } from '@/features/diy-editor/font-repository';
+import { getCachedDiyFontUri } from '@/features/diy/font/repository';
 import {
   getDiyRenderedFontWeight,
   isRemoteDiyVariableFont,
-} from '@/features/diy-editor/font-variation';
-import type { DiyFontWeight } from '@/features/diy-editor/types';
+} from '@/features/diy/font/variation';
+import type { DiyFontWeight } from '@/features/diy/document/types';
 
 type DiyVariableFontTextProps = {
   text: string;

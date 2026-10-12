@@ -7,11 +7,11 @@ import {
   type CatalogModel,
   type CatalogModelColorVariant,
 } from '@/features/catalog';
-import type { DiyDraftColorVariant } from '@/features/diy-editor/types';
+import type { DiyDraftColorVariant } from '@/features/diy/document/types';
 import {
   createDiyDraft,
   setActiveDiyDraftId,
-} from '@/features/diy-editor/repository';
+} from '@/features/diy/draft';
 import { getCurrentDeviceIdentity } from './device-info';
 import {
   getDeviceModelMatchKeys,

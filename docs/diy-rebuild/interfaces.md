@@ -6,7 +6,7 @@
 ## 1. 领域数据（`features/diy/document/types.ts`）
 
 ```ts
-/** 结构版本；版本变化即清空旧草稿。 */
+/** 结构版本；v3 使用独立存储空间，不读取旧 v2 草稿。 */
 export const DIY_DOCUMENT_SCHEMA_VERSION = 3;
 
 export type DiySceneKey = 'background' | 'foreground';
@@ -100,7 +100,7 @@ export type DiyDocument = {
 | `setActiveScene` | `{ scene }` | 双层步骤 2 不能编辑步骤 1 图层（在查询层约束） |
 | `replaceAssetWithCutout` | `{ elementId, asset }` | 抠图确认后替换 |
 
-历史（`history.ts`）：`push(before)` / `undo()` / `redo()`，上限沿用现有快照数量。
+手势事务使用页面内的 before 快照；S7 新领域不提供 undo/redo 历史栈。旧历史代码仅保留至 S7-I 删除门禁。
 
 **查询与命中**（`features/diy/document/queries.ts`）：
 
@@ -177,7 +177,7 @@ export async function runExport(
 | 目标验收激活草稿 key | `@keaiji/diy-v3/active-draft-id` |
 | 目标验收草稿目录 | `diy-documents-v3/`（FileSystem；Web 走 AsyncStorage） |
 
-以上均为待实现契约。v3 页面不得复用旧 key 或 `diy-drafts/`，避免打开受控验收页面即清空生产草稿。旧仓储和旧草稿必须保留到完整验收及消费者迁移完成；最终清理旧实现时再决定是否收敛正式 key。
+以上均为待实现契约。v3 页面不得复用旧 key 或 `diy-drafts/`，也不得通过版本初始化清空旧空间；旧仓储和旧草稿必须保留到完整验收及消费者迁移完成。最终清理旧实现时不自动删除设备旧数据。
 
 新模块对外使用：`createDiyDocument`、`resolveDiyDocumentSession`、`loadDiyDocument`、`saveDiyDocument`、`readDiyDraftIndex`、`deleteDiyDocument`、`clearAllDiyDrafts` 与激活草稿读写函数；不反向调用旧 repository。
 

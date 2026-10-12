@@ -8,10 +8,10 @@ import { Alert, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 
-import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH, DIY_ELEMENT_LIMIT_MESSAGE } from "@/features/diy-editor/constants";
-import { useDiyEditor } from "@/features/diy-editor/use-diy-editor";
-import type { DiyElement, DiyToolKey } from "@/features/diy-editor/types";
-import { hasRequiredDiyPreviewBackground } from "@/features/diy-editor/utils";
+import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH, DIY_ELEMENT_LIMIT_MESSAGE } from "@/features/diy/document/constants";
+import { useDiyEditor } from "@/features/diy/editor/use-diy-editor";
+import type { DiyElement, DiyToolKey } from "@/features/diy/document/types";
+import { hasRequiredDiyPreviewBackground } from "@/features/diy/document/queries";
 import { useDesignScale } from "@/hooks/use-design-scale";
 import { pickFirstParam } from "@/utils/route-params";
 import { type DiyEditorRulerMode } from "@/components/diy-editor/diy-editor-ruler";

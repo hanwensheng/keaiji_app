@@ -12,7 +12,7 @@ import {
   createDiyDraft,
   replaceDraftDevice,
   setActiveDiyDraftId,
-} from '@/features/diy-editor/repository';
+} from '@/features/diy/draft';
 import { buildModelDraftAssets } from '@/features/device/supported-device-draft';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';

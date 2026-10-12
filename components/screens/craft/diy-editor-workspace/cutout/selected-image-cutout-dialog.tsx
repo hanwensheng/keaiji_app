@@ -14,7 +14,7 @@ import {
   DiyFineEditorConfirmIcon,
 } from "@/components/diy-editor/diy-editor-icons";
 import { BottomSheetModal } from "@/components/ui/bottom-sheet-modal";
-import type { PreparedSelectedImageCutout } from "@/features/diy-editor/repository";
+import type { PreparedSelectedImageCutout } from "@/features/diy/draft";
 import { useBottomSafeSpacing } from "@/hooks/use-bottom-safe-spacing";
 import { useDesignScale } from "@/hooks/use-design-scale";
 

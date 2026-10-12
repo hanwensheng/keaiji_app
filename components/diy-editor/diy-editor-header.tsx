@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { DiySceneKey } from '@/features/diy-editor/types';
+import type { DiySceneKey } from '@/features/diy/document/types';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 import { DiyBackIcon, DiyHelpCircleIcon } from './diy-editor-icons';

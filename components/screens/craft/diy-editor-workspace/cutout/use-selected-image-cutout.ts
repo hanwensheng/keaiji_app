@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 
-import type { DiyElement } from "@/features/diy-editor/types";
+import type { DiyElement } from "@/features/diy/document/types";
 
 import type { SelectedImageCutoutState } from "./selected-image-cutout-dialog";
 

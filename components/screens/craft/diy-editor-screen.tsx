@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 
-import { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
+import { useDiyEditor } from '@/features/diy/editor/use-diy-editor';
 import { pickFirstParam } from '@/utils/route-params';
 
 import { DualLayerDiyEditorScreen } from './dual-layer-diy-editor-screen';

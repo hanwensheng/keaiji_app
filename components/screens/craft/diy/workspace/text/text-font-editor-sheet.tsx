@@ -1,14 +1,14 @@
 /**
  * S5 文字模块：从旧工作区迁入，保留既有 UI、状态与事件顺序。
- * 草稿写回和素材操作继续依赖旧领域；本文件不创建第二份草稿或历史栈。
+ * 草稿写回和素材操作由 features/diy 领域持有；本文件只协调 UI，不创建第二份草稿或历史栈。
  */
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { DiyFineEditorConfirmIcon } from '@/components/diy-editor/diy-editor-icons';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { useDesignScale } from '@/hooks/use-design-scale';
-import { getDiyRenderedFontWeight } from '@/features/diy-editor/font-variation';
-import { getDiyRemoteFontWeightVariants } from '@/features/diy-editor/font-repository';
+import { getDiyRenderedFontWeight } from '@/features/diy/font/variation';
+import { getDiyRemoteFontWeightVariants } from '@/features/diy/font/repository';
 import { OUTLINE_WIDTH_DOT_SIZES } from '../outline/use-image-outline-editor';
 
 import type { TextEditorController } from './use-text-editor';

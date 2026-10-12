@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { clearAllDiyDrafts } from '@/features/diy-editor/repository';
+import { clearAllDiyDrafts } from '@/features/diy/draft';
 import { IS_WEB } from '@/utils/file-system';
 
 import { clearModelCache } from './model-cache';

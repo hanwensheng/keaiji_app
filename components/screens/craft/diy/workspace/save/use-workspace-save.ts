@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, InteractionManager } from 'react-native';
 import { debugLog } from '@/api';
-import type { DiyDraft } from '@/features/diy-editor/types';
-import type { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
+import type { DiyDraft } from '@/features/diy/document/types';
+import type { useDiyEditor } from '@/features/diy/editor/use-diy-editor';
 import {
   SAVE_EXPORT_MAX_ATTEMPTS,
   SAVED_EXPORT_CAPTURE_RESULT,
@@ -25,7 +25,7 @@ function hasCompleteDraftExport(draft: DiyDraft, isDualMode: boolean) {
 type WorkspaceSaveOptions = {
   /** 页面注入唯一导出 Hook 的串行截图入口，不创建第二份队列。 */
   captureOrderPrintImages: ReturnType<typeof useDiyExport>['captureOrderPrintImages'];
-  /** 复用旧领域保存命令；本 Hook 不直接访问仓储或建立草稿副本。 */
+  /** 调用新领域保存生命周期命令；本 Hook 不直接访问仓储或建立草稿副本。 */
   saveNow: ReturnType<typeof useDiyEditor>['saveNow'];
   isDualMode: boolean;
   /** 由页面生产选图/跨事务状态；不复制领域草稿或创建全局互斥锁。 */

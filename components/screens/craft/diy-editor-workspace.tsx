@@ -24,22 +24,22 @@ import {
   DIY_CANVAS_HEIGHT,
   DIY_CANVAS_WIDTH,
   DIY_ELEMENT_LIMIT_MESSAGE,
-} from "@/features/diy-editor/constants";
+} from "@/features/diy/document/constants";
 import {
   buildDiyPreviewTextures,
   createPreviewSession,
-} from "@/features/diy-editor/preview-session";
-import { useDiyEditor } from "@/features/diy-editor/use-diy-editor";
-import type { PreparedSelectedImageCutout } from "@/features/diy-editor/repository";
+} from "@/features/diy/preview/session";
+import { useDiyEditor } from "@/features/diy/editor/use-diy-editor";
+import type { PreparedSelectedImageCutout } from "@/features/diy/draft";
 import type {
   DiyDraft,
   DiyElement,
   DiyToolKey,
-} from "@/features/diy-editor/types";
+} from "@/features/diy/document/types";
 import {
   hasRequiredDiyPreviewBackground,
   shouldShowDiyRingLayer,
-} from "@/features/diy-editor/utils";
+} from "@/features/diy/document/queries";
 import { FACTORY_BLEED_EXPORT_PX } from "@/features/factory-composite/constants";
 import { resolveLineArtPixelSize } from "@/features/factory-composite/line-art-size";
 import { useBottomSafeSpacing } from "@/hooks/use-bottom-safe-spacing";
@@ -83,7 +83,7 @@ import { TextColorEditorSheet } from "./diy-editor-workspace/text/text-color-edi
 import { TextFontEditorSheet } from "./diy-editor-workspace/text/text-font-editor-sheet";
 import { TextKeyboardInput } from "./diy-editor-workspace/text/text-keyboard-input";
 import { useTextEditor } from "./diy-editor-workspace/text/use-text-editor";
-import { restoreCachedDiyFont } from "@/features/diy-editor/font-repository";
+import { restoreCachedDiyFont } from "@/features/diy/font/repository";
 
 type ExportLayerMode = "composite" | "foreground" | "background";
 const HIDDEN_DIY_TOOL_KEYS = new Set<DiyToolKey>(["cutout", "sticker"]);

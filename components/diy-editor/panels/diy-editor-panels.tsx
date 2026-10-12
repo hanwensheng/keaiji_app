@@ -3,7 +3,7 @@ import type { DimensionValue, ImageSourcePropType } from 'react-native';
 import { memo, useEffect, useMemo, useState } from 'react';
 
 import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
-import type { DiyDraftAsset, DiyElement, DiyStickerPreset } from '@/features/diy-editor/types';
+import type { DiyDraftAsset, DiyElement, DiyStickerPreset } from '@/features/diy/document/types';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 

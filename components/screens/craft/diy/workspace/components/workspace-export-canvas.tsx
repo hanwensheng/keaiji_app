@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { DiyEditorCanvas } from '@/components/diy-editor/diy-editor-canvas';
-import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy-editor/constants';
-import type { DiyDraft } from '@/features/diy-editor/types';
+import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy/document/constants';
+import type { DiyDraft } from '@/features/diy/document/types';
 import { FACTORY_BLEED_EXPORT_PX } from '@/features/factory-composite/constants';
 import { FACTORY_EXPORT_BLEED_ENABLED, isFullBleedCoverImageElement } from '../export/use-diy-export';
 import { DIY_CANVAS_FRAME_TOP } from '../index.logic';

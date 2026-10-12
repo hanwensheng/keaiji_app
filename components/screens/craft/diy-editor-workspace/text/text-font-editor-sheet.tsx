@@ -4,8 +4,8 @@ import { DiyFineEditorConfirmIcon } from '@/components/diy-editor/diy-editor-ico
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
-import { getDiyRenderedFontWeight } from '@/features/diy-editor/font-variation';
-import { getDiyRemoteFontWeightVariants } from '@/features/diy-editor/font-repository';
+import { getDiyRenderedFontWeight } from '@/features/diy/font/variation';
+import { getDiyRemoteFontWeightVariants } from '@/features/diy/font/repository';
 import { OUTLINE_WIDTH_DOT_SIZES } from '../outline/use-image-outline-editor';
 
 import type { TextEditorController } from './use-text-editor';

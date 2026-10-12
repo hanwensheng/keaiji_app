@@ -9,13 +9,13 @@ import Svg, {
   Text as SvgText,
 } from 'react-native-svg';
 
-import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy-editor/constants';
-import { getDiyFlippedImageVariantKey } from '@/features/diy-editor/flipped-image-cache';
+import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy/document/constants';
+import { getDiyFlippedImageVariantKey } from '@/features/diy/image/flipped-image-cache';
 import {
   getDiyRenderedFontWeight,
-} from '@/features/diy-editor/font-variation';
-import type { DiyLineArtInnerClip } from '@/features/diy-editor/line-art-inner-clip';
-import type { DiyElement, DiyScene } from '@/features/diy-editor/types';
+} from '@/features/diy/font/variation';
+import type { DiyLineArtInnerClip } from '@/features/diy/image/line-art-inner-clip';
+import type { DiyElement, DiyScene } from '@/features/diy/document/types';
 
 import { DiyCutoutOutline } from './diy-cutout-outline';
 

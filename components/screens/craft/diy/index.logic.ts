@@ -1,11 +1,11 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
+import { useDiyEditor } from '@/features/diy/editor/use-diy-editor';
 import { pickFirstParam } from '@/utils/route-params';
 
 import type { DiyEditorEntryState, DiyEditorRouteParams } from './index.type';
 
-/** 解析入口参数并加载工艺模式；本阶段保留旧领域 Hook 的加载语义。 */
+/** 解析入口参数并加载工艺模式；使用新领域组合 Hook，保持现有加载语义。 */
 export function useDiyEditorEntryLogic(): DiyEditorEntryState {
   const params = useLocalSearchParams<DiyEditorRouteParams>();
   const { draft, isLoading } = useDiyEditor({

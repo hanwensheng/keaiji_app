@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import type { DiyDraft } from '@/features/diy-editor/types';
+import type { DiyDraft } from '@/features/diy/document/types';
 import { restoreCachedDiyFont } from '../index.api';
 
 /** 恢复草稿字体。位置/颜色/选中变化不改变字体集合，避免每次编辑重复恢复与刷新。
- * 仍复用旧字体缓存；草稿切换重试，卸载或集合变化后忽略旧异步结果。
+ * 使用新领域字体缓存；草稿切换重试，卸载或集合变化后忽略旧异步结果。
  */
 export function useWorkspaceFonts(draft: DiyDraft | null | undefined) {
   const [, refresh] = useState(0);

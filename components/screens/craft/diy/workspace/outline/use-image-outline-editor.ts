@@ -1,6 +1,6 @@
 /**
  * S5 描边模块：从旧工作区迁入，保留既有 UI、状态与事件顺序。
- * 草稿写回和素材操作继续依赖旧领域；本文件不创建第二份草稿或历史栈。
+ * 草稿写回和素材操作由 features/diy 领域持有；本文件只协调 UI，不创建第二份草稿或历史栈。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GestureResponderEvent, LayoutChangeEvent, View } from "react-native";
@@ -10,8 +10,8 @@ import {
   DIY_DEFAULT_IMAGE_OUTLINE_WIDTH,
   DIY_IMAGE_OUTLINE_COLOR_PRESETS,
   DIY_IMAGE_OUTLINE_WIDTH_PRESETS,
-} from "@/features/diy-editor/constants";
-import type { DiyImageElement } from "@/features/diy-editor/types";
+} from "@/features/diy/document/constants";
+import type { DiyImageElement } from "@/features/diy/document/types";
 import { useDesignScale } from "@/hooks/use-design-scale";
 
 export type ImageOutlineDraft = {

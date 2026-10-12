@@ -16,7 +16,7 @@ import {
   resolveSupportedDeviceByModel,
   type ResolvedSupportedDevice,
 } from '@/features/device/supported-device-draft';
-import type { DiyDraft } from '@/features/diy-editor/types';
+import type { DiyDraft } from '@/features/diy/document/types';
 import {
   clearSheetQueue,
   dismissSheet,

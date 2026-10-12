@@ -24,9 +24,9 @@ function previewSetup() {
     'react-native': { Platform: { OS: 'android' }, InteractionManager: queue },
     '@/api': { case3dElapsedMs: () => 0, case3dTrace: () => {}, debugLog: () => {} },
     '@/components/ui/toast-service': { showGlobalToast: (message) => toasts.push(message) },
-    '@/features/diy-editor/utils': { hasRequiredDiyPreviewBackground: (_, content) => content.hasBackgroundContent,
+    '@/features/diy/document/queries': { hasRequiredDiyPreviewBackground: (_, content) => content.hasBackgroundContent,
       shouldShowDiyRingLayer: () => false },
-    '@/features/diy-editor/preview-session': sessionBoundary,
+    '@/features/diy/preview/session': sessionBoundary,
   });
   return { ...harness, render: () => harness.render(options), queue, options, toasts, routes, sessions, captures, sessionBoundary };
 }

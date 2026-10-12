@@ -5,4 +5,4 @@
 export {
   readPreviewSession,
   deletePreviewSession,
-} from '@/features/diy-editor/preview-session';
+} from '@/features/diy/preview/session';

@@ -124,7 +124,7 @@ test('S5 抠图只处理 image，结果确认后才调用领域写回', async ()
 
 test('S5 描边预览不写草稿，换选中对象不得确认旧预览', () => {
   const runner = loadHook('./outline/use-image-outline-editor.ts', {
-    '@/features/diy-editor/constants': { DIY_DEFAULT_IMAGE_OUTLINE_COLOR: '#000000', DIY_DEFAULT_IMAGE_OUTLINE_WIDTH: 2, DIY_IMAGE_OUTLINE_COLOR_PRESETS: ['#000000'], DIY_IMAGE_OUTLINE_WIDTH_PRESETS: [0, 2, 4] },
+    '@/features/diy/document/constants': { DIY_DEFAULT_IMAGE_OUTLINE_COLOR: '#000000', DIY_DEFAULT_IMAGE_OUTLINE_WIDTH: 2, DIY_IMAGE_OUTLINE_COLOR_PRESETS: ['#000000'], DIY_IMAGE_OUTLINE_WIDTH_PRESETS: [0, 2, 4] },
     '@/hooks/use-design-scale': { useDesignScale: () => ({ scaleSize: (value) => value }) },
   });
   const patches = [];
@@ -147,7 +147,7 @@ test('S5 描边预览不写草稿，换选中对象不得确认旧预览', () =>
 test('S5 文字颜色取消不写回、确认只写当前对象，字体失败可重试', async () => {
   let failFonts = true;
   const runner = loadHook('./text/use-text-editor.ts', {
-    '@/features/diy-editor/constants': { DIY_TEXT_COLOR_PRESETS: ['#000000'] },
+    '@/features/diy/document/constants': { DIY_TEXT_COLOR_PRESETS: ['#000000'] },
     '../index.api': { listRemoteDiyFonts: async () => { if (failFonts) throw new Error('字体目录失败'); return []; } },
   });
   const patches = [];

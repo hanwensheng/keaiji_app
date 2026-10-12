@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { DIY_EDITOR_MAX_SCALE, DIY_EDITOR_MIN_SCALE, type DiyEditorRulerMode } from '@/components/diy-editor/diy-editor-ruler';
-import type { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
+import type { useDiyEditor } from '@/features/diy/editor/use-diy-editor';
 import { showGlobalToast } from '@/components/ui/toast-service';
 import type { FineEditorTool } from '../index.type';
 
@@ -17,7 +17,7 @@ type TransformEditorOptions = Pick<ReturnType<typeof useDiyEditor>,
 };
 
 /**
- * S4 变换操作：草稿和手势事务仍由旧 useDiyEditor 持有。
+ * 页面变换操作：草稿和手势事务由新领域 editor/use-editor-transform 持有。
  * 此处只保存一次精调会话内的缩放基准，并组织刻度尺/工具切换；
  * 不另建历史栈，翻转仍走领域原子提交临时 transform 的既有实现。
  */

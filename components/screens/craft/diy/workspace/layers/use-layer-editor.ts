@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
 import type { RefObject } from 'react';
 
-import type { DiyElement } from '@/features/diy-editor/types';
-import type { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
+import type { DiyElement } from '@/features/diy/document/types';
+import type { useDiyEditor } from '@/features/diy/editor/use-diy-editor';
 
 type LayerEditorOptions = Pick<ReturnType<typeof useDiyEditor>,
   'draft' | 'getCurrentDraft' | 'selectElement' | 'closeTool' | 'deleteElementById' |
@@ -16,7 +16,7 @@ type LayerEditorOptions = Pick<ReturnType<typeof useDiyEditor>,
 
 /**
  * S4 图层操作统一入口：画布、图层面板、工具条共用领域回调。
- * 此处不复制草稿或图层预算；复制的 24 层门禁、排序与导出失效仍由旧领域负责。
+ * 此处不复制草稿或图层预算；双场景合计 20 层门禁、排序与成图失效由新领域负责。
  */
 export function useLayerEditor({
   draft, getCurrentDraft, selectElement, closeTool, deleteElementById,

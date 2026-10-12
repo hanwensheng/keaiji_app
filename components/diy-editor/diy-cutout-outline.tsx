@@ -4,7 +4,7 @@ import Svg, { G, Path } from 'react-native-svg';
 import {
   resolveDiyCutoutOutline,
   type DiyCutoutOutline as DiyCutoutOutlineData,
-} from '@/features/diy-editor/cutout-outline';
+} from '@/features/diy/image/cutout-outline';
 
 type DiyCutoutOutlineProps = {
   uri?: string;

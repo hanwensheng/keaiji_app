@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { DiyDraft, DiySceneKey } from '@/features/diy-editor/types';
-import type { PreparedSelectedImageCutout } from '@/features/diy-editor/repository';
+import type { DiyDraft, DiySceneKey } from '@/features/diy/document/types';
+import type { PreparedSelectedImageCutout } from '@/features/diy/draft';
 import type { useDiyWorkspaceLogic } from './index.logic';
 
 /** 工作区沿用旧版工艺模式，页面不创建第二份领域状态。 */

@@ -19,7 +19,7 @@ import {
 import {
   resolveDiyDraftSession,
   updateDraftProductSelection,
-} from "@/features/diy-editor/repository";
+} from "@/features/diy/draft";
 import { useDesignScale } from "@/hooks/use-design-scale";
 import { toSafeRemoteNumber } from "@/utils/remote-data";
 import { pickFirstParam } from "@/utils/route-params";

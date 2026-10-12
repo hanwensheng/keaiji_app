@@ -14,7 +14,7 @@ import {
 import type { AccountProfile } from '@/features/account';
 import { useAccountProfile, useSelectedOrderAddressId } from '@/features/account';
 import { getCatalogEffectById, getCatalogMaterialById } from '@/features/catalog';
-import { loadDiyDraft } from '@/features/diy-editor/repository';
+import { loadDiyDraft } from '@/features/diy/draft';
 import type { OrderProductSnapshot } from '@/features/order';
 import {
   getPaymentConfirmedMessage,

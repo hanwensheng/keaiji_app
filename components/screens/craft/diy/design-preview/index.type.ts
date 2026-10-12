@@ -1,4 +1,4 @@
-import type { PreviewSessionPayload } from '@/features/diy-editor/preview-session';
+import type { PreviewSessionPayload } from '@/features/diy/preview/session';
 
 /** 预览页仅接收内存会话 ID，沿用现有路由契约。 */
 export type DesignPreviewRouteParams = {

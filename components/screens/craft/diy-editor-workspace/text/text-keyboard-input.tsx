@@ -6,8 +6,8 @@ import {
 } from 'react-native';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 
-import type { DiyTextElement } from '@/features/diy-editor/types';
-import { DIY_DEFAULT_TEXT } from '@/features/diy-editor/constants';
+import type { DiyTextElement } from '@/features/diy/document/types';
+import { DIY_DEFAULT_TEXT } from '@/features/diy/document/constants';
 
 type TextKeyboardInputProps = {
   element?: DiyTextElement;

@@ -3,7 +3,7 @@ import { BackHandler, Platform } from 'react-native';
 import { useFocusEffect, type useRouter } from 'expo-router';
 import { debugLog } from '@/api';
 import { showGlobalToast } from '@/components/ui/toast-service';
-import type { useDiyEditor } from '@/features/diy-editor/use-diy-editor';
+import type { useDiyEditor } from '@/features/diy/editor/use-diy-editor';
 import { waitForNextFrame } from '../export/use-diy-export';
 import type { useWorkspaceSave } from '../save/use-workspace-save';
 

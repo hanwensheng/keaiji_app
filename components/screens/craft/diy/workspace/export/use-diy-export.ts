@@ -4,8 +4,8 @@ import { PixelRatio, Platform, type View } from 'react-native';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { captureRef } from 'react-native-view-shot';
 import { case3dElapsedMs, case3dTrace, debugLog } from '@/api';
-import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy-editor/constants';
-import type { DiyDraft, DiyElement } from '@/features/diy-editor/types';
+import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy/document/constants';
+import type { DiyDraft, DiyElement } from '@/features/diy/document/types';
 import { FACTORY_BLEED_EXPORT_PX } from '@/features/factory-composite/constants';
 import { resolveLineArtPixelSize } from '@/features/factory-composite/line-art-size';
 

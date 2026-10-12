@@ -1,10 +1,10 @@
 /**
  * S5 选中图片抠图模块：从旧工作区迁入，保留既有 UI、状态与事件顺序。
- * 草稿写回和素材操作继续依赖旧领域；本文件不创建第二份草稿或历史栈。
+ * 草稿写回和素材操作由 features/diy 领域持有；本文件只协调 UI，不创建第二份草稿或历史栈。
  */
 import { useCallback, useState } from "react";
 
-import type { DiyElement } from "@/features/diy-editor/types";
+import type { DiyElement } from "@/features/diy/document/types";
 
 import type { SelectedImageCutoutState } from '../index.type';
 
