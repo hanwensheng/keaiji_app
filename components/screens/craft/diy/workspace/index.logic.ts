@@ -1,15 +1,17 @@
-import { useDiyExport, waitForNextFrame, waitBeforeExportRetry, SAVE_EXPORT_MAX_ATTEMPTS, SAVED_EXPORT_CAPTURE_RESULT } from './use-diy-export';
+import { useDiyExport } from './export/use-diy-export';
+import { useWorkspaceSave } from './save/use-workspace-save';
+import { useWorkspacePreview } from './navigation/use-workspace-preview';
+import { useWorkspaceLeave } from './navigation/use-workspace-leave';
+import { useWorkspaceSubmit } from './submit/use-workspace-submit';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, AppState, BackHandler, InteractionManager, Platform, View } from "react-native";
+import { Alert, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 
-import { case3dElapsedMs, case3dTrace, debugLog } from "@/api";
 import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH, DIY_ELEMENT_LIMIT_MESSAGE } from "@/features/diy-editor/constants";
-import { buildDiyPreviewTextures, createPreviewSession } from "@/features/diy-editor/preview-session";
 import { useDiyEditor } from "@/features/diy-editor/use-diy-editor";
-import type { DiyDraft, DiyElement, DiyToolKey } from "@/features/diy-editor/types";
-import { hasRequiredDiyPreviewBackground, shouldShowDiyRingLayer } from "@/features/diy-editor/utils";
+import type { DiyElement, DiyToolKey } from "@/features/diy-editor/types";
+import { hasRequiredDiyPreviewBackground } from "@/features/diy-editor/utils";
 import { useDesignScale } from "@/hooks/use-design-scale";
 import { pickFirstParam } from "@/utils/route-params";
 import { type DiyEditorRulerMode } from "@/components/diy-editor/diy-editor-ruler";
@@ -32,20 +34,11 @@ function hasVisibleSceneContent(elements: { visible: boolean }[]) {
   return elements.some((item) => item.visible);
 }
 
-function hasCompleteDraftExport(draft: DiyDraft, isDualMode: boolean) {
-  return Boolean(
-    draft.renderedPreviewUri &&
-    draft.printImg1Uri &&
-    (!isDualMode || draft.printImg2Uri),
-  );
-}
-
 const DIY_CANVAS_DISPLAY_SCALE = 1.06;
 export const DIY_CANVAS_FRAME_TOP = 24;
 const DIY_EDITOR_CONTENT_HEIGHT = 594;
 export const DIY_OPACITY_SLIDER_LEFT = 6;
 const DIY_OPACITY_SLIDER_GROUP_HEIGHT = 272;
-const MANUAL_SAVE_MIN_LOADING_MS = 1000;
 const FINE_EDITOR_DUPLICATE_ICON = require("@/assets/images/ui/diy-editor/figma/duplicate.png");
 const FINE_EDITOR_FLIP_HORIZONTAL_ICON = require("@/assets/images/ui/diy-editor/figma/horizontal.png");
 const FINE_EDITOR_FLIP_VERTICAL_ICON = require("@/assets/images/ui/diy-editor/figma/vertical.png");
@@ -70,18 +63,10 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
   const selectedElementRef = useRef<DiyElement | undefined>(undefined);
   const lastSelectedElementIdRef = useRef<string | undefined>(undefined);
   const fineEditorAutoSelectKeyRef = useRef<string | null>(null);
-  const previewRequestTokenRef = useRef(0);
-  const previewOpeningRef = useRef(false);
-  const manualSaveInFlightRef = useRef(false);
   const nativePickerActiveRef = useRef(false);
-  const backgroundCheckpointPendingRef = useRef(false);
+  // 工具面板与各事务共用这三个忙状态；页面持有，避免事务 Hook 互相依赖。
   const [submitting, setSubmitting] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const [previewing, setPreviewing] = useState(false);
-  const [, setManualSaveLoading] = useState(false);
-  const [leaveConfirmVisible, setLeaveConfirmVisible] = useState(false);
-  const [missingForegroundConfirmVisible, setMissingForegroundConfirmVisible] =
-    useState(false);
   const [workspaceMode, setWorkspaceMode] = useState<
     "overview" | "fine-editor"
   >("overview");
@@ -165,7 +150,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     brandName,
   });
   // 同一个导出 Hook 服务保存、预览和提交，保持原串行队列和同步快照来源。
-  const { exportCanvasRef, exportTextureAtlasRef, exportCanvasReadyRef, submitExportCancelledRef,
+  const { exportCanvasRef, exportTextureAtlasRef, exportCanvasReadyRef,
     exportLayerMode, exportCanvasMounted, exportDraftSnapshot, exportCanvasSize,
     captureOrderPrintImages, captureOrderPrintImagesForSubmit } = useDiyExport({ getCurrentDraft, isDualMode });
   const shouldShowFineEditorRingLayer = Boolean(
@@ -408,14 +393,6 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
   }, [draft, selectedElement, selectElement, workspaceMode]);
 
   useEffect(() => {
-    submitExportCancelledRef.current = false;
-
-    return () => {
-      submitExportCancelledRef.current = true;
-    };
-  }, [submitExportCancelledRef]);
-
-  useEffect(() => {
     if (!draft || isDualMode) {
       return;
     }
@@ -429,24 +406,16 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     closeTool();
   }, [closeTool]);
 
+  // 先复位/失效预览请求，再执行原草稿刷新 focus，保持原返回页处理顺序。
+  const { handleOpenPreview, previewing, previewOpeningRef } = useWorkspacePreview({
+    router, draft, getCurrentDraft, captureOrderPrintImages, closeAllEditorPopups,
+    isDualMode, workspaceMode,
+  });
+
   /**
    * 返回编辑器页时刷新草稿。
    * 承接系统选图完成后的新增图片回填。
    */
-  useFocusEffect(
-    useCallback(() => {
-      previewRequestTokenRef.current += 1;
-      previewOpeningRef.current = false;
-      setPreviewing(false);
-      closeAllEditorPopups();
-
-      return () => {
-        previewRequestTokenRef.current += 1;
-        previewOpeningRef.current = false;
-      };
-    }, [closeAllEditorPopups]),
-  );
-
   useFocusEffect(
     useCallback(() => {
       if (!draft?.draftId) {
@@ -474,323 +443,20 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     ]);
   }, [errorMessage, setErrorMessage]);
 
-  /**
-   * 打开预览。
-   */
-  const handleOpenPreview = useCallback(async () => {
-    if (previewOpeningRef.current) {
-      return;
-    }
-
-    const currentDraft = getCurrentDraft() ?? draft;
-    if (
-      !currentDraft ||
-      !hasRequiredDiyPreviewBackground(currentDraft.product.craftMode, {
-        hasBackgroundContent: hasVisibleSceneContent(
-          currentDraft.scenes.background.elements,
-        ),
-        hasForegroundContent: hasVisibleSceneContent(
-          currentDraft.scenes.foreground.elements,
-        ),
-      })
-    ) {
-      showGlobalToast("请先设置背景图");
-      return;
-    }
-
-    previewOpeningRef.current = true;
-    setPreviewing(true);
-    closeAllEditorPopups();
-    const previewRequestedAt = Date.now();
-    const requestToken = previewRequestTokenRef.current + 1;
-    previewRequestTokenRef.current = requestToken;
-    InteractionManager.runAfterInteractions(() => {
-      case3dTrace("DIY预览", "交互等待完成", {
-        platform: Platform.OS,
-        waitMs: case3dElapsedMs(previewRequestedAt),
-      });
-      void (async () => {
-        let didNavigate = false;
-
-        try {
-          const latestDraft = getCurrentDraft() ?? draft;
-          const hasAnyVisibleContent = Boolean(
-            latestDraft &&
-            [
-              ...latestDraft.scenes.background.elements,
-              ...latestDraft.scenes.foreground.elements,
-            ].some((element) => element.visible),
-          );
-          let exportImages:
-            | Awaited<ReturnType<typeof captureOrderPrintImages>>
-            | undefined;
-          let liveCaptureError: unknown;
-
-          if (hasAnyVisibleContent) {
-            try {
-              exportImages = await captureOrderPrintImages({
-                textureResult: "tmpfile",
-                traceSource: "preview",
-              });
-            } catch (error) {
-              liveCaptureError = error;
-              debugLog(
-                "diy-editor",
-                "live preview capture failed, trying persisted images",
-                {
-                  message:
-                    error instanceof Error ? error.message : String(error),
-                },
-                "warn",
-              );
-            }
-          }
-
-          const previewImages =
-            exportImages ??
-            (latestDraft?.renderedPreviewUri && latestDraft.printImg1Uri
-              ? {
-                  renderedPreviewUri: latestDraft.renderedPreviewUri,
-                  printImg1Uri: latestDraft.printImg1Uri,
-                  printImg2Uri: latestDraft.printImg2Uri,
-                }
-              : undefined);
-          const uri =
-            previewImages?.renderedPreviewUri ??
-            latestDraft?.product.caseBackImageUri ??
-            latestDraft?.product.caseBaseImageUri;
-
-          if (hasAnyVisibleContent && !uri) {
-            throw liveCaptureError ?? new Error("preview image is unavailable");
-          }
-
-          if (previewRequestTokenRef.current !== requestToken) {
-            return;
-          }
-
-          const hasForegroundContent = latestDraft
-            ? hasVisibleSceneContent(latestDraft.scenes.foreground.elements)
-            : false;
-          const previewTextures = buildDiyPreviewTextures({
-            craftMode: isDualMode ? "dual" : "single",
-            printImg1Uri: previewImages?.printImg1Uri,
-            printImg2Uri: previewImages?.printImg2Uri,
-            hasForegroundContent,
-          });
-          const shouldShowPreviewRingLayer =
-            workspaceMode === "fine-editor"
-              ? Boolean(
-                  latestDraft?.product.caseRingImageUri &&
-                    latestDraft.product.materialVariantKey?.toLowerCase() === "mag-safe",
-                )
-              : shouldShowDiyRingLayer(latestDraft);
-          const sessionId = createPreviewSession({
-            source: "editor",
-            title: "预览",
-            imageUri: uri,
-            modelUrl: latestDraft?.product.caseModelGlbUri,
-            modelName: latestDraft?.product.modelName,
-            brandName: latestDraft?.product.brandName,
-            brandLogoUri: latestDraft?.product.brandLogoUri,
-            effectLabel: latestDraft?.product.effectLabel,
-            materialLabel: latestDraft?.product.materialLabel,
-            baseTextureUri:
-              latestDraft?.product.caseBackImageUri ??
-              latestDraft?.product.caseBaseImageUri,
-            caseMaterialTextureUri: latestDraft?.product.caseMaterialImageUri,
-            maskTextureUri: latestDraft?.product.caseMaskImageUri,
-            ...previewTextures,
-            ...(!isDualMode && shouldShowPreviewRingLayer
-              ? { foregroundTextureUnderRing: true }
-              : {}),
-            ringTextureUri:
-              shouldShowPreviewRingLayer
-                ? latestDraft?.product.caseRingImageUri
-                : undefined,
-            texturesReady: true,
-            allowZRotation: false,
-          });
-          router.push({
-            pathname: "/design-preview",
-            params: { sessionId },
-          });
-          didNavigate = true;
-          previewOpeningRef.current = false;
-          setPreviewing(false);
-        } catch {
-          showGlobalToast("预览生成失败，请稍后重试");
-        } finally {
-          if (!didNavigate) {
-            previewOpeningRef.current = false;
-            setPreviewing(false);
-          }
-        }
-      })();
-    });
-  }, [
+  // 保存事务与恢复检查点共用唯一截图入口，原生选图状态仍由本页生产。
+  const { handleSave } = useWorkspaceSave({
     captureOrderPrintImages,
-    closeAllEditorPopups,
-    draft,
-    getCurrentDraft,
+    saveNow,
     isDualMode,
-    router,
-    workspaceMode,
-  ]);
+    checkpoint: { hasEditableContent, nativePickerActiveRef, submitting, leaving, previewOpeningRef },
+  });
 
-  /**
-   * 立即保存。
-   */
-  const handleSave = useCallback(
-    async (options?: { showLoading?: boolean }) => {
-      const showLoading = options?.showLoading !== false;
-
-      if (showLoading && manualSaveInFlightRef.current) {
-        return;
-      }
-
-      const startedAt = Date.now();
-      if (showLoading) {
-        manualSaveInFlightRef.current = true;
-        setManualSaveLoading(true);
-      }
-
-      try {
-        let exportImages:
-          | Awaited<ReturnType<typeof captureOrderPrintImages>>
-          | undefined;
-
-        for (
-          let attempt = 1;
-          attempt <= SAVE_EXPORT_MAX_ATTEMPTS;
-          attempt += 1
-        ) {
-          try {
-            exportImages = await captureOrderPrintImages({
-              textureResult: SAVED_EXPORT_CAPTURE_RESULT,
-              traceSource: "save",
-            });
-            break;
-          } catch (error) {
-            if (attempt === SAVE_EXPORT_MAX_ATTEMPTS) {
-              throw error;
-            }
-
-            debugLog(
-              "diy-editor",
-              "retrying saved export capture after transient failure",
-              {
-                attempt,
-                message: error instanceof Error ? error.message : String(error),
-              },
-              "warn",
-            );
-            await waitBeforeExportRetry(attempt);
-          }
-        }
-
-        if (!exportImages) {
-          throw new Error("saved export is unavailable");
-        }
-
-        const savedDraft = await saveNow({
-          ...exportImages,
-        });
-
-        if (!savedDraft || !hasCompleteDraftExport(savedDraft, isDualMode)) {
-          throw new Error("saved draft export is incomplete");
-        }
-
-        return savedDraft;
-      } catch {
-        // 保存失败已由编辑器状态承接，避免频繁点击时弹出原生提示。
-        return null;
-      } finally {
-        if (showLoading) {
-          const remainingLoadingMs =
-            MANUAL_SAVE_MIN_LOADING_MS - (Date.now() - startedAt);
-
-          if (remainingLoadingMs > 0) {
-            await new Promise<void>((resolve) =>
-              setTimeout(resolve, remainingLoadingMs),
-            );
-          }
-
-          manualSaveInFlightRef.current = false;
-          setManualSaveLoading(false);
-        }
-      }
-    },
-    [captureOrderPrintImages, isDualMode, saveNow],
-  );
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (nextState) => {
-      if (nextState !== "active") {
-        if (
-          hasEditableContent &&
-          !nativePickerActiveRef.current &&
-          !submitting &&
-          !leaving &&
-          !previewOpeningRef.current
-        ) {
-          backgroundCheckpointPendingRef.current = true;
-        }
-        return;
-      }
-
-      if (!backgroundCheckpointPendingRef.current) {
-        return;
-      }
-
-      backgroundCheckpointPendingRef.current = false;
-      InteractionManager.runAfterInteractions(() => {
-        void handleSave({ showLoading: false });
-      });
-    });
-
-    return () => subscription.remove();
-  }, [handleSave, hasEditableContent, leaving, submitting]);
-
-  /** 精调确认是最终图进入草稿首页的保存边界。 */
-  const handleConfirmFineEditor = useCallback(async () => {
-    if (fineEditorConfirming || submitting || leaving) {
-      return;
-    }
-
-    setFineEditorConfirming(true);
-
-    try {
-      if (hasEditorLayers) {
-        const savedDraft = await handleSave({ showLoading: false });
-
-        if (!savedDraft) {
-          throw new Error("fine editor draft save failed");
-        }
-      }
-
-      closeTool();
-      selectElement(undefined);
-      setWorkspaceMode("overview");
-    } catch (error) {
-      debugLog(
-        "diy-editor",
-        "fine editor return save failed",
-        { message: error instanceof Error ? error.message : String(error) },
-        "warn",
-      );
-      showGlobalToast("保存设计失败，请稍后重试");
-    } finally {
-      setFineEditorConfirming(false);
-    }
-  }, [
-    closeTool,
-    fineEditorConfirming,
-    handleSave,
-    hasEditorLayers,
-    leaving,
-    selectElement,
-    submitting,
-  ]);
+  const { leaveConfirmVisible, setLeaveConfirmVisible, handleConfirmFineEditor,
+    handleRequestLeave, handleConfirmLeave } = useWorkspaceLeave({
+    router, handleSave, closeAllEditorPopups, closeTool, selectElement, hasUnsavedChanges,
+    hasEditorLayers, hasEditableContent, workspaceMode, setWorkspaceMode, submitting,
+    leaving, setLeaving, fineEditorConfirming, setFineEditorConfirming,
+  });
 
   const runImagePicker = useCallback(
     async (source: "library" | "camera") => {
@@ -850,177 +516,12 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     };
   }, []);
 
-  const handleRequestLeave = useCallback(() => {
-    if (leaving || submitting) {
-      return;
-    }
-
-    closeAllEditorPopups();
-
-    if (!hasUnsavedChanges) {
-      if (router.canGoBack()) {
-        router.back();
-        return;
-      }
-
-      router.replace("/home");
-      return;
-    }
-
-    setLeaveConfirmVisible(true);
-  }, [
-    closeAllEditorPopups,
-    hasUnsavedChanges,
-    leaving,
-    router,
-    submitting,
-  ]);
-
-  const handleConfirmLeave = useCallback(async () => {
-    if (leaving) {
-      return;
-    }
-
-    setLeaving(true);
-    try {
-      await waitForNextFrame();
-      if (hasEditableContent) {
-        const savedDraft = await handleSave({ showLoading: false });
-
-        if (!savedDraft) {
-          throw new Error("leave export failed");
-        }
-      }
-    } catch {
-      setLeaving(false);
-      return;
-    }
-
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-
-    router.replace("/home");
-  }, [
-    handleSave,
-    hasEditableContent,
-    leaving,
-    router,
-  ]);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (Platform.OS !== "android") {
-        return undefined;
-      }
-
-      const subscription = BackHandler.addEventListener(
-        "hardwareBackPress",
-        () => {
-          if (workspaceMode === "fine-editor") {
-            void handleConfirmFineEditor();
-          } else {
-            handleRequestLeave();
-          }
-          return true;
-        },
-      );
-
-      return () => subscription.remove();
-    }, [handleConfirmFineEditor, handleRequestLeave, workspaceMode]),
-  );
-
-  /** 提交制作后直接进入订单确认，订单页继续承接登录和支付。 */
-  const handleSubmit = useCallback(async () => {
-    if (submitting) {
-      return;
-    }
-
-    let submitStage = "prepare";
-
-    try {
-      setMissingForegroundConfirmVisible(false);
-      closeAllEditorPopups();
-      setSubmitting(true);
-      // 每次提交都在当前页面的隐藏导出画布重新生成组合预览和印刷图。
-      // 不能复用旧缩略图，否则慢速图片加载期间曾截到的裸机图会一路带到订单。
-      await waitForNextFrame();
-      submitStage = "capture";
-      const exportImages = await captureOrderPrintImagesForSubmit();
-      submitStage = "save";
-      const savedDraft = await submitDraft({
-        ...exportImages,
-      });
-
-      if (!savedDraft) {
-        throw new Error("submit draft failed");
-      }
-      router.replace({
-        pathname: "/order-confirm",
-        params: { draftId: savedDraft.draftId },
-      });
-    } catch (error) {
-      debugLog(
-        "diy-editor",
-        "submit failed",
-        {
-          stage: submitStage,
-          mode,
-          message: error instanceof Error ? error.message : String(error),
-        },
-        "error",
-      );
-      if (submitStage === "capture") {
-        showGlobalToast("成品生成失败，请返回编辑页重试");
-      } else {
-        showGlobalToast("设计保存失败，请稍后重试");
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  }, [
-    captureOrderPrintImagesForSubmit,
-    closeAllEditorPopups,
-    mode,
-    router,
-    submitDraft,
-    submitting,
-  ]);
-
-  const handleRequestSubmit = useCallback(() => {
-    if (leaving || submitting) {
-      return;
-    }
-
-    if (!hasEditableContent) {
-      showGlobalToast("请先添加设计图，再提交制作");
-      return;
-    }
-
-    closeAllEditorPopups();
-    const currentDraft = getCurrentDraft() ?? draft;
-    const foregroundMissing =
-      isDualMode &&
-      currentDraft &&
-      !hasVisibleSceneContent(currentDraft.scenes.foreground.elements);
-
-    if (foregroundMissing) {
-      setMissingForegroundConfirmVisible(true);
-      return;
-    }
-
-    void handleSubmit();
-  }, [
-    closeAllEditorPopups,
-    draft,
-    getCurrentDraft,
-    handleSubmit,
-    hasEditableContent,
-    isDualMode,
-    leaving,
-    submitting,
-  ]);
+  const { handleSubmit, handleRequestSubmit, missingForegroundConfirmVisible,
+    setMissingForegroundConfirmVisible } = useWorkspaceSubmit({
+    router, draft, getCurrentDraft, submitDraft, captureOrderPrintImagesForSubmit,
+    closeAllEditorPopups, mode, isDualMode, hasEditableContent, leaving,
+    submitting, setSubmitting,
+  });
 
   const handlePressSelectedText = useCallback(() => {
     const element = selectedElementRef.current;

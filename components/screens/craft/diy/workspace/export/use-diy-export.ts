@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState } from 'react';
+// 工作区导出边界：只管理离屏截图；保存、提交与导航由页面组装的事务 Hook 负责。
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { PixelRatio, Platform, type View } from 'react-native';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { captureRef } from 'react-native-view-shot';
@@ -137,7 +138,7 @@ async function captureRefWithTimeout(
 
 /** 串行截图事务：同步草稿快照→挂载离屏画布→等待就绪→截图→finally卸载。
  * 原重试、超时和单/双层输出顺序完整迁入，不并行截图，不复用旧成图。
- * 保存/提交/导航锁仍由页面管理；取消标记仅控制提交截图的有限重试。
+ * 跨事务共享忙状态由页面注入，专用锁归对应事务 Hook；取消标记仅控制提交截图的有限重试。
  */
 export function useDiyExport({ getCurrentDraft, isDualMode }: {
   getCurrentDraft: () => DiyDraft | null | undefined;
@@ -148,6 +149,11 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
   const exportQueueRef = useRef<Promise<void>>(Promise.resolve());
   const exportCanvasReadyRef = useRef(false);
   const submitExportCancelledRef = useRef(false);
+  // 取消标记只由提交重试消费，因此归截图 Hook 所有；不取消正在执行的 captureRef。
+  useEffect(() => {
+    submitExportCancelledRef.current = false;
+    return () => { submitExportCancelledRef.current = true; };
+  }, []);
   const [exportLayerMode, setExportLayerMode] = useState<ExportLayerMode>('composite');
   const [exportCanvasMounted, setExportCanvasMounted] = useState(false);
   const [exportDraftSnapshot, setExportDraftSnapshot] = useState<DiyDraft | null>(null);
@@ -373,6 +379,10 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
    */
   const captureOrderPrintImagesForSubmit = useCallback(async () => {
     for (let attempt = 1; attempt <= SUBMIT_EXPORT_MAX_ATTEMPTS; attempt += 1) {
+      // 同时覆盖卸载发生在重试等待期间的情况，不能仅在 catch 时检查。
+      if (submitExportCancelledRef.current) {
+        throw new Error("DIY submit export cancelled");
+      }
       try {
         return await captureOrderPrintImages({ traceSource: "submit" });
       } catch (error) {
@@ -385,7 +395,7 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
 
         debugLog(
           "diy-editor",
-          "submit export retry",
+          "提交截图失败，准备重试",
           {
             attempt,
             message: error instanceof Error ? error.message : String(error),
@@ -400,7 +410,7 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
     throw new Error("DIY submit export retry limit reached");
   }, [captureOrderPrintImages]);
 
-  return { exportCanvasRef, exportTextureAtlasRef, exportCanvasReadyRef, submitExportCancelledRef,
+  return { exportCanvasRef, exportTextureAtlasRef, exportCanvasReadyRef,
     exportLayerMode, exportCanvasMounted, exportDraftSnapshot, exportCanvasSize,
     captureOrderPrintImages, captureOrderPrintImagesForSubmit };
 }

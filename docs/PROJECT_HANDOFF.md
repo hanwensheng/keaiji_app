@@ -174,6 +174,8 @@ Material cannot be opened before an effect is selected.
 
 ### 4.3 DIY Editor
 
+2026-10-10 S6 A–F 已接线：export/ 唯一截图队列及重试取消、save/ 保存事务及 AppState 检查点、navigation/ 预览与精调/离开/Android 返回、submit/ 提交与缺前景确认。页面仍持共享 submitting/leaving/fineEditorConfirming，注入同一旧领域命令；无 loading 保存不受手动锁限制，未增加全局互斥。index.logic.ts 从 1173 降到 762 行。新增旧预览 token 锁隔离、检查点执行前门禁/任务取消及代次守卫、提交同帧防重/卸载停止后续操作与重试等待期取消，保留预览已保存图降级；不可撤销已开始的截图/持久化。66 项测试、TypeScript 通过、Lint 0 错误/19 既有警告，diff 检查通过。完整命令须含 export/save/navigation/submit 子目录测试，统一见 ui-operation-steps.md 第 11 节；S5 留痕见 9.1。缺 Computer Use/node_repl，双端设备/保存重开/游客与短信回跳未验收，不宣称性能改善，设备验收后再进入 S7。
+
 2026-10-10 本批收窄：底部工具区/隐藏导出画布与串行截图分别迁入 FineEditorToolbar、WorkspaceExportCanvas、useDiyExport；保存/导航锁仍在主逻辑，S6 未全部完成。字体恢复改用草稿/字体集合依赖，避免移动/改色重复刷新；共享画布修复选中图片浮层挡住置顶文字的命中层级。新工作区只保留当前图片接口抠图，旧图库接线删除；旧领域/仓储/API 消费者随 S7/D4 清理。28 项测试、TypeScript 通过，Lint 0 错误/19 既有警告；无 Computer Use，双端重叠选中、截图和登录回跳待设备验收。性能债优先级、准确回退与剩余边界见 ui-operation-steps.md 第 10 节。
 
 2026-10-10 首批代码交付：S4 transform/layers 操作 Hook 已接线；S5 text/outline/cutout 实际 UI/Hook 已迁入 workspace 新目录，原 UI/事件保持，字体数据经 index.api.ts，预览派生归功能 Hook。跨功能协调仍在主逻辑，旧领域/画布未换，设备验收待完成。撤销/重做无消费者，不再列历史回归能力；D3 在旧 diy-editor 领域重构时删除历史栈/方法/图标，保留手势事务和草稿提交。详见 ui-operation-steps.md 第 9 节及 D3。

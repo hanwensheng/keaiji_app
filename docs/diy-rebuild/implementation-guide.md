@@ -36,7 +36,7 @@ components/screens/craft/diy/                ← 页面编排层（新）
     index.logic.ts                           手势、选中、图层与保存编排
     index.api.ts                             工作区接口边界
     index.type.ts                            工作区类型契约
-    use-diy-export.ts                        导出/提交编排与交互锁
+    export/use-diy-export.ts                 离屏截图队列与生命周期（S6-A 已归档）
     components/                              工具栏、弹层、画布局部组件
   image-crop/                               显式裁剪/处理流程
     index.tsx index.logic.ts index.api.ts index.type.ts components/

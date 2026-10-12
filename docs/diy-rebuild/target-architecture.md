@@ -15,7 +15,8 @@ app/diy-editor.tsx, app/diy-image-crop.tsx, app/design-preview.tsx   ← 薄路�
 components/screens/craft/diy/                                        ← 页面编排层（新）
   ├─ index.tsx / index.logic.ts / index.api.ts / index.type.ts / components/
   ├─ workspace/
-  │    index.tsx / index.logic.ts / index.api.ts / index.type.ts / use-diy-export.ts
+  │    index.tsx / index.logic.ts / index.api.ts / index.type.ts
+  │    export/use-diy-export.ts        离屏截图队列与生命周期（S6-A 已归档）
   │    components/                    旧版布局、工具栏、弹层和画布局部 UI
   ├─ image-crop/
   │    index.tsx / index.logic.ts / index.api.ts / index.type.ts / components/
@@ -44,7 +45,7 @@ features/diy/                                                        ← 领域�
 ### 2.1 把 3315 行的 workspace 拆成编排 + 视图 + hooks
 
 - 现状：一份组件里同时承担总览态、精调态、导出、导航、离开确认、交互锁、日志。
-- 目标：`workspace/index.tsx` 只组合旧版 UI；`index.logic.ts` 承担状态与编排；`index.api.ts` 承担接口调用与 DTO 映射；`index.type.ts` 声明契约；`use-diy-export.ts` 管理导出；`components/` 承载局部视图与弹层。
+- 目标：`workspace/index.tsx` 只组合旧版 UI；`index.logic.ts` 承担状态与编排；`index.api.ts` 承担接口调用与 DTO 映射；`index.type.ts` 声明契约；`export/use-diy-export.ts` 管理离屏截图；`components/` 承载局部视图与弹层。
 - 验收信号：职责边界清晰，逻辑层不包含 JSX，接口层不持有 UI 状态；新页面不 import 旧 workspace，但 UI 与操作逐项保持旧版一致。
 
 ### 2.2 把 2135 行的 use-diy-editor 拆成状态机 + 命令

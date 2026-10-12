@@ -37,14 +37,27 @@ test('拆分后保存、精调确认、选图与串行导出闭包保持原执�
   // 图库已明确废弃，不再要求整个主 Hook 与旧版逐字一致；保留高风险事务对照。
   const initializer = (source, name) => findNodes(source, (node) =>
     ts.isVariableDeclaration(node) && node.name.getText(source) === name)[0]?.initializer;
-  const exportSource = parse(read('./use-diy-export.ts'));
-  for (const name of ['handleSave', 'handleConfirmFineEditor', 'runImagePicker',
+  const exportSource = parse(read('./export/use-diy-export.ts'));
+  const saveSource = parse(read('./save/use-workspace-save.ts'));
+  const leaveSource = parse(read('./navigation/use-workspace-leave.ts'));
+  // 仅归一化诊断标题的中文化，不忽略任何保存业务语句。
+  assert.deepEqual(tokens(initializer(saveSource, 'handleSave').getText(saveSource)),
+    tokens(initializer(oldSource, 'handleSave').getText(oldSource)
+      .replace('retrying saved export capture after transient failure', '保存截图暂时失败，准备重试')));
+  // 精调的业务顺序不变；新增 setter 依赖单独保留，不要求依赖列表逐字相同。
+  const callbackBody = (source, name) => initializer(source, name).arguments[0].body.getText(source);
+  assert.deepEqual(tokens(callbackBody(leaveSource, 'handleConfirmFineEditor')),
+    tokens(callbackBody(oldSource, 'handleConfirmFineEditor')
+      .replace('fine editor return save failed', '精调返回保存失败')));
+  // 离开闭包与历史页还存在此前登录回跳/废弃图库的差异，不做宽泛归一化；
+  // navigation/navigation.test.mjs 直接执行现生产 Hook 验证返回/取消/失败分支。
+  for (const name of ['runImagePicker',
     'launchPendingImagePicker', 'handleSelectImageSource', 'handleAfterCloseImagePanel']) {
     assert.deepEqual(tokens(initializer(logicSource, name).getText(logicSource)),
       tokens(initializer(oldSource, name).getText(oldSource)), name);
   }
   for (const name of ['captureCanvasForExport', 'performCaptureOrderPrintImages',
-    'captureOrderPrintImages', 'captureOrderPrintImagesForSubmit']) {
+    'captureOrderPrintImages']) {
     assert.deepEqual(tokens(initializer(exportSource, name).getText(exportSource)),
       tokens(initializer(oldSource, name).getText(oldSource)), name);
   }

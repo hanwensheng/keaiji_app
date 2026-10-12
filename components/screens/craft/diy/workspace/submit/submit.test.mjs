@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { deferred, hookHarness, settle } from '../test-utils/hook-harness.mjs';
+
+function setup() {
+  const calls = [];
+  const routes = [];
+  const toasts = [];
+  const logs = [];
+  const images = { renderedPreviewUri: 'latest', printImg1Uri: 'bg', printImg2Uri: 'fg' };
+  const options = { draft: { scenes: { foreground: { elements: [{ visible: true }] } } },
+    getCurrentDraft: () => options.draft, mode: 'dual', isDualMode: true,
+    hasEditableContent: true, leaving: false, submitting: false,
+    setSubmitting: (value) => { options.submitting = value; },
+    closeAllEditorPopups: () => calls.push('close'),
+    captureOrderPrintImagesForSubmit: async () => { calls.push('capture'); return images; },
+    submitDraft: async (input) => {
+      assert.equal(JSON.stringify(input), JSON.stringify(images)); calls.push('save'); return { draftId: 'draft-id' };
+    },
+    router: { replace: (route) => { calls.push('route'); routes.push(route); } } };
+  const boundary = { waitForNextFrame: async () => { calls.push('frame'); } };
+  const harness = hookHarness(new URL('./use-workspace-submit.ts', import.meta.url), 'useWorkspaceSubmit', {
+    '../export/use-diy-export': boundary,
+    '@/components/ui/toast-service': { showGlobalToast: (message) => toasts.push(message) },
+    '@/api': { debugLog: (...args) => logs.push(args) },
+  });
+  return { ...harness, render: () => harness.render(options), options, boundary, calls, routes, toasts, logs, images };
+}
+
+test('提交空设计阻断、忙时阻断，双层缺前景可取消或确认继续', async () => {
+  const h = setup();
+  h.options.hasEditableContent = false;
+  h.render().handleRequestSubmit();
+  assert.equal(h.toasts.length, 1);
+  h.options.hasEditableContent = true;
+  h.options.leaving = true;
+  h.render().handleRequestSubmit();
+  assert.equal(h.calls.length, 0);
+  h.options.leaving = false;
+  h.options.draft.scenes.foreground.elements = [];
+  h.render().handleRequestSubmit();
+  assert.equal(h.render().missingForegroundConfirmVisible, true);
+  h.render().setMissingForegroundConfirmVisible(false);
+  assert.equal(h.render().missingForegroundConfirmVisible, false);
+  assert.ok(!h.calls.includes('capture'));
+  h.render().handleRequestSubmit();
+  await h.render().handleSubmit();
+  assert.equal(h.routes.length, 1);
+});
+
+test('提交按等帧/最新截图/保存/轻参数导航顺序，同帧重复点击只启动一次', async () => {
+  const h = setup();
+  const frame = deferred();
+  h.boundary.waitForNextFrame = () => { h.calls.push('frame'); return frame.promise; };
+  const hook = h.render();
+  const first = hook.handleSubmit();
+  await hook.handleSubmit();
+  assert.deepEqual(h.calls, ['close', 'frame']);
+  assert.equal(h.options.submitting, true);
+  frame.resolve();
+  await first;
+  assert.deepEqual(h.calls, ['close', 'frame', 'capture', 'save', 'route']);
+  assert.equal(JSON.stringify(h.routes[0]), JSON.stringify({ pathname: '/order-confirm', params: { draftId: 'draft-id' } }));
+  assert.equal(h.options.submitting, false);
+});
+
+test('提交截图失败/保存失败按阶段提示并释放锁，允许重试', async () => {
+  for (const stage of ['capture', 'save']) {
+    const h = setup();
+    if (stage === 'capture') h.options.captureOrderPrintImagesForSubmit = async () => { throw new Error('capture'); };
+    else h.options.submitDraft = async () => null;
+    await h.render().handleSubmit();
+    assert.equal(h.logs[0][2].stage, stage);
+    assert.equal(h.toasts[0], stage === 'capture' ? '成品生成失败，请返回编辑页重试' : '设计保存失败，请稍后重试');
+    assert.equal(h.options.submitting, false);
+    assert.equal(h.routes.length, 0);
+    await h.render().handleSubmit();
+    assert.equal(h.toasts.length, 2);
+  }
+});
+
+for (const stage of ['frame', 'capture', 'save']) {
+  test('提交在 ' + stage + ' 阶段卸载，不再启动后续写入/提示/导航', async () => {
+    const h = setup();
+    const gate = deferred();
+    if (stage === 'frame') h.boundary.waitForNextFrame = () => gate.promise;
+    if (stage === 'capture') h.options.captureOrderPrintImagesForSubmit = () => gate.promise;
+    if (stage === 'save') h.options.submitDraft = () => gate.promise;
+    const pending = h.render().handleSubmit();
+    await settle();
+    h.unmount();
+    gate.resolve(stage === 'save' ? { draftId: 'saved' } : h.images);
+    await pending;
+    assert.equal(h.routes.length, 0);
+    assert.equal(h.toasts.length, 0);
+    if (stage !== 'save') assert.ok(!h.calls.includes('save'));
+    if (stage === 'frame') assert.ok(!h.calls.includes('capture'));
+  });
+}
