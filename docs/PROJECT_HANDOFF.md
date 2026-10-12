@@ -174,17 +174,19 @@ Material cannot be opened before an effect is selected.
 
 ### 4.3 DIY Editor
 
-2026-10-10 S6 A–F 已接线：export/ 唯一截图队列及重试取消、save/ 保存事务及 AppState 检查点、navigation/ 预览与精调/离开/Android 返回、submit/ 提交与缺前景确认。页面仍持共享 submitting/leaving/fineEditorConfirming，注入同一旧领域命令；无 loading 保存不受手动锁限制，未增加全局互斥。index.logic.ts 从 1173 降到 762 行。新增旧预览 token 锁隔离、检查点执行前门禁/任务取消及代次守卫、提交同帧防重/卸载停止后续操作与重试等待期取消，保留预览已保存图降级；不可撤销已开始的截图/持久化。66 项测试、TypeScript 通过、Lint 0 错误/19 既有警告，diff 检查通过。完整命令须含 export/save/navigation/submit 子目录测试，统一见 ui-operation-steps.md 第 11 节；S5 留痕见 9.1。缺 Computer Use/node_repl，双端设备/保存重开/游客与短信回跳未验收，不宣称性能改善，设备验收后再进入 S7。
+当前任务从 [DIY 步骤入口](./diy-rebuild/ui-operation-steps.md) 按需阅读；A–F 遗留见 [领域任务](./diy-rebuild/steps/s7-domain-refactor.md)。下列 2026-10-10 记录与紧随其后的英文段落是 UI-first 历史基线，其中“领域/v3 未实施、24 层”已被后续 S7 交付取代，不代表当前待办。当前验证命令见 [统一验收](./diy-rebuild/verification.md)。
 
-2026-10-10 本批收窄：底部工具区/隐藏导出画布与串行截图分别迁入 FineEditorToolbar、WorkspaceExportCanvas、useDiyExport；保存/导航锁仍在主逻辑，S6 未全部完成。字体恢复改用草稿/字体集合依赖，避免移动/改色重复刷新；共享画布修复选中图片浮层挡住置顶文字的命中层级。新工作区只保留当前图片接口抠图，旧图库接线删除；旧领域/仓储/API 消费者随 S7/D4 清理。28 项测试、TypeScript 通过，Lint 0 错误/19 既有警告；无 Computer Use，双端重叠选中、截图和登录回跳待设备验收。性能债优先级、准确回退与剩余边界见 ui-operation-steps.md 第 10 节。
+2026-10-10 S6 A–F 已接线：export/ 唯一截图队列及重试取消、save/ 保存事务及 AppState 检查点、navigation/ 预览与精调/离开/Android 返回、submit/ 提交与缺前景确认。页面仍持共享 submitting/leaving/fineEditorConfirming，注入同一旧领域命令；无 loading 保存不受手动锁限制，未增加全局互斥。index.logic.ts 从 1173 降到 762 行。新增旧预览 token 锁隔离、检查点执行前门禁/任务取消及代次守卫、提交同帧防重/卸载停止后续操作与重试等待期取消，保留预览已保存图降级；不可撤销已开始的截图/持久化。66 项测试、TypeScript 通过、Lint 0 错误/19 既有警告，diff 检查通过。完整命令须含 export/save/navigation/submit 子目录测试，统一见 diy-rebuild/steps/s1-s6-ui-migration.md 第 11 节；S5 留痕见 9.1。缺 Computer Use/node_repl，双端设备/保存重开/游客与短信回跳未验收，不宣称性能改善，设备验收后再进入 S7。
 
-2026-10-10 首批代码交付：S4 transform/layers 操作 Hook 已接线；S5 text/outline/cutout 实际 UI/Hook 已迁入 workspace 新目录，原 UI/事件保持，字体数据经 index.api.ts，预览派生归功能 Hook。跨功能协调仍在主逻辑，旧领域/画布未换，设备验收待完成。撤销/重做无消费者，不再列历史回归能力；D3 在旧 diy-editor 领域重构时删除历史栈/方法/图标，保留手势事务和草稿提交。详见 ui-operation-steps.md 第 9 节及 D3。
+2026-10-10 本批收窄：底部工具区/隐藏导出画布与串行截图分别迁入 FineEditorToolbar、WorkspaceExportCanvas、useDiyExport；保存/导航锁仍在主逻辑，S6 未全部完成。字体恢复改用草稿/字体集合依赖，避免移动/改色重复刷新；共享画布修复选中图片浮层挡住置顶文字的命中层级。新工作区只保留当前图片接口抠图，旧图库接线删除；旧领域/仓储/API 消费者随 S7/D4 清理。28 项测试、TypeScript 通过，Lint 0 错误/19 既有警告；无 Computer Use，双端重叠选中、截图和登录回跳待设备验收。性能债优先级、准确回退与剩余边界见 diy-rebuild/steps/s1-s6-ui-migration.md 第 10 节。
 
-2026-10-10 任务细化（尚未实现）：S4-A/B/C 收口变换、图层操作与历史回归；S5-A/B/C 分别迁移文字、描边、选中图片抠图，共用旧领域状态。贴纸已明确废弃，D1 清理专用入口/死代码，D2 随 S7 删除 v2 类型及渲染/导出消费分支，不清设备数据。来源、边界、验证与回退见 docs/diy-rebuild/ui-operation-steps.md 第 8 节。
+2026-10-10 首批代码交付：S4 transform/layers 操作 Hook 已接线；S5 text/outline/cutout 实际 UI/Hook 已迁入 workspace 新目录，原 UI/事件保持，字体数据经 index.api.ts，预览派生归功能 Hook。跨功能协调仍在主逻辑，旧领域/画布未换，设备验收待完成。撤销/重做无消费者，不再列历史回归能力；D3 在旧 diy-editor 领域重构时删除历史栈/方法/图标，保留手势事务和草稿提交。详见 diy-rebuild/steps/s1-s6-ui-migration.md 第 9 节及 D3。
 
-2026-10-10 S4 进度：图层面板 UI 已迁入 workspace/components/layers-panel.tsx，操作与画布保持旧实现；6 项迁移检查、TypeScript 通过，Lint 0 错误/19 个既有警告。基础编辑拆分和设备 UI 验收仍待完成，S5 在 S4 完成后启动。精确回退及验收范围见 docs/diy-rebuild/ui-operation-steps.md 第 7 节。
+2026-10-10 任务细化（尚未实现）：S4-A/B/C 收口变换、图层操作与历史回归；S5-A/B/C 分别迁移文字、描边、选中图片抠图，共用旧领域状态。贴纸已明确废弃，D1 清理专用入口/死代码，D2 随 S7 删除 v2 类型及渲染/导出消费分支，不清设备数据。来源、边界、验证与回退见 docs/diy-rebuild/steps/s1-s6-ui-migration.md 第 8 节。
 
-2026-10-10 更新：UI-first S1/S2 与 S3 裁剪子批次代码已迁移。craft 导出将 `/diy-editor` 与 `/design-preview` 接到新 `components/screens/craft/diy/` 的分层页面；工作区已迁入新 workspace/index.tsx、index.logic.ts 和局部 UI；旧领域 Hook、画布、未迁移操作组件、会话与 v2 存储暂时复用，裁剪页已迁入 image-crop/index.* 与局部舞台并切正式导出（图片面板/选图操作仍待迁）。用户已允许过渡期旧依赖与逐页正式路由切换。分步状态、设备验证限制和精确回退导出见 `docs/diy-rebuild/ui-operation-steps.md`。领域/画布替换与删除门禁仍有效。
+2026-10-10 S4 进度：图层面板 UI 已迁入 workspace/components/layers-panel.tsx，操作与画布保持旧实现；6 项迁移检查、TypeScript 通过，Lint 0 错误/19 个既有警告。基础编辑拆分和设备 UI 验收仍待完成，S5 在 S4 完成后启动。精确回退及验收范围见 docs/diy-rebuild/steps/s1-s6-ui-migration.md 第 7 节。
+
+2026-10-10 更新：UI-first S1/S2 与 S3 裁剪子批次代码已迁移。craft 导出将 `/diy-editor` 与 `/design-preview` 接到新 `components/screens/craft/diy/` 的分层页面；工作区已迁入新 workspace/index.tsx、index.logic.ts 和局部 UI；旧领域 Hook、画布、未迁移操作组件、会话与 v2 存储暂时复用，裁剪页已迁入 image-crop/index.* 与局部舞台并切正式导出（图片面板/选图操作仍待迁）。用户已允许过渡期旧依赖与逐页正式路由切换。分步状态、设备验证限制和精确回退导出见 `docs/diy-rebuild/steps/s1-s6-ui-migration.md`。领域/画布替换与删除门禁仍有效。
 
 The UI-first S1 entry and design-preview pages now exist under `components/screens/craft/diy/` and are used by the original routes. S2 now uses the new workspace view/logic split. S3 now uses the new image-crop view/logic/API/type split, while its legacy screen is retained for rollback. The legacy canvas, operation components, and `features/diy-editor/**` remain in use during the transition. `features/diy/**`, isolated v3 storage keys, and `diy-documents-v3/` are still unimplemented target architecture. The current shared element budget is 24; the confirmed rebuild target is 20. The old DIY UI and operation flow are the acceptance baseline; this refactor does not redesign the page. Every target page directory must contain `index.tsx`, `index.logic.ts`, `index.api.ts`, `index.type.ts`, and `components/`, including a narrow `index.api.ts` when no remote API is currently needed. Delete the legacy implementation only after feature parity, all consumer imports are migrated, order/factory contracts are checked, and manual iOS/Android UI and functional acceptance passes; do not retain legacy-path re-exports. Automated tests are supporting evidence, not the final acceptance decision.
 
@@ -466,3 +468,13 @@ Before implementing a bug fix or requirement:
 6. Implement the smallest coherent change; avoid route-level business logic or duplicate repositories.
 7. Run lint and TypeScript, then complete domain-specific manual regression.
 8. Update these documents whenever the code changes architecture, flows, invariants, commands, or current limitations.
+
+## DIY S7 存储拆分交接（2026-10-12）
+
+后续修改草稿读写从 features/diy/draft/storage.ts 开始；图片素材在 assets.ts，抠图服务/确认在 cutout-service.ts / cutout.ts，产品会话在 session.ts，原生文件与导出恢复在 files.ts / rendered-images.ts。外部入口是 draft/index.ts，内部依赖具体模块；不要重新增加 storage-core.ts 转发。注释说明副作用、写回顺序、快照补齐例外及失败回退。
+
+新增 node --test features/diy/draft/storage.test.mjs，运行生产模块并替换原生/存储/API 边界，覆盖导入重开、复制引用、抠图确认/取消/过期目标、产品资源刷新、保存失败重试、全量清空晚到写入及登录门禁。不替代真实文件系统、触摸与网络验收。当前无 Computer Use/node_repl，双端四组合、后台恢复、游客/短信回跳与实际成图尚未验收。scripts/impact-report.sh 缺失，使用调用链和差异检查。A–F 未整体完成，具体遗留见[S7 A–F 任务](./diy-rebuild/steps/s7-domain-refactor.md)。
+
+本轮实际验证：81 项自动用例通过，TypeScript 通过，Lint 0 错误/19 项既有警告，diff 空白检查通过。69 个拆出函数去注释后的参数/返回类型/函数体与拆分前一致，内部运行时导入无环。
+
+同日编辑 Hook 子批次：editor/use-diy-editor.ts 从约 2050 行变为 162 行组合入口，实际状态/操作/生命周期位于 editor/use-editor-* 与 save-lifecycle.ts。完整回归 89 项通过；新增 node --test features/diy/editor/editor.test.mjs，运行实际组合和子 Hook。node scripts/check-diy-legacy-imports.mjs 扫描 417 个源文件，0 条旧领域外部引入；该门禁不覆盖动态拼接路径或设备行为。旧目录未删除，逐文件对照、现存兼容能力、验收与删除顺序见 [旧领域退出清单](./diy-rebuild/legacy-domain-retirement.md)。入口仍调用完整 Hook，历史/贴纸/图库与异步保存交错风险待后续处理，不得标记原 S7-E 全部完成。

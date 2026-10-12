@@ -626,7 +626,7 @@ async function main() {
 
   await runCase(report, context, {
     flow: '抠图/上传',
-    page: 'features/diy-editor/repository.ts',
+    page: 'api/modules/auth.ts',
     name: '安全上传URL',
     method: 'POST',
     pathTemplate: '/secureImageUploadUrl',
@@ -638,7 +638,7 @@ async function main() {
   });
   await runCase(report, context, {
     flow: '抠图/上传',
-    page: 'features/diy-editor/repository.ts',
+    page: 'features/diy/draft/cutout-service.ts',
     name: '抠图记录列表',
     method: 'POST',
     pathTemplate: '/v1/appUserCutoutImg/findAllBySearch',

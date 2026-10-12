@@ -1,7 +1,7 @@
 # DIY 编辑器重构
 
-状态：S1–S6 已迁移，用户反馈真机功能基本正常；S7 已拆分 A–I，首批 A–F 待实施，双端完整证据待补。
-分支：`diy_rebuild`（从 `main` 拉出；领域与画布暂时复用旧实现，工作区已迁入新页面分层）
+状态：S1–S6 已迁移，用户反馈真机功能基本正常；S7 存储与编辑 Hook 已实际拆分，A–F 原目标仍有遗留，双端完整证据待补。旧领域退出清单见 [legacy-domain-retirement.md](./legacy-domain-retirement.md)。
+分支：`diy_rebuild`（从 `main` 拉出；领域已接入 features/diy，画布仍复用现有实现）
 开始日期：2026-10-09
 数据来源：`diy_rebuild` 分支的当前代码。代码事实优先于本文。
 
@@ -18,7 +18,7 @@
 - **2026-10-10 执行调整**：用户确认 UI/操作层优先，允许暂时复用旧 Hook、仓储、画布与组件；已迁移页面直接切正式路由，旧页面保留，回退位置与分批任务见 [ui-operation-steps.md](./ui-operation-steps.md)。最终仍须移除旧依赖。
 
 - **UI 不重设计**：直接复用旧版视觉语言和操作习惯，不以“新架构”作为改变页面外观或交互流程的理由。
-- **图层规则已确认调整**：当前旧实现为背景与前景共享 24 层，重构目标为共享 20 层；这是本次唯一已确认的用户可见能力变化。
+- **图层规则已确认调整**：旧 v2 实现为背景与前景共享 24 层，新领域已接入共享 20 层；这是本次唯一已确认的用户可见能力变化。
 - **功能完整重写**：页面按 `index.tsx`、`index.logic.ts`、`index.api.ts`、`index.type.ts`、`components/` 拆分；状态、命令、持久化、导出和预览进入新的 `features/diy/`。
 - **跨平台实现可重写**：iOS 与 Android 可统一画布技术方案并减少平台分支，但两端都必须达到旧版可见行为与结果。
 - **旧实现延迟删除**：`components/diy-editor/`、`features/diy-editor/` 与旧 workspace 在重构期继续作为对照和回退基线；只有完成全部消费者迁移、订单/工厂契约检查和 iOS/Android 人工验收后才能独立删除。
@@ -49,7 +49,13 @@
 
 ## 文档
 
-- [ui-operation-steps.md](./ui-operation-steps.md)：2026-10-10 确认的 UI/操作层优先执行顺序、当前迁移状态、真机检查与原路由回退方法。
+- [ui-operation-steps.md](./ui-operation-steps.md)：短导航、总进度和按需阅读规则；新任务从这里开始。
+- [steps/s1-s6-ui-migration.md](./steps/s1-s6-ui-migration.md)：已结束的 UI/操作迁移留痕，保留历史章节与原回退说明，按需追溯。
+- [steps/s7-domain-refactor.md](./steps/s7-domain-refactor.md)：A–F 当前任务、实际拆分、验收缺口与回退门禁。
+- [steps/s7-svg-canvas.md](./steps/s7-svg-canvas.md)：G 统一画布任务，待实施。
+- [steps/s7-export-preview.md](./steps/s7-export-preview.md)：H 导出与预览任务，待实施。
+- [steps/s7-cleanup.md](./steps/s7-cleanup.md)：I 删除与收口任务，待实施。
+- [legacy-domain-retirement.md](./legacy-domain-retirement.md)：旧领域文件去向与退出门禁。
 
 - [current-state.md](./current-state.md)：文件清单与真实调用图、在用/死代码判定、能力清单、业务不变量、缺陷与平台差异。
 - [target-architecture.md](./target-architecture.md)：目标分层、职责边界与模块拆分。
@@ -61,14 +67,13 @@
 
 ## 当前实施进度
 
-- 2026-10-12：S7 已拆分 A–I，首批只实施领域与持久化 A–F；任务、验收、状态和回退统一维护于 [步骤文档第 12 节](./ui-operation-steps.md#12-s7-功能重构任务与统一进度)。本批仅更新文档，未实施 S7 代码。
-
-- 已完成：对旧实现的静态梳理、目标架构、接口草案、阶段计划与验收矩阵。
-- 当前代码：正式 DIY 入口与预览页已通过 craft 导出切到新 `components/screens/craft/diy/`；工作区已迁到新 workspace 的视图/逻辑分层；裁剪页已迁入 image-crop 分层并切正式导出，图片面板/选图操作及领域仍待迁。草稿 schema 为 v2，共享图层上限为 24；后续目标为 v3 与 20 层，尚无 `features/diy/` 或 `npm run diy:test`。
-- 当前行为：普通相册/相机图片直接加入画布；显式抠图流程才进入裁剪页。iOS 使用 `MaskedView + RN Image`，Android 使用 `react-native-svg + RN Pressable 命中层 + RNGH 选中浮层`。
-- P0 已知问题：Android 冷启动首次进入 DIY 时，默认选中图层的拖动会短暂不跟手，数秒后跳到手势终点。现有线稿 PNG 的纯 JS 解压、Alpha 解码与逐像素内侧几何分析是首要排查对象；该问题必须在统一画布切换前完成分段诊断并消除。
-- 待完成：P0 四组合双端证据、Android 首次拖动诊断、全部新目录与 schema v3 实现、统一 SVG 渲染器、导出/预览管线、消费者迁移和双端人工验收。
-- 删除门禁：新实现完成后不立即删除旧代码；必须先完成正式路由验收、全部旧消费者迁移、订单/工厂输出契约检查及 iOS/Android 全功能与 UI 人工验收，之后才能独立删除旧目录。
+- 2026-10-12 文档分拆：S1–S6 已归档，S7 按 A–F/G/H/I 分文档；只调整文档组织，不改变任务完成状态。
+- S1–S6 迁移已结束，用户反馈真机功能基本正常；完整重构后由测试人员整体回归，双端证据待补。
+- 当前正式页面位于 components/screens/craft/diy/；领域与消费者已接入 features/diy/、v3 独立存储和共享 20 层。旧 v2 数据保留，不迁移、不清空。
+- A–F 尚未全部满足原目标：嵌套文档映射、完整命令接入、单草稿删除并发保护、孤立素材清理、入口只加载、兼容历史/图库清理和保存交错仍待推进，详见 [当前任务](./steps/s7-domain-refactor.md)。
+- G/H 待实施：画布仍有平台分支，导出仍复用现有 view-shot 队列；统一 SVG、版本快照、纹理/印刷解耦及大图变体尚未完成。
+- 最近代码交付记录：89 项测试通过，TypeScript 通过，Lint 0 错误/19 项既有警告，旧领域外部 import 为 0；这些不代替双端视觉/手势/真实存储验收，也不证明性能提升。
+- 当前检查命令与整体待回归项统一在 [verification.md](./verification.md)；npm run diy:test 尚未建立。G 之前需补 Android 首次拖动诊断，I 之前需完整双端验收及订单/工厂契约证据。
 
 ## 关联文档
 

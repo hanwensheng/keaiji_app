@@ -1,0 +1,552 @@
+/**
+ * 草稿持久化实现：管理 JSON、索引、激活 ID、结构版本与串行保存队列。
+ * 图片、抠图和产品会话调用本模块；本模块不反向依赖这些业务流程。
+ */
+import type {
+  DiyDraftIndexItem,
+  DiyDraft,
+  DiySceneKey,
+  DiyDraftColorVariant,
+  DiyCraftMode,
+} from '../document/types';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  DIY_DRAFT_INDEX_STORAGE_KEY,
+  DIY_DRAFT_SCHEMA_STORAGE_KEY,
+  DIY_DRAFT_SCHEMA_VERSION,
+  DIY_ACTIVE_DRAFT_STORAGE_KEY,
+  DIY_DRAFT_ROOT_DIR,
+} from '../document/constants';
+import {
+  createNowIsoString,
+  createDiyId,
+  cloneDraft,
+  buildDraftSummary,
+  createEmptyDraft,
+} from '../document/queries';
+import { IS_WEB, deleteDirectoryIfExists } from '@/utils/file-system';
+import {
+  deleteDraftDirectory,
+  ensureDraftDirectories,
+  resolveAssetExtension,
+  copyDraftFileToDirectory,
+  getDraftRootDirectory,
+  getDraftStorageKey,
+  getDraftFile,
+} from './files';
+import { persistDraftRenderedImages, restorePersistedDraftRenderedImages } from './rendered-images';
+
+/**
+ * 同一草稿的保存必须串行，避免自动保存的旧快照晚于新快照写回文件。
+ */
+const draftSaveQueues = new Map<string, Promise<unknown>>();
+
+/** 清空全部草稿时递增；已排队任务在执行前发现代次变化就放弃落盘。 */
+let draftStorageGeneration = 0;
+
+/** 全量清空时记录的 ID，防止旧页面再次提交同一草稿快照。 */
+const clearedDraftIds = new Set<string>();
+
+/** 共享初始化任务，避免多个入口同时读写结构版本。失败后允许重试。 */
+let draftSchemaReadyTask: Promise<void> | null = null;
+
+/** 容忍空值与损坏索引，仅保留带草稿 ID 的条目；完整草稿校验在读取 JSON 时进行。 */
+function parseStoredDiyDraftIndex(raw?: string | null) {
+  if (!raw) {
+    return [] as DiyDraftIndexItem[];
+  }
+
+  try {
+    const parsed = JSON.parse(raw) as DiyDraftIndexItem[];
+    return Array.isArray(parsed) ? parsed.filter((item) => Boolean(item?.draftId)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 从持久化存储中读取原始草稿索引。
+ * 第一代生产包只使用设备级固定 key，不兼容历史账号/访客作用域。
+ */
+async function readStoredDiyDraftIndex() {
+  const raw = await AsyncStorage.getItem(DIY_DRAFT_INDEX_STORAGE_KEY);
+  return parseStoredDiyDraftIndex(raw);
+}
+
+/**
+ * 初始化当前草稿结构版本，不迁移或删除旧 v2 草稿。
+ * 初始化任务共享同一个 Promise；失败后清空任务，允许下一次读取重试。
+ */
+async function ensureCurrentDiyDraftSchema() {
+  if (!draftSchemaReadyTask) {
+    draftSchemaReadyTask = (async () => {
+      const storedVersion = await AsyncStorage.getItem(DIY_DRAFT_SCHEMA_STORAGE_KEY);
+
+      // v3 使用独立 key/目录；首次初始化只写入版本，不清理旧 v2 数据。
+      if (storedVersion !== String(DIY_DRAFT_SCHEMA_VERSION)) {
+        await AsyncStorage.setItem(
+          DIY_DRAFT_SCHEMA_STORAGE_KEY,
+          String(DIY_DRAFT_SCHEMA_VERSION)
+        );
+      }
+    })().catch((error) => {
+      draftSchemaReadyTask = null;
+      throw error;
+    });
+  }
+
+  return draftSchemaReadyTask;
+}
+
+/**
+ * 判断草稿 JSON 是否符合当前项目要求的最小结构。
+ */
+function isValidDiyDraftShape(parsed?: DiyDraft | null): parsed is DiyDraft {
+  return Boolean(
+    parsed?.draftId &&
+      parsed.product?.craftMode &&
+      parsed.scenes?.background &&
+      parsed.scenes?.foreground &&
+      Array.isArray(parsed.assets) &&
+      !parsed.assets.some((item) => !item?.id || !item.kind)
+  );
+}
+
+/** 仅接受双场景的合法键，历史/损坏的待确认场景值按未指定处理。 */
+function normalizeDiySceneKey(value?: string): DiySceneKey | undefined {
+  return value === 'background' || value === 'foreground' ? value : undefined;
+}
+
+/**
+ * 读取当前设备草稿索引。
+ * 索引本身已经包含首页展示所需字段，这里不再逐个解析完整草稿文件，
+ * 避免草稿数量和图片数据量直接阻塞首页与保存链路。
+ */
+export async function readDiyDraftIndex() {
+  await ensureCurrentDiyDraftSchema();
+  const storedItems = await readStoredDiyDraftIndex();
+  const nextItems: DiyDraftIndexItem[] = [];
+  const seenDraftIds = new Set<string>();
+
+  for (const item of storedItems) {
+    if (!item?.draftId || seenDraftIds.has(item.draftId)) {
+      continue;
+    }
+
+    seenDraftIds.add(item.draftId);
+    nextItems.push(item);
+  }
+
+  if (JSON.stringify(storedItems) !== JSON.stringify(nextItems)) {
+    await writeDiyDraftIndex(nextItems);
+  }
+
+  const activeDraftId = await getActiveDiyDraftId();
+
+  if (activeDraftId && !nextItems.some((item) => item.draftId === activeDraftId)) {
+    if (nextItems[0]?.draftId) {
+      await setActiveDiyDraftId(nextItems[0].draftId);
+    } else {
+      await clearActiveDiyDraftId();
+    }
+  }
+
+  return nextItems;
+}
+
+/**
+ * 删除指定草稿，并同步清理索引和当前激活态。
+ */
+export async function deleteDiyDraft(draftId: string) {
+  if (!(await isDraftIdInCurrentScope(draftId))) {
+    return;
+  }
+
+  deleteDraftDirectory(draftId);
+
+  const items = await readDiyDraftIndex();
+  const nextItems = items.filter((item) => item.draftId !== draftId);
+  await writeDiyDraftIndex(nextItems);
+
+  const activeDraftId = await getActiveDiyDraftId();
+
+  if (activeDraftId === draftId) {
+    if (nextItems[0]?.draftId) {
+      await setActiveDiyDraftId(nextItems[0].draftId);
+    } else {
+      await clearActiveDiyDraftId();
+    }
+  }
+}
+
+/**
+ * 复制指定草稿，生成一份新的独立设计副本。
+ * 新副本会重新分配草稿 ID、元素 ID、素材 ID，并复制所有本地资源文件。
+ */
+export async function duplicateDiyDraft(draftId: string) {
+  const sourceDraft = await loadDiyDraft(draftId);
+
+  if (!sourceDraft) {
+    return null;
+  }
+
+  const now = createNowIsoString();
+  const nextDraftId = createDiyId('draft');
+  const nextDraft = cloneDraft(sourceDraft);
+  const { draftDirectory, assetsDirectory } = ensureDraftDirectories(nextDraftId);
+  const assetIdMap = new Map<string, string>();
+
+  nextDraft.draftId = nextDraftId;
+  nextDraft.createdAt = now;
+  nextDraft.updatedAt = now;
+  nextDraft.status = 'editing';
+
+  const duplicatedAssets = nextDraft.assets.map((asset, index) => {
+    const nextAssetId = createDiyId('asset');
+    const nextFileName = asset.fileName || `asset_${index}${resolveAssetExtension({ uri: asset.uri, mimeType: asset.mimeType })}`;
+
+    assetIdMap.set(asset.id, nextAssetId);
+
+    return {
+      ...asset,
+      id: nextAssetId,
+      fileName: nextFileName,
+      uri:
+        copyDraftFileToDirectory({
+          sourceUri: asset.uri,
+          directory: assetsDirectory,
+          fileName: nextFileName,
+        }) ?? asset.uri,
+      createdAt: now,
+    };
+  });
+
+  nextDraft.assets = duplicatedAssets.map((asset) => ({
+    ...asset,
+    derivedFromAssetId: asset.derivedFromAssetId
+      ? assetIdMap.get(asset.derivedFromAssetId) ?? asset.derivedFromAssetId
+      : asset.derivedFromAssetId,
+  }));
+
+  nextDraft.scenes.background.elements = nextDraft.scenes.background.elements.map((element) => {
+    if (element.type === 'image' || element.type === 'cutout') {
+      return {
+        ...element,
+        id: createDiyId(element.type),
+        assetId: assetIdMap.get(element.assetId) ?? element.assetId,
+        createdAt: now,
+        updatedAt: now,
+      };
+    }
+
+    return {
+      ...element,
+      id: createDiyId(element.type),
+      createdAt: now,
+      updatedAt: now,
+    };
+  });
+
+  nextDraft.scenes.foreground.elements = nextDraft.scenes.foreground.elements.map((element) => {
+    if (element.type === 'image' || element.type === 'cutout') {
+      return {
+        ...element,
+        id: createDiyId(element.type),
+        assetId: assetIdMap.get(element.assetId) ?? element.assetId,
+        createdAt: now,
+        updatedAt: now,
+      };
+    }
+
+    return {
+      ...element,
+      id: createDiyId(element.type),
+      createdAt: now,
+      updatedAt: now,
+    };
+  });
+
+  nextDraft.pendingCutoutAssetId = nextDraft.pendingCutoutAssetId
+    ? assetIdMap.get(nextDraft.pendingCutoutAssetId) ?? nextDraft.pendingCutoutAssetId
+    : undefined;
+  if (nextDraft.renderedPreviewUri) {
+    const previewExtension = resolveAssetExtension({ uri: nextDraft.renderedPreviewUri });
+    nextDraft.renderedPreviewUri =
+      copyDraftFileToDirectory({
+        sourceUri: nextDraft.renderedPreviewUri,
+        directory: draftDirectory,
+        fileName: `rendered_preview${previewExtension}`,
+      }) ?? nextDraft.renderedPreviewUri;
+  }
+  if (nextDraft.printImg1Uri) {
+    nextDraft.printImg1Uri =
+      copyDraftFileToDirectory({
+        sourceUri: nextDraft.printImg1Uri,
+        directory: draftDirectory,
+        fileName: `print_img_1${resolveAssetExtension({ uri: nextDraft.printImg1Uri })}`,
+      }) ?? nextDraft.printImg1Uri;
+  }
+  if (nextDraft.printImg2Uri) {
+    nextDraft.printImg2Uri =
+      copyDraftFileToDirectory({
+        sourceUri: nextDraft.printImg2Uri,
+        directory: draftDirectory,
+        fileName: `print_img_2${resolveAssetExtension({ uri: nextDraft.printImg2Uri })}`,
+      }) ?? nextDraft.printImg2Uri;
+  }
+  return saveDiyDraft(nextDraft);
+}
+
+/**
+ * 写回草稿索引。
+ */
+async function writeDiyDraftIndex(items: DiyDraftIndexItem[]) {
+  await AsyncStorage.setItem(DIY_DRAFT_INDEX_STORAGE_KEY, JSON.stringify(items));
+}
+
+/**
+ * 读取当前激活中的 DIY 草稿 ID。
+ */
+export async function getActiveDiyDraftId() {
+  const draftId = await AsyncStorage.getItem(DIY_ACTIVE_DRAFT_STORAGE_KEY);
+  return draftId?.trim() ? draftId.trim() : null;
+}
+
+/**
+ * 设置当前激活中的 DIY 草稿 ID。
+ */
+export async function setActiveDiyDraftId(draftId: string) {
+  await AsyncStorage.setItem(DIY_ACTIVE_DRAFT_STORAGE_KEY, draftId);
+  return draftId;
+}
+
+/**
+ * 清空当前激活中的 DIY 草稿 ID。
+ */
+export async function clearActiveDiyDraftId() {
+  await AsyncStorage.removeItem(DIY_ACTIVE_DRAFT_STORAGE_KEY);
+}
+
+/**
+ * 清除当前设备上的全部 DIY 草稿。
+ * 账号注销时必须等待已排队的保存结束，并阻止旧编辑器回调在清理后写回草稿。
+ */
+export async function clearAllDiyDrafts() {
+  const cleanupGeneration = draftStorageGeneration + 1;
+  draftStorageGeneration = cleanupGeneration;
+
+  const indexedDraftIds = (await readStoredDiyDraftIndex()).map((item) => item.draftId);
+  indexedDraftIds.forEach((draftId) => clearedDraftIds.add(draftId));
+  draftSaveQueues.forEach((_task, draftId) => clearedDraftIds.add(draftId));
+
+  const pendingSaves = [...draftSaveQueues.values()];
+  if (pendingSaves.length > 0) {
+    await Promise.all(pendingSaves.map((task) => task.catch(() => undefined)));
+  }
+
+  const storageKeys = await AsyncStorage.getAllKeys();
+  const draftKeys = storageKeys.filter(
+    (key) =>
+      key === DIY_ACTIVE_DRAFT_STORAGE_KEY ||
+      key === DIY_DRAFT_INDEX_STORAGE_KEY ||
+      key.startsWith(`${DIY_DRAFT_ROOT_DIR}:`)
+  );
+
+  if (draftKeys.length > 0) {
+    await AsyncStorage.multiRemove(draftKeys);
+  }
+
+  if (!IS_WEB) {
+    deleteDirectoryIfExists(getDraftRootDirectory());
+  }
+}
+
+/**
+ * 根据草稿内容生成索引项。
+ */
+function buildDraftIndexItem(draft: DiyDraft): DiyDraftIndexItem {
+  return {
+    draftId: draft.draftId,
+    brandName: draft.product.brandName,
+    brandLogoUri: draft.product.brandLogoUri,
+    modelName: draft.product.modelName,
+    updatedAt: draft.updatedAt,
+    status: draft.status,
+    hasEditorContent: draft.summary.hasEditorContent,
+    coverPreviewUri: draft.summary.coverPreviewUri,
+  };
+}
+
+/**
+ * 将草稿更新到索引中。
+ */
+async function upsertDraftIndex(draft: DiyDraft) {
+  const items = await readDiyDraftIndex();
+  const nextItem = buildDraftIndexItem(draft);
+  const existingIndex = items.findIndex((item) => item.draftId === draft.draftId);
+  const nextItems = [...items];
+
+  if (existingIndex >= 0) {
+    // 保存已有设计只更新原位置，不能因为编辑时间变化打乱用户的机型 Tab 顺序。
+    nextItems[existingIndex] = nextItem;
+  } else {
+    // 新设计追加到末尾；创建完成后页面会单独切换 activeDraftId。
+    nextItems.push(nextItem);
+  }
+
+  await writeDiyDraftIndex(nextItems);
+}
+
+/**
+ * 同一草稿串行保存：克隆 → 持久化导出图 → 写 JSON → 更新索引。
+ * 上次保存失败不阻断下一次；返回保存后的克隆，不原位改变调用方对象。
+ * 不提供跨草稿事务，也不与页面截图/提交锁合并。
+ */
+export async function saveDiyDraft(draft: DiyDraft) {
+  const draftId = draft.draftId;
+  const saveGeneration = draftStorageGeneration;
+
+  if (clearedDraftIds.has(draftId)) {
+    return cloneDraft(draft);
+  }
+
+  const previousSave = draftSaveQueues.get(draftId) ?? Promise.resolve();
+  const saveTask = previousSave.catch(() => undefined).then(async () => {
+    // 账号注销清理后，旧页面/定时器的草稿快照不得重新落盘。
+    if (saveGeneration !== draftStorageGeneration || clearedDraftIds.has(draftId)) {
+      return cloneDraft(draft);
+    }
+
+    const nextDraft = cloneDraft(draft);
+    nextDraft.schemaVersion = DIY_DRAFT_SCHEMA_VERSION;
+    nextDraft.updatedAt = nextDraft.updatedAt || createNowIsoString();
+    nextDraft.summary = buildDraftSummary(nextDraft);
+
+    if (IS_WEB) {
+      await AsyncStorage.setItem(getDraftStorageKey(nextDraft.draftId), JSON.stringify(nextDraft));
+    } else {
+      const { draftDirectory } = ensureDraftDirectories(nextDraft.draftId);
+      persistDraftRenderedImages(nextDraft, draftDirectory);
+      nextDraft.summary = buildDraftSummary(nextDraft);
+      const file = getDraftFile(nextDraft.draftId);
+
+      if (!file.exists) {
+        file.create({ intermediates: true, overwrite: true });
+      }
+
+      file.write(JSON.stringify(nextDraft, null, 2));
+    }
+
+    await upsertDraftIndex(nextDraft);
+
+    return nextDraft;
+  });
+  const queueEntry = saveTask.then(() => undefined, () => undefined);
+  draftSaveQueues.set(draftId, queueEntry);
+
+  try {
+    return await saveTask;
+  } finally {
+    if (draftSaveQueues.get(draftId) === queueEntry) {
+      draftSaveQueues.delete(draftId);
+    }
+  }
+}
+
+/**
+ * 读取本地草稿。
+ */
+async function loadDiyDraftFile(draftId: string) {
+  try {
+    const raw = IS_WEB
+      ? await AsyncStorage.getItem(getDraftStorageKey(draftId))
+      : await (async () => {
+          const file = getDraftFile(draftId);
+
+          if (!file.exists) {
+            return null;
+          }
+
+          return file.text();
+        })();
+
+    if (!raw) {
+      return null;
+    }
+
+    const parsed = JSON.parse(raw) as DiyDraft;
+
+    if (
+      !isValidDiyDraftShape(parsed) ||
+      parsed.schemaVersion !== DIY_DRAFT_SCHEMA_VERSION
+    ) {
+      return null;
+    }
+
+    const normalizedDraft: DiyDraft = {
+      ...parsed,
+      assets: parsed.assets,
+      pendingCutoutAssetId: parsed.pendingCutoutAssetId,
+      pendingCutoutSceneKey: normalizeDiySceneKey(parsed.pendingCutoutSceneKey),
+      summary: parsed.summary,
+    };
+
+    restorePersistedDraftRenderedImages(normalizedDraft);
+    normalizedDraft.summary = buildDraftSummary(normalizedDraft);
+
+    return normalizedDraft;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 读取当前设备草稿索引中的本地草稿。
+ */
+export async function loadDiyDraft(draftId: string) {
+  await ensureCurrentDiyDraftSchema();
+  if (!(await isDraftIdInCurrentScope(draftId))) {
+    return null;
+  }
+
+  return loadDiyDraftFile(draftId);
+}
+
+async function isDraftIdInCurrentScope(draftId: string) {
+  const scopedDraftItems = await readStoredDiyDraftIndex();
+  return scopedDraftItems.some((item) => item.draftId === draftId);
+}
+
+/**
+ * 创建新的 DIY 草稿并立即保存。
+ */
+export async function createDiyDraft(params: {
+  draftId?: string;
+  brandId?: string;
+  modelName: string;
+  modelId?: string;
+  brandName?: string;
+  brandLogoUri?: string;
+  colorVariants?: DiyDraftColorVariant[];
+  activeColorVariantId?: string;
+  caseBaseImageUri?: string;
+  caseBackImageUri?: string;
+  caseMaterialImageUri?: string;
+  caseLineImageUri?: string;
+  caseRingImageUri?: string;
+  caseKnifeImageUri?: string;
+  caseKnifeRingImageUri?: string;
+  caseMaskImageUri?: string;
+  caseModelGlbUri?: string;
+  craftMode?: DiyCraftMode;
+}) {
+  await ensureCurrentDiyDraftSchema();
+  if (params.draftId && !(await isDraftIdInCurrentScope(params.draftId))) {
+    throw new Error('draftId does not exist in local drafts');
+  }
+
+  const draft = createEmptyDraft({
+    ...params,
+  });
+  return saveDiyDraft(draft);
+}

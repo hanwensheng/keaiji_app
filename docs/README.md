@@ -8,7 +8,7 @@
 2. [项目文件职责索引.md](./项目文件职责索引.md)：源码、配置、脚本、原生模块、资产和历史文档的职责索引。
 3. [页面与组件分层说明.md](./页面与组件分层说明.md)：页面、Screen、业务组件和 Feature 的分层原则。
 4. [3d-rebuild/README.md](./3d-rebuild/README.md)：当前 3D 模型预览 Runtime、接口、画质和验收说明。
-5. [diy-rebuild/README.md](./diy-rebuild/README.md)：DIY 编辑器重构的现状梳理、目标结构、接口契约、回归验收与工期估算（已开始 UI-first 分步迁移，进度与回退见 ui-operation-steps.md）。
+5. [diy-rebuild/README.md](./diy-rebuild/README.md)：DIY 编辑器重构的现状梳理、目标结构、接口契约、回归验收与工期估算（S1–S6 已归档，S7 按任务分文档；新任务先读短入口 ui-operation-steps.md，再按需读 steps/，不默认加载全部历史）。
 6. [项目说明文档.md](./项目说明文档.md)：较早版本的完整业务背景和实现说明，适合补充上下文。
 7. [PROJECT_HANDOFF.md](./PROJECT_HANDOFF.md)：英文版历史项目说明。
 
