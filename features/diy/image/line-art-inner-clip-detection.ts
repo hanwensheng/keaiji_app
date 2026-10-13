@@ -1,5 +1,6 @@
 import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '../document/constants';
 import type { DecodedPngAlpha } from './png-alpha-decoder';
+import { runCooperativeTask } from './cooperative-task';
 
 export type DiyLineArtInnerClip = {
   x: number;
@@ -61,7 +62,7 @@ function getRuns(length: number, isOpaque: (index: number) => boolean) {
   return runs;
 }
 
-export function detectDiyLineArtInnerClip(image: DecodedPngAlpha): DiyLineArtInnerClip | undefined {
+function* detectClipSteps(image: DecodedPngAlpha): Generator<void, DiyLineArtInnerClip | undefined, void> {
   const { width, height } = image;
 
   if (width < 16 || height < 16) {
@@ -74,6 +75,7 @@ export function detectDiyLineArtInnerClip(image: DecodedPngAlpha): DiyLineArtInn
   const sideZone = width * SIDE_SEARCH_ZONE_RATIO;
 
   for (let y = 0; y < height; y += 1) {
+    yield;
     const runs = getRuns(width, (x) => isOpaque(x, y));
     const leftRun = runs.find((run) => run.start < sideZone);
     const rightRun = [...runs].reverse().find((run) => run.end > width - 1 - sideZone);
@@ -105,6 +107,7 @@ export function detectDiyLineArtInnerClip(image: DecodedPngAlpha): DiyLineArtInn
   const centerEndX = Math.round(width * CENTER_SCAN_END_RATIO);
 
   for (let x = centerStartX; x < centerEndX; x += 1) {
+    yield;
     const runs = getRuns(height, (y) => isOpaque(x, y));
     const topRun = runs.find((run) => run.start < height * 0.2);
     const bottomRun = [...runs].reverse().find((run) => run.end > height * 0.8);
@@ -191,4 +194,17 @@ export function detectDiyLineArtInnerClip(image: DecodedPngAlpha): DiyLineArtInn
     height: clipHeight,
     radius,
   };
+}
+
+export function detectDiyLineArtInnerClip(image: DecodedPngAlpha): DiyLineArtInnerClip | undefined {
+  const task = detectClipSteps(image);
+  for (;;) {
+    const next = task.next();
+    if (next.done) return next.value;
+  }
+}
+
+/** 保持原几何算法与精度，仅拆分扫描任务以释放触摸队列。 */
+export function detectDiyLineArtInnerClipAsync(image: DecodedPngAlpha) {
+  return runCooperativeTask(detectClipSteps(image));
 }

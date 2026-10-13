@@ -3,7 +3,7 @@ import { WorkspaceExportCanvas } from './components/workspace-export-canvas';
 import { Pressable, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 
-import { DiyEditorCanvas } from "@/components/diy-editor/diy-editor-canvas";
+import { DiyEditorCanvas } from "@/components/diy-canvas/canvas";
 import { DiyEditorOverview } from "./components/workspace-overview";
 import { DiyEditorRuler } from "@/components/diy-editor/diy-editor-ruler";
 import { DiyBackIcon } from "@/components/diy-editor/diy-editor-icons";
@@ -318,7 +318,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
                 position: "absolute",
                 left: scaleEditorSize(DIY_OPACITY_SLIDER_LEFT),
                 top: opacitySliderTop,
-                zIndex: 1,
+                // 滑块必须高于后绘制的全视口画布，避免 iOS 命中被遮挡。
+                zIndex: 2,
                 opacity: draft.activeScene === "foreground" ? 1 : 0,
               }}
             >

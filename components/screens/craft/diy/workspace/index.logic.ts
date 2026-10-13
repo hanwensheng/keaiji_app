@@ -239,7 +239,8 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     draft, getCurrentDraft, selectElement, closeTool, deleteElementById,
     duplicateSelectedElement: domainDuplicateSelectedElement,
     moveSelectedLayerToEdge: domainMoveSelectedLayerToEdge,
-    moveLayerToEdgeById, isDualMode, workspaceMode, setWorkspaceMode, selectedElementRef,
+    moveLayerToEdgeById, finishElementGesture: domainFinishElementGesture,
+    isDualMode, workspaceMode, setWorkspaceMode, selectedElementRef,
   });
   const {
     selectedTransform, rulerValue, handleRulerChange, handleSelectFineEditorRulerMode,

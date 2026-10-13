@@ -1,4 +1,5 @@
-import { unzlibSync } from 'fflate';
+import { Unzlib } from 'fflate';
+import { runCooperativeTask } from './cooperative-task';
 
 export type DecodedPngAlpha = {
   width: number;
@@ -46,7 +47,7 @@ function getChannelCount(colorType: number) {
   return 0;
 }
 
-export function decodePngAlpha(bytes: Uint8Array): DecodedPngAlpha | undefined {
+function* decodePngAlphaSteps(bytes: Uint8Array, onStage?: (stage: string, durationMs: number) => void): Generator<void, DecodedPngAlpha | undefined, void> {
   if (bytes.length < PNG_SIGNATURE.length || !hasPngSignature(bytes)) {
     return undefined;
   }
@@ -112,13 +113,37 @@ export function decodePngAlpha(bytes: Uint8Array): DecodedPngAlpha | undefined {
     compressedOffset += chunk.length;
   }
 
-  const inflated = unzlibSync(compressed);
   const bytesPerPixel = channels * bytesPerSample;
   const rowLength = width * bytesPerPixel;
   const expectedLength = (rowLength + 1) * height;
-  if (inflated.length < expectedLength) {
+  // 流式输入避免一次解压占用数百毫秒；按 IHDR 限定输出内存，仍保持原分辨率。
+  const inflated = new Uint8Array(expectedLength);
+  let inflatedLength = 0;
+  let invalidLength = false;
+  const inflater = new Unzlib((chunk) => {
+    if (inflatedLength + chunk.length > expectedLength) {
+      invalidLength = true;
+      return;
+    }
+    inflated.set(chunk, inflatedLength);
+    inflatedLength += chunk.length;
+  });
+  const inflateStartedAt = Date.now();
+  let maxInflateSliceMs = 0;
+  for (let offset = 0; offset < compressed.length; offset += 1024) {
+    const startedAt = Date.now();
+    const end = Math.min(offset + 1024, compressed.length);
+    inflater.push(compressed.subarray(offset, end), end === compressed.length);
+    maxInflateSliceMs = Math.max(maxInflateSliceMs, Date.now() - startedAt);
+    if (invalidLength) return undefined;
+    yield;
+  }
+  onStage?.('PNG 解压', Date.now() - inflateStartedAt);
+  onStage?.('PNG 解压最大片段', maxInflateSliceMs);
+  if (inflatedLength < expectedLength) {
     return undefined;
   }
+  const alphaStartedAt = Date.now();
 
   const pixels = new Uint8Array(rowLength * height);
   let inputOffset = 0;
@@ -149,12 +174,14 @@ export function decodePngAlpha(bytes: Uint8Array): DecodedPngAlpha | undefined {
     }
 
     inputOffset += rowLength;
+    yield;
   }
 
   const alpha = new Uint8Array(width * height);
   const alphaChannel = colorType === 4 ? 1 : colorType === 6 ? 3 : -1;
 
   for (let pixelIndex = 0; pixelIndex < width * height; pixelIndex += 1) {
+    if (pixelIndex % 4096 === 0) yield;
     const pixelOffset = pixelIndex * bytesPerPixel;
 
     if (alphaChannel >= 0) {
@@ -189,5 +216,20 @@ export function decodePngAlpha(bytes: Uint8Array): DecodedPngAlpha | undefined {
     alpha[pixelIndex] = 255;
   }
 
+  onStage?.('滤波还原与 Alpha 提取', Date.now() - alphaStartedAt);
   return { width, height, alpha };
+}
+
+/** 同步入口用于已有消费者；编辑页采用同算法的分片入口。 */
+export function decodePngAlpha(bytes: Uint8Array): DecodedPngAlpha | undefined {
+  const task = decodePngAlphaSteps(bytes);
+  for (;;) {
+    const next = task.next();
+    if (next.done) return next.value;
+  }
+}
+
+/** 逐行还原、分段提取 Alpha，让手势回调有机会执行。 */
+export function decodePngAlphaAsync(bytes: Uint8Array, onStage?: (stage: string, durationMs: number) => void) {
+  return runCooperativeTask(decodePngAlphaSteps(bytes, onStage));
 }

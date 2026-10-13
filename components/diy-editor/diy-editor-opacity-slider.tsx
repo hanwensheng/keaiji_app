@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
@@ -27,38 +27,43 @@ export const DiyEditorOpacitySlider = memo(function DiyEditorOpacitySlider({
   const trackWidth = scaleSize(4);
   const knobSize = scaleSize(10);
   const touchAreaWidth = scaleSize(28);
-  const trackRef = useRef<View>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const [displayValue, setDisplayValue] = useState(value);
+  const draggingRef = useRef(false);
+  const pendingValueRef = useRef<number | undefined>(undefined);
+  const frameRef = useRef<number | undefined>(undefined);
+  useEffect(() => { if (!draggingRef.current) setDisplayValue(value); }, [value]);
+  useEffect(() => () => {
+    if (frameRef.current !== undefined) cancelAnimationFrame(frameRef.current);
+  }, []);
   const labelText = label.includes('前景图') ? '前景图\n透明度' : '背景图\n透明度';
 
-  /**
-   * 根据手指在屏幕上的绝对 Y 坐标换算当前透明度，让滑块跟手且不会因为累计偏移失真。
-   */
-  const updateValueFromPageY = useCallback(
-    (pageY: number) => {
-      trackRef.current?.measureInWindow((_x, y, _width, height) => {
-        const localY = Math.max(0, Math.min(height, pageY - y));
-        const nextValue = Math.max(0.1, Math.min(1, 1 - localY / height));
-        onChange(nextValue);
-      });
-    },
-    [onChange]
-  );
+  // 手势 y 相对固定触摸区，不在每次移动时异步 measureInWindow。
+  // 每帧只提交最新值；结束时同步补交终点，避免旧测量结果倒序回写。
+  const flushValue = useCallback(() => {
+    if (frameRef.current !== undefined) cancelAnimationFrame(frameRef.current);
+    frameRef.current = undefined;
+    const next = pendingValueRef.current;
+    pendingValueRef.current = undefined;
+    if (next !== undefined) {
+      setDisplayValue(next);
+      onChangeRef.current(next);
+    }
+  }, []);
+  const updateValue = useCallback((y: number) => {
+    pendingValueRef.current = Math.max(0.1, Math.min(1, 1 - y / trackHeight));
+    if (frameRef.current === undefined) frameRef.current = requestAnimationFrame(flushValue);
+  }, [flushValue, trackHeight]);
+  const sliderGesture = useMemo(() => Gesture.Pan()
+    .minDistance(0)
+    .runOnJS(true)
+    .onBegin((event) => { draggingRef.current = true; updateValue(event.y); })
+    .onUpdate((event) => updateValue(event.y))
+    .onFinalize(() => { flushValue(); draggingRef.current = false; }),
+  [flushValue, updateValue]);
 
-  const sliderGesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .minDistance(0)
-        .runOnJS(true)
-        .onBegin((event) => {
-          updateValueFromPageY(event.absoluteY);
-        })
-        .onUpdate((event) => {
-          updateValueFromPageY(event.absoluteY);
-        }),
-    [updateValueFromPageY]
-  );
-
-  const knobCenterY = (1 - value) * trackHeight;
+  const knobCenterY = (1 - displayValue) * trackHeight;
   const knobTop = Math.max(0, Math.min(trackHeight - knobSize, knobCenterY - knobSize / 2));
 
   return (
@@ -79,6 +84,7 @@ export const DiyEditorOpacitySlider = memo(function DiyEditorOpacitySlider({
       </Text>
 
       <View
+        pointerEvents="box-none"
         style={{
           flex: 1,
           width: '100%',
@@ -88,6 +94,7 @@ export const DiyEditorOpacitySlider = memo(function DiyEditorOpacitySlider({
         }}>
         <GestureDetector gesture={sliderGesture}>
           <View
+            collapsable={false}
             style={{
               width: touchAreaWidth,
               height: trackHeight,
@@ -96,7 +103,6 @@ export const DiyEditorOpacitySlider = memo(function DiyEditorOpacitySlider({
               alignItems: 'center',
             }}>
             <View
-              ref={trackRef}
               style={{
                 width: touchAreaWidth,
                 height: trackHeight,
@@ -116,7 +122,7 @@ export const DiyEditorOpacitySlider = memo(function DiyEditorOpacitySlider({
                     bottom: 0,
                     left: 0,
                     right: 0,
-                    height: `${value * 100}%`,
+                    height: `${displayValue * 100}%`,
                     borderRadius: 999,
                     backgroundColor: '#222222',
                   }}
@@ -125,6 +131,7 @@ export const DiyEditorOpacitySlider = memo(function DiyEditorOpacitySlider({
             </View>
 
             <View
+              pointerEvents="none"
               style={{
                 position: 'absolute',
                 top: knobTop,
@@ -148,7 +155,7 @@ export const DiyEditorOpacitySlider = memo(function DiyEditorOpacitySlider({
           fontWeight: '500',
           textAlign: 'center',
         }}>
-        {Math.round(value * 100)}%
+        {Math.round(displayValue * 100)}%
       </Text>
     </View>
   );

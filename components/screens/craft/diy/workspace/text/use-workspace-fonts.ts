@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { debugLog } from '@/api/debug-log';
 import type { DiyDraft } from '@/features/diy/document/types';
 import { restoreCachedDiyFont } from '../index.api';
 
@@ -14,8 +15,14 @@ export function useWorkspaceFonts(draft: DiyDraft | null | undefined) {
     const families: string[] = JSON.parse(familiesKey);
     if (!families.length) return;
     let active = true;
+    const startedAt = Date.now();
     void Promise.all(families.map((family) => restoreCachedDiyFont(family).catch(() => undefined)))
-      .then(() => { if (active) refresh((revision) => revision + 1); });
+      .then(() => {
+        debugLog('DIY画布', '字体恢复完成', {
+          durationMs: Date.now() - startedAt, count: families.length, active,
+        });
+        if (active) refresh((revision) => revision + 1);
+      });
     return () => { active = false; };
   }, [draft?.draftId, familiesKey]);
 }

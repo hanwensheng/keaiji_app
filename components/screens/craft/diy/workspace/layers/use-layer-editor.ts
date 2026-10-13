@@ -8,6 +8,7 @@ type LayerEditorOptions = Pick<ReturnType<typeof useDiyEditor>,
   'draft' | 'getCurrentDraft' | 'selectElement' | 'closeTool' | 'deleteElementById' |
   'duplicateSelectedElement' | 'moveSelectedLayerToEdge' | 'moveLayerToEdgeById'
 > & {
+  finishElementGesture: () => void;
   isDualMode: boolean;
   workspaceMode: 'overview' | 'fine-editor';
   setWorkspaceMode: (mode: 'overview' | 'fine-editor') => void;
@@ -20,15 +21,17 @@ type LayerEditorOptions = Pick<ReturnType<typeof useDiyEditor>,
  */
 export function useLayerEditor({
   draft, getCurrentDraft, selectElement, closeTool, deleteElementById,
-  duplicateSelectedElement, moveSelectedLayerToEdge, moveLayerToEdgeById,
+  duplicateSelectedElement, moveSelectedLayerToEdge, moveLayerToEdgeById, finishElementGesture,
   isDualMode, workspaceMode, setWorkspaceMode, selectedElementRef,
 }: LayerEditorOptions) {
   /** 点击画布只能选择活动场景，不自动切换场景。 */
   const handlePressElement = useCallback((element: DiyElement) => {
     if (!isDualMode && element.scene !== 'foreground') return;
     if (isDualMode && draft?.activeScene !== element.scene) return;
+    // 切换图层前先提交当前临时变换，避免清理选中态时位置回退到草稿旧值。
+    finishElementGesture();
     selectElement(element.id);
-  }, [draft?.activeScene, isDualMode, selectElement]);
+  }, [draft?.activeScene, finishElementGesture, isDualMode, selectElement]);
 
   /** 先完成删除事务；最后一层删除后关闭面板/清选中，下一帧才卸载精调页。 */
   const handleDeleteEditorElement = useCallback((elementId: string) => {
@@ -46,17 +49,20 @@ export function useLayerEditor({
 
   // 子按钮阻止冒泡后，必须显式先选中再操作，保持旧面板回调写回顺序。
   const handleBringLayerToFront = useCallback((elementId: string) => {
+    finishElementGesture();
     selectElement(elementId);
     moveLayerToEdgeById(elementId, 'front');
-  }, [moveLayerToEdgeById, selectElement]);
+  }, [finishElementGesture, moveLayerToEdgeById, selectElement]);
   const handleSendLayerToBack = useCallback((elementId: string) => {
+    finishElementGesture();
     selectElement(elementId);
     moveLayerToEdgeById(elementId, 'back');
-  }, [moveLayerToEdgeById, selectElement]);
+  }, [finishElementGesture, moveLayerToEdgeById, selectElement]);
   const handleDeleteLayer = useCallback((elementId: string) => {
+    finishElementGesture();
     selectElement(elementId);
     handleDeleteEditorElement(elementId);
-  }, [handleDeleteEditorElement, selectElement]);
+  }, [finishElementGesture, handleDeleteEditorElement, selectElement]);
 
   /** 画布与工具条删除读取同步 ref，避免使用上次 render 的选中对象。 */
   const handleDeleteSelected = useCallback(() => {

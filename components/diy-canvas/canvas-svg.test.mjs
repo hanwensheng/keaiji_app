@@ -1,0 +1,187 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
+
+function load(path, dependencies = {}) {
+  const module = { exports: {} };
+  const code = ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  runInNewContext(code, { module, exports: module.exports, require(name) {
+    if (name in dependencies) return dependencies[name];
+    throw new Error('未提供依赖：' + name);
+  } });
+  return module.exports;
+}
+const jsx = (type, props, key) => ({ type, props, key });
+const shared = {
+  react: { memo: (component) => component, useCallback: (callback) => callback, useRef: (value) => ({ current: value }), useMemo: (callback) => callback(), useId: () => ':test:' },
+  'react/jsx-runtime': { jsx, jsxs: jsx },
+  'react-native-svg': { __esModule: true, default: 'Svg', G: 'G', Image: 'Image', Rect: 'Rect',
+    Text: 'Text', Mask: 'Mask', Defs: 'Defs', ClipPath: 'ClipPath' },
+};
+const { DiyCanvasSvgElement: element } = load('./canvas-svg-element.tsx', {
+  ...shared, '@/api': { debugLog() {} }, '@/features/diy/font/variation': { getDiyRenderedFontWeight: (_family, weight) => weight },
+  '@/components/diy-editor/diy-cutout-outline': { DiyCutoutOutline: 'Outline' },
+});
+const rendered = load('./rendered-element.ts');
+const constants = load('../../features/diy/document/constants.ts');
+const variantKey = (uri, x, y) => uri + ':' + Number(x) + ':' + Number(y);
+let previewMap, requestedPreviewUris = [];
+const { DiyCanvasSvgLayers: render } = load('./canvas-svg-layers.tsx', {
+  ...shared, './use-canvas-preview-uris': { useCanvasPreviewUris: (uris) => { requestedPreviewUris = uris; return previewMap ?? Object.fromEntries(uris.map((uri) => [uri, uri])); } }, './rendered-element': rendered, './canvas-svg-element': { DiyCanvasSvgElement: element },
+  '@/features/diy/document/constants': constants,
+  '@/features/diy/image/flipped-image-cache': { getDiyFlippedImageVariantKey: variantKey },
+});
+function nodes(tree, type) {
+  const result = [];
+  function visit(node) {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (!node || typeof node !== 'object') return;
+    if (node.type === type) result.push(node);
+    visit(node.props?.children);
+  }
+  visit(tree); return result;
+}
+function expand(node) {
+  if (Array.isArray(node)) return node.map(expand);
+  if (!node || typeof node !== 'object') return node;
+  if (typeof node.type === 'function') return expand(node.type(node.props));
+  return { ...node, props: { ...node.props, children: expand(node.props.children) } };
+}
+const a = { id: 'a', assetId: 'a', name: 'A', type: 'image', visible: true, scene: 'background', contentMode: 'cover',
+  opacity: 0.1, transform: { x: 10, y: 20, width: 100, height: 200, rotation: 30 } };
+const b = { ...a, id: 'b', assetId: 'b', scene: 'foreground' };
+const options = { backgroundScene: { elements: [a] }, foregroundScene: { elements: [b] },
+  assetUriMap: { a: 'original-a', b: 'original-b' }, flippedAssetUriMap: {},
+  width: 460, height: 948, viewportWidth: 600, viewportHeight: 1100, canvasOffsetX: 40, canvasOffsetY: 60,
+  renderScale: 2, maskSource: { uri: 'mask' }, innerClip: { x: 2, y: 3, width: 226, height: 468, radius: 12 },
+  showBackgroundLayer: true, showForegroundLayer: true, backgroundLayerOpacity: 0.4,
+  showRingLayer: true, ringImageUri: 'ring' };
+
+test('SVG 保留逻辑坐标、Alpha/内轮廓/越界遮罩和磁环层序；隐藏元素不绘制', () => {
+  const tree = expand(render({ ...options, overflowPreviewElement: a }));
+  assert.equal(tree.props.pointerEvents, 'none'); assert.equal(tree.key, undefined);
+  assert.equal(tree.props.viewBox, '0 0 600 1100');
+  const masks = nodes(tree, 'Mask');
+  assert.equal(masks.length, 2);
+  assert.equal(masks[0].props.x, -20); assert.equal(masks[0].props.y, -30);
+  assert.equal(masks[0].props.width, 300); assert.equal(masks[0].props.height, 550);
+  assert.equal(masks[1].props.width, constants.DIY_CANVAS_WIDTH); assert.equal(masks[1].props.height, constants.DIY_CANVAS_HEIGHT);
+  assert.equal(nodes(tree, 'ClipPath')[0].props.children.props.rx, 12);
+  assert.ok(nodes(tree, 'G').some((node) => node.props.transform === 'translate(40 60) scale(2)'));
+  const mainOrder = (opts) => nodes(expand(render(opts)), 'Image').map((node) => node.props.href.uri).filter((uri) => uri !== 'mask');
+  assert.deepEqual(mainOrder(options), ['original-a', 'ring', 'original-b']);
+  assert.deepEqual(mainOrder({ ...options, ringAboveForeground: true }), ['original-a', 'original-b', 'ring']);
+  assert.deepEqual(mainOrder({ ...options, backgroundScene: { elements: [{ ...a, visible: false }] } }), ['ring', 'original-b']);
+  const layers = nodes(tree, 'G').filter((node) => node.key?.includes('main:') || node.key?.includes('overflow:'));
+  assert.deepEqual(layers.map((node) => node.props.opacity), [0.3, 0.4, 1]);
+});
+
+test('SVG 三种翻转仅消费就绪变体，不重复镜像；文字保留镜像与对齐', () => {
+  for (const [flipX, flipY] of [[true, false], [false, true], [true, true]]) {
+    const flipped = { ...a, transform: { ...a.transform, flipX, flipY } };
+    const opts = { ...options, backgroundScene: { elements: [flipped] }, showForegroundLayer: false, showRingLayer: false };
+    assert.equal(nodes(expand(render(opts)), 'Image').filter((node) => node.props.href.uri !== 'mask').length, 0);
+    const ready = expand(render({ ...opts, flippedAssetUriMap: { [variantKey('original-a', flipX, flipY)]: 'baked' } }));
+    const image = nodes(ready, 'Image').find((node) => node.props.href.uri === 'baked');
+    assert.equal(image.props.preserveAspectRatio, 'xMidYMid slice');
+    const group = nodes(ready, 'G').find((node) => node.props.children?.some?.((child) => child === image));
+    assert.equal(group.props.transform, 'translate(60 120) rotate(30) scale(1 1) translate(-60 -120)');
+  }
+  for (const [align, x, anchor] of [['left', 10, 'start'], ['center', 60, 'middle'], ['right', 110, 'end']]) {
+    const text = { ...a, type: 'text', align, text: '测试', fontSize: 20, fontWeight: '700', color: '#123456',
+      transform: { ...a.transform, flipX: true } };
+    const tree = element({ element: text, layerOpacity: 1, keyPrefix: 'main' });
+    assert.ok(tree.props.transform.includes('scale(-1 1)'));
+    assert.equal(tree.props.children.props.x, x); assert.equal(tree.props.children.props.textAnchor, anchor);
+    assert.equal(tree.props.children.props.y, 127);
+  }
+});
+
+test('SVG 图片矩形描边、抠图 Alpha 描边与贴纸比例保持分开', () => {
+  const outlined = { ...a, outlineWidth: 4, outlineColor: '#ffffff' };
+  const image = element({ element: outlined, layerOpacity: 1, keyPrefix: 'main', uri: 'image' });
+  assert.equal(nodes(image, 'Rect')[0].props.x, 8); assert.equal(nodes(image, 'Rect')[0].props.width, 104);
+  const cutout = element({ element: { ...outlined, type: 'cutout' }, layerOpacity: 1, keyPrefix: 'main', uri: 'alpha' });
+  assert.equal(nodes(cutout, 'Rect').length, 0);
+  const outline = nodes(cutout, 'Outline')[0];
+  assert.equal(outline.props.uri, 'alpha'); assert.equal(outline.props.asSvgLayer, true);
+  assert.equal(outline.props.x, 10); assert.equal(outline.props.contentMode, 'cover');
+  const sticker = { ...a, type: 'sticker', imageUri: 'sticker', label: '贴纸' };
+  const tree = expand(render({ ...options, foregroundScene: { elements: [sticker] } }));
+  assert.equal(nodes(tree, 'Image').find((node) => node.props.href.uri === 'sticker').props.preserveAspectRatio, 'xMidYMid meet');
+});
+
+test('拖动 A 或更新其他翻转 URI 不改变 B 的 memo 输入；图层自身更新仍传递', () => {
+  const before = nodes(render(options), element);
+  const after = nodes(render({ ...options, activeTransformOverride: { elementId: a.id, transform: { ...a.transform, x: 80 } },
+    flippedAssetUriMap: { unused: 'other-variant' } }), element);
+  const propsEqual = (left, right) => Object.keys(left).length === Object.keys(right).length &&
+    Object.keys(left).every((key) => Object.is(left[key], right[key]));
+  assert.equal(before[1].key, after[1].key);
+  assert.equal(propsEqual(before[1].props, after[1].props), true, 'B 满足默认 React.memo 浅比较跳过条件');
+  assert.equal(after[0].props.element.transform.x, 80);
+  const changed = nodes(render({ ...options, assetUriMap: { ...options.assetUriMap, b: 'new-b' } }), element);
+  assert.equal(propsEqual(before[1].props, changed[1].props), false);
+  assert.equal(changed[1].props.uri, 'new-b');
+  assert.ok(!('assetUriMap' in before[1].props));
+  assert.ok(!('flippedAssetUriMap' in before[1].props));
+});
+
+
+test('绘制面支持图片与文字越界副本，解析期间使用逻辑矩形兜底', () => {
+  const text = { ...b, type: 'text', text: '越界文字', fontSize: 20, align: 'left', fontWeight: '400' };
+  for (const innerClip of [undefined, options.innerClip]) {
+    const tree = expand(render({ ...options, innerClip, overflowPreviewElements: [a, text] }));
+    const overflow = nodes(tree, 'G').filter((node) => node.key?.startsWith('overflow:'));
+    assert.equal(overflow.length, 2);
+    assert.deepEqual(overflow.map((node) => node.props.opacity), [0.3, 0.3]);
+    const mask = nodes(tree, 'Mask').find((node) => node.props.id.includes('overflow'));
+    assert.equal(mask.props.maskType, 'luminance', '黑色区域必须挖空，不使用黑白同样不透明的 Alpha 遮罩');
+    assert.equal(mask.props.children[1].props.width, innerClip?.width ?? constants.DIY_CANVAS_WIDTH);
+  }
+});
+
+
+test('可见 SVG 的图像和蒙版用受控预览，隐藏/废弃素材不请求；原图映射不修改', () => {
+  previewMap = { 'original-a': 'preview-a', mask: 'preview-mask', ring: 'preview-ring' };
+  const uris = { ...options.assetUriMap, retired: 'retired-original' };
+  const tree = expand(render({ ...options, assetUriMap: uris, showForegroundLayer: false }));
+  assert.deepEqual(nodes(tree, 'Image').map((node) => node.props.href.uri), ['preview-mask', 'preview-a', 'preview-ring']);
+  assert.ok(!requestedPreviewUris.includes('retired-original'));
+  assert.ok(!requestedPreviewUris.includes('original-b'));
+  assert.equal(uris.a, 'original-a');
+  previewMap = undefined;
+});
+
+test('宿主仅给当前可见选中元素展示越界，失焦/导出/非活动场景不展示', () => {
+  const source = ts.createSourceFile('canvas.tsx', readFileSync(new URL('./canvas.tsx', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let initializer;
+  function visit(node) {
+    if (ts.isVariableDeclaration(node) && node.name.getText(source) === 'overflowPreviewElements') initializer = node.initializer.getText(source);
+    ts.forEachChild(node, visit);
+  }
+  visit(source); assert.ok(initializer);
+  const get = (selected, options = {}) => JSON.parse(JSON.stringify(runInNewContext(initializer, {
+    showOverflowPreview: true, transparentBackground: false, interactiveSceneKey: 'background',
+    selectedElementForOverlay: selected, ...options,
+  })));
+  assert.deepEqual(get(a), [a]);
+  assert.deepEqual(get({ ...a, type: 'text' }), [{ ...a, type: 'text' }]);
+  for (const selected of [undefined, { ...a, visible: false }, b]) assert.deepEqual(get(selected), []);
+  assert.deepEqual(get(a, { transparentBackground: true }), []);
+  assert.deepEqual(get(a, { showOverflowPreview: false }), []);
+});
+
+
+test('首次资源批次未就绪不挂载原图；受控资源齐备后才绘制', () => {
+  previewMap = {};
+  assert.equal(render(options), null);
+  previewMap = { 'original-a': 'preview-a', 'original-b': 'preview-b', mask: 'preview-mask', ring: 'preview-ring' };
+  assert.deepEqual(nodes(expand(render(options)), 'Image').map((node) => node.props.href.uri),
+    ['preview-mask', 'preview-a', 'preview-ring', 'preview-b']);
+  previewMap = undefined;
+});

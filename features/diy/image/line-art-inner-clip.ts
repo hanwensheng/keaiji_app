@@ -1,10 +1,11 @@
 import { readFileBytes } from '@/utils/file-system';
+import { debugLog } from '@/api';
 
 import {
-  detectDiyLineArtInnerClip,
+  detectDiyLineArtInnerClipAsync,
   type DiyLineArtInnerClip,
 } from './line-art-inner-clip-detection';
-import { decodePngAlpha } from './png-alpha-decoder';
+import { decodePngAlphaAsync } from './png-alpha-decoder';
 
 export type { DiyLineArtInnerClip } from './line-art-inner-clip-detection';
 
@@ -28,6 +29,7 @@ export function toLineArtPreviewUri(uri: string) {
 }
 
 async function readLineArtBytes(uri: string) {
+  const startedAt = Date.now();
   if (/^(https?:)?\/\//i.test(uri)) {
     const response = await fetch(uri);
 
@@ -35,10 +37,14 @@ async function readLineArtBytes(uri: string) {
       throw new Error(`line art request failed: ${response.status}`);
     }
 
-    return new Uint8Array(await response.arrayBuffer());
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    debugLog('DIY画布', '线稿资源读取完成', { durationMs: Date.now() - startedAt, byteLength: bytes.byteLength });
+    return bytes;
   }
 
-  return readFileBytes(uri);
+  const bytes = await readFileBytes(uri);
+  debugLog('DIY画布', '线稿资源读取完成', { durationMs: Date.now() - startedAt, byteLength: bytes.byteLength });
+  return bytes;
 }
 
 export function resolveDiyLineArtInnerClip(uri?: string) {
@@ -52,11 +58,23 @@ export function resolveDiyLineArtInnerClip(uri?: string) {
   }
 
   const pending = readLineArtBytes(uri)
-    .then((bytes) => {
-      const image = decodePngAlpha(bytes);
-      return image ? detectDiyLineArtInnerClip(image) : undefined;
+    .then(async (bytes) => {
+      const image = await decodePngAlphaAsync(bytes, (stage, durationMs) => {
+        debugLog('DIY画布', stage + '完成', { durationMs });
+      });
+      if (!image) return undefined;
+      const startedAt = Date.now();
+      const clip = await detectDiyLineArtInnerClipAsync(image);
+      debugLog('DIY画布', '线稿内侧几何扫描完成', {
+        durationMs: Date.now() - startedAt, resolved: Boolean(clip),
+        width: image.width, height: image.height,
+      });
+      return clip;
     })
-    .catch(() => undefined);
+    .catch((error) => {
+      debugLog('DIY画布', '线稿解析失败', { message: error instanceof Error ? error.message : String(error) }, 'warn');
+      return undefined;
+    });
 
   clipCache.set(uri, pending);
   return pending;

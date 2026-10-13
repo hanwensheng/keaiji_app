@@ -67,6 +67,28 @@ export function getSortedElements(scene: DiyScene) {
 }
 
 /**
+ * 画布原生命中目标按绘制的底→顶顺序排列，混合图片/文字，不按类型或选中状态重排。
+ * 仅保留可见且属于当前活动场景的元素；锁定元素仍可选中，手势禁用由宿主处理。
+ * 未提供活动场景时是静态展示/导出，不能创建编辑命中目标。
+ */
+export function getDiyCanvasHitElements({
+  backgroundElements, foregroundElements, interactiveSceneKey,
+  showBackgroundLayer, showForegroundLayer,
+}: {
+  backgroundElements: DiyElement[];
+  foregroundElements: DiyElement[];
+  interactiveSceneKey?: DiySceneKey;
+  showBackgroundLayer: boolean;
+  showForegroundLayer: boolean;
+}) {
+  if (!interactiveSceneKey) return [];
+  return [
+    ...(showBackgroundLayer ? backgroundElements : []),
+    ...(showForegroundLayer ? foregroundElements : []),
+  ].filter((element) => element.visible && element.scene === interactiveSceneKey);
+}
+
+/**
  * 统计设计中的全部图层。
  * 双层设计共享一个预算，隐藏图层也计入，避免通过隐藏图层绕过内存上限。
  */

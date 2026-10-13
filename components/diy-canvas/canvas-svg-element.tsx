@@ -1,0 +1,171 @@
+import { memo, useMemo, useCallback, useRef } from 'react';
+import { G, Image as SvgImage, Rect, Text as SvgText } from 'react-native-svg';
+
+import { debugLog } from '@/api';
+import type { DiyElement } from '@/features/diy/document/types';
+import { getDiyRenderedFontWeight } from '@/features/diy/font/variation';
+import { DiyCutoutOutline } from '@/components/diy-editor/diy-cutout-outline';
+
+function getElementTransform(element: DiyElement, flipAlreadyBaked = false) {
+  const { x, y, width, height, rotation, flipX, flipY } = element.transform;
+  const centerX = x + width / 2;
+  const centerY = y + height / 2;
+
+  return [
+    `translate(${centerX} ${centerY})`,
+    `rotate(${rotation})`,
+    `scale(${!flipAlreadyBaked && flipX ? -1 : 1} ${!flipAlreadyBaked && flipY ? -1 : 1})`,
+    `translate(${-centerX} ${-centerY})`,
+  ].join(' ');
+}
+
+function getTextAnchor(align: 'left' | 'center' | 'right') {
+  if (align === 'left') {
+    return 'start' as const;
+  }
+
+  if (align === 'right') {
+    return 'end' as const;
+  }
+
+  return 'middle' as const;
+}
+
+type CanvasSvgElementProps = {
+  /** 已合并临时预览的显示副本；不修改草稿。 */
+  element: DiyElement;
+  layerOpacity: number;
+  keyPrefix: string;
+  /** 仅当前元素的最终 URI，不传整张资源表，避免其他素材更新穿透 memo。 */
+  uri?: string;
+};
+
+/** 单个 SVG 元素的纯绘制边界；不接收点击，不准备图片、不写回状态。 */
+export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
+  element, layerOpacity, keyPrefix, uri,
+}: CanvasSvgElementProps) {
+  const loadsRef = useRef({ uri, count: 0 });
+  // 记录原生重复解码次数及像素尺寸，不记录素材 URI；用于区分 JS 更新与缓存抖动。
+  const handleImageLoad = useCallback((event: { nativeEvent: { source: { width: number; height: number } } }) => {
+    if (loadsRef.current.uri !== uri) loadsRef.current = { uri, count: 0 };
+    const count = ++loadsRef.current.count;
+    if (count === 1 || count % 10 === 0) debugLog('DIY画布', 'SVG素材原生加载', {
+      elementId: element.id, keyPrefix, count,
+      width: event.nativeEvent.source.width, height: event.nativeEvent.source.height,
+    });
+  }, [element.id, keyPrefix, uri]);
+  const imageSource = useMemo(() => uri ? { uri } : undefined, [uri]);
+  // 图片和贴纸的镜像已烘焙到 PNG，不能再次负缩放；文字仍在 SVG 中镜像。
+  // 旋转始终采用草稿的正向角度，与选中框一致。
+  const flipAlreadyBaked = Boolean(element.transform.flipX || element.transform.flipY);
+  // 离散样式变化只刷新当前图层；不能重建根 SVG 和其他图片/遮罩。
+  // 保留原刷新保护，拖动坐标不参与 key，避免每帧重挂载。
+  const layerRevisionKey = `${keyPrefix}:${element.id}:${element.transform.flipX ? 1 : 0}:${element.transform.flipY ? 1 : 0}:${element.type === 'image' || element.type === 'cutout' ? `${element.outlineColor ?? ''}:${element.outlineWidth ?? 0}` : element.type === 'text' ? `${element.color}:${element.fontFamily ?? ''}:${element.fontWeight}` : ''}`;
+  const { x, y, width: elementWidth, height: elementHeight } = element.transform;
+  // 与 RN 绘制面 forceOpaque=true 保持一致：编辑画布和成品
+  // 贴图不继承素材节点自身透明度，双层背景淡化只由场景透明度控制。
+  const opacity = layerOpacity;
+  if (element.type === 'image' || element.type === 'cutout') {
+    if (!uri) {
+      return null;
+    }
+
+    const outlineWidth = element.outlineWidth ?? 0;
+    const outlineColor = element.outlineColor;
+
+    return (
+      <G
+        key={`${layerRevisionKey}:${uri}`}
+        opacity={opacity}
+        transform={getElementTransform(element, flipAlreadyBaked)}>
+        {outlineWidth > 0 && outlineColor && element.type === 'image' ? (
+          // 不透明图片仅渲染矩形 stroke；透明轮廓逻辑只适用于 cutout 元素。
+          <Rect
+            x={x - outlineWidth / 2}
+            y={y - outlineWidth / 2}
+            width={elementWidth + outlineWidth}
+            height={elementHeight + outlineWidth}
+            fill="none"
+            stroke={outlineColor}
+            strokeWidth={outlineWidth}
+          />
+        ) : null}
+        {outlineWidth > 0 && outlineColor && element.type === 'cutout' ? (
+          // 与 iOS/RN 分支共用 alpha 路径，避免 Android 再使用偏移图片近似描边。
+          <DiyCutoutOutline
+            uri={uri}
+            width={elementWidth}
+            height={elementHeight}
+            x={x}
+            y={y}
+            outlineWidth={outlineWidth}
+            color={outlineColor}
+            contentMode={element.contentMode}
+            asSvgLayer
+          />
+        ) : null}
+        <SvgImage
+          onLoad={handleImageLoad}
+          href={imageSource}
+          x={x}
+          y={y}
+          width={elementWidth}
+          height={elementHeight}
+          preserveAspectRatio={element.contentMode === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}
+        />
+      </G>
+    );
+  }
+
+  if (element.type === 'sticker') {
+    if (!uri) {
+      return null;
+    }
+
+    return (
+      <G
+        key={`${layerRevisionKey}:${uri}`}
+        opacity={opacity}
+        transform={getElementTransform(element, flipAlreadyBaked)}>
+        <SvgImage
+          onLoad={handleImageLoad}
+          href={imageSource}
+          x={x}
+          y={y}
+          width={elementWidth}
+          height={elementHeight}
+          preserveAspectRatio="xMidYMid meet"
+        />
+      </G>
+    );
+  }
+
+  if (element.type !== 'text') {
+    return null;
+  }
+
+  const textX =
+    element.align === 'left'
+      ? x
+      : element.align === 'right'
+        ? x + elementWidth
+        : x + elementWidth / 2;
+
+  return (
+    <G
+      key={layerRevisionKey}
+      opacity={opacity}
+      transform={getElementTransform(element)}>
+      <SvgText
+        x={textX}
+        y={y + elementHeight / 2 + element.fontSize * 0.35}
+        fill={element.color}
+        fontFamily={element.fontFamily}
+        fontSize={element.fontSize}
+        fontWeight={getDiyRenderedFontWeight(element.fontFamily, element.fontWeight)}
+        textAnchor={getTextAnchor(element.align)}>
+        {element.text}
+      </SvgText>
+    </G>
+  );
+});

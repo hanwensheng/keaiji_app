@@ -1,0 +1,222 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Platform } from 'react-native';
+
+import { debugLog } from '@/api';
+import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
+import type { DiyElement } from '@/features/diy/document/types';
+import { getDiyFlippedImageVariantKey, resolveDiyFlippedImageUri } from '@/features/diy/image/flipped-image-cache';
+import { resolveDiyLineArtInnerClip, toLineArtPreviewUri, type DiyLineArtInnerClip } from '@/features/diy/image/line-art-inner-clip';
+
+import { getDiyRenderedElement, type DiyCanvasPreview } from './rendered-element';
+
+const PHONE_CASE_IMAGE = require('@/assets/images/default-phone.png');
+type FlipVariantRequest = { key: string; uri: string; flipX: boolean; flipY: boolean };
+
+type CanvasResourceOptions = {
+  backgroundElements: DiyElement[];
+  foregroundElements: DiyElement[];
+  assetUriMap: Record<string, string>;
+  activeTransformOverride?: DiyCanvasPreview['activeTransformOverride'];
+  showCaseOverlay: boolean;
+  transparentBackground: boolean;
+  caseBaseImageUri?: string;
+  caseBackImageUri?: string;
+  caseLineImageUri?: string;
+  caseRingImageUri?: string;
+  caseMaskImageUri?: string;
+  onRenderReadyChange?: (ready: boolean) => void;
+};
+
+/**
+ * 画布异步资源的唯一持有者：模板缓存、最终线稿裁剪与按需翻转变体。
+ * 不写入草稿。过期/卸载任务不能刷新资源；隐藏导出沿用原图，不生成翻转预览。
+ * 就绪通知用于截图门禁，不能替代图片原生首帧完成的视觉验收。
+ */
+export function useCanvasResources({
+  backgroundElements, foregroundElements, assetUriMap, activeTransformOverride,
+  showCaseOverlay, transparentBackground, caseBaseImageUri, caseBackImageUri,
+  caseLineImageUri, caseRingImageUri, caseMaskImageUri, onRenderReadyChange,
+}: CanvasResourceOptions) {
+  const [resolvedCaseBaseImageUri, setResolvedCaseBaseImageUri] = useState(caseBaseImageUri);
+  const [resolvedCaseBackImageUri, setResolvedCaseBackImageUri] = useState(caseBackImageUri);
+  // 线稿图仅用于展示与圆角检测，统一走 OSS 缩略图(低清)，避免纯 JS 解码高清线稿
+  // 阻塞主线程；尺寸读取与合成链路在 workspace 侧仍使用原始高清 URL。
+  const lineArtPreviewUri = useMemo(
+    () => (caseLineImageUri ? toLineArtPreviewUri(caseLineImageUri) : undefined),
+    [caseLineImageUri]
+  );
+  const [resolvedCaseLineImageUri, setResolvedCaseLineImageUri] = useState(lineArtPreviewUri);
+  const [resolvedCaseRingImageUri, setResolvedCaseRingImageUri] = useState(caseRingImageUri);
+  const [resolvedCaseMaskImageUri, setResolvedCaseMaskImageUri] = useState(caseMaskImageUri);
+  const [lineArtClipState, setLineArtClipState] = useState<{
+    uri?: string;
+    clip?: DiyLineArtInnerClip;
+    resolved: boolean;
+  }>({ resolved: !caseLineImageUri });
+  const [flippedAssetUriMap, setFlippedAssetUriMap] = useState<Record<string, string>>({});
+  // URI 未变时复用 source 对象，避免素材/抠图状态更新反复刷新 SVG 蒙版图片。
+  const caseBackSource = useMemo(() => resolvedCaseBackImageUri || resolvedCaseBaseImageUri
+    ? { uri: resolvedCaseBackImageUri ?? resolvedCaseBaseImageUri ?? '' }
+    : PHONE_CASE_IMAGE, [resolvedCaseBackImageUri, resolvedCaseBaseImageUri]);
+  const caseDisplaySource = useMemo(() => resolvedCaseLineImageUri
+    ? { uri: resolvedCaseLineImageUri } : caseBackSource, [resolvedCaseLineImageUri, caseBackSource]);
+  const caseOverlaySource = useMemo(() => resolvedCaseLineImageUri
+    ? { uri: resolvedCaseLineImageUri }
+    : resolvedCaseMaskImageUri ? { uri: resolvedCaseMaskImageUri } : undefined,
+  [resolvedCaseLineImageUri, resolvedCaseMaskImageUri]);
+  const caseRingSource = useMemo(() => resolvedCaseRingImageUri ? { uri: resolvedCaseRingImageUri } : undefined,
+    [resolvedCaseRingImageUri]);
+  const isLineArtClipReady =
+    !resolvedCaseLineImageUri ||
+    (lineArtClipState.resolved && lineArtClipState.uri === resolvedCaseLineImageUri);
+  const lineArtInnerClip = isLineArtClipReady ? lineArtClipState.clip : undefined;
+
+  useEffect(() => {
+    let cancelled = false;
+    setLineArtClipState({ uri: lineArtPreviewUri, resolved: !lineArtPreviewUri });
+
+    void Promise.all([
+      resolveCachedDeviceAssetUri(caseBaseImageUri, { strategy: 'fast', priority: 'high' }),
+      resolveCachedDeviceAssetUri(caseBackImageUri, { strategy: 'fast', priority: 'high' }),
+      // 线稿图仅用于展示与圆角检测，走 OSS 缩略图(低清)即可；
+      // 尺寸读取与合成链路在 workspace 侧仍使用原始高清 URL。
+      resolveCachedDeviceAssetUri(lineArtPreviewUri, { strategy: 'fast', priority: 'high' }),
+      resolveCachedDeviceAssetUri(caseRingImageUri, { strategy: 'fast', priority: 'high' }),
+      resolveCachedDeviceAssetUri(caseMaskImageUri, { strategy: 'fast', priority: 'high' }),
+    ]).then(([baseUri, backUri, lineUri, ringUri, maskUri]) => {
+      if (cancelled) {
+        return;
+      }
+
+      setResolvedCaseBaseImageUri(baseUri || caseBaseImageUri);
+      setResolvedCaseBackImageUri(backUri || caseBackImageUri);
+      setResolvedCaseLineImageUri(lineUri || lineArtPreviewUri);
+      setResolvedCaseRingImageUri(ringUri || caseRingImageUri);
+      setResolvedCaseMaskImageUri(maskUri || caseMaskImageUri);
+      // 等资源缓存完成后只解析最终 URI，避免远程地址和本地地址各解码一次。
+      const clipUri = lineUri || lineArtPreviewUri;
+      void resolveDiyLineArtInnerClip(clipUri).then((clip) => {
+        if (!cancelled) setLineArtClipState({ uri: clipUri, clip, resolved: true });
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [caseBackImageUri, caseBaseImageUri, caseLineImageUri, caseMaskImageUri, caseRingImageUri, lineArtPreviewUri]);
+
+  const flipVariantState = useMemo(() => {
+    // 双端均使用 SVG，翻转素材都要等待预烘焙变体，避免 iOS 翻转后图层消失。
+    if (!showCaseOverlay || transparentBackground) {
+      return { requests: [], requiredKeys: [] };
+    }
+
+    const requests = new Map<string, FlipVariantRequest>();
+    const requiredKeys = new Set<string>();
+    const allElements = [...backgroundElements, ...foregroundElements];
+
+    const getElementUri = (element: DiyElement) => {
+      if (element.type === 'image' || element.type === 'cutout') {
+        return assetUriMap[element.assetId];
+      }
+      return element.type === 'sticker' ? element.imageUri : undefined;
+    };
+    const addRequest = (uri: string, flipX: boolean, flipY: boolean) => {
+      if (!flipX && !flipY) {
+        return;
+      }
+      const key = getDiyFlippedImageVariantKey(uri, flipX, flipY);
+      requests.set(key, { key, uri, flipX, flipY });
+      requiredKeys.add(key);
+    };
+
+    allElements.forEach((sourceElement) => {
+      const element = getDiyRenderedElement(sourceElement, { activeTransformOverride });
+      const uri = getElementUri(element);
+      if (!uri || element.type === 'text') {
+        return;
+      }
+      addRequest(
+        uri,
+        element.transform.flipX ?? false,
+        element.transform.flipY ?? false
+      );
+    });
+
+    // 选中/拖动不准备未来翻转：三份全尺寸 PNG 会抢占解码与内存，
+    // 两张图快速交替操作时负载更明显。仅实际翻转时生成所需变体。
+
+    return {
+      requests: [...requests.values()],
+      requiredKeys: [...requiredKeys],
+    };
+  }, [
+    activeTransformOverride,
+    assetUriMap,
+    backgroundElements,
+    foregroundElements,
+    showCaseOverlay,
+    transparentBackground,
+  ]);
+  // 使用内容稳定的签名作为 effect 边界，位置/缩放/旋转变化不重启异步任务。
+  const flipVariantRequestKey = JSON.stringify(flipVariantState.requests);
+
+  useEffect(() => {
+    let cancelled = false;
+    const requests: FlipVariantRequest[] = JSON.parse(flipVariantRequestKey);
+    if (!requests.length) return;
+    const startedAt = Date.now();
+
+    void Promise.all(
+      requests.map(async (request) => ({
+        key: request.key,
+        uri: await resolveDiyFlippedImageUri(
+          request.uri,
+          request.flipX,
+          request.flipY
+        ),
+      }))
+    )
+      .then((resolvedVariants) => {
+        if (cancelled || resolvedVariants.length === 0) {
+          return;
+        }
+        setFlippedAssetUriMap((current) => {
+          if (resolvedVariants.every((item) => current[item.key] === item.uri)) return current;
+          const next = { ...current };
+          resolvedVariants.forEach((item) => {
+            next[item.key] = item.uri;
+          });
+          return next;
+        });
+        debugLog('DIY画布', '实际翻转变体准备完成', {
+          count: resolvedVariants.length, durationMs: Date.now() - startedAt, platform: Platform.OS,
+        });
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [flipVariantRequestKey]);
+
+  const areFlipVariantsReady = flipVariantState.requiredKeys.every(
+    (key) => Boolean(flippedAssetUriMap[key])
+  );
+  const isCanvasRenderReady = isLineArtClipReady && areFlipVariantsReady;
+
+  useEffect(() => {
+    onRenderReadyChange?.(isCanvasRenderReady);
+    debugLog('DIY画布', '画布就绪状态', {
+      ready: isCanvasRenderReady,
+      lineArtReady: isLineArtClipReady,
+      flipVariantsReady: areFlipVariantsReady,
+      platform: Platform.OS,
+    });
+  }, [areFlipVariantsReady, isCanvasRenderReady, isLineArtClipReady, onRenderReadyChange]);
+
+  return {
+    caseBackSource, caseDisplaySource, caseOverlaySource, caseRingSource,
+    resolvedCaseRingImageUri, flippedAssetUriMap, lineArtInnerClip, isLineArtClipReady,
+  };
+}

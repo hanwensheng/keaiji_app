@@ -12,7 +12,7 @@ import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 
-import { DiyEditorCanvas } from '@/components/diy-editor/diy-editor-canvas';
+import { DiyEditorCanvas } from '@/components/diy-canvas/canvas';
 import { DiyBackIcon } from '@/components/diy-editor/diy-editor-icons';
 import { useAccountProfile } from '@/features/account';
 import { useRouter } from 'expo-router';

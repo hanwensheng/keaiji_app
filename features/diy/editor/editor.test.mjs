@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import babel from '@babel/core';
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -15,6 +16,14 @@ const deferred = () => {
 };
 
 function harness() {
+  function gesture(type) {
+    const g = { type, events: {}, children: [] };
+    for (const key of ['enabled', 'runOnJS', 'minPointers', 'maxPointers', 'minDistance', 'numberOfTaps', 'maxDistance']) g[key] = () => g;
+    for (const key of ['onStart', 'onUpdate', 'onEnd', 'onFinalize']) g[key] = (callback) => { g.events[key] = callback; return g; };
+    return g;
+  }
+  const Gesture = Object.fromEntries(['Pan', 'Pinch', 'Rotation', 'Tap'].map((type) => [type, () => gesture(type)]));
+  for (const key of ['Simultaneous', 'Exclusive']) Gesture[key] = (...children) => ({ children });
   const slots = [];
   let cursor = 0;
   let effects = [];
@@ -72,6 +81,7 @@ function harness() {
   const root = process.cwd();
   const mocks = {
     react,
+    'react-native-gesture-handler': { Gesture, State: { ACTIVE: 4 } },
     'expo-router': { useRouter: () => ({ push() {} }) },
     'expo-image-picker': {
       launchImageLibraryAsync: async () => pickerResult,
@@ -88,12 +98,15 @@ function harness() {
     if (modules.has(filename)) return modules.get(filename).exports;
     const module = { exports: {} };
     modules.set(filename, module);
-    const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
+    const code = filename.endsWith('use-canvas-selection-gestures.ts') ? babel.transformFileSync(filename, {
+      configFile: false, babelrc: false, presets: ['@babel/preset-typescript'],
+      plugins: ['react-native-reanimated/plugin', '@babel/plugin-transform-modules-commonjs'],
+    }).code : ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
       compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
     }).outputText;
     vm.runInNewContext(code, {
       exports: module.exports, module, require: name => load(name, filename),
-      Uint8Array, console,
+      Uint8Array, console, global: { Error },
       setTimeout: (callback, delay) => { const id = ++timerId; timers.set(id, { callback, delay }); return id; },
       clearTimeout: id => timers.delete(id),
     }, { filename });
@@ -102,14 +115,21 @@ function harness() {
   const queries = load('@/features/diy/document/queries');
   disk = queries.createEmptyDraft({ modelName: 'test', craftMode: 'dual' });
   const { useDiyEditor } = load('@/features/diy/editor/use-diy-editor');
+  const { useCanvasSelectionGestures } = load('@/components/diy-canvas/use-canvas-selection-gestures');
   return {
     queries, saved, timers,
     render(params = { draftId: disk.draftId }) {
       cursor = 0;
       effects = [];
       const result = useDiyEditor(params);
+      const canvasGestures = useCanvasSelectionGestures({
+        element: result.selectedElement ?? { type: 'image', transform: { x: 0, y: 0, width: 100, height: 100, rotation: 0 } },
+        renderScale: 1, gestureScale: 1,
+        onBeginGesture: result.beginElementGesture, onUpdateTransform: result.updateSelectedTransform,
+        onFinishGesture: result.finishElementGesture,
+      });
       effects.forEach(run => run());
-      return result;
+      return { ...result, canvasGestures };
     },
     async ready() { this.render(); await settle(); return this.render(); },
     unmount: () => slots.forEach(slot => slot.cleanup?.()),
@@ -284,4 +304,39 @@ test('裁剪回填选中新图层，丢失选中目标时清理；兼容撤销/�
   await editor.reloadDraft();
   editor = h.render();
   assert.equal(editor.selectedElement, undefined);
+});
+
+
+test('实际 worklet 手势提交双场景图片位置，切换 A→B→A、保存及重载均保留', async () => {
+  const h = harness(), draft = h.getDisk();
+  for (const scene of ['background', 'foreground']) {
+    draft.scenes[scene].elements = ['a', 'b'].map((id) => ({
+      id: scene + id, scene, type: 'image', assetId: scene + id, name: id, visible: true,
+      contentMode: 'contain', opacity: 1, locked: false, zIndex: id === 'a' ? 0 : 1,
+      createdAt: '2026-10-13T00:00:00.000Z', updatedAt: '2026-10-13T00:00:00.000Z',
+      transform: { x: 20, y: 30, width: 100, height: 150, rotation: 0 },
+    }));
+  }
+  h.setDisk(draft);
+  let editor = await h.ready();
+  for (const scene of ['background', 'foreground']) {
+    editor.selectScene(scene); editor.selectElement(scene + 'a'); editor = h.render();
+    const drag = editor.canvasGestures.rootGesture.children[0].children[2];
+    drag.events.onStart(); drag.events.onUpdate({ translationX: 25, translationY: 35 });
+    editor = h.render(); // 高频临时变换已经显示，结束时仍必须落入草稿。
+    drag.events.onFinalize({ oldState: 4, state: 5 });
+    assert.equal(editor.getCurrentDraft().scenes[scene].elements[0].transform.x, 45);
+    editor.selectElement(scene + 'b'); editor = h.render();
+    editor.selectElement(scene + 'a'); editor = h.render();
+    assert.equal(editor.selectedElement.transform.x, 45);
+    assert.equal(editor.selectedElement.transform.y, 65);
+    assert.equal(editor.activeTransformOverride, undefined);
+  }
+  await editor.saveNow();
+  const reloaded = harness(); reloaded.setDisk(h.getDisk());
+  const restored = await reloaded.ready();
+  for (const scene of ['background', 'foreground']) {
+    assert.equal(restored.draft.scenes[scene].elements[0].transform.x, 45);
+    assert.equal(restored.draft.scenes[scene].elements[0].transform.y, 65);
+  }
 });

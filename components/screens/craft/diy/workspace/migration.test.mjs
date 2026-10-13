@@ -135,6 +135,9 @@ test('顶部栏与可视区展开后布局一致，导出画布仍是可视区�
   const oldDelete = oldAttributes.find((attr) => attr.name.getText(oldSource) === 'onPress' && attr.getText(oldSource).includes('const currentSelectedElement = selectedElementRef.current'));
   assert.ok(oldDelete);
   oldReturn = oldReturn.replace(oldDelete.getText(oldSource), 'onPress={handleDeleteSelected}');
+  // 本轮明确修复：透明度滑块从同级 1 提升到 2，避免后绘制画布遮挡。
+  // 只允许滑块宿主这一处层级变化，其余布局继续对照旧版。
+  oldReturn = oldReturn.replace(/(top:\s*opacitySliderTop,\s*zIndex:\s*)1/, '$1' + '2');
   assert.deepEqual(tokens(newReturn), tokens(oldReturn));
   assert.equal(findNodes(viewportUse, (node) => ts.isJsxSelfClosingElement(node) && node.tagName.getText(newSource) === 'WorkspaceExportCanvas').length, 0);
   const exportSource = parse(read('./components/workspace-export-canvas.tsx'));

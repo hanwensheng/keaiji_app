@@ -85,12 +85,13 @@ test('S4 图层门禁、先选再排序、末层删除下一帧回总览', () =>
     setWorkspaceMode: (mode) => events.push(['mode', mode]),
     selectedElementRef: { current: { id: 'last' } },
     duplicateSelectedElement: () => {}, moveSelectedLayerToEdge: () => {},
+    finishElementGesture: () => events.push(['finish']),
   };
   const editor = runner.render('useLayerEditor', options);
   editor.handlePressElement({ id: 'wrong', scene: 'foreground' });
   assert.equal(events.length, 0);
   editor.handleBringLayerToFront('last');
-  assert.deepEqual(events.splice(0), [['select', 'last'], ['move', 'last', 'front']]);
+  assert.deepEqual(events.splice(0), [['finish'], ['select', 'last'], ['move', 'last', 'front']]);
   editor.handleDeleteSelected();
   assert.deepEqual(events.splice(0), [['delete', 'last'], ['close'], ['select', undefined]]);
   assert.equal(runner.frames.length, 1);

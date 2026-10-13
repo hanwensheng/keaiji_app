@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
+
+function load(path, dependencies = {}) {
+  const module = { exports: {} };
+  const code = ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  runInNewContext(code, { module, exports: module.exports, require(name) {
+    if (name in dependencies) return dependencies[name];
+    throw new Error('未提供依赖：' + name);
+  } });
+  return module.exports;
+}
+const rendered = load('./rendered-element.ts');
+const queries = load('../../features/diy/document/queries.ts', {
+  './constants': load('../../features/diy/document/constants.ts'),
+});
+const image = { id: 'image', type: 'image', assetId: 'a', scene: 'background', visible: true,
+  transform: { x: 0, y: 0, width: 100, height: 200, rotation: 0 }, outlineWidth: 0 };
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+function deferred() {
+  let resolve;
+  const promise = new Promise((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+// 执行真实 Hook 的状态、依赖与 cleanup；异步边界用可控 Promise，不复制资源规则。
+function resourceHarness({ cache = async (uri) => uri, clip = async () => undefined, flip = async (uri) => uri } = {}) {
+  const slots = [];
+  let cursor = 0, dirty = false, writes = 0, effects = [], lastOptions;
+  const react = {
+    useState(initial) {
+      const index = cursor++;
+      if (!slots[index]) slots[index] = { value: initial };
+      return [slots[index].value, (update) => {
+        const next = typeof update === 'function' ? update(slots[index].value) : update;
+        if (!Object.is(next, slots[index].value)) { slots[index].value = next; dirty = true; writes++; }
+      }];
+    },
+    useMemo(callback, deps) {
+      const index = cursor++;
+      if (!slots[index] || !deps.every((value, i) => Object.is(value, slots[index].deps[i]))) {
+        slots[index] = { value: callback(), deps };
+      }
+      return slots[index].value;
+    },
+    useEffect(callback, deps) {
+      const index = cursor++;
+      if (!slots[index] || !deps.every((value, i) => Object.is(value, slots[index].deps[i]))) {
+        const previous = slots[index];
+        slots[index] = { deps };
+        effects.push(() => { previous?.cleanup?.(); slots[index].cleanup = callback(); });
+      }
+    },
+  };
+  const { useCanvasResources: renderResources } = load('./use-canvas-resources.ts', {
+    react, 'react-native': { Platform: { OS: 'ios' } }, '@/api': { debugLog() {} },
+    '@/features/app-cache/model-cache': { resolveCachedDeviceAssetUri: cache },
+    '@/features/diy/image/flipped-image-cache': {
+      getDiyFlippedImageVariantKey: (uri, x, y) => `${uri}:${x}:${y}`, resolveDiyFlippedImageUri: flip,
+    },
+    '@/features/diy/image/line-art-inner-clip': {
+      toLineArtPreviewUri: (uri) => uri + '-preview', resolveDiyLineArtInnerClip: clip,
+    },
+    './rendered-element': rendered, '@/assets/images/default-phone.png': 1,
+  });
+  const defaults = { backgroundElements: [], foregroundElements: [], assetUriMap: {}, showCaseOverlay: true, transparentBackground: false };
+  return {
+    render(options = lastOptions) {
+      lastOptions = options;
+      let output, rounds = 0;
+      do {
+        dirty = false; cursor = 0;
+        output = renderResources({ ...defaults, ...options });
+        const pending = effects; effects = []; pending.forEach((effect) => effect());
+        assert.ok(++rounds < 20, 'Hook 不得无限触发状态更新');
+      } while (dirty);
+      return output;
+    },
+    unmount() { slots.forEach((slot) => slot.cleanup?.()); },
+    get writes() { return writes; },
+  };
+}
+
+test('显示副本合并手势与描边，不改变原元素且不影响其他目标', () => {
+  const original = structuredClone(image);
+  const transform = { ...image.transform, x: 80, rotation: 30, flipX: true };
+  const preview = { activeTransformOverride: { elementId: image.id, transform },
+    outlinePreview: { elementId: image.id, outlineColor: '#123456', outlineWidth: 4 } };
+  const result = rendered.getDiyRenderedElement(image, preview);
+  assert.equal(result.transform, transform);
+  assert.equal(result.outlineWidth, 4);
+  assert.equal(result.outlineColor, '#123456');
+  assert.deepEqual(image, original);
+  const other = { ...image, id: 'other' };
+  assert.equal(rendered.getDiyRenderedElement(other, preview), other);
+  assert.equal(rendered.getDiyRenderedElement(image, {}), image, '取消预览恢复草稿引用');
+});
+
+test('文字颜色、字体与变换同时预览；图片忽略文字预览', () => {
+  const text = { ...image, type: 'text', color: '#000000', fontFamily: 'old', fontWeight: '400', fontPresetKey: 'old' };
+  const original = structuredClone(text);
+  const preview = { activeTransformOverride: { elementId: text.id, transform: { ...text.transform, x: 90 } },
+    textColorPreview: { elementId: text.id, color: '#ffffff' },
+    textStylePreview: { elementId: text.id, fontPresetKey: 'custom', fontWeight: '700' } };
+  const result = rendered.getDiyRenderedElement(text, preview);
+  assert.equal(result.color, '#ffffff');
+  assert.equal(result.fontFamily, undefined, '换预设清除旧自定义字体');
+  assert.equal(result.fontWeight, '700');
+  assert.equal(result.transform.x, 90);
+  assert.deepEqual(text, original);
+  assert.equal(rendered.getDiyRenderedElement(image, { textColorPreview: preview.textColorPreview }), image);
+});
+
+test('混合命中保持绘制顺序、锁定可选、隐藏及非活动场景排除', () => {
+  const locked = { ...image, id: 'locked', locked: true };
+  const text = { ...image, id: 'text', type: 'text' };
+  const foreground = { ...image, id: 'foreground', scene: 'foreground' };
+  const options = { backgroundElements: [image, locked, { ...image, id: 'hidden', visible: false }, text],
+    foregroundElements: [foreground], interactiveSceneKey: 'background', showBackgroundLayer: true, showForegroundLayer: true };
+  const ids = (value) => Array.from(value, (element) => element.id);
+  assert.deepEqual(ids(queries.getDiyCanvasHitElements(options)), ['image', 'locked', 'text']);
+  assert.deepEqual(ids(queries.getDiyCanvasHitElements({ ...options, showBackgroundLayer: false })), []);
+  assert.deepEqual(ids(queries.getDiyCanvasHitElements({ ...options, interactiveSceneKey: 'foreground' })), ['foreground']);
+  assert.deepEqual(ids(queries.getDiyCanvasHitElements({ ...options, interactiveSceneKey: undefined })), []);
+});
+
+test('资源缓存完成后仅解析最终线稿；拖动不重新缓存模板且就绪等待裁剪', async () => {
+  const pendingCache = [], parseCalls = [], parsed = deferred(), ready = [];
+  const harness = resourceHarness({ cache(uri) { const task = deferred(); pendingCache.push({ uri, ...task }); return task.promise; },
+    clip(uri) { parseCalls.push(uri); return parsed.promise; } });
+  const options = { caseLineImageUri: 'line', caseBackImageUri: 'back', caseRingImageUri: 'ring',
+    backgroundElements: [image], onRenderReadyChange: (value) => ready.push(value) };
+  harness.render(options);
+  assert.equal(ready.at(-1), false);
+  assert.equal(parseCalls.length, 0);
+  pendingCache.forEach((item) => item.resolve(item.uri ? 'cached-' + item.uri : undefined));
+  await flush();
+  let output = harness.render();
+  assert.deepEqual(parseCalls, ['cached-line-preview']);
+  assert.equal(output.caseBackSource.uri, 'cached-back');
+  assert.equal(output.caseRingSource.uri, 'cached-ring');
+  assert.equal(output.isLineArtClipReady, false);
+  const clip = { x: 2, y: 3, width: 220, height: 460, radius: 12 };
+  parsed.resolve(clip); await flush(); output = harness.render();
+  assert.equal(output.lineArtInnerClip, clip);
+  assert.equal(ready.at(-1), true);
+  harness.render({ ...options, activeTransformOverride: { elementId: image.id, transform: { ...image.transform, x: 300 } } });
+  assert.equal(pendingCache.length, 5);
+  assert.equal(parseCalls.length, 1);
+});
+
+test('切换模板忽略旧缓存和旧裁剪结果，卸载后不写回', async () => {
+  const pendingCache = [], pendingClip = [];
+  const harness = resourceHarness({ cache(uri) { const task = deferred(); pendingCache.push({ uri, ...task }); return task.promise; },
+    clip(uri) { const task = deferred(); pendingClip.push({ uri, ...task }); return task.promise; } });
+  harness.render({ caseLineImageUri: 'a' });
+  harness.render({ caseLineImageUri: 'b' });
+  pendingCache.slice(0, 5).forEach((item) => item.resolve(item.uri)); await flush();
+  assert.equal(pendingClip.length, 0, '旧模板缓存完成不发起裁剪');
+  pendingCache.slice(5, 10).forEach((item) => item.resolve(item.uri)); await flush();
+  assert.equal(pendingClip[0].uri, 'b-preview');
+  harness.render({ caseLineImageUri: 'c' });
+  const beforeOldClip = harness.writes;
+  pendingClip[0].resolve({ radius: 99 }); await flush();
+  assert.equal(harness.writes, beforeOldClip);
+  pendingCache.slice(10).forEach((item) => item.resolve(item.uri)); await flush();
+  assert.equal(pendingClip[1].uri, 'c-preview');
+  harness.unmount();
+  const beforeUnmountedClip = harness.writes;
+  pendingClip[1].resolve({ radius: 20 }); await flush();
+  assert.equal(harness.writes, beforeUnmountedClip);
+});
+
+test('实际翻转就绪前阻断截图；拖动不重启变体，完成后恢复就绪', async () => {
+  const pending = deferred(), calls = [], ready = [];
+  const harness = resourceHarness({ flip(uri, x, y) { calls.push({ uri, x, y }); return pending.promise; } });
+  const options = { backgroundElements: [{ ...image, transform: { ...image.transform, flipX: true } }],
+    assetUriMap: { a: 'original' }, onRenderReadyChange: (value) => ready.push(value) };
+  harness.render(options); await flush(); harness.render();
+  assert.equal(ready.at(-1), false);
+  harness.render({ ...options, activeTransformOverride: { elementId: image.id, transform: { ...options.backgroundElements[0].transform, x: 50 } } });
+  assert.equal(calls.length, 1);
+  pending.resolve('flipped'); await flush();
+  const output = harness.render();
+  assert.equal(ready.at(-1), true);
+  assert.equal(output.flippedAssetUriMap['original:true:false'], 'flipped');
+});
+
+test('隐藏导出不生成低清翻转变体，模板仍按原接线就绪', async () => {
+  let calls = 0;
+  const ready = [];
+  const harness = resourceHarness({ flip() { calls++; return Promise.resolve('preview'); } });
+  harness.render({ transparentBackground: true, backgroundElements: [{ ...image, transform: { ...image.transform, flipX: true } }],
+    assetUriMap: { a: 'original' }, caseMaskImageUri: 'mask', onRenderReadyChange: (value) => ready.push(value) });
+  await flush();
+  const output = harness.render();
+  assert.equal(calls, 0);
+  assert.equal(output.caseOverlaySource.uri, 'mask');
+  assert.equal(ready.at(-1), true);
+});
+
+
+test('抠图/素材更新不改变未变模板 source 引用，避免反复刷新蒙版', async () => {
+  const h = resourceHarness();
+  const options = { caseBaseImageUri: 'base', caseLineImageUri: 'line', caseRingImageUri: 'ring' };
+  h.render(options);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const before = h.render(options);
+  const after = h.render({ ...options, foregroundElements: [{ ...image, type: 'cutout' }], assetUriMap: { test: 'cutout-uri' } });
+  for (const key of ['caseBackSource', 'caseDisplaySource', 'caseOverlaySource', 'caseRingSource']) {
+    assert.equal(after[key], before[key], key);
+  }
+  h.unmount();
+});

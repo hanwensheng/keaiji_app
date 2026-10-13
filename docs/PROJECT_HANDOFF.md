@@ -1,5 +1,25 @@
 # Keaiji App Handoff Map
 
+2026-10-13 S7-G4：主画布实现迁入 components/diy-canvas/canvas.tsx，正式精调/总览/隐藏导出直接接入；旧入口仅兼容历史消费者，待 I 删除。迁移前后去 import/注释的 AST 一致，未变更原生树/渲染算法。用户明确继续 G/H，A–F 遗留后置，整体完成后由测试人员完整回归；本轮未交付 C 改动已撤回。
+
+2026-10-13 3D 预览描边专项：iOS 原始 PNG 已含宽半透明色带，RN 描边空 View 设置 overflow:hidden 后新 PNG 同区 alpha 64/32/23 → 0/0/0，用户确认 iOS 3D 页正常。Android 实图发现上下/左右描边露出量不同；RN 矩形边框改为完整外扩，与 SVG 内缘一致，图片/抠图先按逻辑比例适配再整体映射 X/Y 导出比例，避免 contain 新增留白。新增生产组件回归，126 项相关回归、TypeScript 通过，lint 0 错误/19 项既有警告。Android 修复后像素与双端保存重开待验；未改 3D Runtime/native/订单，证据与边界见 docs/diy-rebuild/steps/s7-export-preview.md。
+
+2026-10-13 位置回退与首次多图闪烁后续：上一批局部 started 标志被 Babel worklet 转换按初值捕获，结束回调无法提交；即使 runOnJS(true)，自动转换仍影响 JS 回调闭包。六类识别器改用 event.oldState === State.ACTIVE 判断是否拥有事务。手势测试和 editor 组合测试执行生产 worklet Babel 插件，验证双场景图片移动、A→B→A、保存及重载保留位置。可见 SVG 首次等整批预览完成后挂载，不先挂大原图；生成预览后先读取尺寸预解码，二次进入可同步读已完成 URI 缓存。高清 RN 导出仍用原图。125 项相关回归通过，lint 0 错误/19 项既有警告，TypeScript/旧领域引入/diff 检查通过。Android 2509FPN0BC 两图移动及切回位置保留；首入录像经历一次短暂准备空白后图层整体显示，未观察到逐层持续闪烁；不能据单一样本声明所有冷缓存/抠图闪烁消除。Inspector 确认 iPhone 与 Android 加载本轮代码；iOS 交互、双端完整导出与冷启动持续性能仍待验证。
+
+2026-10-13 DIY S7-G RN 元素与浮层迁移：canvas-native-element.tsx 持有实际原图绘制，canvas-selection-overlay.tsx/selection-types.ts/use-canvas-selection-gestures.ts 分别持有布局、契约和真实手势会话。缩放依赖收窄到算法类型，点击依赖收窄到能力开关，最新目标/回调继续从原有 ref 读取；保留常驻原生树、算法、末次 flush 和唯一手势事务。四项新增回归使相关测试达到 115 项，TypeScript/旧领域引入检查通过，lint 0 错误/19 项既有警告；RN 绘制函数、比较器和浮层 JSX 去注释 AST 对照一致。ADB 无设备且无 Computer Use/node_repl，未补双端交互或性能验收。G 的 SVG 命中 variant/fallback、透明导出统一与四组合门禁，以及 A–F 遗留、H/I 仍待完成。
+
+2026-10-13 DIY S7-G SVG 拆分：绘制面迁入 components/diy-canvas/canvas-svg-layers.tsx，单元素实现迁入 canvas-svg-element.tsx，通过 memo 和当前元素 URI 边界隔离其他图层更新，保留局部刷新 key、裁剪/镜像/层序和 RN 高清导出。新增四项回归，相关测试 111 项通过，TypeScript/旧领域引入检查通过，lint 0 错误/19 项既有警告；迁移前后 12 种输入的 JS 形状树一致。无 ADB 设备及 Computer Use/node_repl，未执行双端交互/帧性能/像素对照。RN 元素/浮层内部迁移、SVG 命中 variant/fallback 与透明导出统一仍待完成。
+
+2026-10-13 DIY S7-G 后续拆分：RN 原图绘制/磁环排序/越界副本实际迁入 components/diy-canvas/canvas-native-layers.tsx，原生命中/常驻选中浮层宿主迁入 canvas-interaction-layer.tsx。保持原生树结构、双端命中时机、手势事务和高清导出原图契约。新增六项组件回归，相关测试 107 项通过；TypeScript、旧领域引入检查通过，lint 0 错误/19 项既有警告。iPhone/Android 24115RA8EC 确认加载新组件；本批无新的设备交互证据，SVG 绘制器/元素/浮层内部迁移、SVG 命中 variant/fallback、透明导出统一和双端四组合验收仍待完成。
+
+2026-10-13 DIY S7-G 按优先级收窄画布：资源管理实际拆至 components/diy-canvas/use-canvas-resources.ts；RN/SVG、越界副本与选中框共用临时显示规则；混合命中顺序归 features/diy/document/queries.ts。常驻原生命中与高清 RN 导出保留，仅清理不可达 MaskedView 分支。新增七项回归，DIY 共 101 项通过，lint/TypeScript 通过；完整组件迁移、SVG 命中 variant/fallback、透明导出统一及双端四组合视觉验收仍待完成。
+
+2026-10-13 DIY S7-G：双端首次拖动阻塞治理将线稿 PNG 解压、Alpha 提取与几何扫描改为宏任务分片；画布等缓存完成后仅解析最终 URI，SVG 翻转变体接线已补至 iOS。透明导出仍为 RN 路径，统一命中 variant 与完整四组合验收未完成。详见 [S7-G](./diy-rebuild/steps/s7-svg-canvas.md)，不要将当前接入视为完整 SVG 替换。
+
+2026-10-13 iOS 两图快速切换：移除选中图片时的三种翻转预生成，按实际翻转请求及稳定内容签名准备资源，相同结果不重复写状态。新增两项资源请求/effect 回归，DIY 测试合计 90 项通过；iPhone 已加载本轮代码，连续 A→B→A 拖动及翻转/保存仍待真机视觉复测，不能据此宣布卡顿已消除。
+
+2026-10-13 双端翻转后续治理：可见 SVG 翻转 PNG 长边限制为 1536、原生任务串行且同变体共享，移除翻转时整棵 SVG 的重新挂载，保留图层局部刷新保护。高清 RN 导出继续使用原图。新增四项回归后共 94 项通过，lint/TypeScript 通过；iPhone/Android `24115RA8EC` Inspector 确认代码加载。连续翻转、抠图描边、保存重开与高清导出仍待双端视觉复测，H4 完整变体契约尚未交付。
+
 > 中文接收方交接主文档：[接收方交接文档.md](./接收方交接文档.md)。本文件保留为快速架构地图；外部依赖、构建、接收清单和当前工作区说明以主文档为准。
 
 > Last updated: 2026-07-15

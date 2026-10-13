@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { DiyEditorCanvas } from '@/components/diy-editor/diy-editor-canvas';
+import { DiyEditorCanvas } from '@/components/diy-canvas/canvas';
 import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy/document/constants';
 import type { DiyDraft } from '@/features/diy/document/types';
 import { FACTORY_BLEED_EXPORT_PX } from '@/features/factory-composite/constants';

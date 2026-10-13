@@ -1,8 +1,10 @@
 # DIY 重构：验证与验收
 
-更新日期：2026-10-12。本文是 S1–S6 整体回归与 S7 验收的统一入口；步骤进度只维护在 [总入口](./ui-operation-steps.md) 与对应 steps/ 文档。
+更新日期：2026-10-13。本文是 S1–S6 整体回归与 S7 验收的统一入口；步骤进度只维护在 [总入口](./ui-operation-steps.md) 与对应 steps/ 文档。
 
-当前验收状态：用户反馈 S1–S6 真机比较后功能基本正常；尚未补齐双端四组合、游客/短信回跳和真实成图的完整证据。最近代码批次记录为 89 项测试通过，Lint 0 错误/19 项既有警告，TypeScript/diff 检查通过；不代表本文矩阵已通过。G/H 尚未实施，下文的统一命中、单版本快照、场景低清纹理和大图变体条目是后续验收目标，不是当前已有能力。
+2026-10-13 G4 主画布宿主迁移：canvas.tsx 实际持有主画布，正式精调/总览/隐藏导出直接接入；旧路径只兼容历史消费者。迁移前后去 import/注释的完整 AST 一致；130 项相关回归、TypeScript/diff 通过，lint 0 错误/19 项既有警告；439 个源文件旧领域引入为 0。用户确认此前手机问题简单测试通过，完整功能回归在整体重构后由测试人员执行。本轮未操作 Simulator（缺少 Computer Use/node_repl），不把迁移等价性当作双端验收。后续先 G/H，A–F 遗留后置；未交付 C 删除并发改动已撤回。
+
+当前验收状态：用户反馈 S1–S6 真机比较后功能基本正常；尚未补齐双端四组合、游客/短信回跳和真实成图的完整证据。2026-10-13 后续问题修复批次的相关回归为 125 项通过，Lint 0 错误/19 项既有警告，TypeScript/diff 检查通过；不代表本文矩阵已通过。G 已部分接入，H 已接入可见 SVG 图片/翻转/蒙版/磁环的局部受控变体；下文的统一 SVG 命中、单版本快照、场景低清纹理和完整大图变体条目仍是验收目标。
 
 > 验收策略（2026-10-10）：最终功能与 UI 结论以 iOS/Android 人工复测为准。自动测试只保留文档命令、20 图层上限、单双层导出映射、预览会话等低成本领域不变量；不要求为旧 UI 的每个弹层或手势堆叠快照/E2E 测试，重复或维护成本明显高于收益的测试文件可以在人工验收稳定后适当精简。静态检查和单元测试不得替代人工视觉与手势验收。
 
@@ -23,12 +25,28 @@
 
 ## 2. 辅助自动化检查（每个 PR 必跑）
 
+2026-10-13 位置回退与首次多图闪烁后续：上一批局部 started 标志被 Babel worklet 转换按初值捕获，结束回调无法提交；即使 runOnJS(true)，自动转换仍影响 JS 回调闭包。六类识别器改用 event.oldState === State.ACTIVE 判断是否拥有事务。手势测试和 editor 组合测试执行生产 worklet Babel 插件，验证双场景图片移动、A→B→A、保存及重载保留位置。可见 SVG 首次等整批预览完成后挂载，不先挂大原图；生成预览后先读取尺寸预解码，二次进入可同步读已完成 URI 缓存。高清 RN 导出仍用原图。125 项相关回归通过，lint 0 错误/19 项既有警告，TypeScript/旧领域引入/diff 检查通过。Android 2509FPN0BC 两图移动及切回位置保留；首入录像经历一次短暂准备空白后图层整体显示，未观察到逐层持续闪烁；不能据单一样本声明所有冷缓存/抠图闪烁消除。Inspector 确认 iPhone 与 Android 加载本轮代码；iOS 交互、双端完整导出与冷启动持续性能仍待验证。
+
+2026-10-13 RN 元素/浮层迁移新增 selection-gestures.test.mjs 四项生产 Hook 回归：节流/末次 patch 先于 finish，多指会话只提交一次，同类型更新/回调变化保留识别器并读取最新目标，等比例/文字缩放及禁用/点击配置。相关回归 115 项通过，TypeScript/旧领域引入检查通过，lint 0 错误/19 项既有警告。RN 绘制函数、memo 比较器和浮层 JSX 与迁移前去注释 AST 一致。ADB 无设备且缺少 Computer Use/node_repl，未执行本批真机/Simulator 交互；模拟 Hook 不证明原生生命周期或帧性能。双端需补两图切换、失焦重选、手柄/多指、翻转、保存重开与高清对照。
+
+2026-10-13 SVG 绘制器拆分新增 canvas-svg.test.mjs 四项生产绘制回归：遮罩/层序、变体等待/镜像、文字对齐、描边/贴纸比例、未变化图层 memo 输入稳定与自身 URI 更新。相关测试 111 项通过，TypeScript/旧领域引入检查通过，lint 0 错误/19 项既有警告。另与迁移前实现对照 12 种输入，展开的 JS 形状树一致；未证明原生像素、生命周期或帧性能。ADB 无设备且缺少 Computer Use/node_repl，未执行本批真机/Simulator 交互；双端四组合、切换/翻转、保存重开和高清对照仍待补验。
+
+2026-10-13 后续拆分新增 `node --test components/diy-canvas/canvas-layers.test.mjs` 六项生产组件回归：原图/出血/独立比例/磁环排序、字体预览测量、越界副本、A→失焦→B→A 常驻浮层、双端命中时机/坐标/手势回调、锁定与静态导出边界。相关测试 107 项通过，TypeScript、旧领域引入检查通过，lint 0 错误/19 项既有警告。模拟 Hook/JSX 不证明真实原生生命周期与帧性能。Inspector 确认 iPhone 与 Android `24115RA8EC` 加载新组件；指定 `2509FPN0BC` 前台为其他应用，本批未切换操作，无新增交互证据。Simulator 缺少 Computer Use/node_repl 未执行；下一步仍需在双端复测编辑、失焦重选、连续拖动/翻转、保存重开与高清像素对照。
+
+2026-10-13 按优先级拆分新增 `node --test components/diy-canvas/canvas-regression.test.mjs` 七项回归，覆盖共用显示副本、文字预览、混合命中、最终线稿 URI 单次解析、旧异步结果/卸载取消、翻转就绪及隐藏导出原图边界。既有 workspace 测试改为执行新资源 Hook 的实际派生/effect 与领域查询；本批 101 项相关回归通过。双端视觉、手势及高清导出仍需人工对照，资源 Hook 的 mock 调度不证明真实 React/原生首帧时序。
+
+本批 Android `2509FPN0BC` 已操作单个双层磁环现有样本的前景编辑、拖动、失焦重选与确认保存返回，截图归档至 [画布资源拆分证据](./evidence/2026-10-13-canvas-resources-android/README.md)。iOS/Android Inspector 均确认当前拆分代码已加载；当前无所需 Computer Use 工具，跳过 Simulator，已授权 Android 真机替代本批可达交互检查。未勾选四组合、冷启动首帧、连续两图切换/翻转、iOS 交互或高清像素对照。
+
+2026-10-13 首次拖动治理新增 `node --test features/diy/image/canvas-parsing.test.mjs`，验证五种 PNG 滤波、Alpha 内容、同步/分片圆角结果一致及宏任务让出。已确认双端 Metro 加载新解析代码；运行阶段日志见 S7-G 留痕。真实首帧视觉反馈、冷启动四组合、翻转与导出仍待人工证据，不据此勾选 A1–A4。
+
+2026-10-13 两图切换治理新增 `workspace/workspace-regression.test.mjs` 两项资源请求/effect 回归，DIY 测试合计 90 项通过。iPhone Inspector 确认已加载按需翻转代码；真机待验步骤：冷启动进入两图编辑页，快速拖动 A → 点选并拖动 B → 再点选并拖动 A，重复至少三轮；检查连续跟手、无积压后跳位及最终位置正确。随后分别水平/垂直/双向翻转、移动、立即保存并重开，检查显示和保存结果。当前缺少 Computer Use 触摸工具，未执行模拟器交互，也未取得本轮真机视觉通过证据。
+
 ### 2.1 当前可执行命令
 
 代码批次按影响选择相关用例；完整回归执行下列命令（包含子目录测试）。纯文档改动检查链接、差异与必跑静态检查即可。
 
 ```bash
-node --test --test-reporter=dot components/screens/craft/diy/image-crop/migration.test.mjs components/screens/craft/diy/workspace/*.test.mjs components/screens/craft/diy/workspace/components/*.test.mjs components/screens/craft/diy/workspace/export/*.test.mjs components/screens/craft/diy/workspace/save/*.test.mjs components/screens/craft/diy/workspace/navigation/*.test.mjs components/screens/craft/diy/workspace/submit/*.test.mjs features/diy/image/image-format.test.mjs features/diy/draft/storage.test.mjs features/diy/editor/editor.test.mjs
+node --test --test-reporter=dot components/diy-canvas/*.test.mjs components/screens/craft/diy/image-crop/migration.test.mjs components/screens/craft/diy/workspace/*.test.mjs components/screens/craft/diy/workspace/components/*.test.mjs components/screens/craft/diy/workspace/export/*.test.mjs components/screens/craft/diy/workspace/save/*.test.mjs components/screens/craft/diy/workspace/navigation/*.test.mjs components/screens/craft/diy/workspace/submit/*.test.mjs features/diy/image/canvas-parsing.test.mjs features/diy/image/flipped-image-cache.test.mjs features/diy/image/image-format.test.mjs features/diy/draft/storage.test.mjs features/diy/editor/editor.test.mjs
 node scripts/check-diy-legacy-imports.mjs
 npm run lint
 npx tsc --noEmit
@@ -131,7 +149,9 @@ P1–P5 中的低清、场景取层和解耦策略是 H 目标；当前先验证
 
 ### 3.4 大图专项
 
-原图/previewUri 双份是 H 目标，当前未实施；以未来变体契约验收，不据此声称已有大图优化。
+原图/previewUri 双份是 H 目标，当前尚未完整实施；以未来完整变体契约验收，不据局部翻转优化勾选整个大图专项。
+
+2026-10-13 已局部限制可见 SVG 的翻转 PNG 长边为 1536（小图不放大），不修改原图或草稿结构，尚未覆盖普通未翻转图片的预览变体，也未交付 B4 的 previewUri 字段契约。新增 `node --test features/diy/image/flipped-image-cache.test.mjs` 三项测试与 workspace 局部 SVG 刷新回归，DIY 共 94 项通过。双端追加人工步骤：两图编辑页分别快速连点水平、垂直及交替点击各 10 次，最终方向按点击奇偶与最后状态一致；检查另一图层/线稿不闪烁、随后拖动跟手；带透明抠图与描边重复操作，立即保存/重开并比对高清导出。Inspector 已确认双端加载代码；ADB 无设备且缺少 Computer Use 触摸工具，以上人工步骤仍待验。
 
 | # | 场景 | 断言 |
 | --- | --- | --- |
@@ -187,6 +207,10 @@ P0 先从旧实现导出固定 JSON、素材、导出图和录像；旧/新实�
 - 无 P0/P1 缺陷；未验证项必须显式列在发布说明的“已知限制”中。
 
 ## 7. 本次文档整理留痕（2026-10-12）
+
+Android 描边粗细后续：实际导出 PNG 中绿色矩形上/下沿约 17px、左沿约 20px。RN 普通边框外扩从半宽改为全宽，使内缘与 SVG 一致，并先按逻辑比例适配图片/alpha 轮廓，再整体映射导出横纵比例，避免 contain 新增留白。新增生产组件回归验证非等比导出、镜像与描边边界，相关回归 126 项通过，lint 0 错误/19 项既有警告，TypeScript 通过。用户确认此前 iOS 3D 色带修复生效；本次 Android 修复后 PNG、双端保存重开及 Simulator 全流程待验。
+
+2026-10-13 iOS 描边专项：实际前景导出 PNG 的宽半透明色带经 RN 描边节点裁剪修复后消失；重新进入 360 生成的新 PNG 同尺寸、同区域 alpha 64/32/23 → 0/0/0，矩形和抠图描边保留。见 [像素对照](./evidence/2026-10-13-ios-outline/README.md)。125 项相关回归通过，lint 0 错误/19 项既有警告，TypeScript/diff 通过。本轮未取得 3D 页修复后屏幕截图，未执行 Android 描边导出及 Simulator 全流程；不能据 PNG 证明双端完整矩阵通过。
 
 - S1–S6 交付记录按原章节号归档至 steps/s1-s6-ui-migration.md；S7 拆为 A–F、G、H、I 四份任务文档，原 ui-operation-steps.md 缩为导航与阅读规则。
 - 修正当前领域/v3/20 层进度摘要与旧章节引用，明确目标用例和现有测试的区别；原任务缺口与双端待验状态不变。

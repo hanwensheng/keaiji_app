@@ -10,15 +10,28 @@ function find(node, predicate) {
   if (predicate(node)) return node;
   return ts.forEachChild(node, (child) => find(child, predicate));
 }
+function loadTs(path, dependencies = {}) {
+  const module = { exports: {} };
+  const code = ts.transpileModule(read(path), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  runInNewContext(code, { module, exports: module.exports, require: (name) => {
+    if (name in dependencies) return dependencies[name];
+    throw new Error('未提供依赖：' + name);
+  } });
+  return module.exports;
+}
+const { getDiyRenderedElement } = loadTs('../../../../diy-canvas/rendered-element.ts');
+const { getDiyCanvasHitElements } = loadTs('../../../../../features/diy/document/queries.ts', {
+  './constants': loadTs('../../../../../features/diy/document/constants.ts'),
+});
 
 test('图片/文字命中顺序跟随绘制顺序，隐藏和非活动场景不接收点击', () => {
   // 执行画布中的实际派生表达式，不复制修复公式到测试。
-  const source = parse(read('../../../../diy-editor/diy-editor-canvas.tsx'));
+  const source = parse(read('../../../../diy-canvas/canvas-interaction-layer.tsx'));
   const declaration = (name) => find(source, (node) => ts.isVariableDeclaration(node) && node.name.getText(source) === name);
   const evaluate = (name, context) => runInNewContext(declaration(name).initializer.getText(source), context);
   const image = { id: 'image', type: 'image', visible: true, scene: 'background' };
   const text = { id: 'text', type: 'text', visible: true, scene: 'background' };
-  const context = { useMemo: (callback) => callback(), showBackgroundLayer: true, showForegroundLayer: true,
+  const context = { useMemo: (callback) => callback(), getDiyCanvasHitElements, showBackgroundLayer: true, showForegroundLayer: true,
     interactiveSceneKey: 'background', foregroundElements: [{ ...text, id: 'other', scene: 'foreground' }] };
   for (const order of [[image, text], [text, image]]) {
     const hitTargetElements = evaluate('hitTargetElements', { ...context, backgroundElements: [...order, { ...image, id: 'hidden', visible: false }] });
@@ -31,7 +44,7 @@ test('图片/文字命中顺序跟随绘制顺序，隐藏和非活动场景不�
 });
 
 test('选中浮层与混合命中目标同级，使用元素顺序而非固定最高层', () => {
-  const source = parse(read('../../../../diy-editor/diy-editor-canvas.tsx'));
+  const source = parse(read('../../../../diy-canvas/canvas-interaction-layer.tsx'));
   const overlay = find(source, (node) => ts.isJsxSelfClosingElement(node) && node.tagName.getText(source) === 'DiyEditorSelectionOverlay');
   const overlayHost = overlay.parent;
   let hitHost = overlayHost.parent;
@@ -66,6 +79,7 @@ test('字体只在草稿或字体集合改变时恢复，过期异步结果不�
       },
     };
     if (name === '../index.api') return { restoreCachedDiyFont: (family) => new Promise((resolve) => pending.push({ family, resolve })) };
+    if (name === '@/api/debug-log') return { debugLog() {} };
     throw new Error('未提供依赖：' + name);
   } });
   const render = (draftId, elements) => module.exports.useWorkspaceFonts({ draftId, scenes: { background: { elements } } });
@@ -89,6 +103,78 @@ test('字体只在草稿或字体集合改变时恢复，过期异步结果不�
   assert.equal(refreshCount, 1, '删除全部字体后忽略旧结果');
 });
 
+test('两图交替选中和拖动不准备翻转素材，实际翻转才改变请求', () => {
+  const source = parse(read('../../../../diy-canvas/use-canvas-resources.ts'));
+  const declaration = (name) => find(source, (node) => ts.isVariableDeclaration(node) && node.name.getText(source) === name);
+  const evaluate = (name, context) => {
+    const code = ts.transpileModule('result = ' + declaration(name).initializer.getText(source), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+    const sandbox = { ...context };
+    runInNewContext(code, sandbox);
+    return sandbox.result;
+  };
+  const images = ['a', 'b'].map((id) => ({ id, assetId: id, type: 'image', transform: { x: 0, flipX: false, flipY: false } }));
+  const context = { useMemo: (callback) => callback(), getDiyRenderedElement, showCaseOverlay: true, transparentBackground: false, activeTransformOverride: undefined,
+    assetUriMap: { a: 'file:///a.png', b: 'file:///b.png' }, backgroundElements: images, foregroundElements: [],
+    getDiyFlippedImageVariantKey: (uri, x, y) => `${uri}:${x}:${y}` };
+  const state = (id, transform) => evaluate('flipVariantState', { ...context,
+    selectedElementForOverlay: { ...images.find((image) => image.id === id), transform },
+    activeTransformOverride: { elementId: id, transform } });
+  for (const id of ['a', 'b', 'a']) {
+    for (let x = 1; x < 10; x++) {
+      const value = state(id, { x, scale: x, rotation: x * 10 });
+      assert.equal(value.requests.length, 0);
+      assert.equal(value.requiredKeys.length, 0);
+    }
+  }
+  const first = state('a', { x: 10, flipX: true });
+  assert.equal(first.requests.length, 1);
+  assert.equal(first.requests[0].uri, context.assetUriMap.a);
+  assert.equal(first.requests[0].flipX, true);
+  assert.equal(first.requests[0].flipY, false);
+  assert.equal(first.requiredKeys[0], first.requests[0].key);
+  assert.equal(JSON.stringify(state('a', { x: 100, rotation: 90, flipX: true })), JSON.stringify(first));
+  assert.equal(state('b', { flipY: true }).requests[0].flipY, true);
+  assert.equal(state('a', { flipX: true, flipY: true }).requests[0].flipY, true);
+  assert.equal(evaluate('flipVariantState', { ...context, transparentBackground: true }).requests.length, 0);
+});
+
+test('翻转准备使用内容签名，忽略过期结果且缓存命中不改状态', async () => {
+  const source = parse(read('../../../../diy-canvas/use-canvas-resources.ts'));
+  const effect = find(source, (node) => ts.isCallExpression(node) && node.expression.getText(source) === 'useEffect' &&
+    node.arguments[1]?.getText(source) === '[flipVariantRequestKey]');
+  assert.ok(effect);
+  const code = ts.transpileModule(effect.getText(source), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  let previousDeps, cleanup, current = {}, writes = 0;
+  const pending = [];
+  const render = (requests) => runInNewContext(code, {
+    flipVariantRequestKey: JSON.stringify(requests), Platform: { OS: 'ios' }, debugLog() {},
+    useEffect: (callback, deps) => {
+      if (previousDeps && deps.every((value, index) => Object.is(value, previousDeps[index]))) return;
+      cleanup?.(); previousDeps = deps; cleanup = callback();
+    },
+    resolveDiyFlippedImageUri: (uri) => new Promise((resolve) => pending.push({ uri, resolve })),
+    setFlippedAssetUriMap: (update) => { const next = update(current); if (next !== current) writes++; current = next; },
+  });
+  const a = { key: 'a-h', uri: 'a', flipX: true, flipY: false };
+  const b = { key: 'b-v', uri: 'b', flipX: false, flipY: true };
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  render([]); render([]);
+  assert.equal(pending.length, 0);
+  render([a]); render([{ ...a }]);
+  assert.equal(pending.length, 1, '内容相同不重新启动');
+  render([b]);
+  pending[0].resolve('a-flipped'); await flush();
+  assert.equal(writes, 0, '过期结果不写入');
+  pending[1].resolve('b-flipped'); await flush();
+  assert.equal(current['b-v'], 'b-flipped');
+  render([]); render([b]);
+  pending[2].resolve('b-flipped'); await flush();
+  assert.equal(writes, 1, '相同缓存结果不触发额外状态更新');
+  render([a]); pending[3].resolve('a-flipped'); await flush();
+  assert.equal(current['a-h'], 'a-flipped');
+  assert.equal(current['b-v'], 'b-flipped', '切换回来保留另一素材');
+});
+
 test('新工作区不接图库编排，保留选中图片接口抠图', () => {
   const view = read('./index.tsx');
   const logic = read('./index.logic.ts');
@@ -97,4 +183,21 @@ test('新工作区不接图库编排，保留选中图片接口抠图', () => {
   }
   assert.ok(logic.includes('useSelectedImageCutout'));
   assert.ok(view.includes('SelectedImageCutoutDialog'));
+});
+
+test('翻转和样式变化只刷新对应 SVG 图层，根节点不重新挂载', () => {
+  const source = parse(read('../../../../diy-canvas/canvas-svg-layers.tsx'));
+  const svg = find(source, (node) => ts.isJsxOpeningElement(node) && node.tagName.getText(source) === 'Svg');
+  assert.ok(svg);
+  assert.ok(!svg.attributes.properties.some((attribute) => attribute.name?.getText(source) === 'key'));
+  const elementSource = parse(read('../../../../diy-canvas/canvas-svg-element.tsx'));
+  const key = find(elementSource, (node) => ts.isVariableDeclaration(node) && node.name.getText(elementSource) === 'layerRevisionKey');
+  const evaluate = (element) => runInNewContext(key.initializer.getText(elementSource), { element, keyPrefix: 'main' });
+  const a = { id: 'a', type: 'image', transform: { x: 1, flipX: false, flipY: false } };
+  const b = { ...a, id: 'b' };
+  const before = evaluate(b);
+  assert.notEqual(evaluate(a), evaluate({ ...a, transform: { ...a.transform, flipX: true } }));
+  assert.equal(evaluate(b), before);
+  assert.equal(evaluate(a), evaluate({ ...a, transform: { ...a.transform, x: 200, rotation: 45 } }));
+  assert.notEqual(evaluate(a), evaluate({ ...a, outlineWidth: 4 }));
 });
