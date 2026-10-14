@@ -9,8 +9,9 @@
 3. [页面与组件分层说明.md](./页面与组件分层说明.md)：页面、Screen、业务组件和 Feature 的分层原则。
 4. [3d-rebuild/README.md](./3d-rebuild/README.md)：当前 3D 模型预览 Runtime、接口、画质和验收说明。
 5. [diy-rebuild/README.md](./diy-rebuild/README.md)：DIY 编辑器重构的现状梳理、目标结构、接口契约、回归验收与工期估算（S1–S6 已归档，S7 按任务分文档；新任务先读短入口 ui-operation-steps.md，再按需读 steps/，不默认加载全部历史）。
-6. [项目说明文档.md](./项目说明文档.md)：较早版本的完整业务背景和实现说明，适合补充上下文。
-7. [PROJECT_HANDOFF.md](./PROJECT_HANDOFF.md)：英文版历史项目说明。
+6. [i18n/中文提取清单.md](./i18n/中文提取清单.md)：多语言改造前的全量中文文案提取台账（由 `npm run i18n:extract` 生成，勿手工编辑）。
+7. [项目说明文档.md](./项目说明文档.md)：较早版本的完整业务背景和实现说明，适合补充上下文。
+8. [PROJECT_HANDOFF.md](./PROJECT_HANDOFF.md)：英文版历史项目说明。
 
 ## 构建与发布
 
@@ -39,6 +40,7 @@
 - DIY 编辑器重构的事实与边界以 `docs/diy-rebuild/` 为准；该文档集与代码冲突时以代码为准，并同步修正文档。
 - Viewer 源码变更后执行 `npm run viewer:build`，并同时提交源码和生成的 bundle。
 - 文档中不得写入 AccessKey、签名密钥、短信账号、证书密码等敏感信息。
+- 多语言文案台账由 `npm run i18n:extract` 生成，禁止手工编辑 `docs/i18n/` 下的清单与 `i18n/locales/zh-CN.json`。
 
 ## 当前基线
 
