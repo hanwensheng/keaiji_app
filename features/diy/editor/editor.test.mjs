@@ -117,7 +117,7 @@ function harness() {
   const { useDiyEditor } = load('@/features/diy/editor/use-diy-editor');
   const { useCanvasSelectionGestures } = load('@/components/diy-canvas/use-canvas-selection-gestures');
   return {
-    queries, saved, timers,
+    queries, saved, timers, exportSignature: load('@/features/diy/export/snapshot').createExportSignature,
     render(params = { draftId: disk.draftId }) {
       cursor = 0;
       effects = [];
@@ -234,6 +234,7 @@ test('手动保存单飞，更新导出图清远端旧图；提交只保存并�
   h.saveTask(task);
   const first = editor.saveNow({ printImg1Uri: 'new-print', renderedPreviewUri: 'new-preview' });
   const repeated = editor.saveNow({ printImg1Uri: 'ignored-repeat' });
+  await settle(); // 写盘与自动保存共用队列，任务到队首才开始。
   assert.equal(h.saved.length, 1);
   editor = h.render();
   assert.equal(editor.isSaving, true);
@@ -339,4 +340,108 @@ test('实际 worklet 手势提交双场景图片位置，切换 A→B→A、保�
     assert.equal(restored.draft.scenes[scene].elements[0].transform.x, 45);
     assert.equal(restored.draft.scenes[scene].elements[0].transform.y, 65);
   }
+});
+
+
+test('导出后、开始保存前有新编辑：签名失效不写入旧成图', async () => {
+  const h = harness();
+  const editor = await h.ready();
+  editor.addTextElement('before');
+  const signature = h.exportSignature(editor.getCurrentDraft());
+  editor.addTextElement('after');
+  const saved = await editor.saveNow({ expectedExportSignature: signature, printImg1Uri: 'stale-print' });
+  assert.equal(saved, null);
+  assert.equal(h.saved.length, 0);
+  assert.equal(editor.getCurrentDraft().scenes.background.elements.length, 2);
+});
+
+test('写盘中继续编辑：补写最新草稿，不回填旧成图也不重置未保存基线', async () => {
+  const h = harness();
+  const editor = await h.ready();
+  editor.addTextElement('before');
+  const signature = h.exportSignature(editor.getCurrentDraft());
+  const task = deferred();
+  h.saveTask(task);
+  const saving = editor.saveNow({ expectedExportSignature: signature, printImg1Uri: 'stale-print', renderedPreviewUri: 'stale-preview' });
+  await settle();
+  editor.addTextElement('after');
+  task.resolve();
+  assert.equal(await saving, null);
+  assert.equal(h.saved.length, 2, '原生写入不可撤销，随后补写最新会话');
+  assert.equal(h.getDisk().scenes.background.elements.length, 2);
+  assert.equal(h.getDisk().printImg1Uri, undefined);
+  assert.equal(h.render().getCurrentDraft().scenes.background.elements.length, 2);
+  assert.equal(h.render().hasUnsavedChanges, true);
+});
+
+test('旧自动保存排在手动保存后：到队首读最新 ref，不覆盖新印刷图', async () => {
+  const h = harness();
+  let editor = await h.ready();
+  editor.addTextElement('design');
+  editor = h.render();
+  const timer = [...h.timers.values()][0];
+  const task = deferred();
+  h.saveTask(task);
+  const saving = editor.saveNow({ printImg1Uri: 'latest-print', renderedPreviewUri: 'latest-preview' });
+  await settle();
+  timer.callback();
+  await settle();
+  assert.equal(h.saved.length, 1, '自动保存等待当前手动写入');
+  task.resolve();
+  assert.ok(await saving);
+  await settle();
+  assert.equal(h.getDisk().printImg1Uri, 'latest-print');
+  assert.equal(h.getDisk().renderedPreviewUri, 'latest-preview');
+});
+
+test('卸载及截图取消门禁阻止晚到保存回填；已开始写盘不伪称可取消', async () => {
+  for (const reason of ['unmount', 'cancel']) {
+    const h = harness();
+    const editor = await h.ready();
+    editor.addTextElement('draft');
+    const task = deferred();
+    h.saveTask(task);
+    let cancelled = false;
+    const saving = editor.submitDraft({ printImg1Uri: 'print', isExportCancelled: () => cancelled });
+    await settle();
+    if (reason === 'unmount') h.unmount();
+    else cancelled = true;
+    task.resolve();
+    assert.equal(await saving, null);
+    assert.equal(editor.getCurrentDraft().printImg1Uri, undefined);
+    assert.equal(h.getDisk().printImg1Uri, 'print', '已经开始的原生写入仍可能完成');
+  }
+});
+
+
+test('写盘中切场景不回填旧 activeScene，最新场景补写到磁盘', async () => {
+  const h = harness();
+  const editor = await h.ready();
+  editor.addTextElement('design');
+  const task = deferred();
+  h.saveTask(task);
+  const saving = editor.saveNow({ printImg1Uri: 'print' });
+  await settle();
+  editor.selectScene('foreground');
+  task.resolve();
+  assert.equal(await saving, null);
+  assert.equal(editor.getCurrentDraft().activeScene, 'foreground');
+  assert.equal(h.getDisk().activeScene, 'foreground');
+});
+
+
+test('共享手动保存的另一个调用取消后，不将首任务成功误报为该调用成功', async () => {
+  const h = harness();
+  const editor = await h.ready();
+  const pending = deferred();
+  h.saveTask(pending);
+  let cancelled = false;
+  const first = editor.saveNow({ printImg1Uri: 'print' });
+  const repeated = editor.saveNow({ isExportCancelled: () => cancelled });
+  await settle();
+  cancelled = true;
+  pending.resolve();
+  assert.ok(await first);
+  assert.equal(await repeated, null);
+  assert.equal(h.saved.length, 1);
 });

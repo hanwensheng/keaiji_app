@@ -1,4 +1,4 @@
-import { forwardRef, memo, useCallback, useMemo, useRef } from 'react';
+import { forwardRef, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, Pressable, View } from 'react-native';
 
 import { debugLog } from '@/api';
@@ -100,7 +100,7 @@ type DiyEditorCanvasProps = DiyCanvasPreview & {
   showOverflowPreview?: boolean;
   /** 导出贴图时忽略编辑态透明度，预览/下单/tiff 均需要 100% 贴图。 */
   ignoreElementOpacity?: boolean;
-  /** 当前画布的异步图片变体是否已经可以安全截图。 */
+  /** 当前资源与 SVG 副本均已准备；原生像素绘制仍需截图调度等待布局。 */
   onRenderReadyChange?: (ready: boolean) => void;
   /** iOS 静态字体测得单行内容宽度后更新当前文字图层。 */
   onTextContentWidthChange?: (elementId: string, width: number) => void;
@@ -109,7 +109,7 @@ type DiyEditorCanvasProps = DiyCanvasPreview & {
 /**
  * DIY 编辑器主画布：只持有布局、资源与绘制/交互接线。
  * ref 始终指向同一个原生根 View；可见裁剪走 SVG，透明高清导出保留 RN 原图路径。
- * 这里同时渲染背景图层和前景图层，场景切换只影响“当前编辑对象”，不会隐藏另一层。
+ * 可见场景由 showBackgroundLayer/showForegroundLayer 决定，资源与 SVG 副本共同决定就绪。
  */
 const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyEditorCanvas(
   {
@@ -190,13 +190,21 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const scaleCanvasValue = (value: number) => scaleSize(value) * displayScale;
   const backgroundElements = backgroundScene.elements;
   const foregroundElements = foregroundScene.elements;
+  const [resourcesReady, setResourcesReady] = useState(false);
+  const [svgPreviewsReady, setSvgPreviewsReady] = useState(false);
+  const shouldClipLayersToCase = showCaseOverlay && !transparentBackground;
+  const isCanvasReady = resourcesReady && (!shouldClipLayersToCase || svgPreviewsReady);
+  // 截图门禁包含 SVG 的整批预览准备；高清 RN 分支无需等待低清副本。
+  useEffect(() => {
+    onRenderReadyChange?.(isCanvasReady);
+  }, [isCanvasReady, onRenderReadyChange]);
   const {
     caseBackSource, caseDisplaySource, caseOverlaySource, caseRingSource,
     resolvedCaseRingImageUri, flippedAssetUriMap, lineArtInnerClip,
   } = useCanvasResources({
     backgroundElements, foregroundElements, assetUriMap, activeTransformOverride,
     showCaseOverlay, transparentBackground, caseBaseImageUri, caseBackImageUri,
-    caseLineImageUri, caseRingImageUri, caseMaskImageUri, onRenderReadyChange,
+    caseLineImageUri, caseRingImageUri, caseMaskImageUri, onRenderReadyChange: setResourcesReady,
   });
   const gestureStartedAtRef = useRef<number | undefined>(undefined);
 
@@ -241,7 +249,6 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     selectedElementForOverlay?.visible &&
     (!interactiveSceneKey || selectedElementForOverlay.scene === interactiveSceneKey)
     ? [selectedElementForOverlay] : [];
-  const shouldClipLayersToCase = showCaseOverlay && !transparentBackground;
 
   return (
     <View
@@ -359,6 +366,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               height: androidLayerViewportHeight,
             }}>
             <DiyCanvasSvgLayers
+              onPreviewReadyChange={setSvgPreviewsReady}
               backgroundScene={backgroundScene}
               foregroundScene={foregroundScene}
               assetUriMap={assetUriMap}

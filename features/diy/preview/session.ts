@@ -1,3 +1,5 @@
+import type { DiySceneKey } from '../document/types';
+
 type PreviewRouteSource = 'craft' | 'editor' | 'order';
 
 export type PreviewSessionPayload = {
@@ -29,6 +31,8 @@ export type DiyPreviewTextureInput = {
   printImg1Uri?: string;
   printImg2Uri?: string;
   hasForegroundContent?: boolean;
+  /** 编辑器总览和精调均传当前场景；首页/订单不传，保留完整成品映射。 */
+  activeScene?: DiySceneKey;
 };
 
 export type DiyPreviewTextures = {
@@ -38,19 +42,24 @@ export type DiyPreviewTextures = {
   foregroundTextureUnderRing?: boolean;
 };
 
-const previewSessionStore = new Map<string, PreviewSessionPayload>();
+const previewSessionStore = new Map<string, { payload: PreviewSessionPayload; dispose?: () => void }>();
 
 export function buildDiyPreviewTextures({
   craftMode,
   printImg1Uri,
   printImg2Uri,
   hasForegroundContent,
+  activeScene,
 }: DiyPreviewTextureInput): DiyPreviewTextures {
   if (craftMode !== 'dual') {
     return {
       backgroundLayerOpacity: 1,
       foregroundTextureUri: printImg1Uri,
     };
+  }
+
+  if (activeScene === 'background') {
+    return { backgroundTextureUri: printImg1Uri, backgroundLayerOpacity: 1 };
   }
 
   const shouldUseForeground = hasForegroundContent ?? Boolean(printImg2Uri);
@@ -74,9 +83,9 @@ function buildPreviewSessionId() {
   return `preview_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function createPreviewSession(payload: PreviewSessionPayload) {
+export function createPreviewSession(payload: PreviewSessionPayload, dispose?: () => void) {
   const sessionId = buildPreviewSessionId();
-  previewSessionStore.set(sessionId, payload);
+  previewSessionStore.set(sessionId, { payload, dispose });
   return sessionId;
 }
 
@@ -85,7 +94,7 @@ export function readPreviewSession(sessionId?: string | null) {
     return null;
   }
 
-  return previewSessionStore.get(sessionId) ?? null;
+  return previewSessionStore.get(sessionId)?.payload ?? null;
 }
 
 export function deletePreviewSession(sessionId?: string | null) {
@@ -93,5 +102,8 @@ export function deletePreviewSession(sessionId?: string | null) {
     return;
   }
 
+  const session = previewSessionStore.get(sessionId);
   previewSessionStore.delete(sessionId);
+  // 先删除再释放，重复返回/卸载只能释放一次。首页的持久文件没有 dispose。
+  session?.dispose?.();
 }

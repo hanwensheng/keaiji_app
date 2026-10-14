@@ -19,9 +19,17 @@ import {
 import {
   createDraftEditSignature,
 } from './state';
+import { createExportSignature } from '../export/snapshot';
 import type {
   useEditorState,
 } from './use-editor-state';
+
+/** 截图不关心活动场景，持久化回填却必须保留它及待确认抠图状态。
+ * 不比较成图 URI/updatedAt，保存自身产生的派生字段不应造成版本循环。 */
+function createSaveSignature(draft: DiyDraft) {
+  return JSON.stringify({ input: createExportSignature(draft), activeScene: draft.activeScene,
+    pendingCutoutAssetId: draft.pendingCutoutAssetId, pendingCutoutSceneKey: draft.pendingCutoutSceneKey });
+}
 
 export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditorState>,
 
@@ -42,42 +50,59 @@ export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditor
 
   const [isSaving, setIsSaving] = useState(false);
 
-  /** 静默保存采用 450ms 防抖；草稿变化或卸载清除未开始的计时器。 */
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  /** 手动保存单飞；重复调用共享已开始任务，不增加第二次落盘。 */
   const saveNowPromiseRef = useRef<Promise<DiyDraft | null> | null>(null);
-
-  /**
-   * 自动保存当前草稿。
-   * 这里采用静默保存，不驱动页面上的“保存”按钮 loading，避免编辑过程中按钮频繁闪动。
-   * cleanup 只取消未开始的计时器；已经开始的写盘不可撤销，也不重置离开确认基线。
-   */
+  const writeQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const mountedRef = useRef(true);
   useEffect(() => {
-    if (!draft || !hasHydratedRef.current) {
-      return;
-    }
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
-    if (autosaveTimerRef.current) {
-      clearTimeout(autosaveTimerRef.current);
-    }
+  /** 自动/手动/提交共用写入队列。入队不冻结旧草稿，执行时才读取同步 ref；
+   * 存储层仍负责同草稿全局串行，此处负责本编辑会话的版本与回填时序。 */
+  const enqueueWrite = useCallback(<T,>(operation: () => Promise<T>): Promise<T> => {
+    const task = writeQueueRef.current.catch(() => undefined).then(operation);
+    writeQueueRef.current = task.catch(() => undefined);
+    return task;
+  }, []);
 
+  /** 已开始的原生写入不可撤销。期间若有新编辑，先补写最新会话再返回失败，
+   * 绝不把旧保存结果 commit 回编辑器；补写不改变离开确认基线。 */
+  const persistSnapshot = useCallback(async (input: DiyDraft) => {
+    const signature = createSaveSignature(input);
+    const saved = await saveDiyDraft(input);
+    let latest = draftRef.current;
+    if (latest?.draftId !== input.draftId) return null;
+    if (createSaveSignature(latest) === signature) return saved;
+    while (mountedRef.current && latest?.draftId === input.draftId) {
+      const repair = cloneDraft(latest);
+      const repairSignature = createSaveSignature(repair);
+      await saveDiyDraft(repair);
+      latest = draftRef.current;
+      if (!latest || createSaveSignature(latest) === repairSignature) break;
+    }
+    return null;
+  }, [draftRef]);
+
+  /** 防抖只安排检查点；到队首再读当前 ref，避免旧自动保存覆盖新印刷图。
+   * 静默保存不回填、不重置手动保存基线；卸载只取消尚未开始的任务。 */
+  useEffect(() => {
+    if (!draft || !hasHydratedRef.current) return;
+    const draftId = draft.draftId;
     autosaveTimerRef.current = setTimeout(() => {
-      void (async () => {
-        try {
-          await saveDiyDraft(draft);
-        } catch {
-          setErrorMessage('草稿自动保存失败，已保留在当前会话。');
-        }
-      })();
+      void enqueueWrite(async () => {
+        const current = draftRef.current;
+        if (!mountedRef.current || current?.draftId !== draftId) return;
+        await persistSnapshot(cloneDraft(current));
+      }).catch(() => {
+        if (mountedRef.current) setErrorMessage('草稿自动保存失败，已保留在当前会话。');
+      });
     }, 450);
-
     return () => {
-      if (autosaveTimerRef.current) {
-        clearTimeout(autosaveTimerRef.current);
-      }
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
     };
-  }, [draft, hasHydratedRef, setErrorMessage]);
+  }, [draft, draftRef, enqueueWrite, hasHydratedRef, persistSnapshot, setErrorMessage]);
 
   /**
    * 主动立即保存草稿。
@@ -85,6 +110,9 @@ export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditor
    * 已有任务时共享该任务，后续调用的导出参数不会覆盖首个任务；失败后释放单飞锁。
    */
   const saveNow = useCallback(async (options?: {
+    expectedExportSignature?: string;
+    /** 截图所属页面后台/卸载后，不再回填或触发后续导航。 */
+    isExportCancelled?: () => boolean;
     printImg1RemoteUri?: string;
     printImg1Uri?: string;
     printImg2RemoteUri?: string;
@@ -95,21 +123,28 @@ export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditor
   }) => {
     const currentDraft = draftRef.current;
 
-    if (!currentDraft) {
+    if (!currentDraft || !mountedRef.current || options?.isExportCancelled?.() ||
+      (options?.expectedExportSignature && options.expectedExportSignature !== createExportSignature(currentDraft))) {
       return null;
     }
 
     if (saveNowPromiseRef.current) {
-      return saveNowPromiseRef.current;
+      const shared = await saveNowPromiseRef.current;
+      // 不同版本调用不得误认首任务的导出图为自己的保存结果。
+      return mountedRef.current && !options?.isExportCancelled?.() && shared && (!options?.expectedExportSignature ||
+        options.expectedExportSignature === createExportSignature(shared)) ? shared : null;
     }
 
     const shouldShowSavingIndicator = options?.showSavingIndicator !== false;
-    const savePromise = (async () => {
+    const expectedSignature = options?.expectedExportSignature ?? createExportSignature(currentDraft);
+    const savePromise = enqueueWrite(async () => {
       try {
-        if (shouldShowSavingIndicator) {
+        if (shouldShowSavingIndicator && mountedRef.current) {
           setIsSaving(true);
         }
-        const nextDraft = cloneDraft(currentDraft);
+        const latest = draftRef.current;
+        if (!mountedRef.current || options?.isExportCancelled?.() || !latest || createExportSignature(latest) !== expectedSignature) return null;
+        const nextDraft = cloneDraft(latest);
 
         if (options?.renderedPreviewUri !== undefined) {
           nextDraft.renderedPreviewUri = options.renderedPreviewUri;
@@ -147,7 +182,8 @@ export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditor
         }
         nextDraft.updatedAt = createNowIsoString();
 
-        const savedDraft = await saveDiyDraft(nextDraft);
+        const savedDraft = await persistSnapshot(nextDraft);
+        if (!savedDraft || !mountedRef.current || options?.isExportCancelled?.()) return null;
         commitDraftState(savedDraft);
         initialEditSignatureRef.current = {
           draftId: savedDraft.draftId,
@@ -155,80 +191,24 @@ export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditor
         };
         return savedDraft;
       } catch {
-        setErrorMessage('草稿保存失败，请稍后重试。');
+        if (mountedRef.current) setErrorMessage('草稿保存失败，请稍后重试。');
         return null;
       } finally {
         saveNowPromiseRef.current = null;
-        if (shouldShowSavingIndicator) {
+        if (shouldShowSavingIndicator && mountedRef.current) {
           setIsSaving(false);
         }
       }
-    })();
+    });
 
     saveNowPromiseRef.current = savePromise;
     return savePromise;
-  }, [commitDraftState, draftRef, initialEditSignatureRef, setErrorMessage]);
+  }, [commitDraftState, draftRef, enqueueWrite, initialEditSignatureRef, persistSnapshot, setErrorMessage]);
 
-  /**
-   * 保存当前设计导出图，提交订单后再由订单状态决定是否进入“我的设计”。
-   */
+  /** 提交只保存草稿，与手动/自动保存共享队列和版本门禁，不创建订单。 */
   const submitDraft = useCallback(
-    async (options?: {
-      printImg1RemoteUri?: string;
-      printImg1Uri?: string;
-      printImg2RemoteUri?: string;
-      printImg2Uri?: string;
-      renderedPreviewRemoteUri?: string;
-      renderedPreviewUri?: string;
-    }) => {
-      if (!draftRef.current) {
-        return null;
-      }
-
-      const nextDraft = cloneDraft(draftRef.current);
-      if (options?.renderedPreviewUri !== undefined) {
-        nextDraft.renderedPreviewUri = options.renderedPreviewUri;
-        if (options?.renderedPreviewRemoteUri === undefined) {
-          nextDraft.renderedPreviewRemoteUri = undefined;
-        }
-      }
-      if (options?.renderedPreviewRemoteUri !== undefined) {
-        nextDraft.renderedPreviewRemoteUri = options.renderedPreviewRemoteUri;
-      }
-      if (options?.printImg1Uri !== undefined) {
-        nextDraft.printImg1Uri = options.printImg1Uri;
-        if (options?.printImg1RemoteUri === undefined) {
-          nextDraft.printImg1RemoteUri = undefined;
-        }
-      }
-      if (options?.printImg1RemoteUri !== undefined) {
-        nextDraft.printImg1RemoteUri = options.printImg1RemoteUri;
-      }
-      if (options?.printImg2Uri !== undefined) {
-        nextDraft.printImg2Uri = options.printImg2Uri;
-        if (options?.printImg2RemoteUri === undefined) {
-          nextDraft.printImg2RemoteUri = undefined;
-        }
-      }
-      if (options?.printImg2RemoteUri !== undefined) {
-        nextDraft.printImg2RemoteUri = options.printImg2RemoteUri;
-      }
-      // 印刷图已更新，旧的工厂合成图（定位图叠加）随之失效。
-      // 必须重置状态(含输入指纹)，否则订单确认页会复用上次合成的旧成图。
-      if (options?.printImg1Uri !== undefined || options?.printImg2Uri !== undefined) {
-        resetDraftFactoryComposite(nextDraft);
-      }
-      nextDraft.updatedAt = createNowIsoString();
-
-      const savedDraft = await saveDiyDraft(nextDraft);
-      commitDraftState(savedDraft);
-      initialEditSignatureRef.current = {
-        draftId: savedDraft.draftId,
-        signature: createDraftEditSignature(savedDraft),
-      };
-      return savedDraft;
-    },
-    [commitDraftState, draftRef, initialEditSignatureRef]
+    (options?: Parameters<typeof saveNow>[0]) => saveNow({ ...options, showSavingIndicator: false }),
+    [saveNow],
   );
 
   /**
@@ -240,16 +220,21 @@ export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditor
         return null;
       }
 
-      const nextDraft = cloneDraft(draftRef.current);
-      nextDraft.renderedPreviewUri = uri;
-      nextDraft.renderedPreviewRemoteUri = remoteUri;
-      nextDraft.updatedAt = createNowIsoString();
-
-      const savedDraft = await saveDiyDraft(nextDraft);
-      commitDraftState(savedDraft);
-      return savedDraft;
+      return enqueueWrite(async () => {
+        const current = draftRef.current;
+        if (!mountedRef.current || !current) return null;
+        const nextDraft = cloneDraft(current);
+        nextDraft.renderedPreviewUri = uri;
+        nextDraft.renderedPreviewRemoteUri = remoteUri;
+        nextDraft.updatedAt = createNowIsoString();
+        const saved = await persistSnapshot(nextDraft);
+        if (!saved || !mountedRef.current) return null;
+        commitDraftState(saved);
+        // 此兼容命令不重置离开确认基线，与显式保存/提交区分。
+        return saved;
+      });
     },
-    [commitDraftState, draftRef]
+    [commitDraftState, draftRef, enqueueWrite, persistSnapshot]
   );
 
   return {

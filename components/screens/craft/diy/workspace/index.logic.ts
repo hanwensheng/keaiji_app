@@ -151,8 +151,8 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
   });
   // 同一个导出 Hook 服务保存、预览和提交，保持原串行队列和同步快照来源。
   const { exportCanvasRef, exportTextureAtlasRef, exportCanvasReadyRef,
-    exportLayerMode, exportCanvasMounted, exportDraftSnapshot, exportCanvasSize,
-    captureOrderPrintImages, captureOrderPrintImagesForSubmit } = useDiyExport({ getCurrentDraft, isDualMode });
+    exportLayerMode, exportCanvasMounted, exportDraftSnapshot, exportAssetUriMap, exportCraftMode, exportCanvasSize,
+    captureOrderPrintImages, captureOrderPrintImagesForSubmit, capturePreviewTextures, exportRenderId, exportPreviewScene, onExportRenderReadyChange } = useDiyExport({ getCurrentDraft, isDualMode });
   const shouldShowFineEditorRingLayer = Boolean(
     draft?.product.caseRingImageUri &&
       draft.product.materialVariantKey?.toLowerCase() === "mag-safe",
@@ -409,8 +409,9 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
 
   // 先复位/失效预览请求，再执行原草稿刷新 focus，保持原返回页处理顺序。
   const { handleOpenPreview, previewing, previewOpeningRef } = useWorkspacePreview({
-    router, draft, getCurrentDraft, captureOrderPrintImages, closeAllEditorPopups,
+    router, draft, getCurrentDraft, capturePreviewTextures, closeAllEditorPopups,
     isDualMode, workspaceMode,
+    blocked: submitting || leaving || fineEditorConfirming || isCuttingOut,
   });
 
   /**
@@ -681,9 +682,14 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     handleSendLayerToBack,
     handleDeleteLayer,
     exportCanvasReadyRef,
+    exportRenderId,
+    exportPreviewScene,
+    onExportRenderReadyChange,
     exportLayerMode,
     exportCanvasMounted,
     exportDraftSnapshot,
+    exportAssetUriMap,
+    exportCraftMode,
     exportCanvasSize,
     submitting,
     leaving,

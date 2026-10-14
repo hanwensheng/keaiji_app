@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hookHarness, interactionQueue, settle } from '../test-utils/hook-harness.mjs';
+import { deferred, hookHarness, interactionQueue, settle } from '../test-utils/hook-harness.mjs';
 
 /** 检查点只覆盖生产 effect 的调度门禁；保存事务详见 workspace-save.test.mjs。 */
 function setup() {
@@ -29,7 +29,7 @@ function setup() {
 test('后台仅标记，active 等交互结束再保存，不重复订阅或排队', async () => {
   const h = setup();
   h.render(); h.render();
-  assert.equal(h.listeners.size, 1);
+  assert.equal(h.listeners.size, 2); // 请求取消与恢复检查点各持有稳定订阅。
   h.emit('inactive'); h.emit('background');
   assert.equal(h.calls.length, 0);
   h.emit('active'); h.emit('active');
@@ -106,5 +106,20 @@ test('再次后台/忙状态重渲染/卸载取消排队任务，即便旧回调
       await settle();
       assert.deepEqual(h.calls, ['capture', 'save']);
     }
+  }
+});
+
+
+test('后台或卸载取消正在截图的保存，晚到成图不得进入 saveNow', async () => {
+  for (const reason of ['background', 'unmount']) {
+    const h = setup();
+    const pending = deferred();
+    h.options.captureOrderPrintImages = () => pending.promise;
+    const saving = h.render().handleSave({ showLoading: false });
+    if (reason === 'background') { h.emit('background'); h.emit('active'); }
+    else h.unmount();
+    pending.resolve({ renderedPreviewUri: 'late', printImg1Uri: 'late-print' });
+    assert.equal(await saving, null);
+    assert.equal(h.calls.length, 0);
   }
 });

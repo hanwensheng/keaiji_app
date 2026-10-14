@@ -122,6 +122,8 @@ export function buildDiyDocumentSummary(doc: DiyDocument): DiyDocumentSummary;
 
 ## 3. 导出契约（`features/diy/export/`）
 
+2026-10-14 实现进度：当前仍为平铺 DiyDraft；snapshot.ts 已接入 ExportSnapshot { draft, craftMode, assetUris, signature }、buildPrintExportPlan 和公开的 createExportSignature。preview-plan.ts 生成活动场景与画质像素计划，原生执行位于唯一 workspace 导出 Hook。印刷结果附 expectedExportSignature/isExportCancelled，只用于内存保存门禁，不进入持久化字段；预览结果使用 imageUri/backgroundTextureUri/foregroundTextureUri 与快照元数据，不含 printImg。H2 已在保存入口/队首核对版本，写盘中编辑补写最新会话且不回填旧状态。下列嵌套输入、统一 runExport 门面及完整素材字节/派生变体集合仍是目标，不能把当前 RN 镜像导出描述成已切 SVG 导出。
+
 ```ts
 /** 不可变导出输入：只由 DiyDocument 派生。 */
 export type ExportSnapshot = {
@@ -260,3 +262,10 @@ export type DiyCanvasHitAreaProps = {
 `DIY_MAX_TOTAL_ELEMENTS` 由当前 `24` 调整为目标 `20`（背景与前景共享预算，提示文案由常量插值）。这是已经确认的产品规则变化，不是运行时根据设备性能静默降级；新增、复制、裁剪回写和其他增加元素的命令必须执行同一校验。
 
 新增：`DIY_EXPORT_MAX_ATTEMPTS = Platform.OS === 'android' ? 3 : 2`（把现状硬编码提为常量）。
+
+## H2/H3 当前执行边界（2026-10-14）
+
+- 保存/提交：expectedExportSignature 取截图快照签名，isExportCancelled 捕获所属请求代次；参数不写 JSON。静默保存到写入队首才读取同步 draftRef。已开始原生保存不可撤销，补写失败/进程被杀不保证原子回滚。
+- 预览：activeScene 由编辑器总览和精调入口统一传入，双层 background 只传 backgroundTextureUri；foreground/未传沿用完整映射。首页及订单不传 activeScene，沿用已保存印刷图。默认画质与 Runtime 配置一致；不同画质复用同一纹理最大边常量。
+- Session 实际函数仍为 createPreviewSession/readPreviewSession/deletePreviewSession；createPreviewSession(payload, dispose?) 可选清理函数只在内存保存，不进入路由。编辑器传清理函数，首页不传；删除先移除条目再释放，重复删除幂等。预览页离开释放临时纹理，effect 重放不提前删同一会话。
+- 编辑器实时预览失败提示重试，不回退旧持久图；保留受限尺寸 composite 供无模型/模型失败的平面降级，背景场景 composite 同样排除前景。所有临时图只归 Session，不能拿来回填印刷字段。

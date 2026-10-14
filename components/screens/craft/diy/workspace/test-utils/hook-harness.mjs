@@ -4,7 +4,7 @@ import ts from 'typescript';
 
 /** 执行生产 Hook，手动推进渲染/effect/focus，不复制业务实现。
  * 这只是可控依赖边界，不是 React 调度器或原生设备生命周期的替代品。 */
-export function hookHarness(url, exportName, dependencies) {
+export function hookHarness(url, exportName, dependencies, globals = {}) {
   const slots = [];
   let cursor = 0;
   let focused = true;
@@ -41,7 +41,7 @@ export function hookHarness(url, exportName, dependencies) {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const exports = {};
-  vm.runInNewContext(code, { exports, require: (name) => {
+  vm.runInNewContext(code, { ...globals, exports, require: (name) => {
     if (name === 'react') return react;
     if (name === 'expo-router') return { useFocusEffect: (callback) => effect(callback, [callback], true) };
     if (!(name in dependencies)) throw new Error('未声明的测试依赖：' + name);

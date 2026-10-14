@@ -1,15 +1,20 @@
 // 工作区导出边界：只管理离屏截图；保存、提交与导航由页面组装的事务 Hook 负责。
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PixelRatio, Platform, type View } from 'react-native';
+import { AppState, PixelRatio, Platform, type View } from 'react-native';
 import { setStatusBarStyle } from 'expo-status-bar';
-import { captureRef } from 'react-native-view-shot';
+import { captureRef, releaseCapture } from 'react-native-view-shot';
 import { case3dElapsedMs, case3dTrace, debugLog } from '@/api';
 import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy/document/constants';
-import type { DiyDraft, DiyElement } from '@/features/diy/document/types';
+import type { DiyDraft, DiyElement, DiySceneKey } from '@/features/diy/document/types';
 import { FACTORY_BLEED_EXPORT_PX } from '@/features/factory-composite/constants';
 import { resolveLineArtPixelSize } from '@/features/factory-composite/line-art-size';
 
-type ExportLayerMode = "composite" | "foreground" | "background";
+import {
+  buildExportSnapshot, buildPrintExportPlan, isExportSnapshotCurrent,
+  type ExportLayerMode, type ExportSnapshot,
+} from '@/features/diy/export/snapshot';
+import { buildPreviewExportPlan } from '@/features/diy/export/preview-plan';
+import type { Case3dRenderQuality } from '@/features/case-3d/types';
 type ExportCaptureResult = "tmpfile" | "data-uri";
 /**
  * 工厂图导出出血位开关(当前禁用,2026-08-27)。
@@ -74,9 +79,10 @@ export async function waitBeforeExportRetry(attempt: number) {
   await waitForNextFrame(80);
 }
 
-async function waitForExportCanvasReady(readyRef: { current: boolean }) {
+async function waitForExportCanvasReady(readyRef: { current: boolean }, assertActive: () => void) {
   const startedAt = Date.now();
   while (!readyRef.current) {
+    assertActive();
     if (Date.now() - startedAt >= EXPORT_CAPTURE_TIMEOUT_MS) {
       throw new Error("DIY export canvas preparation timed out");
     }
@@ -114,15 +120,22 @@ async function traceDiyExportStage<T>(
 async function captureRefWithTimeout(
   target: Parameters<typeof captureRef>[0],
   options: Parameters<typeof captureRef>[1],
+  nativeTaskRef: { current: Promise<unknown> },
 ) {
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
+  let expired = false;
+  const nativeTask = captureRef(target, options);
+  // 超时只结束 JS 等待，不能取消 native；尾任务真正结束前禁止复用同一画布。
+  nativeTaskRef.current = nativeTask.then((uri) => {
+    if (expired && options?.result === 'tmpfile') releaseCapture(uri);
+  }, () => undefined);
   try {
     return await Promise.race([
-      captureRef(target, options),
+      nativeTask,
       new Promise<never>((_, reject) => {
         timeoutId = setTimeout(
-          () => reject(new Error("DIY export capture timed out")),
+          () => { expired = true; reject(new Error("DIY export capture timed out")); },
           EXPORT_CAPTURE_TIMEOUT_MS,
         );
       }),
@@ -138,7 +151,7 @@ async function captureRefWithTimeout(
 
 /** 串行截图事务：同步草稿快照→挂载离屏画布→等待就绪→截图→finally卸载。
  * 原重试、超时和单/双层输出顺序完整迁入，不并行截图，不复用旧成图。
- * 跨事务共享忙状态由页面注入，专用锁归对应事务 Hook；取消标记仅控制提交截图的有限重试。
+ * 预览/印刷共用队列；页面后台/卸载递增代次，提交有限重试沿用同一请求代次。
  */
 export function useDiyExport({ getCurrentDraft, isDualMode }: {
   getCurrentDraft: () => DiyDraft | null | undefined;
@@ -148,27 +161,75 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
   const exportTextureAtlasRef = useRef<View>(null);
   const exportQueueRef = useRef<Promise<void>>(Promise.resolve());
   const exportCanvasReadyRef = useRef(false);
+  const nativeTaskRef = useRef<Promise<unknown>>(Promise.resolve());
+  const exportGenerationRef = useRef(0);
+  const mountedRef = useRef(true);
+  const renderIdRef = useRef(0);
+  const [exportRenderId, setExportRenderId] = useState(0);
+  const [exportPreviewScene, setExportPreviewScene] = useState<DiySceneKey>();
   const submitExportCancelledRef = useRef(false);
-  // 取消标记只由提交重试消费，因此归截图 Hook 所有；不取消正在执行的 captureRef。
+  // 后台/卸载使排队与运行任务失效；恢复后新请求使用新代次，不复活旧请求。
   useEffect(() => {
+    mountedRef.current = true;
     submitExportCancelledRef.current = false;
-    return () => { submitExportCancelledRef.current = true; };
+    const subscription = AppState.addEventListener('change', state => {
+      if (state !== 'active') {
+        exportGenerationRef.current += 1;
+        submitExportCancelledRef.current = true;
+      } else {
+        submitExportCancelledRef.current = false;
+      }
+    });
+    return () => {
+      mountedRef.current = false;
+      exportGenerationRef.current += 1;
+      submitExportCancelledRef.current = true;
+      subscription.remove();
+    };
   }, []);
+
+  const assertExportActive = useCallback((generation: number, isCancelled?: () => boolean) => {
+    if (!mountedRef.current || generation !== exportGenerationRef.current ||
+      (AppState.currentState && AppState.currentState !== 'active') || isCancelled?.()) {
+      throw new Error('DIY export cancelled');
+    }
+  }, []);
+
+  /** 两类导出共用唯一队列；失败恢复队列，native 超时尾任务单独等待排空。
+   * 原生永久不回调时后续请求超时报错，不能冒险并发复用隐藏画布。 */
+  const enqueueCapture = useCallback(<T,>(operation: (assertActive: () => void) => Promise<T>, isCancelled?: () => boolean) => {
+    const generation = exportGenerationRef.current;
+    const assertActive = () => assertExportActive(generation, isCancelled);
+    const task = exportQueueRef.current.catch(() => undefined).then(async () => {
+      assertActive();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([nativeTaskRef.current, new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('DIY native capture is still pending')), EXPORT_CAPTURE_TIMEOUT_MS);
+        })]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+      assertActive();
+      return operation(assertActive);
+    });
+    exportQueueRef.current = task.then(() => undefined, () => undefined);
+    return task;
+  }, [assertExportActive]);
   const [exportLayerMode, setExportLayerMode] = useState<ExportLayerMode>('composite');
   const [exportCanvasMounted, setExportCanvasMounted] = useState(false);
-  const [exportDraftSnapshot, setExportDraftSnapshot] = useState<DiyDraft | null>(null);
+  const [exportSnapshot, setExportSnapshot] = useState<ExportSnapshot | null>(null);
   const [exportCanvasSize, setExportCanvasSize] = useState<{ width: number; height: number } | null>(null);
 
   const captureCanvasForExport = useCallback(
-    async (mode: ExportLayerMode, result: ExportCaptureResult = "tmpfile") => {
-      const latestDraft = getCurrentDraft();
-      if (!latestDraft) {
-        throw new Error("latest draft is unavailable for export");
-      }
-
-      // 草稿 ref 是编辑事务的同步真值。显式锁定调用瞬间的对象快照，避免
-      // “翻转后立即确认”时隐藏画布仍读取上一轮 React render 的 draft。
-      setExportDraftSnapshot(latestDraft);
+    async (snapshot: ExportSnapshot, mode: ExportLayerMode, result: ExportCaptureResult = "tmpfile",
+      assertActive: () => void = () => {}, previewPixelSize?: { width: number; height: number }, previewScene?: DiySceneKey) => {
+      assertActive();
+      // 合成/背景/前景共用队列开始时的输入，不在每张截图前重新读取草稿。
+      const renderId = ++renderIdRef.current;
+      setExportRenderId(renderId);
+      setExportPreviewScene(snapshot.craftMode === 'dual' ? previewScene : undefined);
+      setExportSnapshot(snapshot);
       setExportLayerMode(mode);
       exportCanvasReadyRef.current = false;
       setExportCanvasMounted(true);
@@ -185,12 +246,19 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
       let exportRenderSize: { width: number; height: number } | null = null;
 
       try {
-        if (result === "tmpfile" && mode !== "composite") {
+        if (previewPixelSize) {
+          // floor 保证物理长边不超过画质上限；view-shot 不传平台语义不同的 width/height。
+          exportPixelSize = previewPixelSize;
+          exportRenderSize = {
+            width: Math.max(1, Math.floor(previewPixelSize.width / PixelRatio.get())),
+            height: Math.max(1, Math.floor(previewPixelSize.height / PixelRatio.get())),
+          };
+        } else if (result === "tmpfile" && mode !== "composite") {
           const lineArtSize = await traceDiyExportStage(
             "线稿尺寸查询",
             mode,
             () => resolveLineArtPixelSize(
-              latestDraft.product.caseLineImageUri,
+              snapshot.draft.product.caseLineImageUri,
             ),
           );
 
@@ -215,6 +283,7 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
           }
         }
 
+        assertActive();
         setExportCanvasSize(exportRenderSize);
 
         // 本地素材已在编辑画布中完成解码。导出只等待 React 提交新模式和
@@ -223,9 +292,10 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
         await traceDiyExportStage(
           "画布就绪等待",
           mode,
-          () => waitForExportCanvasReady(exportCanvasReadyRef),
+          () => waitForExportCanvasReady(exportCanvasReadyRef, assertActive),
         );
         await waitForNextFrame(30);
+        assertActive();
         const captureTargetRef =
           result === "data-uri" && mode !== "composite"
             ? exportTextureAtlasRef.current
@@ -257,118 +327,120 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
         return await traceDiyExportStage(
           "captureRef截图",
           mode,
-          () => captureRefWithTimeout(captureTargetRef, captureOptions),
+          () => captureRefWithTimeout(captureTargetRef, captureOptions, nativeTaskRef),
         );
       } finally {
-        setExportCanvasSize(null);
-        setExportCanvasMounted(false);
+        // 立即让旧原生 ready 回调失效，避免污染下一次挂载。
+        renderIdRef.current += 1;
         exportCanvasReadyRef.current = false;
-        await waitForNextFrame(20);
-        setExportDraftSnapshot(null);
+        if (mountedRef.current) {
+          setExportCanvasSize(null);
+          setExportCanvasMounted(false);
+          setExportSnapshot(null);
+          await waitForNextFrame(20);
+        }
       }
     },
-    [getCurrentDraft],
+    [],
   );
 
   const performCaptureOrderPrintImages = useCallback(
-    async (options?: { textureResult?: ExportCaptureResult }) => {
+    async (options?: { textureResult?: ExportCaptureResult }, assertActive: () => void = () => {}) => {
+      const latestDraft = getCurrentDraft();
+      if (!latestDraft) {
+        throw new Error("latest draft is unavailable for export");
+      }
+      const snapshot = buildExportSnapshot(latestDraft, isDualMode ? 'dual' : 'single');
+      const plan = buildPrintExportPlan(snapshot.craftMode);
       const textureResult = options?.textureResult ?? "tmpfile";
+      const images: Partial<Record<ExportLayerMode, string>> = {};
 
       try {
         await waitForNextFrame(80);
-        const compositeUri = await captureCanvasForExport("composite");
-
-        if (!isDualMode) {
-          const foregroundUri = await captureCanvasForExport(
-            "foreground",
-            textureResult,
+        for (const layer of plan) {
+          images[layer] = await captureCanvasForExport(
+            snapshot, layer, layer === 'composite' ? 'tmpfile' : textureResult, assertActive,
           );
-
-          if (!compositeUri || !foregroundUri) {
-            throw new Error("single-layer export is incomplete");
+          if (!images[layer]) {
+            throw new Error(snapshot.craftMode + "-layer export is incomplete");
           }
-
-          return {
-            renderedPreviewUri: compositeUri,
-            printImg1Uri: foregroundUri,
-            printImg2Uri: undefined,
-          };
         }
-
-        const backgroundUri = await captureCanvasForExport(
-          "background",
-          textureResult,
-        );
-        const foregroundUri = await captureCanvasForExport(
-          "foreground",
-          textureResult,
-        );
-
-        if (!compositeUri || !backgroundUri || !foregroundUri) {
-          throw new Error("dual-layer export is incomplete");
+        assertActive();
+        // 签名随结果进入领域保存门禁，覆盖截图返回到开始写盘之间的窗口。
+        if (!isExportSnapshotCurrent(snapshot, getCurrentDraft())) {
+          throw new Error("DIY export snapshot is outdated");
         }
-
         return {
-          renderedPreviewUri: compositeUri,
-          printImg1Uri: backgroundUri,
-          printImg2Uri: foregroundUri,
+          expectedExportSignature: snapshot.signature,
+          isExportCancelled: () => { try { assertActive(); return false; } catch { return true; } },
+          renderedPreviewUri: images.composite!,
+          printImg1Uri: (snapshot.craftMode === 'dual' ? images.background : images.foreground)!,
+          printImg2Uri: snapshot.craftMode === 'dual' ? images.foreground : undefined,
         };
+      } catch (error) {
+        Object.entries(images).forEach(([layer, uri]) => {
+          if (uri && (layer === 'composite' || textureResult === 'tmpfile')) releaseCapture(uri);
+        });
+        throw error;
       } finally {
-        setExportLayerMode("composite");
+        if (mountedRef.current) setExportLayerMode("composite");
       }
     },
-    [captureCanvasForExport, isDualMode],
+    [captureCanvasForExport, getCurrentDraft, isDualMode],
   );
 
   const captureOrderPrintImages = useCallback(
-    async (options?: { textureResult?: ExportCaptureResult; traceSource?: "preview" | "submit" | "save" }) => {
-      const previousTask = exportQueueRef.current;
+    async (options?: { textureResult?: ExportCaptureResult; traceSource?: "submit" | "save"; isCancelled?: () => boolean }) => {
       const queuedAt = Date.now();
-      case3dTrace("DIY导出", "截图任务入队", {
-        source: options?.traceSource ?? "未标记",
-        platform: Platform.OS,
-      });
-      const currentTask = previousTask
-        .catch(() => undefined)
-        .then(async () => {
-          const startedAt = Date.now();
-          case3dTrace("DIY导出", "截图开始", {
-            source: options?.traceSource ?? "未标记",
-            platform: Platform.OS,
-            queueWaitMs: case3dElapsedMs(queuedAt),
-          });
-
-          try {
-            const result = await performCaptureOrderPrintImages(options);
-            case3dTrace("DIY导出", "截图完成", {
-              source: options?.traceSource ?? "未标记",
-              platform: Platform.OS,
-              durationMs: case3dElapsedMs(startedAt),
-              hasPreview: Boolean(result.renderedPreviewUri),
-              hasPrintImg1: Boolean(result.printImg1Uri),
-              hasPrintImg2: Boolean(result.printImg2Uri),
-            });
-            return result;
-          } catch (error) {
-            case3dTrace("DIY导出", "截图失败", {
-              source: options?.traceSource ?? "未标记",
-              platform: Platform.OS,
-              durationMs: case3dElapsedMs(startedAt),
-              message: error instanceof Error ? error.message : String(error),
-            }, "error");
-            throw error;
-          }
-        });
-
-      exportQueueRef.current = currentTask.then(
-        () => undefined,
-        () => undefined,
-      );
-
-      return currentTask;
+      return enqueueCapture(async (assertActive) => {
+        const startedAt = Date.now();
+        case3dTrace('DIY导出', '截图开始', { source: options?.traceSource, queueWaitMs: case3dElapsedMs(queuedAt) });
+        try {
+          const images = await performCaptureOrderPrintImages(options, assertActive);
+          case3dTrace('DIY导出', '截图完成', { source: options?.traceSource, durationMs: case3dElapsedMs(startedAt) });
+          return images;
+        } catch (error) {
+          case3dTrace('DIY导出', '截图失败', { source: options?.traceSource, durationMs: case3dElapsedMs(startedAt) }, 'error');
+          throw error;
+        }
+      }, options?.isCancelled);
     },
-    [performCaptureOrderPrintImages],
+    [enqueueCapture, performCaptureOrderPrintImages],
   );
+
+  /** 临时预览只有场景纹理，字段不兼容印刷回填，避免误传给 saveNow/submitDraft。 */
+  const capturePreviewTextures = useCallback((options?: {
+    activeScene?: DiySceneKey; renderQuality?: Case3dRenderQuality; isCancelled?: () => boolean;
+  }) => enqueueCapture(async (assertActive) => {
+    const startedAt = Date.now();
+    const current = getCurrentDraft();
+    if (!current) throw new Error('latest draft is unavailable for preview');
+    const snapshot = buildExportSnapshot(current, isDualMode ? 'dual' : 'single');
+    const plan = buildPreviewExportPlan(snapshot.craftMode, options?.activeScene, options?.renderQuality);
+    const images: Partial<Record<ExportLayerMode, string>> = {};
+    case3dTrace('DIY预览', '临时纹理开始', { layers: plan.layers, pixelSize: plan.pixelSize });
+    try {
+      for (const layer of plan.layers) {
+        images[layer] = await captureCanvasForExport(snapshot, layer, 'tmpfile', assertActive, plan.pixelSize, options?.activeScene);
+        if (!images[layer]) throw new Error('DIY preview texture is incomplete');
+      }
+      assertActive();
+      if (!isExportSnapshotCurrent(snapshot, getCurrentDraft())) throw new Error('DIY preview snapshot is outdated');
+      case3dTrace('DIY预览', '临时纹理完成', { durationMs: case3dElapsedMs(startedAt) });
+      return { activeScene: options?.activeScene, imageUri: images.composite, draft: snapshot.draft, expectedExportSignature: snapshot.signature,
+        backgroundTextureUri: images.background, foregroundTextureUri: images.foreground };
+    } catch (error) {
+      // 失败批次不交给 session；已完成的临时图可立即释放，native 超时尾图由 capture 边界释放。
+      Object.values(images).forEach(uri => { if (uri) releaseCapture(uri); });
+      throw error;
+    } finally {
+      if (mountedRef.current) setExportLayerMode('composite');
+    }
+  }, options?.isCancelled), [captureCanvasForExport, enqueueCapture, getCurrentDraft, isDualMode]);
+
+  const onExportRenderReadyChange = useCallback((renderId: number, ready: boolean) => {
+    if (mountedRef.current && renderIdRef.current === renderId) exportCanvasReadyRef.current = ready;
+  }, []);
 
   /**
    * 提交制作必须拿到完整的最新导出结果。
@@ -378,8 +450,10 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
    * 重试耗尽必须退出 loading，不能让页面永久停留在“正在生成”。
    */
   const captureOrderPrintImagesForSubmit = useCallback(async () => {
+    const generation = exportGenerationRef.current;
     for (let attempt = 1; attempt <= SUBMIT_EXPORT_MAX_ATTEMPTS; attempt += 1) {
       // 同时覆盖卸载发生在重试等待期间的情况，不能仅在 catch 时检查。
+      assertExportActive(generation);
       if (submitExportCancelledRef.current) {
         throw new Error("DIY submit export cancelled");
       }
@@ -408,9 +482,13 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
     }
 
     throw new Error("DIY submit export retry limit reached");
-  }, [captureOrderPrintImages]);
+  }, [assertExportActive, captureOrderPrintImages]);
 
   return { exportCanvasRef, exportTextureAtlasRef, exportCanvasReadyRef,
-    exportLayerMode, exportCanvasMounted, exportDraftSnapshot, exportCanvasSize,
+    exportLayerMode, exportCanvasMounted, exportCanvasSize,
+    exportDraftSnapshot: exportSnapshot?.draft ?? null,
+    exportAssetUriMap: exportSnapshot?.assetUris ?? {},
+    exportCraftMode: exportSnapshot?.craftMode,
+    exportRenderId, exportPreviewScene, onExportRenderReadyChange, capturePreviewTextures,
     captureOrderPrintImages, captureOrderPrintImagesForSubmit };
 }

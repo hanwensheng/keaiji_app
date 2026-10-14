@@ -19,6 +19,96 @@ const rendered = load('./rendered-element.ts');
 const queries = load('../../features/diy/document/queries.ts', { './constants': load('../../features/diy/document/constants.ts') });
 const jsx = (type, props, key) => ({ type, props, key });
 const runtime = { jsx, jsxs: jsx, Fragment: 'Fragment' };
+
+// 执行真实宿主，手动推进资源/SVG 完成；验证加载反馈与截图门禁的组合，非原生像素验收。
+function canvasHarness() {
+  const slots = [];
+  let cursor = 0, dirty = false, effects = [], resourceOptions;
+  const react = {
+    memo: component => component, forwardRef: component => component,
+    useRef: value => react.useMemo(() => ({ current: value }), []),
+    useMemo(callback, deps) {
+      const index = cursor++;
+      if (!slots[index] || deps.some((value, i) => !Object.is(value, slots[index].deps[i]))) slots[index] = { value: callback(), deps };
+      return slots[index].value;
+    },
+    useCallback: (callback, deps) => react.useMemo(() => callback, deps),
+    useState(initial) {
+      const index = cursor++;
+      if (!slots[index]) {
+        const slot = { value: initial };
+        slot.set = value => { if (!Object.is(slot.value, value)) { slot.value = value; dirty = true; } };
+        slots[index] = slot;
+      }
+      return [slots[index].value, slots[index].set];
+    },
+    useEffect(callback, deps) {
+      const index = cursor++;
+      if (!slots[index] || deps.some((value, i) => !Object.is(value, slots[index].deps[i]))) {
+        slots[index] = { deps }; effects.push(callback);
+      }
+    },
+  };
+  const { DiyEditorCanvas } = load('./canvas.tsx', {
+    react, 'react/jsx-runtime': runtime,
+    'react-native': { Platform: { OS: 'ios' }, Image: 'Image', Pressable: 'Pressable', View: 'View', Text: 'Text', ActivityIndicator: 'Spinner' },
+    '@/api': { debugLog() {} },
+    './use-canvas-resources': { useCanvasResources: options => { resourceOptions = options; return {}; } },
+    './rendered-element': rendered,
+    './canvas-interaction-layer': { DiyCanvasInteractionLayer: 'Interaction' },
+    '@/features/diy/document/constants': { DIY_CANVAS_WIDTH: 220, DIY_CANVAS_HEIGHT: 460 },
+    '@/hooks/use-design-scale': { useDesignScale: () => ({ scaleSize: value => value }) },
+    './canvas-native-layers': { DiyCanvasNativeLayers: 'Native', DiyCanvasNativeOverflow: 'Overflow' },
+    './canvas-svg-layers': { DiyCanvasSvgLayers: 'Svg' },
+  });
+  return {
+    resourcesReady: ready => resourceOptions.onRenderReadyChange(ready),
+    render(options = {}) {
+      let tree, rounds = 0;
+      do {
+        dirty = false; cursor = 0; effects = [];
+        tree = DiyEditorCanvas({ backgroundScene: { elements: [] }, foregroundScene: { elements: [] }, assetUriMap: {}, ...options });
+        effects.forEach(run => run());
+        assert.ok(++rounds < 10);
+      } while (dirty);
+      return tree;
+    },
+  };
+}
+
+test('画布准备不显示加载遮罩；截图仍等待资源与 SVG 及后续新素材', () => {
+  const h = canvasHarness(), ready = [];
+  const options = { onRenderReadyChange: value => ready.push(value) };
+  let tree = h.render(options);
+  assert.equal(nodes(tree, 'Spinner').length, 0);
+  assert.equal(nodes(tree, 'View').some(node => node.props.accessibilityRole === 'progressbar'), false);
+  assert.equal(ready.at(-1), false);
+  h.resourcesReady(true); tree = h.render(options);
+  assert.equal(nodes(tree, 'Spinner').length, 0, '模板就绪但 SVG 未齐备时也不显示遮罩');
+  assert.equal(ready.at(-1), false);
+  nodes(tree, 'Svg')[0].props.onPreviewReadyChange(true); tree = h.render(options);
+  assert.equal(nodes(tree, 'Spinner').length, 0);
+  assert.equal(ready.at(-1), true);
+  nodes(tree, 'Svg')[0].props.onPreviewReadyChange(false); tree = h.render(options);
+  assert.equal(nodes(tree, 'Spinner').length, 0, '后续素材准备保留已显示画布');
+  assert.equal(ready.at(-1), false, '不能截取尚缺新素材的画布');
+});
+
+test('隐藏导出不包含加载提示；透明高清分支只等待原有资源', () => {
+  for (const transparentBackground of [false, true]) {
+    const h = canvasHarness(), ready = [];
+    const options = { renderWidth: 2200, renderHeight: 4600, transparentBackground, onRenderReadyChange: value => ready.push(value) };
+    let tree = h.render(options);
+    assert.equal(nodes(tree, 'Spinner').length, 0);
+    assert.equal(ready.at(-1), false);
+    h.resourcesReady(true); tree = h.render(options);
+    assert.equal(ready.at(-1), transparentBackground);
+    if (!transparentBackground) {
+      nodes(tree, 'Svg')[0].props.onPreviewReadyChange(true); h.render(options);
+      assert.equal(ready.at(-1), true);
+    }
+  }
+});
 function nodes(tree, type) {
   const result = [];
   function visit(node) {

@@ -20,6 +20,7 @@ function setup(capture, wait = async () => {}) {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const run = vm.runInNewContext(code, {
+    exportGenerationRef: { current: 0 }, assertExportActive: () => {},
     useCallback: (callback) => callback, captureOrderPrintImages: capture,
     submitExportCancelledRef: cancelled, debugLog: () => {},
     SUBMIT_EXPORT_MAX_ATTEMPTS: Number(declarations.get('SUBMIT_EXPORT_MAX_ATTEMPTS').getText(source)),

@@ -45,7 +45,7 @@ function setup({ platform = 'ios', isDualMode = false, capture, save } = {}) {
   };
   const { useWorkspaceSave: runHook } = loadModule('./use-workspace-save.ts', (name) => {
     if (name === 'react') return react;
-    if (name === 'react-native') return {};
+    if (name === 'react-native') return { AppState: { addEventListener: () => ({ remove() {} }) } };
     if (name === '@/api') return { debugLog: () => {} };
     if (name === '../export/use-diy-export') return {
       ...exportModule,

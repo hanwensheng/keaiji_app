@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 
 import { debugLog } from '@/api';
 import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
+import { resolveDiyCanvasPreviewUri } from '@/features/diy/image/canvas-preview-cache';
 import type { DiyElement } from '@/features/diy/document/types';
 import { getDiyFlippedImageVariantKey, resolveDiyFlippedImageUri } from '@/features/diy/image/flipped-image-cache';
 import { resolveDiyLineArtInnerClip, toLineArtPreviewUri, type DiyLineArtInnerClip } from '@/features/diy/image/line-art-inner-clip';
@@ -160,6 +161,25 @@ export function useCanvasResources({
   ]);
   // 使用内容稳定的签名作为 effect 边界，位置/缩放/旋转变化不重启异步任务。
   const flipVariantRequestKey = JSON.stringify(flipVariantState.requests);
+  // 草稿加载后即预热两个场景的可见素材，切换场景复用同一缓存任务。
+  // 只预热实际使用的翻转版本；不生成未来翻转或高清导出的低清替身。
+  const previewWarmupKey = JSON.stringify(showCaseOverlay && !transparentBackground
+    ? [...new Set([...backgroundElements, ...foregroundElements].flatMap((sourceElement) => {
+      const element = getDiyRenderedElement(sourceElement, { activeTransformOverride });
+      if (!element.visible) return [];
+      const sourceUri = element.type === 'image' || element.type === 'cutout'
+        ? assetUriMap[element.assetId] : element.type === 'sticker' ? element.imageUri : undefined;
+      if (!sourceUri) return [];
+      const flipX = element.transform.flipX ?? false, flipY = element.transform.flipY ?? false;
+      const uri = flipX || flipY
+        ? flippedAssetUriMap[getDiyFlippedImageVariantKey(sourceUri, flipX, flipY)] : sourceUri;
+      return uri ? [uri] : [];
+    }))].sort() : []);
+  useEffect(() => {
+    const uris: string[] = JSON.parse(previewWarmupKey);
+    // 预热不写 React 状态；失败由可见画布沿既有规则回退原图。
+    void Promise.allSettled(uris.map(resolveDiyCanvasPreviewUri));
+  }, [previewWarmupKey]);
 
   useEffect(() => {
     let cancelled = false;

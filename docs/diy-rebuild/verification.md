@@ -1,12 +1,16 @@
 # DIY 重构：验证与验收
 
+2026-10-14 S7-H2/H3：156 项相关回归全部通过（H1 基线 136 项，本批新增 20 项），TypeScript 通过，lint 0 错误/19 项既有警告，工作区与暂存区 diff 检查通过，450 个源文件旧领域外部引入为 0。代码已接入唯一导出队列、native 超时尾任务排空、后台/卸载代次取消、ready ID 隔离、写盘前签名及写盘中编辑补写、独立画质尺寸/场景预览计划、会话临时图清理与准备期交互锁。缺少 Computer Use/node_repl，未执行 Simulator/真机像素对照，本页设备矩阵不勾选；实现和剩余边界见 [H 任务](./steps/s7-export-preview.md)。
+
+2026-10-14 S7-H1 首批：features/diy/export/snapshot.ts 固定整组导出的草稿深拷贝、原图 URI、工艺模式与截图顺序；工作区唯一队列在任务开始时取输入，合成/背景/前景共用同一快照，总览与精调隐藏画布不再读实时素材 map。截图返回前按商品/场景/素材签名拒绝过期结果，保存时间/派生成图变化不误伤。136 项相关回归、TypeScript/diff 通过，lint 0 错误/19 项既有警告。版本门禁止于截图返回，写盘交错与晚到回填、preview/print 解耦、SVG 导出及双端设备验收仍待完成；缺少 Computer Use/node_repl，未运行 Simulator。
+
 2026-10-13 G4 描边/字体/滑块迁移：三组件去注释完整 AST 一致，正式消费者引用新实际实现；130 项相关回归、TypeScript/diff 通过，lint 0 错误/19 项既有警告；旧领域门禁扫描 442 个源文件、0 条外部引入。当前缺少 Computer Use/node_repl，未执行 Simulator 交互；整体完成后由测试人员补双端描边/字体/滑块、高清导出及保存重开，不以迁移等价性勾选设备矩阵。
 
-更新日期：2026-10-13。本文是 S1–S6 整体回归与 S7 验收的统一入口；步骤进度只维护在 [总入口](./ui-operation-steps.md) 与对应 steps/ 文档。
+更新日期：2026-10-14。本文是 S1–S6 整体回归与 S7 验收的统一入口；步骤进度只维护在 [总入口](./ui-operation-steps.md) 与对应 steps/ 文档。
 
 2026-10-13 G4 主画布宿主迁移：canvas.tsx 实际持有主画布，正式精调/总览/隐藏导出直接接入；旧路径只兼容历史消费者。迁移前后去 import/注释的完整 AST 一致；130 项相关回归、TypeScript/diff 通过，lint 0 错误/19 项既有警告；439 个源文件旧领域引入为 0。用户确认此前手机问题简单测试通过，完整功能回归在整体重构后由测试人员执行。本轮未操作 Simulator（缺少 Computer Use/node_repl），不把迁移等价性当作双端验收。后续先 G/H，A–F 遗留后置；未交付 C 删除并发改动已撤回。
 
-当前验收状态：用户反馈 S1–S6 真机比较后功能基本正常；尚未补齐双端四组合、游客/短信回跳和真实成图的完整证据。2026-10-13 后续问题修复批次的相关回归为 125 项通过，Lint 0 错误/19 项既有警告，TypeScript/diff 检查通过；不代表本文矩阵已通过。G 已部分接入，H 已接入可见 SVG 图片/翻转/蒙版/磁环的局部受控变体；下文的统一 SVG 命中、单版本快照、场景低清纹理和完整大图变体条目仍是验收目标。
+当前验收状态：用户反馈 S1–S6 真机比较后功能基本正常；尚未补齐双端四组合、游客/短信回跳和真实成图的完整证据。2026-10-13 后续问题修复批次的相关回归为 125 项通过，Lint 0 错误/19 项既有警告，TypeScript/diff 检查通过；不代表本文矩阵已通过。G 已部分接入，H 已接入可见 SVG 图片/翻转/蒙版/磁环的局部受控变体；H2/H3 的整组快照、保存版本保护及场景低清纹理代码已接入；下文统一 SVG 命中、完整素材变体仍待实现，已接入项也必须补双端设备证据。
 
 > 验收策略（2026-10-10）：最终功能与 UI 结论以 iOS/Android 人工复测为准。自动测试只保留文档命令、20 图层上限、单双层导出映射、预览会话等低成本领域不变量；不要求为旧 UI 的每个弹层或手势堆叠快照/E2E 测试，重复或维护成本明显高于收益的测试文件可以在人工验收稳定后适当精简。静态检查和单元测试不得替代人工视觉与手势验收。
 
@@ -48,7 +52,7 @@
 代码批次按影响选择相关用例；完整回归执行下列命令（包含子目录测试）。纯文档改动检查链接、差异与必跑静态检查即可。
 
 ```bash
-node --test --test-reporter=dot components/diy-canvas/*.test.mjs components/screens/craft/diy/image-crop/migration.test.mjs components/screens/craft/diy/workspace/*.test.mjs components/screens/craft/diy/workspace/components/*.test.mjs components/screens/craft/diy/workspace/export/*.test.mjs components/screens/craft/diy/workspace/save/*.test.mjs components/screens/craft/diy/workspace/navigation/*.test.mjs components/screens/craft/diy/workspace/submit/*.test.mjs features/diy/image/canvas-parsing.test.mjs features/diy/image/flipped-image-cache.test.mjs features/diy/image/image-format.test.mjs features/diy/draft/storage.test.mjs features/diy/editor/editor.test.mjs
+node --test --test-reporter=dot components/diy-canvas/*.test.mjs components/screens/craft/diy/image-crop/migration.test.mjs components/screens/craft/diy/workspace/*.test.mjs components/screens/craft/diy/workspace/components/*.test.mjs components/screens/craft/diy/workspace/export/*.test.mjs components/screens/craft/diy/workspace/save/*.test.mjs components/screens/craft/diy/workspace/navigation/*.test.mjs components/screens/craft/diy/workspace/submit/*.test.mjs features/diy/image/canvas-parsing.test.mjs features/diy/image/flipped-image-cache.test.mjs features/diy/image/image-format.test.mjs features/diy/draft/storage.test.mjs features/diy/editor/editor.test.mjs features/diy/export/*.test.mjs features/diy/preview/*.test.mjs
 node scripts/check-diy-legacy-imports.mjs
 npm run lint
 npx tsc --noEmit
@@ -68,8 +72,8 @@ git diff --check
 | `features/diy/document/commands.test.mjs` | 增删改、图层排序、翻转与 transform 原子合并、20 图层上限、角度归一化 |
 | features/diy/editor/gesture.test.mjs | 手势事务提交/取消、临时变换与翻转原子合并，不依赖历史栈 |
 | `features/diy/document/queries.test.mjs` | `hitTestElement` 重叠取最上层、旋转矩形、越界元素；排序与摘要 |
-| `features/diy/export/plan.test.mjs` | 单层只出 `printImg1`；双层必出两张；`preview` 与 `print` 计划尺寸口径与变体就绪集合正确 |
-| `features/diy/preview/textures.test.mjs` | `activeScene` = background 只传背景；foreground 传两层；未传时按单/双层内容；`renderQuality` 决定纹理上限 |
+| features/diy/export/plan.test.mjs | 当前 snapshot.test.mjs 与 preview/plan.test.mjs 已验证单/双层映射、活动场景及画质上限；完整素材/变体就绪集合待 H4，设备尺寸/像素待验 |
+| features/diy/preview/textures.test.mjs | 已由 preview/plan.test.mjs 执行实际计划/映射/session 清理；不另建重复测试，双端背景/前景/磁环显示仍待验 |
 | `features/diy/draft/assets.test.mjs` | 预览变体最大边约 1280、宽高比与原图一致、生成失败回退 `uri` |
 | `features/diy/image/crop-utils.test.mjs` | 比例约束、越界钳制、图像坐标映射 |
 
@@ -218,3 +222,21 @@ Android 描边粗细后续：实际导出 PNG 中绿色矩形上/下沿约 17px�
 - 修正当前领域/v3/20 层进度摘要与旧章节引用，明确目标用例和现有测试的区别；原任务缺口与双端待验状态不变。
 - 本轮只有文档变化，不运行模拟器 E2E；未改运行代码或 UI，本文设备验收仍待后续代码交付与测试人员补齐。
 - 本轮验证：83 个本地文档链接检查通过；S1–S6 第 4–11 节详细记录与 A–F 状态行保留检查通过；当前测试命令的文件路径检查通过。npm run lint 0 错误/19 项既有警告，npx tsc --noEmit 与 git diff --check 通过；原入口由 28127 字符缩至 1453 字符。未执行代码回归测试或设备验收。
+
+## 2026-10-14 H2/H3 验证边界与设备补验
+
+- 新增 20 项：export/export-lifecycle.test.mjs 7 项，覆盖两类导出共用画布、印刷/预览尺寸区别、native 超时尾任务/永久不返回、后台/卸载、准备超时与旧 ready；editor/editor.test.mjs 6 项覆盖写盘前签名、写盘中编辑/切场景补写、旧静默保存排队、卸载/请求取消与单飞共享结果隔离；navigation/navigation.test.mjs 3 项覆盖后台/版本变化清理及忙状态；save/checkpoint.test.mjs 1 项覆盖保存取消；preview/plan.test.mjs 3 项覆盖全部画质计划、兼容映射与 session 清理。
+- 测试执行生产 Hook/回调与纯模块，只替换 React/计时器/文件/API/原生截图边界；不能证明原生文件写入原子性、RN 真实图片解码、触摸拦截或高清像素。旧预览“回退已保存图”断言已改为失败提示重试，迁移 AST 对照仅归一化本批明确变化的快照/ready/场景绑定和加载覆盖层，其余布局保留。
+- 双端补验：四组合分别预览背景、前景、总览；核对单层磁环下设计和双层缺前景映射；模型失败时低清 composite 仍展示当前场景；预览前后 printImg/工厂字段不变，保存/提交仍按线稿尺寸，单层工厂图第二张仍为纯定位图。
+- 交错补验：预览准备时点击编辑/保存/返回/切场景，检查加载覆盖层与 Android 返回；等待或截图中后台再恢复、快速离页返回、反复预览；截图/写盘失败后 loading 释放可重试；保存中编辑或切场景后不能回退旧位置/成图，重开保留最新可持久化状态。保存中杀进程只能恢复最后完成快照，不把该情况算作可回滚事务。
+- 入口回归：游客进入订单的登录回跳及 13100000001/111111 短信路线；首页草稿预览不现场截图，继续使用持久图；订单/工厂与我的设计维持既有来源。当前无交互工具，本批全部设备项待补。
+- H5 量测：沿用 DIY导出 分段日志与新增 DIY预览 临时纹理开始/完成日志，记录实际尺寸、截图时间、页面至 Runtime 时间和峰值内存；本批无测量数据，旧 8.8s/17.2s 只作历史基线。
+
+### 2026-10-14：场景预览与首次加载回归
+
+- 本批 `features/diy`、`components/diy-canvas` 和 `components/screens/craft/diy` 共 162 项自动回归通过；`npm run lint` 0 错误/19 项既有警告，`npx tsc --noEmit` 与 diff 检查通过。没有设备耗时或像素证据，不声明首帧即时显示或具体提速。
+- 自动回归新增：总览/精调背景与前景四入口均传活动场景；截图需资源和 SVG 同时就绪，首次准备不显示新增遮罩或提示；后续素材准备不遮住旧画布但阻断截图；隐藏导出无加载文案，高清透明分支不等待低清副本；预热跳过隐藏/废弃素材，实际翻转后只预热实际变体。
+- iOS / Android 待人工验收：冷缓存首次进入背景/前景总览与精调，确认无新增加载遮罩或文案，准备完成后设计一致；切场景、返回重开、新增/翻转图片无整屏重新隐藏。
+- 四组合（单双层 × 裸壳/磁环）待验：背景 360 不出现前景；前景 360 双层叠加；模型失败的平面降级同场景；返回编辑、保存重开和印刷图内容/尺寸保持正确。
+- 设备阻塞：环境没有技能要求的 Computer Use/node_repl，未执行双端交互、游客/短信路线及首帧像素验收；静态与 Hook 测试不替代这些验收。
+- 影响报告脚本 scripts/impact-report.sh 在当前仓库不存在，已按调用链手动确认影响域为 DIY 可见画布、编辑器导航与预览会话映射；未触及 API/持久化/工厂合成/原生/Viewer bundle。

@@ -45,10 +45,26 @@ export function useWorkspaceSave({ captureOrderPrintImages, saveNow, isDualMode,
   const manualSaveInFlightRef = useRef(false);
   const backgroundCheckpointPendingRef = useRef(false);
   const [manualSaveLoading, setManualSaveLoading] = useState(false);
+  const activeRef = useRef(true);
+  const generationRef = useRef(0);
+  useEffect(() => {
+    activeRef.current = true;
+    const subscription = AppState.addEventListener('change', state => {
+      if (state !== 'active') generationRef.current += 1;
+    });
+    return () => {
+      activeRef.current = false;
+      generationRef.current += 1;
+      subscription.remove();
+    };
+  }, []);
 
   /** 失败返回 null，重复手动调用返回 undefined；调用者沿用原来的返回值门禁。 */
   const handleSave = useCallback(
     async (options?: { showLoading?: boolean }) => {
+      const generation = generationRef.current;
+      const isCancelled = () => !activeRef.current || generation !== generationRef.current;
+      if (isCancelled()) return null;
       const showLoading = options?.showLoading !== false;
 
       if (showLoading && manualSaveInFlightRef.current) {
@@ -73,9 +89,11 @@ export function useWorkspaceSave({ captureOrderPrintImages, saveNow, isDualMode,
           attempt += 1
         ) {
           try {
+            if (isCancelled()) return null;
             exportImages = await captureOrderPrintImages({
               textureResult: SAVED_EXPORT_CAPTURE_RESULT,
               traceSource: "save",
+              isCancelled,
             });
             break;
           } catch (error) {
@@ -100,10 +118,12 @@ export function useWorkspaceSave({ captureOrderPrintImages, saveNow, isDualMode,
           throw new Error("saved export is unavailable");
         }
 
+        if (isCancelled()) return null;
         const savedDraft = await saveNow({
           ...exportImages,
         });
 
+        if (isCancelled()) return null;
         if (!savedDraft || !hasCompleteDraftExport(savedDraft, isDualMode)) {
           throw new Error("saved draft export is incomplete");
         }
@@ -124,7 +144,7 @@ export function useWorkspaceSave({ captureOrderPrintImages, saveNow, isDualMode,
           }
 
           manualSaveInFlightRef.current = false;
-          setManualSaveLoading(false);
+          if (activeRef.current) setManualSaveLoading(false);
         }
       }
     },

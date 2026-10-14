@@ -17,7 +17,7 @@ function load(path, dependencies = {}) {
 }
 const jsx = (type, props, key) => ({ type, props, key });
 const shared = {
-  react: { memo: (component) => component, useCallback: (callback) => callback, useRef: (value) => ({ current: value }), useMemo: (callback) => callback(), useId: () => ':test:' },
+  react: { memo: (component) => component, useEffect: (callback) => callback(), useCallback: (callback) => callback, useRef: (value) => ({ current: value }), useMemo: (callback) => callback(), useId: () => ':test:' },
   'react/jsx-runtime': { jsx, jsxs: jsx },
   'react-native-svg': { __esModule: true, default: 'Svg', G: 'G', Image: 'Image', Rect: 'Rect',
     Text: 'Text', Mask: 'Mask', Defs: 'Defs', ClipPath: 'ClipPath' },
@@ -178,10 +178,14 @@ test('宿主仅给当前可见选中元素展示越界，失焦/导出/非活动
 
 
 test('首次资源批次未就绪不挂载原图；受控资源齐备后才绘制', () => {
+  const ready = [];
+  const props = { ...options, onPreviewReadyChange: value => ready.push(value) };
   previewMap = {};
-  assert.equal(render(options), null);
+  assert.equal(render(props), null);
+  assert.equal(ready.at(-1), false, 'SVG 尚未绘制时宿主不能宣告就绪');
   previewMap = { 'original-a': 'preview-a', 'original-b': 'preview-b', mask: 'preview-mask', ring: 'preview-ring' };
-  assert.deepEqual(nodes(expand(render(options)), 'Image').map((node) => node.props.href.uri),
+  assert.deepEqual(nodes(expand(render(props)), 'Image').map((node) => node.props.href.uri),
     ['preview-mask', 'preview-a', 'preview-ring', 'preview-b']);
+  assert.equal(ready.at(-1), true);
   previewMap = undefined;
 });

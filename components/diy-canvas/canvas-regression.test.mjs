@@ -29,7 +29,7 @@ function deferred() {
 }
 
 // 执行真实 Hook 的状态、依赖与 cleanup；异步边界用可控 Promise，不复制资源规则。
-function resourceHarness({ cache = async (uri) => uri, clip = async () => undefined, flip = async (uri) => uri } = {}) {
+function resourceHarness({ cache = async (uri) => uri, clip = async () => undefined, flip = async (uri) => uri, preview = async (uri) => uri } = {}) {
   const slots = [];
   let cursor = 0, dirty = false, writes = 0, effects = [], lastOptions;
   const react = {
@@ -60,6 +60,7 @@ function resourceHarness({ cache = async (uri) => uri, clip = async () => undefi
   const { useCanvasResources: renderResources } = load('./use-canvas-resources.ts', {
     react, 'react-native': { Platform: { OS: 'ios' } }, '@/api': { debugLog() {} },
     '@/features/app-cache/model-cache': { resolveCachedDeviceAssetUri: cache },
+    '@/features/diy/image/canvas-preview-cache': { resolveDiyCanvasPreviewUri: preview },
     '@/features/diy/image/flipped-image-cache': {
       getDiyFlippedImageVariantKey: (uri, x, y) => `${uri}:${x}:${y}`, resolveDiyFlippedImageUri: flip,
     },
@@ -99,6 +100,28 @@ test('显示副本合并手势与描边，不改变原元素且不影响其他�
   const other = { ...image, id: 'other' };
   assert.equal(rendered.getDiyRenderedElement(other, preview), other);
   assert.equal(rendered.getDiyRenderedElement(image, {}), image, '取消预览恢复草稿引用');
+});
+
+test('草稿加载即预热双场景可见素材；跳过隐藏/废弃素材，实际翻转完成后才预热变体', async () => {
+  const warmed = [];
+  const flipped = deferred();
+  const h = resourceHarness({ preview: async uri => { warmed.push(uri); return uri; }, flip: () => flipped.promise });
+  const options = { backgroundElements: [image, { ...image, assetId: 'hidden', visible: false }],
+    foregroundElements: [{ ...image, id: 'front', assetId: 'b', scene: 'foreground', transform: { ...image.transform, flipX: true } }],
+    assetUriMap: { a: 'original', b: 'front', hidden: 'hidden', retired: 'retired' } };
+  h.render(options);
+  assert.deepEqual(warmed, ['original']);
+  flipped.resolve('flipped'); await flush(); h.render();
+  assert.ok(warmed.includes('flipped'));
+  for (const uri of ['front', 'hidden', 'retired']) assert.ok(!warmed.includes(uri));
+  const count = warmed.length;
+  h.render({ ...options, activeTransformOverride: { elementId: image.id, transform: { ...image.transform, x: 80 } } });
+  assert.equal(warmed.length, count, '移动不重新预热相同 URI');
+  let exportPreviews = 0;
+  const exporting = resourceHarness({ preview: async () => { exportPreviews++; return 'preview'; } });
+  exporting.render({ ...options, transparentBackground: true });
+  assert.equal(exportPreviews, 0, '高清导出不得生成预览');
+  h.unmount(); exporting.unmount();
 });
 
 test('文字颜色、字体与变换同时预览；图片忽略文字预览', () => {

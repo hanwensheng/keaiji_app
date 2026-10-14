@@ -9,27 +9,36 @@ import ts from 'typescript';
 function loadQueue(performCaptureOrderPrintImages) {
   const text = readFileSync(new URL('./use-diy-export.ts', import.meta.url), 'utf8');
   const source = ts.createSourceFile('export.ts', text, ts.ScriptTarget.Latest, true);
-  let initializer;
+  const initializers = {};
   function visit(node) {
-    if (ts.isVariableDeclaration(node) && node.name.getText(source) === 'captureOrderPrintImages') {
-      initializer = node.initializer;
+    if (ts.isVariableDeclaration(node) && ['captureOrderPrintImages', 'enqueueCapture'].includes(node.name.getText(source))) {
+      initializers[node.name.getText(source)] = node.initializer;
     }
     ts.forEachChild(node, visit);
   }
   visit(source);
+  const initializer = initializers.captureOrderPrintImages;
   assert.ok(initializer, '生产队列回调必须存在');
   const code = ts.transpileModule(`(${initializer.getText(source)})`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const exportQueueRef = { current: Promise.resolve() };
-  const capture = vm.runInNewContext(code, {
+  const context = {
+    nativeTaskRef: { current: Promise.resolve() },
+    exportGenerationRef: { current: 0 },
+    assertExportActive: () => {},
+    EXPORT_CAPTURE_TIMEOUT_MS: 15000,
+    setTimeout, clearTimeout,
     useCallback: (callback) => callback,
     exportQueueRef,
     performCaptureOrderPrintImages,
     case3dTrace: () => {},
     case3dElapsedMs: (startedAt) => Date.now() - startedAt,
     Platform: { OS: 'android' },
-  });
+  };
+  const enqueueCode = ts.transpileModule('(' + initializers.enqueueCapture.getText(source) + ')', { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
+  context.enqueueCapture = vm.runInNewContext(enqueueCode, context);
+  const capture = vm.runInNewContext(code, context);
   return { capture, exportQueueRef };
 }
 

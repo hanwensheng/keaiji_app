@@ -1,3 +1,4 @@
+import { WorkspacePreviewLock } from './components/workspace-preview-lock';
 import { FineEditorToolbar } from './components/fine-editor-toolbar';
 import { WorkspaceExportCanvas } from './components/workspace-export-canvas';
 import { Pressable, Text, View } from "react-native";
@@ -38,10 +39,14 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     handleBringLayerToFront,
     handleSendLayerToBack,
     handleDeleteLayer,
-    exportCanvasReadyRef,
     exportLayerMode,
     exportCanvasMounted,
     exportDraftSnapshot,
+    exportRenderId,
+    exportPreviewScene,
+    onExportRenderReadyChange,
+    exportAssetUriMap,
+    exportCraftMode,
     exportCanvasSize,
     submitting,
     leaving,
@@ -191,6 +196,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     return (
       <>
         <StatusBar style="dark" translucent backgroundColor="transparent" />
+        <WorkspacePreviewLock visible={previewing} />
         <DiyEditorOverview
           draft={draft}
           mode={mode}
@@ -207,6 +213,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           onSubmit={handleRequestSubmit}
         />
         <WorkspaceExportCanvas
+          exportPreviewScene={exportPreviewScene}
+          exportRenderId={exportRenderId}
+          onExportRenderReadyChange={onExportRenderReadyChange}
           exportCanvasMounted={exportCanvasMounted}
           exportDraftSnapshot={exportDraftSnapshot}
           exportCanvasSize={exportCanvasSize}
@@ -218,9 +227,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           exportTextureAtlasRef={exportTextureAtlasRef}
           exportLayerMode={exportLayerMode}
           exportCanvasRef={exportCanvasRef}
-          assetUriMap={assetUriMap}
-          isDualMode={isDualMode}
-          exportCanvasReadyRef={exportCanvasReadyRef}
+          exportAssetUriMap={exportAssetUriMap}
+          exportCraftMode={exportCraftMode}
         />
         <DiyMissingForegroundDialog
           visible={missingForegroundConfirmVisible}
@@ -245,6 +253,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#F2F2F2" }}>
+      <WorkspacePreviewLock visible={previewing} />
       <StatusBar style="dark" translucent backgroundColor="transparent" />
       <FineEditorHeader
         insets={insets} scaleSize={scaleSize} draft={draft} isDualMode={isDualMode}
@@ -417,6 +426,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       </FineEditorViewport>
 
       <WorkspaceExportCanvas
+        exportPreviewScene={exportPreviewScene}
+        exportRenderId={exportRenderId}
+        onExportRenderReadyChange={onExportRenderReadyChange}
         exportCanvasMounted={exportCanvasMounted}
         exportDraftSnapshot={exportDraftSnapshot}
         exportCanvasSize={exportCanvasSize}
@@ -428,9 +440,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         exportTextureAtlasRef={exportTextureAtlasRef}
         exportLayerMode={exportLayerMode}
         exportCanvasRef={exportCanvasRef}
-        assetUriMap={assetUriMap}
-        isDualMode={isDualMode}
-        exportCanvasReadyRef={exportCanvasReadyRef}
+        exportAssetUriMap={exportAssetUriMap}
+        exportCraftMode={exportCraftMode}
       />
 
       <FineEditorToolbar

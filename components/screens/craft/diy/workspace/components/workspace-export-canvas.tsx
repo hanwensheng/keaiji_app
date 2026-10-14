@@ -7,12 +7,12 @@ import { FACTORY_EXPORT_BLEED_ENABLED, isFullBleedCoverImageElement } from '../e
 import { DIY_CANVAS_FRAME_TOP } from '../index.logic';
 import type { useDiyWorkspaceLogic } from '../index.logic';
 
-type Props = Pick<ReturnType<typeof useDiyWorkspaceLogic>, 'exportCanvasMounted' | 'exportDraftSnapshot' | 'exportCanvasSize' | 'scaleSize' | 'canvasDisplayScale' | 'canvasRenderHeight' | 'insets' | 'scaleEditorSize' | 'exportTextureAtlasRef' | 'exportLayerMode' | 'exportCanvasRef' | 'assetUriMap' | 'isDualMode' | 'exportCanvasReadyRef'>;
+type Props = Pick<ReturnType<typeof useDiyWorkspaceLogic>, 'exportCanvasMounted' | 'exportDraftSnapshot' | 'exportCanvasSize' | 'scaleSize' | 'canvasDisplayScale' | 'canvasRenderHeight' | 'insets' | 'scaleEditorSize' | 'exportTextureAtlasRef' | 'exportLayerMode' | 'exportCanvasRef' | 'exportAssetUriMap' | 'exportCraftMode' | 'exportPreviewScene' | 'exportRenderId' | 'onExportRenderReadyChange'>;
 
 /** 仅承载离屏截图视图，始终放在精调裁剪容器之外。
  * 保留原 refs、快照、像素尺寸与挂载门禁，不管理保存/提交事务。
  */
-export function WorkspaceExportCanvas({ exportCanvasMounted, exportDraftSnapshot, exportCanvasSize, scaleSize, canvasDisplayScale, canvasRenderHeight, insets, scaleEditorSize, exportTextureAtlasRef, exportLayerMode, exportCanvasRef, assetUriMap, isDualMode, exportCanvasReadyRef }: Props) {
+export function WorkspaceExportCanvas({ exportCanvasMounted, exportDraftSnapshot, exportCanvasSize, scaleSize, canvasDisplayScale, canvasRenderHeight, insets, scaleEditorSize, exportTextureAtlasRef, exportLayerMode, exportCanvasRef, exportAssetUriMap, exportCraftMode, exportPreviewScene, exportRenderId, onExportRenderReadyChange }: Props) {
 
     if (!exportCanvasMounted || !exportDraftSnapshot) {
       return null;
@@ -98,7 +98,7 @@ export function WorkspaceExportCanvas({ exportCanvasMounted, exportDraftSnapshot
           }}
         >
           <DiyEditorCanvas
-            key={`${exportDraftSnapshot.updatedAt}:${exportLayerMode}`}
+            key={exportRenderId}
             ref={exportCanvasRef}
             backgroundScene={expandExportScene(
               exportDraftSnapshot.scenes.background,
@@ -107,7 +107,7 @@ export function WorkspaceExportCanvas({ exportCanvasMounted, exportDraftSnapshot
               exportDraftSnapshot.scenes.foreground,
             )}
             selectedElement={undefined}
-            assetUriMap={assetUriMap}
+            assetUriMap={exportAssetUriMap}
             onPressElement={() => {}}
             onPressEmpty={() => {}}
             onBeginGesture={() => {}}
@@ -124,12 +124,12 @@ export function WorkspaceExportCanvas({ exportCanvasMounted, exportDraftSnapshot
             interactiveSceneKey={undefined}
             showBackgroundLayer={
               exportLayerMode === "background" ||
-              (exportLayerMode === "composite" && isDualMode)
+              (exportLayerMode === "composite" && exportCraftMode === "dual")
             }
             showForegroundLayer={
               exportLayerMode === "foreground" ||
-              // 组合导出必须包含双层设计，不能跟随当前正在编辑的场景隐藏另一层。
-              exportLayerMode === "composite"
+              // 印刷组合始终含双层；编辑器总览/精调的临时背景预览显式排除前景。
+              (exportLayerMode === "composite" && exportPreviewScene !== "background")
             }
             backgroundLayerOpacity={1}
             showCaseOverlay={exportLayerMode === "composite"}
@@ -140,7 +140,7 @@ export function WorkspaceExportCanvas({ exportCanvasMounted, exportDraftSnapshot
             transparentBackground={exportLayerMode !== "composite"}
             ignoreElementOpacity
             onRenderReadyChange={(ready) => {
-              exportCanvasReadyRef.current = ready;
+              onExportRenderReadyChange(exportRenderId, ready);
             }}
           />
         </View>

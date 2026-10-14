@@ -1,4 +1,4 @@
-import { memo, useId, useMemo, useRef } from 'react';
+import { memo, useEffect, useId, useMemo, useRef } from 'react';
 import { getDiyRenderedElement, type DiyCanvasPreview } from './rendered-element';
 import Svg, {
   ClipPath,
@@ -39,6 +39,8 @@ type DiyCanvasSvgLayersProps = DiyCanvasPreview & {
   showRingLayer?: boolean;
   ringAboveForeground?: boolean;
   ringImageUri?: string;
+  /** 将整批可见预览资源的准备状态交回宿主，避免页面提前结束加载。 */
+  onPreviewReadyChange?: (ready: boolean) => void;
 };
 
 /**
@@ -81,6 +83,7 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
   showRingLayer = false,
   ringAboveForeground = false,
   ringImageUri,
+  onPreviewReadyChange,
 }: DiyCanvasSvgLayersProps) {
   // 线稿异步解析期间立即显示矩形外的辅助图层；解析完成后收敛到真实内轮廓。
   const overflowClip = innerClip ?? { x: 0, y: 0, width: DIY_CANVAS_WIDTH, height: DIY_CANVAS_HEIGHT, radius: 0 };
@@ -103,8 +106,12 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
     ...(typeof maskSource === 'object' ? [maskSource.uri] : []), ...(showRingLayer && ringImageUri ? [ringImageUri] : []),
   ];
   const previewUris = useCanvasPreviewUris(requestedPreviewUris, true);
+  const arePreviewsReady = requestedPreviewUris.every((uri) => Boolean(previewUris[uri]));
+  useEffect(() => {
+    onPreviewReadyChange?.(arePreviewsReady);
+  }, [arePreviewsReady, onPreviewReadyChange]);
   const hasPreparedFrameRef = useRef(false);
-  if (requestedPreviewUris.every((uri) => Boolean(previewUris[uri]))) hasPreparedFrameRef.current = true;
+  if (arePreviewsReady) hasPreparedFrameRef.current = true;
   const maskUri = typeof maskSource === 'object' ? previewUris[maskSource.uri] ?? maskSource.uri : undefined;
   const boundedMaskSource = useMemo(() => maskUri ? { uri: maskUri } : maskSource, [maskUri, maskSource]);
   const ringUri = ringImageUri ? previewUris[ringImageUri] ?? ringImageUri : undefined;

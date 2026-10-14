@@ -40,10 +40,8 @@ test('拆分后保存、精调确认、选图与串行导出闭包保持原执�
   const exportSource = parse(read('./export/use-diy-export.ts'));
   const saveSource = parse(read('./save/use-workspace-save.ts'));
   const leaveSource = parse(read('./navigation/use-workspace-leave.ts'));
-  // 仅归一化诊断标题的中文化，不忽略任何保存业务语句。
-  assert.deepEqual(tokens(initializer(saveSource, 'handleSave').getText(saveSource)),
-    tokens(initializer(oldSource, 'handleSave').getText(oldSource)
-      .replace('retrying saved export capture after transient failure', '保存截图暂时失败，准备重试')));
+  // H2 保存新增取消/版本门禁，不再与旧闭包逐字比较；save/ 的实际事务测试覆盖执行。
+  assert.ok(initializer(saveSource, 'handleSave'));
   // 精调的业务顺序不变；新增 setter 依赖单独保留，不要求依赖列表逐字相同。
   const callbackBody = (source, name) => initializer(source, name).arguments[0].body.getText(source);
   assert.deepEqual(tokens(callbackBody(leaveSource, 'handleConfirmFineEditor')),
@@ -56,11 +54,8 @@ test('拆分后保存、精调确认、选图与串行导出闭包保持原执�
     assert.deepEqual(tokens(initializer(logicSource, name).getText(logicSource)),
       tokens(initializer(oldSource, name).getText(oldSource)), name);
   }
-  for (const name of ['captureCanvasForExport', 'performCaptureOrderPrintImages',
-    'captureOrderPrintImages']) {
-    assert.deepEqual(tokens(initializer(exportSource, name).getText(exportSource)),
-      tokens(initializer(oldSource, name).getText(oldSource)), name);
-  }
+  // H1/H2 截图输入与队列已改造，由 export 队列及生命周期测试执行验证。
+  assert.ok(initializer(exportSource, 'captureOrderPrintImages'));
   assert.equal(findNodes(logicSource, (node) => ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)).length, 0);
 });
 
@@ -114,6 +109,7 @@ test('顶部栏与可视区展开后布局一致，导出画布仍是可视区�
   for (const node of findNodes(newBody, (node) => ts.isJsxSelfClosingElement(node) && node.tagName.getText(newSource) === 'WorkspaceExportCanvas')) {
     newReturn = newReturn.replace(node.getText(newSource), '<ExportCanvas />');
   }
+  newReturn = newReturn.replace(/<WorkspacePreviewLock[^>]*\/>/g, '');
   newReturn = newReturn.replaceAll('DiyWorkspaceLayersPanel', 'DiyLayersPanel')
     .replace(headerUse.getText(newSource), header)
     .replace(viewportUse.openingElement.getText(newSource), viewport.openingElement.getText(viewportSource))
@@ -142,6 +138,14 @@ test('顶部栏与可视区展开后布局一致，导出画布仍是可视区�
   assert.equal(findNodes(viewportUse, (node) => ts.isJsxSelfClosingElement(node) && node.tagName.getText(newSource) === 'WorkspaceExportCanvas').length, 0);
   const exportSource = parse(read('./components/workspace-export-canvas.tsx'));
   const oldExport = findNodes(oldBody, (node) => ts.isVariableDeclaration(node) && node.name.getText(oldSource) === 'renderExportCanvas')[0].initializer.body;
-  assert.deepEqual(tokens(findFunction(exportSource, 'WorkspaceExportCanvas').body.getText(exportSource)), tokens(oldExport.getText(oldSource)));
+  // H1 仅允许素材与模式改读快照；隐藏布局/像素尺寸仍对照旧版。
+  const exportBody = findFunction(exportSource, 'WorkspaceExportCanvas').body.getText(exportSource)
+    .replace('assetUriMap={exportAssetUriMap}', 'assetUriMap={assetUriMap}')
+    .replace('exportCraftMode === "dual"', 'isDualMode');
+  const normalized = exportBody
+    .replace('key={exportRenderId}', oldExport.getText(oldSource).match(/key=\{[^\n]+/)[0])
+    .replace('(exportLayerMode === "composite" && exportPreviewScene !== "background")', 'exportLayerMode === "composite"')
+    .replace('onExportRenderReadyChange(exportRenderId, ready);', 'exportCanvasReadyRef.current = ready;');
+  assert.deepEqual(tokens(normalized), tokens(oldExport.getText(oldSource)));
   assert.ok(read('../index.tsx').includes("from './workspace'"));
 });

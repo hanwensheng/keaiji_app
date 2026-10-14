@@ -39,8 +39,11 @@ export function DesignPreviewScreen() {
   const closingRef = useRef(false);
   const closeFrameRef = useRef<number | null>(null);
   const screenMountedAtRef = useRef(Date.now());
+  const sessionCleanupRef = useRef<{ id: string | null; timer: ReturnType<typeof setTimeout> } | null>(null);
 
   useEffect(() => {
+    // 开发模式 effect 重放会立即 setup，不能在临时 cleanup 中提前销毁同一会话。
+    if (sessionCleanupRef.current?.id === sessionId) clearTimeout(sessionCleanupRef.current.timer);
     const nextPayload = readPreviewSession(sessionId);
 
     if (!nextPayload) {
@@ -49,6 +52,11 @@ export function DesignPreviewScreen() {
     }
 
     setPayload(nextPayload);
+    // 系统返回/侧滑/路由替换也需释放编辑器临时纹理；显式返回的重复删除是幂等的。
+    return () => {
+      const timer = setTimeout(() => deletePreviewSession(sessionId), 0);
+      sessionCleanupRef.current = { id: sessionId, timer };
+    };
   }, [router, sessionId]);
 
   useEffect(() => {
@@ -97,7 +105,7 @@ export function DesignPreviewScreen() {
 
     closingRef.current = true;
     setContentReady(false);
-    deletePreviewSession(sessionId);
+    // 会话资源由 effect cleanup 在页面离开时释放。
 
     // Give the native WebView a committed unmount before exposing the editor again.
     closeFrameRef.current = requestAnimationFrame(() => {

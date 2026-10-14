@@ -2,8 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { deferred, hookHarness, interactionQueue, settle } from '../test-utils/hook-harness.mjs';
 
-const images = { renderedPreviewUri: 'latest', printImg1Uri: 'background', printImg2Uri: 'foreground' };
-const makeDraft = () => ({ product: { craftMode: 'dual', caseModelGlbUri: 'model' },
+import { loadDiyModule } from '../test-utils/diy-modules.mjs';
+const { createExportSignature } = loadDiyModule('@/features/diy/export/snapshot');
+const realSession = loadDiyModule('@/features/diy/preview/session');
+const makeImages = draft => ({ imageUri: 'latest', backgroundTextureUri: 'background',
+  foregroundTextureUri: draft.activeScene === 'background' ? undefined : 'foreground', activeScene: draft.activeScene,
+  draft: structuredClone(draft), expectedExportSignature: createExportSignature(draft) });
+const makeDraft = () => ({ activeScene: 'foreground', product: { craftMode: 'dual', caseModelGlbUri: 'model' },
   scenes: { background: { elements: [{ visible: true }] }, foreground: { elements: [{ visible: true }] } } });
 
 function previewSetup() {
@@ -15,20 +20,28 @@ function previewSetup() {
   const options = { draft: makeDraft(), getCurrentDraft: () => options.draft,
     router: { push: (route) => routes.push(route) }, closeAllEditorPopups: () => {},
     isDualMode: true, workspaceMode: 'overview',
-    captureOrderPrintImages: async (params) => { captures.push(params); return images; } };
+    capturePreviewTextures: async (params) => { captures.push(params); return makeImages(options.draft); } };
   const sessionBoundary = {
-    buildDiyPreviewTextures: (input) => ({ backgroundTextureUri: input.printImg1Uri, foregroundTextureUri: input.printImg2Uri }),
+    buildDiyPreviewTextures: realSession.buildDiyPreviewTextures,
+    deletePreviewSession: () => {},
     createPreviewSession: (session) => { sessions.push(session); return 'session-id'; },
   };
+  const released = [];
+  const appListeners = new Set();
+  const backListeners = new Set();
   const harness = hookHarness(new URL('./use-workspace-preview.ts', import.meta.url), 'useWorkspacePreview', {
-    'react-native': { Platform: { OS: 'android' }, InteractionManager: queue },
+    '@/features/diy/export/snapshot': { createExportSignature },
+    'react-native-view-shot': { releaseCapture: uri => released.push(uri) },
+    'react-native': { Platform: { OS: 'android' }, InteractionManager: queue,
+      AppState: { addEventListener: (_, listener) => { appListeners.add(listener); return { remove: () => appListeners.delete(listener) }; } },
+      BackHandler: { addEventListener: (_, listener) => { backListeners.add(listener); return { remove: () => backListeners.delete(listener) }; } } },
     '@/api': { case3dElapsedMs: () => 0, case3dTrace: () => {}, debugLog: () => {} },
     '@/components/ui/toast-service': { showGlobalToast: (message) => toasts.push(message) },
     '@/features/diy/document/queries': { hasRequiredDiyPreviewBackground: (_, content) => content.hasBackgroundContent,
       shouldShowDiyRingLayer: () => false },
     '@/features/diy/preview/session': sessionBoundary,
   });
-  return { ...harness, render: () => harness.render(options), queue, options, toasts, routes, sessions, captures, sessionBoundary };
+  return { ...harness, render: () => harness.render(options), queue, options, toasts, routes, sessions, captures, sessionBoundary, released, appListeners, backListeners };
 }
 
 test('预览背景门禁；同帧重复点击只排一次，使用最新截图且路由仅传 sessionId', async () => {
@@ -44,11 +57,29 @@ test('预览背景门禁；同帧重复点击只排一次，使用最新截图�
   assert.equal(h.queue.tasks.length, 1);
   h.queue.tasks[0].callback();
   await settle();
-  assert.equal(h.captures[0].textureResult, 'tmpfile');
+  assert.equal(h.captures[0].activeScene, 'foreground');
+  assert.equal(h.captures[0].isCancelled(), false);
   assert.equal(h.sessions[0].imageUri, 'latest');
   assert.equal(h.sessions[0].foregroundTextureUri, 'foreground');
   assert.equal(JSON.stringify(h.routes[0]), JSON.stringify({ pathname: '/design-preview', params: { sessionId: 'session-id' } }));
   assert.equal(h.render().previewing, false);
+});
+
+test('总览和精调均传活动场景：背景预览只取背景，前景保留双层', async () => {
+  for (const workspaceMode of ['overview', 'fine-editor']) {
+    for (const activeScene of ['background', 'foreground']) {
+      const h = previewSetup();
+      h.options.workspaceMode = workspaceMode;
+      h.options.draft.activeScene = activeScene;
+      await h.render().handleOpenPreview();
+      h.queue.tasks[0].callback(); await settle();
+      assert.equal(h.captures[0].activeScene, activeScene);
+      assert.equal(h.sessions[0].backgroundTextureUri, 'background');
+      assert.equal(h.sessions[0].foregroundTextureUri, activeScene === 'background' ? undefined : 'foreground');
+      assert.equal(h.sessions[0].imageUri, 'latest');
+      h.unmount();
+    }
+  }
 });
 
 test('预览失焦后，排队的旧任务不截图、不跳转', async () => {
@@ -66,35 +97,35 @@ test('预览截图中失焦再返回：旧任务不得释放新任务锁或生�
   const first = deferred();
   const second = deferred();
   let count = 0;
-  h.options.captureOrderPrintImages = () => (++count === 1 ? first.promise : second.promise);
+  h.options.capturePreviewTextures = () => (++count === 1 ? first.promise : second.promise);
   await h.render().handleOpenPreview();
   h.queue.tasks[0].callback();
   h.blur();
   h.focus();
   await h.render().handleOpenPreview();
   h.queue.tasks[1].callback();
-  first.resolve(images);
+  first.resolve(makeImages(h.options.draft));
   await settle();
   assert.equal(h.routes.length, 0);
   assert.equal(h.render().previewOpeningRef.current, true);
   await h.render().handleOpenPreview();
   assert.equal(h.queue.tasks.length, 2);
-  second.resolve(images);
+  second.resolve(makeImages(h.options.draft));
   await settle();
   assert.equal(h.routes.length, 1);
 });
 
-test('预览实时截图失败仍保留旧保存图片降级；无降级图片则提示并解锁', async () => {
+test('预览截图失败即提示解锁，即使存在旧保存图也不使用旧纹理', async () => {
   for (const fallback of [false, true]) {
     const h = previewSetup();
     if (fallback) Object.assign(h.options.draft, { renderedPreviewUri: 'saved', printImg1Uri: 'saved-print' });
-    h.options.captureOrderPrintImages = async () => { throw new Error('capture'); };
+    h.options.capturePreviewTextures = async () => { throw new Error('capture'); };
     await h.render().handleOpenPreview();
     h.queue.tasks[0].callback();
     await settle();
-    assert.equal(h.routes.length, fallback ? 1 : 0);
-    assert.equal(h.toasts.length, fallback ? 0 : 1);
-    if (fallback) assert.equal(h.sessions[0].imageUri, 'saved');
+    assert.equal(h.routes.length, 0);
+    assert.equal(h.toasts.length, 1);
+    assert.equal(h.sessions.length, 0);
     assert.equal(h.render().previewOpeningRef.current, false);
   }
 });
@@ -124,6 +155,57 @@ test('精调预览保留单/双层磁环契约，只有单层添加环下纹理�
     assert.equal(h.sessions[0].foregroundTextureUnderRing, isDualMode ? undefined : true);
     assert.equal(h.sessions[0].modelUrl, 'model');
   }
+});
+
+
+test('预览等待或截图期间进入后台：旧任务取消、临时图释放且不跳转', async () => {
+  for (const stage of ['waiting', 'capture']) {
+    const h = previewSetup();
+    const pending = deferred();
+    h.options.capturePreviewTextures = () => pending.promise;
+    await h.render().handleOpenPreview();
+    assert.equal([...h.backListeners][0](), true, '生成期间系统返回被消费');
+    if (stage === 'capture') h.queue.tasks[0].callback();
+    h.appListeners.forEach(fn => fn('background'));
+    if (stage === 'waiting') {
+      assert.equal(h.queue.tasks[0].cancelled, true);
+      h.queue.tasks[0].callback();
+    }
+    pending.resolve(makeImages(h.options.draft));
+    await settle();
+    assert.equal(h.routes.length, 0);
+    assert.equal(h.render().previewing, false);
+    if (stage === 'capture') assert.deepEqual(h.released, ['latest', 'background', 'foreground']);
+    assert.equal([...h.backListeners][0](), false);
+  }
+});
+
+test('截图返回到导航之间版本变化，报错并释放临时图；创建会话失败也释放', async () => {
+  for (const stage of ['edit', 'session']) {
+    const h = previewSetup();
+    if (stage === 'edit') h.options.capturePreviewTextures = async () => {
+      const images = makeImages(h.options.draft);
+      h.options.draft.product.modelName = 'changed';
+      return images;
+    };
+    else h.sessionBoundary.createPreviewSession = () => { throw new Error('create'); };
+    await h.render().handleOpenPreview();
+    h.queue.tasks[0].callback();
+    await settle();
+    assert.equal(h.routes.length, 0);
+    assert.equal(h.toasts.length, 1);
+    assert.deepEqual(h.released, ['latest', 'background', 'foreground']);
+    assert.equal(h.render().previewOpeningRef.current, false);
+  }
+});
+
+
+test('提交/离开等忙状态禁止启动预览，不创建队列与会话', async () => {
+  const h = previewSetup();
+  h.options.blocked = true;
+  await h.render().handleOpenPreview();
+  assert.equal(h.queue.tasks.length, 0);
+  assert.equal(h.render().previewing, false);
 });
 
 function leaveSetup({ platform = 'android', ...overrides } = {}) {
