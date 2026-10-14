@@ -88,6 +88,16 @@ export function restorePersistedDraftRenderedImages(draft: DiyDraft) {
 
   const assetsDirectory = getDraftAssetsDirectory(draft.draftId);
   draft.assets = draft.assets.map((asset) => {
+    // 只恢复当前草稿持有的预览副本；文件丢失时丢弃字段，让画布回退原图。
+    let previewUri: string | undefined;
+    if (asset.previewUri) {
+      try {
+        const fileName = decodeURIComponent(asset.previewUri.split(/[?#]/, 1)[0]?.split('/').pop() ?? '');
+        const preview = fileName ? new File(assetsDirectory, fileName) : undefined;
+        if (preview?.exists) previewUri = preview.uri;
+      } catch { /* 非法路径与缺失预览不影响原图恢复。 */ }
+    }
+    asset = { ...asset, previewUri };
     try {
       const currentFile = new File(asset.uri);
       if (currentFile.exists) {

@@ -89,7 +89,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     updateSelectedTransform,
     finishElementGesture,
     shouldShowFineEditorRingLayer,
-    assetUriMap,
+    canvasAssetUriMap,
     editingTextElement,
     selectedImageElement,
     imageOutlineEditor,
@@ -200,7 +200,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         <DiyEditorOverview
           draft={draft}
           mode={mode}
-          assetUriMap={assetUriMap}
+          assetUriMap={canvasAssetUriMap}
           submitting={submitting}
           previewing={previewing}
           onBack={handleRequestLeave}
@@ -361,7 +361,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               outlinePreview={outlinePreview}
               textColorPreview={textColorPreview}
               textStylePreview={textStylePreview}
-              assetUriMap={assetUriMap}
+              assetUriMap={canvasAssetUriMap}
               onPressElement={handlePressElement}
               onPressEmpty={() => selectElement(undefined)}
               onBeginGesture={beginElementGesture}
@@ -486,7 +486,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         onClose={closeTool}
         layers={orderedLayerElements}
         selectedElementId={selectedElement?.id}
-        assetUriMap={assetUriMap}
+        assetUriMap={canvasAssetUriMap}
         onSelectLayer={selectElement}
         onBringLayerToFront={handleBringLayerToFront}
         onSendLayerToBack={handleSendLayerToBack}

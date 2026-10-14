@@ -11,10 +11,9 @@ import {
   createDiyId,
   buildDraftSummary,
 } from '../document/queries';
-import { deleteFileIfExists } from '@/utils/file-system';
 import { DIY_MAX_TOTAL_ELEMENTS } from '../document/constants';
 import { getAccessToken } from '@/api';
-import { copyLocalImageToDraft, prependDraftAsset, removeDraftAsset } from './assets';
+import { copyLocalImageToDraft, prependDraftAsset, removeDraftAsset, discardUnreferencedDraftAssets, saveDraftWithNewAsset } from './assets';
 import type { LocalDraftAssetInput } from './assets';
 import { loadDiyDraft, saveDiyDraft } from './storage';
 import { uploadCutoutAssetToRemote, listRemoteCutoutItems, getAssetFileNameFromUri } from './cutout-service';
@@ -180,7 +179,8 @@ export async function replaceImageWithCutoutResult(params: {
   draft.status = 'editing';
   draft.updatedAt = now;
 
-  const savedDraft = await saveDiyDraft(draft);
+  const savedDraft = await saveDraftWithNewAsset(draft, cutoutAsset);
+  if (!savedDraft) return null;
 
   return {
     draft: savedDraft,
@@ -217,36 +217,42 @@ export async function storePendingCutoutAsset(params: {
     source: 'generated',
     derivedFromAssetId: params.derivedFromAssetId,
   });
-  const uploadedAsset = await uploadCutoutAssetToRemote(localSavedAsset);
-  const remoteUri = uploadedAsset.remoteUri;
+  let savedAsset: DiyDraftAsset | undefined;
+  try {
+    const uploadedAsset = await uploadCutoutAssetToRemote(localSavedAsset);
+    const remoteUri = uploadedAsset.remoteUri;
 
-  if (!remoteUri) {
-    throw new Error('抠图失败，请稍后重试。');
+    if (!remoteUri) {
+      throw new Error('抠图失败，请稍后重试。');
+    }
+
+    savedAsset = await persistRemoteCutoutAsset({
+      draftId: params.draftId,
+      remoteId: uploadedAsset.remoteId,
+      remoteUri,
+      fileName: params.name || uploadedAsset.fileName,
+      width: uploadedAsset.width,
+      height: uploadedAsset.height,
+      derivedFromAssetId: params.derivedFromAssetId,
+    });
+
+    prependDraftAsset(draft, savedAsset);
+    markPendingCutout(draft, savedAsset.id, params.scene);
+    clearDraftRenderedImages(draft);
+    draft.status = 'editing';
+    draft.updatedAt = createNowIsoString();
+
+    const savedDraft = await saveDraftWithNewAsset(draft, savedAsset);
+    if (!savedDraft) return null;
+
+    return {
+      draft: savedDraft,
+      asset: savedAsset,
+    };
+  } finally {
+    // 上传源从不写入 JSON；结果只有确认未被引用时才回收，保留索引失败后的有效素材。
+    await discardUnreferencedDraftAssets(params.draftId, [localSavedAsset, ...(savedAsset ? [savedAsset] : [])]);
   }
-
-  const savedAsset = await persistRemoteCutoutAsset({
-    draftId: params.draftId,
-    remoteId: uploadedAsset.remoteId,
-    remoteUri,
-    fileName: params.name || uploadedAsset.fileName,
-    width: uploadedAsset.width,
-    height: uploadedAsset.height,
-    derivedFromAssetId: params.derivedFromAssetId,
-  });
-  deleteFileIfExists(localSavedAsset.uri);
-
-  prependDraftAsset(draft, savedAsset);
-  markPendingCutout(draft, savedAsset.id, params.scene);
-  clearDraftRenderedImages(draft);
-  draft.status = 'editing';
-  draft.updatedAt = createNowIsoString();
-
-  const savedDraft = await saveDiyDraft(draft);
-
-  return {
-    draft: savedDraft,
-    asset: savedAsset,
-  };
 }
 
 /**

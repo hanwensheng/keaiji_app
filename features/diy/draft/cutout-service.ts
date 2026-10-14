@@ -3,7 +3,7 @@
  * 不读写草稿；网络结果由 cutout 流程在用户确认后提交。
  */
 import { readRemoteString, readRemoteNumber, extractRemoteArray } from '@/utils/remote-data';
-import { readFileBytes, createMultipartFilePart } from '@/utils/file-system';
+import { readFileBytes, createMultipartFilePart, deleteFileIfExists } from '@/utils/file-system';
 import type { DiyDraftAsset } from '../document/types';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { getAccessToken, unwrapApiResult } from '@/api';
@@ -147,7 +147,7 @@ function isCutoutAssetWithinUploadLimit(params: {
 }
 
 /** 合规原图直接上传；否则分轮缩小和压缩，达到限制立即返回，耗尽轮次则抛错。 */
-async function prepareCutoutAssetForUpload(asset: DiyDraftAsset) {
+async function prepareCutoutAssetForUpload(asset: DiyDraftAsset, temporaryUris: Set<string>) {
   let workingUri = asset.uri;
   let workingWidth = Math.max(1, asset.width || 1);
   let workingHeight = Math.max(1, asset.height || 1);
@@ -195,6 +195,7 @@ async function prepareCutoutAssetForUpload(asset: DiyDraftAsset) {
         compress,
         format: SaveFormat.JPEG,
       });
+      if (result.uri !== asset.uri) temporaryUris.add(result.uri);
       fileSize = await getLocalFileSize(result.uri);
 
       if (
@@ -228,9 +229,10 @@ export async function uploadCutoutAssetToRemote(asset: DiyDraftAsset) {
     throw new Error('请先登录后再使用抠图。');
   }
 
+  const temporaryUris = new Set<string>();
   try {
     // 抠图服务对上传体积和分辨率敏感，先在本地压到约束范围内。
-    const uploadAsset = await prepareCutoutAssetForUpload(asset);
+    const uploadAsset = await prepareCutoutAssetForUpload(asset, temporaryUris);
     const formData = new FormData();
     formData.append(
       'file',
@@ -263,6 +265,12 @@ export async function uploadCutoutAssetToRemote(asset: DiyDraftAsset) {
     };
   } catch (error) {
     throw error instanceof Error ? error : new Error('抠图失败，请稍后重试。');
+  } finally {
+    // multipart 上传结束后才释放压缩图；原图不属于本次派生任务。
+    for (const uri of temporaryUris) {
+      try { deleteFileIfExists(uri); }
+      catch (error) { console.warn('DIY 清理抠图上传临时图失败', error); }
+    }
   }
 }
 

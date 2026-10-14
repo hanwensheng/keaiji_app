@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 
 import { debugLog } from '@/api';
 import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
+import { retainDiyCanvasVariants } from '@/features/diy/image/canvas-variant-cache';
 import { resolveDiyCanvasPreviewUri } from '@/features/diy/image/canvas-preview-cache';
 import type { DiyElement } from '@/features/diy/document/types';
 import { getDiyFlippedImageVariantKey, resolveDiyFlippedImageUri } from '@/features/diy/image/flipped-image-cache';
@@ -38,6 +39,8 @@ export function useCanvasResources({
   showCaseOverlay, transparentBackground, caseBaseImageUri, caseBackImageUri,
   caseLineImageUri, caseRingImageUri, caseMaskImageUri, onRenderReadyChange,
 }: CanvasResourceOptions) {
+  useEffect(() => retainDiyCanvasVariants(), []);
+
   const [resolvedCaseBaseImageUri, setResolvedCaseBaseImageUri] = useState(caseBaseImageUri);
   const [resolvedCaseBackImageUri, setResolvedCaseBackImageUri] = useState(caseBackImageUri);
   // 线稿图仅用于展示与圆角检测，统一走 OSS 缩略图(低清)，避免纯 JS 解码高清线稿

@@ -4,15 +4,24 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 function load({ size, manipulate }) {
-  const module = { exports: {} };
-  const code = ts.transpileModule(readFileSync(new URL('./canvas-preview-cache.ts', import.meta.url), 'utf8'), {
+  const dependencies = {
+    'react-native': { Image: { getSize: (uri, ok, fail) => { try { ok(...size(uri)); } catch (e) { fail(e); } } } },
+    'expo-image-manipulator': { manipulateAsync: manipulate, SaveFormat: { PNG: 'png' } },
+    '@/utils/file-system': { IS_WEB: false, deleteFileIfExists() {} },
+  };
+  function read(path) {
+    const module = { exports: {} };
+    const code = ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  runInNewContext(code, { module, exports: module.exports, require(name) {
-    if (name === 'react-native') return { Image: { getSize: (uri, ok, fail) => { try { ok(...size(uri)); } catch (e) { fail(e); } } } };
-    if (name === 'expo-image-manipulator') return { manipulateAsync: manipulate, SaveFormat: { PNG: 'png' } };
-    throw new Error(name);
-  } }); return module.exports;
+    }).outputText;
+    runInNewContext(code, { module, exports: module.exports, console, require(name) {
+      if (name in dependencies) return dependencies[name];
+      throw new Error(name);
+    } });
+    return module.exports;
+  }
+  dependencies['./canvas-variant-cache'] = read('./canvas-variant-cache.ts');
+  return read('./canvas-preview-cache.ts');
 }
 test('普通图与透明抠图按长边 1024 等比 PNG 预览，小图不放大且原图不变', async () => {
   const calls = [], reads = [];

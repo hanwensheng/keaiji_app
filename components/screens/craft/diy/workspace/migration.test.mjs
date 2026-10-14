@@ -109,6 +109,8 @@ test('顶部栏与可视区展开后布局一致，导出画布仍是可视区�
   for (const node of findNodes(newBody, (node) => ts.isJsxSelfClosingElement(node) && node.tagName.getText(newSource) === 'WorkspaceExportCanvas')) {
     newReturn = newReturn.replace(node.getText(newSource), '<ExportCanvas />');
   }
+  // H4 只允许显示素材改用持久预览；原图业务/导出边界由专项回归验证。
+  newReturn = newReturn.replaceAll('assetUriMap={canvasAssetUriMap}', 'assetUriMap={assetUriMap}');
   newReturn = newReturn.replace(/<WorkspacePreviewLock[^>]*\/>/g, '');
   newReturn = newReturn.replaceAll('DiyWorkspaceLayersPanel', 'DiyLayersPanel')
     .replace(headerUse.getText(newSource), header)

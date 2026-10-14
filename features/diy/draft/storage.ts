@@ -44,8 +44,11 @@ const draftSaveQueues = new Map<string, Promise<unknown>>();
 /** 清空全部草稿时递增；已排队任务在执行前发现代次变化就放弃落盘。 */
 let draftStorageGeneration = 0;
 
-/** 全量清空时记录的 ID，防止旧页面再次提交同一草稿快照。 */
+/** 删除/全量清空记录的 ID，防止旧页面再次提交同一草稿快照。失败删除仍可重试。 */
 const clearedDraftIds = new Set<string>();
+const draftDeleteTasks = new Map<string, Promise<void>>();
+// 多草稿共用一份索引，必须将读改写整体排队，不能只串行 setItem。
+let draftIndexQueue: Promise<void> = Promise.resolve();
 
 /** 共享初始化任务，避免多个入口同时读写结构版本。失败后允许重试。 */
 let draftSchemaReadyTask: Promise<void> | null = null;
@@ -138,7 +141,9 @@ export async function readDiyDraftIndex() {
   }
 
   if (JSON.stringify(storedItems) !== JSON.stringify(nextItems)) {
-    await writeDiyDraftIndex(nextItems);
+    // 队首先重读，避免规范化旧索引覆盖另一草稿刚完成的保存。
+    await updateDiyDraftIndex((items) => items.filter((item, index) =>
+      items.findIndex((candidate) => candidate.draftId === item.draftId) === index));
   }
 
   const activeDraftId = await getActiveDiyDraftId();
@@ -157,26 +162,29 @@ export async function readDiyDraftIndex() {
 /**
  * 删除指定草稿，并同步清理索引和当前激活态。
  */
-export async function deleteDiyDraft(draftId: string) {
-  if (!(await isDraftIdInCurrentScope(draftId))) {
-    return;
-  }
-
-  deleteDraftDirectory(draftId);
-
-  const items = await readDiyDraftIndex();
-  const nextItems = items.filter((item) => item.draftId !== draftId);
-  await writeDiyDraftIndex(nextItems);
-
-  const activeDraftId = await getActiveDiyDraftId();
-
-  if (activeDraftId === draftId) {
-    if (nextItems[0]?.draftId) {
-      await setActiveDiyDraftId(nextItems[0].draftId);
-    } else {
-      await clearActiveDiyDraftId();
+export function deleteDiyDraft(draftId: string) {
+  const existing = draftDeleteTasks.get(draftId);
+  if (existing) return existing;
+  // 在第一个 await 前封锁写入；已启动 native/Web 写入无法取消，等待尾任务再删。
+  clearedDraftIds.add(draftId);
+  const pendingSave = draftSaveQueues.get(draftId);
+  const task = (async () => {
+    await pendingSave?.catch(() => undefined);
+    // 另一草稿的索引写入可能已过滤此 ID；仍须清理其当前 v3 文件，不能靠索引跳过。
+    await deleteDraftDirectory(draftId);
+    await updateDiyDraftIndex((items) => items.filter((item) => item.draftId !== draftId));
+    const activeDraftId = await getActiveDiyDraftId();
+    if (activeDraftId === draftId) {
+      const nextItems = await readStoredDiyDraftIndex();
+      if (nextItems[0]?.draftId) await setActiveDiyDraftId(nextItems[0].draftId);
+      else await clearActiveDiyDraftId();
     }
-  }
+  })();
+  draftDeleteTasks.set(draftId, task);
+  void task.finally(() => {
+    if (draftDeleteTasks.get(draftId) === task) draftDeleteTasks.delete(draftId);
+  }).catch(() => undefined);
+  return task;
 }
 
 /**
@@ -206,11 +214,19 @@ export async function duplicateDiyDraft(draftId: string) {
     const nextFileName = asset.fileName || `asset_${index}${resolveAssetExtension({ uri: asset.uri, mimeType: asset.mimeType })}`;
 
     assetIdMap.set(asset.id, nextAssetId);
+    // 预览必须归新草稿所有；复制失败宁可回退原图，不能引用源草稿的派生文件。
+    const copiedPreviewUri = asset.previewUri ? copyDraftFileToDirectory({
+      sourceUri: asset.previewUri,
+      directory: assetsDirectory,
+      fileName: `${nextAssetId}_preview.png`,
+    }) : undefined;
 
     return {
       ...asset,
       id: nextAssetId,
       fileName: nextFileName,
+      previewUri: assetsDirectory && copiedPreviewUri?.startsWith(assetsDirectory.uri + '/')
+        ? copiedPreviewUri : undefined,
       uri:
         copyDraftFileToDirectory({
           sourceUri: asset.uri,
@@ -300,8 +316,17 @@ export async function duplicateDiyDraft(draftId: string) {
 /**
  * 写回草稿索引。
  */
-async function writeDiyDraftIndex(items: DiyDraftIndexItem[]) {
-  await AsyncStorage.setItem(DIY_DRAFT_INDEX_STORAGE_KEY, JSON.stringify(items));
+function updateDiyDraftIndex(update: (items: DiyDraftIndexItem[]) => DiyDraftIndexItem[]) {
+  const generation = draftStorageGeneration;
+  const task = draftIndexQueue.then(async () => {
+    if (generation !== draftStorageGeneration) return;
+    const items = await readStoredDiyDraftIndex();
+    if (generation !== draftStorageGeneration) return;
+    const nextItems = update(items).filter((item) => !clearedDraftIds.has(item.draftId));
+    await AsyncStorage.setItem(DIY_DRAFT_INDEX_STORAGE_KEY, JSON.stringify(nextItems));
+  });
+  draftIndexQueue = task.catch(() => undefined);
+  return task;
 }
 
 /**
@@ -343,6 +368,7 @@ export async function clearAllDiyDrafts() {
   if (pendingSaves.length > 0) {
     await Promise.all(pendingSaves.map((task) => task.catch(() => undefined)));
   }
+  await draftIndexQueue;
 
   const storageKeys = await AsyncStorage.getAllKeys();
   const draftKeys = storageKeys.filter(
@@ -381,20 +407,22 @@ function buildDraftIndexItem(draft: DiyDraft): DiyDraftIndexItem {
  * 将草稿更新到索引中。
  */
 async function upsertDraftIndex(draft: DiyDraft) {
-  const items = await readDiyDraftIndex();
-  const nextItem = buildDraftIndexItem(draft);
-  const existingIndex = items.findIndex((item) => item.draftId === draft.draftId);
-  const nextItems = [...items];
+  await ensureCurrentDiyDraftSchema();
+  await updateDiyDraftIndex((items) => {
+    const nextItem = buildDraftIndexItem(draft);
+    const existingIndex = items.findIndex((item) => item.draftId === draft.draftId);
+    const nextItems = [...items];
 
-  if (existingIndex >= 0) {
-    // 保存已有设计只更新原位置，不能因为编辑时间变化打乱用户的机型 Tab 顺序。
-    nextItems[existingIndex] = nextItem;
-  } else {
-    // 新设计追加到末尾；创建完成后页面会单独切换 activeDraftId。
-    nextItems.push(nextItem);
-  }
+    if (existingIndex >= 0) {
+      // 保存已有设计只更新原位置，不能因为编辑时间变化打乱用户的机型 Tab 顺序。
+      nextItems[existingIndex] = nextItem;
+    } else {
+      // 新设计追加到末尾；创建完成后页面会单独切换 activeDraftId。
+      nextItems.push(nextItem);
+    }
 
-  await writeDiyDraftIndex(nextItems);
+    return nextItems;
+  });
 }
 
 /**
@@ -453,9 +481,23 @@ export async function saveDiyDraft(draft: DiyDraft) {
   }
 }
 
-/**
- * 读取本地草稿。
- */
+/** 素材失败清理直接检查 JSON，不依赖可能写入失败的摘要索引；读取失败必须向上传递。 */
+export async function readPersistedDraftAssets(draftId: string): Promise<DiyDraft['assets']> {
+  const raw = IS_WEB
+    ? await AsyncStorage.getItem(getDraftStorageKey(draftId))
+    : await (async () => {
+        const file = getDraftFile(draftId);
+        return file.exists ? file.text() : null;
+      })();
+  if (!raw) return [];
+  const parsed = JSON.parse(raw) as DiyDraft;
+  if (!isValidDiyDraftShape(parsed) || parsed.schemaVersion !== DIY_DRAFT_SCHEMA_VERSION) {
+    throw new Error('无法确认草稿素材引用，保留文件');
+  }
+  return parsed.assets;
+}
+
+/** 读取本地草稿，恢复当前沙盒文件地址。 */
 async function loadDiyDraftFile(draftId: string) {
   try {
     const raw = IS_WEB

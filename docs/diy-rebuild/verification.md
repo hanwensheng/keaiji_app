@@ -52,7 +52,7 @@
 代码批次按影响选择相关用例；完整回归执行下列命令（包含子目录测试）。纯文档改动检查链接、差异与必跑静态检查即可。
 
 ```bash
-node --test --test-reporter=dot components/diy-canvas/*.test.mjs components/screens/craft/diy/image-crop/migration.test.mjs components/screens/craft/diy/workspace/*.test.mjs components/screens/craft/diy/workspace/components/*.test.mjs components/screens/craft/diy/workspace/export/*.test.mjs components/screens/craft/diy/workspace/save/*.test.mjs components/screens/craft/diy/workspace/navigation/*.test.mjs components/screens/craft/diy/workspace/submit/*.test.mjs features/diy/image/canvas-parsing.test.mjs features/diy/image/flipped-image-cache.test.mjs features/diy/image/image-format.test.mjs features/diy/draft/storage.test.mjs features/diy/editor/editor.test.mjs features/diy/export/*.test.mjs features/diy/preview/*.test.mjs
+node --test --test-reporter=dot components/diy-canvas/*.test.mjs components/screens/craft/diy/image-crop/migration.test.mjs components/screens/craft/diy/workspace/*.test.mjs components/screens/craft/diy/workspace/components/*.test.mjs components/screens/craft/diy/workspace/export/*.test.mjs components/screens/craft/diy/workspace/save/*.test.mjs components/screens/craft/diy/workspace/navigation/*.test.mjs components/screens/craft/diy/workspace/submit/*.test.mjs features/diy/image/*.test.mjs features/diy/draft/storage.test.mjs features/diy/editor/editor.test.mjs features/diy/export/*.test.mjs features/diy/preview/*.test.mjs
 node scripts/check-diy-legacy-imports.mjs
 npm run lint
 npx tsc --noEmit
@@ -155,7 +155,7 @@ P1–P5 中的低清、场景取层和解耦策略是 H 目标；当前先验证
 
 ### 3.4 大图专项
 
-原图/previewUri 双份是 H 目标，当前尚未完整实施；以未来完整变体契约验收，不据局部翻转优化勾选整个大图专项。
+原图/previewUri 持久双份已接入 native 大图导入与工作区显示；小图、Web、失败/缺失预览回退原图。以下为设备验收目标，尚未据自动用例勾选。
 
 2026-10-13 已局部限制可见 SVG 的翻转 PNG 长边为 1536（小图不放大），不修改原图或草稿结构，尚未覆盖普通未翻转图片的预览变体，也未交付 B4 的 previewUri 字段契约。新增 `node --test features/diy/image/flipped-image-cache.test.mjs` 三项测试与 workspace 局部 SVG 刷新回归，DIY 共 94 项通过。双端追加人工步骤：两图编辑页分别快速连点水平、垂直及交替点击各 10 次，最终方向按点击奇偶与最后状态一致；检查另一图层/线稿不闪烁、随后拖动跟手；带透明抠图与描边重复操作，立即保存/重开并比对高清导出。Inspector 已确认双端加载代码；ADB 无设备且缺少 Computer Use 触摸工具，以上人工步骤仍待验。
 
@@ -164,7 +164,7 @@ P1–P5 中的低清、场景取层和解耦策略是 H 目标；当前先验证
 | B1 | 导入 >10 MB 单图，拖动/缩放/旋转 | 帧率不明显掉档，无卡死 |
 | B2 | 同一元素水平/垂直翻转 | 无残影、无透明副本 |
 | B3 | 导出印刷图 | 清晰度不下降（导出去原图，非预览变体） |
-| B4 | 草稿 JSON | `assets[].uri` 为原图、`previewUri` 为预览变体，宽高比一致 |
+| B4 | 草稿 JSON | `assets[].uri` 为原图；native 大图成功生成时 `previewUri` 为草稿私有 PNG，宽高比一致；小图/Web/失败允许缺省并回退原图 |
 
 ## 4. 等价性断言（不止截图）
 
@@ -240,3 +240,29 @@ Android 描边粗细后续：实际导出 PNG 中绿色矩形上/下沿约 17px�
 - 四组合（单双层 × 裸壳/磁环）待验：背景 360 不出现前景；前景 360 双层叠加；模型失败的平面降级同场景；返回编辑、保存重开和印刷图内容/尺寸保持正确。
 - 设备阻塞：环境没有技能要求的 Computer Use/node_repl，未执行双端交互、游客/短信路线及首帧像素验收；静态与 Hook 测试不替代这些验收。
 - 影响报告脚本 scripts/impact-report.sh 在当前仓库不存在，已按调用链手动确认影响域为 DIY 可见画布、编辑器导航与预览会话映射；未触及 API/持久化/工厂合成/原生/Viewer bundle。
+
+### 2026-10-14：H4 变体会话验证
+
+- 第 2 节完整命令扩展为 image/*.test.mjs，169 项通过；新增 6 项缓存生命周期与 1 项宿主接线测试。覆盖多宿主共享/最后卸载清理、effect 重放、真实退出重入、原生晚到/排队取消/新会话保护、普通与翻转共用队列、预解码失败及删除异常、web 不删本地文件；既有尺寸/翻转/串行/重试断言继续执行生产模块。
+- npm run lint：0 错误/19 项既有警告；npx tsc --noEmit、git diff --check 通过；node scripts/check-diy-legacy-imports.mjs：452 个源文件/0 条。
+- 双端补验：四组合进入总览/精调，翻转、切场景、打开相册和后台恢复；退出所有画布后确认生成 PNG 释放，重入正常生成；保存重开及高清导出尺寸/清晰度不变。记录退出前后临时文件和峰值内存。缺 Computer Use/node_repl，全部设备项待验，不据 JS mock 宣称 GPU/原生图片缓存已释放。
+- B4 的持久 previewUri 契约尚未交付；原图字节生命周期、会话内废弃变体逐项释放及强杀后清理仍后置。
+
+### 2026-10-14：H4 持久素材预览验证
+
+- 完整自动命令 175 项通过（本批新增 6 项）；TypeScript 通过，lint 0 错误/19 项既有警告；旧领域引入门禁 454 个源文件/0 条；diff 检查通过。
+- 新用例运行生产素材/存储模块与工作区实际 map 表达式：大图持久化/重开/独立复制/删除，沙盒路径恢复/预览缺失回退，小图/Web 不生成，生成/复制失败回退，复制失败不借用源路径，待确认抠图临时与结果预览清理，显示使用预览而抠图/隐藏截图使用原图。mock 文件系统与 image-manipulator 不证明真实 PNG Alpha 或原生图片缓存行为。
+- 双端待验：>10MB 图片导入、翻转、描边、切场景；保存重开确认 JSON assets[].uri 保持原图且大图 previewUri 在草稿目录；复制设计后删除源设计，副本仍正常；移除预览文件重开，画布回退；对照高清印刷像素尺寸/清晰度/透明边缘；游客与短信回跳。缺 Computer Use/node_repl，本批未操作模拟器。
+- 存储失败孤儿文件、导入取消与原图字节锁、强杀后临时文件、会话内废弃临时变体逐项回收仍待治理；H4 未标记整体验收通过。
+
+### 2026-10-14：C 单草稿删除与索引并发
+
+- 统一命令 181 项通过（新增 6 项）；TypeScript 通过，lint 0 错误/19 项既有警告；引入门禁 454 个源文件/0 条。
+- 运行生产 storage/files 模块，用受控 Promise 卡在 native 索引写入、Web JSON 写入和 removeItem：验证删除等待、排队/晚到拒绝、重复删除共享、失败重试、其他草稿保存保留及并发创建/删除不丢索引。自动化不证明原生强杀事务或真实触摸。
+- Android 2509FPN0BC/7f4e5881，当前仓库 Metro 已存在，使用现有 Dev Client；可达观察包括新建 iPhone 17 Pro Max 草稿、精调确认返回与首页恢复。设备系统 SwitchAccessService 拦截输入，经用户授权临时关闭后完成删除专项，测试后已恢复并核对。截图工具 SCREENSHOT_FAILED，采用主屏 ADB 文件截图与每步新 UI 树排查，未执行 Simulator。
+- 专项通过：新测试草稿删除、切回剩余草稿、目录由 3 个变为原有 2 个、Refresh 后未复活、另一草稿可切换。见[设备证据](./evidence/2026-10-14-android-draft-delete/README.md)。待补：设备精确并发、后台恢复/强杀、最后测试草稿删除回空状态、单/双层和磁环组合、iOS 及游客/短信路线。不得删除用户原有样本作为测试。
+
+### 2026-10-14：D/H4 素材失败与取消清理
+
+- 2026-10-14 S7-D/H4 素材失败清理：assets.ts 清理部分复制失败目标，按草稿 JSON 的素材 ID/URI 保护已提交文件；JSON 写入失败回收本次新原图/预览，索引失败或引用读取失败保留文件。导入/抠图确认只在 JSON 实际包含新素材时返回成功，删除/清空后的晚到导入返回 null 并回收新文件。cutout.ts 在待确认流程结束时回收上传源和未提交结果；cutout-service.ts 在上传结束后释放本次全部压缩临时图。取消待确认素材先保存引用再清文件；JSON 失败保留原引用/文件供重试，仅索引失败且 JSON 已移除引用仍清理文件。192 项自动回归、TypeScript 通过，lint 0 错误/19 项既有警告；454 个源文件无旧领域外部引入。v3 schema/键、UI、订单/工厂/3D/原生配置不变。ADB 当前无连接设备，本批未改辅助设置、未完成新增真机验证；Simulator 缺 Computer Use/node_repl，未执行。裁剪页临时输出、强杀后遗留文件、会话内移除素材即时释放、并发编辑快照覆盖及双端全验收仍待治理。
+- 自动故障注入和受控 content 字节读取检查参见 draft/storage.test.mjs；当前完整命令为第 2.1 节。待设备补验相册取消无新增、普通图导入/重开、当前图片抠图取消/确认、保存失败重试及双端四组合；不把 mock 验证记为真机通过。

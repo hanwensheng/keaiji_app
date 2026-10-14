@@ -22,6 +22,16 @@ const queries = load('../../features/diy/document/queries.ts', {
 const image = { id: 'image', type: 'image', assetId: 'a', scene: 'background', visible: true,
   transform: { x: 0, y: 0, width: 100, height: 200, rotation: 0 }, outlineWidth: 0 };
 const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+test('资源宿主持有变体会话，重绘不重复获取，卸载释放所有权', () => {
+  let retained = 0, released = 0;
+  const h = resourceHarness({ retain() { retained++; return () => { released++; }; } });
+  h.render(); h.render({ backgroundElements: [image], assetUriMap: { a: 'original' } });
+  assert.equal(retained, 1);
+  assert.equal(released, 0);
+  h.unmount();
+  assert.equal(released, 1);
+});
 function deferred() {
   let resolve;
   const promise = new Promise((done) => { resolve = done; });
@@ -29,7 +39,7 @@ function deferred() {
 }
 
 // 执行真实 Hook 的状态、依赖与 cleanup；异步边界用可控 Promise，不复制资源规则。
-function resourceHarness({ cache = async (uri) => uri, clip = async () => undefined, flip = async (uri) => uri, preview = async (uri) => uri } = {}) {
+function resourceHarness({ cache = async (uri) => uri, clip = async () => undefined, flip = async (uri) => uri, preview = async (uri) => uri, retain = () => () => {} } = {}) {
   const slots = [];
   let cursor = 0, dirty = false, writes = 0, effects = [], lastOptions;
   const react = {
@@ -60,6 +70,7 @@ function resourceHarness({ cache = async (uri) => uri, clip = async () => undefi
   const { useCanvasResources: renderResources } = load('./use-canvas-resources.ts', {
     react, 'react-native': { Platform: { OS: 'ios' } }, '@/api': { debugLog() {} },
     '@/features/app-cache/model-cache': { resolveCachedDeviceAssetUri: cache },
+    '@/features/diy/image/canvas-variant-cache': { retainDiyCanvasVariants: retain },
     '@/features/diy/image/canvas-preview-cache': { resolveDiyCanvasPreviewUri: preview },
     '@/features/diy/image/flipped-image-cache': {
       getDiyFlippedImageVariantKey: (uri, x, y) => `${uri}:${x}:${y}`, resolveDiyFlippedImageUri: flip,

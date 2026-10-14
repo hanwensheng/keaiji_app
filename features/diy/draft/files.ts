@@ -96,8 +96,7 @@ export function ensureDraftDirectories(draftId: string):
  */
 export function deleteDraftDirectory(draftId: string) {
   if (IS_WEB) {
-    void AsyncStorage.removeItem(getDraftStorageKey(draftId));
-    return;
+    return AsyncStorage.removeItem(getDraftStorageKey(draftId));
   }
 
   deleteDirectoryIfExists(getDraftDirectory(draftId));

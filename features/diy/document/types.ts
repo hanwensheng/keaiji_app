@@ -64,6 +64,8 @@ export type DiyDraftAsset = {
   fileName: string;
   /** 资产本地 URI。 */
   uri: string;
+  /** 草稿目录内的受控预览 PNG；缺失时显示回退原图，印刷与抠图始终读取 uri。 */
+  previewUri?: string;
   /** 资产 MIME 类型。 */
   mimeType?: string | null;
   /** 资产宽度。 */

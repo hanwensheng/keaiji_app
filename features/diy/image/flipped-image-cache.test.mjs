@@ -5,16 +5,24 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 
 function load({ getSize, manipulateAsync }) {
-  const module = { exports: {} };
-  const code = ts.transpileModule(readFileSync(new URL('./flipped-image-cache.ts', import.meta.url), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  runInNewContext(code, { module, exports: module.exports, require(name) {
-    if (name === 'react-native') return { Image: { getSize } };
-    if (name === 'expo-image-manipulator') return { manipulateAsync, FlipType: { Horizontal: 'horizontal', Vertical: 'vertical' }, SaveFormat: { PNG: 'png' } };
-    throw new Error(name);
-  } });
-  return module.exports;
+  const native = {
+    'react-native': { Image: { getSize } },
+    '@/utils/file-system': { IS_WEB: false, deleteFileIfExists() {} },
+    'expo-image-manipulator': { manipulateAsync, FlipType: { Horizontal: 'horizontal', Vertical: 'vertical' }, SaveFormat: { PNG: 'png' } },
+  };
+  function read(name, dependencies) {
+    const module = { exports: {} };
+    const code = ts.transpileModule(readFileSync(new URL(name, import.meta.url), 'utf8'), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    runInNewContext(code, { module, exports: module.exports, console, require(name) {
+      if (name in dependencies) return dependencies[name];
+      throw new Error(name);
+    } });
+    return module.exports;
+  }
+  const cache = read('./canvas-variant-cache.ts', native);
+  return read('./flipped-image-cache.ts', { ...native, './canvas-variant-cache': cache });
 }
 
 test('翻转预览先按长边缩小并保留 PNG，小图不放大，原图 URI 不变', async () => {

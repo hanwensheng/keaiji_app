@@ -269,3 +269,15 @@ export type DiyCanvasHitAreaProps = {
 - 预览：activeScene 由编辑器总览和精调入口统一传入，双层 background 只传 backgroundTextureUri；foreground/未传沿用完整映射。首页及订单不传 activeScene，沿用已保存印刷图。默认画质与 Runtime 配置一致；不同画质复用同一纹理最大边常量。
 - Session 实际函数仍为 createPreviewSession/readPreviewSession/deletePreviewSession；createPreviewSession(payload, dispose?) 可选清理函数只在内存保存，不进入路由。编辑器传清理函数，首页不传；删除先移除条目再释放，重复删除幂等。预览页离开释放临时纹理，effect 重放不提前删同一会话。
 - 编辑器实时预览失败提示重试，不回退旧持久图；保留受限尺寸 composite 供无模型/模型失败的平面降级，背景场景 composite 同样排除前景。所有临时图只归 Session，不能拿来回填印刷字段。
+
+## 2026-10-14 H4 画布变体内部生命周期
+
+- canvas-preview-cache / flipped-image-cache 的调用签名保持不变；共同依赖 image/canvas-variant-cache.ts，使用同一原生队列和会话内尺寸缓存。预览输出仍只在内存中，不新增 assets[].previewUri 字段。
+- retainDiyCanvasVariants() 返回幂等释放函数，由画布资源 Hook 的 effect 持有。最后宿主卸载后微任务清理生成文件与缓存；同帧重挂保留。退出后的旧任务拒绝，已启动 native 输出晚到时删除，新会话仍等待原生尾任务，不能并行绕过。
+- 普通预览仍为长边 1024 PNG，翻转仍为长边 1536 PNG；小图不放大，印刷 RN 路径仍读原图。失败继续沿已有画布回退/就绪规则处理，未引入持久缓存或原图字节锁。
+
+## 2026-10-14 H4 持久素材预览契约
+
+- assets[].uri 为原图；可选 previewUri 为当前草稿 assets/<assetId>_preview.png，长边 1024、等比 PNG。原图 width/height 与 MIME 不改。小图、Web、生成失败可不包含 previewUri，不强制迁移现存草稿。
+- draft/asset-preview.ts 在复制原图后生成并复制预览；temporary cache 只持有源临时图，持久副本由草稿目录持有。恢复缺失副本则移除字段；duplicate 必须复制到新草稿，失败则省略字段，不能复用源设计的预览路径；remove/clear/delete 清理草稿私有文件。
+- workspace 的 assetUriMap 保持原图供抠图处理；canvasAssetUriMap 优先 previewUri，供总览、精调、图层缩略图。export/snapshot.assetUris 始终取原图，印刷及独立 3D 纹理截图不会使用低清显示 map。native API、存储键、schemaVersion、工厂双图和内存 preview session 契约不变。

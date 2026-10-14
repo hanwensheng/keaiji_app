@@ -13,10 +13,11 @@ import {
   createImageLikeElement,
 } from '../document/queries';
 import { DIY_MAX_TOTAL_ELEMENTS } from '../document/constants';
-import { resolveAssetExtension, ensureDraftDirectories } from './files';
-import { loadDiyDraft, saveDiyDraft } from './storage';
+import { resolveAssetExtension, ensureDraftDirectories, getDraftAssetsDirectory } from './files';
+import { loadDiyDraft, saveDiyDraft, readPersistedDraftAssets } from './storage';
 import { uploadCutoutAssetToRemote, deleteRemoteCutoutAsset } from './cutout-service';
 import { clearDraftRenderedImages } from './rendered-images';
+import { persistDraftAssetPreview } from './asset-preview';
 
 /**
  * 写入本地草稿时需要的图片元数据。
@@ -73,29 +74,36 @@ export async function copyLocalImageToDraft(draftId: string, asset: LocalDraftAs
 
     const targetFile = new File(assetsDirectory, fileName);
 
-    if (targetFile.exists) {
-      targetFile.delete();
-    }
-
-    if (asset.uri.startsWith('content://')) {
-      // Android 的系统相册返回 content://，不能交给 expo-file-system
-      // 的 File.copy：部分设备不会抛错，但目标文件会是空文件。
-      // 统一读取字节后写入草稿目录，保证编辑、截图和重启都使用同一份文件。
-      targetFile.write(await readFileBytes(asset.uri));
-    } else {
-      try {
-        new File(asset.uri).copy(targetFile);
-      } catch {
-        const response = await fetch(asset.uri);
-
-        if (!response.ok) {
-          throw new Error(`Unable to persist selected image: ${response.status}`);
-        }
-
-        targetFile.write(new Uint8Array(await response.arrayBuffer()));
+    try {
+      if (targetFile.exists) {
+        targetFile.delete();
       }
+
+      if (asset.uri.startsWith('content://')) {
+        // Android 的系统相册返回 content://，不能交给 expo-file-system
+        // 的 File.copy：部分设备不会抛错，但目标文件会是空文件。
+        // 统一读取字节后写入草稿目录，保证编辑、截图和重启都使用同一份文件。
+        targetFile.write(await readFileBytes(asset.uri));
+      } else {
+        try {
+          new File(asset.uri).copy(targetFile);
+        } catch {
+          const response = await fetch(asset.uri);
+
+          if (!response.ok) {
+            throw new Error(`Unable to persist selected image: ${response.status}`);
+          }
+
+          targetFile.write(new Uint8Array(await response.arrayBuffer()));
+        }
+      }
+      targetUri = targetFile.uri;
+    } catch (error) {
+      // copy/write 可能先创建部分文件再失败；只清理本次新建目标，不碰相册原图。
+      try { deleteFileIfExists(targetFile.uri); }
+      catch (cleanupError) { console.warn('DIY 清理导入失败文件失败', cleanupError); }
+      throw error;
     }
-    targetUri = targetFile.uri;
   }
 
   const savedAsset: DiyDraftAsset = {
@@ -111,6 +119,7 @@ export async function copyLocalImageToDraft(draftId: string, asset: LocalDraftAs
     createdAt: createNowIsoString(),
   };
 
+  savedAsset.previewUri = await persistDraftAssetPreview(draftId, savedAsset);
   return savedAsset;
 }
 
@@ -151,35 +160,77 @@ export async function addImageAssetToDraft(params: {
     kind: nextAssetKind,
     derivedFromAssetId: params.derivedFromAssetId ?? params.asset.derivedFromAssetId,
   });
-  const savedAsset =
-    nextAssetKind === 'cutout-result'
-      ? await uploadCutoutAssetToRemote(localSavedAsset)
-      : localSavedAsset;
-  const nextElement = createImageLikeElement({
-    type: params.type ?? 'image',
-    scene: params.scene,
-    name: params.name || params.asset.fileName || '图片',
-    assetId: savedAsset.id,
-    width: savedAsset.width,
-    height: savedAsset.height,
-  });
+  try {
+    const savedAsset =
+      nextAssetKind === 'cutout-result'
+        ? await uploadCutoutAssetToRemote(localSavedAsset)
+        : localSavedAsset;
+    const nextElement = createImageLikeElement({
+      type: params.type ?? 'image',
+      scene: params.scene,
+      name: params.name || params.asset.fileName || '图片',
+      assetId: savedAsset.id,
+      width: savedAsset.width,
+      height: savedAsset.height,
+    });
 
-  prependDraftAsset(draft, savedAsset);
-  draft.scenes[params.scene].elements.push(nextElement);
-  draft.activeScene = params.scene;
-  clearDraftRenderedImages(draft);
-  draft.pendingCutoutAssetId = undefined;
-  draft.pendingCutoutSceneKey = undefined;
-  draft.status = 'editing';
-  draft.updatedAt = createNowIsoString();
+    prependDraftAsset(draft, savedAsset);
+    draft.scenes[params.scene].elements.push(nextElement);
+    draft.activeScene = params.scene;
+    clearDraftRenderedImages(draft);
+    draft.pendingCutoutAssetId = undefined;
+    draft.pendingCutoutSceneKey = undefined;
+    draft.status = 'editing';
+    draft.updatedAt = createNowIsoString();
 
-  const savedDraft = await saveDiyDraft(draft);
+    const savedDraft = await saveDraftWithNewAsset(draft, savedAsset);
+    if (!savedDraft) return null;
 
-  return {
-    draft: savedDraft,
-    asset: savedAsset,
-    elementId: nextElement.id,
-  };
+    return {
+      draft: savedDraft,
+      asset: savedAsset,
+      elementId: nextElement.id,
+    };
+  } catch (error) {
+    await discardUnreferencedDraftAssets(params.draftId, [localSavedAsset]);
+    throw error;
+  }
+}
+
+/** 只回收本次任务创建的草稿私有文件；JSON 已引用或引用无法读取时保留。 */
+export async function discardUnreferencedDraftAssets(draftId: string, assets: DiyDraftAsset[]) {
+  if (IS_WEB || assets.length === 0) return;
+  try {
+    const persisted = await readPersistedDraftAssets(draftId);
+    const referenced = new Set(persisted.flatMap((asset) => [asset.uri, asset.previewUri]));
+    const assetsUri = getDraftAssetsDirectory(draftId).uri;
+    const directoryUri = assetsUri.endsWith('/') ? assetsUri : assetsUri + '/';
+    for (const asset of assets) {
+      if (persisted.some((item) => item.id === asset.id)) continue;
+      for (const uri of new Set([asset.uri, asset.previewUri])) {
+        if (!uri?.startsWith(directoryUri) || referenced.has(uri)) continue;
+        try { deleteFileIfExists(uri); }
+        catch (error) { console.warn('DIY 清理未提交素材失败', error); }
+      }
+    }
+  } catch (error) {
+    console.warn('DIY 无法确认素材引用，保留文件', error);
+  }
+}
+
+/** 删除/清空会让旧保存跳过；只有素材实际写入 JSON 才能报告导入成功。 */
+export async function saveDraftWithNewAsset(draft: DiyDraft, asset: DiyDraftAsset) {
+  try {
+    const saved = await saveDiyDraft(draft);
+    if ((await readPersistedDraftAssets(draft.draftId)).some((item) => item.id === asset.id)) {
+      return saved;
+    }
+    await discardUnreferencedDraftAssets(draft.draftId, [asset]);
+    return null;
+  } catch (error) {
+    await discardUnreferencedDraftAssets(draft.draftId, [asset]);
+    throw error;
+  }
 }
 
 /**
@@ -210,19 +261,19 @@ export async function removeDraftAsset(params: {
   draft.status = 'editing';
   draft.updatedAt = createNowIsoString();
 
-  if (!IS_WEB && targetAsset.uri) {
-    try {
-      deleteFileIfExists(targetAsset.uri);
-    } catch (error) {
-      console.warn('DIY 删除本地草稿素材文件失败', error);
-    }
+  let savedDraft: DiyDraft;
+  try {
+    savedDraft = await saveDiyDraft(draft);
+  } finally {
+    // JSON 失败保留旧引用；仅索引失败时 JSON 已移除素材，仍应清理私有文件。
+    await discardUnreferencedDraftAssets(params.draftId, [targetAsset]);
   }
 
   if (targetAsset.kind === 'cutout-result') {
     await deleteRemoteCutoutAsset(targetAsset.remoteId);
   }
 
-  return saveDiyDraft(draft);
+  return savedDraft;
 }
 
 

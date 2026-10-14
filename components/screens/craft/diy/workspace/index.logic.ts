@@ -166,6 +166,10 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
       (draft?.assets ?? []).map((item) => [item.id, item.uri]),
     );
   }, [draft?.assets]);
+  // 显示与业务处理分离：抠图仍用 assetUriMap 的原图，导出另取原图快照。
+  const canvasAssetUriMap = useMemo(() => Object.fromEntries(
+    (draft?.assets ?? []).map((item) => [item.id, item.previewUri ?? item.uri]),
+  ), [draft?.assets]);
   const selectedTextElement =
     selectedElement?.type === "text" ? selectedElement : undefined;
   const editingTextElement =
@@ -734,6 +738,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     moveLayerToEdgeById,
     shouldShowFineEditorRingLayer,
     assetUriMap,
+    canvasAssetUriMap,
     editingTextElement,
     selectedImageElement,
     imageOutlineEditor,
