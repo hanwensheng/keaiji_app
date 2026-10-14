@@ -39,8 +39,8 @@ test('RN 图片导出先适配逻辑比例；矩形描边内缘与 SVG 图片边
     react: { memo: (component) => component }, 'react/jsx-runtime': runtime,
     'react-native': { Image: 'Image', Pressable: 'Pressable', Text: 'Text', View: 'View' },
     '@/features/diy/font/variation': {},
-    '@/components/diy-editor/diy-cutout-outline': { DiyCutoutOutline: 'CutoutOutline' },
-    '@/components/diy-editor/diy-variable-font-text': {},
+    '@/components/diy-canvas/cutout-outline': { DiyCutoutOutline: 'CutoutOutline' },
+    '@/components/diy-canvas/variable-font-text': {},
   });
   for (const type of ['image', 'cutout']) {
     const tree = DiyCanvasElement({ element: { ...a, type, outlineWidth: 4, outlineColor: '#7DCF72',

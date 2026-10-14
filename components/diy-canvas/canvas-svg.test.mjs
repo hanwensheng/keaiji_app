@@ -24,7 +24,7 @@ const shared = {
 };
 const { DiyCanvasSvgElement: element } = load('./canvas-svg-element.tsx', {
   ...shared, '@/api': { debugLog() {} }, '@/features/diy/font/variation': { getDiyRenderedFontWeight: (_family, weight) => weight },
-  '@/components/diy-editor/diy-cutout-outline': { DiyCutoutOutline: 'Outline' },
+  '@/components/diy-canvas/cutout-outline': { DiyCutoutOutline: 'Outline' },
 });
 const rendered = load('./rendered-element.ts');
 const constants = load('../../features/diy/document/constants.ts');

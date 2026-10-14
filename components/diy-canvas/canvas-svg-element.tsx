@@ -4,7 +4,7 @@ import { G, Image as SvgImage, Rect, Text as SvgText } from 'react-native-svg';
 import { debugLog } from '@/api';
 import type { DiyElement } from '@/features/diy/document/types';
 import { getDiyRenderedFontWeight } from '@/features/diy/font/variation';
-import { DiyCutoutOutline } from '@/components/diy-editor/diy-cutout-outline';
+import { DiyCutoutOutline } from '@/components/diy-canvas/cutout-outline';
 
 function getElementTransform(element: DiyElement, flipAlreadyBaked = false) {
   const { x, y, width, height, rotation, flipX, flipY } = element.transform;

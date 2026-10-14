@@ -7,7 +7,7 @@ import { DiyEditorCanvas } from "@/components/diy-canvas/canvas";
 import { DiyEditorOverview } from "./components/workspace-overview";
 import { DiyEditorRuler } from "@/components/diy-editor/diy-editor-ruler";
 import { DiyBackIcon } from "@/components/diy-editor/diy-editor-icons";
-import { DiyEditorOpacitySlider } from "@/components/diy-editor/diy-editor-opacity-slider";
+import { DiyEditorOpacitySlider } from "@/components/diy-canvas/opacity-slider";
 import { DiyMissingForegroundDialog } from "@/components/diy-editor/diy-missing-foreground-dialog";
 import { DiyImagePanel } from "@/components/diy-editor/panels/diy-editor-panels";
 import { ImageOutlineEditorSheet } from "./outline/image-outline-editor-sheet";

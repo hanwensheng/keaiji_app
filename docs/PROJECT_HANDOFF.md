@@ -1,5 +1,7 @@
 # Keaiji App Handoff Map
 
+2026-10-13 S7-G4 继续归位：描边、字体绘制及透明度滑块实际迁入 diy-canvas/cutout-outline.tsx、variable-font-text.tsx、opacity-slider.tsx，正式消费者直连，旧入口仅兼容。三组件去注释完整 AST 一致；130 项相关回归、TypeScript/diff 通过，lint 0 错误/19 项既有警告；442 个源文件旧领域引入为 0。完整真机回归后置，本轮无 Simulator 交互；G 的 SVG 命中与透明导出统一尚未实施。
+
 2026-10-13 S7-G4：主画布实现迁入 components/diy-canvas/canvas.tsx，正式精调/总览/隐藏导出直接接入；旧入口仅兼容历史消费者，待 I 删除。迁移前后去 import/注释的 AST 一致，未变更原生树/渲染算法。用户明确继续 G/H，A–F 遗留后置，整体完成后由测试人员完整回归；本轮未交付 C 改动已撤回。
 
 2026-10-13 3D 预览描边专项：iOS 原始 PNG 已含宽半透明色带，RN 描边空 View 设置 overflow:hidden 后新 PNG 同区 alpha 64/32/23 → 0/0/0，用户确认 iOS 3D 页正常。Android 实图发现上下/左右描边露出量不同；RN 矩形边框改为完整外扩，与 SVG 内缘一致，图片/抠图先按逻辑比例适配再整体映射 X/Y 导出比例，避免 contain 新增留白。新增生产组件回归，126 项相关回归、TypeScript 通过，lint 0 错误/19 项既有警告。Android 修复后像素与双端保存重开待验；未改 3D Runtime/native/订单，证据与边界见 docs/diy-rebuild/steps/s7-export-preview.md。

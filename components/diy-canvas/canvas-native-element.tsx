@@ -4,8 +4,8 @@ import { Image, Pressable, Text, View } from 'react-native';
 import type { DiyElement } from '@/features/diy/document/types';
 import { getDiyRenderedFontWeight, isRemoteDiyVariableFont } from '@/features/diy/font/variation';
 
-import { DiyCutoutOutline } from '@/components/diy-editor/diy-cutout-outline';
-import { DiyVariableFontText } from '@/components/diy-editor/diy-variable-font-text';
+import { DiyCutoutOutline } from '@/components/diy-canvas/cutout-outline';
+import { DiyVariableFontText } from '@/components/diy-canvas/variable-font-text';
 
 type DiyCanvasElementProps = {
   /** 元素数据。 */

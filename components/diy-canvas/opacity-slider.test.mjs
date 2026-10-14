@@ -23,7 +23,7 @@ function harness() {
     'react-native-gesture-handler': { Gesture: { Pan }, GestureDetector: 'Detector' },
     '@/hooks/use-design-scale': { useDesignScale: () => ({ scaleSize: (v) => v }) } };
   const module = { exports: {} };
-  const code = ts.transpileModule(readFileSync(new URL('../diy-editor/diy-editor-opacity-slider.tsx', import.meta.url), 'utf8'), {
+  const code = ts.transpileModule(readFileSync(new URL('./opacity-slider.tsx', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
   runInNewContext(code, { module, exports: module.exports, require: (name) => deps[name],
