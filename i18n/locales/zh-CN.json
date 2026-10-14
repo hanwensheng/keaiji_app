@@ -10,6 +10,9 @@
     "aboutScreen": {
       "title": "关于我们"
     },
+    "accessibilityLabel": "删除图层",
+    "accessibilityLabel_2": "描边粗细 {{width}} 像素",
+    "accessibilityLabel_3": "字重 {{variant.label}}",
     "accountSecurityScreen": {
       "title": "账号安全",
       "title_2": "绑定手机号",
@@ -24,6 +27,7 @@
       "cancelLabel": "我再想想",
       "title": "新增收货地址"
     },
+    "confirmSelectedImageCutout": "原始图片已变更，请重新发起抠图。",
     "contactActionCard": {
       "text": "暂时无法拨打客服电话"
     },
@@ -34,6 +38,8 @@
       "title": "优惠券",
       "title_2": "暂无优惠券"
     },
+    "createSourceHanSansFont": "思源黑体",
+    "cropPresets": "自由",
     "cutoutGuideSheetContent": {
       "text": "我知道了"
     },
@@ -50,9 +56,16 @@
       "text_3": "提交制作"
     },
     "diyEditorOverview": {
-      "text": "设计图案",
-      "text_2": "编辑",
-      "text_3": "取消"
+      "accessibilityLabel": "机型颜色选择",
+      "text": ". 设计",
+      "text_2": "背景图",
+      "text_3": "前景图",
+      "text_4": "设计图案",
+      "text_5": "上传图片",
+      "text_6": "编辑",
+      "text_7": "下一步",
+      "text_8": "取消",
+      "text_9": "请先完成背景图设计"
     },
     "diyEditorOverview_2": "拍摄",
     "diyEditorOverview_3": "从手机相册选择",
@@ -65,9 +78,45 @@
     "diyEditorSubmitConfirmModal": {
       "text": "继续编辑"
     },
+    "diyEditorWorkspace": {
+      "accessibilityLabel": "返回",
+      "label": "背景图透明度",
+      "text": "当前设计加载失败，请返回首页重新进入"
+    },
+    "diyEditorWorkspace_2": "缩放",
+    "diyEditorWorkspace_3": "旋转",
+    "diyEditorWorkspace_4": "抠图",
+    "diyEditorWorkspace_5": "描边",
+    "diyImageCropScreen": {
+      "text": "裁剪图片",
+      "text_2": "拖动裁剪框，截取需要抠图的主体",
+      "text_3": "选择图案",
+      "text_4": "正在准备抠图裁剪区域...",
+      "text_5": "正在准备裁剪画布..."
+    },
+    "diyLayersPanel": {
+      "text": "图层管理",
+      "text_2": "暂无图层"
+    },
+    "diyLeaveConfirmSheet": {
+      "text": "您是否要返回首页？",
+      "text_2": "保存并返回"
+    },
     "diyMissingForegroundDialog": {
       "text": "确认"
     },
+    "diyTextFontPresets": "思源宋体 常规",
+    "diyTextFontPresets_10": "阿里妈妈东方大楷",
+    "diyTextFontPresets_11": "阿里妈妈数黑体",
+    "diyTextFontPresets_12": "钉钉进步体",
+    "diyTextFontPresets_2": "思源宋体 中粗",
+    "diyTextFontPresets_3": "思源黑体 中黑",
+    "diyTextFontPresets_4": "得意黑 斜体",
+    "diyTextFontPresets_5": "思源黑体 商用常规",
+    "diyTextFontPresets_6": "思源黑体 商用粗体",
+    "diyTextFontPresets_7": "阿里普惠体 常规",
+    "diyTextFontPresets_8": "阿里普惠体 中黑",
+    "diyTextFontPresets_9": "阿里妈妈刀隶体",
     "diyTextPanel": {
       "title": "文字"
     },
@@ -77,29 +126,50 @@
     "faqScreen": {
       "title": "常见问题"
     },
+    "fineEditorTopBarActions": "置顶",
+    "fineEditorTopBarActions_2": "水平",
+    "fineEditorTopBarActions_3": "垂直",
     "handleCancelOrder": "取消订单失败，请稍后重试",
+    "handleConfirm": "当前裁剪信息不完整，请重新选择图片。",
+    "handleConfirmFineEditor": "保存设计失败，请稍后重试",
     "handleConfirmReceive": "确认收货失败，请稍后重试",
+    "handleConfirm_2": "抠图失败",
+    "handleConfirm_3": "裁剪失败",
     "handleCopy": "复制成功!",
     "handleCopy_2": "复制失败，请稍后重试",
     "handleDeleteOrder": "删除订单失败，请稍后重试",
+    "handleDoubleTapFillImage": "已铺满画布，再次双击可还原",
+    "handleDoubleTapFillImage_2": "已还原居中",
     "handleOpenPreview": "请先设置背景图",
+    "handleOpenPreview_2": "预览生成失败，请稍后重试",
     "handlePayNow": "下单成功",
     "handlePayOrder": "支付已发起，等待微信回调确认，当前仍为待支付",
     "handlePayOrder_2": "支付失败，请稍后重试",
     "handleRefundOrder": "退款申请失败，请稍后重试",
-    "handleSubmit": "提交失败，请稍后重试",
-    "handleSubmit_2": "请选择所在地区",
+    "handleRequestSubmit": "请先添加设计图，再提交制作",
+    "handleSubmit": "成品生成失败，请返回编辑页重试",
+    "handleSubmit_2": "设计保存失败，请稍后重试",
+    "handleSubmit_3": "提交失败，请稍后重试",
+    "handleSubmit_4": "请选择所在地区",
     "helpFeedbackScreen": {
       "label": "提交",
       "title": "帮助与反馈"
     },
     "imageOutlineEditorSheet": {
+      "accessibilityLabel": "描边颜色明度和饱和度",
+      "accessibilityLabel_2": "描边色相",
+      "accessibilityLabel_3": "打开描边取色器",
+      "accessibilityLabel_4": "拖动调整描边粗细",
       "label": "取消取色",
-      "label_2": "确认取色"
+      "label_2": "确认取色",
+      "label_3": "取消描边编辑",
+      "label_4": "确认描边编辑",
+      "text": "粗细"
     },
     "inviteFriendsScreen": {
       "text": "已获得服务津贴"
     },
+    "listRemoteDiyFonts": "加载字体失败。",
     "loginAgreementSheet": {
       "text": "服务协议及隐私保护"
     },
@@ -203,11 +273,29 @@
       "title": "选择呈现效果",
       "title_2": "选择规格"
     },
+    "syncRemoteCutoutLibrary": "加载抠图库失败。",
     "text": "提示",
+    "textColorEditorSheet": {
+      "accessibilityLabel": "文字颜色明度和饱和度",
+      "accessibilityLabel_2": "文字色相",
+      "accessibilityLabel_3": "打开文字取色器",
+      "label": "取消文字颜色编辑",
+      "label_2": "确认文字颜色编辑"
+    },
+    "textFontEditorSheet": {
+      "accessibilityLabel": "取消字体编辑",
+      "accessibilityLabel_2": "确认字体编辑",
+      "text": "加载失败，点击重试"
+    },
+    "textKeyboardInput": {
+      "accessibilityLabel": "文字内容"
+    },
     "text_2": "知道了",
-    "text_3": "加载中...",
-    "text_4": "当前账号不满足绑定手机号条件",
-    "text_5": "暂无预览图",
+    "text_3": "读取图片尺寸失败，请重新选择图片。",
+    "text_4": "加载中...",
+    "text_5": "当前账号不满足绑定手机号条件",
+    "text_6": "暂无预览图",
+    "uploadCutoutAssetToRemote": "抠图上传失败。",
     "welcomeGiftModal": {
       "text": "使用"
     }
@@ -223,23 +311,17 @@
         "text_2": "模型加载失败，点击重试"
       }
     },
+    "diyCanvas": {
+      "diyEditorCanvas": {
+        "accessibilityLabel": "画布空白"
+      }
+    },
     "diyEditor": {
       "actions": "水平翻转",
       "actions_2": "垂直翻转",
-      "diyEditorCanvas": {
-        "accessibilityLabel": "画布空白"
-      },
       "diyEditorHeader": {
         "text": "1. 设计背景图",
         "text_2": "2. 设计前景图"
-      },
-      "diyEditorOverview": {
-        "accessibilityLabel": "机型颜色选择",
-        "text": ". 设计",
-        "text_2": "背景图",
-        "text_3": "前景图",
-        "text_4": "上传图片",
-        "text_5": "下一步"
       },
       "diyEditorRuler": {
         "accessibilityLabel": "旋转刻度尺",
@@ -256,17 +338,12 @@
         "text_2": "您还没有上传前景图，确定前景图为纯透明制作吗？"
       },
       "panels": {
-        "accessibilityLabel": "删除图层",
         "cutoutGuideSheetContent": {
           "text": "AI 智能识别头像、人体",
           "text_2": "一键自动为您抠图"
         },
         "diyCutoutPanel": {
           "text": "抠图图库"
-        },
-        "diyLayersPanel": {
-          "text": "图层管理",
-          "text_2": "暂无图层"
         },
         "diyStickerPanel": {
           "text": "暂无贴纸"
@@ -354,114 +431,17 @@
     },
     "screens": {
       "craft": {
-        "cropPresets": "自由",
-        "diyEditorOverview": {
-          "text": "请先完成背景图设计"
-        },
-        "diyEditorWorkspace": {
-          "accessibilityLabel": "返回",
-          "label": "背景图透明度",
-          "outline": {
-            "accessibilityLabel": "描边粗细 {{width}} 像素",
-            "imageOutlineEditorSheet": {
-              "accessibilityLabel": "描边颜色明度和饱和度",
-              "accessibilityLabel_2": "描边色相",
-              "accessibilityLabel_3": "打开描边取色器",
-              "accessibilityLabel_4": "拖动调整描边粗细",
-              "label": "取消描边编辑",
-              "label_2": "确认描边编辑",
-              "text": "粗细"
-            }
-          },
-          "text": "当前设计加载失败，请返回首页重新进入",
-          "text_10": {
-            "textKeyboardInput": {
-              "accessibilityLabel": "文字内容"
-            }
-          },
-          "text_11": {
-            "accessibilityLabel": "字重 {{variant.label}}"
-          },
-          "text_2": {
-            "textColorEditorSheet": {
-              "accessibilityLabel": "文字颜色明度和饱和度"
-            }
-          },
-          "text_3": {
-            "textColorEditorSheet": {
-              "accessibilityLabel": "文字色相"
-            }
-          },
-          "text_4": {
-            "textColorEditorSheet": {
-              "accessibilityLabel": "打开文字取色器"
-            }
-          },
-          "text_5": {
-            "textColorEditorSheet": {
-              "label": "取消文字颜色编辑"
-            }
-          },
-          "text_6": {
-            "textColorEditorSheet": {
-              "label": "确认文字颜色编辑"
-            }
-          },
-          "text_7": {
-            "textFontEditorSheet": {
-              "accessibilityLabel": "取消字体编辑"
-            }
-          },
-          "text_8": {
-            "textFontEditorSheet": {
-              "accessibilityLabel": "确认字体编辑"
-            }
-          },
-          "text_9": {
-            "textFontEditorSheet": {
-              "text": "加载失败，点击重试"
-            }
-          }
-        },
-        "diyEditorWorkspace_2": "缩放",
-        "diyEditorWorkspace_3": "旋转",
-        "diyEditorWorkspace_4": "抠图",
-        "diyEditorWorkspace_5": "描边",
-        "diyImageCropScreen": {
-          "text": "裁剪图片",
-          "text_2": "拖动裁剪框，截取需要抠图的主体",
-          "text_3": "选择图案",
-          "text_4": "正在准备抠图裁剪区域...",
-          "text_5": "正在准备裁剪画布..."
-        },
-        "diyLeaveConfirmSheet": {
-          "text": "您是否要返回首页？",
-          "text_2": "保存并返回"
-        },
-        "fineEditorTopBarActions": "置顶",
-        "fineEditorTopBarActions_2": "水平",
-        "fineEditorTopBarActions_3": "垂直",
         "handleAddCurrentModelDesign": "添加失败，请稍后重试",
-        "handleConfirm": "当前裁剪信息不完整，请重新选择图片。",
-        "handleConfirmFineEditor": "保存设计失败，请稍后重试",
         "handleConfirmMyDesignAction": "已删除设计",
         "handleConfirmMyDesignAction_2": "删除失败，请稍后重试",
-        "handleConfirm_2": "抠图失败",
-        "handleConfirm_3": "裁剪失败",
         "handleContinueSubmit": "请先进入编辑器点击提交制作，生成下单图",
-        "handleDoubleTapFillImage": "已铺满画布，再次双击可还原",
-        "handleDoubleTapFillImage_2": "已还原居中",
         "handleOpenMaterialSelection": "请先选择呈现效果",
         "handleOpenPreview": "请先确认或取消当前抠图结果",
-        "handleOpenPreview_2": "预览生成失败，请稍后重试",
         "handlePreviewDesign": "暂无可预览内容，请先完成图案设计",
         "handlePreviewDesign_2": "预览打开失败，请稍后重试",
-        "handleRequestSubmit": "请先添加设计图，再提交制作",
-        "handleSubmit": "成品生成失败，请返回编辑页重试",
-        "handleSubmit_2": "设计保存失败，请稍后重试",
-        "handleSubmit_3": "请输入手机品牌",
-        "handleSubmit_4": "请输入手机型号",
-        "handleSubmit_5": "提交失败，请稍后重试。",
+        "handleSubmit": "请输入手机品牌",
+        "handleSubmit_2": "请输入手机型号",
+        "handleSubmit_3": "提交失败，请稍后重试。",
         "materialModelPreviewScreen": {
           "text": "正在加载材质预览..."
         },
@@ -501,8 +481,7 @@
         "stepCard": {
           "text": "请先完成选择效果和选择规格"
         },
-        "text": "读取图片尺寸失败，请重新选择图片。",
-        "text_2": "暂无效果数据"
+        "text": "暂无效果数据"
       },
       "legal": {
         "accountDeletionAgreementScreen": {
@@ -904,25 +883,8 @@
       "listCatalogModelsByBrand": "加载机型列表失败。"
     },
     "diyEditor": {
-      "confirmSelectedImageCutout": "原始图片已变更，请重新发起抠图。",
-      "createSourceHanSansFont": "思源黑体",
-      "diyTextFontPresets": "思源宋体 常规",
-      "diyTextFontPresets_10": "阿里妈妈东方大楷",
-      "diyTextFontPresets_11": "阿里妈妈数黑体",
-      "diyTextFontPresets_12": "钉钉进步体",
-      "diyTextFontPresets_2": "思源宋体 中粗",
-      "diyTextFontPresets_3": "思源黑体 中黑",
-      "diyTextFontPresets_4": "得意黑 斜体",
-      "diyTextFontPresets_5": "思源黑体 商用常规",
-      "diyTextFontPresets_6": "思源黑体 商用粗体",
-      "diyTextFontPresets_7": "阿里普惠体 常规",
-      "diyTextFontPresets_8": "阿里普惠体 中黑",
-      "diyTextFontPresets_9": "阿里妈妈刀隶体",
-      "listRemoteDiyFonts": "加载字体失败。",
       "listRemoteStickerPresets": "加载贴纸分类失败。",
-      "listRemoteStickerPresetsByType": "加载贴纸失败。",
-      "syncRemoteCutoutLibrary": "加载抠图库失败。",
-      "uploadCutoutAssetToRemote": "抠图上传失败。"
+      "listRemoteStickerPresetsByType": "加载贴纸失败。"
     },
     "generalSetting": {
       "fetchGeneralSetting": "获取系统配置失败。"
