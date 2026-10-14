@@ -8,8 +8,9 @@
 2. [项目文件职责索引.md](./项目文件职责索引.md)：源码、配置、脚本、原生模块、资产和历史文档的职责索引。
 3. [页面与组件分层说明.md](./页面与组件分层说明.md)：页面、Screen、业务组件和 Feature 的分层原则。
 4. [3d-rebuild/README.md](./3d-rebuild/README.md)：当前 3D 模型预览 Runtime、接口、画质和验收说明。
-5. [项目说明文档.md](./项目说明文档.md)：较早版本的完整业务背景和实现说明，适合补充上下文。
-6. [PROJECT_HANDOFF.md](./PROJECT_HANDOFF.md)：英文版历史项目说明。
+5. [i18n/中文提取清单.md](./i18n/中文提取清单.md)：多语言改造前的全量中文文案提取台账（由 `npm run i18n:extract` 生成，勿手工编辑）。
+6. [项目说明文档.md](./项目说明文档.md)：较早版本的完整业务背景和实现说明，适合补充上下文。
+7. [PROJECT_HANDOFF.md](./PROJECT_HANDOFF.md)：英文版历史项目说明。
 
 ## 构建与发布
 
@@ -37,6 +38,7 @@
 - 修改订单、支付、DIY、登录、模型渲染、草稿持久化等关键规则时，在项目架构与维护指南的“业务不变量”中更新。
 - Viewer 源码变更后执行 `npm run viewer:build`，并同时提交源码和生成的 bundle。
 - 文档中不得写入 AccessKey、签名密钥、短信账号、证书密码等敏感信息。
+- 多语言文案台账由 `npm run i18n:extract` 生成，禁止手工编辑 `docs/i18n/` 下的清单与 `i18n/locales/zh-CN.json`。
 
 ## 当前基线
 

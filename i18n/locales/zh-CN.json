@@ -1,0 +1,955 @@
+{
+  "app": {
+    "tabs": {
+      "tabLayout": "首页",
+      "tabLayout_2": "热门作品",
+      "tabLayout_3": "我的"
+    }
+  },
+  "common": {
+    "aboutScreen": {
+      "title": "关于我们"
+    },
+    "accountSecurityScreen": {
+      "title": "账号安全",
+      "title_2": "绑定手机号",
+      "title_3": "手机号"
+    },
+    "actions": "字体",
+    "actions_2": "颜色",
+    "actions_3": "置顶层",
+    "actions_4": "置底层",
+    "actions_5": "复制",
+    "addressFormScreen": {
+      "cancelLabel": "我再想想",
+      "title": "新增收货地址"
+    },
+    "contactActionCard": {
+      "text": "暂时无法拨打客服电话"
+    },
+    "contactServiceSheet": {
+      "text": "联系客服"
+    },
+    "couponsScreen": {
+      "title": "优惠券",
+      "title_2": "暂无优惠券"
+    },
+    "cutoutGuideSheetContent": {
+      "text": "我知道了"
+    },
+    "deleteOrderSheet": {
+      "confirmLabel": "确认删除",
+      "confirmLoadingLabel": "删除中..."
+    },
+    "deviceNotDetectedSheet": {
+      "text": "选择手机型号"
+    },
+    "diyEditorFooter": {
+      "text": "预览",
+      "text_2": "正在生成...",
+      "text_3": "提交制作"
+    },
+    "diyEditorOverview": {
+      "text": "设计图案",
+      "text_2": "编辑",
+      "text_3": "取消"
+    },
+    "diyEditorOverview_2": "拍摄",
+    "diyEditorOverview_3": "从手机相册选择",
+    "diyEditorPreviewModal": {
+      "text": "当前预览"
+    },
+    "diyEditorScreen": {
+      "text": "正在加载 DIY 编辑器..."
+    },
+    "diyEditorSubmitConfirmModal": {
+      "text": "继续编辑"
+    },
+    "diyMissingForegroundDialog": {
+      "text": "确认"
+    },
+    "diyTextPanel": {
+      "title": "文字"
+    },
+    "effectModelPreviewScreen": {
+      "text": "查看"
+    },
+    "faqScreen": {
+      "title": "常见问题"
+    },
+    "handleCancelOrder": "取消订单失败，请稍后重试",
+    "handleConfirmReceive": "确认收货失败，请稍后重试",
+    "handleCopy": "复制成功!",
+    "handleCopy_2": "复制失败，请稍后重试",
+    "handleDeleteOrder": "删除订单失败，请稍后重试",
+    "handleOpenPreview": "请先设置背景图",
+    "handlePayNow": "下单成功",
+    "handlePayOrder": "支付已发起，等待微信回调确认，当前仍为待支付",
+    "handlePayOrder_2": "支付失败，请稍后重试",
+    "handleRefundOrder": "退款申请失败，请稍后重试",
+    "handleSubmit": "提交失败，请稍后重试",
+    "handleSubmit_2": "请选择所在地区",
+    "helpFeedbackScreen": {
+      "label": "提交",
+      "title": "帮助与反馈"
+    },
+    "imageOutlineEditorSheet": {
+      "label": "取消取色",
+      "label_2": "确认取色"
+    },
+    "inviteFriendsScreen": {
+      "text": "已获得服务津贴"
+    },
+    "loginAgreementSheet": {
+      "text": "服务协议及隐私保护"
+    },
+    "loginScreen": {
+      "text": "本机号码一键登录"
+    },
+    "logisticsDetailScreen": {
+      "label": "再买一单",
+      "label_10": "快递单号",
+      "label_11": "发货时间",
+      "label_12": "成交时间",
+      "label_13": "支付方式",
+      "label_2": "实付款",
+      "label_3": "订单运费",
+      "label_4": "优惠金额",
+      "label_5": "商品总价",
+      "label_6": "订单编号",
+      "label_7": "下单时间",
+      "label_8": "付款时间",
+      "label_9": "快递公司",
+      "text": "更多信息"
+    },
+    "mineScreen": {
+      "text": "我的订单"
+    },
+    "missingDeviceModelScreen": {
+      "text": "提交中..."
+    },
+    "missingDeviceModelSuccessScreen": {
+      "text": "返回首页"
+    },
+    "myDesignActionSheetConfig": "删除设计",
+    "myDesignDetailScreen": {
+      "text": "我的设计"
+    },
+    "myOrdersEmptyState": {
+      "text": "暂无数据"
+    },
+    "myOrdersScreen": {
+      "actionLabel": "确认收货并评价",
+      "confirmLabel": "确认取消",
+      "confirmLabel_2": "确认退款",
+      "message": "资金将于 1–3 个工作日原路退回原支付渠道",
+      "message_2": "物流轨迹显示快递尚未签收，确定要收货吗",
+      "message_3": "删除后将无法恢复，确定要删除该订单吗？",
+      "title": "选择取消原因",
+      "title_2": "选择退款原因",
+      "title_3": "退款成功",
+      "title_4": "包裹尚未签收，请谨慎收货",
+      "title_5": "确认删除订单？"
+    },
+    "orderAddressSummary": {
+      "accessibilityLabel": "修改地址",
+      "text": "默认"
+    },
+    "orderDetailScreen": {
+      "text": "当前订单不存在"
+    },
+    "orderListCard": {
+      "label": "取消订单",
+      "label_2": "申请退款",
+      "label_3": "查看物流",
+      "label_4": "确认收货",
+      "label_5": "删除订单"
+    },
+    "orderMoreInfoToggle": {
+      "text": "收起",
+      "text_2": "展开"
+    },
+    "orderPaymentCountdownButton": {
+      "text": "支付中..."
+    },
+    "orderProductHeader": {
+      "text": "呈现效果：",
+      "text_2": "规格："
+    },
+    "orderTabItems": "全部",
+    "orderTabItems_2": "待付款",
+    "orderTabItems_3": "待发货",
+    "orderTabItems_4": "待收货",
+    "orderTabItems_5": "已完成",
+    "phoneLoginScreen": {
+      "label": "处理中..."
+    },
+    "privacyConsentModal": {
+      "text": "《服务协议》",
+      "text_2": "《隐私政策》",
+      "text_3": "不同意",
+      "text_4": "同意"
+    },
+    "privacyPolicyScreen": {
+      "title": "隐私政策"
+    },
+    "reasonSelectionSheet": {
+      "cancelLabel": "我在想想"
+    },
+    "rootLayout": {
+      "text": "壳爱记"
+    },
+    "selectCraftScreen": {
+      "title": "选择呈现效果",
+      "title_2": "选择规格"
+    },
+    "text": "提示",
+    "text_2": "知道了",
+    "text_3": "加载中...",
+    "text_4": "当前账号不满足绑定手机号条件",
+    "text_5": "暂无预览图",
+    "welcomeGiftModal": {
+      "text": "使用"
+    }
+  },
+  "components": {
+    "case3d": {
+      "case3dEffectStageViewerBase": {
+        "text": "重试",
+        "text_2": "模型加载失败，已切换平面预览"
+      },
+      "case3dModelViewerBase": {
+        "text": "暂无模型",
+        "text_2": "模型加载失败，点击重试"
+      }
+    },
+    "diyEditor": {
+      "actions": "水平翻转",
+      "actions_2": "垂直翻转",
+      "diyEditorCanvas": {
+        "accessibilityLabel": "画布空白"
+      },
+      "diyEditorHeader": {
+        "text": "1. 设计背景图",
+        "text_2": "2. 设计前景图"
+      },
+      "diyEditorOverview": {
+        "accessibilityLabel": "机型颜色选择",
+        "text": ". 设计",
+        "text_2": "背景图",
+        "text_3": "前景图",
+        "text_4": "上传图片",
+        "text_5": "下一步"
+      },
+      "diyEditorRuler": {
+        "accessibilityLabel": "旋转刻度尺",
+        "accessibilityLabel_2": "缩放刻度尺"
+      },
+      "diyEditorSubmitConfirmModal": {
+        "text": "提交确认",
+        "text_2": "您确定完成了手机壳设计吗？",
+        "text_3": "完成中...",
+        "text_4": "完成"
+      },
+      "diyMissingForegroundDialog": {
+        "text": "前景图缺失",
+        "text_2": "您还没有上传前景图，确定前景图为纯透明制作吗？"
+      },
+      "panels": {
+        "accessibilityLabel": "删除图层",
+        "cutoutGuideSheetContent": {
+          "text": "AI 智能识别头像、人体",
+          "text_2": "一键自动为您抠图"
+        },
+        "diyCutoutPanel": {
+          "text": "抠图图库"
+        },
+        "diyLayersPanel": {
+          "text": "图层管理",
+          "text_2": "暂无图层"
+        },
+        "diyStickerPanel": {
+          "text": "暂无贴纸"
+        },
+        "diyTextPanel": {
+          "description": "输入文案后会插入到当前场景，可在画布上拖拽、缩放、旋转。",
+          "placeholder": "请输入需要展示的文案",
+          "text": "更新文字",
+          "text_2": "添加文字"
+        }
+      }
+    },
+    "home": {
+      "createDraftFromMatchedModel": "创建设计失败，请稍后重试",
+      "deviceNotDetectedSheet": {
+        "title": "抱歉！未识别出您的手机型号"
+      },
+      "homeEntryOverlay": {
+        "text": "正在创建设计...",
+        "text_2": "正在匹配机型..."
+      },
+      "homeStartPanel": {
+        "text": "Hi，欢迎来到壳爱记!",
+        "text_2": "点击“+ 开始创作”\n即可快速创建您的专属手机壳",
+        "text_3": "开始创作"
+      },
+      "myDesignCard": {
+        "text": "双层圆高级立体",
+        "text_2": "素肌壳质感高级"
+      },
+      "myDesignsPanel": {
+        "text": "重新加载",
+        "title": "正在更新"
+      },
+      "unsupportedDeviceSheet": {
+        "text": "当前手机型号：{{currentModel}}",
+        "text_2": "抱歉，暂时不支持该机型",
+        "text_3": "登记手机型号",
+        "text_4": "设计其他型号手机"
+      }
+    },
+    "mine": {
+      "contactServiceSheet": {
+        "label": "拨打 {{servicePhone}} 咨询",
+        "label_2": "发送邮件：{{serviceEmail}}"
+      }
+    },
+    "onboarding": {
+      "privacyConsentModal": {
+        "text": "壳爱记用户服务协议及隐私政策提示",
+        "text_2": "感谢您对壳爱记的信任！\n依据监管要求，特向您说明如下：\n1、为向您提供 DIY 相关基本功能，我们会收集并使用必要的信息；\n2、为保障您账号的安全与使用，您需要授权我们获取您的设备权限；您有权拒绝或取消授权，取消后不影响您使用我们提供的其他服务；\n3、为正常识别手机设备与运营商网络、保障账号安全，我们需获取手机/电话权限。"
+      },
+      "welcomeGiftModal": {
+        "text": "新人券",
+        "text_2": "恭喜获得新人礼包",
+        "text_3": "无使用门槛",
+        "text_4": "23:59:59 后过期",
+        "text_5": "立即使用",
+        "text_6": "随便看看"
+      }
+    },
+    "order": {
+      "orderDetailTimeline": {
+        "text": "详情"
+      },
+      "orderMoreInfoToggle": {
+        "accessibilityLabel": "收起更多信息",
+        "accessibilityLabel_2": "展开更多信息"
+      },
+      "orderPaymentCountdownButton": {
+        "text": "去支付"
+      },
+      "orderPaymentRow": {
+        "text": "微信支付"
+      }
+    },
+    "phoneCase": {
+      "phoneCaseDesignPreview": {
+        "text": "模型加载失败，已切换平面合成预览"
+      },
+      "renderModelRetryButton": {
+        "text": "重试中...",
+        "text_2": "↻ 重试模型"
+      }
+    },
+    "screens": {
+      "craft": {
+        "cropPresets": "自由",
+        "diyEditorOverview": {
+          "text": "请先完成背景图设计"
+        },
+        "diyEditorWorkspace": {
+          "accessibilityLabel": "返回",
+          "label": "背景图透明度",
+          "outline": {
+            "accessibilityLabel": "描边粗细 {{width}} 像素",
+            "imageOutlineEditorSheet": {
+              "accessibilityLabel": "描边颜色明度和饱和度",
+              "accessibilityLabel_2": "描边色相",
+              "accessibilityLabel_3": "打开描边取色器",
+              "accessibilityLabel_4": "拖动调整描边粗细",
+              "label": "取消描边编辑",
+              "label_2": "确认描边编辑",
+              "text": "粗细"
+            }
+          },
+          "text": "当前设计加载失败，请返回首页重新进入",
+          "text_10": {
+            "textKeyboardInput": {
+              "accessibilityLabel": "文字内容"
+            }
+          },
+          "text_11": {
+            "accessibilityLabel": "字重 {{variant.label}}"
+          },
+          "text_2": {
+            "textColorEditorSheet": {
+              "accessibilityLabel": "文字颜色明度和饱和度"
+            }
+          },
+          "text_3": {
+            "textColorEditorSheet": {
+              "accessibilityLabel": "文字色相"
+            }
+          },
+          "text_4": {
+            "textColorEditorSheet": {
+              "accessibilityLabel": "打开文字取色器"
+            }
+          },
+          "text_5": {
+            "textColorEditorSheet": {
+              "label": "取消文字颜色编辑"
+            }
+          },
+          "text_6": {
+            "textColorEditorSheet": {
+              "label": "确认文字颜色编辑"
+            }
+          },
+          "text_7": {
+            "textFontEditorSheet": {
+              "accessibilityLabel": "取消字体编辑"
+            }
+          },
+          "text_8": {
+            "textFontEditorSheet": {
+              "accessibilityLabel": "确认字体编辑"
+            }
+          },
+          "text_9": {
+            "textFontEditorSheet": {
+              "text": "加载失败，点击重试"
+            }
+          }
+        },
+        "diyEditorWorkspace_2": "缩放",
+        "diyEditorWorkspace_3": "旋转",
+        "diyEditorWorkspace_4": "抠图",
+        "diyEditorWorkspace_5": "描边",
+        "diyImageCropScreen": {
+          "text": "裁剪图片",
+          "text_2": "拖动裁剪框，截取需要抠图的主体",
+          "text_3": "选择图案",
+          "text_4": "正在准备抠图裁剪区域...",
+          "text_5": "正在准备裁剪画布..."
+        },
+        "diyLeaveConfirmSheet": {
+          "text": "您是否要返回首页？",
+          "text_2": "保存并返回"
+        },
+        "fineEditorTopBarActions": "置顶",
+        "fineEditorTopBarActions_2": "水平",
+        "fineEditorTopBarActions_3": "垂直",
+        "handleAddCurrentModelDesign": "添加失败，请稍后重试",
+        "handleConfirm": "当前裁剪信息不完整，请重新选择图片。",
+        "handleConfirmFineEditor": "保存设计失败，请稍后重试",
+        "handleConfirmMyDesignAction": "已删除设计",
+        "handleConfirmMyDesignAction_2": "删除失败，请稍后重试",
+        "handleConfirm_2": "抠图失败",
+        "handleConfirm_3": "裁剪失败",
+        "handleContinueSubmit": "请先进入编辑器点击提交制作，生成下单图",
+        "handleDoubleTapFillImage": "已铺满画布，再次双击可还原",
+        "handleDoubleTapFillImage_2": "已还原居中",
+        "handleOpenMaterialSelection": "请先选择呈现效果",
+        "handleOpenPreview": "请先确认或取消当前抠图结果",
+        "handleOpenPreview_2": "预览生成失败，请稍后重试",
+        "handlePreviewDesign": "暂无可预览内容，请先完成图案设计",
+        "handlePreviewDesign_2": "预览打开失败，请稍后重试",
+        "handleRequestSubmit": "请先添加设计图，再提交制作",
+        "handleSubmit": "成品生成失败，请返回编辑页重试",
+        "handleSubmit_2": "设计保存失败，请稍后重试",
+        "handleSubmit_3": "请输入手机品牌",
+        "handleSubmit_4": "请输入手机型号",
+        "handleSubmit_5": "提交失败，请稍后重试。",
+        "materialModelPreviewScreen": {
+          "text": "正在加载材质预览..."
+        },
+        "missingDeviceModelScreen": {
+          "label": "您的手机品牌：",
+          "label_2": "您的手机型号：",
+          "placeholder": "请输入",
+          "text": "缺少手机型号登记",
+          "text_2": "立即提交"
+        },
+        "missingDeviceModelSuccessScreen": {
+          "text": "登记成功",
+          "text_2": "我们已收到您的需求，后续结果将通过短信或 App 反馈给您。"
+        },
+        "myDesignActionSheetConfig": "删除后该设计将无法恢复，是否继续？",
+        "myDesignDetailScreen": {
+          "text": "未完成设计配置"
+        },
+        "selectCraftScreen": {
+          "errorMessage": "我的设计加载失败，请检查网络后重试。",
+          "subtitle": "双层图立体高级/单层图简约大气",
+          "subtitle_2": "裸壳/磁环",
+          "subtitle_3": "轻松DIY，随心如意",
+          "title": "上传图片DIY"
+        },
+        "selectDeviceModelScreen": {
+          "text": "未找到手机型号？",
+          "text_2": "当前品牌暂无机型数据"
+        },
+        "selectMaterialScreen": {
+          "text": "正在加载材质配置...",
+          "text_2": "暂无材质数据"
+        },
+        "sidePreview": {
+          "text": "暂无预览"
+        },
+        "stepCard": {
+          "text": "请先完成选择效果和选择规格"
+        },
+        "text": "读取图片尺寸失败，请重新选择图片。",
+        "text_2": "暂无效果数据"
+      },
+      "legal": {
+        "accountDeletionAgreementScreen": {
+          "intro": "注销账号前，请确认你已充分理解账号注销后的影响、注销条件和个人信息处理规则。",
+          "title": "账号注销协议"
+        },
+        "accountDeletionAgreementSections": "注销后果",
+        "accountDeletionAgreementSections_2": "账号注销后，你将无法继续使用该账号，也无法找回账号内与账号相关的内容或信息。",
+        "accountDeletionAgreementSections_3": "注销条件",
+        "accountDeletionAgreementSections_4": "账号不存在未决争议时，方可继续申请注销。注销期间如发生争议纠纷，我们有权终止注销流程。",
+        "accountDeletionAgreementSections_5": "信息处理",
+        "accountDeletionAgreementSections_6": "注销完成后，我们将按法律法规要求删除、匿名化或继续保存依法应当留存的信息。",
+        "carrierAuthAgreementsScreen": {
+          "text": "正在识别当前用于认证的运营商...",
+          "text_2": "暂未识别到当前运营商。请确认设备已插卡并开启蜂窝数据网络后重试。",
+          "text_3": "重新识别",
+          "title": "运营商认证服务条款"
+        },
+        "legalWebViewScreen": {
+          "text": "协议地址不可用，请稍后重试。"
+        },
+        "privacyPolicyScreen": {
+          "intro": "壳爱记重视你的个人信息与隐私保护。以下内容说明我们如何处理与你使用服务相关的信息。"
+        },
+        "privacyPolicySections": "信息收集",
+        "privacyPolicySections_2": "为完成账号登录、作品编辑、订单履约、售后服务和安全风控，我们会在必要范围内处理手机号、收货地址、订单信息、设备权限状态和你主动上传的图片内容。",
+        "privacyPolicySections_3": "权限使用",
+        "privacyPolicySections_4": "相机、相册和位置信息权限仅在你主动使用拍照上传、图片编辑、完善收货地址等功能时调用。你可以在系统设置中关闭相关权限。",
+        "privacyPolicySections_5": "信息保护",
+        "privacyPolicySections_6": "我们会采用合理的安全措施保护你的个人信息，并仅在实现产品功能、履行订单、处理售后或法律法规要求的范围内使用。",
+        "serviceAgreementScreen": {
+          "intro": "欢迎使用壳爱记。以下内容用于说明你在使用壳爱记服务时的基本权利、义务和服务规则。",
+          "title": "服务协议"
+        },
+        "serviceAgreementSections": "服务说明",
+        "serviceAgreementSections_2": "壳爱记为用户提供手机壳定制、作品管理、订单提交与售后相关服务。使用本应用前，请确认你已充分理解页面提示、商品信息和订单规则。",
+        "serviceAgreementSections_3": "账号与安全",
+        "serviceAgreementSections_4": "你应妥善保管账号信息。因账号、验证码、设备管理不当造成的操作结果，由账号使用者自行承担。",
+        "serviceAgreementSections_5": "订单与售后",
+        "serviceAgreementSections_6": "定制商品会根据你提交的机型、工艺、材质和图片内容制作。订单支付、取消、退款、物流与评价规则以页面展示和实际订单状态为准。"
+      },
+      "marketing": {
+        "welcomeGiftScreen": {
+          "text": "暂无礼包数据",
+          "title": "新人礼包"
+        }
+      },
+      "mine": {
+        "aboutScreen": {
+          "cancelLabel": "稍后再说",
+          "confirmLabel": "立即恢复",
+          "confirmLabel_2": "立即升级",
+          "loadingLabel": "恢复中...",
+          "message": "这会清空本地缓存、草稿、订单、账号原型数据，并回到首次进入时的页面状态。",
+          "text": "检查中...",
+          "text_2": "检查更新",
+          "text_3": "吐个槽",
+          "text_4": "用户协议",
+          "title": "恢复首次进入状态？",
+          "title_2": "发现新版本"
+        },
+        "accountDeletionScreen": {
+          "confirmLabel": "{{countdown}}s 确定注销",
+          "confirmLabel_2": "确定注销",
+          "label": "确认注销",
+          "loadingLabel": "注销中...",
+          "text": "同意并阅读",
+          "text_2": "《账号注销协议》",
+          "text_3": "注销账号将包含以下信息，请仔细确认：",
+          "text_4": "账号生成的数据",
+          "text_5": "在壳爱记中设计的所有作品等创意资产",
+          "text_6": "账号的基础数据",
+          "text_7": "壳爱记的头像、用户昵称等",
+          "text_8": "账号的相关权益",
+          "text_9": "当前账号在壳爱记的优惠券、会员身份等，剩余权益不支持退款与折现",
+          "title": "账号注销",
+          "title_2": "注销后账号将无法找回！"
+        },
+        "accountSecurityScreen": {
+          "rightText": "未绑定",
+          "rightText_2": "已绑定",
+          "text": "账号信息",
+          "text_2": "第三方账号绑定",
+          "title": "永久注销手机号",
+          "title_2": "微信"
+        },
+        "addressFormScreen": {
+          "label": "确认添加",
+          "label_2": "收货人",
+          "label_3": "所在地区",
+          "label_4": "详细地址",
+          "message": "删除后当前地址信息将不可恢复，确认继续吗？",
+          "placeholder": "请填写收货人姓名",
+          "placeholder_2": "请填写收货人手机号",
+          "placeholder_3": "省、市、区",
+          "placeholder_4": "小区、门牌号",
+          "placeholder_5": "试试粘贴收件人姓名、手机号、收货地址，可快速识别您的收货信息",
+          "text": "删除",
+          "text_10": "当前地址不存在或已被删除",
+          "text_2": "识别中...",
+          "text_3": "粘贴并识别",
+          "text_4": "重置",
+          "text_5": "识别中",
+          "text_6": "识别",
+          "text_7": "地址粘贴板",
+          "text_8": "设为默认地址",
+          "text_9": "提醒：下单时会优先使用该地址",
+          "title": "编辑收货地址",
+          "title_2": "删除收货地址？"
+        },
+        "addressManagementScreen": {
+          "confirmLabel": "确认提交",
+          "label": "提交修改",
+          "message": "订单进入生产后，将无法自行修改地址，请确认收货信息无误。",
+          "text": "新建地址",
+          "text_2": "发货前最多修改一次地址",
+          "text_3": "订单进入生产后，将无法自行修改地址",
+          "text_4": "正在加载收货地址...",
+          "text_5": "+添加地址",
+          "title": "收货地址",
+          "title_2": "确认修改地址？"
+        },
+        "applyClipboardText": "识别失败，请检查粘贴内容",
+        "applyClipboardText_2": "识别成功，已填入地址信息。",
+        "applyClipboardText_3": "地址解析失败，请检查粘贴内容后重试。",
+        "couponsScreen": {
+          "text": "正在加载优惠券..."
+        },
+        "executeLoginAction": "已取消本机号码一键登录",
+        "executeLoginAction_2": "当前网络环境暂不支持本机号码一键登录，请使用短信验证码登录",
+        "executeLoginAction_3": "运营商认证服务响应超时，请使用短信验证码登录",
+        "executeLoginAction_4": "运营商认证服务暂不可用，请使用短信验证码登录",
+        "executeLoginAction_5": "请先绑定手机号",
+        "executeLoginAction_6": "微信登录失败，请稍后重试",
+        "faqScreen": {
+          "text": "暂无常见问题"
+        },
+        "handleAccountDeletion": "注销成功",
+        "handleAccountDeletion_2": "注销失败，请稍后重试",
+        "handleCheckVersion": "当前已经是最新版本",
+        "handleCheckVersion_2": "检查更新失败，请稍后重试。",
+        "handleClaimAllowance": "服务津贴已领取",
+        "handleConfirmVersionUpdate": "暂未获取到下载地址，请稍后重试。",
+        "handleConfirmVersionUpdate_2": "打开下载链接失败，请稍后重试。",
+        "handleNext": "请输入正确的手机号",
+        "handleNext_2": "验证码发送失败，请稍后再试",
+        "handleOpenSettings": "请前往系统设置手动调整权限",
+        "handleOpenSettings_2": "已尝试打开系统设置",
+        "handleSubmit": "提交反馈失败，请稍后重试。",
+        "handleSubmitInviteCode": "请输入朋友邀请码",
+        "handleSubmitInviteCode_2": "朋友邀请码已提交",
+        "handleSubmitOrderAddress": "订单信息已失效，请返回订单页重试",
+        "handleSubmitOrderAddress_2": "请选择需要使用的收货地址",
+        "handleSubmitOrderAddress_3": "收货地址已修改",
+        "handleSubmitOrderAddress_4": "修改收货地址失败，请稍后重试",
+        "handleSubmit_2": "反馈已提交，感谢您的建议",
+        "handleWebDebugQuickLogin": "Web 调试快捷登录失败，请稍后重试",
+        "handleWechatPress": "已绑定微信",
+        "handleWechatPress_2": "已解除微信绑定",
+        "handleWechatPress_3": "微信绑定失败，请稍后重试",
+        "helpFeedbackScreen": {
+          "placeholder": "分享您的反馈或建议，这将帮助我们做的更好",
+          "placeholder_2": "留下您的邮箱或电话以获得回复（选填）",
+          "text": "您所说的每一句话，我们都会认真聆听",
+          "text_2": "如有需要，可拨打客服热线"
+        },
+        "inviteFriendsScreen": {
+          "placeholder": "请输入邀请码",
+          "text": "邀请好友拿津贴",
+          "text_10": "已邀请人数",
+          "text_11": "已下单人数",
+          "text_12": "元",
+          "text_2": "邀请须知",
+          "text_3": "每个被邀请用户完成首单后(确认收货)，奖励邀请者和被邀请者同时获得30元服务津贴，每日上限300元",
+          "text_4": "对于存在非正常邀请行为的用户，平台将扣除其相应奖励，情节严重者，平台将取消其邀请资格",
+          "text_5": "邀请码",
+          "text_6": "我的邀请码：",
+          "text_7": "朋友邀请码：",
+          "text_8": "邀请记录",
+          "text_9": "人"
+        },
+        "inviteRecordAction": {
+          "text": "点击领取",
+          "text_2": "已领取",
+          "text_3": "未下单"
+        },
+        "loginCodeScreen": {
+          "text": "请输入验证码",
+          "text_2": "已发送至",
+          "text_3": "重新发送（{{resendCountdown}}s）",
+          "text_4": "重新发送",
+          "text_5": "验证中..."
+        },
+        "loginScreen": {
+          "text": "认证服务由运营商提供",
+          "text_10": "《隐私保护政策》",
+          "text_2": "正在拉起认证服务...",
+          "text_3": "其他手机号登录",
+          "text_4": "Web 调试快捷登录",
+          "text_5": "手机号 {{WEB_DEBUG_LOGIN_PHONE}}，验证码 {{WEB_DEBUG_LOGIN_CODE}}",
+          "text_6": "快捷登录中...",
+          "text_7": "使用测试账号快捷登录",
+          "text_8": "微信登录",
+          "text_9": "《用户协议》"
+        },
+        "mineScreen": {
+          "label": "去登录",
+          "text": "正在读取账号信息...",
+          "text_2": "登录后查看完整账号信息",
+          "text_3": "优惠券、地址管理、账号安全和帮助反馈都会在这里统一管理。",
+          "title": "地址管理"
+        },
+        "openNotificationSettings": "暂时无法打开系统设置，请在系统设置中手动调整通知权限。",
+        "permissionItems": "允许访问相机权限",
+        "permissionItems_2": "帮您实现拍照上传进行编辑功能",
+        "permissionItems_3": "允许访问相册权限",
+        "permissionItems_4": "帮您实现上传图片编辑功能",
+        "permissionItems_5": "允许访问位置信息权限",
+        "permissionItems_6": "根据您的位置信息快速帮你完善收货地址",
+        "phoneLoginScreen": {
+          "label": "继续输入验证码",
+          "label_2": "发送验证码",
+          "label_3": "登录",
+          "placeholder": "请输入手机号",
+          "text": "手机号登录",
+          "text_2": "微信登录前需要先完成手机号绑定",
+          "text_3": "返回登录方式选择"
+        },
+        "serviceAllowanceScreen": {
+          "text": "我的收入",
+          "text_2": "立即提现"
+        },
+        "settingsScreen": {
+          "label": "退出登录",
+          "title": "设置",
+          "title_2": "新消息通知与推送管理",
+          "title_3": "个性化推荐",
+          "title_4": "系统授权管理"
+        },
+        "systemPermissionsScreen": {
+          "title": "系统权限管理"
+        },
+        "text": "优惠券暂未接入真实结算，当前下单不会抵扣",
+        "text_2": "暂无可复制的邀请码",
+        "text_3": "+{{record.rewardAmount}}元",
+        "text_4": "暂无可提现通道"
+      },
+      "order": {
+        "handleCancelOrder": "订单已取消",
+        "handleCopyOrderNo": "暂无可复制的订单编号",
+        "handleDeleteOrder": "订单已删除",
+        "handlePayNow": "当前商品信息加载中",
+        "handlePayNow_2": "下单失败，请稍后重试",
+        "handlePayNow_3": "支付结果确认中，请稍后在订单中查看支付状态",
+        "handlePickImages": "最多上传{{REVIEW_IMAGE_LIMIT}}张图片",
+        "handlePickImages_2": "读取相册失败，请检查权限或稍后再试",
+        "handleSubmit": "请先完成商品评分",
+        "logisticsDetailScreen": {
+          "accessibilityLabel": "复制快递单号",
+          "accessibilityLabel_2": "收起物流明细",
+          "accessibilityLabel_3": "展开更多物流明细",
+          "text": "暂无物流信息",
+          "text_2": "送至 {{addressText}}",
+          "title": "物流信息"
+        },
+        "myOrdersScreen": {
+          "text": "没有更多了",
+          "title": "正在更新订单"
+        },
+        "orderConfirmScreen": {
+          "emptyLabel": "添加收货地址",
+          "label": "正在同步最新价格...",
+          "label_2": "商品金额",
+          "label_3": "运费",
+          "text": "未选择工艺",
+          "text_2": "未选择材质",
+          "text_3": "合计：",
+          "title": "订单确认"
+        },
+        "orderDetailScreen": {
+          "label": "需付款",
+          "message": "该订单收货地址仅可修改一次，当前已达到修改上限。",
+          "text": "剩",
+          "text_2": "支付关闭",
+          "title": "订单详情",
+          "title_2": "交易关闭",
+          "title_3": "无法修改地址"
+        },
+        "orderListCard": {
+          "label": "再次购买"
+        },
+        "orderListCard_2": "商品热销中，数量有限，请尽快支付哦～",
+        "orderListCard_3": "定制中　正在为您加紧制作中",
+        "orderListCard_4": "已发货",
+        "orderReviewScreen": {
+          "placeholder": "请详细描述...",
+          "text": "商品评分",
+          "text_2": "写真实评价且满10字，返50元现金",
+          "text_3": "实物怎么样？",
+          "text_4": "上传图片/视频",
+          "text_5": "能更有效帮助其他人哦～",
+          "text_6": "匿名评价",
+          "title": "评价"
+        },
+        "orderSummaryCard": {
+          "text": "呈现效果：{{order.product.effectLabel}}",
+          "text_2": "规格：{{order.product.materialLabel}}"
+        },
+        "paymentSheet": {
+          "label": "立即支付"
+        },
+        "reviewSuccessSheet": {
+          "text": "注意查收短信或联系客服",
+          "text_2": "邮箱：{{DEFAULT_SERVICE_EMAIL}}",
+          "title": "评价成功"
+        },
+        "text": "获取订单详情失败"
+      },
+      "tabs": {
+        "hotWorkDetailScreen": {
+          "text": "作品详情"
+        }
+      }
+    },
+    "select": {
+      "accessibilityLabel": "删除{{activeLabel}}设计",
+      "confirmDialogConfig": "切换手机型号",
+      "confirmDialogConfig_2": "注意！切换后，您之前的设计将会丢失！",
+      "confirmDialogConfig_3": "确定切换",
+      "confirmDialogConfig_4": "确认删除该工作区?",
+      "confirmDialogConfig_5": "注意！删除后，您将无法恢复！",
+      "confirmDialogConfig_6": "狠心删除",
+      "draftDeleteDialogModal": {
+        "accessibilityLabel": "关闭删除草稿弹窗",
+        "text": "删除并清空数据",
+        "text_2": "删除后，您的数据将无法恢复"
+      },
+      "moreMenu": {
+        "text": "切换型号"
+      },
+      "selectionOptionPage": "加载中",
+      "selectionPageShell": {
+        "accessibilityLabel": "添加新设计"
+      },
+      "selectionPageShell_2": "选择其他手机型号",
+      "selectionPageShell_3": "选择当前手机型号"
+    },
+    "ui": {
+      "chinaRegionPickerSheet": {
+        "description": "请按顺序选择省、市、区（仅支持中文地区）",
+        "title": "省",
+        "title_2": "市",
+        "title_3": "区"
+      },
+      "getProbeTargets": "项目接口",
+      "getProbeTargets_2": "阿里OSS",
+      "getProbeTargets_3": "百度",
+      "getProbeTargets_4": "腾讯",
+      "getProbeTargets_5": "阿里云",
+      "networkFloatingMonitor": {
+        "text": "点击收起，拖动移动"
+      }
+    }
+  },
+  "features": {
+    "account": {
+      "bindWechatPhoneAndLogin": "绑定手机号失败。",
+      "carrierAuthAgreements": "《中国移动认证服务条款》",
+      "carrierAuthAgreements_2": "中国移动认证服务条款",
+      "carrierAuthAgreements_3": "《联通统一认证服务条款》",
+      "carrierAuthAgreements_4": "联通统一认证服务条款",
+      "carrierAuthAgreements_5": "《天翼账号提供认证服务与隐私协议》",
+      "carrierAuthAgreements_6": "天翼账号提供认证服务与隐私协议",
+      "fetchRemoteAddresses": "获取地址列表失败。",
+      "loginWithOneTap": "一键登录失败。",
+      "loginWithSmsCode": "登录失败。",
+      "loginWithWechatAuth": "微信登录失败。",
+      "logoutAccount": "退出登录失败。",
+      "parseAddressByServer": "地址解析失败，请稍后重试。",
+      "requestOneTapAccessToken": "本机号码登录",
+      "requestOneTapAccessToken_2": "运营商提供本机号码认证服务",
+      "requestOneTapAccessToken_3": "同意并继续",
+      "requestSmsLoginCode": "验证码发送失败。",
+      "setWechatBinding": "微信绑定失败。",
+      "syncRemoteUserProfile": "更新用户资料失败。"
+    },
+    "appCache": {
+      "uploadAssetToRemote": "获取图片上传地址失败。"
+    },
+    "appVersion": {
+      "checkAppVersion": "检查更新失败。"
+    },
+    "catalog": {
+      "getCatalogEffectById": "加载效果详情失败。",
+      "getCatalogMaterialById": "加载材质详情失败。",
+      "listCatalogBrands": "加载品牌列表失败。",
+      "listCatalogEffects": "加载效果列表失败。",
+      "listCatalogMaterials": "加载材质列表失败。",
+      "listCatalogModelsByBrand": "加载机型列表失败。"
+    },
+    "diyEditor": {
+      "confirmSelectedImageCutout": "原始图片已变更，请重新发起抠图。",
+      "createSourceHanSansFont": "思源黑体",
+      "diyTextFontPresets": "思源宋体 常规",
+      "diyTextFontPresets_10": "阿里妈妈东方大楷",
+      "diyTextFontPresets_11": "阿里妈妈数黑体",
+      "diyTextFontPresets_12": "钉钉进步体",
+      "diyTextFontPresets_2": "思源宋体 中粗",
+      "diyTextFontPresets_3": "思源黑体 中黑",
+      "diyTextFontPresets_4": "得意黑 斜体",
+      "diyTextFontPresets_5": "思源黑体 商用常规",
+      "diyTextFontPresets_6": "思源黑体 商用粗体",
+      "diyTextFontPresets_7": "阿里普惠体 常规",
+      "diyTextFontPresets_8": "阿里普惠体 中黑",
+      "diyTextFontPresets_9": "阿里妈妈刀隶体",
+      "listRemoteDiyFonts": "加载字体失败。",
+      "listRemoteStickerPresets": "加载贴纸分类失败。",
+      "listRemoteStickerPresetsByType": "加载贴纸失败。",
+      "syncRemoteCutoutLibrary": "加载抠图库失败。",
+      "uploadCutoutAssetToRemote": "抠图上传失败。"
+    },
+    "generalSetting": {
+      "fetchGeneralSetting": "获取系统配置失败。"
+    },
+    "hotWorks": {
+      "getHotWorkDetailById": "加载作品详情失败。",
+      "listHotWorkCategories": "加载热门作品标签失败。",
+      "listHotWorkItems": "加载热门作品失败。"
+    },
+    "myDesigns": {
+      "deleteUserDesignById": "删除设计失败，请稍后重试。",
+      "loadUserDesignById": "获取设计详情失败，请稍后重试。",
+      "loadUserDesigns": "获取我的设计失败，请稍后重试。"
+    },
+    "order": {
+      "cancelPendingPaymentOrder": "取消订单失败。",
+      "confirmOrderReceived": "确认收货失败。",
+      "createPaidOrder": "创建订单失败。",
+      "createPaidOrder_2": "支付失败。",
+      "deleteOrder": "删除订单失败。",
+      "fetchOrderExpressTraces": "获取物流信息失败。",
+      "fetchRemoteOrders": "获取订单列表失败。",
+      "loadOrderStatusCounts": "获取订单数量失败。",
+      "refreshOrderByIdentity": "获取订单详情失败。",
+      "requestOrderRefund": "退款申请失败。",
+      "submitOrderReview": "提交评价失败。",
+      "updateOrderAddress": "修改收货地址失败。"
+    }
+  }
+}

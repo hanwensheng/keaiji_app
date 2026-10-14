@@ -59,6 +59,7 @@
     "api:pressure:readonly": "node scripts/api-readonly-pressure-check.js",
     "viewer:build": "node scripts/build-phone-case-viewer.js",
     "viewer:test": "node --test assets/case-3d-viewer/runtime-protocol.test.mjs",
+    "i18n:extract": "node scripts/i18n-extract.mjs",
     "device-aliases:generate": "node scripts/generate-android-device-aliases.js",
     "lint": "expo lint",
     "ios:device": "./scripts/ios-device-select.sh",
