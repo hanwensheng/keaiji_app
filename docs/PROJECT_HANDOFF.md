@@ -388,3 +388,8 @@ Before implementing a bug fix or requirement:
 8. Update these documents whenever the code changes architecture, flows, invariants, commands, or current limitations.
 
 S7-A 当前接手入口为 features/diy/document/mapping.ts：DiyDocument.exports 是导出、印刷图和工厂合成结果的唯一运行时契约，由 storage 在读取现有 JSON 后调用 toDiyDocument、写 JSON 前调用 fromDiyDocument；DiyDraft 是嵌套文档的类型别名。订单确认、订单仓储、工厂合成和导出文件生命周期已通过该边界接入；不要在新消费者中直接复制平铺字段清单。DIY 任务、回退边界和验证证据按 [DIY 步骤入口](./diy-rebuild/ui-operation-steps.md) 读取。
+# DIY 文字缺陷修复验证（2026-10-15）
+
+- 修复正式工作区 iOS 输入更新重复聚焦，以及点击编辑区结束输入；修复含空格的数字/英文/中文混排长片段突破宽度预算。未修改原生模块，无需重建 Dev Client。
+- 已执行：`node --test features/diy/document/text-layout.test.mjs features/diy/document/commands.test.mjs components/screens/craft/diy/workspace/text/text-keyboard-input.test.mjs`，18 项通过；`npx tsc --noEmit` 通过；`npm run lint` 0 error、19 条原有 warning。
+- 未验证：iOS/Android 实际键盘、多行点击收起、字体实际绘制、保存重开与预览/印刷图，以及访客/短信登录回跳。当前会话没有技能要求的 Computer Use UI 交互工具，自动测试不代表设备验收通过。

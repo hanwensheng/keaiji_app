@@ -23,6 +23,7 @@ import {
   resetDraftFactoryComposite,
   getCenteredTransform,
 } from './queries';
+import { createDiyTextLayout, limitDiyTextLength } from './text-layout';
 
 /**
  * 纯草稿命令：返回新草稿表示已变更，返回 null 表示无效或无变化的空操作。
@@ -113,6 +114,9 @@ export function updateTransform(
         ...element,
         transform: nextTransform,
         ...(element.type === 'text' && nextFontSize !== undefined ? { fontSize: nextFontSize } : {}),
+        ...(element.type === 'text' && (nextTransform.width !== element.transform.width || nextTransform.height !== element.transform.height)
+          ? { boxMode: 'fixed' as const }
+          : {}),
         updatedAt: next.updatedAt,
       };
     });
@@ -258,14 +262,24 @@ export function setTextContent(elementId: string, text: string): DiyDraftCommand
     const found = findElement(draft, elementId);
     if (!found) return null;
     const element = draft.scenes[found.sceneKey].elements[found.index];
-    if (element.type !== 'text' || element.text === text) return null;
+    if (element.type !== 'text') return null;
+    const safeText = limitDiyTextLength(text);
+    if (element.text === safeText) return null;
 
     return commit(draft, (next) => {
       const nextElement = next.scenes[found.sceneKey].elements[found.index];
       if (nextElement.type !== 'text') return;
+      const layout = createDiyTextLayout({ text: safeText, fontSize: nextElement.fontSize, maxWidth: nextElement.boxMode === 'fixed' ? nextElement.transform.width : undefined });
+      const autoSize = nextElement.boxMode !== 'fixed';
+      const width = autoSize ? layout.width : nextElement.transform.width;
+      const height = autoSize ? layout.height : Math.max(nextElement.transform.height, layout.height);
+      const centerX = nextElement.transform.x + nextElement.transform.width / 2;
+      const centerY = nextElement.transform.y + nextElement.transform.height / 2;
       next.scenes[found.sceneKey].elements[found.index] = {
         ...nextElement,
-        text,
+        text: safeText,
+        layoutLines: layout.lines,
+        transform: { ...nextElement.transform, width, height, x: centerX - width / 2, y: centerY - height / 2 },
         updatedAt: next.updatedAt,
       };
     });

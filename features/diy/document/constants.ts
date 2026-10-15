@@ -32,6 +32,9 @@ export const DIY_ACTIVE_DRAFT_STORAGE_KEY = '@keaiji/diy-v3/active-draft-id';
  */
 export const DIY_CANVAS_WIDTH = 220;
 
+/** 文字多行基线之间的字号比例，编辑器与导出保持一致。 */
+export const DIY_TEXT_LINE_HEIGHT_RATIO = 1.2;
+
 /**
  * DIY 逻辑画布高度。
  */
@@ -110,6 +113,9 @@ export const DIY_DEFAULT_TEXT_FONT_SIZE = 24;
  * 文字元素允许的最大字号。
  */
 export const DIY_MAX_TEXT_FONT_SIZE = 72;
+
+/** 文字内容上限，按 TextInput 的 UTF-16 单元口径统计。 */
+export const DIY_MAX_TEXT_LENGTH = 100;
 
 /**
  * 文字字号每次调整的步进。

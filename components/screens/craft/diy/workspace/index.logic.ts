@@ -546,6 +546,8 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
   const handleTextKeyboardVisibilityChange = useCallback((visible: boolean) => {
     if (visible) {
       setActiveFineEditorTool("text");
+    } else {
+      setEditingTextElementId(undefined);
     }
   }, []);
 

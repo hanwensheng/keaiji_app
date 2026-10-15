@@ -7,11 +7,12 @@ import {
   Keyboard,
   Platform,
   TextInput,
+  Text,
 } from 'react-native';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 
 import type { DiyTextElement } from '@/features/diy/document/types';
-import { DIY_DEFAULT_TEXT } from '@/features/diy/document/constants';
+import { DIY_DEFAULT_TEXT, DIY_MAX_TEXT_LENGTH } from '@/features/diy/document/constants';
 
 type TextKeyboardInputProps = {
   element?: DiyTextElement;
@@ -34,6 +35,7 @@ export function TextKeyboardInput({
 }: TextKeyboardInputProps) {
   const inputRef = useRef<TextInput>(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const elementId = element?.id;
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -53,14 +55,15 @@ export function TextKeyboardInput({
     };
   }, [onKeyboardVisibilityChange]);
 
+  // 输入内容会替换整个元素对象，只有显式编辑请求才允许重新聚焦。
   useEffect(() => {
-    if (!element || requestVersion === 0 || disabled) {
+    if (!elementId || requestVersion === 0 || disabled) {
       return;
     }
 
     const frame = requestAnimationFrame(() => inputRef.current?.focus());
     return () => cancelAnimationFrame(frame);
-  }, [disabled, element, requestVersion]);
+  }, [disabled, elementId, requestVersion]);
 
   if (!element) {
     return null;
@@ -88,9 +91,13 @@ export function TextKeyboardInput({
         accessibilityLabel='文字内容'
         editable={!disabled}
         multiline
-        maxLength={100}
+        maxLength={DIY_MAX_TEXT_LENGTH}
         value={element.text === DIY_DEFAULT_TEXT ? '' : element.text}
         onChangeText={onChangeText}
+        onBlur={() => {
+          setKeyboardHeight(0);
+          onKeyboardVisibilityChange(false);
+        }}
         placeholder={DIY_DEFAULT_TEXT}
         placeholderTextColor='#999999'
         style={{
@@ -106,6 +113,7 @@ export function TextKeyboardInput({
           textAlignVertical: 'center',
         }}
       />
+      <Text style={{ marginTop: 4, alignSelf: 'flex-end', color: '#999999', fontSize: 12 }}>{element.text.length}/100</Text>
     </KeyboardStickyView>
   );
 }

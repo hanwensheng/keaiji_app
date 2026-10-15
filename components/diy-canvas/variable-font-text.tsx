@@ -11,6 +11,7 @@ import {
   isRemoteDiyVariableFont,
 } from '@/features/diy/font/variation';
 import type { DiyFontWeight } from '@/features/diy/document/types';
+import { createDiyTextLayout } from '@/features/diy/document/text-layout';
 
 type DiyVariableFontTextProps = {
   text: string;
@@ -49,7 +50,7 @@ export function DiyVariableFontText({
     return null;
   }
 
-  const lines = text.split(/\r?\n/);
+  const lines = createDiyTextLayout({ text, fontSize, maxWidth: width }).lines;
   const lineHeight = fontSize * 1.2;
   const firstBaseline = height / 2 - ((lines.length - 1) * lineHeight) / 2 + fontSize * 0.35;
   const x = align === 'left' ? 0 : align === 'right' ? width : width / 2;

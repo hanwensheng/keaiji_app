@@ -152,6 +152,10 @@ export type DiyTextElement = DiyBaseElement & {
   fontFamily?: string;
   /** 对齐方式。 */
   align: 'left' | 'center' | 'right';
+  /** 自动宽度随内容变化；fixed 表示用户已手动调整过文本框宽度。 */
+  boxMode?: 'auto' | 'fixed';
+  /** 已确认的显示行，保留自动换行结果供 SVG/预览复用。 */
+  layoutLines?: string[];
 };
 
 /**

@@ -22,8 +22,9 @@ function load(path, dependencies = {}) {
 }
 
 const constants = load('./constants.ts');
-const queries = load('./queries.ts', { './constants': constants });
-const commands = load('./commands.ts', { './constants': constants, './queries': queries });
+const textLayout = load('./text-layout.ts', { './constants': constants });
+const queries = load('./queries.ts', { './constants': constants, './text-layout': textLayout });
+const commands = load('./commands.ts', { './constants': constants, './queries': queries, './text-layout': textLayout });
 
 function createDraft() {
   const draft = queries.createEmptyDraft({ draftId: 'command-test', modelName: '测试机型', craftMode: 'dual' });
@@ -54,6 +55,20 @@ function createDraft() {
   draft.exports.factoryCompositeImg1Uri = 'file://old-composite';
   return draft;
 }
+
+test('混排输入的自动框不超画布，手动宽度保持不变且成图失效', () => {
+  const text = '72378837377:737377737 二二二二特特特特点服了服了';
+  const draft = createDraft();
+  const next = commands.applyDiyCommand(draft, commands.setTextContent('foreground-a', text));
+  assert.ok(next.scenes.foreground.elements[0].transform.width <= constants.DIY_CANVAS_WIDTH);
+  draft.scenes.foreground.elements[0].boxMode = 'fixed';
+  const fixed = commands.applyDiyCommand(draft, commands.setTextContent('foreground-a', text));
+  const element = fixed.scenes.foreground.elements[0];
+  assert.equal(element.transform.width, 80);
+  assert.ok(element.transform.height > 40);
+  assert.equal(element.layoutLines.join(''), text);
+  assert.equal(fixed.exports.renderedPreviewUri, undefined);
+});
 
 test('无效领域命令不克隆草稿、不失效旧成图', () => {
   const draft = createDraft();

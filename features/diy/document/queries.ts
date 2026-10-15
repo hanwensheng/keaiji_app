@@ -12,6 +12,7 @@ import {
   DIY_DRAFT_SCHEMA_VERSION,
   DIY_TEXT_FONT_PRESETS,
 } from './constants';
+import { createDiyTextLayout, limitDiyTextLength } from './text-layout';
 import type {
   DiyCraftMode,
   DiyDraft,
@@ -294,6 +295,7 @@ export function createTextElement(
   style?: Partial<Pick<DiyTextElement, 'color' | 'fontPresetKey' | 'fontFamily' | 'fontWeight' | 'fontSize'>>
 ): DiyElement {
   const now = createNowIsoString();
+  const safeText = limitDiyTextLength(text);
   const defaultFontPreset =
     DIY_TEXT_FONT_PRESETS.find((item) => item.key === DIY_DEFAULT_TEXT_FONT_PRESET_KEY) ??
     DIY_TEXT_FONT_PRESETS[0];
@@ -303,7 +305,7 @@ export function createTextElement(
     type: 'text',
     scene,
     name: '文字',
-    text,
+    text: safeText,
     color: style?.color ?? DIY_DEFAULT_TEXT_COLOR,
     fontSize: style?.fontSize ?? DIY_DEFAULT_TEXT_FONT_SIZE,
     fontPresetKey: style?.fontPresetKey ?? defaultFontPreset.key,
@@ -314,6 +316,8 @@ export function createTextElement(
     locked: false,
     visible: true,
     transform: getCenteredTransform(152, 60),
+    boxMode: 'auto',
+    layoutLines: createDiyTextLayout({ text: safeText, fontSize: style?.fontSize ?? DIY_DEFAULT_TEXT_FONT_SIZE }).lines,
     createdAt: now,
     updatedAt: now,
   };
