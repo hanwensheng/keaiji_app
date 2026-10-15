@@ -16,9 +16,9 @@ const MANUAL_SAVE_MIN_LOADING_MS = 1000;
 /** 保存成功必须带预览及当前模式所需印刷图，不回退旧导出图。 */
 function hasCompleteDraftExport(draft: DiyDraft, isDualMode: boolean) {
   return Boolean(
-    draft.renderedPreviewUri &&
-    draft.printImg1Uri &&
-    (!isDualMode || draft.printImg2Uri),
+    draft.exports.renderedPreviewUri &&
+    draft.exports.printImg1Uri &&
+    (!isDualMode || draft.exports.printImg2Uri),
   );
 }
 

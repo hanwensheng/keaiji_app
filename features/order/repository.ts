@@ -1331,20 +1331,21 @@ async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderPro
   }
 
   const craftMode = resolveDraftCraftMode(draft);
+  // loadDiyDraft 已完成存储映射；此后只读写同一领域文档的 exports。
   let previewUri: string | undefined;
 
-  if (draft.renderedPreviewUri) {
+  if (draft.exports.renderedPreviewUri) {
     const uploadResult = await uploadImageToRemote({
-      uri: draft.renderedPreviewUri,
+      uri: draft.exports.renderedPreviewUri,
       fileName: `${draft.draftId || 'design'}-preview.png`,
       contentType: 'image/png',
     });
 
     previewUri = uploadResult.showUrl;
-    draft.renderedPreviewRemoteUri = uploadResult.showUrl;
+    draft.exports.renderedPreviewRemoteUri = uploadResult.showUrl;
   } else {
     previewUri =
-      toRemoteImageUri(draft.renderedPreviewRemoteUri) ??
+      toRemoteImageUri(draft.exports.renderedPreviewRemoteUri) ??
       toRemoteImageUri(draft.summary.renderedPreviewRemoteUri);
   }
 
@@ -1357,12 +1358,12 @@ async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderPro
   const printImg1 = await uploadOrderPrintImage({
     fileName: `${draft.draftId || 'design'}-print-1.png`,
     // 工厂合成图（定位图尺寸）优先上传；未完成合成时回退到编辑导出的设计图。
-    localUri: draft.factoryCompositeImg1Uri ?? draft.printImg1Uri ?? draft.summary.printImg1Uri,
-    remoteUri: draft.printImg1RemoteUri ?? draft.summary.printImg1RemoteUri,
+    localUri: draft.exports.factoryCompositeImg1Uri ?? draft.exports.printImg1Uri ?? draft.summary.printImg1Uri,
+    remoteUri: draft.exports.printImg1RemoteUri ?? draft.summary.printImg1RemoteUri,
   });
 
   if (printImg1) {
-    draft.printImg1RemoteUri = printImg1;
+    draft.exports.printImg1RemoteUri = printImg1;
   }
 
   let printImg2: string | undefined;
@@ -1371,12 +1372,12 @@ async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderPro
     printImg2 = await uploadOrderPrintImage({
       fileName: `${draft.draftId || 'design'}-print-2.png`,
       // 工厂合成图（定位图尺寸）优先上传；未完成合成时回退到编辑导出的设计图。
-      localUri: draft.factoryCompositeImg2Uri ?? draft.printImg2Uri ?? draft.summary.printImg2Uri,
-      remoteUri: draft.printImg2RemoteUri ?? draft.summary.printImg2RemoteUri,
+      localUri: draft.exports.factoryCompositeImg2Uri ?? draft.exports.printImg2Uri ?? draft.summary.printImg2Uri,
+      remoteUri: draft.exports.printImg2RemoteUri ?? draft.summary.printImg2RemoteUri,
     });
 
     if (printImg2) {
-      draft.printImg2RemoteUri = printImg2;
+      draft.exports.printImg2RemoteUri = printImg2;
     }
   } else {
     // 单层工艺也上传两张:前景图 = 纯定位图(不带设计内容,不合成)。
@@ -1631,8 +1632,8 @@ async function buildRemoteCreatePayload(
  */
 function createOrderDesignSignature(draft: DiyDraft) {
   const craftMode = draft.product.craftMode === 'dual' ? 'dual' : 'single';
-  const printImg1Uri = draft.printImg1Uri ?? draft.summary.printImg1Uri;
-  const printImg2Uri = draft.printImg2Uri ?? draft.summary.printImg2Uri;
+  const printImg1Uri = draft.exports.printImg1Uri ?? draft.summary.printImg1Uri;
+  const printImg2Uri = draft.exports.printImg2Uri ?? draft.summary.printImg2Uri;
 
   return JSON.stringify({
     craftMode,

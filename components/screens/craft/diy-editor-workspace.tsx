@@ -102,9 +102,9 @@ function hasVisibleSceneContent(elements: { visible: boolean }[]) {
 
 function hasCompleteDraftExport(draft: DiyDraft, isDualMode: boolean) {
   return Boolean(
-    draft.renderedPreviewUri &&
-    draft.printImg1Uri &&
-    (!isDualMode || draft.printImg2Uri),
+    draft.exports.renderedPreviewUri &&
+    draft.exports.printImg1Uri &&
+    (!isDualMode || draft.exports.printImg2Uri),
   );
 }
 type ExportCaptureResult = "tmpfile" | "data-uri";
@@ -1567,11 +1567,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
           const previewImages =
             exportImages ??
-            (latestDraft?.renderedPreviewUri && latestDraft.printImg1Uri
+            (latestDraft?.exports?.renderedPreviewUri && latestDraft.exports.printImg1Uri
               ? {
-                  renderedPreviewUri: latestDraft.renderedPreviewUri,
-                  printImg1Uri: latestDraft.printImg1Uri,
-                  printImg2Uri: latestDraft.printImg2Uri,
+                  renderedPreviewUri: latestDraft.exports.renderedPreviewUri,
+                  printImg1Uri: latestDraft.exports.printImg1Uri,
+                  printImg2Uri: latestDraft.exports.printImg2Uri,
                 }
               : undefined);
           const uri =

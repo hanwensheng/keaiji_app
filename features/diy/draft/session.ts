@@ -30,11 +30,11 @@ function clearDraftEditorContent(draft: DiyDraft) {
     draft.product.craftMode === 'dual' ? DIY_DEFAULT_DUAL_BACKGROUND_OPACITY : 1;
   draft.assets = [];
   clearDraftRenderedImages(draft);
-  draft.factoryTifStatus = 'idle';
-  draft.factoryTifUri = undefined;
-  draft.factoryTifGeneratedAt = undefined;
-  draft.factoryTifTemplateKey = undefined;
-  draft.factoryTifError = undefined;
+  draft.exports.factoryTifStatus = 'idle';
+  draft.exports.factoryTifUri = undefined;
+  draft.exports.factoryTifGeneratedAt = undefined;
+  draft.exports.factoryTifTemplateKey = undefined;
+  draft.exports.factoryTifError = undefined;
   // factoryComposite* 已由 clearDraftRenderedImages -> resetDraftFactoryComposite 统一清空。
   draft.pendingCutoutAssetId = undefined;
   draft.pendingCutoutSceneKey = undefined;

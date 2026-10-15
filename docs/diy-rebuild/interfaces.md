@@ -122,7 +122,7 @@ export function buildDiyDocumentSummary(doc: DiyDocument): DiyDocumentSummary;
 
 ## 3. 导出契约（`features/diy/export/`）
 
-2026-10-14 实现进度：当前仍为平铺 DiyDraft；snapshot.ts 已接入 ExportSnapshot { draft, craftMode, assetUris, signature }、buildPrintExportPlan 和公开的 createExportSignature。preview-plan.ts 生成活动场景与画质像素计划，原生执行位于唯一 workspace 导出 Hook。印刷结果附 expectedExportSignature/isExportCancelled，只用于内存保存门禁，不进入持久化字段；预览结果使用 imageUri/backgroundTextureUri/foregroundTextureUri 与快照元数据，不含 printImg。H2 已在保存入口/队首核对版本，写盘中编辑补写最新会话且不回填旧状态。下列嵌套输入、统一 runExport 门面及完整素材字节/派生变体集合仍是目标，不能把当前 RN 镜像导出描述成已切 SVG 导出。
+2026-10-15 S7-A：运行时 DiyDraft 已是 DiyDocument 的类型别名，导出结果统一嵌套在 exports；仅存储 DTO DiyStoredDraft 保留原平铺 JSON，由 mapping.ts 往返。snapshot.ts 已接入 ExportSnapshot { draft, craftMode, assetUris, signature }、buildPrintExportPlan 和公开的 createExportSignature。preview-plan.ts 生成活动场景与画质像素计划，原生执行位于唯一 workspace 导出 Hook。印刷结果附 expectedExportSignature/isExportCancelled，只用于内存保存门禁，不进入持久化字段；预览结果使用 imageUri/backgroundTextureUri/foregroundTextureUri 与快照元数据，不含 printImg。H2 已在保存入口/队首核对版本，写盘中编辑补写最新会话且不回填旧状态。下列快照形状、统一 runExport 门面及完整素材字节/派生变体集合仍是目标，不能把当前 RN 镜像导出描述成已切 SVG 导出。
 
 ```ts
 /** 不可变导出输入：只由 DiyDocument 派生。 */
@@ -148,9 +148,13 @@ export type ExportPlan = {
 };
 
 export type DiyExportResult = {
-  coverPreviewUri?: string; renderedPreviewUri?: string; renderedPreviewRemoteUri?: string;
+  renderedPreviewUri?: string; renderedPreviewRemoteUri?: string;
   printImg1Uri?: string; printImg1RemoteUri?: string;
   printImg2Uri?: string; printImg2RemoteUri?: string;
+  factoryCompositeStatus?: 'idle' | 'generating' | 'ready' | 'failed';
+  factoryCompositeImg1Uri?: string; factoryCompositeImg2Uri?: string;
+  factoryCompositeGeneratedAt?: string; factoryCompositeError?: string;
+  // 历史 factoryTif* 状态、路径、时间、模板与错误字段原样保留，见实际类型。
 };
 
 /** 仅当前 Preview Session 使用，不写入草稿、订单或工厂图字段。 */

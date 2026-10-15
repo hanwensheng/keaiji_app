@@ -53,9 +53,9 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
     brandName: draft.product.brandName,
     modelId: draft.product.modelId,
     previewUri:
-      draft.renderedPreviewUri ??
+      draft.exports.renderedPreviewUri ??
       draft.summary.renderedPreviewUri ??
-      draft.renderedPreviewRemoteUri ??
+      draft.exports.renderedPreviewRemoteUri ??
       draft.summary.renderedPreviewRemoteUri ??
       draft.summary.coverPreviewUri,
     caseBackImageUri: draft.product.caseBackImageUri ?? draft.product.caseBaseImageUri,
@@ -67,13 +67,13 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
     showModelUri: draft.product.caseModelGlbUri,
     backgroundTextureUri:
       draft.product.craftMode === 'dual'
-        ? draft.printImg1RemoteUri ?? draft.summary.printImg1RemoteUri ?? draft.printImg1Uri ?? draft.summary.printImg1Uri
+        ? draft.exports.printImg1RemoteUri ?? draft.summary.printImg1RemoteUri ?? draft.exports.printImg1Uri ?? draft.summary.printImg1Uri
         : undefined,
     backgroundLayerOpacity: 1,
     foregroundTextureUri:
       draft.product.craftMode === 'dual'
-        ? draft.printImg2RemoteUri ?? draft.summary.printImg2RemoteUri ?? draft.printImg2Uri ?? draft.summary.printImg2Uri
-        : draft.printImg1RemoteUri ?? draft.summary.printImg1RemoteUri ?? draft.printImg1Uri ?? draft.summary.printImg1Uri,
+        ? draft.exports.printImg2RemoteUri ?? draft.summary.printImg2RemoteUri ?? draft.exports.printImg2Uri ?? draft.summary.printImg2Uri
+        : draft.exports.printImg1RemoteUri ?? draft.summary.printImg1RemoteUri ?? draft.exports.printImg1Uri ?? draft.summary.printImg1Uri,
     // 单层工艺前景图=纯定位图(不合成),按磁环选图;随快照持久化供复购/待支付复用。
     caseKnifeImageUri: draft.product.caseKnifeImageUri,
     caseKnifeRingImageUri: draft.product.caseKnifeRingImageUri,

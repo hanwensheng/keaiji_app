@@ -34,6 +34,7 @@ function draft(mode = 'dual') {
       foreground: { key: 'foreground', backgroundOpacity: 1, elements: [{ id: 'text', type: 'text', text: '初始文字', transform: { x: 20 } }] },
     },
     assets: [{ id: 'asset', uri: 'file:///original-v1.png' }],
+    exports: {},
   };
 }
 
@@ -74,7 +75,7 @@ test('快照深拷贝双场景、商品与原图 URI，不跟随后续原位修�
 test('保存时间/派生成图/活动场景变化不废弃截图，图层/商品/素材变化会废弃', () => {
   const current = draft();
   const snapshot = buildExportSnapshot(current, 'dual');
-  Object.assign(current, { updatedAt: 'after', renderedPreviewUri: 'new-preview', printImg1Uri: 'new-print', activeScene: 'foreground' });
+  Object.assign(current, { updatedAt: 'after', exports: { renderedPreviewUri: 'new-preview', printImg1Uri: 'new-print' }, activeScene: 'foreground' });
   assert.equal(isExportSnapshotCurrent(snapshot, current), true);
   for (const change of [
     value => { value.draftId = 'draft-2'; },

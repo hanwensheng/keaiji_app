@@ -206,9 +206,9 @@ test('文本框缩小时临时预览和最终草稿同步缩小字号', async ()
 test('手势结束一次写回，废弃旧预览与工厂成图；无位移不新增历史', async () => {
   const h = harness();
   const draft = h.getDisk();
-  draft.renderedPreviewUri = 'old-preview';
-  draft.printImg1Uri = 'old-print';
-  draft.factoryCompositeStatus = 'ready';
+  draft.exports.renderedPreviewUri = 'old-preview';
+  draft.exports.printImg1Uri = 'old-print';
+  draft.exports.factoryCompositeStatus = 'ready';
   h.setDisk(draft);
   let editor = await h.ready();
   editor.addTextElement('hello');
@@ -217,9 +217,9 @@ test('手势结束一次写回，废弃旧预览与工厂成图；无位移不�
   editor.finishElementGesture();
   const next = editor.getCurrentDraft();
   assert.equal(next.scenes.background.elements[0].transform.x, 110);
-  assert.equal(next.printImg1Uri, undefined);
-  assert.equal(next.renderedPreviewUri, undefined);
-  assert.equal(next.factoryCompositeStatus, 'idle');
+  assert.equal(next.exports.printImg1Uri, undefined);
+  assert.equal(next.exports.renderedPreviewUri, undefined);
+  assert.equal(next.exports.factoryCompositeStatus, 'idle');
   editor.beginElementGesture();
   editor.finishElementGesture();
   editor.undo();
@@ -263,14 +263,14 @@ test('手动保存单飞，更新导出图清远端旧图；提交只保存并�
   assert.equal(editor.isSaving, true);
   task.resolve();
   const [a, b] = await Promise.all([first, repeated]);
-  assert.equal(a.printImg1Uri, 'new-print');
-  assert.equal(b.printImg1Uri, 'new-print');
-  assert.equal(a.printImg1RemoteUri, undefined);
+  assert.equal(a.exports.printImg1Uri, 'new-print');
+  assert.equal(b.exports.printImg1Uri, 'new-print');
+  assert.equal(a.exports.printImg1RemoteUri, undefined);
   editor = h.render();
   assert.equal(editor.isSaving, false);
   assert.equal(editor.hasUnsavedChanges, false);
   const submitted = await editor.submitDraft({ printImg2Uri: 'foreground-print' });
-  assert.equal(submitted.printImg2Uri, 'foreground-print');
+  assert.equal(submitted.exports.printImg2Uri, 'foreground-print');
   assert.equal(h.saved.length, 2);
 });
 
@@ -392,7 +392,7 @@ test('写盘中继续编辑：补写最新草稿，不回填旧成图也不重�
   assert.equal(await saving, null);
   assert.equal(h.saved.length, 2, '原生写入不可撤销，随后补写最新会话');
   assert.equal(h.getDisk().scenes.background.elements.length, 2);
-  assert.equal(h.getDisk().printImg1Uri, undefined);
+  assert.equal(h.getDisk().exports.printImg1Uri, undefined);
   assert.equal(h.render().getCurrentDraft().scenes.background.elements.length, 2);
   assert.equal(h.render().hasUnsavedChanges, true);
 });
@@ -413,8 +413,8 @@ test('旧自动保存排在手动保存后：到队首读最新 ref，不覆盖�
   task.resolve();
   assert.ok(await saving);
   await settle();
-  assert.equal(h.getDisk().printImg1Uri, 'latest-print');
-  assert.equal(h.getDisk().renderedPreviewUri, 'latest-preview');
+  assert.equal(h.getDisk().exports.printImg1Uri, 'latest-print');
+  assert.equal(h.getDisk().exports.renderedPreviewUri, 'latest-preview');
 });
 
 test('卸载及截图取消门禁阻止晚到保存回填；已开始写盘不伪称可取消', async () => {
@@ -431,8 +431,8 @@ test('卸载及截图取消门禁阻止晚到保存回填；已开始写盘不�
     else cancelled = true;
     task.resolve();
     assert.equal(await saving, null);
-    assert.equal(editor.getCurrentDraft().printImg1Uri, undefined);
-    assert.equal(h.getDisk().printImg1Uri, 'print', '已经开始的原生写入仍可能完成');
+    assert.equal(editor.getCurrentDraft().exports.printImg1Uri, undefined);
+    assert.equal(h.getDisk().exports.printImg1Uri, 'print', '已经开始的原生写入仍可能完成');
   }
 });
 

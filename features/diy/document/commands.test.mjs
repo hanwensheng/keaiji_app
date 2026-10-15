@@ -48,10 +48,10 @@ function createDraft() {
   draft.scenes.background.elements = [element('background-a', 'background')];
   draft.scenes.foreground.elements = [element('foreground-a', 'foreground', 10), element('foreground-b', 'foreground', 20)];
   draft.activeScene = 'foreground';
-  draft.renderedPreviewUri = 'file://old-preview';
-  draft.printImg1Uri = 'file://old-print';
-  draft.factoryCompositeStatus = 'ready';
-  draft.factoryCompositeImg1Uri = 'file://old-composite';
+  draft.exports.renderedPreviewUri = 'file://old-preview';
+  draft.exports.printImg1Uri = 'file://old-print';
+  draft.exports.factoryCompositeStatus = 'ready';
+  draft.exports.factoryCompositeImg1Uri = 'file://old-composite';
   return draft;
 }
 
@@ -77,10 +77,10 @@ test('锁定元素拒绝变换，且变换命令统一限制尺寸并归一角�
   assert.equal(next.scenes.foreground.elements[0].transform.width, constants.DIY_MIN_ELEMENT_SIZE);
   assert.equal(next.scenes.foreground.elements[0].transform.height, constants.DIY_MIN_ELEMENT_SIZE);
   assert.equal(next.scenes.foreground.elements[0].transform.rotation, 270);
-  assert.equal(next.renderedPreviewUri, undefined);
-  assert.equal(next.printImg1Uri, undefined);
-  assert.equal(next.factoryCompositeStatus, 'idle');
-  assert.equal(next.factoryCompositeImg1Uri, undefined);
+  assert.equal(next.exports.renderedPreviewUri, undefined);
+  assert.equal(next.exports.printImg1Uri, undefined);
+  assert.equal(next.exports.factoryCompositeStatus, 'idle');
+  assert.equal(next.exports.factoryCompositeImg1Uri, undefined);
   assert.equal(draft.scenes.foreground.elements[0].transform.width, 80);
 });
 
@@ -130,7 +130,7 @@ test('透明度、显隐和锁定命令统一失效成图并保留元素预算',
   const opacity = commands.applyDiyCommand(locked, commands.setSceneOpacity('foreground', 0));
   assert.ok(opacity);
   assert.equal(opacity.scenes.foreground.backgroundOpacity, 0.1);
-  assert.equal(opacity.factoryCompositeStatus, 'idle');
+  assert.equal(opacity.exports.factoryCompositeStatus, 'idle');
 });
 
 test('图片铺满与还原通过领域命令写回，并拒绝锁定图片', () => {
@@ -174,7 +174,7 @@ test('文字内容和样式命令只更新文字元素并限制字号', () => {
   const changed = commands.applyDiyCommand(draft, commands.setTextContent('foreground-a', '新内容'));
   assert.ok(changed);
   assert.equal(changed.scenes.foreground.elements[0].text, '新内容');
-  assert.equal(changed.renderedPreviewUri, undefined);
+  assert.equal(changed.exports.renderedPreviewUri, undefined);
 
   const styled = commands.applyDiyCommand(changed, commands.setTextStyle('foreground-a', {
     color: '#ff0000',

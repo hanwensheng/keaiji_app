@@ -12,12 +12,12 @@ export function applyEditorCommand(draft: DiyDraft, mutator: (next: DiyDraft) =>
   mutator(next);
   next.updatedAt = createNowIsoString();
   next.summary = buildDraftSummary(next);
-  next.renderedPreviewUri = undefined;
-  next.renderedPreviewRemoteUri = undefined;
-  next.printImg1Uri = undefined;
-  next.printImg1RemoteUri = undefined;
-  next.printImg2Uri = undefined;
-  next.printImg2RemoteUri = undefined;
+  next.exports.renderedPreviewUri = undefined;
+  next.exports.renderedPreviewRemoteUri = undefined;
+  next.exports.printImg1Uri = undefined;
+  next.exports.printImg1RemoteUri = undefined;
+  next.exports.printImg2Uri = undefined;
+  next.exports.printImg2RemoteUri = undefined;
   resetDraftFactoryComposite(next);
   return next;
 }

@@ -146,34 +146,36 @@ export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditor
         if (!mountedRef.current || options?.isExportCancelled?.() || !latest || createExportSignature(latest) !== expectedSignature) return null;
         const nextDraft = cloneDraft(latest);
 
+        // 截图返回值仍是轻量输出 DTO；只在这里写入唯一文档的 exports，
+        // 不将输出字段展开到草稿顶层，也不额外维护一份导出状态。
         if (options?.renderedPreviewUri !== undefined) {
-          nextDraft.renderedPreviewUri = options.renderedPreviewUri;
+          nextDraft.exports.renderedPreviewUri = options.renderedPreviewUri;
           // 本地重新导出的合成图代表最新设计，旧远端缩略图必须失效。
           // 否则订单确认会优先展示旧图，出现设计已变但商品仍是裸机的情况。
           if (options?.renderedPreviewRemoteUri === undefined) {
-            nextDraft.renderedPreviewRemoteUri = undefined;
+            nextDraft.exports.renderedPreviewRemoteUri = undefined;
           }
         }
         if (options?.renderedPreviewRemoteUri !== undefined) {
-          nextDraft.renderedPreviewRemoteUri = options.renderedPreviewRemoteUri;
+          nextDraft.exports.renderedPreviewRemoteUri = options.renderedPreviewRemoteUri;
         }
         if (options?.printImg1Uri !== undefined) {
-          nextDraft.printImg1Uri = options.printImg1Uri;
+          nextDraft.exports.printImg1Uri = options.printImg1Uri;
           if (options?.printImg1RemoteUri === undefined) {
-            nextDraft.printImg1RemoteUri = undefined;
+            nextDraft.exports.printImg1RemoteUri = undefined;
           }
         }
         if (options?.printImg1RemoteUri !== undefined) {
-          nextDraft.printImg1RemoteUri = options.printImg1RemoteUri;
+          nextDraft.exports.printImg1RemoteUri = options.printImg1RemoteUri;
         }
         if (options?.printImg2Uri !== undefined) {
-          nextDraft.printImg2Uri = options.printImg2Uri;
+          nextDraft.exports.printImg2Uri = options.printImg2Uri;
           if (options?.printImg2RemoteUri === undefined) {
-            nextDraft.printImg2RemoteUri = undefined;
+            nextDraft.exports.printImg2RemoteUri = undefined;
           }
         }
         if (options?.printImg2RemoteUri !== undefined) {
-          nextDraft.printImg2RemoteUri = options.printImg2RemoteUri;
+          nextDraft.exports.printImg2RemoteUri = options.printImg2RemoteUri;
         }
         // 印刷图已更新，旧的工厂合成图（定位图叠加）随之失效。
         // 必须重置状态(含输入指纹)，否则订单确认页会复用上次合成的旧成图。
@@ -224,8 +226,8 @@ export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditor
         const current = draftRef.current;
         if (!mountedRef.current || !current) return null;
         const nextDraft = cloneDraft(current);
-        nextDraft.renderedPreviewUri = uri;
-        nextDraft.renderedPreviewRemoteUri = remoteUri;
+        nextDraft.exports.renderedPreviewUri = uri;
+        nextDraft.exports.renderedPreviewRemoteUri = remoteUri;
         nextDraft.updatedAt = createNowIsoString();
         const saved = await persistSnapshot(nextDraft);
         if (!saved || !mountedRef.current) return null;

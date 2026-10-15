@@ -30,12 +30,12 @@ export function createDraftQuickSignature(draft: DiyDraft) {
 
 /** 原位废弃编辑快照的派生成图，不触发存储；调用方负责提交该快照。 */
 export function clearDraftRenderedImagesSnapshot(draft: DiyDraft) {
-  draft.renderedPreviewUri = undefined;
-  draft.renderedPreviewRemoteUri = undefined;
-  draft.printImg1Uri = undefined;
-  draft.printImg1RemoteUri = undefined;
-  draft.printImg2Uri = undefined;
-  draft.printImg2RemoteUri = undefined;
+  draft.exports.renderedPreviewUri = undefined;
+  draft.exports.renderedPreviewRemoteUri = undefined;
+  draft.exports.printImg1Uri = undefined;
+  draft.exports.printImg1RemoteUri = undefined;
+  draft.exports.printImg2Uri = undefined;
+  draft.exports.printImg2RemoteUri = undefined;
   resetDraftFactoryComposite(draft);
   return draft;
 }

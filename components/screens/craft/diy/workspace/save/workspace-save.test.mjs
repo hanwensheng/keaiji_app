@@ -17,7 +17,7 @@ function loadModule(path, require, extra = {}) {
 }
 
 const images = { renderedPreviewUri: 'preview', printImg1Uri: 'background', printImg2Uri: 'foreground' };
-const draft = { id: 'saved-draft', ...images };
+const draft = { id: 'saved-draft', exports: { ...images } };
 
 function setup({ platform = 'ios', isDualMode = false, capture, save } = {}) {
   // 平台重试次数和截图格式来自实际导出模块，不在测试中复制配置公式。
@@ -173,14 +173,14 @@ test('空截图、空草稿与必需成图缺失均返回 null，不回退旧结
   const emptyCapture = setup({ capture: async () => undefined });
   assert.equal(await emptyCapture.render().handleSave({ showLoading: false }), null);
   assert.equal(emptyCapture.saves.length, 0);
-  for (const result of [null, { ...draft, renderedPreviewUri: undefined }, { ...draft, printImg1Uri: undefined }]) {
+  for (const result of [null, { ...draft, exports: { ...images, renderedPreviewUri: undefined } }, { ...draft, exports: { ...images, printImg1Uri: undefined } }]) {
     const h = setup({ save: async () => result });
     assert.equal(await h.render().handleSave({ showLoading: false }), null);
   }
 });
 
 test('单层允许无前景成图，双层必须同时具备两张印刷图', async () => {
-  const singleDraft = { ...draft, printImg2Uri: undefined };
+  const singleDraft = { ...draft, exports: { ...images, printImg2Uri: undefined } };
   const single = setup({ save: async () => singleDraft });
   assert.equal(await single.render().handleSave({ showLoading: false }), singleDraft);
   const dual = setup({ isDualMode: true, save: async () => singleDraft });

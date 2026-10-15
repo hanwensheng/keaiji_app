@@ -320,7 +320,7 @@ SMS, WeChat, and one-tap login converge on token/profile synchronization and ret
 | Effect carousel/performance | `effect-media-stage.tsx` | select-effect screen, effect media mapping, effect stage viewer, prefetch |
 | Material behavior | `select-material-screen.tsx` | catalog mapping, selection shell, draft invalidation |
 | DIY canvas/gestures | `diy-editor-workspace.tsx` | canvas element, selection overlay/actions, constants, use-diy-editor |
-| Draft persistence | `features/diy-editor/repository.ts` | types, schema version, file-system helpers, callers |
+| Draft persistence | `features/diy/draft/storage.ts` | `features/diy/document/mapping.ts`, rendered-image lifecycle, file-system helpers, callers |
 | Design preview/texture | `preview-session.ts` | design preview screen, design preview component, model viewer |
 | Three.js scene/viewer | `phone-case-model-viewer.tsx` | viewer-entry.js, generated bundle, GLB mesh/material conventions |
 | Login/return path | `features/account/repository.ts` | login screens, login navigation, one-tap, WeChat, auth interceptors |
@@ -387,4 +387,4 @@ Before implementing a bug fix or requirement:
 7. Run lint and TypeScript, then complete domain-specific manual regression.
 8. Update these documents whenever the code changes architecture, flows, invariants, commands, or current limitations.
 
-DIY 当前接手入口为 [DIY 步骤入口](./diy-rebuild/ui-operation-steps.md)；详细任务、回退边界和验证证据按步骤文档读取。
+S7-A 当前接手入口为 features/diy/document/mapping.ts：DiyDocument.exports 是导出、印刷图和工厂合成结果的唯一运行时契约，由 storage 在读取现有 JSON 后调用 toDiyDocument、写 JSON 前调用 fromDiyDocument；DiyDraft 是嵌套文档的类型别名。订单确认、订单仓储、工厂合成和导出文件生命周期已通过该边界接入；不要在新消费者中直接复制平铺字段清单。DIY 任务、回退边界和验证证据按 [DIY 步骤入口](./diy-rebuild/ui-operation-steps.md) 读取。

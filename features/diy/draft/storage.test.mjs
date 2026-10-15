@@ -394,16 +394,16 @@ test('待确认抠图取消删除素材，确认始终插入发起场景', async
 test('产品会话保留已存底图，线稿更新只清理工厂成图', async () => {
   const r = createRuntime(true);
   const draft = await r.storage.createDiyDraft({ modelName: 'test', caseBaseImageUri: 'old-base', caseLineImageUri: 'old-line' });
-  draft.printImg1Uri = 'saved-print';
-  draft.renderedPreviewUri = 'saved-preview';
-  draft.factoryCompositeStatus = 'ready';
+  draft.exports.printImg1Uri = 'saved-print';
+  draft.exports.renderedPreviewUri = 'saved-preview';
+  draft.exports.factoryCompositeStatus = 'ready';
   await r.storage.saveDiyDraft(draft);
   const restored = await r.session.resolveDiyDraftSession({ draftId: draft.draftId, caseBaseImageUri: 'new-base', caseLineImageUri: 'new-line' });
   assert.equal(restored.product.caseBaseImageUri, 'old-base');
   assert.equal(restored.product.caseLineImageUri, 'new-line');
-  assert.equal(restored.printImg1Uri, 'saved-print');
-  assert.equal(restored.renderedPreviewUri, 'saved-preview');
-  assert.equal(restored.factoryCompositeStatus, 'idle');
+  assert.equal(restored.exports.printImg1Uri, 'saved-print');
+  assert.equal(restored.exports.renderedPreviewUri, 'saved-preview');
+  assert.equal(restored.exports.factoryCompositeStatus, 'idle');
   assert.equal(await r.storage.getActiveDiyDraftId(), draft.draftId);
 });
 
@@ -582,6 +582,35 @@ test('Web 删除等待 removeItem 完成；删除索引写入失败可重试', a
   await assert.rejects(deletion, /storage write failed/);
   await r.storage.deleteDiyDraft(draft.draftId);
   assert.equal((await r.storage.readDiyDraftIndex()).length, 0);
+});
+
+for (const web of [false, true]) test((web ? 'Web' : '原生') + '：嵌套文档保存为平铺 JSON，重开和清空完整保留契约', async () => {
+  const r = createRuntime(web);
+  const draft = await r.storage.createDiyDraft({ modelName: '契约测试', craftMode: 'dual' });
+  draft.exports = {
+    renderedPreviewUri: 'data:image/png;base64,cHJldmlldw==',
+    printImg1Uri: 'data:image/png;base64,Ymc=', printImg2Uri: 'data:image/png;base64,Zmc=',
+    printImg1RemoteUri: 'https://print-1', printImg2RemoteUri: 'https://print-2',
+    factoryCompositeStatus: 'ready', factoryCompositeImg1Uri: 'file:///factory-1',
+    factoryCompositeImg2Uri: 'file:///factory-2', factoryCompositeGeneratedAt: 'generated',
+    factoryTifStatus: 'ready', factoryTifUri: 'file:///legacy.tif',
+  };
+  if (!web) for (const uri of Object.values(draft.exports)) {
+    if (uri?.startsWith('data:')) r.files.set(uri, new Uint8Array([1]));
+  }
+  await r.storage.saveDiyDraft(draft);
+  const raw = web ? r.values.get('diy-documents-v3:' + draft.draftId)
+    : [...r.files.entries()].find(([uri]) => uri.endsWith('/' + draft.draftId + '/draft.json'))?.[1];
+  const stored = JSON.parse(raw);
+  assert.equal(stored.exports, undefined);
+  assert.equal(stored.factoryCompositeImg2Uri, 'file:///factory-2');
+  const restored = await r.storage.loadDiyDraft(draft.draftId);
+  assert.deepEqual(JSON.parse(JSON.stringify(restored.exports)), JSON.parse(JSON.stringify(draft.exports)));
+  assert.equal(restored.printImg1Uri, undefined);
+  assert.equal(restored.summary.printImg1Uri, draft.exports.printImg1Uri);
+  restored.exports = {};
+  await r.storage.saveDiyDraft(restored);
+  assert.deepEqual(JSON.parse(JSON.stringify((await r.storage.loadDiyDraft(draft.draftId)).exports)), {});
 });
 
 test('不同草稿索引读改写串行，不丢并发新增的草稿', async () => {

@@ -1,5 +1,7 @@
 # DIY 重构：验证与验收
 
+2026-10-15 S7-A：运行时统一 DiyDocument（DiyDraft 别名），仅 JSON 边界保留平铺 DiyStoredDraft；消费者、中文注释与文档已收口。完整自动回归 214 项通过，TypeScript 通过，lint 0 错误/19 项既有警告，diff 检查通过，459 个源文件无旧领域外部引入。新增字段完整往返/清空、原生/Web 存取及四组合订单/工厂输入契约验证。无 Computer Use/node_repl，未执行 Simulator；原生磁盘、真实截图/合成像素、游客/短信回跳及双端四组合设备矩阵未勾选。范围与回退见 [S7-A 记录](./steps/s7-domain-refactor.md#4-验证与完成标准)。
+
 2026-10-14 S7-H2/H3：156 项相关回归全部通过（H1 基线 136 项，本批新增 20 项），TypeScript 通过，lint 0 错误/19 项既有警告，工作区与暂存区 diff 检查通过，450 个源文件旧领域外部引入为 0。代码已接入唯一导出队列、native 超时尾任务排空、后台/卸载代次取消、ready ID 隔离、写盘前签名及写盘中编辑补写、独立画质尺寸/场景预览计划、会话临时图清理与准备期交互锁。缺少 Computer Use/node_repl，未执行 Simulator/真机像素对照，本页设备矩阵不勾选；实现和剩余边界见 [H 任务](./steps/s7-export-preview.md)。
 
 2026-10-14 S7-H1 首批：features/diy/export/snapshot.ts 固定整组导出的草稿深拷贝、原图 URI、工艺模式与截图顺序；工作区唯一队列在任务开始时取输入，合成/背景/前景共用同一快照，总览与精调隐藏画布不再读实时素材 map。截图返回前按商品/场景/素材签名拒绝过期结果，保存时间/派生成图变化不误伤。136 项相关回归、TypeScript/diff 通过，lint 0 错误/19 项既有警告。版本门禁止于截图返回，写盘交错与晚到回填、preview/print 解耦、SVG 导出及双端设备验收仍待完成；缺少 Computer Use/node_repl，未运行 Simulator。
@@ -52,7 +54,7 @@
 代码批次按影响选择相关用例；完整回归执行下列命令（包含子目录测试）。纯文档改动检查链接、差异与必跑静态检查即可。
 
 ```bash
-node --test --test-reporter=dot components/diy-canvas/*.test.mjs components/screens/craft/diy/image-crop/migration.test.mjs components/screens/craft/diy/workspace/*.test.mjs components/screens/craft/diy/workspace/components/*.test.mjs components/screens/craft/diy/workspace/export/*.test.mjs components/screens/craft/diy/workspace/save/*.test.mjs components/screens/craft/diy/workspace/navigation/*.test.mjs components/screens/craft/diy/workspace/submit/*.test.mjs features/diy/image/*.test.mjs features/diy/draft/storage.test.mjs features/diy/editor/editor.test.mjs features/diy/export/*.test.mjs features/diy/preview/*.test.mjs
+node --test --test-reporter=dot components/diy-canvas/*.test.mjs components/screens/craft/diy/image-crop/migration.test.mjs components/screens/craft/diy/workspace/*.test.mjs components/screens/craft/diy/workspace/components/*.test.mjs components/screens/craft/diy/workspace/export/*.test.mjs components/screens/craft/diy/workspace/save/*.test.mjs components/screens/craft/diy/workspace/navigation/*.test.mjs components/screens/craft/diy/workspace/submit/*.test.mjs features/diy/image/*.test.mjs features/diy/draft/storage.test.mjs features/diy/editor/editor.test.mjs features/diy/export/*.test.mjs features/diy/preview/*.test.mjs features/diy/document/*.test.mjs
 node scripts/check-diy-legacy-imports.mjs
 npm run lint
 npx tsc --noEmit

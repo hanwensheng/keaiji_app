@@ -380,13 +380,13 @@ export function buildDraftSummary(draft: DiyDraft): DiyDraftSummary {
     hasForegroundContent,
     lastEditedScene: draft.activeScene,
     backgroundLayerOpacity: 1,
-    coverPreviewUri: draft.renderedPreviewUri ?? previewAsset?.uri,
-    renderedPreviewUri: draft.renderedPreviewUri,
-    renderedPreviewRemoteUri: draft.renderedPreviewRemoteUri,
-    printImg1Uri: draft.printImg1Uri,
-    printImg1RemoteUri: draft.printImg1RemoteUri,
-    printImg2Uri: draft.printImg2Uri,
-    printImg2RemoteUri: draft.printImg2RemoteUri,
+    coverPreviewUri: draft.exports.renderedPreviewUri ?? previewAsset?.uri,
+    renderedPreviewUri: draft.exports.renderedPreviewUri,
+    renderedPreviewRemoteUri: draft.exports.renderedPreviewRemoteUri,
+    printImg1Uri: draft.exports.printImg1Uri,
+    printImg1RemoteUri: draft.exports.printImg1RemoteUri,
+    printImg2Uri: draft.exports.printImg2Uri,
+    printImg2RemoteUri: draft.exports.printImg2RemoteUri,
   };
 }
 
@@ -397,11 +397,12 @@ export function buildDraftSummary(draft: DiyDraft): DiyDraftSummary {
  * 不会把"旧设计的合成图"误当作当前设计的产物。
  */
 export function resetDraftFactoryComposite(draft: DiyDraft) {
-  draft.factoryCompositeStatus = 'idle';
-  draft.factoryCompositeImg1Uri = undefined;
-  draft.factoryCompositeImg2Uri = undefined;
-  draft.factoryCompositeGeneratedAt = undefined;
-  draft.factoryCompositeError = undefined;
+  // 所有消费者共享同一 exports 容器；历史 TIFF 字段保留，业务语义不在本批删除。
+  draft.exports.factoryCompositeStatus = 'idle';
+  draft.exports.factoryCompositeImg1Uri = undefined;
+  draft.exports.factoryCompositeImg2Uri = undefined;
+  draft.exports.factoryCompositeGeneratedAt = undefined;
+  draft.exports.factoryCompositeError = undefined;
 }
 
 /**
@@ -464,22 +465,25 @@ export function createEmptyDraft(params: {
       },
     },
     assets: [],
-    renderedPreviewUri: undefined,
-    renderedPreviewRemoteUri: undefined,
-    printImg1Uri: undefined,
-    printImg1RemoteUri: undefined,
-    printImg2Uri: undefined,
-    printImg2RemoteUri: undefined,
-    factoryTifStatus: 'idle',
-    factoryTifUri: undefined,
-    factoryTifGeneratedAt: undefined,
-    factoryTifTemplateKey: undefined,
-    factoryTifError: undefined,
-    factoryCompositeStatus: 'idle',
-    factoryCompositeImg1Uri: undefined,
-    factoryCompositeImg2Uri: undefined,
-    factoryCompositeGeneratedAt: undefined,
-    factoryCompositeError: undefined,
+    // 运行时成图统一嵌套；JSON 平铺只在 storage 的映射边界发生。
+    exports: {
+      renderedPreviewUri: undefined,
+      renderedPreviewRemoteUri: undefined,
+      printImg1Uri: undefined,
+      printImg1RemoteUri: undefined,
+      printImg2Uri: undefined,
+      printImg2RemoteUri: undefined,
+      factoryTifStatus: 'idle',
+      factoryTifUri: undefined,
+      factoryTifGeneratedAt: undefined,
+      factoryTifTemplateKey: undefined,
+      factoryTifError: undefined,
+      factoryCompositeStatus: 'idle',
+      factoryCompositeImg1Uri: undefined,
+      factoryCompositeImg2Uri: undefined,
+      factoryCompositeGeneratedAt: undefined,
+      factoryCompositeError: undefined,
+    },
     pendingCutoutAssetId: undefined,
     pendingCutoutSceneKey: undefined,
     summary: {

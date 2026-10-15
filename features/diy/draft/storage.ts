@@ -5,10 +5,12 @@
 import type {
   DiyDraftIndexItem,
   DiyDraft,
+  DiyStoredDraft,
   DiySceneKey,
   DiyDraftColorVariant,
   DiyCraftMode,
 } from '../document/types';
+import { fromDiyDocument, toDiyDocument } from '../document/mapping';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   DIY_DRAFT_INDEX_STORAGE_KEY,
@@ -104,7 +106,7 @@ async function ensureCurrentDiyDraftSchema() {
 /**
  * 判断草稿 JSON 是否符合当前项目要求的最小结构。
  */
-function isValidDiyDraftShape(parsed?: DiyDraft | null): parsed is DiyDraft {
+function isValidDiyDraftShape(parsed?: DiyStoredDraft | null): parsed is DiyStoredDraft {
   return Boolean(
     parsed?.draftId &&
       parsed.product?.craftMode &&
@@ -285,30 +287,30 @@ export async function duplicateDiyDraft(draftId: string) {
   nextDraft.pendingCutoutAssetId = nextDraft.pendingCutoutAssetId
     ? assetIdMap.get(nextDraft.pendingCutoutAssetId) ?? nextDraft.pendingCutoutAssetId
     : undefined;
-  if (nextDraft.renderedPreviewUri) {
-    const previewExtension = resolveAssetExtension({ uri: nextDraft.renderedPreviewUri });
-    nextDraft.renderedPreviewUri =
+  if (nextDraft.exports.renderedPreviewUri) {
+    const previewExtension = resolveAssetExtension({ uri: nextDraft.exports.renderedPreviewUri });
+    nextDraft.exports.renderedPreviewUri =
       copyDraftFileToDirectory({
-        sourceUri: nextDraft.renderedPreviewUri,
+        sourceUri: nextDraft.exports.renderedPreviewUri,
         directory: draftDirectory,
         fileName: `rendered_preview${previewExtension}`,
-      }) ?? nextDraft.renderedPreviewUri;
+      }) ?? nextDraft.exports.renderedPreviewUri;
   }
-  if (nextDraft.printImg1Uri) {
-    nextDraft.printImg1Uri =
+  if (nextDraft.exports.printImg1Uri) {
+    nextDraft.exports.printImg1Uri =
       copyDraftFileToDirectory({
-        sourceUri: nextDraft.printImg1Uri,
+        sourceUri: nextDraft.exports.printImg1Uri,
         directory: draftDirectory,
-        fileName: `print_img_1${resolveAssetExtension({ uri: nextDraft.printImg1Uri })}`,
-      }) ?? nextDraft.printImg1Uri;
+        fileName: `print_img_1${resolveAssetExtension({ uri: nextDraft.exports.printImg1Uri })}`,
+      }) ?? nextDraft.exports.printImg1Uri;
   }
-  if (nextDraft.printImg2Uri) {
-    nextDraft.printImg2Uri =
+  if (nextDraft.exports.printImg2Uri) {
+    nextDraft.exports.printImg2Uri =
       copyDraftFileToDirectory({
-        sourceUri: nextDraft.printImg2Uri,
+        sourceUri: nextDraft.exports.printImg2Uri,
         directory: draftDirectory,
-        fileName: `print_img_2${resolveAssetExtension({ uri: nextDraft.printImg2Uri })}`,
-      }) ?? nextDraft.printImg2Uri;
+        fileName: `print_img_2${resolveAssetExtension({ uri: nextDraft.exports.printImg2Uri })}`,
+      }) ?? nextDraft.exports.printImg2Uri;
   }
   return saveDiyDraft(nextDraft);
 }
@@ -450,8 +452,10 @@ export async function saveDiyDraft(draft: DiyDraft) {
     nextDraft.updatedAt = nextDraft.updatedAt || createNowIsoString();
     nextDraft.summary = buildDraftSummary(nextDraft);
 
+    // 领域文档始终嵌套，只有写 JSON 时展平；不升级 schema、不搬迁已有 v3 文件。
+    // 返回值和索引继续由同一份 nextDraft 派生，避免把存储 DTO 回填到编辑状态。
     if (IS_WEB) {
-      await AsyncStorage.setItem(getDraftStorageKey(nextDraft.draftId), JSON.stringify(nextDraft));
+      await AsyncStorage.setItem(getDraftStorageKey(nextDraft.draftId), JSON.stringify(fromDiyDocument(nextDraft)));
     } else {
       const { draftDirectory } = ensureDraftDirectories(nextDraft.draftId);
       persistDraftRenderedImages(nextDraft, draftDirectory);
@@ -462,7 +466,7 @@ export async function saveDiyDraft(draft: DiyDraft) {
         file.create({ intermediates: true, overwrite: true });
       }
 
-      file.write(JSON.stringify(nextDraft, null, 2));
+      file.write(JSON.stringify(fromDiyDocument(nextDraft), null, 2));
     }
 
     await upsertDraftIndex(nextDraft);
@@ -490,7 +494,7 @@ export async function readPersistedDraftAssets(draftId: string): Promise<DiyDraf
         return file.exists ? file.text() : null;
       })();
   if (!raw) return [];
-  const parsed = JSON.parse(raw) as DiyDraft;
+  const parsed = JSON.parse(raw) as DiyStoredDraft;
   if (!isValidDiyDraftShape(parsed) || parsed.schemaVersion !== DIY_DRAFT_SCHEMA_VERSION) {
     throw new Error('无法确认草稿素材引用，保留文件');
   }
@@ -516,7 +520,7 @@ async function loadDiyDraftFile(draftId: string) {
       return null;
     }
 
-    const parsed = JSON.parse(raw) as DiyDraft;
+    const parsed = JSON.parse(raw) as DiyStoredDraft;
 
     if (
       !isValidDiyDraftShape(parsed) ||
@@ -525,8 +529,9 @@ async function loadDiyDraftFile(draftId: string) {
       return null;
     }
 
+    // 已有 v3 JSON 保持原样可读；进领域前一次性收口到 exports。
     const normalizedDraft: DiyDraft = {
-      ...parsed,
+      ...toDiyDocument(parsed),
       assets: parsed.assets,
       pendingCutoutAssetId: parsed.pendingCutoutAssetId,
       pendingCutoutSceneKey: normalizeDiySceneKey(parsed.pendingCutoutSceneKey),

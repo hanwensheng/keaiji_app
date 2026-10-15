@@ -326,9 +326,10 @@ export type DiyDraftIndexItem = {
 };
 
 /**
- * DIY 编辑器草稿对象。
+ * v3 文件/AsyncStorage 的平铺 JSON DTO，仅由存储与 mapping 边界使用。
+ * 编辑器、页面、订单和工厂运行时统一使用 DiyDocument / DiyDraft。
  */
-export type DiyDraft = {
+export type DiyStoredDraft = {
   /** 数据结构版本。 */
   schemaVersion: number;
   /** 草稿唯一 ID。 */
@@ -386,6 +387,36 @@ export type DiyDraft = {
   /** 草稿摘要。 */
   summary: DiyDraftSummary;
 };
+
+/** 导出、印刷图和工厂合成结果的嵌套契约；存储层平铺在 DiyStoredDraft。 */
+export type DiyExportResult = {
+  renderedPreviewUri?: string;
+  renderedPreviewRemoteUri?: string;
+  printImg1Uri?: string;
+  printImg1RemoteUri?: string;
+  printImg2Uri?: string;
+  printImg2RemoteUri?: string;
+  factoryTifStatus?: DiyStoredDraft['factoryTifStatus'];
+  factoryTifUri?: string;
+  factoryTifGeneratedAt?: string;
+  factoryTifTemplateKey?: string;
+  factoryTifError?: string;
+  factoryCompositeStatus?: DiyStoredDraft['factoryCompositeStatus'];
+  factoryCompositeImg1Uri?: string;
+  factoryCompositeImg2Uri?: string;
+  factoryCompositeGeneratedAt?: string;
+  factoryCompositeError?: string;
+};
+
+/** 唯一运行时领域事实；持久化边界通过 mapping.ts 与平铺 DiyStoredDraft 往返。 */
+export type DiyDocument = Omit<DiyStoredDraft, keyof DiyExportResult> & {
+  exports: DiyExportResult;
+};
+
+/** 保留业务草稿命名；运行时与 DiyDocument 为同一类型，无第二份状态。 */
+export type DiyDraft = DiyDocument;
+
+export type DiyDocumentSummary = DiyDraftSummary;
 
 /**
  * 面板内可直接插入的贴纸预设。

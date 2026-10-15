@@ -38,9 +38,9 @@ export function persistDraftRenderedImages(draft: DiyDraft, draftDirectory: Dire
     );
   };
 
-  draft.renderedPreviewUri = persistImage(draft.renderedPreviewUri, 'rendered_preview');
-  draft.printImg1Uri = persistImage(draft.printImg1Uri, 'print_img_1');
-  draft.printImg2Uri = persistImage(draft.printImg2Uri, 'print_img_2');
+  draft.exports.renderedPreviewUri = persistImage(draft.exports.renderedPreviewUri, 'rendered_preview');
+  draft.exports.printImg1Uri = persistImage(draft.exports.printImg1Uri, 'print_img_1');
+  draft.exports.printImg2Uri = persistImage(draft.exports.printImg2Uri, 'print_img_2');
 }
 
 /**
@@ -82,9 +82,9 @@ export function restorePersistedDraftRenderedImages(draft: DiyDraft) {
     }
   };
 
-  draft.renderedPreviewUri = resolvePersistedUri(draft.renderedPreviewUri);
-  draft.printImg1Uri = resolvePersistedUri(draft.printImg1Uri);
-  draft.printImg2Uri = resolvePersistedUri(draft.printImg2Uri);
+  draft.exports.renderedPreviewUri = resolvePersistedUri(draft.exports.renderedPreviewUri);
+  draft.exports.printImg1Uri = resolvePersistedUri(draft.exports.printImg1Uri);
+  draft.exports.printImg2Uri = resolvePersistedUri(draft.exports.printImg2Uri);
 
   const assetsDirectory = getDraftAssetsDirectory(draft.draftId);
   draft.assets = draft.assets.map((asset) => {
@@ -120,12 +120,12 @@ export function restorePersistedDraftRenderedImages(draft: DiyDraft) {
 
 /** 原位清理本地/远端预览和印刷图，并使依赖印刷图的工厂合成结果失效。 */
 export function clearDraftRenderedImages(draft: DiyDraft) {
-  draft.renderedPreviewUri = undefined;
-  draft.renderedPreviewRemoteUri = undefined;
-  draft.printImg1Uri = undefined;
-  draft.printImg1RemoteUri = undefined;
-  draft.printImg2Uri = undefined;
-  draft.printImg2RemoteUri = undefined;
+  draft.exports.renderedPreviewUri = undefined;
+  draft.exports.renderedPreviewRemoteUri = undefined;
+  draft.exports.printImg1Uri = undefined;
+  draft.exports.printImg1RemoteUri = undefined;
+  draft.exports.printImg2Uri = undefined;
+  draft.exports.printImg2RemoteUri = undefined;
   // 印刷图一旦失效,基于它合成的工厂合成图必然同样失效。
   // 集中在此清空,避免修改点遗漏导致订单确认页复用上次合成的旧成图。
   resetDraftFactoryComposite(draft);

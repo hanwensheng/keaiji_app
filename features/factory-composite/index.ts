@@ -44,7 +44,7 @@ async function updateDraftFactoryCompositeState(
   patch: {
     factoryCompositeImg1Uri?: string;
     factoryCompositeImg2Uri?: string;
-    factoryCompositeStatus: DiyDraft['factoryCompositeStatus'];
+    factoryCompositeStatus: DiyDraft['exports']['factoryCompositeStatus'];
     factoryCompositeGeneratedAt?: string;
     factoryCompositeError?: string;
   }
@@ -57,8 +57,8 @@ async function updateDraftFactoryCompositeState(
 
   const nextDraft: DiyDraft = {
     ...draft,
-    ...patch,
-    factoryCompositeError: patch.factoryCompositeError,
+    // 合成结果只更新 exports，保留同一文档中的预览、印刷图和其他输出。
+    exports: { ...draft.exports, ...patch, factoryCompositeError: patch.factoryCompositeError },
     updatedAt: new Date().toISOString(),
   };
 
@@ -141,20 +141,20 @@ function createOutputUri(draftId: string, suffix: string) {
 
 function resolveRequiredDesignImages(draft: DiyDraft) {
   const craftMode = draft.product.craftMode === 'dual' ? 'dual' : 'single';
-  const printImg1Uri = draft.printImg1Uri ?? draft.summary.printImg1Uri;
+  const printImg1Uri = draft.exports.printImg1Uri ?? draft.summary.printImg1Uri;
 
   if (!printImg1Uri) {
     throw new Error('未找到有效的设计图，请返回 DIY 编辑器重新提交制作。');
   }
 
-  if (craftMode === 'dual' && !(draft.printImg2Uri ?? draft.summary.printImg2Uri)) {
+  if (craftMode === 'dual' && !(draft.exports.printImg2Uri ?? draft.summary.printImg2Uri)) {
     throw new Error('双层工艺需要同时生成背景图和前景图，请返回 DIY 编辑器重新提交制作。');
   }
 
   return {
     craftMode,
     printImg1Uri,
-    printImg2Uri: craftMode === 'dual' ? draft.printImg2Uri ?? draft.summary.printImg2Uri : undefined,
+    printImg2Uri: craftMode === 'dual' ? draft.exports.printImg2Uri ?? draft.summary.printImg2Uri : undefined,
   };
 }
 
@@ -196,7 +196,7 @@ async function runFactoryCompositeJob(draftId: string): Promise<FactoryComposite
         {
           draftId,
           platform: Platform.OS,
-          designImageUri: describeUri(draft.printImg1Uri ?? draft.summary.printImg1Uri),
+          designImageUri: describeUri(draft.exports.printImg1Uri ?? draft.summary.printImg1Uri),
         },
         'warn'
       );
@@ -208,7 +208,7 @@ async function runFactoryCompositeJob(draftId: string): Promise<FactoryComposite
       });
       return {
         status: 'ready',
-        uri: draft.printImg1Uri ?? draft.summary.printImg1Uri,
+        uri: draft.exports.printImg1Uri ?? draft.summary.printImg1Uri,
       };
     }
 

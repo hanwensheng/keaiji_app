@@ -69,12 +69,12 @@ function commit(draft: DiyDraft, mutate: (next: DiyDraft) => void) {
   next.updatedAt = createNowIsoString();
   next.summary = buildDraftSummary(next);
   // 编辑内容变化后，旧成图必须失效，避免订单或预览读取过期结果。
-  next.renderedPreviewUri = undefined;
-  next.renderedPreviewRemoteUri = undefined;
-  next.printImg1Uri = undefined;
-  next.printImg1RemoteUri = undefined;
-  next.printImg2Uri = undefined;
-  next.printImg2RemoteUri = undefined;
+  next.exports.renderedPreviewUri = undefined;
+  next.exports.renderedPreviewRemoteUri = undefined;
+  next.exports.printImg1Uri = undefined;
+  next.exports.printImg1RemoteUri = undefined;
+  next.exports.printImg2Uri = undefined;
+  next.exports.printImg2RemoteUri = undefined;
   // 任何编辑命令都会改变印刷内容，必须同时使支付前的工厂合成图失效。
   resetDraftFactoryComposite(next);
   return next;

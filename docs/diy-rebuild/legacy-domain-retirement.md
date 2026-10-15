@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | repository.ts | draft/storage.ts、files.ts、rendered-images.ts、session.ts、product.ts、assets.ts、cutout-service.ts、cutout.ts | 存储、素材、服务、会话实际拆分；v3 不读取/删除 v2；单草稿删除并发保护与失败遗留素材清理仍待补 |
 | use-diy-editor.ts | editor/use-diy-editor.ts 与下表职责模块 | 实际闭包、状态和 effect 已拆；入口仅组合，公共返回接口保持 |
-| types.ts | document/types.ts | 类型归位；现状仍是平铺 DiyDraft，DiyDocument 嵌套契约未落地；兼容 sticker 类型仍在 |
+| types.ts | document/types.ts、mapping.ts | 2026-10-15：DiyDraft 为 DiyDocument 别名，输出位于 exports；DiyStoredDraft 仅用于平铺 JSON 映射，消费者已迁移；兼容 sticker 类型留 I 清理 |
 | constants.ts | document/constants.ts | 配置归位，v3 独立键/目录，双场景合计 20 层 |
 | utils.ts | document/queries.ts；部分编辑辅助函数在 editor/state.ts | 草稿、图层、几何、摘要工具归位；不是全面算法重写 |
 | catalog-identity.ts | draft/catalog-identity.ts | 目录身份补齐流程，直接依赖 session 产品更新 |

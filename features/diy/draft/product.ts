@@ -83,11 +83,11 @@ function clearMaterial(draft: DiyDraft) {
 /** 产品视觉输入变化后回到编辑态，同时废弃预览、印刷和工厂成图。 */
 function invalidateOutput(draft: DiyDraft) {
   draft.status = 'editing';
-  draft.renderedPreviewUri = undefined;
-  draft.renderedPreviewRemoteUri = undefined;
-  draft.printImg1Uri = undefined;
-  draft.printImg1RemoteUri = undefined;
-  draft.printImg2Uri = undefined;
-  draft.printImg2RemoteUri = undefined;
+  draft.exports.renderedPreviewUri = undefined;
+  draft.exports.renderedPreviewRemoteUri = undefined;
+  draft.exports.printImg1Uri = undefined;
+  draft.exports.printImg1RemoteUri = undefined;
+  draft.exports.printImg2Uri = undefined;
+  draft.exports.printImg2RemoteUri = undefined;
   resetDraftFactoryComposite(draft);
 }
