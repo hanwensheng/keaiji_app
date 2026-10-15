@@ -140,6 +140,7 @@ function createRuntime(web = false, previewOptions = {}) {
     storage: load('@/features/diy/draft/storage'),
     assets: load('@/features/diy/draft/assets'),
     cutout: load('@/features/diy/draft/cutout'),
+    lease: load('@/features/diy/export/asset-lease'),
     session: load('@/features/diy/draft/session'),
     values, files, calls,
     logout: () => { loggedIn = false; },
@@ -166,6 +167,39 @@ test('原图部分复制和 fetch 均失败时清理目标，保留选图源与�
   assert.deepEqual(draftAssetFiles(r, draft.draftId), []);
   assert.ok(r.files.has('file:///picked.png'));
   assert.equal((await r.storage.loadDiyDraft(draft.draftId)).assets.length, 0);
+});
+
+test('普通裁剪和抠图裁剪复制成功后释放临时生成源，不删除 picker 原图', async () => {
+  const r = createRuntime(false);
+  const draft = await r.storage.createDiyDraft({ modelName: 'test' });
+  const cropUri = 'file:///temporary-crop-result.png';
+  r.files.set(cropUri, new Uint8Array([9, 8, 7]));
+  const added = await r.assets.addImageAssetToDraft({ draftId: draft.draftId, scene: 'background',
+    asset: { uri: cropUri, width: 100, height: 120, source: 'generated', kind: 'editor-image' } });
+  assert.equal(r.files.has(cropUri), false);
+  assert.ok(r.files.has(added.asset.uri));
+  const pickerUri = 'file:///picked-camera.png';
+  r.files.set(pickerUri, new Uint8Array([1, 2, 3]));
+  await r.assets.addImageAssetToDraft({ draftId: draft.draftId, scene: 'foreground',
+    asset: { uri: pickerUri, width: 100, height: 120, source: 'picker', kind: 'editor-image' } });
+  assert.equal(r.files.has(pickerUri), true);
+});
+
+test('导出持有原图租约时删除等待，租约释放后才清理文件', async () => {
+  const r = createRuntime(false);
+  const draft = await r.storage.createDiyDraft({ modelName: 'test' });
+  const added = await r.assets.addImageAssetToDraft({ draftId: draft.draftId, scene: 'background',
+    asset: { uri: 'file:///picked.png', width: 100, height: 120, source: 'picker', kind: 'editor-image' } });
+  const release = r.lease.acquireDiyExportAssetLease([added.asset.uri]);
+  const deletion = r.assets.removeDraftAsset({ draftId: draft.draftId, assetId: added.asset.id });
+  let finished = false;
+  deletion.then(() => { finished = true; });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(finished, false);
+  assert.equal(r.files.has(added.asset.uri), true);
+  release();
+  await deletion;
+  assert.equal(r.files.has(added.asset.uri), false);
 });
 
 test('JSON 写入失败清理新原图与预览；重试和原有素材不受影响', async () => {

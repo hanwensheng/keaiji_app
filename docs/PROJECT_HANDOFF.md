@@ -1,48 +1,5 @@
 # Keaiji App Handoff Map
-
-2026-10-14 S7-D/H4 素材失败清理：assets.ts 清理部分复制失败目标，按草稿 JSON 的素材 ID/URI 保护已提交文件；JSON 写入失败回收本次新原图/预览，索引失败或引用读取失败保留文件。导入/抠图确认只在 JSON 实际包含新素材时返回成功，删除/清空后的晚到导入返回 null 并回收新文件。cutout.ts 在待确认流程结束时回收上传源和未提交结果；cutout-service.ts 在上传结束后释放本次全部压缩临时图。取消待确认素材先保存引用再清文件；JSON 失败保留原引用/文件供重试，仅索引失败且 JSON 已移除引用仍清理文件。192 项自动回归、TypeScript 通过，lint 0 错误/19 项既有警告；454 个源文件无旧领域外部引入。v3 schema/键、UI、订单/工厂/3D/原生配置不变。ADB 当前无连接设备，本批未改辅助设置、未完成新增真机验证；Simulator 缺 Computer Use/node_repl，未执行。裁剪页临时输出、强杀后遗留文件、会话内移除素材即时释放、并发编辑快照覆盖及双端全验收仍待治理。
-
-2026-10-14 S7-C 删除并发：draft/storage.ts 在删除入口封锁旧快照，重复删除共享任务，等待同草稿保存排空后清理文件/索引/激活态；共享索引读改写串行，避免覆盖其他草稿的新保存；全量清空等待索引尾任务。draft/files.ts 的 Web 删除返回可等待 Promise，失败可重试。181 项自动回归、TypeScript 通过，lint 0 错误/19 项既有警告；454 个源文件无旧领域外部引入。不改存储键/schema、订单/工厂/原生配置。单草稿删除代码已接入，失败素材孤儿文件仍留 D/H4。安卓 2509FPN0BC 专项通过：新建测试草稿删除后目录清理、切回剩余设计、刷新不复活、另一草稿可切换；系统开关控制经授权临时关闭后已恢复。证据见 docs/diy-rebuild/evidence/2026-10-14-android-draft-delete/。设备精确并发、最后草稿删除、iOS 与完整四组合/游客短信路线未验。
-
-2026-10-14 S7-H4 持久素材预览：DiyDraftAsset 新增可选 previewUri，native 导入普通图/抠图结果时复用长边 1024 PNG 生成规则，将大图预览复制至当前草稿 assets/<assetId>_preview.png；小图、Web、生成/复制失败保留原图回退。保存重开按当前草稿目录恢复预览，缺失则丢弃字段；复制草稿生成独立预览副本，复制失败不借用源草稿路径；删除素材/草稿及待确认抠图临时素材同时清理其副本。工作区总览、精调、图层缩略图使用 canvasAssetUriMap，抠图和唯一隐藏截图仍使用原图，提交/印刷/工厂/订单规则不变。代码已接入；双端四组合、大图翻转、高清像素及性能待设备验收。
-
-2026-10-14 S7-H4 变体会话清理：features/diy/image/canvas-variant-cache.ts 统一普通预览与翻转的 Promise/尺寸缓存、原生串行队列和派生 PNG 所有权；components/diy-canvas/use-canvas-resources.ts 在挂载时获取、卸载时释放。最后宿主释放后清理，微任务确认兼容 effect 重放与同帧总览/精调切换；晚到结果删除、过期排队任务拒绝，旧失败不删除新会话缓存。只删除生成的本地文件，原图/公共模板不归其所有，web 只清内存；预解码失败也清派生图。普通预览长边 1024、翻转 1536、PNG Alpha 和高清 RN 原图导出不变，无持久化/API/native/Viewer bundle 变更。169 项相关自动回归通过（新增 7 项），TypeScript 通过，lint 0 错误/19 项既有警告，旧领域外部引入检查 452 个源文件/0 条。缺 Computer Use/node_repl，双端四组合、游客/短信、高清像素和峰值内存待验；H4 持久 previewUri、原图文件字节生命周期及会话内移除素材即时释放仍待后续实现。
-
-2026-10-14 DIY 场景预览/首次加载修复：总览与精调统一传当前 activeScene，双层背景只显示背景，前景保留双层叠加；平面降级同场景。画布资源 Hook 预热双场景当前可见素材及实际翻转版本，复用既有串行缓存；SVG 副本就绪纳入宿主 ready。按用户反馈已移除首次准备遮罩及“正在加载设计”提示，保留预热与截图就绪门禁；透明高清 RN 分支不等待低清预览。未改存储字段、原图印刷输出、首页/订单映射及通用 3D 首帧链路。双端交互与耗时待验：当前无 Computer Use/node_repl。
-
-2026-10-14 S7-H2/H3：唯一隐藏画布队列增加后台/卸载代次、ready 挂载隔离和 native 超时尾任务排空；自动/手动/提交共用会话写入队列，导出签名检查延伸到写盘前，写盘中编辑则补写最新草稿并拒绝旧回填。预览改为独立画质上限纹理，双层精调背景只取背景；准备期间锁触摸，失败不降级旧保存图，临时图由内存 session 持有并在离页释放。首页/订单仍复用持久印刷图，存储键/工厂算法/3D Runtime 不变。实现与边界见 docs/diy-rebuild/steps/s7-export-preview.md；双端像素/交互/性能及游客短信路线待设备验收，当前缺 Computer Use/node_repl。
-
-2026-10-14 S7-H1 首批：features/diy/export/snapshot.ts 固定整组导出的草稿深拷贝、原图 URI、工艺模式与截图顺序；工作区唯一队列在任务开始时取输入，合成/背景/前景共用同一快照，总览与精调隐藏画布不再读实时素材 map。截图返回前按商品/场景/素材签名拒绝过期结果，保存时间/派生成图变化不误伤。136 项相关回归、TypeScript/diff 通过，lint 0 错误/19 项既有警告。版本门禁止于截图返回，写盘交错与晚到回填、preview/print 解耦、SVG 导出及双端设备验收仍待完成；缺少 Computer Use/node_repl，未运行 Simulator。
-
-2026-10-13 S7-G4 继续归位：描边、字体绘制及透明度滑块实际迁入 diy-canvas/cutout-outline.tsx、variable-font-text.tsx、opacity-slider.tsx，正式消费者直连，旧入口仅兼容。三组件去注释完整 AST 一致；130 项相关回归、TypeScript/diff 通过，lint 0 错误/19 项既有警告；442 个源文件旧领域引入为 0。完整真机回归后置，本轮无 Simulator 交互；G 的 SVG 命中与透明导出统一尚未实施。
-
-2026-10-13 S7-G4：主画布实现迁入 components/diy-canvas/canvas.tsx，正式精调/总览/隐藏导出直接接入；旧入口仅兼容历史消费者，待 I 删除。迁移前后去 import/注释的 AST 一致，未变更原生树/渲染算法。用户明确继续 G/H，A–F 遗留后置，整体完成后由测试人员完整回归；本轮未交付 C 改动已撤回。
-
-2026-10-13 3D 预览描边专项：iOS 原始 PNG 已含宽半透明色带，RN 描边空 View 设置 overflow:hidden 后新 PNG 同区 alpha 64/32/23 → 0/0/0，用户确认 iOS 3D 页正常。Android 实图发现上下/左右描边露出量不同；RN 矩形边框改为完整外扩，与 SVG 内缘一致，图片/抠图先按逻辑比例适配再整体映射 X/Y 导出比例，避免 contain 新增留白。新增生产组件回归，126 项相关回归、TypeScript 通过，lint 0 错误/19 项既有警告。Android 修复后像素与双端保存重开待验；未改 3D Runtime/native/订单，证据与边界见 docs/diy-rebuild/steps/s7-export-preview.md。
-
-2026-10-13 位置回退与首次多图闪烁后续：上一批局部 started 标志被 Babel worklet 转换按初值捕获，结束回调无法提交；即使 runOnJS(true)，自动转换仍影响 JS 回调闭包。六类识别器改用 event.oldState === State.ACTIVE 判断是否拥有事务。手势测试和 editor 组合测试执行生产 worklet Babel 插件，验证双场景图片移动、A→B→A、保存及重载保留位置。可见 SVG 首次等整批预览完成后挂载，不先挂大原图；生成预览后先读取尺寸预解码，二次进入可同步读已完成 URI 缓存。高清 RN 导出仍用原图。125 项相关回归通过，lint 0 错误/19 项既有警告，TypeScript/旧领域引入/diff 检查通过。Android 2509FPN0BC 两图移动及切回位置保留；首入录像经历一次短暂准备空白后图层整体显示，未观察到逐层持续闪烁；不能据单一样本声明所有冷缓存/抠图闪烁消除。Inspector 确认 iPhone 与 Android 加载本轮代码；iOS 交互、双端完整导出与冷启动持续性能仍待验证。
-
-2026-10-13 DIY S7-G RN 元素与浮层迁移：canvas-native-element.tsx 持有实际原图绘制，canvas-selection-overlay.tsx/selection-types.ts/use-canvas-selection-gestures.ts 分别持有布局、契约和真实手势会话。缩放依赖收窄到算法类型，点击依赖收窄到能力开关，最新目标/回调继续从原有 ref 读取；保留常驻原生树、算法、末次 flush 和唯一手势事务。四项新增回归使相关测试达到 115 项，TypeScript/旧领域引入检查通过，lint 0 错误/19 项既有警告；RN 绘制函数、比较器和浮层 JSX 去注释 AST 对照一致。ADB 无设备且无 Computer Use/node_repl，未补双端交互或性能验收。G 的 SVG 命中 variant/fallback、透明导出统一与四组合门禁，以及 A–F 遗留、H/I 仍待完成。
-
-2026-10-13 DIY S7-G SVG 拆分：绘制面迁入 components/diy-canvas/canvas-svg-layers.tsx，单元素实现迁入 canvas-svg-element.tsx，通过 memo 和当前元素 URI 边界隔离其他图层更新，保留局部刷新 key、裁剪/镜像/层序和 RN 高清导出。新增四项回归，相关测试 111 项通过，TypeScript/旧领域引入检查通过，lint 0 错误/19 项既有警告；迁移前后 12 种输入的 JS 形状树一致。无 ADB 设备及 Computer Use/node_repl，未执行双端交互/帧性能/像素对照。RN 元素/浮层内部迁移、SVG 命中 variant/fallback 与透明导出统一仍待完成。
-
-2026-10-13 DIY S7-G 后续拆分：RN 原图绘制/磁环排序/越界副本实际迁入 components/diy-canvas/canvas-native-layers.tsx，原生命中/常驻选中浮层宿主迁入 canvas-interaction-layer.tsx。保持原生树结构、双端命中时机、手势事务和高清导出原图契约。新增六项组件回归，相关测试 107 项通过；TypeScript、旧领域引入检查通过，lint 0 错误/19 项既有警告。iPhone/Android 24115RA8EC 确认加载新组件；本批无新的设备交互证据，SVG 绘制器/元素/浮层内部迁移、SVG 命中 variant/fallback、透明导出统一和双端四组合验收仍待完成。
-
-2026-10-13 DIY S7-G 按优先级收窄画布：资源管理实际拆至 components/diy-canvas/use-canvas-resources.ts；RN/SVG、越界副本与选中框共用临时显示规则；混合命中顺序归 features/diy/document/queries.ts。常驻原生命中与高清 RN 导出保留，仅清理不可达 MaskedView 分支。新增七项回归，DIY 共 101 项通过，lint/TypeScript 通过；完整组件迁移、SVG 命中 variant/fallback、透明导出统一及双端四组合视觉验收仍待完成。
-
-2026-10-13 DIY S7-G：双端首次拖动阻塞治理将线稿 PNG 解压、Alpha 提取与几何扫描改为宏任务分片；画布等缓存完成后仅解析最终 URI，SVG 翻转变体接线已补至 iOS。透明导出仍为 RN 路径，统一命中 variant 与完整四组合验收未完成。详见 [S7-G](./diy-rebuild/steps/s7-svg-canvas.md)，不要将当前接入视为完整 SVG 替换。
-
-2026-10-13 iOS 两图快速切换：移除选中图片时的三种翻转预生成，按实际翻转请求及稳定内容签名准备资源，相同结果不重复写状态。新增两项资源请求/effect 回归，DIY 测试合计 90 项通过；iPhone 已加载本轮代码，连续 A→B→A 拖动及翻转/保存仍待真机视觉复测，不能据此宣布卡顿已消除。
-
-2026-10-13 双端翻转后续治理：可见 SVG 翻转 PNG 长边限制为 1536、原生任务串行且同变体共享，移除翻转时整棵 SVG 的重新挂载，保留图层局部刷新保护。高清 RN 导出继续使用原图。新增四项回归后共 94 项通过，lint/TypeScript 通过；iPhone/Android `24115RA8EC` Inspector 确认代码加载。连续翻转、抠图描边、保存重开与高清导出仍待双端视觉复测，H4 完整变体契约尚未交付。
-
-> 中文接收方交接主文档：[接收方交接文档.md](./接收方交接文档.md)。本文件保留为快速架构地图；外部依赖、构建、接收清单和当前工作区说明以主文档为准。
-
-> Last updated: 2026-07-15
-> Verified against commit: `f97b62c`
-> Purpose: give a new developer or coding agent the shortest reliable path to the current architecture, business invariants, change hotspots, and regression scope.
-
-Order cancellation invariant: cancelling or failing to launch the WeChat payment sheet may preserve `pending-payment` only inside the payment-return handoff. An explicit order cancellation must clear that guard and confirm the refreshed server response; `orderStatus=5` is `cancelled`, and list/detail actions must derive from that server status without an optimistic local cancellation state.
+本文只维护当前接手摘要、阻塞和验证入口。DIY 重构详细进度统一记录在 [DIY 步骤入口](./diy-rebuild/ui-operation-steps.md) 及对应任务文档。
 
 ## 1. Five-Minute Mental Model
 
@@ -210,84 +167,9 @@ Material cannot be opened before an effect is selected.
 
 ### 4.3 DIY Editor
 
-当前任务从 [DIY 步骤入口](./diy-rebuild/ui-operation-steps.md) 按需阅读；A–F 遗留见 [领域任务](./diy-rebuild/steps/s7-domain-refactor.md)。下列 2026-10-10 记录与紧随其后的英文段落是 UI-first 历史基线，其中“领域/v3 未实施、24 层”已被后续 S7 交付取代，不代表当前待办。当前验证命令见 [统一验收](./diy-rebuild/verification.md)。
+DIY 编辑器的阶段状态与验证命令统一见 [DIY 步骤入口](./diy-rebuild/ui-operation-steps.md) 和 [统一验收](./diy-rebuild/verification.md)。
 
-2026-10-10 S6 A–F 已接线：export/ 唯一截图队列及重试取消、save/ 保存事务及 AppState 检查点、navigation/ 预览与精调/离开/Android 返回、submit/ 提交与缺前景确认。页面仍持共享 submitting/leaving/fineEditorConfirming，注入同一旧领域命令；无 loading 保存不受手动锁限制，未增加全局互斥。index.logic.ts 从 1173 降到 762 行。新增旧预览 token 锁隔离、检查点执行前门禁/任务取消及代次守卫、提交同帧防重/卸载停止后续操作与重试等待期取消，保留预览已保存图降级；不可撤销已开始的截图/持久化。66 项测试、TypeScript 通过、Lint 0 错误/19 既有警告，diff 检查通过。完整命令须含 export/save/navigation/submit 子目录测试，统一见 diy-rebuild/steps/s1-s6-ui-migration.md 第 11 节；S5 留痕见 9.1。缺 Computer Use/node_repl，双端设备/保存重开/游客与短信回跳未验收，不宣称性能改善，设备验收后再进入 S7。
-
-2026-10-10 本批收窄：底部工具区/隐藏导出画布与串行截图分别迁入 FineEditorToolbar、WorkspaceExportCanvas、useDiyExport；保存/导航锁仍在主逻辑，S6 未全部完成。字体恢复改用草稿/字体集合依赖，避免移动/改色重复刷新；共享画布修复选中图片浮层挡住置顶文字的命中层级。新工作区只保留当前图片接口抠图，旧图库接线删除；旧领域/仓储/API 消费者随 S7/D4 清理。28 项测试、TypeScript 通过，Lint 0 错误/19 既有警告；无 Computer Use，双端重叠选中、截图和登录回跳待设备验收。性能债优先级、准确回退与剩余边界见 diy-rebuild/steps/s1-s6-ui-migration.md 第 10 节。
-
-2026-10-10 首批代码交付：S4 transform/layers 操作 Hook 已接线；S5 text/outline/cutout 实际 UI/Hook 已迁入 workspace 新目录，原 UI/事件保持，字体数据经 index.api.ts，预览派生归功能 Hook。跨功能协调仍在主逻辑，旧领域/画布未换，设备验收待完成。撤销/重做无消费者，不再列历史回归能力；D3 在旧 diy-editor 领域重构时删除历史栈/方法/图标，保留手势事务和草稿提交。详见 diy-rebuild/steps/s1-s6-ui-migration.md 第 9 节及 D3。
-
-2026-10-10 任务细化（尚未实现）：S4-A/B/C 收口变换、图层操作与历史回归；S5-A/B/C 分别迁移文字、描边、选中图片抠图，共用旧领域状态。贴纸已明确废弃，D1 清理专用入口/死代码，D2 随 S7 删除 v2 类型及渲染/导出消费分支，不清设备数据。来源、边界、验证与回退见 docs/diy-rebuild/steps/s1-s6-ui-migration.md 第 8 节。
-
-2026-10-10 S4 进度：图层面板 UI 已迁入 workspace/components/layers-panel.tsx，操作与画布保持旧实现；6 项迁移检查、TypeScript 通过，Lint 0 错误/19 个既有警告。基础编辑拆分和设备 UI 验收仍待完成，S5 在 S4 完成后启动。精确回退及验收范围见 docs/diy-rebuild/steps/s1-s6-ui-migration.md 第 7 节。
-
-2026-10-10 更新：UI-first S1/S2 与 S3 裁剪子批次代码已迁移。craft 导出将 `/diy-editor` 与 `/design-preview` 接到新 `components/screens/craft/diy/` 的分层页面；工作区已迁入新 workspace/index.tsx、index.logic.ts 和局部 UI；旧领域 Hook、画布、未迁移操作组件、会话与 v2 存储暂时复用，裁剪页已迁入 image-crop/index.* 与局部舞台并切正式导出（图片面板/选图操作仍待迁）。用户已允许过渡期旧依赖与逐页正式路由切换。分步状态、设备验证限制和精确回退导出见 `docs/diy-rebuild/steps/s1-s6-ui-migration.md`。领域/画布替换与删除门禁仍有效。
-
-The UI-first S1 entry and design-preview pages now exist under `components/screens/craft/diy/` and are used by the original routes. S2 now uses the new workspace view/logic split. S3 now uses the new image-crop view/logic/API/type split, while its legacy screen is retained for rollback. The legacy canvas, operation components, and `features/diy-editor/**` remain in use during the transition. `features/diy/**`, isolated v3 storage keys, and `diy-documents-v3/` are still unimplemented target architecture. The current shared element budget is 24; the confirmed rebuild target is 20. The old DIY UI and operation flow are the acceptance baseline; this refactor does not redesign the page. Every target page directory must contain `index.tsx`, `index.logic.ts`, `index.api.ts`, `index.type.ts`, and `components/`, including a narrow `index.api.ts` when no remote API is currently needed. Delete the legacy implementation only after feature parity, all consumer imports are migrated, order/factory contracts are checked, and manual iOS/Android UI and functional acceptance passes; do not retain legacy-path re-exports. Automated tests are supporting evidence, not the final acceptance decision.
-
-Target primary files (not implemented yet):
-
-- `components/screens/craft/diy/**`
-- `features/diy/**`
-
-Current primary files:
-
-- `components/screens/craft/diy-editor-screen.tsx`
-- `components/screens/craft/single-layer-diy-editor-screen.tsx`
-- `components/screens/craft/dual-layer-diy-editor-screen.tsx`
-- `components/screens/craft/diy-editor-workspace.tsx`
-- `components/diy-editor/**`
-- `features/diy-editor/use-diy-editor.ts`
-- `features/diy-editor/repository.ts`
-- `features/diy-editor/types.ts`
-
-Flow:
-
-```text
-DiyEditorScreen
-  -> useDiyEditor / resolveDiyDraftSession
-  -> choose single or dual mode from draft.product.craftMode
-  -> DiyEditorWorkspace
-     -> canvas and gesture transformations
-     -> image crop/import and layer operations
-     -> overview, upload source sheet, and 360°View entry
-     -> fine editor with scale/rotate ruler and layer actions
-     -> image crop/import returns directly to the fine editor
-     -> submitDraft: save exported images and replace to order confirmation
-```
-
-Current product exposure differs from the underlying data model:
-
-- Model/panels/repository support image, cutout, text, sticker, and layers.
-- The visible toolbar currently exposes only image and layers.
-- `HIDDEN_DIY_TOOL_KEYS` also blocks cutout, text, and sticker entry paths. Ordinary image import skips the crop route and first copies the result into the draft directory so iOS and Android use the same app-owned URI.
-
-Re-enabling a hidden tool requires end-to-end regression of panel state, persistence, canvas rendering, export, reload, and order preview. Changing only the toolbar array is incomplete.
-
-Export rules:
-
-- Single mode requires `printImg1Uri`.
-- Dual mode requires `printImg1Uri` and `printImg2Uri`.
-- 编辑内容变更只更新图层状态；保存、退出、预览、提交和前后台恢复时才生成新的合成图和打印图。总览页“提交制作”会在有限等待与重试后直接 replace 到 `/order-confirm`，成功、重试耗尽和失败均结束当前状态，不允许无限停留在“正在生成”。
-- 精调页确认本身也是导出保存边界：必须在返回总览前写入版本化 `renderedPreviewUri` 与单/双层打印图。Android 硬件返回键必须复用页面返回流程，不能直接弹出路由；首页第 3 步仅显示最终合成图，不使用原始素材兜底。
-- 双层总览按背景图/前景图页签推进；当前页签为空才显示上传按钮。精调页显示 `modelDrawImg`，并解析其轮廓像素来拟合壳体内侧裁剪几何；带磁吸规格会将机型的 `modelRingImg` 作为不可编辑层放在背景和前景设计图之间，首页与编辑页 360°View 均把磁环作为独立纹理交给共享 Viewer 合成，印刷图不包含磁环。首页、订单和导出使用 `modelImg + modelEditImg + 背景/前景设计图`，线稿不作为最终合成内容。`modelImg`、`modelDrawImg`、`modelEditImg` 和 `modelRingImg` 必须统一映射到 `230 x 474` 逻辑画布，不能分别按原图宽高比 `contain`，否则不同导出尺寸会造成精调边界和最终合成错位。
-- Preview texture mapping differs when dual mode has only background content versus both scenes.
-- Draft changes that affect the final image must invalidate stale preview, print, and factory TIFF state.
-- Background and foreground share a `20`-element total performance budget. Image/cutout/text insertion and duplication are blocked at the budget with a visible prompt; deletion, dragging, transforms, layer ordering, save, preview, back, and draft switching remain available. The repository repeats the check at the crop/import boundary so concurrent returns cannot bypass it.
-- DIY 图层数组是唯一顺序事实，数组从底到顶排列；上移、下移、置顶、置底直接调整数组顺序，不使用领域 `zIndex`。总览画布和精调页共用同一套元素坐标、变换和渲染组件，避免重复原生节点导致排序后闪烁、隐藏或选中框与图片脱离。
-
-The editor's overflow layer interaction is bounded by the middle workspace: enlarged images and selection handles remain usable outside the phone-case outline but must not draw over or intercept the header, toolbar, or footer. Design preview must unmount its native 3D WebView before popping the route so the returned editor cannot inherit a stale native touch surface.
-
-The local draft index preserves workspace creation order. Saving an existing draft updates its index item in place; creating a current-device or manually selected-device draft appends it to the end, while `activeDraftId` controls selection without moving the tab to the front.
-
-Android fine editing, DIY overview, and composite capture do not use `MaskedView` for dynamic artwork. A single `react-native-svg` surface owns the case alpha mask, all background/foreground artwork transforms, and the selected artwork's 30% overflow preview, so Fabric image decoding or selection updates cannot desynchronize separate native drawing hosts. Fine editing decodes the `modelDrawImg` PNG once per URI and fits the inner straight edges and corner radius from its lower outline; the 100% artwork is intersected with that per-model inner geometry and the `modelImg` alpha mask, while an inverse inner-rounded mask keeps only the selected artwork outside that geometry at 30%. Do not restore a fixed logical-canvas corner radius or a separate React Native image for overflow preview. A discrete horizontal/vertical flip must atomically commit any pending rotation/scale override into the same draft transform before toggling the flip bit; otherwise the overlay, SVG artwork, overview, and export can diverge. Element geometry and artwork reflection are separate transforms: the outer bounds own `x`, `y`, `width`, `height`, and the persisted positive rotation around their center, while only the inner artwork is mirrored. The selection frame always uses that same persisted rotation and never negates it for a single-axis flip. Android image, cutout, and sticker flips are pre-baked into cached PNG variants, and the SVG receives the resolved asset without a negative image scale; this avoids stale or duplicated native SVG textures after a rotated layer is flipped. Every export operation must bind its hidden canvas to the synchronous latest-draft snapshot captured at invocation time and wait for all requested flip variants before capture, rather than using the workspace component's possibly stale render closure or previous texture; this protects rapid flip-then-confirm actions from exporting the previous frame.
-
-Both fine-editor rotation controls allow continuous circular gestures, while the displayed and persisted angle is normalized to `0–360°` on every update.
-
-The hidden export canvas is a sibling of the clipped interactive viewport, not its child. Dual-layer submit closes the confirmation Sheet first, then captures composite/background/foreground outputs with a native timeout; moving the export host under an `overflow: hidden` ancestor can stall `captureRef`.
-
-The authored-model and stage lighting profile is Neutral tone mapping, exposure `0.72`, environment intensity `0.30`, ambient light `0.25`, key light `0.35`, and fill light `0.06`. DIY mapped previews use the separate ACES profile.
+详细 DIY 阶段状态、变更文件和验证证据请从 [DIY 步骤入口](./diy-rebuild/ui-operation-steps.md) 按需阅读；本节只保留编辑器的稳定接入边界。
 
 ### 4.4 Preview And 3D Rendering
 
@@ -505,12 +387,4 @@ Before implementing a bug fix or requirement:
 7. Run lint and TypeScript, then complete domain-specific manual regression.
 8. Update these documents whenever the code changes architecture, flows, invariants, commands, or current limitations.
 
-## DIY S7 存储拆分交接（2026-10-12）
-
-后续修改草稿读写从 features/diy/draft/storage.ts 开始；图片素材在 assets.ts，抠图服务/确认在 cutout-service.ts / cutout.ts，产品会话在 session.ts，原生文件与导出恢复在 files.ts / rendered-images.ts。外部入口是 draft/index.ts，内部依赖具体模块；不要重新增加 storage-core.ts 转发。注释说明副作用、写回顺序、快照补齐例外及失败回退。
-
-新增 node --test features/diy/draft/storage.test.mjs，运行生产模块并替换原生/存储/API 边界，覆盖导入重开、复制引用、抠图确认/取消/过期目标、产品资源刷新、保存失败重试、全量清空晚到写入及登录门禁。不替代真实文件系统、触摸与网络验收。当前无 Computer Use/node_repl，双端四组合、后台恢复、游客/短信回跳与实际成图尚未验收。scripts/impact-report.sh 缺失，使用调用链和差异检查。A–F 未整体完成，具体遗留见[S7 A–F 任务](./diy-rebuild/steps/s7-domain-refactor.md)。
-
-本轮实际验证：81 项自动用例通过，TypeScript 通过，Lint 0 错误/19 项既有警告，diff 空白检查通过。69 个拆出函数去注释后的参数/返回类型/函数体与拆分前一致，内部运行时导入无环。
-
-同日编辑 Hook 子批次：editor/use-diy-editor.ts 从约 2050 行变为 162 行组合入口，实际状态/操作/生命周期位于 editor/use-editor-* 与 save-lifecycle.ts。完整回归 89 项通过；新增 node --test features/diy/editor/editor.test.mjs，运行实际组合和子 Hook。node scripts/check-diy-legacy-imports.mjs 扫描 417 个源文件，0 条旧领域外部引入；该门禁不覆盖动态拼接路径或设备行为。旧目录未删除，逐文件对照、现存兼容能力、验收与删除顺序见 [旧领域退出清单](./diy-rebuild/legacy-domain-retirement.md)。入口仍调用完整 Hook，历史/贴纸/图库与异步保存交错风险待后续处理，不得标记原 S7-E 全部完成。
+DIY 当前接手入口为 [DIY 步骤入口](./diy-rebuild/ui-operation-steps.md)；详细任务、回退边界和验证证据按步骤文档读取。

@@ -18,6 +18,7 @@ import { loadDiyDraft, saveDiyDraft, readPersistedDraftAssets } from './storage'
 import { uploadCutoutAssetToRemote, deleteRemoteCutoutAsset } from './cutout-service';
 import { clearDraftRenderedImages } from './rendered-images';
 import { persistDraftAssetPreview } from './asset-preview';
+import { waitForDiyExportAssetLeases } from '../export/asset-lease';
 
 /**
  * 写入本地草稿时需要的图片元数据。
@@ -120,6 +121,17 @@ export async function copyLocalImageToDraft(draftId: string, asset: LocalDraftAs
   };
 
   savedAsset.previewUri = await persistDraftAssetPreview(draftId, savedAsset);
+  // 裁剪/抠图产生的临时 file:// 已复制进草稿目录；仅清理 generated 临时源，
+  // picker/camera 原图必须保留，避免误删用户相册或相机文件。
+  if (
+    !IS_WEB &&
+    asset.source === 'generated' &&
+    asset.uri.startsWith('file://') &&
+    asset.uri !== targetUri
+  ) {
+    try { deleteFileIfExists(asset.uri); }
+    catch (error) { console.warn('DIY 清理裁剪临时文件失败', error); }
+  }
   return savedAsset;
 }
 
@@ -209,6 +221,7 @@ export async function discardUnreferencedDraftAssets(draftId: string, assets: Di
       if (persisted.some((item) => item.id === asset.id)) continue;
       for (const uri of new Set([asset.uri, asset.previewUri])) {
         if (!uri?.startsWith(directoryUri) || referenced.has(uri)) continue;
+        await waitForDiyExportAssetLeases([uri]);
         try { deleteFileIfExists(uri); }
         catch (error) { console.warn('DIY 清理未提交素材失败', error); }
       }
@@ -266,6 +279,7 @@ export async function removeDraftAsset(params: {
     savedDraft = await saveDiyDraft(draft);
   } finally {
     // JSON 失败保留旧引用；仅索引失败时 JSON 已移除素材，仍应清理私有文件。
+    await waitForDiyExportAssetLeases([targetAsset.uri, targetAsset.previewUri]);
     await discardUnreferencedDraftAssets(params.draftId, [targetAsset]);
   }
 

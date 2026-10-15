@@ -1,5 +1,6 @@
 import { cloneDraft } from '../document/queries';
 import type { DiyCraftMode, DiyDraft } from '../document/types';
+export { acquireDiyExportAssetLease, waitForDiyExportAssetLeases } from './asset-lease';
 
 export type ExportLayerMode = 'composite' | 'background' | 'foreground';
 

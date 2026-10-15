@@ -11,6 +11,7 @@ import { resolveLineArtPixelSize } from '@/features/factory-composite/line-art-s
 
 import {
   buildExportSnapshot, buildPrintExportPlan, isExportSnapshotCurrent,
+  acquireDiyExportAssetLease,
   type ExportLayerMode, type ExportSnapshot,
 } from '@/features/diy/export/snapshot';
 import { buildPreviewExportPlan } from '@/features/diy/export/preview-plan';
@@ -351,6 +352,7 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
         throw new Error("latest draft is unavailable for export");
       }
       const snapshot = buildExportSnapshot(latestDraft, isDualMode ? 'dual' : 'single');
+      const releaseAssetLease = acquireDiyExportAssetLease(Object.values(snapshot.assetUris));
       const plan = buildPrintExportPlan(snapshot.craftMode);
       const textureResult = options?.textureResult ?? "tmpfile";
       const images: Partial<Record<ExportLayerMode, string>> = {};
@@ -383,6 +385,7 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
         });
         throw error;
       } finally {
+        releaseAssetLease();
         if (mountedRef.current) setExportLayerMode("composite");
       }
     },
@@ -416,6 +419,7 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
     const current = getCurrentDraft();
     if (!current) throw new Error('latest draft is unavailable for preview');
     const snapshot = buildExportSnapshot(current, isDualMode ? 'dual' : 'single');
+    const releaseAssetLease = acquireDiyExportAssetLease(Object.values(snapshot.assetUris));
     const plan = buildPreviewExportPlan(snapshot.craftMode, options?.activeScene, options?.renderQuality);
     const images: Partial<Record<ExportLayerMode, string>> = {};
     case3dTrace('DIY预览', '临时纹理开始', { layers: plan.layers, pixelSize: plan.pixelSize });
@@ -434,6 +438,7 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
       Object.values(images).forEach(uri => { if (uri) releaseCapture(uri); });
       throw error;
     } finally {
+      releaseAssetLease();
       if (mountedRef.current) setExportLayerMode('composite');
     }
   }, options?.isCancelled), [captureCanvasForExport, enqueueCapture, getCurrentDraft, isDualMode]);

@@ -12,11 +12,16 @@ const cloneNode = querySource.statements.find(node => ts.isFunctionDeclaration(n
 const cloneExports = {};
 vm.runInNewContext(compile(cloneNode.getText(querySource)), { exports: cloneExports });
 const production = {};
+const leaseExports = {
+  acquireDiyExportAssetLease: () => () => {},
+  waitForDiyExportAssetLeases: () => Promise.resolve(),
+};
 vm.runInNewContext(compile(readFileSync(new URL('./snapshot.ts', import.meta.url), 'utf8')), {
   exports: production,
   require: path => {
-    assert.equal(path, '../document/queries');
-    return cloneExports;
+    if (path === '../document/queries') return cloneExports;
+    if (path === './asset-lease') return leaseExports;
+    throw new Error('Unexpected import: ' + path);
   },
 });
 const { buildExportSnapshot, buildPrintExportPlan, isExportSnapshotCurrent } = production;
