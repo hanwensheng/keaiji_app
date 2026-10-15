@@ -35,8 +35,8 @@ export function useEditorLoading(context: Pick<ReturnType<typeof useEditorState>
   | 'commitDraftState'
   | 'initialEditSignatureRef'
   | 'setTextDraft'
-  | 'setHistoryPast'
-  | 'setHistoryFuture'
+  | 'clearHistory'
+  | 'clearFuture'
   | 'hasHydratedRef'
   | 'draftRef'
   | 'pushHistorySnapshot'
@@ -48,8 +48,8 @@ export function useEditorLoading(context: Pick<ReturnType<typeof useEditorState>
     commitDraftState,
     initialEditSignatureRef,
     setTextDraft,
-    setHistoryPast,
-    setHistoryFuture,
+    clearHistory,
+    clearFuture,
     hasHydratedRef,
     draftRef,
     pushHistorySnapshot,
@@ -62,6 +62,8 @@ export function useEditorLoading(context: Pick<ReturnType<typeof useEditorState>
 
   /** 同一草稿只发起一次兼容图库同步；异步合并以当前草稿为准，不覆盖新编辑。 */
   const remoteCutoutSyncDraftIdRef = useRef<string | null>(null);
+  // 页面焦点快速切换可能并发触发 reload；只允许最后一次读取结果回填，避免旧快照覆盖新草稿。
+  const reloadTokenRef = useRef(0);
 
   /**
    * 首次加载或创建本地草稿。
@@ -94,8 +96,7 @@ export function useEditorLoading(context: Pick<ReturnType<typeof useEditorState>
           signature: createDraftEditSignature(nextDraft),
         };
         setTextDraft('');
-        setHistoryPast([]);
-        setHistoryFuture([]);
+        clearHistory();
         hasHydratedRef.current = true;
 
         if (remoteCutoutSyncDraftIdRef.current === nextDraft.draftId) {
@@ -164,13 +165,14 @@ export function useEditorLoading(context: Pick<ReturnType<typeof useEditorState>
     return () => {
       isMounted = false;
     };
-  }, [brandName, commitDraftState, draftId, modelName, setIsLoading, setErrorMessage, initialEditSignatureRef, setTextDraft, setHistoryPast, setHistoryFuture, hasHydratedRef, draftRef]);
+  }, [brandName, commitDraftState, draftId, modelName, setIsLoading, setErrorMessage, initialEditSignatureRef, setTextDraft, clearHistory, hasHydratedRef, draftRef]);
 
   /**
    * 在页面重新获得焦点时刷新草稿。
    * 该能力用于承接“裁剪页写入草稿 -> 返回编辑器”的最新数据回填。
    */
   const reloadDraft = useCallback(async () => {
+    const reloadToken = ++reloadTokenRef.current;
     const targetDraftId = draftRef.current?.draftId ?? draftId;
 
     if (!targetDraftId) {
@@ -179,7 +181,7 @@ export function useEditorLoading(context: Pick<ReturnType<typeof useEditorState>
 
     const latestDraft = await loadDiyDraft(targetDraftId);
 
-    if (!latestDraft) {
+    if (!latestDraft || reloadToken !== reloadTokenRef.current) {
       return null;
     }
 
@@ -204,7 +206,7 @@ export function useEditorLoading(context: Pick<ReturnType<typeof useEditorState>
 
     if (hasEditChanges) {
       pushHistorySnapshot(previousDraft);
-      setHistoryFuture([]);
+      clearFuture();
     }
 
     commitDraftState(latestDraft);
@@ -245,7 +247,7 @@ export function useEditorLoading(context: Pick<ReturnType<typeof useEditorState>
           };
     });
     return latestDraft;
-  }, [commitDraftState, draftId, pushHistorySnapshot, draftRef, setHistoryFuture, selectedElementIdRef, setUiState]);
+  }, [commitDraftState, draftId, pushHistorySnapshot, draftRef, clearFuture, selectedElementIdRef, setUiState]);
 
   return {
     reloadDraft,

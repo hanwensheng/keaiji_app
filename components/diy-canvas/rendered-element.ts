@@ -2,8 +2,8 @@ import type { DiyElement } from '@/features/diy/document/types';
 
 /** 仅用于当前画布的临时预览，不持久化，不传入隐藏导出画布。 */
 export type DiyCanvasPreview = {
-  /** 手势临时变换；选中框和内容必须使用同一份 transform。 */
-  activeTransformOverride?: { elementId: string; transform: DiyElement['transform'] };
+  /** 手势临时变换；文本字号也随尺寸同步，确保选中框和内容展示一致。 */
+  activeTransformOverride?: { elementId: string; transform: DiyElement['transform']; fontSize?: number };
   /** 描边面板的临时样式；关闭或取消面板即自然恢复草稿值。 */
   outlinePreview?: { elementId: string; outlineColor: string; outlineWidth: number };
   /** 文字颜色面板的临时预览。 */
@@ -27,7 +27,13 @@ export function getDiyRenderedElement(
   { activeTransformOverride, outlinePreview, textColorPreview, textStylePreview }: DiyCanvasPreview
 ): DiyElement {
   let element = activeTransformOverride?.elementId === source.id
-    ? { ...source, transform: activeTransformOverride.transform }
+    ? {
+        ...source,
+        transform: activeTransformOverride.transform,
+        ...(source.type === 'text' && activeTransformOverride.fontSize !== undefined
+          ? { fontSize: activeTransformOverride.fontSize }
+          : {}),
+      }
     : source;
   if (outlinePreview?.elementId === source.id && (element.type === 'image' || element.type === 'cutout')) {
     element = { ...element, outlineColor: outlinePreview.outlineColor, outlineWidth: outlinePreview.outlineWidth };

@@ -173,7 +173,7 @@ const DiyCanvasElementBase = ({
         pointerEvents={pointerEvents}
         onPress={onPress}
         style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
-        <View pointerEvents="none" style={contentStyle}>
+        <View pointerEvents="none" style={{ ...contentStyle, overflow: 'hidden' }}>
           {isRemoteDiyVariableFont(element.fontFamily) ? (
             <DiyVariableFontText
               text={element.text}

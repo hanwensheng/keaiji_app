@@ -71,7 +71,7 @@ export function DiyVariableFontText({
   }
 
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ overflow: 'hidden' }}>
       <SvgText
         x={x}
         y={firstBaseline}

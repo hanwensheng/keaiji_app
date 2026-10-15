@@ -6,19 +6,21 @@ import {
   findDiyElementLocation,
 } from './state';
 import {
-  removeSceneElement,
-  replaceSceneElement,
-  calculateAssetFitSize,
-  getCenteredTransform,
   createDiyId,
   clamp,
   createNowIsoString,
-  moveSceneElementLayer,
-  moveSceneElementToEdge,
 } from '../document/queries';
 import {
-  DIY_CANVAS_WIDTH,
+  insertElement,
+  removeElement,
+  reorderElement,
+  setElementLocked,
+  setElementVisibility,
+  toggleImageFill,
+} from '../document/commands';
+import {
   DIY_CANVAS_HEIGHT,
+  DIY_CANVAS_WIDTH,
   DIY_MIN_VISIBLE_EDGE,
 } from '../document/constants';
 import type {
@@ -35,17 +37,15 @@ export function useEditorLayers(context: Pick<ReturnType<typeof useEditorState> 
 
   'selectedElementIdRef'
   | 'draftRef'
-  | 'updateScene'
   | 'selectElement'
   | 'rejectElementAddition'
-  | 'applyDraftMutation'>) {
+  | 'applyDraftCommand'>) {
   const {
     selectedElementIdRef,
     draftRef,
-    updateScene,
     selectElement,
     rejectElementAddition,
-    applyDraftMutation,
+    applyDraftCommand,
   } = context;
 
   /**
@@ -58,11 +58,10 @@ export function useEditorLayers(context: Pick<ReturnType<typeof useEditorState> 
       return;
     }
 
-    updateScene(location.sceneKey, (sceneValue) => {
-      return removeSceneElement(sceneValue, location.element.id);
-    });
+    // 删除由领域命令统一清理摘要、预览图、印刷图和工厂合成图。
+    applyDraftCommand(removeElement(location.element.id));
     selectElement(undefined);
-  }, [selectElement, updateScene, selectedElementIdRef, draftRef]);
+  }, [applyDraftCommand, selectElement, selectedElementIdRef, draftRef]);
 
   /**
    * 删除指定元素。
@@ -78,13 +77,11 @@ export function useEditorLayers(context: Pick<ReturnType<typeof useEditorState> 
         return;
       }
 
-      updateScene(location.sceneKey, (sceneValue) => {
-        return removeSceneElement(sceneValue, elementId);
-      });
+      applyDraftCommand(removeElement(elementId));
 
       selectElement(undefined);
     },
-    [selectElement, updateScene, selectedElementIdRef, draftRef]
+    [applyDraftCommand, selectElement, selectedElementIdRef, draftRef]
   );
 
   /**
@@ -119,40 +116,10 @@ export function useEditorLayers(context: Pick<ReturnType<typeof useEditorState> 
       const asset = currentDraft.assets.find((item) => item.id === element.assetId);
       const nextContentMode: 'cover' | 'contain' = isFilled ? 'contain' : 'cover';
 
-      updateScene(
-        sceneEntry.sceneKey,
-        (sceneValue) =>
-          replaceSceneElement(sceneValue, element.id, (target) => {
-            if (isFilled) {
-              // 还原：按素材原比例适配居中，恢复“所见即所得”留白。
-              const fitSize = calculateAssetFitSize(asset?.width ?? 0, asset?.height ?? 0);
-              return {
-                ...target,
-                contentMode: 'contain',
-                transform: getCenteredTransform(fitSize.width, fitSize.height),
-              };
-            }
-
-            // 铺满：cover 裁剪铺满整张画布，印刷图四周无留白。
-            return {
-              ...target,
-              contentMode: 'cover',
-              transform: {
-                x: 0,
-                y: 0,
-                width: DIY_CANVAS_WIDTH,
-                height: DIY_CANVAS_HEIGHT,
-                rotation: 0,
-                flipX: false,
-                flipY: false,
-              },
-            };
-          }),
-        { withHistory: true }
-      );
+      applyDraftCommand(toggleImageFill(elementId, { width: asset?.width ?? 0, height: asset?.height ?? 0 }));
       return nextContentMode;
     },
-    [updateScene, draftRef]
+    [applyDraftCommand, draftRef]
   );
 
   /**
@@ -168,39 +135,32 @@ export function useEditorLayers(context: Pick<ReturnType<typeof useEditorState> 
       return;
     }
 
-    let duplicatedElementId = '';
-    applyDraftMutation((draftValue) => {
-      const location = findDiyElementLocation(draftValue, selectedLocation.element.id);
-      if (!location) {
-        return;
-      }
-
-      const scene = draftValue.scenes[location.sceneKey];
-      const sourceElement = location.element;
-      const nextElement: DiyElement = {
-        ...sourceElement,
-        id: createDiyId(sourceElement.type),
-        transform: {
-          ...sourceElement.transform,
-          x: clamp(
-            sourceElement.transform.x + 12,
-            -sourceElement.transform.width + Math.min(DIY_MIN_VISIBLE_EDGE, sourceElement.transform.width),
-            DIY_CANVAS_WIDTH - Math.min(DIY_MIN_VISIBLE_EDGE, sourceElement.transform.width)
-          ),
-          y: clamp(
-            sourceElement.transform.y + 12,
-            -sourceElement.transform.height + Math.min(DIY_MIN_VISIBLE_EDGE, sourceElement.transform.height),
-            DIY_CANVAS_HEIGHT - Math.min(DIY_MIN_VISIBLE_EDGE, sourceElement.transform.height)
-          ),
-        },
-        createdAt: createNowIsoString(),
-        updatedAt: createNowIsoString(),
-      };
-      duplicatedElementId = nextElement.id;
-      scene.elements.push(nextElement);
-    });
-    selectElement(duplicatedElementId);
-  }, [applyDraftMutation, rejectElementAddition, selectElement, draftRef, selectedElementIdRef]);
+    // 复制只在当前选中层上计算偏移，真正写入仍交给命令层做 ID/20 层校验。
+    const sourceElement = selectedLocation.element;
+    const nextElement: DiyElement = {
+      ...sourceElement,
+      id: createDiyId(sourceElement.type),
+      transform: {
+        ...sourceElement.transform,
+        x: clamp(
+          sourceElement.transform.x + 12,
+          -sourceElement.transform.width + Math.min(DIY_MIN_VISIBLE_EDGE, sourceElement.transform.width),
+          DIY_CANVAS_WIDTH - Math.min(DIY_MIN_VISIBLE_EDGE, sourceElement.transform.width)
+        ),
+        y: clamp(
+          sourceElement.transform.y + 12,
+          -sourceElement.transform.height + Math.min(DIY_MIN_VISIBLE_EDGE, sourceElement.transform.height),
+          DIY_CANVAS_HEIGHT - Math.min(DIY_MIN_VISIBLE_EDGE, sourceElement.transform.height)
+        ),
+      },
+      createdAt: createNowIsoString(),
+      updatedAt: createNowIsoString(),
+    };
+    if (applyDraftCommand(insertElement(nextElement))) {
+      // 只有命令成功后才切换选中态，避免预算已满时选中不存在的副本。
+      selectElement(nextElement.id);
+    }
+  }, [applyDraftCommand, rejectElementAddition, selectElement, draftRef, selectedElementIdRef]);
 
   /**
    * 调整选中元素图层。
@@ -212,11 +172,16 @@ export function useEditorLayers(context: Pick<ReturnType<typeof useEditorState> 
         return;
       }
 
-      updateScene(selectedLocation.sceneKey, (sceneValue) =>
-        moveSceneElementLayer(sceneValue, selectedLocation.element.id, direction)
-      );
+      const index = draftRef.current?.scenes[selectedLocation.sceneKey].elements
+        .findIndex((item) => item.id === selectedLocation.element.id) ?? -1;
+      if (index < 0) return;
+      // 用当前数组索引计算目标位置；到达边界时命令返回空操作。
+      applyDraftCommand(reorderElement(
+        selectedLocation.element.id,
+        index + (direction === 'up' ? 1 : -1),
+      ));
     },
-    [updateScene, draftRef, selectedElementIdRef]
+    [applyDraftCommand, draftRef, selectedElementIdRef]
   );
 
   /**
@@ -229,11 +194,9 @@ export function useEditorLayers(context: Pick<ReturnType<typeof useEditorState> 
         return;
       }
 
-      updateScene(selectedLocation.sceneKey, (sceneValue) =>
-        moveSceneElementToEdge(sceneValue, selectedLocation.element.id, edge)
-      );
+      applyDraftCommand(reorderElement(selectedLocation.element.id, edge));
     },
-    [updateScene, draftRef, selectedElementIdRef]
+    [applyDraftCommand, draftRef, selectedElementIdRef]
   );
 
   /**
@@ -250,9 +213,9 @@ export function useEditorLayers(context: Pick<ReturnType<typeof useEditorState> 
         return;
       }
 
-      updateScene(location.sceneKey, (sceneValue) => moveSceneElementToEdge(sceneValue, elementId, edge));
+      applyDraftCommand(reorderElement(elementId, edge));
     },
-    [updateScene, selectedElementIdRef, draftRef]
+    [applyDraftCommand, selectedElementIdRef, draftRef]
   );
 
   /**
@@ -264,14 +227,9 @@ export function useEditorLayers(context: Pick<ReturnType<typeof useEditorState> 
       return;
     }
 
-    updateScene(selectedLocation.sceneKey, (sceneValue) =>
-      replaceSceneElement(sceneValue, selectedLocation.element.id, (element) => ({
-        ...element,
-        visible: !element.visible,
-        updatedAt: createNowIsoString(),
-      }))
-    );
-  }, [updateScene, draftRef, selectedElementIdRef]);
+    // 隐藏只改变元素状态，不删除元素，因此仍占用共享图层预算。
+    applyDraftCommand(setElementVisibility(selectedLocation.element.id));
+  }, [applyDraftCommand, draftRef, selectedElementIdRef]);
 
   /**
    * 切换元素锁定状态。
@@ -282,14 +240,9 @@ export function useEditorLayers(context: Pick<ReturnType<typeof useEditorState> 
       return;
     }
 
-    updateScene(selectedLocation.sceneKey, (sceneValue) =>
-      replaceSceneElement(sceneValue, selectedLocation.element.id, (element) => ({
-        ...element,
-        locked: !element.locked,
-        updatedAt: createNowIsoString(),
-      }))
-    );
-  }, [updateScene, draftRef, selectedElementIdRef]);
+    // 锁定由领域层保存，画布层继续允许命中但会禁止几何手势。
+    applyDraftCommand(setElementLocked(selectedLocation.element.id));
+  }, [applyDraftCommand, draftRef, selectedElementIdRef]);
 
   return {
     deleteSelectedElement,

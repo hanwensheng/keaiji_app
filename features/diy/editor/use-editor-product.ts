@@ -19,15 +19,13 @@ export function useEditorProduct(context: Pick<ReturnType<typeof useEditorState>
   | 'commitDraftState'
   | 'selectedElementIdRef'
   | 'setUiState'
-  | 'setHistoryPast'
-  | 'setHistoryFuture'>) {
+  | 'clearHistory'>) {
   const {
     draftRef,
     commitDraftState,
     selectedElementIdRef,
     setUiState,
-    setHistoryPast,
-    setHistoryFuture,
+    clearHistory,
   } = context;
 
   /**
@@ -99,12 +97,11 @@ export function useEditorProduct(context: Pick<ReturnType<typeof useEditorState>
         previewVisible: false,
         selectedElementId: undefined,
       });
-      setHistoryPast([]);
-      setHistoryFuture([]);
+      clearHistory();
     }
 
     return savedDraft;
-  }, [commitDraftState, draftRef, selectedElementIdRef, setUiState, setHistoryPast, setHistoryFuture]);
+  }, [commitDraftState, draftRef, selectedElementIdRef, setUiState, clearHistory]);
 
   return {
     syncProductSelection,

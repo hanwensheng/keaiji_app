@@ -14,6 +14,10 @@ import {
   normalizeRotation,
   clearDraftRenderedImagesSnapshot,
 } from './state';
+import {
+  scaleTextFontSize,
+  updateTransform,
+} from '../document/commands';
 import type {
   DiyElement,
   DiyDraft,
@@ -36,8 +40,11 @@ import type {
 import type {
   useEditorHistory,
 } from './use-editor-history';
+import type {
+  useEditorMutations,
+} from './use-editor-mutations';
 
-export function useEditorTransform(context: Pick<ReturnType<typeof useEditorState> & ReturnType<typeof useEditorHistory>,
+export function useEditorTransform(context: Pick<ReturnType<typeof useEditorState> & ReturnType<typeof useEditorHistory> & ReturnType<typeof useEditorMutations>,
 
   'draftRef'
   | 'gestureSnapshotRef'
@@ -45,6 +52,7 @@ export function useEditorTransform(context: Pick<ReturnType<typeof useEditorStat
   | 'activeTransformOverrideRef'
   | 'setActiveTransformOverride'
   | 'pushHistorySnapshot'
+  | 'applyDraftCommand'
   | 'setDraft'>) {
   const {
     draftRef,
@@ -53,6 +61,7 @@ export function useEditorTransform(context: Pick<ReturnType<typeof useEditorStat
     activeTransformOverrideRef,
     setActiveTransformOverride,
     pushHistorySnapshot,
+    applyDraftCommand,
     setDraft,
   } = context;
 
@@ -71,6 +80,9 @@ export function useEditorTransform(context: Pick<ReturnType<typeof useEditorStat
       const nextOverride = {
         elementId: selectedLocation.element.id,
         transform: selectedLocation.element.transform,
+        ...(selectedLocation.element.type === 'text'
+          ? { fontSize: selectedLocation.element.fontSize }
+          : {}),
       };
       activeTransformOverrideRef.current = nextOverride;
       setActiveTransformOverride(nextOverride);
@@ -146,9 +158,20 @@ export function useEditorTransform(context: Pick<ReturnType<typeof useEditorStat
       ...latestElement,
       transform: currentTransform,
     };
+    const nextTransform = resolveTransformPatch(nextElement, patch);
     const nextOverride = {
       elementId: latestElement.id,
-      transform: resolveTransformPatch(nextElement, patch),
+      transform: nextTransform,
+      ...(latestElement.type === 'text'
+        ? {
+            // 只按手势前的文本框宽度计算，避免多帧手势重复累乘字号。
+            fontSize: scaleTextFontSize(
+              latestElement.fontSize,
+              latestElement.transform.width,
+              nextTransform.width
+            ),
+          }
+        : {}),
     };
     activeTransformOverrideRef.current = nextOverride;
     setActiveTransformOverride(nextOverride);
@@ -194,6 +217,9 @@ export function useEditorTransform(context: Pick<ReturnType<typeof useEditorStat
                 (element) => ({
                   ...element,
                   transform: override.transform,
+                  ...(element.type === 'text' && override.fontSize !== undefined
+                    ? { fontSize: override.fontSize }
+                    : {}),
                 })
               );
             }
@@ -238,50 +264,39 @@ export function useEditorTransform(context: Pick<ReturnType<typeof useEditorStat
         return;
       }
 
-      const nextDraft = cloneDraft(currentDraft);
-      const nextLocation = findDiyElementLocation(nextDraft, selectedLocation.element.id);
-      if (!nextLocation) {
-        return;
-      }
-
       // 旋转/缩放手势先写入临时 override。翻转属于离散操作，必须把该
       // override 与翻转一次性落入同一个草稿快照，否则主图、选中框和
       // 后续概览/导出会分别读取新旧 transform。
       const currentTransform =
-        pendingOverride?.elementId === nextLocation.element.id
+        pendingOverride?.elementId === selectedLocation.element.id
           ? pendingOverride.transform
-          : nextLocation.element.transform;
-      nextDraft.scenes[nextLocation.sceneKey] = replaceSceneElement(
-        nextDraft.scenes[nextLocation.sceneKey],
-        nextLocation.element.id,
-        (element) => ({
-          ...element,
-          transform: {
-            ...currentTransform,
-            flipX:
-              axis === 'horizontal'
-                ? !(currentTransform.flipX ?? false)
-                : (currentTransform.flipX ?? false),
-            flipY:
-              axis === 'vertical'
-                ? !(currentTransform.flipY ?? false)
-                : (currentTransform.flipY ?? false),
-          },
-          updatedAt: createNowIsoString(),
-        })
+          : selectedLocation.element.transform;
+      const nextTransform = {
+        ...currentTransform,
+        flipX:
+          axis === 'horizontal'
+            ? !(currentTransform.flipX ?? false)
+            : (currentTransform.flipX ?? false),
+        flipY:
+          axis === 'vertical'
+            ? !(currentTransform.flipY ?? false)
+            : (currentTransform.flipY ?? false),
+      };
+      // 命令不直接记历史：撤销快照必须回到手势开始前，覆盖临时变换与本次翻转。
+      const applied = applyDraftCommand(
+        updateTransform(selectedLocation.element.id, nextTransform, {
+          textFontSize: pendingOverride?.fontSize,
+        }),
+        { withHistory: false }
       );
-      clearDraftRenderedImagesSnapshot(nextDraft);
-      nextDraft.updatedAt = createNowIsoString();
-      nextDraft.summary = buildDraftSummary(nextDraft);
+      if (!applied) return;
 
       pushHistorySnapshot(gestureSnapshotRef.current?.draft ?? currentDraft);
       gestureSnapshotRef.current = null;
       activeTransformOverrideRef.current = undefined;
       setActiveTransformOverride(undefined);
-      draftRef.current = nextDraft;
-      setDraft(nextDraft);
     },
-    [pushHistorySnapshot, draftRef, activeTransformOverrideRef, selectedElementIdRef, gestureSnapshotRef, setActiveTransformOverride, setDraft]
+    [applyDraftCommand, pushHistorySnapshot, draftRef, activeTransformOverrideRef, selectedElementIdRef, gestureSnapshotRef, setActiveTransformOverride]
   );
 
   return {

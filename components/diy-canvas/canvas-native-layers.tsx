@@ -85,7 +85,9 @@ export const DiyCanvasNativeLayers = memo(function DiyCanvasNativeLayers({
           onPress={() => onPressElement(element)}
           ignoreOpacity={ignoreElementOpacity || forceOpaque}
           onTextContentWidthChange={
-            textStylePreview?.elementId === element.id ? undefined : onTextContentWidthChange
+            textStylePreview?.elementId === element.id || activeTransformOverride?.elementId === element.id
+              ? undefined
+              : onTextContentWidthChange
           }
         />
       );

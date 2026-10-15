@@ -25,7 +25,8 @@ export function useDiyEditor(params: UseDiyEditorParams) {
   const images = useEditorImages({ ...state, ...mutations, ...history });
   const cutout = useEditorCutout({ ...state, ...mutations, ...history });
   const text = useEditorText({ ...state, ...mutations });
-  const transform = useEditorTransform({ ...state, ...history });
+  // 翻转落盘也必须经过领域命令，组合入口向变换 Hook 注入统一写回能力。
+  const transform = useEditorTransform({ ...state, ...history, ...mutations });
   const layers = useEditorLayers({ ...state, ...mutations });
   const product = useEditorProduct({ ...state, ...history });
   const {
@@ -47,13 +48,12 @@ export function useDiyEditor(params: UseDiyEditorParams) {
     pendingCutoutAsset,
     orderedActiveElements,
     orderedLayerElements,
-    selectScene,
     openTool,
     closeTool,
     selectElement,
   } = state;
   const { historyPast, historyFuture, undo, redo } = history;
-  const { isAtElementLimit, updateSceneOpacity } = mutations;
+  const { isAtElementLimit, updateSceneOpacity, selectScene: selectSceneCommand } = mutations;
   const { reloadDraft } = loading;
   const { isSaving, saveNow, submitDraft, updateRenderedPreviewUri } = save;
   const { addImageFromPicker, addCutoutFromPicker } = images;
@@ -118,7 +118,7 @@ export function useDiyEditor(params: UseDiyEditorParams) {
     orderedLayerElements,
     canUndo: historyPast.length > 0,
     canRedo: historyFuture.length > 0,
-    selectScene,
+    selectScene: selectSceneCommand,
     openTool,
     closeTool,
     selectElement,

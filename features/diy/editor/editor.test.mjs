@@ -180,6 +180,29 @@ test('同帧添加/选中/手势读取同步 ref，翻转原子合并临时变�
   assert.equal(editor.hasUnsavedChanges, true);
 });
 
+test('文本框缩小时临时预览和最终草稿同步缩小字号', async () => {
+  const h = harness();
+  let editor = await h.ready();
+  editor.addTextElement('hello');
+  const originalFontSize = editor.getCurrentDraft().scenes.background.elements[0].fontSize;
+  const originalWidth = editor.getCurrentDraft().scenes.background.elements[0].transform.width;
+  editor.beginElementGesture();
+  editor.updateSelectedTransform({ width: originalWidth / 2, height: 30 });
+  editor = h.render();
+  assert.equal(editor.activeTransformOverride.fontSize, originalFontSize / 2);
+  editor.finishElementGesture();
+  editor = h.render();
+  assert.equal(editor.getCurrentDraft().scenes.background.elements[0].fontSize, originalFontSize / 2);
+
+  editor.beginElementGesture();
+  editor.updateSelectedTransform({ width: originalWidth, height: 30 });
+  editor = h.render();
+  assert.equal(editor.activeTransformOverride.fontSize, originalFontSize);
+  editor.finishElementGesture();
+  editor = h.render();
+  assert.equal(editor.getCurrentDraft().scenes.background.elements[0].fontSize, originalFontSize);
+});
+
 test('手势结束一次写回，废弃旧预览与工厂成图；无位移不新增历史', async () => {
   const h = harness();
   const draft = h.getDisk();

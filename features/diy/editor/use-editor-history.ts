@@ -23,6 +23,14 @@ export function useEditorHistory(context: Pick<ReturnType<typeof useEditorState>
 
   const [historyFuture, setHistoryFuture] = useState<DiyDraft[]>([]);
 
+  /** 草稿切换、清空或重载时一次性清理历史，避免业务模块直接持有两个 setter。 */
+  const clearHistory = useCallback(() => {
+    setHistoryPast([]);
+    setHistoryFuture([]);
+  }, []);
+
+  const clearFuture = useCallback(() => setHistoryFuture([]), []);
+
   /**
    * 推送一份历史快照，最多保留 30 份；新编辑同时清空重做分支。
    */
@@ -78,8 +86,8 @@ export function useEditorHistory(context: Pick<ReturnType<typeof useEditorState>
   }, [draftRef, setDraft]);
 
   return {
-    setHistoryPast,
-    setHistoryFuture,
+    clearHistory,
+    clearFuture,
     pushHistorySnapshot,
     historyPast,
     historyFuture,

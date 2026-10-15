@@ -12,9 +12,7 @@ import {
   canAddDiyElement,
   clamp,
 } from '../document/queries';
-import {
-  applyEditorCommand,
-} from './commands';
+import { applyDiyCommand, setActiveScene, setSceneOpacity, type DiyDraftCommand } from '../document/commands';
 import {
   DIY_MAX_TOTAL_ELEMENTS,
   DIY_ELEMENT_LIMIT_MESSAGE,
@@ -32,31 +30,32 @@ export function useEditorMutations(context: Pick<ReturnType<typeof useEditorStat
   | 'pushHistorySnapshot'
   | 'setDraft'
   | 'draft'
-  | 'setErrorMessage'>) {
-  const { draftRef, pushHistorySnapshot, setDraft, draft, setErrorMessage } = context;
+  | 'setErrorMessage'
+  | 'selectElement'>) {
+  const { draftRef, pushHistorySnapshot, setDraft, draft, setErrorMessage, selectElement } = context;
 
   /**
-   * 应用草稿修改。
+   * 应用领域命令；命令返回 null 时保持草稿、历史和成图状态不变。
    */
-  const applyDraftMutation = useCallback(
-    (mutator: (draftValue: DiyDraft) => void, options?: { withHistory?: boolean }) => {
+  const applyDraftCommand = useCallback(
+    (command: DiyDraftCommand, options?: { withHistory?: boolean }) => {
       const current = draftRef.current;
+      if (!current) return false;
 
-      if (!current) {
-        return;
-      }
+      const nextDraft = applyDiyCommand(current, command);
+      if (!nextDraft || nextDraft === current) return false;
 
-      const previousDraft = cloneDraft(current);
-      const nextDraft = applyEditorCommand(current, mutator);
-
+      // 普通确认操作保留一条撤销快照；透明度滑块等高频预览可显式关闭历史。
       if (options?.withHistory !== false) {
-        pushHistorySnapshot(previousDraft);
+        pushHistorySnapshot(cloneDraft(current));
       }
 
+      // 先同步 ref 再触发 React 更新，保证紧接着的保存/导航读取到同一份草稿。
       draftRef.current = nextDraft;
       setDraft(nextDraft);
+      return true;
     },
-    [pushHistorySnapshot, draftRef, setDraft]
+    [draftRef, pushHistorySnapshot, setDraft]
   );
 
   const isAtElementLimit = useMemo(
@@ -75,61 +74,33 @@ export function useEditorMutations(context: Pick<ReturnType<typeof useEditorStat
   }, [setErrorMessage]);
 
   /**
-   * 更新指定场景数据。
-   */
-  const updateScene = useCallback(
-    (
-      sceneKey: DiySceneKey,
-      updater: (sceneElementsDraft: DiyDraft['scenes'][DiySceneKey]) => DiyDraft['scenes'][DiySceneKey],
-      options?: { withHistory?: boolean }
-    ) => {
-      const currentDraft = draftRef.current;
-
-      if (!currentDraft) {
-        return;
-      }
-
-      const currentScene = currentDraft.scenes[sceneKey];
-      const nextScene = updater(currentScene);
-
-      // 已到顶/底时是合法空操作；不克隆、不失效成图、不记历史，也不触发自动保存。
-      if (nextScene === currentScene) {
-        return;
-      }
-
-      applyDraftMutation(
-        (draftValue) => {
-          // 在克隆的场景上再次执行 updater，保持新旧草稿及历史快照相互独立。
-          draftValue.scenes[sceneKey] = updater(draftValue.scenes[sceneKey]);
-        },
-        options
-      );
-    },
-    [applyDraftMutation, draftRef]
-  );
-
-  /**
    * 更新场景透明度。
    */
   const updateSceneOpacity = useCallback(
     (sceneKey: DiySceneKey, opacity: number) => {
-      updateScene(
-        sceneKey,
-        (sceneValue) => ({
-          ...sceneValue,
-          backgroundOpacity: clamp(opacity, 0.1, 1),
-        }),
-        { withHistory: false }
-      );
+      applyDraftCommand(setSceneOpacity(sceneKey, opacity), { withHistory: false });
     },
-    [updateScene]
+    [applyDraftCommand]
+  );
+
+  /** 切换当前编辑场景；场景变化统一经过领域命令并清除旧场景选中态。 */
+  const selectScene = useCallback(
+    (sceneKey: DiySceneKey) => {
+      if (applyDraftCommand(setActiveScene(sceneKey), { withHistory: false })) {
+        // 场景切换后旧元素不可继续作为当前操作目标。
+        selectElement(undefined);
+        return true;
+      }
+      return false;
+    },
+    [applyDraftCommand, selectElement]
   );
 
   return {
     rejectElementAddition,
-    applyDraftMutation,
-    updateScene,
+    applyDraftCommand,
     isAtElementLimit,
     updateSceneOpacity,
+    selectScene,
   };
 }

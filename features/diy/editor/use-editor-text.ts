@@ -5,19 +5,22 @@ import {
 } from 'react';
 import {
   createTextElement,
-  replaceSceneElement,
-  createNowIsoString,
   clamp,
   createStickerElement,
 } from '../document/queries';
+import {
+  insertElement,
+  setImageOutline,
+  setTextContent,
+  setTextStyle,
+  updateTransform,
+} from '../document/commands';
 import {
   findDiyElementLocation,
 } from './state';
 import {
   DIY_CANVAS_WIDTH,
   DIY_MAX_ELEMENT_SCALE,
-  DIY_MIN_TEXT_FONT_SIZE,
-  DIY_MAX_TEXT_FONT_SIZE,
 } from '../document/constants';
 import type {
   DiyStickerPreset,
@@ -37,21 +40,19 @@ export function useEditorText(context: Pick<ReturnType<typeof useEditorState> & 
 
   'draftRef'
   | 'rejectElementAddition'
-  | 'applyDraftMutation'
+  | 'applyDraftCommand'
   | 'setTextDraft'
   | 'selectedElementIdRef'
   | 'setUiState'
-  | 'selectedElement'
-  | 'updateScene'>) {
+  | 'selectedElement'>) {
   const {
     draftRef,
     rejectElementAddition,
-    applyDraftMutation,
+    applyDraftCommand,
     setTextDraft,
     selectedElementIdRef,
     setUiState,
     selectedElement,
-    updateScene,
   } = context;
 
   /** 兼容贴纸方法的同步防重锁；当前正式 UI 不提供入口。 */
@@ -64,28 +65,27 @@ export function useEditorText(context: Pick<ReturnType<typeof useEditorState> & 
     (text?: string, style?: TextStylePatch) => {
       const currentDraft = draftRef.current;
 
-      if (rejectElementAddition(currentDraft)) {
+      if (!currentDraft || rejectElementAddition(currentDraft)) {
         return;
       }
 
       let insertedElementId = '';
-      applyDraftMutation((draftValue) => {
-        const scene = draftValue.scenes[draftValue.activeScene];
-        const nextElement = createTextElement(
-          draftValue.activeScene,
-          text || undefined,
-          style
-        );
-        const textOffset =
-          (scene.elements.filter((element) => element.type === 'text').length % 6) * 12;
-        nextElement.transform = {
-          ...nextElement.transform,
-          x: nextElement.transform.x + textOffset,
-          y: nextElement.transform.y + textOffset,
-        };
-        insertedElementId = nextElement.id;
-        scene.elements.push(nextElement);
-      });
+      const nextElement = createTextElement(
+        currentDraft.activeScene,
+        text || undefined,
+        style
+      );
+      const scene = currentDraft.scenes[currentDraft.activeScene];
+      const textOffset =
+        (scene.elements.filter((element) => element.type === 'text').length % 6) * 12;
+      nextElement.transform = {
+        ...nextElement.transform,
+        x: nextElement.transform.x + textOffset,
+        y: nextElement.transform.y + textOffset,
+      };
+      insertedElementId = nextElement.id;
+      // 新增与复制共用 insertElement，避免 UI 层遗漏 20 层限制。
+      if (!applyDraftCommand(insertElement(nextElement))) return;
       setTextDraft('');
       selectedElementIdRef.current = insertedElementId;
       setUiState((current) => ({
@@ -94,7 +94,7 @@ export function useEditorText(context: Pick<ReturnType<typeof useEditorState> & 
         selectedElementId: insertedElementId,
       }));
     },
-    [applyDraftMutation, rejectElementAddition, draftRef, setTextDraft, selectedElementIdRef, setUiState]
+    [applyDraftCommand, rejectElementAddition, draftRef, setTextDraft, selectedElementIdRef, setUiState]
   );
 
   /**
@@ -106,24 +106,11 @@ export function useEditorText(context: Pick<ReturnType<typeof useEditorState> & 
         return;
       }
 
-      updateScene(
-        selectedElement.scene,
-        (sceneValue) =>
-          replaceSceneElement(sceneValue, selectedElement.id, (element) => {
-            if (element.type !== 'text') {
-              return element;
-            }
-
-            return {
-              ...element,
-              text,
-              updatedAt: createNowIsoString(),
-            };
-          })
-      );
+      // 输入框每次变化都只提交当前文字内容；相同内容由命令层过滤。
+      applyDraftCommand(setTextContent(selectedElement.id, text));
       setTextDraft(text);
     },
-    [selectedElement, updateScene, setTextDraft]
+    [selectedElement, applyDraftCommand, setTextDraft]
   );
 
   /**
@@ -146,26 +133,16 @@ export function useEditorText(context: Pick<ReturnType<typeof useEditorState> & 
         return;
       }
 
-      updateScene(
-        location.sceneKey,
-        (sceneValue) =>
-          replaceSceneElement(sceneValue, elementId, (element) =>
-            element.type !== 'text'
-              ? element
-              : {
-                  ...element,
-                  transform: {
-                    ...element.transform,
-                    x: element.transform.x - (nextWidth - element.transform.width) / 2,
-                    width: nextWidth,
-                  },
-                  updatedAt: createNowIsoString(),
-                }
-          ),
+      // 字体测量属于辅助调整，不新增撤销记录，但仍要使旧输出失效。
+      applyDraftCommand(
+        updateTransform(elementId, {
+          x: location.element.transform.x - (nextWidth - location.element.transform.width) / 2,
+          width: nextWidth,
+        }),
         { withHistory: false }
       );
     },
-    [updateScene, selectedElementIdRef, draftRef]
+    [applyDraftCommand, selectedElementIdRef, draftRef]
   );
 
   /**
@@ -177,37 +154,16 @@ export function useEditorText(context: Pick<ReturnType<typeof useEditorState> & 
         return;
       }
 
-      updateScene(
-        selectedElement.scene,
-        (sceneValue) =>
-          replaceSceneElement(sceneValue, selectedElement.id, (element) => {
-            if (element.type !== 'text') {
-              return element;
-            }
-
-            return {
-              ...element,
-              color: patch.color ?? element.color,
-              fontPresetKey: patch.fontPresetKey ?? element.fontPresetKey,
-              fontFamily: patch.fontFamily ?? element.fontFamily,
-              fontWeight: patch.fontWeight ?? element.fontWeight,
-              fontSize: clamp(
-                patch.fontSize ?? element.fontSize,
-                DIY_MIN_TEXT_FONT_SIZE,
-                DIY_MAX_TEXT_FONT_SIZE
-              ),
-              updatedAt: createNowIsoString(),
-            };
-          })
-      );
+      // 字体/颜色面板只在确认后调用命令，临时预览不写入草稿。
+      applyDraftCommand(setTextStyle(selectedElement.id, patch));
     },
-    [selectedElement, updateScene]
+    [selectedElement, applyDraftCommand]
   );
 
   /**
    * 确认当前图片的描边样式；调用方在弹窗内自行维护临时预览。
    *
-   * 必须经 updateScene 写入，才能统一触发撤销快照、草稿自动保存和预览/印刷图失效；
+   * 必须经领域命令写入，才能统一触发撤销快照、草稿自动保存和预览/印刷图失效；
    * 宽度为 0 时同时清空颜色及其来源，表示“关闭描边”而不是保存一条不可见样式。
    */
   const updateSelectedImageOutline = useCallback(
@@ -219,26 +175,10 @@ export function useEditorText(context: Pick<ReturnType<typeof useEditorState> & 
         return;
       }
 
-      updateScene(
-        selectedElement.scene,
-        (sceneValue) =>
-          replaceSceneElement(sceneValue, selectedElement.id, (element) => {
-            if (element.type !== 'image' && element.type !== 'cutout') {
-              return element;
-            }
-
-            return {
-              ...element,
-              outlineColor: patch.outlineWidth > 0 ? patch.outlineColor : undefined,
-              outlineCustomColor: patch.outlineWidth > 0 ? patch.outlineCustomColor : undefined,
-              outlineColorSource: patch.outlineWidth > 0 ? patch.outlineColorSource : undefined,
-              outlineWidth: patch.outlineWidth > 0 ? patch.outlineWidth : undefined,
-              updatedAt: createNowIsoString(),
-            };
-          })
-      );
+      // 描边关闭时由命令清空颜色和来源字段，避免保存不可见的残留样式。
+      applyDraftCommand(setImageOutline(selectedElement.id, patch));
     },
-    [selectedElement, updateScene]
+    [selectedElement, applyDraftCommand]
   );
 
   /**
@@ -246,11 +186,12 @@ export function useEditorText(context: Pick<ReturnType<typeof useEditorState> & 
    */
   const addStickerElement = useCallback(
     async (preset: DiyStickerPreset) => {
+      const currentDraft = draftRef.current;
       if (addingStickerRef.current) {
         return;
       }
 
-      if (rejectElementAddition(draftRef.current)) {
+      if (!currentDraft || rejectElementAddition(currentDraft)) {
         return;
       }
 
@@ -263,12 +204,10 @@ export function useEditorText(context: Pick<ReturnType<typeof useEditorState> & 
           cachedStyleImageUri: undefined,
         };
         let insertedElementId = '';
-        applyDraftMutation((draftValue) => {
-          const scene = draftValue.scenes[draftValue.activeScene];
-          const nextElement = createStickerElement(draftValue.activeScene, stickerPreset);
-          insertedElementId = nextElement.id;
-          scene.elements.push(nextElement);
-        });
+        const nextElement = createStickerElement(currentDraft.activeScene, stickerPreset);
+        insertedElementId = nextElement.id;
+        // 贴纸入口虽已下线，兼容方法仍必须复用同一新增预算和成图失效规则。
+        if (!applyDraftCommand(insertElement(nextElement))) return;
         selectedElementIdRef.current = insertedElementId;
         setUiState((current) => ({
           ...current,
@@ -279,7 +218,7 @@ export function useEditorText(context: Pick<ReturnType<typeof useEditorState> & 
         addingStickerRef.current = false;
       }
     },
-    [applyDraftMutation, rejectElementAddition, draftRef, selectedElementIdRef, setUiState]
+    [applyDraftCommand, rejectElementAddition, draftRef, selectedElementIdRef, setUiState]
   );
 
   return {

@@ -41,4 +41,6 @@ export type GestureSnapshot = {
 export type ActiveTransformOverride = {
   elementId: string;
   transform: DiyElement['transform'];
+  /** 文本缩放时的临时字号；与 transform 一起展示，手势结束后再落盘。 */
+  fontSize?: number;
 };

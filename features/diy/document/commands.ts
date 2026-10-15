@@ -1,9 +1,56 @@
-import { DIY_MAX_TOTAL_ELEMENTS, DIY_MIN_ELEMENT_SIZE } from './constants';
-import type { DiyDraft, DiyElementTransform, DiySceneKey } from './types';
-import { buildDraftSummary, cloneDraft, createNowIsoString, getDiyElementCount } from './queries';
+import {
+  DIY_MAX_TOTAL_ELEMENTS,
+  DIY_MAX_TEXT_FONT_SIZE,
+  DIY_CANVAS_HEIGHT,
+  DIY_CANVAS_WIDTH,
+  DIY_MIN_ELEMENT_SIZE,
+} from './constants';
+import type {
+  DiyDraft,
+  DiyElementTransform,
+  DiyElement,
+  DiyImageElement,
+  DiySceneKey,
+  DiyTextElement,
+} from './types';
+import {
+  buildDraftSummary,
+  calculateAssetFitSize,
+  cloneDraft,
+  clamp,
+  createNowIsoString,
+  getDiyElementCount,
+  resetDraftFactoryComposite,
+  getCenteredTransform,
+} from './queries';
 
+/**
+ * 纯草稿命令：返回新草稿表示已变更，返回 null 表示无效或无变化的空操作。
+ * 调用方据此决定是否写历史、触发 React 更新和安排自动保存。
+ */
 export type DiyDraftCommand = (draft: DiyDraft) => DiyDraft | null;
 
+export type DiyTextStylePatch = Partial<
+  Pick<DiyTextElement, 'color' | 'fontPresetKey' | 'fontFamily' | 'fontWeight' | 'fontSize'>
+>;
+
+export type DiyImageOutlinePatch = Required<Pick<DiyImageElement, 'outlineColor' | 'outlineWidth'>> &
+  Pick<DiyImageElement, 'outlineColorSource' | 'outlineCustomColor'>;
+
+/**
+ * 按文本框宽度比例换算字号；只用于文本缩放，不参与字体测量导致的自动扩框。
+ * 统一在领域层限制字号，保证 iOS/Android 使用同一份数值。
+ */
+export function scaleTextFontSize(fontSize: number, baseWidth: number, nextWidth: number) {
+  if (!Number.isFinite(fontSize) || !Number.isFinite(baseWidth) || baseWidth <= 0 || !Number.isFinite(nextWidth)) {
+    return fontSize;
+  }
+
+  // 文本框缩放与字号使用同一宽度比例；不设置字号下限，允许缩小时持续接近 0。
+  return Math.min(fontSize * (nextWidth / baseWidth), DIY_MAX_TEXT_FONT_SIZE);
+}
+
+/** 在背景、前景两个场景中按元素 ID 查找位置，保证命令不依赖当前 activeScene。 */
 function findElement(draft: DiyDraft, elementId: string) {
   for (const sceneKey of ['background', 'foreground'] as const) {
     const index = draft.scenes[sceneKey].elements.findIndex((item) => item.id === elementId);
@@ -12,6 +59,10 @@ function findElement(draft: DiyDraft, elementId: string) {
   return null;
 }
 
+/**
+ * 统一提交边界：先深拷贝，再更新摘要和时间，最后清理所有可能过期的输出。
+ * 这样每个编辑命令都遵守“草稿变更即废弃旧预览/印刷图/工厂图”的不变量。
+ */
 function commit(draft: DiyDraft, mutate: (next: DiyDraft) => void) {
   const next = cloneDraft(draft);
   mutate(next);
@@ -24,48 +75,289 @@ function commit(draft: DiyDraft, mutate: (next: DiyDraft) => void) {
   next.printImg1RemoteUri = undefined;
   next.printImg2Uri = undefined;
   next.printImg2RemoteUri = undefined;
+  // 任何编辑命令都会改变印刷内容，必须同时使支付前的工厂合成图失效。
+  resetDraftFactoryComposite(next);
   return next;
 }
 
-export function updateTransform(elementId: string, patch: Partial<DiyElementTransform>): DiyDraftCommand {
-  return (draft) => commit(draft, (next) => {
-    const found = findElement(next, elementId);
-    if (!found || next.scenes[found.sceneKey].elements[found.index].locked) return;
-    const element = next.scenes[found.sceneKey].elements[found.index];
-    const transform = { ...element.transform, ...patch };
-    transform.width = Math.max(DIY_MIN_ELEMENT_SIZE, transform.width);
-    transform.height = Math.max(DIY_MIN_ELEMENT_SIZE, transform.height);
-    transform.rotation = ((transform.rotation % 360) + 360) % 360;
-    next.scenes[found.sceneKey].elements[found.index] = { ...element, transform, updatedAt: next.updatedAt };
-  });
+/**
+ * 更新元素几何变换。锁定元素拒绝变换；宽高限制最小尺寸，旋转归一到 0–359 度。
+ * patch 未造成实际变化时返回 null，避免空历史和无意义成图失效。
+ */
+export function updateTransform(
+  elementId: string,
+  patch: Partial<DiyElementTransform>,
+  options?: { textFontSize?: number }
+): DiyDraftCommand {
+  return (draft) => {
+    const found = findElement(draft, elementId);
+    if (!found || draft.scenes[found.sceneKey].elements[found.index].locked) return null;
+    const currentElement = draft.scenes[found.sceneKey].elements[found.index];
+    const nextTransform = { ...currentElement.transform, ...patch };
+    nextTransform.width = Math.max(DIY_MIN_ELEMENT_SIZE, nextTransform.width);
+    nextTransform.height = Math.max(DIY_MIN_ELEMENT_SIZE, nextTransform.height);
+    nextTransform.rotation = ((nextTransform.rotation % 360) + 360) % 360;
+    const nextFontSize = currentElement.type === 'text' && options?.textFontSize !== undefined
+      ? Math.min(options.textFontSize, DIY_MAX_TEXT_FONT_SIZE)
+      : undefined;
+    const transformChanged = (['x', 'y', 'width', 'height', 'rotation', 'flipX', 'flipY'] as const)
+      .some((key) => nextTransform[key] !== currentElement.transform[key]);
+    const fontSizeChanged = currentElement.type === 'text'
+      && nextFontSize !== undefined
+      && nextFontSize !== currentElement.fontSize;
+    if (!transformChanged && !fontSizeChanged) return null;
+
+    return commit(draft, (next) => {
+      const element = next.scenes[found.sceneKey].elements[found.index];
+      next.scenes[found.sceneKey].elements[found.index] = {
+        ...element,
+        transform: nextTransform,
+        ...(element.type === 'text' && nextFontSize !== undefined ? { fontSize: nextFontSize } : {}),
+        updatedAt: next.updatedAt,
+      };
+    });
+  };
 }
 
+/**
+ * 调整同一场景内的底到顶顺序；数字目标会被限制在现有数组范围内。
+ * front/back 已在目标位置时是空操作，不影响另一个场景。
+ */
 export function reorderElement(elementId: string, to: 'front' | 'back' | number): DiyDraftCommand {
-  return (draft) => commit(draft, (next) => {
-    const found = findElement(next, elementId);
-    if (!found) return;
-    const elements = next.scenes[found.sceneKey].elements;
-    const [element] = elements.splice(found.index, 1);
-    const target = to === 'front' ? elements.length : to === 'back' ? 0 : Math.max(0, Math.min(elements.length, to));
-    elements.splice(target, 0, element);
-  });
+  return (draft) => {
+    const found = findElement(draft, elementId);
+    if (!found) return null;
+
+    const elements = draft.scenes[found.sceneKey].elements;
+    const target = to === 'front'
+      ? elements.length - 1
+      : to === 'back'
+        ? 0
+        : Math.max(0, Math.min(elements.length - 1, to));
+    if (target === found.index) return null;
+
+    return commit(draft, (next) => {
+      const nextElements = next.scenes[found.sceneKey].elements;
+      const [element] = nextElements.splice(found.index, 1);
+      nextElements.splice(target, 0, element);
+    });
+  };
 }
 
+/** 删除指定元素；找不到目标时不克隆草稿，避免误清理成图和记录历史。 */
 export function removeElement(elementId: string): DiyDraftCommand {
-  return (draft) => commit(draft, (next) => {
-    const found = findElement(next, elementId);
-    if (found) next.scenes[found.sceneKey].elements.splice(found.index, 1);
-  });
+  return (draft) => {
+    const found = findElement(draft, elementId);
+    if (!found) return null;
+
+    return commit(draft, (next) => {
+      next.scenes[found.sceneKey].elements.splice(found.index, 1);
+    });
+  };
 }
 
+/** 切换当前编辑场景；重复选择同一场景不产生新草稿。 */
 export function setActiveScene(scene: DiySceneKey): DiyDraftCommand {
-  return (draft) => commit(draft, (next) => { next.activeScene = scene; });
+  return (draft) => draft.activeScene === scene
+    ? null
+    : commit(draft, (next) => { next.activeScene = scene; });
 }
 
+/**
+ * 更新场景透明度；相同值和无效场景不产生新草稿。
+ */
+export function setSceneOpacity(sceneKey: DiySceneKey, opacity: number): DiyDraftCommand {
+  return (draft) => {
+    const scene = draft.scenes[sceneKey];
+    const nextOpacity = clamp(opacity, 0.1, 1);
+    if (!scene || scene.backgroundOpacity === nextOpacity) return null;
+
+    return commit(draft, (next) => {
+      next.scenes[sceneKey].backgroundOpacity = nextOpacity;
+    });
+  };
+}
+
+/**
+ * 切换或设置元素显隐状态；不可见元素仍保留在草稿中并计入图层预算。
+ */
+export function setElementVisibility(elementId: string, visible?: boolean): DiyDraftCommand {
+  return (draft) => {
+    const found = findElement(draft, elementId);
+    if (!found) return null;
+    const element = draft.scenes[found.sceneKey].elements[found.index];
+    const nextVisible = visible ?? !element.visible;
+    if (element.visible === nextVisible) return null;
+
+    return commit(draft, (next) => {
+      const nextElement = next.scenes[found.sceneKey].elements[found.index];
+      next.scenes[found.sceneKey].elements[found.index] = {
+        ...nextElement,
+        visible: nextVisible,
+        updatedAt: next.updatedAt,
+      };
+    });
+  };
+}
+
+/**
+ * 切换或设置元素锁定状态；锁定只阻止变换，不从命中列表移除元素。
+ */
+export function setElementLocked(elementId: string, locked?: boolean): DiyDraftCommand {
+  return (draft) => {
+    const found = findElement(draft, elementId);
+    if (!found) return null;
+    const element = draft.scenes[found.sceneKey].elements[found.index];
+    const nextLocked = locked ?? !element.locked;
+    if (element.locked === nextLocked) return null;
+
+    return commit(draft, (next) => {
+      const nextElement = next.scenes[found.sceneKey].elements[found.index];
+      next.scenes[found.sceneKey].elements[found.index] = {
+        ...nextElement,
+        locked: nextLocked,
+        updatedAt: next.updatedAt,
+      };
+    });
+  };
+}
+
+/**
+ * 切换图片的铺满/还原状态；还原时按素材原比例居中，避免编辑器绕过领域命令直接改场景。
+ */
+export function toggleImageFill(elementId: string, assetSize: { width: number; height: number }): DiyDraftCommand {
+  return (draft) => {
+    const found = findElement(draft, elementId);
+    if (!found) return null;
+    const element = draft.scenes[found.sceneKey].elements[found.index];
+    if (element.type !== 'image' || element.locked) return null;
+    const isFilled = element.contentMode === 'cover'
+      && element.transform.width === DIY_CANVAS_WIDTH
+      && element.transform.height === DIY_CANVAS_HEIGHT;
+
+    return commit(draft, (next) => {
+      const nextElement = next.scenes[found.sceneKey].elements[found.index];
+      if (nextElement.type !== 'image') return;
+      next.scenes[found.sceneKey].elements[found.index] = {
+        ...nextElement,
+        contentMode: isFilled ? 'contain' : 'cover',
+        transform: isFilled
+          ? getCenteredTransform(calculateAssetFitSize(assetSize.width, assetSize.height).width, calculateAssetFitSize(assetSize.width, assetSize.height).height)
+          : { x: 0, y: 0, width: DIY_CANVAS_WIDTH, height: DIY_CANVAS_HEIGHT, rotation: 0, flipX: false, flipY: false },
+        updatedAt: next.updatedAt,
+      };
+    });
+  };
+}
+
+/**
+ * 更新文字内容；类型不匹配或内容未变化时不创建新草稿。
+ */
+export function setTextContent(elementId: string, text: string): DiyDraftCommand {
+  return (draft) => {
+    const found = findElement(draft, elementId);
+    if (!found) return null;
+    const element = draft.scenes[found.sceneKey].elements[found.index];
+    if (element.type !== 'text' || element.text === text) return null;
+
+    return commit(draft, (next) => {
+      const nextElement = next.scenes[found.sceneKey].elements[found.index];
+      if (nextElement.type !== 'text') return;
+      next.scenes[found.sceneKey].elements[found.index] = {
+        ...nextElement,
+        text,
+        updatedAt: next.updatedAt,
+      };
+    });
+  };
+}
+
+/**
+ * 更新文字样式并统一限制字号；相同样式不写历史，避免字体面板重复确认产生空快照。
+ */
+export function setTextStyle(elementId: string, patch: DiyTextStylePatch): DiyDraftCommand {
+  return (draft) => {
+    const found = findElement(draft, elementId);
+    if (!found) return null;
+    const element = draft.scenes[found.sceneKey].elements[found.index];
+    if (element.type !== 'text') return null;
+
+    const nextStyle = {
+      color: patch.color ?? element.color,
+      fontPresetKey: patch.fontPresetKey ?? element.fontPresetKey,
+      fontFamily: patch.fontFamily ?? element.fontFamily,
+      fontWeight: patch.fontWeight ?? element.fontWeight,
+      fontSize: Math.min(patch.fontSize ?? element.fontSize, DIY_MAX_TEXT_FONT_SIZE),
+    };
+    const changed = (Object.keys(nextStyle) as (keyof typeof nextStyle)[])
+      .some((key) => nextStyle[key] !== element[key]);
+    if (!changed) return null;
+
+    return commit(draft, (next) => {
+      const nextElement = next.scenes[found.sceneKey].elements[found.index];
+      if (nextElement.type !== 'text') return;
+      next.scenes[found.sceneKey].elements[found.index] = {
+        ...nextElement,
+        ...nextStyle,
+        updatedAt: next.updatedAt,
+      };
+    });
+  };
+}
+
+/**
+ * 确认图片/抠图描边；宽度为 0 时清空全部描边字段，表示关闭描边。
+ */
+export function setImageOutline(elementId: string, patch: DiyImageOutlinePatch): DiyDraftCommand {
+  return (draft) => {
+    const found = findElement(draft, elementId);
+    if (!found) return null;
+    const element = draft.scenes[found.sceneKey].elements[found.index];
+    if (element.type !== 'image' && element.type !== 'cutout') return null;
+
+    const nextOutline = {
+      outlineColor: patch.outlineWidth > 0 ? patch.outlineColor : undefined,
+      outlineCustomColor: patch.outlineWidth > 0 ? patch.outlineCustomColor : undefined,
+      outlineColorSource: patch.outlineWidth > 0 ? patch.outlineColorSource : undefined,
+      outlineWidth: patch.outlineWidth > 0 ? patch.outlineWidth : undefined,
+    };
+    const changed = (Object.keys(nextOutline) as (keyof typeof nextOutline)[])
+      .some((key) => nextOutline[key] !== element[key]);
+    if (!changed) return null;
+
+    return commit(draft, (next) => {
+      const nextElement = next.scenes[found.sceneKey].elements[found.index];
+      if (nextElement.type !== 'image' && nextElement.type !== 'cutout') return;
+      next.scenes[found.sceneKey].elements[found.index] = {
+        ...nextElement,
+        ...nextOutline,
+        updatedAt: next.updatedAt,
+      };
+    });
+  };
+}
+
+/**
+ * 新增一个元素；领域层再次校验共享 20 层预算和元素 ID，避免调用方绕过提示直接写入。
+ */
+export function insertElement(element: DiyElement): DiyDraftCommand {
+  return (draft) => {
+    if (!canInsertDiyElement(draft) || findElement(draft, element.id)) return null;
+
+    return commit(draft, (next) => {
+      // 新元素也要断开调用方临时对象，避免后续选中态修改反向污染草稿。
+      const insertedElement = JSON.parse(JSON.stringify(element)) as DiyElement;
+      next.scenes[element.scene].elements.push(insertedElement);
+    });
+  };
+}
+
+/** 判断背景与前景合计是否仍可新增一个图层，隐藏元素也计入预算。 */
 export function canInsertDiyElement(draft: DiyDraft) {
   return getDiyElementCount(draft) < DIY_MAX_TOTAL_ELEMENTS;
 }
 
+/** 执行领域命令的窄入口；命令本身不接触 React、存储或路由。 */
 export function applyDiyCommand(draft: DiyDraft, command: DiyDraftCommand) {
   return command(draft);
 }

@@ -107,11 +107,6 @@ export const DIY_DEFAULT_TEXT = '点击编辑文字';
 export const DIY_DEFAULT_TEXT_FONT_SIZE = 24;
 
 /**
- * 文字元素允许的最小字号。
- */
-export const DIY_MIN_TEXT_FONT_SIZE = 12;
-
-/**
  * 文字元素允许的最大字号。
  */
 export const DIY_MAX_TEXT_FONT_SIZE = 72;

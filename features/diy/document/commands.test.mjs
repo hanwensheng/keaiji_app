@@ -1,0 +1,250 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
+
+function load(path, dependencies = {}) {
+  const module = { exports: {} };
+  const source = readFileSync(new URL(path, import.meta.url), 'utf8');
+  const code = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  runInNewContext(code, {
+    module,
+    exports: module.exports,
+    require(name) {
+      if (name in dependencies) return dependencies[name];
+      throw new Error(`未提供依赖：${name}`);
+    },
+  });
+  return module.exports;
+}
+
+const constants = load('./constants.ts');
+const queries = load('./queries.ts', { './constants': constants });
+const commands = load('./commands.ts', { './constants': constants, './queries': queries });
+
+function createDraft() {
+  const draft = queries.createEmptyDraft({ draftId: 'command-test', modelName: '测试机型', craftMode: 'dual' });
+  const element = (id, scene, x = 0) => ({
+    id,
+    type: 'text',
+    scene,
+    name: id,
+    text: id,
+    color: '#000000',
+    fontSize: 20,
+    fontWeight: '400',
+    fontPresetKey: 'default',
+    align: 'left',
+    opacity: 1,
+    locked: false,
+    visible: true,
+    transform: { x, y: 0, width: 80, height: 40, rotation: 0 },
+    createdAt: draft.createdAt,
+    updatedAt: draft.updatedAt,
+  });
+  draft.scenes.background.elements = [element('background-a', 'background')];
+  draft.scenes.foreground.elements = [element('foreground-a', 'foreground', 10), element('foreground-b', 'foreground', 20)];
+  draft.activeScene = 'foreground';
+  draft.renderedPreviewUri = 'file://old-preview';
+  draft.printImg1Uri = 'file://old-print';
+  draft.factoryCompositeStatus = 'ready';
+  draft.factoryCompositeImg1Uri = 'file://old-composite';
+  return draft;
+}
+
+test('无效领域命令不克隆草稿、不失效旧成图', () => {
+  const draft = createDraft();
+  const before = structuredClone(draft);
+  assert.equal(commands.applyDiyCommand(draft, commands.removeElement('missing')), null);
+  assert.equal(commands.applyDiyCommand(draft, commands.reorderElement('background-a', 'back')), null);
+  assert.equal(commands.applyDiyCommand(draft, commands.setActiveScene('foreground')), null);
+  assert.equal(commands.applyDiyCommand(draft, commands.updateTransform('foreground-a', {})), null);
+  assert.equal(commands.applyDiyCommand(draft, commands.setSceneOpacity('foreground', 0.5)), null);
+  assert.deepEqual(JSON.parse(JSON.stringify(draft)), JSON.parse(JSON.stringify(before)));
+});
+
+test('锁定元素拒绝变换，且变换命令统一限制尺寸并归一角度', () => {
+  const draft = createDraft();
+  draft.scenes.foreground.elements[0].locked = true;
+  assert.equal(commands.applyDiyCommand(draft, commands.updateTransform('foreground-a', { x: 30 })), null);
+
+  draft.scenes.foreground.elements[0].locked = false;
+  const next = commands.applyDiyCommand(draft, commands.updateTransform('foreground-a', { width: 1, height: 1, rotation: -90 }));
+  assert.ok(next);
+  assert.equal(next.scenes.foreground.elements[0].transform.width, constants.DIY_MIN_ELEMENT_SIZE);
+  assert.equal(next.scenes.foreground.elements[0].transform.height, constants.DIY_MIN_ELEMENT_SIZE);
+  assert.equal(next.scenes.foreground.elements[0].transform.rotation, 270);
+  assert.equal(next.renderedPreviewUri, undefined);
+  assert.equal(next.printImg1Uri, undefined);
+  assert.equal(next.factoryCompositeStatus, 'idle');
+  assert.equal(next.factoryCompositeImg1Uri, undefined);
+  assert.equal(draft.scenes.foreground.elements[0].transform.width, 80);
+});
+
+test('文本框缩放命令同步更新字号，字体测量扩框不受影响', () => {
+  const draft = createDraft();
+  const resized = commands.applyDiyCommand(
+    draft,
+    commands.updateTransform('foreground-a', { width: 40 }, { textFontSize: 10 })
+  );
+  assert.ok(resized);
+  assert.equal(resized.scenes.foreground.elements[0].transform.width, 40);
+  assert.equal(resized.scenes.foreground.elements[0].fontSize, 10);
+  assert.equal(commands.scaleTextFontSize(20, 80, 40), 10);
+
+  const measured = commands.applyDiyCommand(
+    resized,
+    commands.updateTransform('foreground-a', { width: 80 })
+  );
+  assert.ok(measured);
+  assert.equal(measured.scenes.foreground.elements[0].fontSize, 10);
+  assert.equal(commands.scaleTextFontSize(20, 80, 160), 40);
+});
+
+test('排序命令按底到顶顺序移动并保持场景边界', () => {
+  const draft = createDraft();
+  const moved = commands.applyDiyCommand(draft, commands.reorderElement('foreground-a', 'front'));
+  assert.ok(moved);
+  assert.deepEqual(Array.from(moved.scenes.foreground.elements, (item) => item.id), ['foreground-b', 'foreground-a']);
+
+  const movedBack = commands.applyDiyCommand(moved, commands.reorderElement('foreground-a', 'back'));
+  assert.ok(movedBack);
+  assert.deepEqual(Array.from(movedBack.scenes.foreground.elements, (item) => item.id), ['foreground-a', 'foreground-b']);
+  assert.equal(movedBack.scenes.background.elements[0].id, 'background-a');
+});
+
+test('透明度、显隐和锁定命令统一失效成图并保留元素预算', () => {
+  const draft = createDraft();
+  const hidden = commands.applyDiyCommand(draft, commands.setElementVisibility('foreground-a'));
+  assert.ok(hidden);
+  assert.equal(hidden.scenes.foreground.elements[0].visible, false);
+  assert.equal(hidden.scenes.foreground.elements.length, 2);
+
+  const locked = commands.applyDiyCommand(hidden, commands.setElementLocked('foreground-a', true));
+  assert.ok(locked);
+  assert.equal(locked.scenes.foreground.elements[0].locked, true);
+
+  const opacity = commands.applyDiyCommand(locked, commands.setSceneOpacity('foreground', 0));
+  assert.ok(opacity);
+  assert.equal(opacity.scenes.foreground.backgroundOpacity, 0.1);
+  assert.equal(opacity.factoryCompositeStatus, 'idle');
+});
+
+test('图片铺满与还原通过领域命令写回，并拒绝锁定图片', () => {
+  const draft = createDraft();
+  const image = draft.scenes.foreground.elements[0];
+  draft.scenes.foreground.elements[0] = {
+    ...image,
+    type: 'image',
+    assetId: 'asset-image',
+    contentMode: 'contain',
+    transform: { x: 20, y: 30, width: 80, height: 40, rotation: 12 },
+  };
+  const filled = commands.applyDiyCommand(
+    draft,
+    commands.toggleImageFill('foreground-a', { width: 100, height: 200 })
+  );
+  assert.ok(filled);
+  assert.equal(filled.scenes.foreground.elements[0].contentMode, 'cover');
+  const filledTransform = filled.scenes.foreground.elements[0].transform;
+  assert.equal(filledTransform.x, 0);
+  assert.equal(filledTransform.y, 0);
+  assert.equal(filledTransform.width, constants.DIY_CANVAS_WIDTH);
+  assert.equal(filledTransform.height, constants.DIY_CANVAS_HEIGHT);
+  assert.equal(filledTransform.rotation, 0);
+
+  const restored = commands.applyDiyCommand(
+    filled,
+    commands.toggleImageFill('foreground-a', { width: 100, height: 200 })
+  );
+  assert.ok(restored);
+  assert.equal(restored.scenes.foreground.elements[0].contentMode, 'contain');
+  assert.equal(restored.scenes.foreground.elements[0].transform.width, 100);
+  assert.equal(restored.scenes.foreground.elements[0].transform.height, 200);
+
+  restored.scenes.foreground.elements[0].locked = true;
+  assert.equal(commands.applyDiyCommand(restored, commands.toggleImageFill('foreground-a', { width: 100, height: 200 })), null);
+});
+
+test('文字内容和样式命令只更新文字元素并限制字号', () => {
+  const draft = createDraft();
+  const changed = commands.applyDiyCommand(draft, commands.setTextContent('foreground-a', '新内容'));
+  assert.ok(changed);
+  assert.equal(changed.scenes.foreground.elements[0].text, '新内容');
+  assert.equal(changed.renderedPreviewUri, undefined);
+
+  const styled = commands.applyDiyCommand(changed, commands.setTextStyle('foreground-a', {
+    color: '#ff0000',
+    fontSize: 999,
+  }));
+  assert.ok(styled);
+  assert.equal(styled.scenes.foreground.elements[0].color, '#ff0000');
+  assert.equal(styled.scenes.foreground.elements[0].fontSize, 72);
+  assert.equal(commands.applyDiyCommand(styled, commands.setTextStyle('foreground-a', { fontSize: 72 })), null);
+  assert.equal(commands.applyDiyCommand(styled, commands.setTextContent('missing-text', '错误类型')), null);
+});
+
+test('图片描边命令支持确认和关闭，并忽略文字元素', () => {
+  const draft = createDraft();
+  draft.scenes.foreground.elements.push({
+    id: 'foreground-image',
+    type: 'image',
+    scene: 'foreground',
+    name: '图片',
+    assetId: 'asset-1',
+    contentMode: 'contain',
+    opacity: 1,
+    locked: false,
+    visible: true,
+    transform: { x: 0, y: 0, width: 80, height: 80, rotation: 0 },
+    createdAt: draft.createdAt,
+    updatedAt: draft.updatedAt,
+  });
+
+  const outlined = commands.applyDiyCommand(draft, commands.setImageOutline('foreground-image', {
+    outlineColor: '#00ff00',
+    outlineCustomColor: '#123456',
+    outlineColorSource: 'custom',
+    outlineWidth: 8,
+  }));
+  assert.ok(outlined);
+  assert.equal(outlined.scenes.foreground.elements[2].outlineWidth, 8);
+  assert.equal(commands.applyDiyCommand(outlined, commands.setImageOutline('foreground-a', {
+    outlineColor: '#fff',
+    outlineWidth: 2,
+  })), null);
+
+  const cleared = commands.applyDiyCommand(outlined, commands.setImageOutline('foreground-image', {
+    outlineColor: '#00ff00',
+    outlineWidth: 0,
+  }));
+  assert.ok(cleared);
+  assert.equal(cleared.scenes.foreground.elements[2].outlineWidth, undefined);
+  assert.equal(cleared.scenes.foreground.elements[2].outlineColor, undefined);
+});
+
+test('新增命令统一执行双场景 20 层预算并拒绝重复 ID', () => {
+  const draft = createDraft();
+  const newElement = { ...draft.scenes.foreground.elements[0], id: 'foreground-new' };
+  const inserted = commands.applyDiyCommand(draft, commands.insertElement(newElement));
+  assert.ok(inserted);
+  assert.equal(inserted.scenes.foreground.elements.length, 3);
+  assert.equal(commands.applyDiyCommand(inserted, commands.insertElement(newElement)), null);
+
+  const full = createDraft();
+  full.scenes.background.elements = Array.from({ length: 10 }, (_, index) => ({
+    ...newElement,
+    id: `background-${index}`,
+    scene: 'background',
+  }));
+  full.scenes.foreground.elements = Array.from({ length: 10 }, (_, index) => ({
+    ...newElement,
+    id: `foreground-${index}`,
+    scene: 'foreground',
+  }));
+  assert.equal(commands.applyDiyCommand(full, commands.insertElement({ ...newElement, id: 'overflow' })), null);
+  assert.equal(full.scenes.background.elements.length + full.scenes.foreground.elements.length, 20);
+});
