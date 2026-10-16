@@ -57,6 +57,7 @@ Responsibilities:
 - Registers the auth-expired redirect to `/mine-login` with the latest `returnTo`.
 - Mounts `GestureHandlerRootView`, `SafeAreaProvider`, navigation theme, root Stack, status bar, global toast, and network monitor.
 - Does not create or upload a composed GLB during DIY. New order payloads write the selected catalog bare-model GLB URL to `showModel`; `printImg1` and `printImg2` remain the source of truth for the final printable layers.
+- App order creation uploads editor-exported design images only: single-layer orders send `printImg1`, dual-layer orders send background `printImg1` and foreground `printImg2`; management tooling combines them with the model cutter image.
 - Uses the app reset signal as the Stack key so the hidden cache-reset action rebuilds navigation state.
 
 The root loading view is separate from the first-route launch screen. Keep both states coherent when changing branding or startup behavior.

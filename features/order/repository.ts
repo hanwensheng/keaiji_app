@@ -8,7 +8,6 @@ import { getCurrentAccountStorageScope, normalizePhoneNumber } from '@/features/
 import { backfillDiyDraftCatalogIdentity } from '@/features/diy/draft/catalog-identity';
 import { loadDiyDraft, saveDiyDraft } from '@/features/diy/draft';
 import type { DiyCraftMode, DiyDraft } from '@/features/diy/document/types';
-import { ensureFactoryCompositeForDraft, resolveKnifeFallbackAssetUri } from '@/features/factory-composite';
 import { uploadImageToRemote } from '@/features/app-cache/upload-repository';
 import { getCachedGeneralSetting } from '@/features/general-setting/repository';
 import {
@@ -1270,35 +1269,6 @@ async function uploadOrderPrintImage(input: {
   return toRemoteImageUri(input.remoteUri);
 }
 
-/**
- * 单层工艺的前景印刷图(printImg2) = 纯定位图(不带设计内容,不合成):
- * 带磁环 → 带磁环定位图,否则正常定位图。优先直接复用远端地址(不重复下载/上传);
- * 地址缺失(机型无定位图数据/老快照)时回退本地 knife 兜底资源并上传,
- * 保证"一律两张"的铁律在下单草稿与复购(快照)两条路径上行为一致。
- */
-async function resolveSingleLayerKnifePrint(input: {
-  /** 是否带磁环:决定复用正常还是带磁环定位图。 */
-  hasRing: boolean;
-  /** 正常定位图地址(草稿/快照同名字段)。 */
-  knifeImageUri?: string;
-  /** 带磁环定位图地址。 */
-  knifeRingImageUri?: string;
-  /** 兜底上传时的文件名前缀(草稿 ID 或订单标识)。 */
-  baseName: string;
-}) {
-  const remoteUri = toRemoteImageUri(input.hasRing ? input.knifeRingImageUri : input.knifeImageUri);
-
-  if (remoteUri) {
-    return remoteUri;
-  }
-
-  const fallbackKnifeUri = await resolveKnifeFallbackAssetUri(input.hasRing);
-  return uploadOrderPrintImage({
-    fileName: `${input.baseName}-knife-foreground.png`,
-    localUri: fallbackKnifeUri,
-  });
-}
-
 async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderProductSnapshot) {
   if (!draft) {
     const backgroundTextureUri = toRemoteImageUri(product.backgroundTextureUri);
@@ -1307,17 +1277,8 @@ async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderPro
     const isDual = Boolean(backgroundTextureUri);
     const printImg1 = backgroundTextureUri ?? foregroundTextureUri ?? previewUri;
 
-    // printImg2:双层 = 原订单前景合成图;单层(新格式) = 纯定位图,按磁环复用
-    // 下单时记录的定位图地址(快照 caseKnifeImageUri / caseKnifeRingImageUri)。
-    // 与下单草稿路径同一规则:地址缺失时回退本地 knife 兜底上传。
-    const printImg2 = isDual
-      ? foregroundTextureUri
-      : await resolveSingleLayerKnifePrint({
-          hasRing: product.isRing === 1,
-          knifeImageUri: product.caseKnifeImageUri,
-          knifeRingImageUri: product.caseKnifeRingImageUri,
-          baseName: product.draftId ?? 'design',
-        });
+    // 管理端负责按机型与磁环规格合成定位图；单层只上传设计图。
+    const printImg2 = isDual ? foregroundTextureUri : undefined;
 
     if (!printImg1) {
       throw new Error('该订单缺少可复用的印刷图，请返回原设计重新提交制作。');
@@ -1349,7 +1310,7 @@ async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderPro
       toRemoteImageUri(draft.summary.renderedPreviewRemoteUri);
   }
 
-  // 确认页可能带入旧的商品快照；只有当前草稿没有合成图时，才允许回退到它。
+  // 确认页可能带入旧的商品快照；只有当前草稿没有预览图时，才允许回退到它。
   // 否则订单展示图会被裸机模型图覆盖掉，和第三步缩略图不一致。
   if (!previewUri) {
     previewUri = toRemoteImageUri(product.previewUri);
@@ -1357,8 +1318,8 @@ async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderPro
 
   const printImg1 = await uploadOrderPrintImage({
     fileName: `${draft.draftId || 'design'}-print-1.png`,
-    // 工厂合成图（定位图尺寸）优先上传；未完成合成时回退到编辑导出的设计图。
-    localUri: draft.exports.factoryCompositeImg1Uri ?? draft.exports.printImg1Uri ?? draft.summary.printImg1Uri,
+    // 上传编辑器按线稿像素尺寸导出的设计图；定位图由管理端合成。
+    localUri: draft.exports.printImg1Uri ?? draft.summary.printImg1Uri,
     remoteUri: draft.exports.printImg1RemoteUri ?? draft.summary.printImg1RemoteUri,
   });
 
@@ -1371,24 +1332,14 @@ async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderPro
   if (craftMode === 'dual') {
     printImg2 = await uploadOrderPrintImage({
       fileName: `${draft.draftId || 'design'}-print-2.png`,
-      // 工厂合成图（定位图尺寸）优先上传；未完成合成时回退到编辑导出的设计图。
-      localUri: draft.exports.factoryCompositeImg2Uri ?? draft.exports.printImg2Uri ?? draft.summary.printImg2Uri,
+      // 上传编辑器按线稿像素尺寸导出的前景设计图；定位图由管理端合成。
+      localUri: draft.exports.printImg2Uri ?? draft.summary.printImg2Uri,
       remoteUri: draft.exports.printImg2RemoteUri ?? draft.summary.printImg2RemoteUri,
     });
 
     if (printImg2) {
       draft.exports.printImg2RemoteUri = printImg2;
     }
-  } else {
-    // 单层工艺也上传两张:前景图 = 纯定位图(不带设计内容,不合成)。
-    // 取图规则与复购(快照)路径共用 resolveSingleLayerKnifePrint:
-    // 远端地址直接复用(不重复下载/上传),缺失时回退本地 knife 兜底资源并上传。
-    printImg2 = await resolveSingleLayerKnifePrint({
-      hasRing: (draft.product.materialVariantKey ?? '').toLowerCase() === 'mag-safe',
-      knifeImageUri: draft.product.caseKnifeImageUri,
-      knifeRingImageUri: draft.product.caseKnifeRingImageUri,
-      baseName: draft.draftId ?? 'design',
-    });
   }
 
   if (!printImg1) {
@@ -1399,9 +1350,6 @@ async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderPro
     throw new Error('双层工艺需要同时生成背景图和前景图，请返回 DIY 编辑器重新提交制作。');
   }
 
-  if (craftMode === 'single' && !printImg2) {
-    throw new Error('单层工艺需要同时上传背景合成图与前景定位图，请稍后重试。');
-  }
 
   draft.updatedAt = new Date().toISOString();
   await saveDiyDraft(draft);
@@ -1528,28 +1476,9 @@ async function buildRemoteCreatePayload(
   let draft = input.sourceDraftId ? await loadDiyDraft(input.sourceDraftId) : null;
 
   if (draft) {
+    // 目录身份仍需在订单收口前补齐；印刷图保持编辑器导出语义，
+    // 定位图合成由管理端完成。
     draft = await backfillDiyDraftCatalogIdentity(draft);
-
-    // 合成图不缓存:每次下单前都在订单收口处强制重新合成,
-    // 上传给后端的 print 图必须来自"这一次"合成,杜绝复用历史旧图。
-    // 该步骤覆盖所有下单路径(编辑器提交/工艺页提交/再买一单),失败一律阻断,
-    // 不允许静默回退旧合成图或无定位点的裸设计图。
-    const composite = await ensureFactoryCompositeForDraft(draft.draftId);
-
-    if (composite.status !== 'ready') {
-      throw new Error(composite.error ?? '印刷图合成失败，请返回 DIY 编辑器重新提交制作。');
-    }
-
-    // 重新读取草稿,确保 resolveOrderPrintImages 拿到的是本次合成产物地址。
-    // 读不到说明草稿在支付过程中被删除,订单已无法代表该设计,必须失败而不是
-    // 拿着合成前的旧草稿对象继续(可能误传旧产物)。
-    const refreshedDraft = await loadDiyDraft(draft.draftId);
-
-    if (!refreshedDraft) {
-      throw new Error('当前设计草稿已被删除，请返回 DIY 编辑器重新提交制作。');
-    }
-
-    draft = refreshedDraft;
   }
 
   const isRing = resolveIsRingFromDraft(input, draft);

@@ -28,22 +28,21 @@ function draft(mode, ring) {
 }
 
 for (const mode of ['single', 'dual']) for (const ring of [false, true]) {
-  test(mode + (ring ? ' 磁环' : ' 裸壳') + '：订单消费嵌套输出，上传两图并保留设计签名', async () => {
+  test(mode + (ring ? ' 磁环' : ' 裸壳') + '：订单消费设计图并保留设计签名', async () => {
     const current = draft(mode, ring);
     const uploads = [];
     const saves = [];
-    const api = functions('../../order/repository.ts', ['resolveOrderPrintImages', 'resolveDraftCraftMode', 'uploadOrderPrintImage', 'resolveSingleLayerKnifePrint', 'createOrderDesignSignature'], {
+    const api = functions('../../order/repository.ts', ['resolveOrderPrintImages', 'resolveDraftCraftMode', 'uploadOrderPrintImage', 'createOrderDesignSignature'], {
       uploadImageToRemote: async input => { uploads.push(input); return { showUrl: 'https://uploaded/' + input.uri }; },
       toRemoteImageUri: uri => uri?.startsWith('https://') ? uri : undefined,
-      resolveKnifeFallbackAssetUri: async () => 'fallback-knife',
       saveDiyDraft: async value => { saves.push(value); return value; },
     });
     const before = api.createOrderDesignSignature(current);
     const result = await api.resolveOrderPrintImages(current, {});
     assert.equal(result.previewUri, 'https://uploaded/preview');
-    assert.equal(result.printImg1, 'https://uploaded/factory-1');
-    assert.equal(result.printImg2, mode === 'dual' ? 'https://uploaded/factory-2' : ring ? 'https://knife-ring' : 'https://knife');
-    assert.deepEqual(uploads.map(item => item.uri), mode === 'dual' ? ['preview', 'factory-1', 'factory-2'] : ['preview', 'factory-1']);
+    assert.equal(result.printImg1, 'https://uploaded/design-1');
+    assert.equal(result.printImg2, mode === 'dual' ? 'https://uploaded/design-2' : undefined);
+    assert.deepEqual(uploads.map(item => item.uri), mode === 'dual' ? ['preview', 'design-1', 'design-2'] : ['preview', 'design-1']);
     assert.equal(current.exports.printImg1RemoteUri, result.printImg1);
     assert.equal(current.printImg1RemoteUri, undefined);
     assert.equal(saves.length, 1);

@@ -48,11 +48,11 @@ export type OrderProductSnapshot = {
   foregroundTextureUri?: string;
   /**
    * 下单时该机型的正常定位图(远端字段 modelCutterImg)。
-   * 单层工艺的前景图=纯定位图(不合成):带磁环时用 caseKnifeRingImageUri,
-   * 否则用本字段;供"再买一单"按订单快照复用(与草稿 product 同名同源)。
+   * 机型正常定位图快照，供管理端按机型和磁环规格完成工厂图合成；
+   * 保留该字段以兼容历史订单和待支付订单快照。
    */
   caseKnifeImageUri?: string;
-  /** 下单时该机型的带磁环定位图(远端字段 modelCutterRingImg)。单层工艺+带磁环时前景图复用本字段。 */
+  /** 下单时该机型的带磁环定位图(远端字段 modelCutterRingImg)，供管理端合成。 */
   caseKnifeRingImageUri?: string;
   modelName: string;
   effectId?: string;

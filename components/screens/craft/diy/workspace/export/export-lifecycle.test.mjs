@@ -27,6 +27,10 @@ function setup({ firstCapture, ready = true } = {}) {
       },
       releaseCapture: uri => released.push(uri),
     },
+    'expo-image-manipulator': {
+      SaveFormat: { PNG: 'png' },
+      manipulateAsync: async (uri, actions) => ({ uri: uri + '-normalized', width: actions[0].resize.width, height: actions[0].resize.height }),
+    },
     '@/api': { case3dElapsedMs: () => 0, case3dTrace: () => {}, debugLog: () => {} },
     '@/features/diy/document/constants': loadDiyModule('@/features/diy/document/constants'),
     '@/features/diy/export/snapshot': loadDiyModule('@/features/diy/export/snapshot'),
@@ -64,7 +68,7 @@ test('印刷与预览共享隐藏画布队列，预览尺寸受限且没有印�
   pending.resolve('tmp-print-composite');
   const images = await print;
   const textures = await preview;
-  assert.equal(images.printImg1Uri, 'tmp-1');
+  assert.equal(images.printImg1Uri, 'tmp-1-normalized');
   assert.deepEqual(h.calls.map(call => call.layer), ['composite', 'background', 'foreground', 'composite', 'background']);
   assert.equal(h.calls[1].size.height, 1301);
   assert.ok(h.calls.slice(3).every(call => call.size.height * 3 <= 1024));

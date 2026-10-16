@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, PixelRatio, Platform, type View } from 'react-native';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { captureRef, releaseCapture } from 'react-native-view-shot';
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { case3dElapsedMs, case3dTrace, debugLog } from '@/api';
 import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy/document/constants';
 import type { DiyDraft, DiyElement, DiySceneKey } from '@/features/diy/document/types';
@@ -149,6 +150,19 @@ async function captureRefWithTimeout(
   }
 }
 
+/**
+ * RN 离屏 View 使用 dp 布局，按 PixelRatio 换算后仍可能因原生布局取整产生 1px 误差。
+ * 印刷设计图在截图后统一 resize 到线稿实际像素，保证上传文件尺寸严格可控。
+ */
+async function normalizePrintImageSize(uri: string, pixelSize: { width: number; height: number }) {
+  const result = await manipulateAsync(
+    uri,
+    [{ resize: { width: pixelSize.width, height: pixelSize.height } }],
+    { compress: 1, format: SaveFormat.PNG },
+  );
+  return result.uri;
+}
+
 
 /** 串行截图事务：同步草稿快照→挂载离屏画布→等待就绪→截图→finally卸载。
  * 原重试、超时和单/双层输出顺序完整迁入，不并行截图，不复用旧成图。
@@ -278,8 +292,10 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
             // 即两平台都得到 exportPixelSize 像素;少部分机型密度非整数引起
             // 的 1px 舍入由合成侧的 targetWidth/targetHeight(精确线稿像素)兜底。
             exportRenderSize = {
-              width: Math.round(exportPixelSize.width / PixelRatio.get()),
-              height: Math.round(exportPixelSize.height / PixelRatio.get()),
+              // 布局尺寸向下取整，避免离屏 View 主动超过目标像素；最终文件
+              // 仍由 normalizePrintImageSize 精确归一化。
+              width: Math.max(1, Math.floor(exportPixelSize.width / PixelRatio.get())),
+              height: Math.max(1, Math.floor(exportPixelSize.height / PixelRatio.get())),
             };
           }
         }
@@ -325,11 +341,21 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
           captureOptions.useRenderInContext = true;
         }
 
-        return await traceDiyExportStage(
+        const capturedUri = await traceDiyExportStage(
           "captureRef截图",
           mode,
           () => captureRefWithTimeout(captureTargetRef, captureOptions, nativeTaskRef),
         );
+
+        if (exportPixelSize && mode !== "composite" && result === "tmpfile") {
+          return await traceDiyExportStage(
+            "印刷图尺寸归一化",
+            mode,
+            () => normalizePrintImageSize(capturedUri, exportPixelSize!),
+          );
+        }
+
+        return capturedUri;
       } finally {
         // 立即让旧原生 ready 回调失效，避免污染下一次挂载。
         renderIdRef.current += 1;

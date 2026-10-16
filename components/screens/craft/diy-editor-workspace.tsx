@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { setStatusBarStyle, StatusBar } from "expo-status-bar";
 import { captureRef } from "react-native-view-shot";
+import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import Svg, { Path } from "react-native-svg";
 
 import { case3dElapsedMs, case3dTrace, debugLog, getAccessToken } from "@/api";
@@ -243,6 +244,15 @@ async function captureRefWithTimeout(
     }
     setStatusBarStyle("dark");
   }
+}
+
+async function normalizePrintImageSize(uri: string, pixelSize: { width: number; height: number }) {
+  const result = await manipulateAsync(
+    uri,
+    [{ resize: { width: pixelSize.width, height: pixelSize.height } }],
+    { compress: 1, format: SaveFormat.PNG },
+  );
+  return result.uri;
 }
 
 function DiyEditorSheetCloseIcon({
@@ -1291,8 +1301,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
             // 即两平台都得到 exportPixelSize 像素;少部分机型密度非整数引起
             // 的 1px 舍入由合成侧的 targetWidth/targetHeight(精确线稿像素)兜底。
             exportRenderSize = {
-              width: Math.round(exportPixelSize.width / PixelRatio.get()),
-              height: Math.round(exportPixelSize.height / PixelRatio.get()),
+              width: Math.max(1, Math.floor(exportPixelSize.width / PixelRatio.get())),
+              height: Math.max(1, Math.floor(exportPixelSize.height / PixelRatio.get())),
             };
           }
         }
@@ -1336,11 +1346,21 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           captureOptions.useRenderInContext = true;
         }
 
-        return await traceDiyExportStage(
+        const capturedUri = await traceDiyExportStage(
           "captureRef截图",
           mode,
           () => captureRefWithTimeout(captureTargetRef, captureOptions),
         );
+
+        if (exportPixelSize && mode !== "composite" && result === "tmpfile") {
+          return await traceDiyExportStage(
+            "印刷图尺寸归一化",
+            mode,
+            () => normalizePrintImageSize(capturedUri, exportPixelSize!),
+          );
+        }
+
+        return capturedUri;
       } finally {
         setExportCanvasSize(null);
         setExportCanvasMounted(false);

@@ -74,7 +74,7 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
       draft.product.craftMode === 'dual'
         ? draft.exports.printImg2RemoteUri ?? draft.summary.printImg2RemoteUri ?? draft.exports.printImg2Uri ?? draft.summary.printImg2Uri
         : draft.exports.printImg1RemoteUri ?? draft.summary.printImg1RemoteUri ?? draft.exports.printImg1Uri ?? draft.summary.printImg1Uri,
-    // 单层工艺前景图=纯定位图(不合成),按磁环选图;随快照持久化供复购/待支付复用。
+    // 定位图随商品快照保留，供管理端按机型和磁环规格完成工厂图合成。
     caseKnifeImageUri: draft.product.caseKnifeImageUri,
     caseKnifeRingImageUri: draft.product.caseKnifeRingImageUri,
     modelName: draft.product.modelName,
@@ -180,8 +180,8 @@ export function OrderConfirmScreen() {
     profile?.addresses.find((address) => address.id === selectedAddressId) ?? getDefaultAddress(profile ?? null);
   const hasAddress = Boolean(activeAddress);
 
-  // 印刷图合成不在此页预跑:点「立即支付」时由订单收口(createOrder)强制重新合成,
-  // 合成图不缓存,每次都是按当前设计/规格新生成的。
+  // 支付确认页不负责工厂图合成；立即支付只提交编辑器导出的设计图，
+  // 定位图合成由管理端完成。
   // 同步最新价格期间禁付,避免用户按订单旧价快照发起支付。
   const isPayDisabled = paySubmitting || !hasAddress || isSyncingLatestPrice;
   const quantity = 1;
@@ -295,10 +295,10 @@ export function OrderConfirmScreen() {
       paySubmittingRef.current = true;
       setPaySubmitting(true);
       const nextOrder = await createOrder({
-        // draftId 入口 = 下单当前草稿:绑定活草稿,由订单收口强制全新合成。
+        // draftId 入口 = 下单当前草稿:绑定活草稿；订单收口上传编辑器导出的设计图，
+        // 定位图合成由管理端完成。
         // orderId 入口(再买一单) = 复购历史订单同款:不绑定活草稿,按既定约定
-        // 从订单商品快照复用商品 ID 与远端印刷图(快照已含原合成图远端地址),
-        // 不触发重新合成,也不受活草稿后续编辑影响。
+        // 从订单商品快照复用商品 ID 与远端印刷图,不受活草稿后续编辑影响。
         sourceDraftId: draftId ? product.draftId : undefined,
         quantity,
         product,
