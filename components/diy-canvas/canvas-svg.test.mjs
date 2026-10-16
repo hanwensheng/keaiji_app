@@ -24,15 +24,18 @@ const shared = {
 };
 const { DiyCanvasSvgElement: element } = load('./canvas-svg-element.tsx', {
   ...shared, '@/api': { debugLog() {} }, '@/features/diy/font/variation': { getDiyRenderedFontWeight: (_family, weight) => weight },
+  '@/features/diy/document/text-layout': load('../../features/diy/document/text-layout.ts', { './constants': load('../../features/diy/document/constants.ts') }),
   '@/components/diy-canvas/cutout-outline': { DiyCutoutOutline: 'Outline' },
 });
 const rendered = load('./rendered-element.ts');
 const constants = load('../../features/diy/document/constants.ts');
+const textLayout = load('../../features/diy/document/text-layout.ts', { './constants': constants });
 const variantKey = (uri, x, y) => uri + ':' + Number(x) + ':' + Number(y);
 let previewMap, requestedPreviewUris = [];
 const { DiyCanvasSvgLayers: render } = load('./canvas-svg-layers.tsx', {
   ...shared, './use-canvas-preview-uris': { useCanvasPreviewUris: (uris) => { requestedPreviewUris = uris; return previewMap ?? Object.fromEntries(uris.map((uri) => [uri, uri])); } }, './rendered-element': rendered, './canvas-svg-element': { DiyCanvasSvgElement: element },
   '@/features/diy/document/constants': constants,
+  '@/features/diy/document/text-layout': textLayout,
   '@/features/diy/image/flipped-image-cache': { getDiyFlippedImageVariantKey: variantKey },
 });
 function nodes(tree, type) {

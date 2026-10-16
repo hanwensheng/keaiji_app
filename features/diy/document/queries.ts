@@ -90,6 +90,34 @@ export function getDiyCanvasHitElements({
 }
 
 /**
+ * 几何命中回退：按视觉上的顶层优先，在旋转矩形内查找元素。
+ * 该查询不依赖 React Native，供画布在原生 Pressable 首次命中不稳定时切换。
+ */
+export function hitTestDiyCanvasElement(
+  elements: DiyElement[],
+  point: { x: number; y: number },
+) {
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return undefined;
+  for (let index = elements.length - 1; index >= 0; index -= 1) {
+    const element = elements[index];
+    if (!element.visible) continue;
+    const { x, y, width, height, rotation = 0 } = element.transform;
+    if (width <= 0 || height <= 0) continue;
+    const centerX = x + width / 2;
+    const centerY = y + height / 2;
+    const radians = (-rotation * Math.PI) / 180;
+    const dx = point.x - centerX;
+    const dy = point.y - centerY;
+    const localX = dx * Math.cos(radians) - dy * Math.sin(radians);
+    const localY = dx * Math.sin(radians) + dy * Math.cos(radians);
+    if (Math.abs(localX) <= width / 2 && Math.abs(localY) <= height / 2) {
+      return element;
+    }
+  }
+  return undefined;
+}
+
+/**
  * 统计设计中的全部图层。
  * 双层设计共享一个预算，隐藏图层也计入，避免通过隐藏图层绕过内存上限。
  */

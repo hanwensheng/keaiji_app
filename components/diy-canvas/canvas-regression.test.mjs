@@ -18,6 +18,9 @@ function load(path, dependencies = {}) {
 const rendered = load('./rendered-element.ts');
 const queries = load('../../features/diy/document/queries.ts', {
   './constants': load('../../features/diy/document/constants.ts'),
+  './text-layout': load('../../features/diy/document/text-layout.ts', {
+    './constants': load('../../features/diy/document/constants.ts'),
+  }),
 });
 const image = { id: 'image', type: 'image', assetId: 'a', scene: 'background', visible: true,
   transform: { x: 0, y: 0, width: 100, height: 200, rotation: 0 }, outlineWidth: 0 };
@@ -31,6 +34,17 @@ test('资源宿主持有变体会话，重绘不重复获取，卸载释放所�
   assert.equal(released, 0);
   h.unmount();
   assert.equal(released, 1);
+});
+
+test('几何命中按旋转矩形和视觉顶层返回元素，空白返回 undefined', () => {
+  const rotated = { ...image, id: 'rotated', transform: { x: 50, y: 50, width: 100, height: 40, rotation: 90 } };
+  const top = { ...image, id: 'top', transform: { x: 70, y: 60, width: 50, height: 50, rotation: 0 } };
+  assert.equal(queries.hitTestDiyCanvasElement([rotated, top], { x: 80, y: 80 })?.id, 'top');
+  assert.equal(queries.hitTestDiyCanvasElement([rotated], { x: 100, y: 90 })?.id, 'rotated');
+  assert.equal(queries.hitTestDiyCanvasElement([rotated], { x: 0, y: 0 }), undefined);
+  assert.equal(queries.hitTestDiyCanvasElement([{ ...rotated, visible: false }], { x: 100, y: 90 }), undefined);
+  assert.equal(queries.hitTestDiyCanvasElement([rotated], { x: Infinity, y: 90 }), undefined);
+  assert.equal(queries.hitTestDiyCanvasElement([{ ...image, transform: { ...image.transform, width: 0 } }], { x: 0, y: 0 }), undefined);
 });
 function deferred() {
   let resolve;

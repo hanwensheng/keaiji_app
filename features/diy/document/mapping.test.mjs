@@ -17,7 +17,8 @@ function load(path, dependencies = {}) {
   return module.exports;
 }
 
-const queries = load('./queries.ts', { './constants': load('./constants.ts') });
+const constants = load('./constants.ts');
+const queries = load('./queries.ts', { './constants': constants, './text-layout': load('./text-layout.ts', { './constants': constants }) });
 const mapping = load('./mapping.ts');
 
 test('DiyStoredDraft 与 DiyDocument 映射完整保留输出、工厂和待确认字段', () => {

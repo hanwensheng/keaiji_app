@@ -11,6 +11,9 @@ export type DiyCanvasSelectionOverlayProps = {
   offsetX?: number;
   /** 选中框相对交互承载区的垂直原点。 */
   offsetY?: number;
+  /** 主体按图层顺序命中，手柄单独置于所有图层之上。 */
+  bodyZIndex?: number;
+  controlsZIndex?: number;
   /** 是否禁用拖拽。 */
   disabled?: boolean;
   /** 无选中时是否整体隐藏（节点保持挂载以保留 RNGH 热态，仅不参与点击/不显示）。 */

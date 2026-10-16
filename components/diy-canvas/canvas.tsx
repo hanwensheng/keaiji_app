@@ -98,6 +98,8 @@ type DiyEditorCanvasProps = DiyCanvasPreview & {
   clipInteractionToViewport?: boolean;
   /** 是否显示选中图片在线稿轮廓外的 30% 透明预览，仅用于精调页。 */
   showOverflowPreview?: boolean;
+  /** 原生矩形命中失败时可切换到单画布几何命中。 */
+  hitTestVariant?: 'pressable' | 'geometry';
   /** 导出贴图时忽略编辑态透明度，预览/下单/tiff 均需要 100% 贴图。 */
   ignoreElementOpacity?: boolean;
   /** 当前资源与 SVG 副本均已准备；原生像素绘制仍需截图调度等待布局。 */
@@ -157,6 +159,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     transparentBackground = false,
     clipInteractionToViewport = false,
     showOverflowPreview = false,
+    hitTestVariant = 'pressable',
     ignoreElementOpacity = false,
     onRenderReadyChange,
     onTextContentWidthChange,
@@ -454,6 +457,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         canvasOffsetX={canvasOffsetX}
         canvasOffsetY={canvasOffsetY}
         onPressElement={onPressElement}
+        onPressEmpty={onPressEmpty}
         onBeginGesture={handleBeginGesture}
         onUpdateTransform={onUpdateTransform}
         onFinishGesture={handleFinishGesture}
@@ -461,6 +465,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         onSelectTransformMode={onSelectTransformMode}
         onPressSelectedText={onPressSelectedText}
         onDoubleTapFillImage={onDoubleTapFillImage}
+        hitTestVariant={hitTestVariant}
       />
     </View>
   );

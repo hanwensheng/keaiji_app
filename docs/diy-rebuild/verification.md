@@ -1,5 +1,9 @@
 # DIY 重构：验证与验收
 
+2026-10-16 手柄遮挡修复：选中主体维持图层顺序，删除/缩放/旋转手柄由独立顶层宿主承载，只有手柄热区拦截触摸。64 项画布/领域测试通过，TypeScript 通过，lint 0 错误/19 项既有警告，旧领域门禁 462 个源文件无外部引入；设备待验：两图重叠覆盖低层左上/右上/右下手柄，选中低层后分别删除、缩放、旋转，不能切到高层；点击手柄以外的高层图片仍应切选。iOS/Android、单/双层、旋转/失焦重选均需补验。当前无 Computer Use/node_repl，未运行 Simulator、截图或游客/短信回跳。
+
+2026-10-16 S7-G3：几何 fallback 坐标改为全交互视口，补越界命中、临时显示变换及选中浮层上方原生命中防护。61 项画布/领域回归通过；完整自动回归 219 项中 216 项通过、3 项失败，三个失败均在隔离 HEAD 基线复现（文字输入/布局迁移等价断言、workspace-regression 缺少 text-layout 测试依赖）。TypeScript 通过，lint 0 错误/19 项既有警告，462 个源文件无旧领域外部引入。没有 Computer Use/node_repl，未运行 Simulator；双端首次点选、越界、重叠选中、保存重开及游客/短信回跳仍未验收。默认命中保持 pressable；geometry 尚未取得设备等价证据。
+
 2026-10-15 S7-A：运行时统一 DiyDocument（DiyDraft 别名），仅 JSON 边界保留平铺 DiyStoredDraft；消费者、中文注释与文档已收口。完整自动回归 214 项通过，TypeScript 通过，lint 0 错误/19 项既有警告，diff 检查通过，459 个源文件无旧领域外部引入。新增字段完整往返/清空、原生/Web 存取及四组合订单/工厂输入契约验证。无 Computer Use/node_repl，未执行 Simulator；原生磁盘、真实截图/合成像素、游客/短信回跳及双端四组合设备矩阵未勾选。范围与回退见 [S7-A 记录](./steps/s7-domain-refactor.md#4-验证与完成标准)。
 
 2026-10-14 S7-H2/H3：156 项相关回归全部通过（H1 基线 136 项，本批新增 20 项），TypeScript 通过，lint 0 错误/19 项既有警告，工作区与暂存区 diff 检查通过，450 个源文件旧领域外部引入为 0。代码已接入唯一导出队列、native 超时尾任务排空、后台/卸载代次取消、ready ID 隔离、写盘前签名及写盘中编辑补写、独立画质尺寸/场景预览计划、会话临时图清理与准备期交互锁。缺少 Computer Use/node_repl，未执行 Simulator/真机像素对照，本页设备矩阵不勾选；实现和剩余边界见 [H 任务](./steps/s7-export-preview.md)。
@@ -129,7 +133,7 @@ git diff --check
 | H5 | 越界元素（拖出机身）可选中 | ☐ | ☐ | 命中与绘制一致 |
 | H6 | `variant='fallback'` 复跑 H1~H5 | ☐ | ☐ | 与 `gesture` 表现一致 |
 
-G 目标实现提供 variant 后，H1/H3 任一不通过即切换 `variant='fallback'`，并记录原因；当前尚无该统一切换入口，不把此操作写为已执行。
+当前组件提供 `hitTestVariant='pressable' | 'geometry'`，默认 pressable。上述 H6 的 fallback 对照使用 `hitTestVariant='geometry'`；几何层仍保留选中浮层上方的原生命中防护。首次/新上传点选失败时需记录设备证据再对照另一条路径，尚未进行设备切换验收。
 
 ### 3.2 Android 首次拖动性能专项（P0/P3 阻断门槛）
 

@@ -16,7 +16,8 @@ function load(path, dependencies = {}) {
   return module.exports;
 }
 const rendered = load('./rendered-element.ts');
-const queries = load('../../features/diy/document/queries.ts', { './constants': load('../../features/diy/document/constants.ts') });
+const constants = load('../../features/diy/document/constants.ts');
+const queries = load('../../features/diy/document/queries.ts', { './constants': constants, './text-layout': load('../../features/diy/document/text-layout.ts', { './constants': constants }) });
 const jsx = (type, props, key) => ({ type, props, key });
 const runtime = { jsx, jsxs: jsx, Fragment: 'Fragment' };
 
@@ -253,8 +254,8 @@ test('A→失焦→B→A 保留命中节点 key 与浮层，选中层级随绘�
     if (!selected) assert.equal(overlay.props.disabled, true);
     else {
       assert.equal(overlay.props.element.id, selected.id);
-      const host = nodes(tree, 'View').find((node) => node.props.children === overlay);
-      assert.equal(host.props.style.zIndex, selected.id === 'a' ? 1 : 2);
+      assert.equal(overlay.props.bodyZIndex, selected.id === 'a' ? 1 : 2);
+      assert.equal(overlay.props.controlsZIndex, 3);
     }
   }
 });
@@ -288,4 +289,137 @@ test('锁定元素禁用手势；静态导出不创建编辑命中目标', () =>
   assert.equal(nodes(locked, 'Pressable').length, 2, '锁定元素仍在常驻命中列表中');
   const exporting = render({ ...interactionOptions, transparentBackground: true, selectedElementForOverlay: undefined });
   assert.equal(nodes(exporting, 'Pressable').length, 0);
+});
+
+test('几何 fallback 以全视口坐标命中偏移、缩放及越界元素，空白仅失焦一次', () => {
+  for (const platform of ['ios', 'android']) {
+    const render = interactionHarness(platform);
+    const pressed = [];
+    let empty = 0;
+    const outside = { ...a, transform: { x: -15, y: -10, width: 10, height: 10, rotation: 90 } };
+    const tree = render({ ...interactionOptions, hitTestVariant: 'geometry',
+      canvasOffsetX: 100, canvasOffsetY: 120, backgroundElements: [outside],
+      onPressElement: (element) => pressed.push(element.id), onPressEmpty: () => { empty++; } });
+    const target = nodes(tree, 'Pressable').find((node) => node.props.accessibilityLabel === '画布几何命中');
+    assert.equal(target.props.style.inset, 0, '命中层覆盖整个编辑视口，包含壳体外部');
+    // 逻辑 (-10,-5)，对应视口 (80,105)；原实现重复减偏移会漏选。
+    target.props.onPressIn({ nativeEvent: { locationX: 80, locationY: 105 } });
+    assert.deepEqual(pressed, ['a']);
+    assert.equal(empty, 0);
+    target.props.onPressIn({ nativeEvent: { locationX: 300, locationY: 300 } });
+    assert.equal(empty, 1);
+    assert.deepEqual(pressed, ['a']);
+  }
+});
+
+test('几何 fallback 保留高于选中浮层的命中节点，切选/失焦后层序正确', () => {
+  const render = interactionHarness();
+  const pressed = [];
+  const options = { ...interactionOptions, hitTestVariant: 'geometry',
+    onPressElement: (element) => pressed.push(element.id), onPressEmpty() {} };
+  for (const selected of [a, { ...b, scene: 'background' }, undefined, a]) {
+    const tree = render({ ...options, selectedElementForOverlay: selected });
+    const targets = nodes(tree, 'Pressable').filter((node) => node.key);
+    assert.deepEqual(targets.map((node) => node.key), ['a', 'b'], '原生节点 key 常驻');
+    assert.equal(targets[0].props.pointerEvents, 'none');
+    assert.equal(targets[1].props.pointerEvents, selected?.id === 'a' ? 'auto' : 'none');
+    if (selected?.id === 'a') {
+      const overlay = nodes(tree, 'Overlay')[0];
+      assert.ok(targets[1].props.style.zIndex > overlay.props.bodyZIndex);
+      assert.ok(overlay.props.controlsZIndex > targets[1].props.style.zIndex);
+      targets[1].props.onPressIn();
+    }
+  }
+  assert.deepEqual(pressed, ['b', 'b']);
+});
+
+test('几何 fallback 使用显示中的临时变换，过滤隐藏/非活动场景并隔离导出', () => {
+  const render = interactionHarness();
+  const pressed = [];
+  let empty = 0;
+  const moved = { ...a, transform: { x: 150, y: 200, width: 20, height: 30, rotation: 0 } };
+  const options = { ...interactionOptions, hitTestVariant: 'geometry', selectedElementForOverlay: moved,
+    backgroundElements: [a, { ...moved, id: 'hidden', visible: false }, { ...moved, id: 'other', scene: 'foreground' }],
+    onPressElement: (element) => pressed.push(element.id), onPressEmpty: () => { empty++; } };
+  const tree = render(options);
+  const target = nodes(tree, 'Pressable').find((node) => node.props.accessibilityLabel === '画布几何命中');
+  target.props.onPressIn({ nativeEvent: { locationX: 325, locationY: 651 } });
+  assert.deepEqual(pressed, ['a']);
+  target.props.onPressIn({ nativeEvent: { locationX: 105, locationY: 156 } });
+  assert.equal(empty, 1, '旧位置已失效');
+  assert.equal(nodes(render({ ...options, transparentBackground: true }), 'Pressable').length, 0);
+  assert.equal(nodes(render({ ...options, interactiveSceneKey: undefined }), 'Pressable').length, 0);
+});
+
+function overlayHarness() {
+  let calls = 0, received;
+  const gestures = { rootGesture: {}, resizeGesture: {}, rotateHandleGesture: {} };
+  const { DiyEditorSelectionOverlay: render } = load('./canvas-selection-overlay.tsx', {
+    'react/jsx-runtime': runtime, 'react-native': { Pressable: 'Pressable', View: 'View' },
+    'react-native-gesture-handler': { GestureDetector: 'GestureDetector' },
+    'react-native-svg': { __esModule: true, default: 'Svg', Rect: 'Rect' },
+    '@/components/diy-editor/diy-editor-icons': {
+      DiySelectionDeleteHandleIcon: 'DeleteIcon', DiySelectionResizeHandleIcon: 'ResizeIcon',
+      DiySelectionRotateHandleIcon: 'RotateIcon',
+    },
+    './use-canvas-selection-gestures': { DIY_SELECTION_HANDLE_TOUCH_SIZE: 32,
+      useCanvasSelectionGestures(props) { calls++; received = props; return gestures; } },
+  });
+  return { render, gestures, get calls() { return calls; }, get props() { return received; } };
+}
+
+test('低层选中时仅操作手柄高于覆盖图层，主体仍低于上层点选区域，两种命中均适用', () => {
+  for (const platform of ['ios', 'android']) for (const hitTestVariant of ['pressable', 'geometry']) {
+    const selected = { ...a, transform: { x: 10, y: 20, width: 100, height: 100, rotation: 0 } };
+    const covering = { ...selected, id: 'covering', name: '上层图片', transform: { x: 0, y: 0, width: 200, height: 200, rotation: 0 } };
+    const log = [];
+    const tree = interactionHarness(platform)({ ...interactionOptions, hitTestVariant,
+      backgroundElements: [selected, covering], selectedElementForOverlay: selected,
+      onPressElement: (element) => log.push(['select', element.id]),
+      onDeleteSelected: () => log.push(['delete', selected.id]) });
+    const upper = nodes(tree, 'Pressable').find((node) => node.key === covering.id);
+    const h = overlayHarness();
+    const actual = h.render(nodes(tree, 'Overlay')[0].props);
+    const [body, controls] = actual.props.children;
+    assert.ok(body.props.style.zIndex < upper.props.style.zIndex, '主体不可盖住上层图片');
+    assert.ok(controls.props.style.zIndex > upper.props.style.zIndex, '手柄不可被上层图片盖住');
+    assert.equal(controls.props.pointerEvents, 'box-none', '手柄之外不拦截上层图片');
+    const del = nodes(controls, 'Pressable')[0];
+    del.props.onPress();
+    assert.deepEqual(log, [['delete', selected.id]], '操作手柄不触发图层切选');
+    upper.props[platform === 'android' ? 'onPressIn' : 'onPress']();
+    assert.deepEqual(log.at(-1), ['select', covering.id]);
+    assert.equal(h.calls, 1, '拆分绘制仍只创建一份手势会话');
+    const handlers = nodes(actual, 'GestureDetector');
+    assert.equal(handlers[0].props.gesture, h.gestures.rootGesture);
+    assert.equal(handlers[1].props.gesture, h.gestures.resizeGesture);
+    assert.equal(handlers[2].props.gesture, h.gestures.rotateHandleGesture);
+  }
+});
+
+test('独立手柄随缩放、偏移和旋转保持在选中框角点，图标保持正向', () => {
+  const h = overlayHarness();
+  for (const rotation of [0, 90]) {
+    const element = { ...a, transform: { x: 10, y: 20, width: 100, height: 50, rotation, flipX: true } };
+    const tree = h.render({ ...interactionOptions, element, renderScale: 2, offsetX: 5, offsetY: 6, onDelete() {} });
+    const controls = tree.props.children[1];
+    const targets = [nodes(controls, 'Pressable')[0], ...nodes(controls, 'View').filter((node) => node.props.accessibilityLabel)];
+    const centers = rotation === 0 ? [[25, 46], [225, 46], [225, 146]] : [[175, -4], [175, 196], [75, 196]];
+    targets.forEach((target, i) => {
+      const [size, position] = target.props.style;
+      assert.equal(size.width, 32); assert.equal(size.height, 32);
+      assert.ok(Math.abs(position.left + 16 - centers[i][0]) < 0.001);
+      assert.ok(Math.abs(position.top + 16 - centers[i][1]) < 0.001);
+      assert.equal(position.transform, undefined, '正向手柄不跟随图片镜像/旋转');
+    });
+  }
+});
+
+test('失焦时独立手柄不可触摸，锁定仍传递给唯一手势会话', () => {
+  const h = overlayHarness();
+  const tree = h.render({ ...interactionOptions, element: a, hidden: true, disabled: true });
+  assert.equal(tree.props.children[1].props.pointerEvents, 'none');
+  assert.equal(tree.props.children[1].props.style.opacity, 0);
+  assert.equal(h.props.disabled, true);
+  assert.equal(nodes(tree, 'GestureDetector')[0].props.children.props.pointerEvents, 'none');
 });
