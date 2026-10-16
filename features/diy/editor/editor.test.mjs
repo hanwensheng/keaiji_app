@@ -180,27 +180,59 @@ test('同帧添加/选中/手势读取同步 ref，翻转原子合并临时变�
   assert.equal(editor.hasUnsavedChanges, true);
 });
 
-test('文本框缩小时临时预览和最终草稿同步缩小字号', async () => {
+test('文本框缩小时临时预览和最终草稿同步整体比例，基础字号不变', async () => {
   const h = harness();
   let editor = await h.ready();
   editor.addTextElement('hello');
   const originalFontSize = editor.getCurrentDraft().scenes.background.elements[0].fontSize;
   const originalWidth = editor.getCurrentDraft().scenes.background.elements[0].transform.width;
+  const originalHeight = editor.getCurrentDraft().scenes.background.elements[0].transform.height;
   editor.beginElementGesture();
   editor.updateSelectedTransform({ width: originalWidth / 2, height: 30 });
   editor = h.render();
-  assert.equal(editor.activeTransformOverride.fontSize, originalFontSize / 2);
-  editor.finishElementGesture();
-  editor = h.render();
-  assert.equal(editor.getCurrentDraft().scenes.background.elements[0].fontSize, originalFontSize / 2);
-
-  editor.beginElementGesture();
-  editor.updateSelectedTransform({ width: originalWidth, height: 30 });
-  editor = h.render();
-  assert.equal(editor.activeTransformOverride.fontSize, originalFontSize);
+  assert.equal(editor.activeTransformOverride.textScale, 0.5);
   editor.finishElementGesture();
   editor = h.render();
   assert.equal(editor.getCurrentDraft().scenes.background.elements[0].fontSize, originalFontSize);
+  assert.equal(editor.getCurrentDraft().scenes.background.elements[0].textScale, 0.5);
+
+  editor.beginElementGesture();
+  editor.updateSelectedTransform({ width: originalWidth, height: originalHeight * 2 });
+  editor = h.render();
+  assert.equal(editor.activeTransformOverride.textScale, 1);
+  editor.finishElementGesture();
+  editor = h.render();
+  assert.equal(editor.getCurrentDraft().scenes.background.elements[0].fontSize, originalFontSize);
+  assert.equal(editor.getCurrentDraft().scenes.background.elements[0].textScale, 1);
+});
+
+test('文本框触及最小尺寸后再放大，文字比例恢复到原始值', async () => {
+  const h = harness();
+  let editor = await h.ready();
+  editor.addTextElement('hello');
+  const element = editor.getCurrentDraft().scenes.background.elements[0];
+  const baseWidth = element.transform.width;
+  const baseHeight = element.transform.height;
+  const baseFontSize = element.fontSize;
+
+  editor.beginElementGesture();
+  editor.updateSelectedTransform({ width: 1, height: 1 });
+  editor = h.render();
+  assert.equal(editor.activeTransformOverride.transform.width, 36);
+  assert.equal(editor.activeTransformOverride.transform.height, 36);
+  assert.equal(editor.activeTransformOverride.textScale, Math.min(36 / baseWidth, 36 / baseHeight));
+  editor.finishElementGesture();
+
+  editor = h.render();
+  editor.beginElementGesture();
+  editor.updateSelectedTransform({ width: baseWidth, height: baseHeight });
+  editor = h.render();
+  assert.equal(editor.activeTransformOverride.textScale, 1);
+  editor.finishElementGesture();
+  editor = h.render();
+  const restored = editor.getCurrentDraft().scenes.background.elements[0];
+  assert.equal(restored.fontSize, baseFontSize);
+  assert.equal(restored.textScale, 1);
 });
 
 test('手势结束一次写回，废弃旧预览与工厂成图；无位移不新增历史', async () => {

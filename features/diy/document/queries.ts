@@ -68,6 +68,30 @@ export function getSortedElements(scene: DiyScene) {
 }
 
 /**
+ * 为旧草稿补齐文字缩放基准。早期版本只保存了被最小尺寸截断后的文本框，
+ * 无法恢复真实基准尺寸；统一从当前文本框重新开始，避免旧的累积字号污染新算法。
+ */
+export function normalizeDiyTextScale(draft: DiyDraft) {
+  for (const sceneKey of ['background', 'foreground'] as const) {
+    for (const element of draft.scenes[sceneKey].elements) {
+      if (element.type !== 'text') continue;
+      if (
+        Number.isFinite(element.textBaseWidth) &&
+        element.textBaseWidth! > 0 &&
+        Number.isFinite(element.textBaseHeight) &&
+        element.textBaseHeight! > 0
+      ) {
+        continue;
+      }
+      element.textScale = 1;
+      element.textBaseWidth = element.transform.width;
+      element.textBaseHeight = element.transform.height;
+    }
+  }
+  return draft;
+}
+
+/**
  * 画布原生命中目标按绘制的底→顶顺序排列，混合图片/文字，不按类型或选中状态重排。
  * 仅保留可见且属于当前活动场景的元素；锁定元素仍可选中，手势禁用由宿主处理。
  * 未提供活动场景时是静态展示/导出，不能创建编辑命中目标。
@@ -327,6 +351,7 @@ export function createTextElement(
   const defaultFontPreset =
     DIY_TEXT_FONT_PRESETS.find((item) => item.key === DIY_DEFAULT_TEXT_FONT_PRESET_KEY) ??
     DIY_TEXT_FONT_PRESETS[0];
+  const textTransform = getCenteredTransform(152, 60);
 
   return {
     id: createDiyId('text'),
@@ -336,6 +361,7 @@ export function createTextElement(
     text: safeText,
     color: style?.color ?? DIY_DEFAULT_TEXT_COLOR,
     fontSize: style?.fontSize ?? DIY_DEFAULT_TEXT_FONT_SIZE,
+    textScale: 1,
     fontPresetKey: style?.fontPresetKey ?? defaultFontPreset.key,
     fontFamily: style?.fontFamily ?? defaultFontPreset.fontFamily,
     fontWeight: style?.fontWeight ?? defaultFontPreset.fontWeight,
@@ -343,8 +369,10 @@ export function createTextElement(
     opacity: 1,
     locked: false,
     visible: true,
-    transform: getCenteredTransform(152, 60),
+    transform: textTransform,
     boxMode: 'auto',
+    textBaseWidth: textTransform.width,
+    textBaseHeight: textTransform.height,
     layoutLines: createDiyTextLayout({ text: safeText, fontSize: style?.fontSize ?? DIY_DEFAULT_TEXT_FONT_SIZE }).lines,
     createdAt: now,
     updatedAt: now,

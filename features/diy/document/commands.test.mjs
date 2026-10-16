@@ -99,24 +99,59 @@ test('锁定元素拒绝变换，且变换命令统一限制尺寸并归一角�
   assert.equal(draft.scenes.foreground.elements[0].transform.width, 80);
 });
 
-test('文本框缩放命令同步更新字号，字体测量扩框不受影响', () => {
+test('文本框缩放命令只更新整体比例，字体测量扩框不受影响', () => {
   const draft = createDraft();
   const resized = commands.applyDiyCommand(
     draft,
-    commands.updateTransform('foreground-a', { width: 40 }, { textFontSize: 10 })
+    commands.updateTransform('foreground-a', { width: 40, height: 20 }, { textScale: 0.5 })
   );
   assert.ok(resized);
   assert.equal(resized.scenes.foreground.elements[0].transform.width, 40);
-  assert.equal(resized.scenes.foreground.elements[0].fontSize, 10);
-  assert.equal(commands.scaleTextFontSize(20, 80, 40), 10);
+  assert.equal(resized.scenes.foreground.elements[0].fontSize, 20);
+  assert.equal(resized.scenes.foreground.elements[0].textScale, 0.5);
+  assert.equal(commands.scaleTextScale(80, 40, 40, 20, 20), 0.5);
 
   const measured = commands.applyDiyCommand(
     resized,
     commands.updateTransform('foreground-a', { width: 80 })
   );
   assert.ok(measured);
-  assert.equal(measured.scenes.foreground.elements[0].fontSize, 10);
-  assert.equal(commands.scaleTextFontSize(20, 80, 160), 40);
+  assert.equal(measured.scenes.foreground.elements[0].fontSize, 20);
+  assert.equal(measured.scenes.foreground.elements[0].textScale, 0.5);
+  assert.equal(commands.scaleTextScale(40, 80, 20, 40, 20), 2);
+});
+
+test('文本框缩放保留原有分行，连续往返不会继续缩小字号', () => {
+  const draft = createDraft();
+  const withText = commands.applyDiyCommand(
+    draft,
+    commands.setTextContent('foreground-a', '一二三四五六七八九十ABCDEFGHIJ')
+  );
+  const beforeLines = Array.from(withText.scenes.foreground.elements[0].layoutLines);
+  const smaller = commands.applyDiyCommand(
+    withText,
+    commands.updateTransform('foreground-a', { width: 40, height: 20 }, { textScale: 0.5 })
+  );
+  assert.deepEqual(Array.from(smaller.scenes.foreground.elements[0].layoutLines), beforeLines);
+  const larger = commands.applyDiyCommand(
+    smaller,
+    commands.updateTransform('foreground-a', { width: 80, height: 40 }, { textScale: 1 })
+  );
+  assert.deepEqual(Array.from(larger.scenes.foreground.elements[0].layoutLines), beforeLines);
+  assert.equal(larger.scenes.foreground.elements[0].fontSize, 20);
+  assert.equal(larger.scenes.foreground.elements[0].textScale, 1);
+  assert.equal(commands.scaleTextScale(80, 40, 40, 20, 20), 0.5);
+  assert.equal(commands.scaleTextScale(40, 80, 20, 40, 20), 2);
+});
+
+test('旧草稿缺少文字缩放基准时重置为当前文本框，避免旧比例污染', () => {
+  const draft = createDraft();
+  const element = draft.scenes.foreground.elements[0];
+  element.textScale = 0.2;
+  const normalized = queries.normalizeDiyTextScale(draft);
+  assert.equal(normalized.scenes.foreground.elements[0].textScale, 1);
+  assert.equal(normalized.scenes.foreground.elements[0].textBaseWidth, 80);
+  assert.equal(normalized.scenes.foreground.elements[0].textBaseHeight, 40);
 });
 
 test('排序命令按底到顶顺序移动并保持场景边界', () => {

@@ -15,7 +15,7 @@ import {
   clearDraftRenderedImagesSnapshot,
 } from './state';
 import {
-  scaleTextFontSize,
+  scaleTextScale,
   updateTransform,
 } from '../document/commands';
 import type {
@@ -81,7 +81,7 @@ export function useEditorTransform(context: Pick<ReturnType<typeof useEditorStat
         elementId: selectedLocation.element.id,
         transform: selectedLocation.element.transform,
         ...(selectedLocation.element.type === 'text'
-          ? { fontSize: selectedLocation.element.fontSize }
+          ? { textScale: selectedLocation.element.textScale ?? 1 }
           : {}),
       };
       activeTransformOverrideRef.current = nextOverride;
@@ -164,11 +164,14 @@ export function useEditorTransform(context: Pick<ReturnType<typeof useEditorStat
       transform: nextTransform,
       ...(latestElement.type === 'text'
         ? {
-            // 只按手势前的文本框宽度计算，避免多帧手势重复累乘字号。
-            fontSize: scaleTextFontSize(
+            // 始终相对 textScale=1 的稳定基准尺寸计算，避免文本框触及最小尺寸
+            // 后再放大时，以被截断的 36×36 继续累乘导致文字变小。
+            textScale: scaleTextScale(
+              latestElement.textBaseWidth ?? latestElement.transform.width / (latestElement.textScale ?? 1),
+              nextTransform.width,
+              latestElement.textBaseHeight ?? latestElement.transform.height / (latestElement.textScale ?? 1),
+              nextTransform.height,
               latestElement.fontSize,
-              latestElement.transform.width,
-              nextTransform.width
             ),
           }
         : {}),
@@ -217,8 +220,8 @@ export function useEditorTransform(context: Pick<ReturnType<typeof useEditorStat
                 (element) => ({
                   ...element,
                   transform: override.transform,
-                  ...(element.type === 'text' && override.fontSize !== undefined
-                    ? { fontSize: override.fontSize }
+                  ...(element.type === 'text' && override.textScale !== undefined
+                    ? { textScale: override.textScale }
                     : {}),
                 })
               );
@@ -285,7 +288,7 @@ export function useEditorTransform(context: Pick<ReturnType<typeof useEditorStat
       // 命令不直接记历史：撤销快照必须回到手势开始前，覆盖临时变换与本次翻转。
       const applied = applyDraftCommand(
         updateTransform(selectedLocation.element.id, nextTransform, {
-          textFontSize: pendingOverride?.fontSize,
+          textScale: pendingOverride?.textScale,
         }),
         { withHistory: false }
       );

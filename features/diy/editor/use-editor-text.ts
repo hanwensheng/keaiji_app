@@ -127,6 +127,12 @@ export function useEditorText(context: Pick<ReturnType<typeof useEditorState> & 
         return;
       }
 
+      // 用户调整过文本框后进入 fixed 模式；此时字体测量只用于校验布局，
+      // 不能再次自动扩宽文本框，否则长文本会绕过缩放规则并在导出/3D 中被裁切。
+      if (location.element.boxMode === 'fixed') {
+        return;
+      }
+
       const currentWidth = location.element.transform.width;
       const nextWidth = clamp(measuredWidth, currentWidth, DIY_CANVAS_WIDTH * DIY_MAX_ELEMENT_SCALE);
       if (nextWidth <= currentWidth + 0.5) {

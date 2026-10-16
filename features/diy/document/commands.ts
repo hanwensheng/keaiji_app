@@ -39,16 +39,32 @@ export type DiyImageOutlinePatch = Required<Pick<DiyImageElement, 'outlineColor'
   Pick<DiyImageElement, 'outlineColorSource' | 'outlineCustomColor'>;
 
 /**
- * 按文本框宽度比例换算字号；只用于文本缩放，不参与字体测量导致的自动扩框。
- * 统一在领域层限制字号，保证 iOS/Android 使用同一份数值。
+ * 按文本框宽高的较小比例换算文字整体缩放比例；基础字号不变。
+ * 统一在领域层限制比例，保证 iOS/Android 使用同一份数值。
  */
-export function scaleTextFontSize(fontSize: number, baseWidth: number, nextWidth: number) {
-  if (!Number.isFinite(fontSize) || !Number.isFinite(baseWidth) || baseWidth <= 0 || !Number.isFinite(nextWidth)) {
-    return fontSize;
+export function scaleTextScale(
+  baseWidth: number,
+  nextWidth: number,
+  baseHeight: number,
+  nextHeight: number,
+  baseFontSize = 1,
+) {
+  if (
+    !Number.isFinite(baseWidth) ||
+    baseWidth <= 0 ||
+    !Number.isFinite(nextWidth) ||
+    !Number.isFinite(baseHeight) ||
+    baseHeight <= 0 ||
+    !Number.isFinite(nextHeight) ||
+    !Number.isFinite(baseFontSize) ||
+    baseFontSize <= 0
+  ) {
+    return 1;
   }
 
-  // 文本框缩放与字号使用同一宽度比例；不设置字号下限，允许缩小时持续接近 0。
-  return Math.min(fontSize * (nextWidth / baseWidth), DIY_MAX_TEXT_FONT_SIZE);
+  const scale = Math.min(nextWidth / baseWidth, nextHeight / baseHeight);
+  // 允许实际渲染字号缩小到 1，但不允许超过领域上限。
+  return Math.max(1 / baseFontSize, Math.min(scale, DIY_MAX_TEXT_FONT_SIZE / baseFontSize));
 }
 
 /** 在背景、前景两个场景中按元素 ID 查找位置，保证命令不依赖当前 activeScene。 */
@@ -88,7 +104,7 @@ function commit(draft: DiyDraft, mutate: (next: DiyDraft) => void) {
 export function updateTransform(
   elementId: string,
   patch: Partial<DiyElementTransform>,
-  options?: { textFontSize?: number }
+  options?: { textScale?: number }
 ): DiyDraftCommand {
   return (draft) => {
     const found = findElement(draft, elementId);
@@ -98,22 +114,50 @@ export function updateTransform(
     nextTransform.width = Math.max(DIY_MIN_ELEMENT_SIZE, nextTransform.width);
     nextTransform.height = Math.max(DIY_MIN_ELEMENT_SIZE, nextTransform.height);
     nextTransform.rotation = ((nextTransform.rotation % 360) + 360) % 360;
-    const nextFontSize = currentElement.type === 'text' && options?.textFontSize !== undefined
-      ? Math.min(options.textFontSize, DIY_MAX_TEXT_FONT_SIZE)
+    const currentTextScale = currentElement.type === 'text' ? currentElement.textScale ?? 1 : 1;
+    const currentTextBaseWidth = currentElement.type === 'text'
+      ? currentElement.textBaseWidth ?? currentElement.transform.width / currentTextScale
+      : undefined;
+    const currentTextBaseHeight = currentElement.type === 'text'
+      ? currentElement.textBaseHeight ?? currentElement.transform.height / currentTextScale
+      : undefined;
+    const nextTextScale = currentElement.type === 'text' && options?.textScale !== undefined
+      ? Math.max(1 / currentElement.fontSize, Math.min(options.textScale, DIY_MAX_TEXT_FONT_SIZE / currentElement.fontSize))
       : undefined;
     const transformChanged = (['x', 'y', 'width', 'height', 'rotation', 'flipX', 'flipY'] as const)
       .some((key) => nextTransform[key] !== currentElement.transform[key]);
-    const fontSizeChanged = currentElement.type === 'text'
-      && nextFontSize !== undefined
-      && nextFontSize !== currentElement.fontSize;
-    if (!transformChanged && !fontSizeChanged) return null;
+    const textScaleChanged = currentElement.type === 'text'
+      && nextTextScale !== undefined
+      && nextTextScale !== (currentElement.textScale ?? 1);
+    if (!transformChanged && !textScaleChanged) return null;
+
+    const preservedLayoutLines = currentElement.type === 'text'
+      ? currentElement.layoutLines ?? createDiyTextLayout({
+          text: currentElement.text,
+          fontSize: currentElement.fontSize,
+          maxWidth: currentElement.transform.width,
+        }).lines
+      : undefined;
 
     return commit(draft, (next) => {
       const element = next.scenes[found.sceneKey].elements[found.index];
       next.scenes[found.sceneKey].elements[found.index] = {
         ...element,
         transform: nextTransform,
-        ...(element.type === 'text' && nextFontSize !== undefined ? { fontSize: nextFontSize } : {}),
+        ...(element.type === 'text' && nextTextScale !== undefined ? { textScale: nextTextScale } : {}),
+        ...(element.type === 'text' && currentTextBaseWidth !== undefined && currentTextBaseHeight !== undefined
+          ? {
+              textBaseWidth:
+                element.boxMode !== 'fixed' && options?.textScale === undefined
+                  ? nextTransform.width
+                  : currentTextBaseWidth,
+              textBaseHeight:
+                element.boxMode !== 'fixed' && options?.textScale === undefined
+                  ? nextTransform.height
+                  : currentTextBaseHeight,
+            }
+          : {}),
+        ...(element.type === 'text' && preservedLayoutLines ? { layoutLines: preservedLayoutLines } : {}),
         ...(element.type === 'text' && (nextTransform.width !== element.transform.width || nextTransform.height !== element.transform.height)
           ? { boxMode: 'fixed' as const }
           : {}),
@@ -278,6 +322,9 @@ export function setTextContent(elementId: string, text: string): DiyDraftCommand
       next.scenes[found.sceneKey].elements[found.index] = {
         ...nextElement,
         text: safeText,
+        textScale: 1,
+        textBaseWidth: width,
+        textBaseHeight: height,
         layoutLines: layout.lines,
         transform: { ...nextElement.transform, width, height, x: centerX - width / 2, y: centerY - height / 2 },
         updatedAt: next.updatedAt,
@@ -301,7 +348,7 @@ export function setTextStyle(elementId: string, patch: DiyTextStylePatch): DiyDr
       fontPresetKey: patch.fontPresetKey ?? element.fontPresetKey,
       fontFamily: patch.fontFamily ?? element.fontFamily,
       fontWeight: patch.fontWeight ?? element.fontWeight,
-      fontSize: Math.min(patch.fontSize ?? element.fontSize, DIY_MAX_TEXT_FONT_SIZE),
+      fontSize: Math.max(1, Math.min(patch.fontSize ?? element.fontSize, DIY_MAX_TEXT_FONT_SIZE)),
     };
     const changed = (Object.keys(nextStyle) as (keyof typeof nextStyle)[])
       .some((key) => nextStyle[key] !== element[key]);
@@ -313,6 +360,14 @@ export function setTextStyle(elementId: string, patch: DiyTextStylePatch): DiyDr
       next.scenes[found.sceneKey].elements[found.index] = {
         ...nextElement,
         ...nextStyle,
+        textScale: 1,
+        textBaseWidth: nextElement.transform.width,
+        textBaseHeight: nextElement.transform.height,
+        layoutLines: createDiyTextLayout({
+          text: nextElement.text,
+          fontSize: nextStyle.fontSize,
+          maxWidth: nextElement.boxMode === 'fixed' ? nextElement.transform.width : undefined,
+        }).lines,
         updatedAt: next.updatedAt,
       };
     });

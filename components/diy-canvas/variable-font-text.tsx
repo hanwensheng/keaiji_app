@@ -11,10 +11,10 @@ import {
   isRemoteDiyVariableFont,
 } from '@/features/diy/font/variation';
 import type { DiyFontWeight } from '@/features/diy/document/types';
-import { createDiyTextLayout } from '@/features/diy/document/text-layout';
 
 type DiyVariableFontTextProps = {
   text: string;
+  lines?: string[];
   fontFamily?: string;
   fontWeight: DiyFontWeight;
   fontSize: number;
@@ -37,6 +37,7 @@ function getTextAnchor(align: DiyVariableFontTextProps['align']) {
  */
 export function DiyVariableFontText({
   text,
+  lines: providedLines,
   fontFamily,
   fontWeight,
   fontSize,
@@ -50,7 +51,7 @@ export function DiyVariableFontText({
     return null;
   }
 
-  const lines = createDiyTextLayout({ text, fontSize, maxWidth: width }).lines;
+  const lines = providedLines ?? [text];
   const lineHeight = fontSize * 1.2;
   const firstBaseline = height / 2 - ((lines.length - 1) * lineHeight) / 2 + fontSize * 0.35;
   const x = align === 'left' ? 0 : align === 'right' ? width : width / 2;
@@ -60,7 +61,7 @@ export function DiyVariableFontText({
   if (Platform.OS === 'ios' && fontUri && isStaticFontTextAvailable()) {
     return (
       <KeaijiStaticFontText
-        text={text}
+        text={lines.join('\n')}
         fontUri={fontUri}
         fontSize={fontSize}
         color={color}

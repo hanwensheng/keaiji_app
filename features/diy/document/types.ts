@@ -144,6 +144,11 @@ export type DiyTextElement = DiyBaseElement & {
   color: string;
   /** 字号。 */
   fontSize: number;
+  /** 文本框缩放比例；基础字号保持不变，渲染时按该比例整体缩放。 */
+  textScale?: number;
+  /** 文本布局在 textScale=1 时的基准尺寸；缩放手势始终相对该尺寸计算。 */
+  textBaseWidth?: number;
+  textBaseHeight?: number;
   /** 字重。 */
   fontWeight: DiyFontWeight;
   /** 字体预设 key。 */

@@ -11,6 +11,7 @@ import type {
   DiyCraftMode,
 } from '../document/types';
 import { fromDiyDocument, toDiyDocument } from '../document/mapping';
+import { normalizeDiyTextScale } from '../document/queries';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   DIY_DRAFT_INDEX_STORAGE_KEY,
@@ -538,6 +539,7 @@ async function loadDiyDraftFile(draftId: string) {
       summary: parsed.summary,
     };
 
+    normalizeDiyTextScale(normalizedDraft);
     restorePersistedDraftRenderedImages(normalizedDraft);
     normalizedDraft.summary = buildDraftSummary(normalizedDraft);
 

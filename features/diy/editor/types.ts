@@ -1,4 +1,4 @@
-/** 编辑 Hook 的入参和临时事务类型；不新增持久化字段。 */
+/** 编辑 Hook 的入参和临时事务类型。 */
 import type {
   DiyElement,
   DiyTextElement,
@@ -41,6 +41,6 @@ export type GestureSnapshot = {
 export type ActiveTransformOverride = {
   elementId: string;
   transform: DiyElement['transform'];
-  /** 文本缩放时的临时字号；与 transform 一起展示，手势结束后再落盘。 */
-  fontSize?: number;
+  /** 文本缩放时的临时整体比例；基础字号保持不变，手势结束后再落盘。 */
+  textScale?: number;
 };

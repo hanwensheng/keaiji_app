@@ -5,7 +5,7 @@ import { debugLog } from '@/api';
 import type { DiyElement } from '@/features/diy/document/types';
 import { getDiyRenderedFontWeight } from '@/features/diy/font/variation';
 import { DiyCutoutOutline } from '@/components/diy-canvas/cutout-outline';
-import { createDiyTextLayout } from '@/features/diy/document/text-layout';
+import { getDiyTextLayout } from '@/features/diy/document/text-layout';
 
 function getElementTransform(element: DiyElement, flipAlreadyBaked = false) {
   const { x, y, width, height, rotation, flipX, flipY } = element.transform;
@@ -151,6 +151,7 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
       : element.align === 'right'
         ? x + elementWidth
         : x + elementWidth / 2;
+  const renderFontSize = element.fontSize * (element.textScale ?? 1);
 
   return (
     <G
@@ -159,15 +160,15 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
       transform={getElementTransform(element)}>
       <SvgText
         x={textX}
-        y={y + elementHeight / 2 + element.fontSize * 0.35}
+        y={y + elementHeight / 2 + renderFontSize * 0.35}
         fill={element.color}
         fontFamily={element.fontFamily}
-        fontSize={element.fontSize}
+        fontSize={renderFontSize}
         fontWeight={getDiyRenderedFontWeight(element.fontFamily, element.fontWeight)}
         textAnchor={getTextAnchor(element.align)}>
-        {createDiyTextLayout({ text: element.text, fontSize: element.fontSize, maxWidth: elementWidth }).lines.map((line, index, lines) => {
-          const lineHeight = element.fontSize * 1.2;
-          const firstBaseline = y + elementHeight / 2 + element.fontSize * 0.35 - ((lines.length - 1) * lineHeight) / 2;
+        {getDiyTextLayout(element).lines.map((line, index, lines) => {
+          const lineHeight = renderFontSize * 1.2;
+          const firstBaseline = y + elementHeight / 2 + renderFontSize * 0.35 - ((lines.length - 1) * lineHeight) / 2;
           return <TSpan key={index} x={textX} y={firstBaseline + index * lineHeight}>{line}</TSpan>;
         })}
       </SvgText>

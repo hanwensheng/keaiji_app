@@ -155,10 +155,11 @@ const DiyCanvasElementBase = ({
   if (element.type === 'text') {
     const textWidth = element.transform.width * renderScale;
     const textHeight = element.transform.height * elementScaleY;
+    const renderFontSize = element.fontSize * (element.textScale ?? 1);
     const textStyle = {
       width: '100%' as const,
-      fontSize: element.fontSize * renderScale,
-      lineHeight: element.fontSize * renderScale * 1.2,
+      fontSize: renderFontSize * renderScale,
+      lineHeight: renderFontSize * renderScale * 1.2,
       color: element.color,
       textAlign: element.align,
       textAlignVertical: 'center' as const,
@@ -166,6 +167,8 @@ const DiyCanvasElementBase = ({
       fontFamily: element.fontFamily,
       fontWeight: getDiyRenderedFontWeight(element.fontFamily, element.fontWeight),
     };
+    // 使用已确认的分行结果，避免文本框缩放后 RN 按新宽度重新换行。
+    const textContent = element.layoutLines?.join('\n') ?? element.text;
 
     return (
       <Pressable
@@ -176,10 +179,11 @@ const DiyCanvasElementBase = ({
         <View pointerEvents="none" style={{ ...contentStyle, overflow: 'hidden' }}>
           {isRemoteDiyVariableFont(element.fontFamily) ? (
             <DiyVariableFontText
-              text={element.text}
+              text={textContent}
+              lines={element.layoutLines}
               fontFamily={element.fontFamily}
               fontWeight={element.fontWeight}
-              fontSize={element.fontSize * renderScale}
+              fontSize={renderFontSize * renderScale}
               color={element.color}
               align={element.align}
               width={textWidth}
@@ -187,7 +191,7 @@ const DiyCanvasElementBase = ({
               onContentWidthChange={(width) => onTextContentWidthChange?.(element.id, width / renderScale)}
             />
           ) : (
-            <Text style={textStyle}>{element.text}</Text>
+            <Text style={textStyle}>{textContent}</Text>
           )}
         </View>
       </Pressable>
@@ -278,6 +282,7 @@ export const DiyCanvasElement = memo(DiyCanvasElementBase, (prev, next) => {
         prev.element.text === next.element.text &&
         prev.element.color === next.element.color &&
         prev.element.fontSize === next.element.fontSize &&
+        prev.element.textScale === next.element.textScale &&
         prev.element.fontWeight === next.element.fontWeight &&
         prev.element.fontFamily === next.element.fontFamily &&
         prev.element.align === next.element.align)) &&
