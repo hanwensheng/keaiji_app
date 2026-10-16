@@ -16,6 +16,8 @@ type DiyCutoutOutlineProps = {
   color: string;
   contentMode: 'cover' | 'contain';
   asSvgLayer?: boolean;
+  /** SVG 原图导出等待异步 Alpha 轮廓；未解析成功时由截图队列超时。 */
+  onReady?: (uri: string) => void;
 };
 
 function getOutlinePlacement(
@@ -39,15 +41,15 @@ function getOutlinePlacement(
 
 /** URI 变化时清空旧轮廓；取消标记只阻断旧结果回写，不取消共享解析任务。 */
 export function useDiyCutoutOutline(uri?: string) {
-  const [outline, setOutline] = useState<DiyCutoutOutlineData>();
+  const [result, setResult] = useState<{ uri?: string; outline?: DiyCutoutOutlineData }>();
 
   useEffect(() => {
     let cancelled = false;
-    setOutline(undefined);
+    setResult(undefined);
 
     resolveDiyCutoutOutline(uri).then((resolved) => {
       if (!cancelled) {
-        setOutline(resolved);
+        setResult({ uri, outline: resolved });
       }
     });
 
@@ -56,7 +58,8 @@ export function useDiyCutoutOutline(uri?: string) {
     };
   }, [uri]);
 
-  return outline;
+  // URI 切换的首个 render 不能把旧轮廓报告为新素材已就绪。
+  return result?.uri === uri ? result?.outline : undefined;
 }
 
 /** 可见 SVG 与双端高清 RN 导出共用 alpha 轮廓；后绘制的原图遮住描边内半侧。 */
@@ -70,8 +73,12 @@ export function DiyCutoutOutline({
   color,
   contentMode,
   asSvgLayer = false,
+  onReady,
 }: DiyCutoutOutlineProps) {
   const outline = useDiyCutoutOutline(uri);
+  useEffect(() => {
+    if (outline && uri) onReady?.(uri);
+  }, [outline, uri, onReady]);
 
   if (!outline || outlineWidth <= 0 || width <= 0 || height <= 0) {
     return null;

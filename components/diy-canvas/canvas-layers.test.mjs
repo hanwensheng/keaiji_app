@@ -121,6 +121,30 @@ function nodes(tree, type) {
   visit(tree);
   return result;
 }
+
+test('透明 SVG 验收分支保留原图、独立比例及出血；默认 RN 可回退', () => {
+  const options = { transparentBackground: true, renderWidth: 2300, renderHeight: 4740,
+    renderContentWidth: 2200, renderContentHeight: 4140,
+    renderContentOffsetX: 50, renderContentOffsetY: 300,
+    canvasOffsetX: 17, canvasOffsetY: 19, assetUriMap: { a: 'original' } };
+  assert.equal(nodes(canvasHarness().render(options), 'Native').length, 1);
+  const h = canvasHarness(), ready = [];
+  const props = { ...options, transparentExportRenderer: 'svg', onRenderReadyChange: value => ready.push(value) };
+  let tree = h.render(props);
+  assert.equal(nodes(tree, 'Native').length, 0);
+  assert.equal(nodes(tree, 'Image').length, 0, '不挂手机壳模板');
+  assert.equal(nodes(tree, 'Pressable').length, 0, '透明导出不挂微透明空白命中底色');
+  const svg = nodes(tree, 'Svg')[0].props;
+  assert.equal(svg.assetUriMap, options.assetUriMap);
+  assert.equal(svg.usePreviewAssets, false);
+  assert.equal(svg.maskSource, undefined); assert.equal(svg.innerClip, undefined);
+  assert.equal(svg.renderScale, 10); assert.equal(svg.renderScaleY, 9);
+  assert.equal(svg.canvasOffsetX, 50); assert.equal(svg.canvasOffsetY, 300);
+  h.resourcesReady(true); tree = h.render(props);
+  assert.equal(ready.at(-1), false);
+  nodes(tree, 'Svg')[0].props.onPreviewReadyChange(true); h.render(props);
+  assert.equal(ready.at(-1), true);
+});
 const a = { id: 'a', assetId: 'a', name: 'A', type: 'image', visible: true, scene: 'background',
   transform: { x: 10, y: 20, width: 100, height: 200, rotation: 30 } };
 const b = { ...a, id: 'b', assetId: 'b', name: 'B', scene: 'foreground' };

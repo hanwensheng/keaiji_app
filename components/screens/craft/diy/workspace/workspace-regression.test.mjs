@@ -20,8 +20,12 @@ function loadTs(path, dependencies = {}) {
   return module.exports;
 }
 const { getDiyRenderedElement } = loadTs('../../../../diy-canvas/rendered-element.ts');
+const textLayout = loadTs('../../../../../features/diy/document/text-layout.ts', {
+  './constants': loadTs('../../../../../features/diy/document/constants.ts'),
+});
 const { getDiyCanvasHitElements } = loadTs('../../../../../features/diy/document/queries.ts', {
   './constants': loadTs('../../../../../features/diy/document/constants.ts'),
+  './text-layout': textLayout,
 });
 
 test('图片/文字命中顺序跟随绘制顺序，隐藏和非活动场景不接收点击', () => {
@@ -46,12 +50,12 @@ test('图片/文字命中顺序跟随绘制顺序，隐藏和非活动场景不�
 test('选中浮层与混合命中目标同级，使用元素顺序而非固定最高层', () => {
   const source = parse(read('../../../../diy-canvas/canvas-interaction-layer.tsx'));
   const overlay = find(source, (node) => ts.isJsxSelfClosingElement(node) && node.tagName.getText(source) === 'DiyEditorSelectionOverlay');
-  const overlayHost = overlay.parent;
-  let hitHost = overlayHost.parent;
-  while (hitHost && !ts.isJsxElement(hitHost)) hitHost = hitHost.parent;
+  let overlayHost = overlay.parent;
+  while (overlayHost && !ts.isJsxElement(overlayHost)) overlayHost = overlayHost.parent;
+  const hitHost = overlayHost;
   assert.ok(ts.isJsxElement(overlayHost) && ts.isJsxElement(hitHost));
   assert.ok(hitHost.getText(source).includes('hitTargetElements.map((element, index)'));
-  assert.ok(overlayHost.openingElement.getText(source).includes('zIndex: selectionHitZIndex'));
+  assert.ok(overlay.getText(source).includes('bodyZIndex={selectionHitZIndex}'));
   assert.ok(!overlayHost.openingElement.getText(source).includes('10000'));
   const target = find(hitHost, (node) => ts.isJsxSelfClosingElement(node) && node.tagName.getText(source) === 'Pressable');
   assert.ok(target.getText(source).includes('zIndex: index + 1'));
@@ -61,8 +65,7 @@ test('选中浮层与混合命中目标同级，使用元素顺序而非固定�
   assert.ok(target.getText(source).includes("onPressIn={Platform.OS === 'android' ? () => onPressElement(element) : undefined}"));
   const hitDeclaration = find(source, (node) => ts.isVariableDeclaration(node) && node.name.getText(source) === 'hitTargetElements');
   assert.ok(!hitDeclaration.initializer.getText(source).includes('selectedElement'), '选中/失焦不能过滤并卸载命中目标');
-  assert.ok(target.getText(source).includes('isSelected ? "none" : "auto"') ||
-    target.getText(source).includes("isSelected ? 'none' : 'auto'"));
+  assert.ok(target.getText(source).includes("pointerEvents={disabled ? 'none' : 'auto'}"));
 });
 
 test('字体只在草稿或字体集合改变时恢复，过期异步结果不刷新', async () => {

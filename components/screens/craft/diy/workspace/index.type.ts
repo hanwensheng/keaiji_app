@@ -4,7 +4,8 @@ import type { PreparedSelectedImageCutout } from '@/features/diy/draft';
 import type { useDiyWorkspaceLogic } from './index.logic';
 
 /** 工作区沿用旧版工艺模式，页面不创建第二份领域状态。 */
-export type DiyEditorWorkspaceProps = { mode: 'single' | 'dual' };
+/** mode 仅由旧路由显式传入；正式 DIY 入口由工作区加载的草稿决定。 */
+export type DiyEditorWorkspaceProps = { mode?: 'single' | 'dual' };
 
 /** 精修高亮仍由工作区持有，各操作 Hook 只请求切换，不复制页面状态。 */
 export type FineEditorTool = 'scale' | 'rotate' | 'cutout' | 'outline' | 'text';

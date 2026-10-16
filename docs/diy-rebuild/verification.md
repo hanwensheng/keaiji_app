@@ -1,5 +1,13 @@
 # DIY 重构：验证与验收
 
+### 2026-10-16：透明 SVG 原图导出分支
+
+- 用户反馈（2026-10-16）：本次修改已在手机上简单测试，未发现问题；重构完成后统一由测试人员复测。未提供设备型号、平台及分支开关信息，此反馈不代表双端 SVG 像素或完整四组合验收通过。
+- 完整 DIY 自动回归 **237 项通过，0 失败**（`rg --files features/diy components/diy-canvas components/screens/craft/diy | rg 'test.mjs$' | xargs node --test`）。`npx tsc --noEmit` 通过；`npm run lint` 为 0 错误/19 项既有警告；旧领域门禁扫描 460 个源文件、0 条外部引入；工作区及暂存区 `git diff --check` 通过。
+- 新增实际组件/Hook 回归覆盖：默认 RN 与可选 SVG 的接线、无模板/微透明空白命中底色、原图 URI/独立比例/出血偏移、图片/抠图/贴纸三种镜像、图片与 Alpha 轮廓加载门禁、替换 URI 和缺失原图阻断、抠图换源首帧及晚到解析隔离。模拟原生 onLoad/JSX 与文件资源不证明真实透明 PNG 像素。
+- 默认和正式工作区仍走 RN；SVG 仅为共享画布的显式验收分支。双端待验：临时传入 `transparentExportRenderer="svg"`，分别对单/双层背景/前景输出与 native 比对尺寸、四周 Alpha、出血、contain/cover、翻转/旋转、文字和抠图描边；保存/预览/返回/重开及游客/短信回跳。
+- 当前工具目录缺 Computer Use/node_repl，未执行 Simulator 或设备交互；不勾选设备矩阵，不声称统一导出已完成或性能改善。实施与回退见 [G4](./steps/s7-svg-canvas.md) 和 [H](./steps/s7-export-preview.md)。
+
 2026-10-16 手柄遮挡修复：选中主体维持图层顺序，删除/缩放/旋转手柄由独立顶层宿主承载，只有手柄热区拦截触摸。64 项画布/领域测试通过，TypeScript 通过，lint 0 错误/19 项既有警告，旧领域门禁 462 个源文件无外部引入；设备待验：两图重叠覆盖低层左上/右上/右下手柄，选中低层后分别删除、缩放、旋转，不能切到高层；点击手柄以外的高层图片仍应切选。iOS/Android、单/双层、旋转/失焦重选均需补验。当前无 Computer Use/node_repl，未运行 Simulator、截图或游客/短信回跳。
 
 2026-10-16 S7-G3：几何 fallback 坐标改为全交互视口，补越界命中、临时显示变换及选中浮层上方原生命中防护。61 项画布/领域回归通过；完整自动回归 219 项中 216 项通过、3 项失败，三个失败均在隔离 HEAD 基线复现（文字输入/布局迁移等价断言、workspace-regression 缺少 text-layout 测试依赖）。TypeScript 通过，lint 0 错误/19 项既有警告，462 个源文件无旧领域外部引入。没有 Computer Use/node_repl，未运行 Simulator；双端首次点选、越界、重叠选中、保存重开及游客/短信回跳仍未验收。默认命中保持 pressable；geometry 尚未取得设备等价证据。

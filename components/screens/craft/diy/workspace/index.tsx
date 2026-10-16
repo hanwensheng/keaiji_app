@@ -1,7 +1,7 @@
 import { WorkspacePreviewLock } from './components/workspace-preview-lock';
 import { FineEditorToolbar } from './components/fine-editor-toolbar';
 import { WorkspaceExportCanvas } from './components/workspace-export-canvas';
-import { Keyboard, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 
 import { DiyEditorCanvas } from "@/components/diy-canvas/canvas";
@@ -56,6 +56,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     missingForegroundConfirmVisible,
     setMissingForegroundConfirmVisible,
     workspaceMode,
+    effectiveMode,
     fineEditorConfirming,
     rulerMode,
     activeFineEditorTool,
@@ -199,7 +200,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         <WorkspacePreviewLock visible={previewing} />
         <DiyEditorOverview
           draft={draft}
-          mode={mode}
+          mode={effectiveMode}
           assetUriMap={canvasAssetUriMap}
           submitting={submitting}
           previewing={previewing}
@@ -263,17 +264,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       />
 
       <FineEditorViewport contentWidth={contentWidth} setEditorViewportHeight={setEditorViewportHeight}>
-        {editingTextElement ? (
-          <Pressable
-            accessibilityRole='button'
-            accessibilityLabel='结束文字输入'
-            onPress={() => {
-              Keyboard.dismiss();
-              handleTextKeyboardVisibilityChange(false);
-            }}
-            style={{ position: 'absolute', inset: 0, zIndex: 3 }}
-          />
-        ) : null}
         <View
           style={{
             height: contentHeight,

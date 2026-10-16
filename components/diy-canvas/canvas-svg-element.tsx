@@ -39,26 +39,31 @@ type CanvasSvgElementProps = {
   keyPrefix: string;
   /** 仅当前元素的最终 URI，不传整张资源表，避免其他素材更新穿透 memo。 */
   uri?: string;
+  /** 预览图片已烘焙镜像；高清原图仍由 SVG 变换负责镜像。 */
+  imageFlipBaked?: boolean;
+  onImageReady?: (uri: string) => void;
+  onOutlineReady?: (uri: string) => void;
 };
 
 /** 单个 SVG 元素的纯绘制边界；不接收点击，不准备图片、不写回状态。 */
 export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
-  element, layerOpacity, keyPrefix, uri,
+  element, layerOpacity, keyPrefix, uri, imageFlipBaked = true, onImageReady, onOutlineReady,
 }: CanvasSvgElementProps) {
   const loadsRef = useRef({ uri, count: 0 });
   // 记录原生重复解码次数及像素尺寸，不记录素材 URI；用于区分 JS 更新与缓存抖动。
   const handleImageLoad = useCallback((event: { nativeEvent: { source: { width: number; height: number } } }) => {
+    if (uri) onImageReady?.(uri);
     if (loadsRef.current.uri !== uri) loadsRef.current = { uri, count: 0 };
     const count = ++loadsRef.current.count;
     if (count === 1 || count % 10 === 0) debugLog('DIY画布', 'SVG素材原生加载', {
       elementId: element.id, keyPrefix, count,
       width: event.nativeEvent.source.width, height: event.nativeEvent.source.height,
     });
-  }, [element.id, keyPrefix, uri]);
+  }, [element.id, keyPrefix, uri, onImageReady]);
   const imageSource = useMemo(() => uri ? { uri } : undefined, [uri]);
-  // 图片和贴纸的镜像已烘焙到 PNG，不能再次负缩放；文字仍在 SVG 中镜像。
+  // 预览图片和贴纸的镜像已烘焙到 PNG，不能再次负缩放；原图导出与文字由 SVG 镜像。
   // 旋转始终采用草稿的正向角度，与选中框一致。
-  const flipAlreadyBaked = Boolean(element.transform.flipX || element.transform.flipY);
+  const flipAlreadyBaked = imageFlipBaked && Boolean(element.transform.flipX || element.transform.flipY);
   // 离散样式变化只刷新当前图层；不能重建根 SVG 和其他图片/遮罩。
   // 保留原刷新保护，拖动坐标不参与 key，避免每帧重挂载。
   const layerRevisionKey = `${keyPrefix}:${element.id}:${element.transform.flipX ? 1 : 0}:${element.transform.flipY ? 1 : 0}:${element.type === 'image' || element.type === 'cutout' ? `${element.outlineColor ?? ''}:${element.outlineWidth ?? 0}` : element.type === 'text' ? `${element.color}:${element.fontFamily ?? ''}:${element.fontWeight}` : ''}`;
@@ -103,6 +108,7 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
             color={outlineColor}
             contentMode={element.contentMode}
             asSvgLayer
+            onReady={onOutlineReady}
           />
         ) : null}
         <SvgImage

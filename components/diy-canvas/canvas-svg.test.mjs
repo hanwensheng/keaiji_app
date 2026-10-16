@@ -17,7 +17,7 @@ function load(path, dependencies = {}) {
 }
 const jsx = (type, props, key) => ({ type, props, key });
 const shared = {
-  react: { memo: (component) => component, useEffect: (callback) => callback(), useCallback: (callback) => callback, useRef: (value) => ({ current: value }), useMemo: (callback) => callback(), useId: () => ':test:' },
+  react: { memo: (component) => component, useState: value => [value, () => {}], useEffect: (callback) => callback(), useCallback: (callback) => callback, useRef: (value) => ({ current: value }), useMemo: (callback) => callback(), useId: () => ':test:' },
   'react/jsx-runtime': { jsx, jsxs: jsx },
   'react-native-svg': { __esModule: true, default: 'Svg', G: 'G', Image: 'Image', Rect: 'Rect',
     Text: 'Text', Mask: 'Mask', Defs: 'Defs', ClipPath: 'ClipPath' },
@@ -74,7 +74,7 @@ test('SVG 保留逻辑坐标、Alpha/内轮廓/越界遮罩和磁环层序；隐
   assert.equal(masks[0].props.width, 300); assert.equal(masks[0].props.height, 550);
   assert.equal(masks[1].props.width, constants.DIY_CANVAS_WIDTH); assert.equal(masks[1].props.height, constants.DIY_CANVAS_HEIGHT);
   assert.equal(nodes(tree, 'ClipPath')[0].props.children.props.rx, 12);
-  assert.ok(nodes(tree, 'G').some((node) => node.props.transform === 'translate(40 60) scale(2)'));
+  assert.ok(nodes(tree, 'G').some((node) => node.props.transform === 'translate(40 60) scale(2 2)'));
   const mainOrder = (opts) => nodes(expand(render(opts)), 'Image').map((node) => node.props.href.uri).filter((uri) => uri !== 'mask');
   assert.deepEqual(mainOrder(options), ['original-a', 'ring', 'original-b']);
   assert.deepEqual(mainOrder({ ...options, ringAboveForeground: true }), ['original-a', 'original-b', 'ring']);
@@ -191,4 +191,87 @@ test('首次资源批次未就绪不挂载原图；受控资源齐备后才绘�
     ['preview-mask', 'preview-a', 'preview-ring', 'preview-b']);
   assert.equal(ready.at(-1), true);
   previewMap = undefined;
+});
+
+test('SVG 原图导出不缩图、不烘焙翻转，图片及 Alpha 描边都就绪才可截图', () => {
+  const slots = [];
+  let cursor = 0;
+  const { DiyCanvasSvgLayers } = load('./canvas-svg-layers.tsx', {
+    ...shared, react: { ...shared.react, useState(initial) {
+      const index = cursor++;
+      if (!(index in slots)) slots[index] = initial;
+      return [slots[index], update => { slots[index] = typeof update === 'function' ? update(slots[index]) : update; }];
+    } },
+    './use-canvas-preview-uris': { useCanvasPreviewUris(_uris, enabled) {
+      assert.equal(enabled, false, '原图模式仍调用 Hook，但必须关闭派生准备');
+      return { 'original-a': 'low-res' };
+    } },
+    './rendered-element': rendered, './canvas-svg-element': { DiyCanvasSvgElement: element },
+    '@/features/diy/document/constants': constants,
+    '@/features/diy/image/flipped-image-cache': { getDiyFlippedImageVariantKey: variantKey },
+  });
+  const ready = [];
+  const cutout = { ...a, type: 'cutout', outlineWidth: 3, outlineColor: '#ffffff',
+    transform: { ...a.transform, flipX: true, flipY: true } };
+  const props = { ...options, backgroundScene: { elements: [cutout] }, usePreviewAssets: false,
+    maskSource: undefined, innerClip: undefined, showRingLayer: false,
+    renderScaleY: 3, onPreviewReadyChange: value => ready.push(value) };
+  const draw = (next = props) => { cursor = 0; return DiyCanvasSvgLayers(next); };
+  let tree = draw();
+  assert.ok(tree, '原图先挂载才能收到原生 onLoad');
+  assert.equal(ready.at(-1), false);
+  assert.equal(nodes(tree, 'Mask').length, 0);
+  assert.equal(nodes(tree, 'ClipPath').length, 0);
+  assert.ok(nodes(tree, 'G').some(node => node.props.transform === 'translate(40 60) scale(2 3)'));
+  let layers = nodes(tree, element);
+  assert.deepEqual(layers.map(node => node.props.uri), ['original-a', 'original-b']);
+  const image = element(layers[0].props);
+  assert.ok(image.props.transform.includes('scale(-1 -1)'));
+  nodes(image, 'Image')[0].props.onLoad({ nativeEvent: { source: { width: 4000, height: 8000 } } });
+  draw(); assert.equal(ready.at(-1), false, '前景图和抠图轮廓尚未就绪');
+  layers[1].props.onImageReady('original-b');
+  draw(); assert.equal(ready.at(-1), false, '缺少 Alpha 描边不可截图');
+  nodes(image, 'Outline')[0].props.onReady('original-a');
+  draw(); assert.equal(ready.at(-1), true);
+  tree = draw({ ...props, assetUriMap: { ...props.assetUriMap, a: 'replacement-original' } });
+  assert.equal(ready.at(-1), false, '换图后不能复用旧 URI 的 ready');
+  nodes(tree, element)[0].props.onImageReady('original-a');
+  draw({ ...props, assetUriMap: { ...props.assetUriMap, a: 'replacement-original' } });
+  assert.equal(ready.at(-1), false, '旧原图的晚到回调不能放行新图');
+  draw({ ...props, assetUriMap: { b: 'original-b' } });
+  assert.equal(ready.at(-1), false, '缺原图映射必须阻断，不能静默导出空图层');
+});
+
+test('SVG 原图图片、抠图、贴纸三种镜像方向保持草稿变换', () => {
+  for (const type of ['image', 'cutout', 'sticker']) {
+    for (const [flipX, flipY] of [[true, false], [false, true], [true, true]]) {
+      const tree = element({ element: { ...a, type, transform: { ...a.transform, flipX, flipY } },
+        layerOpacity: 1, keyPrefix: 'export', uri: 'original', imageFlipBaked: false });
+      assert.ok(tree.props.transform.includes('scale(' + (flipX ? -1 : 1) + ' ' + (flipY ? -1 : 1) + ')'));
+      assert.equal(nodes(tree, 'Image')[0].props.href.uri, 'original');
+      assert.equal(tree.props.opacity, 1, '导出忽略元素编辑态透明度');
+    }
+  }
+});
+
+test('抠图轮廓换 URI 的首帧不复用旧结果，晚到解析不放行新导出', async () => {
+  let state, pendingEffect, previousUri, cleanup;
+  const tasks = new Map();
+  const { useDiyCutoutOutline } = load('./cutout-outline.tsx', {
+    ...shared, react: { useState: () => [state, value => { state = value; }],
+      useEffect(effect, [uri]) {
+        if (uri !== previousUri) { cleanup?.(); previousUri = uri; pendingEffect = effect; }
+      } },
+    '@/features/diy/image/cutout-outline': { resolveDiyCutoutOutline: uri => new Promise(resolve => tasks.set(uri, resolve)) },
+  });
+  const flush = () => { cleanup = pendingEffect(); };
+  assert.equal(useDiyCutoutOutline('a'), undefined); flush();
+  tasks.get('a')({ path: 'path-a' }); await Promise.resolve();
+  assert.equal(useDiyCutoutOutline('a').path, 'path-a');
+  assert.equal(useDiyCutoutOutline('b'), undefined, 'effect 尚未重置时也不能显示 A'); flush();
+  assert.equal(useDiyCutoutOutline('c'), undefined); flush();
+  tasks.get('b')({ path: 'late-b' }); await Promise.resolve();
+  assert.equal(useDiyCutoutOutline('c'), undefined);
+  tasks.get('c')({ path: 'path-c' }); await Promise.resolve();
+  assert.equal(useDiyCutoutOutline('c').path, 'path-c');
 });

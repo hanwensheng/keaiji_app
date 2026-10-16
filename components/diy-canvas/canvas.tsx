@@ -94,6 +94,8 @@ type DiyEditorCanvasProps = DiyCanvasPreview & {
   caseMaskImageUri?: string;
   /** 是否使用透明画布背景，导出 3D 贴图时启用。 */
   transparentBackground?: boolean;
+  /** 透明 SVG 原图导出的验收开关；双端镜像/Alpha 对照通过前保留 RN 默认路径。 */
+  transparentExportRenderer?: 'native' | 'svg';
   /** 是否把交互和选中浮层限制在中间编辑视口，避免覆盖页头和底部功能区。 */
   clipInteractionToViewport?: boolean;
   /** 是否显示选中图片在线稿轮廓外的 30% 透明预览，仅用于精调页。 */
@@ -110,7 +112,7 @@ type DiyEditorCanvasProps = DiyCanvasPreview & {
 
 /**
  * DIY 编辑器主画布：只持有布局、资源与绘制/交互接线。
- * ref 始终指向同一个原生根 View；可见裁剪走 SVG，透明高清导出保留 RN 原图路径。
+ * ref 始终指向同一个原生根 View；可见裁剪走 SVG，透明导出默认 RN，可显式切 SVG 验收。
  * 可见场景由 showBackgroundLayer/showForegroundLayer 决定，资源与 SVG 副本共同决定就绪。
  */
 const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyEditorCanvas(
@@ -157,6 +159,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     caseRingImageUri,
     caseMaskImageUri,
     transparentBackground = false,
+    transparentExportRenderer = 'native',
     clipInteractionToViewport = false,
     showOverflowPreview = false,
     hitTestVariant = 'pressable',
@@ -196,8 +199,10 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const [resourcesReady, setResourcesReady] = useState(false);
   const [svgPreviewsReady, setSvgPreviewsReady] = useState(false);
   const shouldClipLayersToCase = showCaseOverlay && !transparentBackground;
-  const isCanvasReady = resourcesReady && (!shouldClipLayersToCase || svgPreviewsReady);
-  // 截图门禁包含 SVG 的整批预览准备；高清 RN 分支无需等待低清副本。
+  const useSvgLayers = shouldClipLayersToCase ||
+    (transparentBackground && transparentExportRenderer === 'svg');
+  const isCanvasReady = resourcesReady && (!useSvgLayers || svgPreviewsReady);
+  // SVG 导出等待原图 onLoad，普通 SVG 等待预览副本；RN 保留原有资源门禁。
   useEffect(() => {
     onRenderReadyChange?.(isCanvasReady);
   }, [isCanvasReady, onRenderReadyChange]);
@@ -273,7 +278,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           命中点上最上层的那一个 Pressable，因此"点元素"与"点空白"天然互斥，
           不会出现同一物理点击既选中又失焦的"焦点闪现"。
           空白区无拖拽语义，按下即失焦可绕过"抬手点击识别"的首击延迟，两端一致。 */}
-      <Pressable
+      {!transparentBackground ? <Pressable
         collapsable={false}
         accessibilityRole="button"
         accessibilityLabel="画布空白"
@@ -288,7 +293,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           // transparent, collapsable view can disappear from hit testing.
           backgroundColor: 'rgba(0,0,0,0.001)',
         }}
-      />
+      /> : null}
 
       {overflowPreviewElements.length > 0 && !shouldClipLayersToCase ? (
         <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
@@ -343,7 +348,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           />
         ) : null}
 
-        {showCaseOverlay ? (
+        {shouldClipLayersToCase ? (
           <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
             <Image
               source={caseDisplaySource}
@@ -358,7 +363,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           </View>
         ) : null}
 
-        {shouldClipLayersToCase ? (
+        {useSvgLayers ? (
           <View
             pointerEvents="box-none"
             style={{
@@ -378,11 +383,13 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               height={canvasHeight}
               viewportWidth={androidLayerViewportWidth}
               viewportHeight={androidLayerViewportHeight}
-              canvasOffsetX={canvasOffsetX}
-              canvasOffsetY={canvasOffsetY}
+              canvasOffsetX={transparentBackground ? renderContentOffsetX : canvasOffsetX}
+              canvasOffsetY={transparentBackground ? renderContentOffsetY : canvasOffsetY}
               renderScale={renderScale}
-              maskSource={caseBackSource}
-              innerClip={lineArtInnerClip}
+              renderScaleY={transparentBackground ? renderScaleY : renderScale}
+              usePreviewAssets={!transparentBackground}
+              maskSource={shouldClipLayersToCase ? caseBackSource : undefined}
+              innerClip={shouldClipLayersToCase ? lineArtInnerClip : undefined}
               overflowPreviewElements={overflowPreviewElements}
               activeTransformOverride={activeTransformOverride}
               outlinePreview={outlinePreview}
@@ -426,7 +433,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           />
         )}
 
-        {showCaseOverlay && caseOverlaySource ? (
+        {shouldClipLayersToCase && caseOverlaySource ? (
           <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
             <Image
               source={caseOverlaySource}

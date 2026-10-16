@@ -81,7 +81,6 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
   const modelName = pickFirstParam(params.model)?.trim() || undefined;
   const brandName = pickFirstParam(params.brand)?.trim() || undefined;
   const routeDraftId = pickFirstParam(params.draftId) || undefined;
-  const isDualMode = mode === "dual";
   const baseContentHeight = scaleSize(DIY_EDITOR_CONTENT_HEIGHT);
   const editorContentScale =
     editorViewportHeight > 0
@@ -149,6 +148,9 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     modelName,
     brandName,
   });
+  // 正式入口不再提前创建第二份编辑 Hook；只有旧单层/双层包装才显式传 mode。
+  const isDualMode = mode ? mode === "dual" : draft?.product.craftMode === "dual";
+  const effectiveMode: 'single' | 'dual' = isDualMode ? 'dual' : 'single';
   // 同一个导出 Hook 服务保存、预览和提交，保持原串行队列和同步快照来源。
   const { exportCanvasRef, exportTextureAtlasRef, exportCanvasReadyRef,
     exportLayerMode, exportCanvasMounted, exportDraftSnapshot, exportAssetUriMap, exportCraftMode, exportCanvasSize,
@@ -525,7 +527,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
   const { handleSubmit, handleRequestSubmit, missingForegroundConfirmVisible,
     setMissingForegroundConfirmVisible } = useWorkspaceSubmit({
     router, draft, getCurrentDraft, submitDraft, captureOrderPrintImagesForSubmit,
-    closeAllEditorPopups, mode, isDualMode, hasEditableContent, leaving,
+    closeAllEditorPopups, mode: effectiveMode, isDualMode, hasEditableContent, leaving,
     submitting, setSubmitting,
   });
 
@@ -712,6 +714,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     setEditorViewportHeight,
     textInputRequestVersion,
     isDualMode,
+    effectiveMode,
     scaleEditorSize,
     contentWidth,
     contentHeight,

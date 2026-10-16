@@ -26,6 +26,16 @@
 
 ## 交付留痕
 
+### 2026-10-16：G4 透明 SVG 原图导出验收分支
+
+- 用户已于 2026-10-16 反馈手机简单测试未发现问题，完整复测安排在重构完成后由测试人员统一执行；设备/平台和测试分支未说明，默认仍保持 RN，G4 完整验收状态不变。
+- `components/diy-canvas/canvas.tsx` 新增 `transparentExportRenderer='native' | 'svg'`，仅透明画布可显式切换；默认仍为 native。SVG 原图能力已接入共享宿主，正式 `WorkspaceExportCanvas` 尚未传入 svg，不将透明导出统一标记完成。
+- SVG 图层的 `usePreviewAssets=false` 不生成或消费低清预览/翻转 PNG，直接读取快照原图 URI；图片/抠图/贴纸由 SVG 变换镜像，文字沿用 SVG 布局。保留独立 X/Y 缩放、出血原点、背景/前景顺序及场景透明度，不挂模板蒙版/内轮廓。透明画布不挂空白 Pressable 的微透明底色，避免其进入 PNG。
+- 原图先挂载，ready 再等待全部可见原图 onLoad 和抠图 Alpha 轮廓解析；缺原图映射、图片加载或轮廓失败不能放行，沿用现有队列准备超时。轮廓结果绑定 URI，换图首帧及旧任务晚到不得回填新资源。原生实际 Alpha、字体与镜像像素仍须设备对照。
+- 归属共享 DIY 绘制层；上游是导出快照与原图租约，下游仍为 view-shot/预览/印刷队列。无存储键、schema、API、订单、工厂算法、3D Runtime 或 bundle 变更，单双层两张上传规则不变。
+- 验收时在 `WorkspaceExportCanvas` 的 `DiyEditorCanvas` 显式传入 `transparentExportRenderer="svg"`，分别导出单双层背景/前景，与 native 对照像素尺寸、四周透明区、出血、三种镜像、旋转、文字/描边。iOS 曾有 SVG 负缩放图层消失记录，因此本轮不切默认、不删除 RN。回退时移除显式 prop 或设回 native，无需清草稿。
+- 缺 Computer Use/node_repl，未执行双端 Simulator、游客/短信回跳或 PNG 像素验收；G4 仍为部分实施。`scripts/impact-report.sh` 不存在，影响范围按调用方及 regression-matrix 人工核对。自动验证见 [统一验收](../verification.md)。
+
 ### 2026-10-16：被覆盖的低层图层手柄响应修复
 
 - 原因：选中主体与删除/缩放/旋转手柄同属按图层排列的容器，上层图片/文字的原生命中目标会挡住低层手柄。单纯提升整个选中框会重新阻断上层素材点选。
