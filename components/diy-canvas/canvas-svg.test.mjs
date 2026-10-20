@@ -15,10 +15,14 @@ function load(path, dependencies = {}) {
   } });
   return module.exports;
 }
+const readinessKeys = load('./use-canvas-node-readiness.ts', { react: {} });
 const jsx = (type, props, key) => ({ type, props, key });
+const stableOnNodeState = () => {};
 const shared = {
   react: { memo: (component) => component, useState: value => [value, () => {}], useEffect: (callback) => callback(), useCallback: (callback) => callback, useRef: (value) => ({ current: value }), useMemo: (callback) => callback(), useId: () => ':test:' },
   'react/jsx-runtime': { jsx, jsxs: jsx },
+  './canvas-ready-image': { CanvasReadySvgImage: 'Image' },
+  './use-canvas-node-readiness': { ...readinessKeys, useCanvasNodeReadiness: () => ({ ready: true, onNodeState: stableOnNodeState }), useCanvasNodeReporter: () => () => {} },
   'react-native-svg': { __esModule: true, default: 'Svg', G: 'G', Image: 'Image', Rect: 'Rect',
     Text: 'Text', Mask: 'Mask', Defs: 'Defs', ClipPath: 'ClipPath' },
 };
@@ -80,7 +84,8 @@ test('SVG 保留逻辑坐标、Alpha/内轮廓/越界遮罩和磁环层序；隐
   assert.deepEqual(mainOrder({ ...options, ringAboveForeground: true }), ['original-a', 'original-b', 'ring']);
   assert.deepEqual(mainOrder({ ...options, backgroundScene: { elements: [{ ...a, visible: false }] } }), ['ring', 'original-b']);
   const layers = nodes(tree, 'G').filter((node) => node.key?.includes('main:') || node.key?.includes('overflow:'));
-  assert.deepEqual(layers.map((node) => node.props.opacity), [0.3, 0.4, 1]);
+  assert.deepEqual(layers.map((node) => node.props.opacity), [0.3, 1, 1]);
+  assert.ok(nodes(tree, 'G').some(node => node.props.opacity === 0.4 && nodes(node, 'Image').some(image => image.props.href.uri === 'original-a')));
 });
 
 test('SVG 三种翻转仅消费就绪变体，不重复镜像；文字保留镜像与对齐', () => {
@@ -193,53 +198,80 @@ test('首次资源批次未就绪不挂载原图；受控资源齐备后才绘�
   previewMap = undefined;
 });
 
-test('SVG 原图导出不缩图、不烘焙翻转，图片及 Alpha 描边都就绪才可截图', () => {
-  const slots = [];
-  let cursor = 0;
+function readinessHarness(preview = false) {
+  let states = {};
+  const ready = [];
+  const react = { ...shared.react, useState: () => [states, update => { states = update(states); }] };
+  const realReadiness = load('./use-canvas-node-readiness.ts', { react });
   const { DiyCanvasSvgLayers } = load('./canvas-svg-layers.tsx', {
-    ...shared, react: { ...shared.react, useState(initial) {
-      const index = cursor++;
-      if (!(index in slots)) slots[index] = initial;
-      return [slots[index], update => { slots[index] = typeof update === 'function' ? update(slots[index]) : update; }];
-    } },
-    './use-canvas-preview-uris': { useCanvasPreviewUris(_uris, enabled) {
-      assert.equal(enabled, false, '原图模式仍调用 Hook，但必须关闭派生准备');
-      return { 'original-a': 'low-res' };
+    ...shared, react, './use-canvas-node-readiness': realReadiness,
+    './use-canvas-preview-uris': { useCanvasPreviewUris: (uris, enabled) => {
+      assert.equal(enabled, preview);
+      return Object.fromEntries(uris.map(uri => [uri, 'preview:' + uri]));
     } },
     './rendered-element': rendered, './canvas-svg-element': { DiyCanvasSvgElement: element },
     '@/features/diy/document/constants': constants,
     '@/features/diy/image/flipped-image-cache': { getDiyFlippedImageVariantKey: variantKey },
   });
-  const ready = [];
-  const cutout = { ...a, type: 'cutout', outlineWidth: 3, outlineColor: '#ffffff',
-    transform: { ...a.transform, flipX: true, flipY: true } };
-  const props = { ...options, backgroundScene: { elements: [cutout] }, usePreviewAssets: false,
-    maskSource: undefined, innerClip: undefined, showRingLayer: false,
-    renderScaleY: 3, onPreviewReadyChange: value => ready.push(value) };
-  const draw = (next = props) => { cursor = 0; return DiyCanvasSvgLayers(next); };
-  let tree = draw();
-  assert.ok(tree, '原图先挂载才能收到原生 onLoad');
-  assert.equal(ready.at(-1), false);
-  assert.equal(nodes(tree, 'Mask').length, 0);
-  assert.equal(nodes(tree, 'ClipPath').length, 0);
+  const draw = props => DiyCanvasSvgLayers({ ...props, usePreviewAssets: preview, onPreviewReadyChange: value => ready.push(value) });
+  const pending = new Map();
+  const register = tree => {
+    for (const node of [...nodes(expand(tree), 'Image'), ...nodes(expand(tree), 'Outline')]) {
+      if (!node.props.nodeKey || pending.has(node.props.nodeKey)) continue;
+      const token = {};
+      pending.set(node.props.nodeKey, { node, token });
+      node.props.onNodeState(node.props.nodeKey, token, false);
+    }
+  };
+  const complete = key => {
+    const { node, token } = pending.get(key);
+    node.props.onNodeState(key, token, true);
+  };
+  return { draw, ready, register, complete, pending };
+}
+
+test('SVG 原图重复图层逐节点加载；图片、描边、蒙版、磁环都提交后才可截图', () => {
+  const h = readinessHarness();
+  const cutout = { ...a, type: 'cutout', outlineWidth: 3, outlineColor: '#fff', transform: { ...a.transform, flipX: true } };
+  const props = { ...options, backgroundScene: { elements: [cutout, { ...cutout, id: 'copy' }] },
+    assetUriMap: { a: 'same-original', b: 'original-b' }, renderScaleY: 3 };
+  const tree = h.draw(props);
+  assert.ok(tree, '先挂载节点才能收到图片加载回调');
+  assert.equal(h.ready.at(-1), false);
+  h.register(tree);
+  const keys = [...h.pending.keys()];
+  const first = keys.find(key => key.includes('same-original'));
+  h.complete(first); h.draw(props);
+  assert.equal(h.ready.at(-1), false, '一个副本就绪不能替另一个副本解锁');
+  keys.filter(key => key !== first).forEach(key => h.complete(key));
+  h.draw(props); assert.equal(h.ready.at(-1), true);
+  const image = nodes(expand(tree), 'Image').find(node => node.props.href?.uri === 'same-original');
+  assert.ok(image, '原图模式不消费低清预览');
   assert.ok(nodes(tree, 'G').some(node => node.props.transform === 'translate(40 60) scale(2 3)'));
-  let layers = nodes(tree, element);
-  assert.deepEqual(layers.map(node => node.props.uri), ['original-a', 'original-b']);
-  const image = element(layers[0].props);
-  assert.ok(image.props.transform.includes('scale(-1 -1)'));
-  nodes(image, 'Image')[0].props.onLoad({ nativeEvent: { source: { width: 4000, height: 8000 } } });
-  draw(); assert.equal(ready.at(-1), false, '前景图和抠图轮廓尚未就绪');
-  layers[1].props.onImageReady('original-b');
-  draw(); assert.equal(ready.at(-1), false, '缺少 Alpha 描边不可截图');
-  nodes(image, 'Outline')[0].props.onReady('original-a');
-  draw(); assert.equal(ready.at(-1), true);
-  tree = draw({ ...props, assetUriMap: { ...props.assetUriMap, a: 'replacement-original' } });
-  assert.equal(ready.at(-1), false, '换图后不能复用旧 URI 的 ready');
-  nodes(tree, element)[0].props.onImageReady('original-a');
-  draw({ ...props, assetUriMap: { ...props.assetUriMap, a: 'replacement-original' } });
-  assert.equal(ready.at(-1), false, '旧原图的晚到回调不能放行新图');
-  draw({ ...props, assetUriMap: { b: 'original-b' } });
-  assert.equal(ready.at(-1), false, '缺原图映射必须阻断，不能静默导出空图层');
+  h.draw({ ...props, assetUriMap: { a: 'replacement', b: 'original-b' } });
+  assert.equal(h.ready.at(-1), false);
+  h.complete(first); h.draw({ ...props, assetUriMap: { a: 'replacement', b: 'original-b' } });
+  assert.equal(h.ready.at(-1), false, '旧 URI 的回调不能放行新节点');
+  h.draw({ ...props, assetUriMap: { b: 'original-b' } });
+  assert.equal(h.ready.at(-1), false, '缺原图映射不能截空图');
+});
+
+test('预览缓存齐备也必须逐节点等待；新副本与描边样式变化重新阻断就绪', () => {
+  const h = readinessHarness(true);
+  const cutout = { ...a, type: 'cutout', outlineWidth: 3, outlineColor: '#fff', transform: { ...a.transform, flipX: true } };
+  const props = { ...options, backgroundScene: { elements: [cutout] },
+    flippedAssetUriMap: { [variantKey('original-a', true, false)]: 'flipped-a' } };
+  let tree = h.draw(props); h.register(tree);
+  assert.equal(h.ready.at(-1), false);
+  assert.equal(nodes(tree, element)[0].props.uri, 'preview:flipped-a');
+  [...h.pending.keys()].forEach(h.complete);
+  h.draw(props); assert.equal(h.ready.at(-1), true);
+  const added = { ...props, backgroundScene: { elements: [cutout, { ...cutout, id: 'copy' }] } };
+  tree = h.draw(added); assert.equal(h.ready.at(-1), false);
+  h.register(tree); [...h.pending.keys()].forEach(h.complete);
+  h.draw(added); assert.equal(h.ready.at(-1), true);
+  h.draw({ ...added, outlinePreview: { elementId: 'copy', outlineWidth: 8, outlineColor: '#ff0000' } });
+  assert.equal(h.ready.at(-1), false, '旧描边提交不能代替新样式');
 });
 
 test('SVG 原图图片、抠图、贴纸三种镜像方向保持草稿变换', () => {

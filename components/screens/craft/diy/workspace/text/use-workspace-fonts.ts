@@ -7,10 +7,11 @@ import { restoreCachedDiyFont } from '../index.api';
  * 使用新领域字体缓存；草稿切换重试，卸载或集合变化后忽略旧异步结果。
  */
 export function useWorkspaceFonts(draft: DiyDraft | null | undefined) {
-  const [, refresh] = useState(0);
+  const [readyKey, setReadyKey] = useState<string>();
   const familiesKey = JSON.stringify([...new Set(Object.values(draft?.scenes ?? {})
     .flatMap((scene) => scene.elements)
     .flatMap((element) => element.type === 'text' && element.fontFamily ? [element.fontFamily] : []))].sort());
+  const requestKey = `${draft?.draftId}:${familiesKey}`;
   useEffect(() => {
     const families: string[] = JSON.parse(familiesKey);
     if (!families.length) return;
@@ -21,8 +22,9 @@ export function useWorkspaceFonts(draft: DiyDraft | null | undefined) {
         debugLog('DIY画布', '字体恢复完成', {
           durationMs: Date.now() - startedAt, count: families.length, active,
         });
-        if (active) refresh((revision) => revision + 1);
+        if (active) setReadyKey(requestKey);
       });
     return () => { active = false; };
-  }, [draft?.draftId, familiesKey]);
+  }, [familiesKey, requestKey]);
+  return familiesKey === '[]' || readyKey === requestKey;
 }

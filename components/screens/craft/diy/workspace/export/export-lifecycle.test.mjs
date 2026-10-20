@@ -3,24 +3,25 @@ import { test } from 'node:test';
 import { deferred, hookHarness, settle } from '../test-utils/hook-harness.mjs';
 import { loadDiyModule } from '../test-utils/diy-modules.mjs';
 
-function setup({ firstCapture, ready = true } = {}) {
+function setup({ firstCapture, ready = true, isDualMode = true, platform = 'ios', exactSize = false } = {}) {
   const calls = [], released = [], listeners = new Set(), timers = new Map();
+  const work = { lineArtQueries: 0, normalizations: 0 };
   const draft = loadDiyModule('@/features/diy/document/queries').createEmptyDraft({ modelName: 'test', craftMode: 'dual' });
   const state = { currentState: 'active', addEventListener: (_, fn) => { listeners.add(fn); return { remove: () => listeners.delete(fn) }; } };
   let h, current, serial = 0, timerId = 0, now = 0;
   const render = () => {
-    current = h.render({ getCurrentDraft: () => draft, isDualMode: true });
+    current = h.render({ getCurrentDraft: () => draft, isDualMode });
     current.exportCanvasRef.current = { view: 'canvas' };
     current.exportTextureAtlasRef.current = { view: 'atlas' };
     if (ready && current.exportCanvasMounted) current.onExportRenderReadyChange(current.exportRenderId, true);
     return current;
   };
   const deps = {
-    'react-native': { AppState: state, Platform: { OS: 'ios' }, PixelRatio: { get: () => 3 } },
+    'react-native': { AppState: state, Platform: { OS: platform }, Image: { getSize: (_, success) => success(exactSize ? 1887 : 1886, 3903) }, PixelRatio: { get: () => 3 } },
     'expo-status-bar': { setStatusBarStyle: () => {} },
     'react-native-view-shot': {
       captureRef: (target, options) => {
-        const call = { target, options, snapshot: current.exportDraftSnapshot, size: current.exportCanvasSize, layer: current.exportLayerMode };
+        const call = { target, options, snapshot: current.exportDraftSnapshot, assetUris: current.exportAssetUriMap, size: current.exportCanvasSize, layer: current.exportLayerMode };
         calls.push(call);
         if (firstCapture && calls.length === 1) return firstCapture.promise;
         return Promise.resolve('tmp-' + ++serial);
@@ -29,14 +30,21 @@ function setup({ firstCapture, ready = true } = {}) {
     },
     'expo-image-manipulator': {
       SaveFormat: { PNG: 'png' },
-      manipulateAsync: async (uri, actions) => ({ uri: uri + '-normalized', width: actions[0].resize.width, height: actions[0].resize.height }),
+      manipulateAsync: async (uri, actions) => {
+        work.normalizations += 1;
+        return { uri: uri + '-normalized', width: actions[0].resize.width, height: actions[0].resize.height };
+      },
     },
     '@/api': { case3dElapsedMs: () => 0, case3dTrace: () => {}, debugLog: () => {} },
     '@/features/diy/document/constants': loadDiyModule('@/features/diy/document/constants'),
     '@/features/diy/export/snapshot': loadDiyModule('@/features/diy/export/snapshot'),
+    '@/features/diy/export/png-size': { readDiyPngPixelSize: () => ({ width: exactSize ? 1887 : 1886, height: 3903 }) },
+    '@/features/diy/export/files': { isDiyExportFileAvailable: uri => !uri.includes('missing') },
     '@/features/diy/export/preview-plan': loadDiyModule('@/features/diy/export/preview-plan'),
     '@/features/factory-composite/constants': { FACTORY_BLEED_EXPORT_PX: 0 },
-    '@/features/factory-composite/line-art-size': { resolveLineArtPixelSize: async () => ({ width: 1887, height: 3903 }) },
+    '@/features/factory-composite/line-art-size': { resolveLineArtPixelSize: async () => {
+      work.lineArtQueries += 1; return { width: 1887, height: 3903 };
+    } },
   };
   h = hookHarness(new URL('./use-diy-export.ts', import.meta.url), 'useDiyExport', deps, {
     Date: { now: () => now },
@@ -50,13 +58,29 @@ function setup({ firstCapture, ready = true } = {}) {
     clearTimeout: id => timers.delete(id),
   });
   render();
-  return { render, calls, released, timers, draft, unmount: h.unmount,
+  return { render, calls, released, timers, draft, work, unmount: h.unmount,
     changeState: next => { state.currentState = next; listeners.forEach(fn => fn(next)); },
     async until(predicate) { for (let i = 0; i < 100; i++) { if (predicate()) return; await settle(); } assert.fail('未到达预期异步阶段'); },
     advancePreparationTimeout() { now += 15001; },
     expire() { const entry = [...timers.entries()][0]; assert.ok(entry); timers.delete(entry[0]); entry[1].fn(); },
   };
 }
+
+for (const isDualMode of [false, true]) test(`${isDualMode ? '双层' : '单层'}普通保存只生成展示图，不查询线稿、不二次编码、不回填印刷字段`, async () => {
+  const h = setup({ isDualMode });
+  const result = await h.render().captureDraftPreviewImages();
+  assert.deepEqual(h.calls.map(call => call.layer), isDualMode
+    ? ['composite', 'background', 'foreground'] : ['composite', 'foreground']);
+  assert.ok(h.calls.every(call => Math.max(call.size.width, call.size.height) * 3 <= 1536));
+  assert.equal(h.work.lineArtQueries, 0);
+  assert.equal(h.work.normalizations, 0);
+  assert.equal(result.renderedPreviewUri, 'tmp-1');
+  assert.equal(result.previewBackgroundTextureUri, isDualMode ? 'tmp-2' : undefined);
+  assert.equal(result.previewForegroundTextureUri, isDualMode ? 'tmp-3' : 'tmp-2');
+  assert.ok(result.expectedExportSignature);
+  assert.ok(!('printImg1Uri' in result));
+  assert.ok(!('printImg2Uri' in result));
+});
 
 test('印刷与预览共享隐藏画布队列，预览尺寸受限且没有印刷回填字段', async () => {
   const pending = deferred();
@@ -78,6 +102,15 @@ test('印刷与预览共享隐藏画布队列，预览尺寸受限且没有印�
   assert.ok(textures.backgroundTextureUri);
   assert.equal(textures.foregroundTextureUri, undefined);
   assert.equal(h.render().exportCanvasMounted, false);
+});
+
+test('保存展示使用预览素材，随后提交印刷仍使用原图', async () => {
+  const h = setup();
+  h.draft.assets.push({ id: 'asset', uri: 'original.png', previewUri: 'preview.png' });
+  await h.render().captureDraftPreviewImages();
+  await h.render().captureOrderPrintImages();
+  assert.ok(h.calls.slice(0, 3).every(call => call.assetUris.asset === 'preview.png'));
+  assert.ok(h.calls.slice(3).every(call => call.assetUris.asset === 'original.png'));
 });
 
 test('native 超时不释放画布执行权，尾回调后才允许下一任务且释放晚到文件', async () => {
@@ -165,4 +198,31 @@ test('native 尾任务始终不返回时后续请求超时报错，不并发截�
   h.expire();
   await blocked;
   assert.equal(h.calls.length, 1);
+});
+
+for (const platform of ['android', 'ios']) test(platform + ' 精确像素输出跳过二次 PNG 编码，只有 Android 传目标像素参数', async () => {
+  const h = setup({ platform, exactSize: true });
+  await h.render().captureOrderPrintImagesForSubmit();
+  assert.equal(h.work.normalizations, 0);
+  for (const call of h.calls.slice(1)) {
+    assert.equal(call.options.width, platform === 'android' ? 1887 : undefined);
+    assert.equal(call.options.height, platform === 'android' ? 3903 : undefined);
+  }
+});
+
+test('提交只复用签名匹配且整组文件存在的制作文件；改图或丢文件重新导出', async () => {
+  const h = setup({ platform: 'android', exactSize: true });
+  const stages = [];
+  const first = await h.render().captureOrderPrintImagesForSubmit(stage => stages.push(stage));
+  Object.assign(h.draft.exports, first);
+  await h.render().captureOrderPrintImagesForSubmit();
+  assert.equal(h.calls.length, 3);
+  assert.deepEqual(stages, ['check', 'prepare', 'background', 'foreground']);
+  h.draft.exports.printImg2Uri = 'missing';
+  const repaired = await h.render().captureOrderPrintImagesForSubmit();
+  assert.equal(h.calls.length, 6);
+  Object.assign(h.draft.exports, repaired);
+  h.draft.scenes.foreground.backgroundOpacity = 0.37;
+  await h.render().captureOrderPrintImagesForSubmit();
+  assert.equal(h.calls.length, 9);
 });

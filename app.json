@@ -69,6 +69,7 @@
       ],
       "expo-wechat",
       "./plugins/with-ios27-scene-lifecycle",
+      "./plugins/with-cocoapods-cn-mirror",
       [
         "expo-image-picker",
         {

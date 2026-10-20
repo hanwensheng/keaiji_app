@@ -1,11 +1,13 @@
 import { memo, useMemo, useCallback, useRef } from 'react';
-import { G, Image as SvgImage, Rect, Text as SvgText, TSpan } from 'react-native-svg';
+import { G, Rect, Text as SvgText, TSpan } from 'react-native-svg';
 
 import { debugLog } from '@/api';
 import type { DiyElement } from '@/features/diy/document/types';
 import { getDiyRenderedFontWeight } from '@/features/diy/font/variation';
 import { DiyCutoutOutline } from '@/components/diy-canvas/cutout-outline';
 import { getDiyTextLayout } from '@/features/diy/document/text-layout';
+import { CanvasReadySvgImage } from './canvas-ready-image';
+import { getCanvasImageNodeKey, getCanvasOutlineNodeKey, getSvgImageRevision, type CanvasNodeStateChange } from './use-canvas-node-readiness';
 
 function getElementTransform(element: DiyElement, flipAlreadyBaked = false) {
   const { x, y, width, height, rotation, flipX, flipY } = element.transform;
@@ -43,11 +45,12 @@ type CanvasSvgElementProps = {
   imageFlipBaked?: boolean;
   onImageReady?: (uri: string) => void;
   onOutlineReady?: (uri: string) => void;
+  onNodeState?: CanvasNodeStateChange;
 };
 
 /** 单个 SVG 元素的纯绘制边界；不接收点击，不准备图片、不写回状态。 */
 export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
-  element, layerOpacity, keyPrefix, uri, imageFlipBaked = true, onImageReady, onOutlineReady,
+  element, layerOpacity, keyPrefix, uri, imageFlipBaked = true, onImageReady, onOutlineReady, onNodeState,
 }: CanvasSvgElementProps) {
   const loadsRef = useRef({ uri, count: 0 });
   // 记录原生重复解码次数及像素尺寸，不记录素材 URI；用于区分 JS 更新与缓存抖动。
@@ -60,6 +63,7 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
       width: event.nativeEvent.source.width, height: event.nativeEvent.source.height,
     });
   }, [element.id, keyPrefix, uri, onImageReady]);
+  const imageNodeKey = getCanvasImageNodeKey(element, uri, getSvgImageRevision(element, keyPrefix));
   const imageSource = useMemo(() => uri ? { uri } : undefined, [uri]);
   // 预览图片和贴纸的镜像已烘焙到 PNG，不能再次负缩放；原图导出与文字由 SVG 镜像。
   // 旋转始终采用草稿的正向角度，与选中框一致。
@@ -109,9 +113,13 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
             contentMode={element.contentMode}
             asSvgLayer
             onReady={onOutlineReady}
+            nodeKey={getCanvasOutlineNodeKey(element, uri, keyPrefix)}
+            onNodeState={onNodeState}
           />
         ) : null}
-        <SvgImage
+        <CanvasReadySvgImage
+          nodeKey={imageNodeKey}
+          onNodeState={onNodeState}
           onLoad={handleImageLoad}
           href={imageSource}
           x={x}
@@ -134,7 +142,9 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
         key={`${layerRevisionKey}:${uri}`}
         opacity={opacity}
         transform={getElementTransform(element, flipAlreadyBaked)}>
-        <SvgImage
+        <CanvasReadySvgImage
+          nodeKey={imageNodeKey}
+          onNodeState={onNodeState}
           onLoad={handleImageLoad}
           href={imageSource}
           x={x}

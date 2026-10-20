@@ -86,6 +86,11 @@ function commit(draft: DiyDraft, mutate: (next: DiyDraft) => void) {
   next.updatedAt = createNowIsoString();
   next.summary = buildDraftSummary(next);
   // 编辑内容变化后，旧成图必须失效，避免订单或预览读取过期结果。
+  next.exports.printExportVersion = undefined;
+  next.exports.previewExportVersion = undefined;
+  next.exports.uploadedImages = undefined;
+  next.exports.previewBackgroundTextureUri = undefined;
+  next.exports.previewForegroundTextureUri = undefined;
   next.exports.renderedPreviewUri = undefined;
   next.exports.renderedPreviewRemoteUri = undefined;
   next.exports.printImg1Uri = undefined;

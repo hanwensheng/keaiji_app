@@ -27,14 +27,20 @@ export function hookHarness(url, exportName, dependencies, globals = {}) {
     },
     useState: (initial) => {
       const index = cursor++;
-      if (!slots[index]) slots[index] = { value: initial };
-      return [slots[index].value, (value) => { slots[index].value = value; }];
+      if (!slots[index]) slots[index] = { value: typeof initial === 'function' ? initial() : initial };
+      return [slots[index].value, (value) => { slots[index].value = typeof value === 'function' ? value(slots[index].value) : value; }];
     },
     useCallback: (callback, deps) => {
       const index = cursor++;
       if (!slots[index] || changed(slots[index].deps, deps)) slots[index] = { callback, deps };
       return slots[index].callback;
     },
+    useMemo: (factory, deps) => {
+      const index = cursor++;
+      if (!slots[index] || changed(slots[index].deps, deps)) slots[index] = { value: factory(), deps };
+      return slots[index].value;
+    },
+    useLayoutEffect: effect,
     useEffect: effect,
   };
   const code = ts.transpileModule(readFileSync(url, 'utf8'), {
@@ -48,10 +54,10 @@ export function hookHarness(url, exportName, dependencies, globals = {}) {
     return dependencies[name];
   } });
   return {
-    render: (options) => {
+    render: (options, ...args) => {
       cursor = 0;
       effects = [];
-      const result = exports[exportName](options);
+      const result = exports[exportName](options, ...args);
       effects.forEach((run) => run());
       return result;
     },

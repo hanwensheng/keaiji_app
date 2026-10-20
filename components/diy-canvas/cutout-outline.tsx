@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Svg, { G, Path } from 'react-native-svg';
+import { useCanvasNodeReporter, type CanvasNodeStateChange } from './use-canvas-node-readiness';
 
 import {
   resolveDiyCutoutOutline,
@@ -16,8 +17,10 @@ type DiyCutoutOutlineProps = {
   color: string;
   contentMode: 'cover' | 'contain';
   asSvgLayer?: boolean;
-  /** SVG 原图导出等待异步 Alpha 轮廓；未解析成功时由截图队列超时。 */
+  /** 展示/印刷导出均等待异步 Alpha 轮廓提交；未解析成功时由截图队列超时。 */
   onReady?: (uri: string) => void;
+  nodeKey?: string;
+  onNodeState?: CanvasNodeStateChange;
 };
 
 function getOutlinePlacement(
@@ -74,11 +77,17 @@ export function DiyCutoutOutline({
   contentMode,
   asSvgLayer = false,
   onReady,
+  nodeKey,
+  onNodeState,
 }: DiyCutoutOutlineProps) {
+  const reportReady = useCanvasNodeReporter(nodeKey, onNodeState);
   const outline = useDiyCutoutOutline(uri);
   useEffect(() => {
-    if (outline && uri) onReady?.(uri);
-  }, [outline, uri, onReady]);
+    if (outline && uri && outlineWidth > 0 && width > 0 && height > 0) {
+      reportReady();
+      onReady?.(uri);
+    }
+  }, [outline, uri, onReady, reportReady, outlineWidth, width, height]);
 
   if (!outline || outlineWidth <= 0 || width <= 0 || height <= 0) {
     return null;

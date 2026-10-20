@@ -12,6 +12,11 @@ export function applyEditorCommand(draft: DiyDraft, mutator: (next: DiyDraft) =>
   mutator(next);
   next.updatedAt = createNowIsoString();
   next.summary = buildDraftSummary(next);
+  next.exports.printExportVersion = undefined;
+  next.exports.previewExportVersion = undefined;
+  next.exports.uploadedImages = undefined;
+  next.exports.previewBackgroundTextureUri = undefined;
+  next.exports.previewForegroundTextureUri = undefined;
   next.exports.renderedPreviewUri = undefined;
   next.exports.renderedPreviewRemoteUri = undefined;
   next.exports.printImg1Uri = undefined;

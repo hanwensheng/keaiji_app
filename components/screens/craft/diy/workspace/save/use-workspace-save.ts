@@ -5,7 +5,6 @@ import type { DiyDraft } from '@/features/diy/document/types';
 import type { useDiyEditor } from '@/features/diy/editor/use-diy-editor';
 import {
   SAVE_EXPORT_MAX_ATTEMPTS,
-  SAVED_EXPORT_CAPTURE_RESULT,
   waitBeforeExportRetry,
   type useDiyExport,
 } from '../export/use-diy-export';
@@ -13,18 +12,18 @@ import {
 /** 保留原手动保存至少 1 秒的反馈时长；锁在等待结束后才释放。 */
 const MANUAL_SAVE_MIN_LOADING_MS = 1000;
 
-/** 保存成功必须带预览及当前模式所需印刷图，不回退旧导出图。 */
+/** 保存只要求展示图，高清印刷图由提交制作生成。 */
 function hasCompleteDraftExport(draft: DiyDraft, isDualMode: boolean) {
   return Boolean(
     draft.exports.renderedPreviewUri &&
-    draft.exports.printImg1Uri &&
-    (!isDualMode || draft.exports.printImg2Uri),
+    draft.exports.previewForegroundTextureUri &&
+    (!isDualMode || draft.exports.previewBackgroundTextureUri),
   );
 }
 
 type WorkspaceSaveOptions = {
   /** 页面注入唯一导出 Hook 的串行截图入口，不创建第二份队列。 */
-  captureOrderPrintImages: ReturnType<typeof useDiyExport>['captureOrderPrintImages'];
+  captureDraftPreviewImages: ReturnType<typeof useDiyExport>['captureDraftPreviewImages'];
   /** 调用新领域保存生命周期命令；本 Hook 不直接访问仓储或建立草稿副本。 */
   saveNow: ReturnType<typeof useDiyEditor>['saveNow'];
   isDualMode: boolean;
@@ -41,7 +40,7 @@ type WorkspaceSaveOptions = {
 /** 工作区保存事务：截图有限重试 → 领域持久化 → 成图完整性检查。
  * 手动锁仅作用于 showLoading !== false 的调用；精调/离开/后台保存仍不持有该锁。
  * 各流程不是全局互斥；生命周期检查点只在恢复 active 且空闲时启动保存。 */
-export function useWorkspaceSave({ captureOrderPrintImages, saveNow, isDualMode, checkpoint }: WorkspaceSaveOptions) {
+export function useWorkspaceSave({ captureDraftPreviewImages, saveNow, isDualMode, checkpoint }: WorkspaceSaveOptions) {
   const manualSaveInFlightRef = useRef(false);
   const backgroundCheckpointPendingRef = useRef(false);
   const [manualSaveLoading, setManualSaveLoading] = useState(false);
@@ -79,7 +78,7 @@ export function useWorkspaceSave({ captureOrderPrintImages, saveNow, isDualMode,
 
       try {
         let exportImages:
-          | Awaited<ReturnType<typeof captureOrderPrintImages>>
+          | Awaited<ReturnType<typeof captureDraftPreviewImages>>
           | undefined;
 
         // 使用原平台重试次数与等待策略，失败不拿历史截图兜底。
@@ -90,9 +89,7 @@ export function useWorkspaceSave({ captureOrderPrintImages, saveNow, isDualMode,
         ) {
           try {
             if (isCancelled()) return null;
-            exportImages = await captureOrderPrintImages({
-              textureResult: SAVED_EXPORT_CAPTURE_RESULT,
-              traceSource: "save",
+            exportImages = await captureDraftPreviewImages({
               isCancelled,
             });
             break;
@@ -119,9 +116,11 @@ export function useWorkspaceSave({ captureOrderPrintImages, saveNow, isDualMode,
         }
 
         if (isCancelled()) return null;
+        const persistStartedAt = Date.now();
         const savedDraft = await saveNow({
           ...exportImages,
         });
+        debugLog('diy-editor', '普通保存持久化完成', { durationMs: Date.now() - persistStartedAt });
 
         if (isCancelled()) return null;
         if (!savedDraft || !hasCompleteDraftExport(savedDraft, isDualMode)) {
@@ -133,6 +132,7 @@ export function useWorkspaceSave({ captureOrderPrintImages, saveNow, isDualMode,
         // 保存失败已由编辑器状态承接，避免频繁点击时弹出原生提示。
         return null;
       } finally {
+        debugLog('diy-editor', '普通保存结束', { durationMs: Date.now() - startedAt, cancelled: isCancelled() });
         if (showLoading) {
           const remainingLoadingMs =
             MANUAL_SAVE_MIN_LOADING_MS - (Date.now() - startedAt);
@@ -148,7 +148,7 @@ export function useWorkspaceSave({ captureOrderPrintImages, saveNow, isDualMode,
         }
       }
     },
-    [captureOrderPrintImages, isDualMode, saveNow],
+    [captureDraftPreviewImages, isDualMode, saveNow],
   );
 
   const hasEditableContent = checkpoint?.hasEditableContent;

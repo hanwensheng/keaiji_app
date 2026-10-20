@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect, usePreventRemove } from '@react-navigation/native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { getAccessToken } from '@/api';
 import { MinePageShell, MinePrimaryButton } from '@/components/mine';
@@ -15,6 +15,8 @@ import type { AccountProfile } from '@/features/account';
 import { useAccountProfile, useSelectedOrderAddressId } from '@/features/account';
 import { getCatalogEffectById, getCatalogMaterialById } from '@/features/catalog';
 import { loadDiyDraft } from '@/features/diy/draft';
+import { getDiyOrderPreviewUri } from '@/features/order/draft-preview';
+import { isDiyExportFileAvailable } from '@/features/diy/export/files';
 import type { OrderProductSnapshot } from '@/features/order';
 import {
   getPaymentConfirmedMessage,
@@ -52,12 +54,7 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
     brandId: draft.product.brandId,
     brandName: draft.product.brandName,
     modelId: draft.product.modelId,
-    previewUri:
-      draft.exports.renderedPreviewUri ??
-      draft.summary.renderedPreviewUri ??
-      draft.exports.renderedPreviewRemoteUri ??
-      draft.summary.renderedPreviewRemoteUri ??
-      draft.summary.coverPreviewUri,
+    previewUri: getDiyOrderPreviewUri(draft, isDiyExportFileAvailable),
     caseBackImageUri: draft.product.caseBackImageUri ?? draft.product.caseBaseImageUri,
     caseMaterialImageUri: draft.product.caseMaterialImageUri,
     caseMaskImageUri: draft.product.caseMaskImageUri,
@@ -165,6 +162,8 @@ export function OrderConfirmScreen() {
   // 下单页只需要这一条订单；草稿入口不需要订单，传 null 避免加载订单列表。
   const { orders, createOrder, refreshDetail } = useOrders({ orderDetailId: orderId ?? null });
   const { showToast } = useTransientToast();
+  const [draftHydrated, setDraftHydrated] = useState(false);
+  const [failedPreviewUri, setFailedPreviewUri] = useState<string>();
   const [product, setProduct] = useState<OrderProductSnapshot | null>(null);
   const [isSyncingLatestPrice, setIsSyncingLatestPrice] = useState(false);
   // 记录最近一次已按「订单+价格构成」同步过最新价,避免订单列表因静默刷新
@@ -183,7 +182,10 @@ export function OrderConfirmScreen() {
   // 支付确认页不负责工厂图合成；立即支付只提交编辑器导出的设计图，
   // 定位图合成由管理端完成。
   // 同步最新价格期间禁付,避免用户按订单旧价快照发起支付。
-  const isPayDisabled = paySubmitting || !hasAddress || isSyncingLatestPrice;
+  const needsPreviewRecovery = Boolean(draftId && draftHydrated &&
+    (!product?.previewUri || failedPreviewUri === product.previewUri));
+  const isPayDisabled = paySubmitting || !hasAddress || isSyncingLatestPrice ||
+    Boolean(draftId && (!draftHydrated || needsPreviewRecovery));
   const quantity = 1;
 
   useFocusEffect(
@@ -211,10 +213,16 @@ export function OrderConfirmScreen() {
       let disposed = false;
 
       if (draftId) {
+        setDraftHydrated(false);
+        setFailedPreviewUri(undefined);
+        setProduct(null);
         void loadDiyDraft(draftId).then((draft) => {
           if (!disposed) {
             setProduct(getProductSourceFromDraft(draft));
+            setDraftHydrated(true);
           }
+        }).catch(() => {
+          if (!disposed) { setProduct(null); setDraftHydrated(true); }
         });
         return () => {
           disposed = true;
@@ -282,7 +290,12 @@ export function OrderConfirmScreen() {
       return;
     }
 
-    if (!product) {
+    if (needsPreviewRecovery) {
+      showToast('设计图未就绪，请重新生成后再支付');
+      return;
+    }
+
+    if (!product || (draftId && !draftHydrated)) {
       showToast('当前商品信息加载中');
       return;
     }
@@ -450,8 +463,18 @@ export function OrderConfirmScreen() {
               opacity: hasAddress ? 1 : 0.42,
             }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-              <View pointerEvents="none">
-                <OrderProductPreview previewUri={product?.previewUri} compact />
+              <View pointerEvents={needsPreviewRecovery ? "auto" : "none"}>
+                {draftId && (!draftHydrated || needsPreviewRecovery) ? (
+                  <Pressable disabled={!draftHydrated || paySubmitting} accessibilityRole="button"
+                    accessibilityLabel={draftHydrated ? '重新生成设计图' : '正在加载设计图'}
+                    onPress={() => router.replace({ pathname: '/diy-editor', params: { draftId, submitOnReady: '1' } })}
+                    style={{ width: scaleSize(60), minHeight: scaleSize(60), alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: '#777777', fontSize: scaleSize(11), textAlign: 'center' }}>
+                      {draftHydrated ? '设计图未就绪\n点击重新生成' : '正在加载设计图'}
+                    </Text>
+                  </Pressable>
+                ) : <OrderProductPreview previewUri={product?.previewUri} compact
+                  onError={draftId ? () => setFailedPreviewUri(product?.previewUri) : undefined} /> }
               </View>
 
               <View

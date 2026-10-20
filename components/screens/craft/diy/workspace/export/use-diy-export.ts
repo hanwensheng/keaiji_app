@@ -12,11 +12,15 @@ import { resolveLineArtPixelSize } from '@/features/factory-composite/line-art-s
 
 import {
   buildExportSnapshot, buildPrintExportPlan, isExportSnapshotCurrent,
+  createPrintExportVersion, createPreviewExportVersion, getReusablePrintExports,
   acquireDiyExportAssetLease,
   type ExportLayerMode, type ExportSnapshot,
 } from '@/features/diy/export/snapshot';
+import { readDiyPngPixelSize } from '@/features/diy/export/png-size';
+import { isDiyExportFileAvailable } from '@/features/diy/export/files';
 import { buildPreviewExportPlan } from '@/features/diy/export/preview-plan';
 import type { Case3dRenderQuality } from '@/features/case-3d/types';
+export type SubmitExportStage = 'prepare' | 'check' | 'background' | 'foreground' | 'save';
 type ExportCaptureResult = "tmpfile" | "data-uri";
 /**
  * 工厂图导出出血位开关(当前禁用,2026-08-27)。
@@ -150,22 +154,25 @@ async function captureRefWithTimeout(
   }
 }
 
-/**
- * RN 离屏 View 使用 dp 布局，按 PixelRatio 换算后仍可能因原生布局取整产生 1px 误差。
- * 印刷设计图在截图后统一 resize 到线稿实际像素，保证上传文件尺寸严格可控。
- */
+/** 原生截图先校验真实像素；精确命中时避免再次解码、缩放、编码 PNG。 */
 async function normalizePrintImageSize(uri: string, pixelSize: { width: number; height: number }) {
-  const result = await manipulateAsync(
-    uri,
+  const actual = readDiyPngPixelSize(uri);
+  case3dTrace('DIY导出', '印刷图实际像素校验', {
+    actualWidth: actual?.width, actualHeight: actual?.height,
+    targetWidth: pixelSize.width, targetHeight: pixelSize.height,
+    resizeRequired: actual?.width !== pixelSize.width || actual?.height !== pixelSize.height,
+  });
+  if (actual?.width === pixelSize.width && actual.height === pixelSize.height) return uri;
+  const result = await manipulateAsync(uri,
     [{ resize: { width: pixelSize.width, height: pixelSize.height } }],
-    { compress: 1, format: SaveFormat.PNG },
-  );
+    { compress: 1, format: SaveFormat.PNG });
+  releaseCapture(uri);
   return result.uri;
 }
 
 
 /** 串行截图事务：同步草稿快照→挂载离屏画布→等待就绪→截图→finally卸载。
- * 原重试、超时和单/双层输出顺序完整迁入，不并行截图，不复用旧成图。
+ * 原重试、超时和单/双层输出顺序完整迁入，不并行截图，仅复用输入与渲染版本匹配的完整成图。
  * 预览/印刷共用队列；页面后台/卸载递增代次，提交有限重试沿用同一请求代次。
  */
 export function useDiyExport({ getCurrentDraft, isDualMode }: {
@@ -213,10 +220,12 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
   /** 两类导出共用唯一队列；失败恢复队列，native 超时尾任务单独等待排空。
    * 原生永久不回调时后续请求超时报错，不能冒险并发复用隐藏画布。 */
   const enqueueCapture = useCallback(<T,>(operation: (assertActive: () => void) => Promise<T>, isCancelled?: () => boolean) => {
+    const queuedAt = Date.now();
     const generation = exportGenerationRef.current;
     const assertActive = () => assertExportActive(generation, isCancelled);
     const task = exportQueueRef.current.catch(() => undefined).then(async () => {
       assertActive();
+      case3dTrace('DIY导出', '队列等待完成', { durationMs: case3dElapsedMs(queuedAt) });
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         await Promise.race([nativeTaskRef.current, new Promise<never>((_, reject) => {
@@ -252,11 +261,8 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
       // 工厂印刷图按该机型线稿图的实际像素尺寸导出，上下左右各留出血位；
       // 与编辑画布“线稿图拉伸铺满”的所见即所得一致。预览合成图与 web 降级
       // 路径保持屏幕级分辨率，解析失败时同样回退，不阻塞用户流程。
-      // exportPixelSize = 线稿区像素(合成/native 目标)；exportRenderSize =
-      // 导出画布渲染尺寸(点/dp)。两平台 view-shot 输出像素语义不同
-      // (iOS width/height 被当“点”再乘屏密度、Android 精确当像素)，
-      // 统一改为“画布渲染成像素/屏密度、截图按画布物理尺寸输出”，
-      // 使两端截图像素都恰好等于线稿像素，避免 iOS 导出 3 倍大文件。
+      // 画布以目标像素 / 屏密度布局；Android 在首次 PNG 编码前精确缩放，
+      // iOS 保持点/dp 语义。最后读取 PNG 文件头，只有像素不符才二次编码。
       let exportPixelSize: { width: number; height: number } | null = null;
       let exportRenderSize: { width: number; height: number } | null = null;
 
@@ -287,10 +293,7 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
               width: lineArtSize.width + bleedPx * 2,
               height: lineArtSize.height + bleedPx * 2,
             };
-            // RN 长度单位是"点/dp":物理像素 = 点/dp × 屏密度。渲染尺寸取
-            // 像素/屏密度,view-shot 不传 width/height 时按画布物理尺寸输出,
-            // 即两平台都得到 exportPixelSize 像素;少部分机型密度非整数引起
-            // 的 1px 舍入由合成侧的 targetWidth/targetHeight(精确线稿像素)兜底。
+            // RN 长度单位为点/dp，先按目标像素 / 屏密度渲染。
             exportRenderSize = {
               // 布局尺寸向下取整，避免离屏 View 主动超过目标像素；最终文件
               // 仍由 normalizePrintImageSize 精确归一化。
@@ -305,7 +308,7 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
 
         // 本地素材已在编辑画布中完成解码。导出只等待 React 提交新模式和
         // 原生完成一轮布局，不再依赖 Android MaskedView 不稳定的 onLoadEnd。
-        await waitForNextFrame();
+        await traceDiyExportStage('画布挂载与首帧', mode, () => waitForNextFrame());
         await traceDiyExportStage(
           "画布就绪等待",
           mode,
@@ -329,10 +332,13 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
         };
 
         if (exportPixelSize) {
-          // 不再传 width/height:iPhone 密度为 2/3,view-shot 会把该值当“点”
-          // 输出 width×密度 像素(文件 3 倍偏大,Android 又精确当像素,行为不一致);
-          // 画布已按像素/密度渲染,交由画布物理尺寸决定输出像素。
           captureOptions.useRenderInContext = true;
+          // Android 原生在 PNG 编码前按此像素尺寸缩放，省去第二次完整 PNG 编码。
+          // iOS 参数使用点，保留画布物理尺寸路径并校验实际输出。
+          if (Platform.OS === 'android' && !previewPixelSize && mode !== 'composite') {
+            captureOptions.width = exportPixelSize.width;
+            captureOptions.height = exportPixelSize.height;
+          }
         } else if (captureTargetRef === exportCanvasRef.current) {
           // 离屏导出画布统一走 renderInContext:composite 预览图同样在屏幕外渲染。
           // iOS Fabric 下 drawViewHierarchyInRect:afterScreenUpdates: 对离屏大视图
@@ -347,7 +353,7 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
           () => captureRefWithTimeout(captureTargetRef, captureOptions, nativeTaskRef),
         );
 
-        if (exportPixelSize && mode !== "composite" && result === "tmpfile") {
+        if (exportPixelSize && !previewPixelSize && mode !== "composite" && result === "tmpfile") {
           return await traceDiyExportStage(
             "印刷图尺寸归一化",
             mode,
@@ -372,10 +378,22 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
   );
 
   const performCaptureOrderPrintImages = useCallback(
-    async (options?: { textureResult?: ExportCaptureResult }, assertActive: () => void = () => {}) => {
+    async (options?: { textureResult?: ExportCaptureResult; onStage?: (stage: SubmitExportStage) => void }, assertActive: () => void = () => {}) => {
       const latestDraft = getCurrentDraft();
       if (!latestDraft) {
         throw new Error("latest draft is unavailable for export");
+      }
+      assertActive();
+      if (options?.textureResult !== 'data-uri') {
+        options?.onStage?.('check');
+        const reused = getReusablePrintExports(latestDraft, isDiyExportFileAvailable);
+        case3dTrace('DIY导出', '制作文件版本检查', { reused: !!reused,
+          hasVersion: !!latestDraft.exports.printExportVersion,
+          versionMatches: latestDraft.exports.printExportVersion === createPrintExportVersion(latestDraft) });
+        if (reused) {
+          case3dTrace('DIY导出', '复用制作文件', { platform: Platform.OS });
+          return { ...reused, isExportCancelled: () => { try { assertActive(); return false; } catch { return true; } } };
+        }
       }
       const snapshot = buildExportSnapshot(latestDraft, isDualMode ? 'dual' : 'single');
       const releaseAssetLease = acquireDiyExportAssetLease(Object.values(snapshot.assetUris));
@@ -386,6 +404,7 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
       try {
         await waitForNextFrame(80);
         for (const layer of plan) {
+          options?.onStage?.(layer === 'composite' ? 'prepare' : layer);
           images[layer] = await captureCanvasForExport(
             snapshot, layer, layer === 'composite' ? 'tmpfile' : textureResult, assertActive,
           );
@@ -400,6 +419,7 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
         }
         return {
           expectedExportSignature: snapshot.signature,
+          printExportVersion: createPrintExportVersion(snapshot.draft),
           isExportCancelled: () => { try { assertActive(); return false; } catch { return true; } },
           renderedPreviewUri: images.composite!,
           printImg1Uri: (snapshot.craftMode === 'dual' ? images.background : images.foreground)!,
@@ -419,7 +439,7 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
   );
 
   const captureOrderPrintImages = useCallback(
-    async (options?: { textureResult?: ExportCaptureResult; traceSource?: "submit" | "save"; isCancelled?: () => boolean }) => {
+    async (options?: { textureResult?: ExportCaptureResult; traceSource?: "submit" | "save"; onStage?: (stage: SubmitExportStage) => void; isCancelled?: () => boolean }) => {
       const queuedAt = Date.now();
       return enqueueCapture(async (assertActive) => {
         const startedAt = Date.now();
@@ -444,11 +464,15 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
     const startedAt = Date.now();
     const current = getCurrentDraft();
     if (!current) throw new Error('latest draft is unavailable for preview');
-    const snapshot = buildExportSnapshot(current, isDualMode ? 'dual' : 'single');
+    // 展示复用可见画布的持久预览 URI 与变体缓存；正式印刷入口仍固定原图。
+    const snapshot = buildExportSnapshot(current, isDualMode ? 'dual' : 'single', 'preview');
     const releaseAssetLease = acquireDiyExportAssetLease(Object.values(snapshot.assetUris));
     const plan = buildPreviewExportPlan(snapshot.craftMode, options?.activeScene, options?.renderQuality);
     const images: Partial<Record<ExportLayerMode, string>> = {};
-    case3dTrace('DIY预览', '临时纹理开始', { layers: plan.layers, pixelSize: plan.pixelSize });
+    case3dTrace('DIY预览', '临时纹理开始', {
+      layers: plan.layers, pixelSize: plan.pixelSize, assetSource: 'preview',
+      previewAssetCount: snapshot.draft.assets.filter(asset => asset.previewUri).length,
+    });
     try {
       for (const layer of plan.layers) {
         images[layer] = await captureCanvasForExport(snapshot, layer, 'tmpfile', assertActive, plan.pixelSize, options?.activeScene);
@@ -469,6 +493,21 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
     }
   }, options?.isCancelled), [captureCanvasForExport, enqueueCapture, getCurrentDraft, isDualMode]);
 
+  /** 普通保存只生成展示图；完整成品纹理不按当前编辑场景裁减，不进入印刷字段。 */
+  const captureDraftPreviewImages = useCallback(async (options?: { isCancelled?: () => boolean }) => {
+    const textures = await capturePreviewTextures({
+      renderQuality: 'balanced', isCancelled: options?.isCancelled,
+    });
+    return {
+      expectedExportSignature: textures.expectedExportSignature,
+      previewExportVersion: createPreviewExportVersion(textures.draft),
+      isExportCancelled: options?.isCancelled,
+      renderedPreviewUri: textures.imageUri!,
+      previewBackgroundTextureUri: textures.backgroundTextureUri,
+      previewForegroundTextureUri: textures.foregroundTextureUri,
+    };
+  }, [capturePreviewTextures]);
+
   const onExportRenderReadyChange = useCallback((renderId: number, ready: boolean) => {
     if (mountedRef.current && renderIdRef.current === renderId) exportCanvasReadyRef.current = ready;
   }, []);
@@ -480,7 +519,7 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
    * 不回退旧导出结果，避免用户刚改完图却提交了旧成图。
    * 重试耗尽必须退出 loading，不能让页面永久停留在“正在生成”。
    */
-  const captureOrderPrintImagesForSubmit = useCallback(async () => {
+  const captureOrderPrintImagesForSubmit = useCallback(async (onStage?: (stage: SubmitExportStage) => void) => {
     const generation = exportGenerationRef.current;
     for (let attempt = 1; attempt <= SUBMIT_EXPORT_MAX_ATTEMPTS; attempt += 1) {
       // 同时覆盖卸载发生在重试等待期间的情况，不能仅在 catch 时检查。
@@ -489,7 +528,7 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
         throw new Error("DIY submit export cancelled");
       }
       try {
-        return await captureOrderPrintImages({ traceSource: "submit" });
+        return await captureOrderPrintImages({ traceSource: "submit", onStage });
       } catch (error) {
         if (
           submitExportCancelledRef.current ||
@@ -521,5 +560,5 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
     exportAssetUriMap: exportSnapshot?.assetUris ?? {},
     exportCraftMode: exportSnapshot?.craftMode,
     exportRenderId, exportPreviewScene, onExportRenderReadyChange, capturePreviewTextures,
-    captureOrderPrintImages, captureOrderPrintImagesForSubmit };
+    captureDraftPreviewImages, captureOrderPrintImages, captureOrderPrintImagesForSubmit };
 }

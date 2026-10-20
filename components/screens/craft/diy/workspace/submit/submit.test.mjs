@@ -22,10 +22,31 @@ function setup() {
   const harness = hookHarness(new URL('./use-workspace-submit.ts', import.meta.url), 'useWorkspaceSubmit', {
     '../export/use-diy-export': boundary,
     '@/components/ui/toast-service': { showGlobalToast: (message) => toasts.push(message) },
-    '@/api': { debugLog: (...args) => logs.push(args) },
+    '@/api': { case3dTrace: () => {}, debugLog: (...args) => logs.push(args) },
   });
   return { ...harness, render: () => harness.render(options), options, boundary, calls, routes, toasts, logs, images };
 }
+
+test('首页提交仅在指定草稿加载完成后执行一次，失败不自动循环且可手动重试', async () => {
+  const h = setup();
+  h.options.autoSubmitDraftId = 'requested';
+  h.render();
+  assert.equal(h.calls.length, 0);
+  h.options.draft.draftId = 'other';
+  h.render();
+  assert.equal(h.calls.length, 0);
+  h.options.draft.draftId = 'requested';
+  h.options.captureOrderPrintImagesForSubmit = async () => { h.calls.push('capture'); throw new Error('native failed'); };
+  h.render();
+  await settle();
+  assert.equal(h.toasts.length, 1);
+  h.render(); h.render();
+  await settle();
+  assert.equal(h.calls.filter(call => call === 'capture').length, 1);
+  h.options.captureOrderPrintImagesForSubmit = async () => h.images;
+  await h.render().handleSubmit();
+  assert.equal(h.routes.length, 1);
+});
 
 test('提交空设计阻断、忙时阻断，双层缺前景可取消或确认继续', async () => {
   const h = setup();
@@ -61,7 +82,7 @@ test('提交按等帧/最新截图/保存/轻参数导航顺序，同帧重复�
   await first;
   assert.deepEqual(h.calls, ['close', 'frame', 'capture', 'save', 'route']);
   assert.equal(JSON.stringify(h.routes[0]), JSON.stringify({ pathname: '/order-confirm', params: { draftId: 'draft-id' } }));
-  assert.equal(h.options.submitting, false);
+  assert.equal(h.options.submitting, true, '导航完成前保持遮罩和重复点击锁');
 });
 
 test('提交截图失败/保存失败按阶段提示并释放锁，允许重试', async () => {
@@ -97,3 +118,21 @@ for (const stage of ['frame', 'capture', 'save']) {
     if (stage === 'frame') assert.ok(!h.calls.includes('capture'));
   });
 }
+
+
+test('提交展示实际导出阶段，保存阶段在写盘前出现', async () => {
+  const h = setup();
+  const pending = deferred();
+  let advance;
+  h.options.captureOrderPrintImagesForSubmit = callback => { advance = callback; return pending.promise; };
+  const task = h.render().handleSubmit();
+  await settle();
+  assert.equal(h.render().submitExportStage, 'prepare');
+  advance('background');
+  assert.equal(h.render().submitExportStage, 'background');
+  advance('foreground');
+  assert.equal(h.render().submitExportStage, 'foreground');
+  pending.resolve(h.images);
+  await task;
+  assert.equal(h.render().submitExportStage, 'save');
+});

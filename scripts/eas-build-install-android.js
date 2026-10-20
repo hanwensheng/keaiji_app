@@ -349,7 +349,7 @@ function normalizeBuildMessage(message, profile) {
 }
 
 function applyNativePatches() {
-  run(process.execPath, [path.join('scripts', 'patch-ali-auth-modern.js'), '--strict'], { env: createToolEnv() });
+  run(process.execPath, [path.join('scripts', 'patch-native-dependencies.js'), '--strict'], { env: createToolEnv() });
 }
 
 function startBuild(options) {

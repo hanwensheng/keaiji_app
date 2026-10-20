@@ -223,10 +223,12 @@ export function OrderProductPreview({
   previewUri,
   compact = false,
   resizeMode = 'cover',
+  onError,
 }: {
   previewUri?: string;
   compact?: boolean;
   resizeMode?: ImageResizeMode;
+  onError?: () => void;
 }) {
   const { scaleSize } = useDesignScale();
   const source: ImageSourcePropType = previewUri ? { uri: previewUri } : DEFAULT_PHONE_SOURCE;
@@ -246,6 +248,8 @@ export function OrderProductPreview({
         }}>
         <Image
           source={source}
+          onError={onError}
+          fadeDuration={0}
           resizeMode="contain"
           style={{
             width: scaleSize(24),
@@ -259,6 +263,8 @@ export function OrderProductPreview({
   return (
     <Image
       source={source}
+          onError={onError}
+          fadeDuration={0}
       resizeMode={resizeMode}
       style={{
         width: scaleSize(46),

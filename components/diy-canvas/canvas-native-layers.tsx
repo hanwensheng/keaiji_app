@@ -1,11 +1,14 @@
 import { memo, useCallback } from 'react';
-import { Image, View, type ImageSourcePropType } from 'react-native';
+import { View, type ImageSourcePropType } from 'react-native';
 
 import type { DiyElement } from '@/features/diy/document/types';
 import { DiyCanvasElement } from './canvas-native-element';
 import { getDiyRenderedElement, type DiyCanvasPreview } from './rendered-element';
+import { getNativeRingNodeKey, useNativeCutoutReadiness } from './use-native-cutout-readiness';
 
 // 机型模板统一拉伸到逻辑画布；用户素材仍由元素自己的 contain/cover 决定。
+import { CanvasReadyImage } from './canvas-ready-image';
+
 const CASE_TEMPLATE_RESIZE_MODE = 'stretch' as const;
 
 type NativeCanvasGeometry = {
@@ -34,12 +37,13 @@ type NativeLayersProps = NativeCanvasGeometry & DiyCanvasPreview & {
   ignoreElementOpacity: boolean;
   onPressElement: (element: DiyElement) => void;
   onTextContentWidthChange?: (elementId: string, width: number) => void;
+  onRenderReadyChange?: (ready: boolean) => void;
 };
 
 /**
  * RN 高清导出及未裁剪绘制面：读取原图 URI，保留独立 X/Y 缩放与出血偏移。
  * 背景/磁环/前景顺序沿用既有契约，不消费 SVG 的低清翻转 PNG。
- * 图层插槽 key 保持原行为，字体临时预览不向草稿回写测量结果。
+ * 图层 key 使用场景与元素 ID，字体临时预览不向草稿回写测量结果。
  */
 export const DiyCanvasNativeLayers = memo(function DiyCanvasNativeLayers({
   backgroundElements, foregroundElements, selectedElement, interactiveSceneKey,
@@ -48,8 +52,12 @@ export const DiyCanvasNativeLayers = memo(function DiyCanvasNativeLayers({
   activeTransformOverride, outlinePreview, textColorPreview, textStylePreview,
   backgroundLayerOpacity, showBackgroundLayer, showForegroundLayer,
   showRingLayer, ringAboveForeground, caseRingSource, ignoreElementOpacity,
-  onPressElement, onTextContentWidthChange,
+  onPressElement, onTextContentWidthChange, onRenderReadyChange,
 }: NativeLayersProps) {
+  const onNodeState = useNativeCutoutReadiness({
+    backgroundElements, foregroundElements, assetUriMap, showBackgroundLayer,
+    showForegroundLayer, outlinePreview, activeTransformOverride, showRingLayer, ringAboveForeground, caseRingSource, onRenderReadyChange,
+  });
   /**
    * 渲染单个画布元素，使用优化的 memo 组件。
    */
@@ -81,6 +89,7 @@ export const DiyCanvasNativeLayers = memo(function DiyCanvasNativeLayers({
           offsetY={renderContentOffsetY}
           layerOpacity={layerOpacity}
           assetUri={assetUri}
+          onNodeState={onNodeState}
           scaleCanvasValue={stableScaleCanvasValue}
           onPress={() => onPressElement(element)}
           ignoreOpacity={ignoreElementOpacity || forceOpaque}
@@ -108,21 +117,16 @@ export const DiyCanvasNativeLayers = memo(function DiyCanvasNativeLayers({
       onPressElement,
       ignoreElementOpacity,
       onTextContentWidthChange,
+      onNodeState,
     ]
   );
 
   return (
     <>
-      <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
+      <View pointerEvents="box-none" needsOffscreenAlphaCompositing
+        style={{ position: 'absolute', inset: 0, opacity: backgroundLayerOpacity }}>
         {showBackgroundLayer
-          ? backgroundElements.map((element, index) =>
-            renderElement(
-              element,
-              backgroundLayerOpacity,
-              true,
-              `background-layer-slot-${index}`
-            )
-          )
+          ? backgroundElements.map(element => renderElement(element, 1, true, 'background:' + element.id))
           : null}
       </View>
 
@@ -130,7 +134,10 @@ export const DiyCanvasNativeLayers = memo(function DiyCanvasNativeLayers({
           否则这块整画布大小的透明图会盖在元素之上拦截触摸。 */}
       {!ringAboveForeground && showRingLayer && caseRingSource ? (
         <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
-          <Image
+          <CanvasReadyImage
+            nodeKey={getNativeRingNodeKey(caseRingSource, ringAboveForeground)}
+            onNodeState={onNodeState}
+            fadeDuration={0}
             source={caseRingSource}
             resizeMode={CASE_TEMPLATE_RESIZE_MODE}
             style={{ position: 'absolute', inset: 0, width: canvasWidth, height: canvasHeight }}
@@ -140,15 +147,18 @@ export const DiyCanvasNativeLayers = memo(function DiyCanvasNativeLayers({
 
       <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
         {showForegroundLayer
-          ? foregroundElements.map((element, index) =>
-            renderElement(element, 1, true, `foreground-layer-slot-${index}`)
+          ? foregroundElements.map((element) =>
+            renderElement(element, 1, true, 'foreground:' + element.id)
           )
           : null}
       </View>
 
       {ringAboveForeground && showRingLayer && caseRingSource ? (
         <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
-          <Image
+          <CanvasReadyImage
+            nodeKey={getNativeRingNodeKey(caseRingSource, ringAboveForeground)}
+            onNodeState={onNodeState}
+            fadeDuration={0}
             source={caseRingSource}
             resizeMode={CASE_TEMPLATE_RESIZE_MODE}
             style={{ position: 'absolute', inset: 0, width: canvasWidth, height: canvasHeight }}

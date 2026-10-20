@@ -39,6 +39,8 @@ export function persistDraftRenderedImages(draft: DiyDraft, draftDirectory: Dire
   };
 
   draft.exports.renderedPreviewUri = persistImage(draft.exports.renderedPreviewUri, 'rendered_preview');
+  draft.exports.previewBackgroundTextureUri = persistImage(draft.exports.previewBackgroundTextureUri, 'preview_background');
+  draft.exports.previewForegroundTextureUri = persistImage(draft.exports.previewForegroundTextureUri, 'preview_foreground');
   draft.exports.printImg1Uri = persistImage(draft.exports.printImg1Uri, 'print_img_1');
   draft.exports.printImg2Uri = persistImage(draft.exports.printImg2Uri, 'print_img_2');
 }
@@ -83,6 +85,8 @@ export function restorePersistedDraftRenderedImages(draft: DiyDraft) {
   };
 
   draft.exports.renderedPreviewUri = resolvePersistedUri(draft.exports.renderedPreviewUri);
+  draft.exports.previewBackgroundTextureUri = resolvePersistedUri(draft.exports.previewBackgroundTextureUri);
+  draft.exports.previewForegroundTextureUri = resolvePersistedUri(draft.exports.previewForegroundTextureUri);
   draft.exports.printImg1Uri = resolvePersistedUri(draft.exports.printImg1Uri);
   draft.exports.printImg2Uri = resolvePersistedUri(draft.exports.printImg2Uri);
 
@@ -120,6 +124,11 @@ export function restorePersistedDraftRenderedImages(draft: DiyDraft) {
 
 /** 原位清理本地/远端预览和印刷图，并使依赖印刷图的工厂合成结果失效。 */
 export function clearDraftRenderedImages(draft: DiyDraft) {
+  draft.exports.printExportVersion = undefined;
+  draft.exports.previewExportVersion = undefined;
+  draft.exports.uploadedImages = undefined;
+  draft.exports.previewBackgroundTextureUri = undefined;
+  draft.exports.previewForegroundTextureUri = undefined;
   draft.exports.renderedPreviewUri = undefined;
   draft.exports.renderedPreviewRemoteUri = undefined;
   draft.exports.printImg1Uri = undefined;

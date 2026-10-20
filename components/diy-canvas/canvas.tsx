@@ -1,8 +1,11 @@
 import { forwardRef, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Platform, Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 
 import { debugLog } from '@/api';
 import { useCanvasResources } from './use-canvas-resources';
+import { CanvasReadyImage } from './canvas-ready-image';
+import { useCanvasNodeReadiness } from './use-canvas-node-readiness';
+import { useCanvasCommittedReady } from './use-canvas-committed-ready';
 import { getDiyRenderedElement, type DiyCanvasPreview } from './rendered-element';
 import { DiyCanvasInteractionLayer } from './canvas-interaction-layer';
 import type { DiyElement, DiyScene } from '@/features/diy/document/types';
@@ -198,14 +201,10 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
   const foregroundElements = foregroundScene.elements;
   const [resourcesReady, setResourcesReady] = useState(false);
   const [svgPreviewsReady, setSvgPreviewsReady] = useState(false);
+  const [nativeLayersReady, setNativeLayersReady] = useState(false);
   const shouldClipLayersToCase = showCaseOverlay && !transparentBackground;
   const useSvgLayers = shouldClipLayersToCase ||
     (transparentBackground && transparentExportRenderer === 'svg');
-  const isCanvasReady = resourcesReady && (!useSvgLayers || svgPreviewsReady);
-  // SVG 导出等待原图 onLoad，普通 SVG 等待预览副本；RN 保留原有资源门禁。
-  useEffect(() => {
-    onRenderReadyChange?.(isCanvasReady);
-  }, [isCanvasReady, onRenderReadyChange]);
   const {
     caseBackSource, caseDisplaySource, caseOverlaySource, caseRingSource,
     resolvedCaseRingImageUri, flippedAssetUriMap, lineArtInnerClip,
@@ -214,6 +213,24 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     showCaseOverlay, transparentBackground, caseBaseImageUri, caseBackImageUri,
     caseLineImageUri, caseRingImageUri, caseMaskImageUri, onRenderReadyChange: setResourcesReady,
   });
+  const baseNodeKey = JSON.stringify(['base', caseDisplaySource]);
+  const overlayNodeKey = JSON.stringify(['overlay', caseOverlaySource]);
+  const { ready: templatesReady, onNodeState: onTemplateNodeState } = useCanvasNodeReadiness(
+    shouldClipLayersToCase ? [baseNodeKey, ...(caseOverlaySource ? [overlayNodeKey] : [])] : [],
+  );
+  const visibleElements = [...(showBackgroundLayer ? backgroundElements : []), ...(showForegroundLayer ? foregroundElements : [])];
+  const renderRevision = JSON.stringify([useSvgLayers, showBackgroundLayer, showForegroundLayer,
+    showBackgroundLayer ? backgroundScene : null, showForegroundLayer ? foregroundScene : null,
+    visibleElements.filter(element => element.visible).map(element =>
+      element.type === 'image' || element.type === 'cutout' ? assetUriMap[element.assetId] : undefined),
+    canvasWidth, canvasHeight, renderScale, renderScaleY, canvasOffsetX, canvasOffsetY,
+    renderContentOffsetX, renderContentOffsetY, lineArtInnerClip,
+    baseNodeKey, overlayNodeKey, caseRingSource, showRingLayer, ringAboveForeground,
+    backgroundLayerOpacity, activeTransformOverride, outlinePreview, textColorPreview, textStylePreview]);
+  const isCanvasReady = useCanvasCommittedReady(
+    resourcesReady && templatesReady && (useSvgLayers ? svgPreviewsReady : nativeLayersReady), renderRevision,
+  );
+  useEffect(() => { onRenderReadyChange?.(isCanvasReady); }, [isCanvasReady, onRenderReadyChange]);
   const gestureStartedAtRef = useRef<number | undefined>(undefined);
 
   /**
@@ -350,8 +367,12 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
 
         {shouldClipLayersToCase ? (
           <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
-            <Image
+            <CanvasReadyImage
+              nodeKey={baseNodeKey}
+              onNodeState={onTemplateNodeState}
               source={caseDisplaySource}
+              // Android 默认淡入会被快速离屏截图捕获，模板必须直接以最终透明度绘制。
+              fadeDuration={0}
               resizeMode={CASE_TEMPLATE_RESIZE_MODE}
               style={{
                 position: 'absolute',
@@ -405,6 +426,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
           </View>
         ) : (
           <DiyCanvasNativeLayers
+            onRenderReadyChange={setNativeLayersReady}
             backgroundElements={backgroundElements}
             foregroundElements={foregroundElements}
             selectedElement={selectedElement}
@@ -435,8 +457,11 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
 
         {shouldClipLayersToCase && caseOverlaySource ? (
           <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
-            <Image
+            <CanvasReadyImage
+              nodeKey={overlayNodeKey}
+              onNodeState={onTemplateNodeState}
               source={caseOverlaySource}
+              fadeDuration={0}
               resizeMode={CASE_TEMPLATE_RESIZE_MODE}
               style={{
                 position: 'absolute',

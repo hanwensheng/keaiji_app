@@ -282,6 +282,9 @@ export type DiyDraftProduct = {
  * 编辑器摘要，用于工艺页卡片回填。
  */
 export type DiyDraftSummary = {
+  /** 展示专用透明纹理；单层使用前景，双层使用背景和前景。 */
+  previewBackgroundTextureUri?: string;
+  previewForegroundTextureUri?: string;
   /** 是否已完成效果选择。 */
   hasEffectSelection: boolean;
   /** 是否已完成材质选择。 */
@@ -338,7 +341,23 @@ export type DiyDraftIndexItem = {
  * v3 文件/AsyncStorage 的平铺 JSON DTO，仅由存储与 mapping 边界使用。
  * 编辑器、页面、订单和工厂运行时统一使用 DiyDocument / DiyDraft。
  */
+export type DiyUploadedImage = {
+  accountScope: string;
+  localUri: string;
+  exportVersion: string;
+  remoteUri: string;
+};
+
 export type DiyStoredDraft = {
+  /** 与绘制输入及渲染器版本绑定；旧草稿缺省时重新生成一次。 */
+  printExportVersion?: string;
+  previewExportVersion?: string;
+  /** 按账号、用途及本地文件版本绑定的已成功上传结果。 */
+  uploadedImages?: Partial<Record<'preview' | 'print1' | 'print2', DiyUploadedImage>>;
+
+  /** 展示纹理独立于高清印刷图，旧草稿可缺省。 */
+  previewBackgroundTextureUri?: string;
+  previewForegroundTextureUri?: string;
   /** 数据结构版本。 */
   schemaVersion: number;
   /** 草稿唯一 ID。 */
@@ -399,6 +418,14 @@ export type DiyStoredDraft = {
 
 /** 导出、印刷图和工厂合成结果的嵌套契约；存储层平铺在 DiyStoredDraft。 */
 export type DiyExportResult = {
+  /** 与绘制输入及渲染器版本绑定；旧草稿缺省时重新生成一次。 */
+  printExportVersion?: string;
+  previewExportVersion?: string;
+  /** 按账号、用途及本地文件版本绑定的已成功上传结果。 */
+  uploadedImages?: Partial<Record<'preview' | 'print1' | 'print2', DiyUploadedImage>>;
+
+  previewBackgroundTextureUri?: string;
+  previewForegroundTextureUri?: string;
   renderedPreviewUri?: string;
   renderedPreviewRemoteUri?: string;
   printImg1Uri?: string;

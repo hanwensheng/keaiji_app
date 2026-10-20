@@ -1,6 +1,9 @@
+import { OverviewDesignPlaceholder } from './overview-design-placeholder';
+import { claimDiyDraftPreview } from '@/features/diy/image/draft-preview-warmup';
+import { createPreviewExportVersion } from '@/features/diy/export/snapshot';
 import type { DiyEditorOverviewProps } from '../index.type';
 
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -57,7 +60,8 @@ function hasVisibleContent(draft: DiyDraft, scene: DiySceneKey) {
   return draft.scenes[scene].elements.some((element) => element.visible);
 }
 
-export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, assetUriMap, submitting, previewing, onBack, onSelectScene, onEdit, onUpload, onPreview, onSwitchColorVariant, onNext, onSubmit }: DiyEditorOverviewProps) {
+export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, assetUriMap, fontsReady, submitting, previewing, onBack, onSelectScene, onEdit, onUpload, onPreview, onSwitchColorVariant, onNext, onSubmit }: DiyEditorOverviewProps) {
+  useEffect(() => { claimDiyDraftPreview(draft.draftId); }, [draft.draftId]);
   const { scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
 
@@ -85,6 +89,13 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, 
   // 画布按宽度等比缩放后的实际高度(220×460 → 231 宽时约 483)，略大于固定容器高度(475)。
   // 手势横带与图片均以该高度为准，保证图片底部、横带底部、圆点基准三者对齐。
   const canvasRenderHeight = scaleSize(DIY_CANVAS_HEIGHT) * canvasScale;
+  const readyKey = JSON.stringify([createPreviewExportVersion(draft), activeScene, phoneWidth, canvasRenderHeight]);
+  const [canvasReadyKey, setCanvasReadyKey] = useState<string>();
+  const handleCanvasReady = useCallback((ready: boolean) => {
+    if (ready) setCanvasReadyKey(readyKey);
+    else setCanvasReadyKey(undefined);
+  }, [readyKey]);
+
 
   /**
    * 机型颜色变体(modelImgList)轮播。
@@ -266,6 +277,7 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, 
           >
             <View style={{ width: phoneWidth, height: phoneHeight }}>
             <DiyEditorCanvas
+              onRenderReadyChange={handleCanvasReady}
               backgroundScene={draft.scenes.background}
               foregroundScene={draft.scenes.foreground}
               assetUriMap={assetUriMap}
@@ -289,6 +301,10 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, 
               caseRingImageUri={draft.product.caseRingImageUri}
               caseMaskImageUri={draft.product.caseMaskImageUri}
             />
+            {(hasBackground || hasForeground) ? (
+              <OverviewDesignPlaceholder key={readyKey} draft={draft} width={phoneWidth} height={canvasRenderHeight}
+                ready={canvasReadyKey === readyKey && fontsReady} />
+            ) : null}
             {!hasCurrentContent ? (
               <Pressable
                 onPress={() => {

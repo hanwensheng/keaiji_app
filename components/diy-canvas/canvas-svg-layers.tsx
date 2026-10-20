@@ -1,10 +1,9 @@
-import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useId, useMemo, useRef } from 'react';
 import { getDiyRenderedElement, type DiyCanvasPreview } from './rendered-element';
 import Svg, {
   ClipPath,
   Defs,
   G,
-  Image as SvgImage,
   Mask,
   Rect,
 } from 'react-native-svg';
@@ -16,6 +15,8 @@ import type { DiyElement, DiyScene } from '@/features/diy/document/types';
 
 import { useCanvasPreviewUris } from './use-canvas-preview-uris';
 import { DiyCanvasSvgElement } from './canvas-svg-element';
+import { CanvasReadySvgImage } from './canvas-ready-image';
+import { getCanvasImageNodeKey, getCanvasOutlineNodeKey, getSvgImageRevision, useCanvasNodeReadiness } from './use-canvas-node-readiness';
 
 type DiyCanvasSvgLayersProps = DiyCanvasPreview & {
   backgroundScene: DiyScene;
@@ -117,32 +118,20 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
   ];
   // Hook 始终调用；关闭预览准备时直接消费原图，不读取共享低清缓存。
   const previewUris = useCanvasPreviewUris(requestedPreviewUris, usePreviewAssets);
-  const [loadedOriginalUris, setLoadedOriginalUris] = useState<Record<string, boolean>>({});
-  const handleOriginalReady = useCallback((uri: string) => {
-    setLoadedOriginalUris((current) => current[uri] ? current : { ...current, [uri]: true });
-  }, []);
-  const [loadedOutlineUris, setLoadedOutlineUris] = useState<Record<string, boolean>>({});
-  const handleOutlineReady = useCallback((uri: string) => {
-    setLoadedOutlineUris((current) => current[uri] ? current : { ...current, [uri]: true });
-  }, []);
-  const areOutlinesReady = usePreviewAssets || visibleElements.every((sourceElement) => {
-    const element = getDiyRenderedElement(sourceElement, { outlinePreview });
-    return !element.visible || element.type !== 'cutout' ||
-      !(element.outlineWidth && element.outlineColor) ||
-      Boolean(loadedOutlineUris[assetUriMap[element.assetId]]);
-  });
-  const hasOriginalSources = usePreviewAssets || visibleElements.every((element) =>
-    !element.visible || (element.type !== 'image' && element.type !== 'cutout' && element.type !== 'sticker') ||
-    Boolean(element.type === 'sticker' ? element.imageUri : assetUriMap[element.assetId]));
-  // 原图先挂载才能触发 onLoad；截图仍等待全部可见图片加载，再由队列等待布局。
-  // 图片加载失败不冒充 ready，沿用导出队列的超时/失败解锁流程。
-  const arePreviewsReady = hasOriginalSources && areOutlinesReady && requestedPreviewUris.every((uri) =>
-    usePreviewAssets ? Boolean(previewUris[uri]) : Boolean(loadedOriginalUris[uri]));
-  useEffect(() => {
-    onPreviewReadyChange?.(arePreviewsReady);
-  }, [arePreviewsReady, onPreviewReadyChange]);
+  const resolveElementUri = (element: DiyElement) => {
+    const sourceUri = element.type === 'image' || element.type === 'cutout'
+      ? assetUriMap[element.assetId] : element.type === 'sticker' ? element.imageUri : undefined;
+    const flipX = element.transform.flipX ?? false, flipY = element.transform.flipY ?? false;
+    const uri = sourceUri && (flipX || flipY) && usePreviewAssets
+      ? flippedAssetUriMap[getDiyFlippedImageVariantKey(sourceUri, flipX, flipY)] : sourceUri;
+    return uri ? (usePreviewAssets ? previewUris[uri] : uri) : undefined;
+  };
+  const hasSources = visibleElements.every(element => !element.visible || element.type === 'text' ||
+    Boolean(resolveElementUri(element)));
+  const resourcesPrepared = hasSources && (!usePreviewAssets || requestedPreviewUris.every(uri => Boolean(previewUris[uri])));
   const hasPreparedFrameRef = useRef(false);
-  if (arePreviewsReady) hasPreparedFrameRef.current = true;
+  // 资源齐备就挂载节点，之后等每个节点 onLoad；不能反过来等 onLoad 才挂载。
+  if (resourcesPrepared) hasPreparedFrameRef.current = true;
   const maskUri = typeof maskSource === 'object'
     ? (usePreviewAssets ? previewUris[maskSource.uri] ?? maskSource.uri : maskSource.uri)
     : undefined;
@@ -151,6 +140,23 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
     ? (usePreviewAssets ? previewUris[ringImageUri] ?? ringImageUri : ringImageUri)
     : undefined;
   const ringSource = useMemo(() => ringUri ? { uri: ringUri } : undefined, [ringUri]);
+  const maskNodeKey = JSON.stringify(['mask', boundedMaskSource]);
+  const ringNodeKey = JSON.stringify(['ring', ringAboveForeground, ringSource]);
+  const requiredNodes = visibleElements.filter(element => element.visible).flatMap(source => {
+    const element = getDiyRenderedElement(source, { activeTransformOverride, outlinePreview });
+    if (element.type === 'text') return [];
+    const uri = resolveElementUri(element);
+    return [getCanvasImageNodeKey(element, uri, getSvgImageRevision(element, 'main')),
+      ...(element.type === 'cutout' && element.outlineWidth && element.outlineColor
+        ? [getCanvasOutlineNodeKey(element, uri)] : [])];
+  });
+  if (maskSource) requiredNodes.push(maskNodeKey);
+  if (showRingLayer && ringImageUri) requiredNodes.push(ringNodeKey);
+  const { ready: nodesReady, onNodeState } = useCanvasNodeReadiness(requiredNodes);
+  const arePreviewsReady = resourcesPrepared && nodesReady;
+  useEffect(() => {
+    onPreviewReadyChange?.(arePreviewsReady);
+  }, [arePreviewsReady, onPreviewReadyChange]);
   const reactId = useId();
   const maskId = `diy-case-mask-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const outlineClipId = `diy-case-outline-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -175,25 +181,16 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
     const element = getDiyRenderedElement(sourceElement, {
       activeTransformOverride, outlinePreview, textColorPreview, textStylePreview,
     });
-    const sourceUri = element.type === 'image' || element.type === 'cutout'
-      ? assetUriMap[element.assetId]
-      : element.type === 'sticker' ? element.imageUri : undefined;
-    const flipX = element.transform.flipX ?? false;
-    const flipY = element.transform.flipY ?? false;
     // 预览模式仅使用已就绪的烘焙变体；原图导出模式保留 SVG 负缩放，避免生成高清翻转副本。
-    const uri = sourceUri && (flipX || flipY) && usePreviewAssets
-      ? flippedAssetUriMap[getDiyFlippedImageVariantKey(sourceUri, flipX, flipY)]
-      : sourceUri;
     return (
       <DiyCanvasSvgElement
         key={`${keyPrefix}:${element.id}`}
         element={element}
         layerOpacity={layerOpacity}
         keyPrefix={keyPrefix}
-        uri={uri ? (usePreviewAssets ? previewUris[uri] : uri) : undefined}
+        uri={resolveElementUri(element)}
         imageFlipBaked={usePreviewAssets}
-        onImageReady={usePreviewAssets ? undefined : handleOriginalReady}
-        onOutlineReady={usePreviewAssets ? undefined : handleOutlineReady}
+        onNodeState={onNodeState}
       />
     );
   };
@@ -258,10 +255,10 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
           maskUnits="userSpaceOnUse"
           maskContentUnits="userSpaceOnUse"
           maskType="alpha">
-          <SvgImage
+          <CanvasReadySvgImage
+            nodeKey={maskNodeKey}
+            onNodeState={onNodeState}
             href={boundedMaskSource}
-            onLoad={typeof maskSource === 'object' && !usePreviewAssets
-              ? () => handleOriginalReady(maskSource.uri) : undefined}
             x={0}
             y={0}
             width={DIY_CANVAS_WIDTH}
@@ -279,19 +276,18 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
         ) : null}
         <G clipPath={innerClip ? `url(#${outlineClipId})` : undefined}>
           <G mask={maskSource ? `url(#${maskId})` : undefined}>
-            {showBackgroundLayer
-              ? backgroundScene.elements.map((element) =>
-                  renderElement(element, backgroundLayerOpacity)
-                )
-              : null}
+            {showBackgroundLayer ? <G opacity={backgroundLayerOpacity}>
+              {backgroundScene.elements.map(element => renderElement(element, 1))}
+            </G> : null}
             {/* 磁环线稿是纯视觉参考，绝不能参与点击命中；否则整画布会被这块
                 非交互的透明图占住，导致下层元素点选不到（RNSVG 命中会优先
                 返回覆盖在上的形状）。pointerEvents=none 后点击穿透到元素/空白。 */}
             {!ringAboveForeground && showRingLayer && ringImageUri ? (
-              <SvgImage
+              <CanvasReadySvgImage
+                nodeKey={ringNodeKey}
+                onNodeState={onNodeState}
                 pointerEvents="none"
                 href={ringSource}
-                onLoad={!usePreviewAssets && ringImageUri ? () => handleOriginalReady(ringImageUri) : undefined}
                 x={0}
                 y={0}
                 width={DIY_CANVAS_WIDTH}
@@ -303,10 +299,11 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
               ? foregroundScene.elements.map((element) => renderElement(element, 1))
               : null}
             {ringAboveForeground && showRingLayer && ringImageUri ? (
-              <SvgImage
+              <CanvasReadySvgImage
+                nodeKey={ringNodeKey}
+                onNodeState={onNodeState}
                 pointerEvents="none"
                 href={ringSource}
-                onLoad={!usePreviewAssets && ringImageUri ? () => handleOriginalReady(ringImageUri) : undefined}
                 x={0}
                 y={0}
                 width={DIY_CANVAS_WIDTH}

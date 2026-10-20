@@ -51,7 +51,7 @@ function setup(capture, mode = 'dual') {
   const run = vm.runInNewContext(compile('(' + callback.getText(source) + ')'), {
     mountedRef: { current: true }, releaseCapture: () => {},
     useCallback: fn => fn, getCurrentDraft: () => current, isDualMode: mode === 'dual',
-    ...production, waitForNextFrame: async () => {},
+    ...production, isDiyExportFileAvailable: () => true, case3dTrace: () => {}, waitForNextFrame: async () => {},
     captureCanvasForExport: (snapshot, layer, result) => capture(snapshot, layer, result, current),
     setExportLayerMode: mode => resets.push(mode),
   });
@@ -89,6 +89,22 @@ test('保存时间/派生成图/活动场景变化不废弃截图，图层/商�
     assert.equal(isExportSnapshotCurrent(snapshot, edited), false);
   }
   assert.equal(isExportSnapshotCurrent(snapshot, null), false);
+});
+
+test('展示快照复用持久预览，旧素材回退原图；印刷始终读取原图且签名仍校验完整草稿', () => {
+  const current = draft();
+  current.assets[0].previewUri = 'file:///preview.png';
+  current.assets.push({ id: 'legacy', uri: 'file:///legacy.png' });
+  const preview = buildExportSnapshot(current, 'dual', 'preview');
+  const print = buildExportSnapshot(current, 'dual');
+  assert.equal(preview.assetUris.asset, 'file:///preview.png');
+  assert.equal(preview.assetUris.legacy, 'file:///legacy.png');
+  assert.equal(preview.draft.assets[0].uri, 'file:///original-v1.png');
+  assert.equal(print.assetUris.asset, 'file:///original-v1.png');
+  assert.equal(preview.signature, print.signature);
+  assert.equal(isExportSnapshotCurrent(preview, current), true);
+  current.assets[0].uri = 'file:///original-v2.png';
+  assert.equal(isExportSnapshotCurrent(preview, current), false);
 });
 
 for (const mode of ['single', 'dual']) {
@@ -200,4 +216,32 @@ test('两处正式隐藏画布接收快照素材与模式，生产画布绘制�
     assert.equal(drawing.props.showForegroundLayer, true);
     assert.equal(component.WorkspaceExportCanvas({ ...props, exportCanvasMounted: false }), null);
   }
+});
+
+test('制作文件版本忽略保存时间与活动场景；旧草稿、缺图和任何绘制输入变化均拒绝复用', () => {
+  const current = draft('dual');
+  Object.assign(current.exports, { renderedPreviewUri: 'preview', printImg1Uri: 'bg', printImg2Uri: 'fg',
+    printExportVersion: production.createPrintExportVersion(current) });
+  const exists = uri => uri !== 'missing';
+  assert.ok(production.getReusablePrintExports(current, exists));
+  current.updatedAt = 'autosaved'; current.activeScene = 'foreground';
+  assert.ok(production.getReusablePrintExports(current, exists));
+  for (const alter of [value => { delete value.exports.printExportVersion; },
+    value => { value.exports.printImg2Uri = 'missing'; },
+    value => { value.scenes.foreground.elements[0].text = '改字'; },
+    value => { value.product.caseMaskImageUri = 'different'; },
+    value => { value.assets[0].uri = 'new-source'; }]) {
+    const changed = JSON.parse(JSON.stringify(current)); alter(changed);
+    assert.equal(production.getReusablePrintExports(changed, exists), null);
+  }
+});
+
+test('图库新增未引用素材及对象键顺序变化不使制作版本过期，画布原图变化仍失效', () => {
+  const current = draft();
+  const version = production.createPrintExportVersion(current);
+  current.assets.push({ id: 'unused-library-result', uri: 'file:///new-cutout.png' });
+  current.product = { caseLineImageUri: current.product.caseLineImageUri, craftMode: 'dual' };
+  assert.equal(production.createPrintExportVersion(current), version);
+  current.assets[0].uri = 'file:///new-visible-image.png';
+  assert.notEqual(production.createPrintExportVersion(current), version);
 });

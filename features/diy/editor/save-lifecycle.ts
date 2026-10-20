@@ -111,6 +111,8 @@ export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditor
    */
   const saveNow = useCallback(async (options?: {
     expectedExportSignature?: string;
+    printExportVersion?: string;
+    previewExportVersion?: string;
     /** 截图所属页面后台/卸载后，不再回填或触发后续导航。 */
     isExportCancelled?: () => boolean;
     printImg1RemoteUri?: string;
@@ -119,6 +121,8 @@ export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditor
     printImg2Uri?: string;
     renderedPreviewRemoteUri?: string;
     renderedPreviewUri?: string;
+    previewBackgroundTextureUri?: string;
+    previewForegroundTextureUri?: string;
     showSavingIndicator?: boolean;
   }) => {
     const currentDraft = draftRef.current;
@@ -145,14 +149,28 @@ export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditor
         const latest = draftRef.current;
         if (!mountedRef.current || options?.isExportCancelled?.() || !latest || createExportSignature(latest) !== expectedSignature) return null;
         const nextDraft = cloneDraft(latest);
+        const printFilesChanged = (options?.printImg1Uri !== undefined && options.printImg1Uri !== nextDraft.exports.printImg1Uri) ||
+          (options?.printImg2Uri !== undefined && options.printImg2Uri !== nextDraft.exports.printImg2Uri);
+        if (printFilesChanged) nextDraft.exports.printExportVersion = options?.printExportVersion;
+        if (options?.previewBackgroundTextureUri !== undefined) {
+          nextDraft.exports.previewBackgroundTextureUri = options.previewBackgroundTextureUri;
+        }
+        if (options?.previewForegroundTextureUri !== undefined) {
+          nextDraft.exports.previewForegroundTextureUri = options.previewForegroundTextureUri;
+        }
+
+        if (options?.printExportVersion !== undefined) nextDraft.exports.printExportVersion = options.printExportVersion;
+        if (options?.previewExportVersion !== undefined) nextDraft.exports.previewExportVersion = options.previewExportVersion;
 
         // 截图返回值仍是轻量输出 DTO；只在这里写入唯一文档的 exports，
         // 不将输出字段展开到草稿顶层，也不额外维护一份导出状态。
         if (options?.renderedPreviewUri !== undefined) {
+          const changed = nextDraft.exports.renderedPreviewUri !== options.renderedPreviewUri;
           nextDraft.exports.renderedPreviewUri = options.renderedPreviewUri;
+          if (changed && nextDraft.exports.uploadedImages) delete nextDraft.exports.uploadedImages.preview;
           // 本地重新导出的合成图代表最新设计，旧远端缩略图必须失效。
           // 否则订单确认会优先展示旧图，出现设计已变但商品仍是裸机的情况。
-          if (options?.renderedPreviewRemoteUri === undefined) {
+          if (changed && options?.renderedPreviewRemoteUri === undefined) {
             nextDraft.exports.renderedPreviewRemoteUri = undefined;
           }
         }
@@ -160,8 +178,10 @@ export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditor
           nextDraft.exports.renderedPreviewRemoteUri = options.renderedPreviewRemoteUri;
         }
         if (options?.printImg1Uri !== undefined) {
+          const changed = nextDraft.exports.printImg1Uri !== options.printImg1Uri;
           nextDraft.exports.printImg1Uri = options.printImg1Uri;
-          if (options?.printImg1RemoteUri === undefined) {
+          if (changed && nextDraft.exports.uploadedImages) delete nextDraft.exports.uploadedImages.print1;
+          if (changed && options?.printImg1RemoteUri === undefined) {
             nextDraft.exports.printImg1RemoteUri = undefined;
           }
         }
@@ -169,8 +189,10 @@ export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditor
           nextDraft.exports.printImg1RemoteUri = options.printImg1RemoteUri;
         }
         if (options?.printImg2Uri !== undefined) {
+          const changed = nextDraft.exports.printImg2Uri !== options.printImg2Uri;
           nextDraft.exports.printImg2Uri = options.printImg2Uri;
-          if (options?.printImg2RemoteUri === undefined) {
+          if (changed && nextDraft.exports.uploadedImages) delete nextDraft.exports.uploadedImages.print2;
+          if (changed && options?.printImg2RemoteUri === undefined) {
             nextDraft.exports.printImg2RemoteUri = undefined;
           }
         }
@@ -179,7 +201,7 @@ export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditor
         }
         // 印刷图已更新，旧的工厂合成图（定位图叠加）随之失效。
         // 必须重置状态(含输入指纹)，否则订单确认页会复用上次合成的旧成图。
-        if (options?.printImg1Uri !== undefined || options?.printImg2Uri !== undefined) {
+        if (printFilesChanged) {
           resetDraftFactoryComposite(nextDraft);
         }
         nextDraft.updatedAt = createNowIsoString();

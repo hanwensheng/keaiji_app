@@ -442,6 +442,8 @@ export function buildDraftSummary(draft: DiyDraft): DiyDraftSummary {
     backgroundLayerOpacity: 1,
     coverPreviewUri: draft.exports.renderedPreviewUri ?? previewAsset?.uri,
     renderedPreviewUri: draft.exports.renderedPreviewUri,
+    previewBackgroundTextureUri: draft.exports.previewBackgroundTextureUri,
+    previewForegroundTextureUri: draft.exports.previewForegroundTextureUri,
     renderedPreviewRemoteUri: draft.exports.renderedPreviewRemoteUri,
     printImg1Uri: draft.exports.printImg1Uri,
     printImg1RemoteUri: draft.exports.printImg1RemoteUri,

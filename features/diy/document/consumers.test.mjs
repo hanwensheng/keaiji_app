@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { loadDiyModule } from '../../../components/screens/craft/diy/workspace/test-utils/diy-modules.mjs';
+const { resolveDiyOrderUploads } = loadDiyModule('@/features/order/print-image-upload');
 
 function functions(path, names, dependencies = {}) {
   const source = ts.createSourceFile(path, readFileSync(new URL(path, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
@@ -32,7 +34,11 @@ for (const mode of ['single', 'dual']) for (const ring of [false, true]) {
     const current = draft(mode, ring);
     const uploads = [];
     const saves = [];
-    const api = functions('../../order/repository.ts', ['resolveOrderPrintImages', 'resolveDraftCraftMode', 'uploadOrderPrintImage', 'createOrderDesignSignature'], {
+    const api = functions('../../order/repository.ts', ['resolveOrderPrintImages', 'resolveDraftCraftMode', 'createOrderDesignSignature'], {
+      resolveDiyOrderUploads,
+      getCurrentAccountStorageScope: async () => 'user-test',
+      loadDiyDraft: async () => current,
+      updatePersistedDiyDraft: async (_, update) => { const value = await update(current); saves.push(value); return value; },
       uploadImageToRemote: async input => { uploads.push(input); return { showUrl: 'https://uploaded/' + input.uri }; },
       toRemoteImageUri: uri => uri?.startsWith('https://') ? uri : undefined,
       saveDiyDraft: async value => { saves.push(value); return value; },
@@ -45,7 +51,7 @@ for (const mode of ['single', 'dual']) for (const ring of [false, true]) {
     assert.deepEqual(uploads.map(item => item.uri), mode === 'dual' ? ['preview', 'design-1', 'design-2'] : ['preview', 'design-1']);
     assert.equal(current.exports.printImg1RemoteUri, result.printImg1);
     assert.equal(current.printImg1RemoteUri, undefined);
-    assert.equal(saves.length, 1);
+    assert.equal(saves.length, mode === 'dual' ? 3 : 2);
     assert.equal(api.createOrderDesignSignature(current), before);
   });
 }

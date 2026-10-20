@@ -58,6 +58,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     draftId?: string | string[];
     model?: string | string[];
     brand?: string | string[];
+    submitOnReady?: string | string[];
   }>();
   const canvasRef = useRef<View>(null);
   const selectedElementRef = useRef<DiyElement | undefined>(undefined);
@@ -81,6 +82,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
   const modelName = pickFirstParam(params.model)?.trim() || undefined;
   const brandName = pickFirstParam(params.brand)?.trim() || undefined;
   const routeDraftId = pickFirstParam(params.draftId) || undefined;
+  const submitOnReady = pickFirstParam(params.submitOnReady) === '1';
   const baseContentHeight = scaleSize(DIY_EDITOR_CONTENT_HEIGHT);
   const editorContentScale =
     editorViewportHeight > 0
@@ -154,7 +156,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
   // 同一个导出 Hook 服务保存、预览和提交，保持原串行队列和同步快照来源。
   const { exportCanvasRef, exportTextureAtlasRef, exportCanvasReadyRef,
     exportLayerMode, exportCanvasMounted, exportDraftSnapshot, exportAssetUriMap, exportCraftMode, exportCanvasSize,
-    captureOrderPrintImages, captureOrderPrintImagesForSubmit, capturePreviewTextures, exportRenderId, exportPreviewScene, onExportRenderReadyChange } = useDiyExport({ getCurrentDraft, isDualMode });
+    captureDraftPreviewImages, captureOrderPrintImagesForSubmit, capturePreviewTextures, exportRenderId, exportPreviewScene, onExportRenderReadyChange } = useDiyExport({ getCurrentDraft, isDualMode });
   const shouldShowFineEditorRingLayer = Boolean(
     draft?.product.caseRingImageUri &&
       draft.product.materialVariantKey?.toLowerCase() === "mag-safe",
@@ -203,7 +205,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
   });
   const { outlinePreview } = imageOutlineEditor;
   const { textColorPreview, textStylePreview } = textEditor;
-  useWorkspaceFonts(draft);
+  const fontsReady = useWorkspaceFonts(draft);
   const hasEditableContent = useMemo(
     () =>
       Boolean(
@@ -453,7 +455,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
 
   // 保存事务与恢复检查点共用唯一截图入口，原生选图状态仍由本页生产。
   const { handleSave } = useWorkspaceSave({
-    captureOrderPrintImages,
+    captureDraftPreviewImages,
     saveNow,
     isDualMode,
     checkpoint: { hasEditableContent, nativePickerActiveRef, submitting, leaving, previewOpeningRef },
@@ -524,11 +526,13 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     };
   }, []);
 
-  const { handleSubmit, handleRequestSubmit, missingForegroundConfirmVisible,
+  const { autoSubmitWaiting, submitExportStage, handleSubmit, handleRequestSubmit, missingForegroundConfirmVisible,
     setMissingForegroundConfirmVisible } = useWorkspaceSubmit({
     router, draft, getCurrentDraft, submitDraft, captureOrderPrintImagesForSubmit,
     closeAllEditorPopups, mode: effectiveMode, isDualMode, hasEditableContent, leaving,
     submitting, setSubmitting,
+    autoSubmitDraftId: !isLoading && fontsReady && submitOnReady
+      ? routeDraftId : undefined,
   });
 
   const handlePressSelectedText = useCallback(() => {
@@ -700,6 +704,10 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     exportCraftMode,
     exportCanvasSize,
     submitting,
+    fontsReady,
+    submitLoading: submitting || (submitOnReady && (isLoading || !fontsReady || autoSubmitWaiting)),
+    submitLoadingLabel: ({ prepare: '正在准备设计', check: '正在检查制作文件',
+      background: '正在生成高清背景图', foreground: '正在生成高清前景图', save: '正在保存设计' })[submitExportStage],
     leaving,
     previewing,
     leaveConfirmVisible,
@@ -725,7 +733,8 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     canvasFrameTop,
     opacitySliderTop,
     draft,
-    isLoading,
+    // 首页提交等待字体期间保持加载页，避免可编辑首帧与随后自动导出交错。
+    isLoading: isLoading || (submitOnReady && !fontsReady),
     isCuttingOut,
     uiState,
     selectedElement,

@@ -313,6 +313,19 @@ export async function duplicateDiyDraft(draftId: string) {
         fileName: `print_img_2${resolveAssetExtension({ uri: nextDraft.exports.printImg2Uri })}`,
       }) ?? nextDraft.exports.printImg2Uri;
   }
+  for (const key of ['previewBackgroundTextureUri', 'previewForegroundTextureUri'] as const) {
+    const uri = nextDraft.exports[key];
+    if (uri) {
+      // 副本独立持有展示纹理，删除原草稿不影响副本预览。
+      nextDraft.exports[key] = copyDraftFileToDirectory({
+        sourceUri: uri, directory: draftDirectory,
+        fileName: `${key}${resolveAssetExtension({ uri })}`,
+      }) ?? uri;
+    }
+  }
+  nextDraft.exports.printExportVersion = undefined;
+  nextDraft.exports.previewExportVersion = undefined;
+  nextDraft.exports.uploadedImages = undefined;
   return saveDiyDraft(nextDraft);
 }
 
@@ -428,6 +441,54 @@ async function upsertDraftIndex(draft: DiyDraft) {
   });
 }
 
+/** 仅在同草稿写队列内部调用。 */
+async function persistDiyDraftSnapshot(draft: DiyDraft) {
+  const nextDraft = cloneDraft(draft);
+  nextDraft.schemaVersion = DIY_DRAFT_SCHEMA_VERSION;
+  nextDraft.updatedAt = nextDraft.updatedAt || createNowIsoString();
+  nextDraft.summary = buildDraftSummary(nextDraft);
+
+  // 领域文档始终嵌套，只有写 JSON 时展平；不升级 schema、不搬迁已有 v3 文件。
+  // 返回值和索引继续由同一份 nextDraft 派生，避免把存储 DTO 回填到编辑状态。
+  if (IS_WEB) {
+    await AsyncStorage.setItem(getDraftStorageKey(nextDraft.draftId), JSON.stringify(fromDiyDocument(nextDraft)));
+  } else {
+    const { draftDirectory } = ensureDraftDirectories(nextDraft.draftId);
+    persistDraftRenderedImages(nextDraft, draftDirectory);
+    nextDraft.summary = buildDraftSummary(nextDraft);
+    const file = getDraftFile(nextDraft.draftId);
+
+    if (!file.exists) {
+      file.create({ intermediates: true, overwrite: true });
+    }
+
+    file.write(JSON.stringify(fromDiyDocument(nextDraft), null, 2));
+  }
+
+  await upsertDraftIndex(nextDraft);
+
+  return nextDraft;
+}
+
+/** 在同一写队列内重读并修改，上传晚到结果不能覆盖新设计或复活已删除草稿。 */
+export async function updatePersistedDiyDraft(draftId: string,
+  update: (latest: DiyDraft) => Promise<DiyDraft | null>) {
+  const generation = draftStorageGeneration;
+  const previous = draftSaveQueues.get(draftId) ?? Promise.resolve();
+  const task = previous.catch(() => undefined).then(async () => {
+    if (generation !== draftStorageGeneration || clearedDraftIds.has(draftId)) return null;
+    const latest = await loadDiyDraftFile(draftId);
+    if (!latest) return null;
+    const next = await update(latest);
+    if (!next || next.draftId !== draftId || generation !== draftStorageGeneration || clearedDraftIds.has(draftId)) return null;
+    return persistDiyDraftSnapshot(next);
+  });
+  const entry = task.then(() => undefined, () => undefined);
+  draftSaveQueues.set(draftId, entry);
+  try { return await task; }
+  finally { if (draftSaveQueues.get(draftId) === entry) draftSaveQueues.delete(draftId); }
+}
+
 /**
  * 同一草稿串行保存：克隆 → 持久化导出图 → 写 JSON → 更新索引。
  * 上次保存失败不阻断下一次；返回保存后的克隆，不原位改变调用方对象。
@@ -448,31 +509,7 @@ export async function saveDiyDraft(draft: DiyDraft) {
       return cloneDraft(draft);
     }
 
-    const nextDraft = cloneDraft(draft);
-    nextDraft.schemaVersion = DIY_DRAFT_SCHEMA_VERSION;
-    nextDraft.updatedAt = nextDraft.updatedAt || createNowIsoString();
-    nextDraft.summary = buildDraftSummary(nextDraft);
-
-    // 领域文档始终嵌套，只有写 JSON 时展平；不升级 schema、不搬迁已有 v3 文件。
-    // 返回值和索引继续由同一份 nextDraft 派生，避免把存储 DTO 回填到编辑状态。
-    if (IS_WEB) {
-      await AsyncStorage.setItem(getDraftStorageKey(nextDraft.draftId), JSON.stringify(fromDiyDocument(nextDraft)));
-    } else {
-      const { draftDirectory } = ensureDraftDirectories(nextDraft.draftId);
-      persistDraftRenderedImages(nextDraft, draftDirectory);
-      nextDraft.summary = buildDraftSummary(nextDraft);
-      const file = getDraftFile(nextDraft.draftId);
-
-      if (!file.exists) {
-        file.create({ intermediates: true, overwrite: true });
-      }
-
-      file.write(JSON.stringify(fromDiyDocument(nextDraft), null, 2));
-    }
-
-    await upsertDraftIndex(nextDraft);
-
-    return nextDraft;
+    return persistDiyDraftSnapshot(draft);
   });
   const queueEntry = saveTask.then(() => undefined, () => undefined);
   draftSaveQueues.set(draftId, queueEntry);

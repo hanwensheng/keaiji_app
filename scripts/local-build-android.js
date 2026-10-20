@@ -429,7 +429,7 @@ function buildApk(options, env) {
 }
 
 function applyNativePatches(env) {
-  run(process.execPath, [path.join('scripts', 'patch-ali-auth-modern.js'), '--strict'], { env });
+  run(process.execPath, [path.join('scripts', 'patch-native-dependencies.js'), '--strict'], { env });
 }
 
 function parsePositiveInteger(value, label) {

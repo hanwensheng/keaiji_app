@@ -589,6 +589,8 @@ for (const web of [false, true]) test((web ? 'Web' : '原生') + '：嵌套文�
   const draft = await r.storage.createDiyDraft({ modelName: '契约测试', craftMode: 'dual' });
   draft.exports = {
     renderedPreviewUri: 'data:image/png;base64,cHJldmlldw==',
+    previewBackgroundTextureUri: 'data:image/png;base64,Ymc=',
+    previewForegroundTextureUri: 'data:image/png;base64,Zmc=',
     printImg1Uri: 'data:image/png;base64,Ymc=', printImg2Uri: 'data:image/png;base64,Zmc=',
     printImg1RemoteUri: 'https://print-1', printImg2RemoteUri: 'https://print-2',
     factoryCompositeStatus: 'ready', factoryCompositeImg1Uri: 'file:///factory-1',
@@ -619,4 +621,56 @@ test('不同草稿索引读改写串行，不丢并发新增的草稿', async ()
   assert.equal((await r.storage.readDiyDraftIndex()).length, 3);
   await Promise.all(drafts.map(draft => r.storage.deleteDiyDraft(draft.draftId)));
   assert.equal((await r.storage.readDiyDraftIndex()).length, 0);
+});
+
+test('展示纹理落盘重开、复制独立持有、设计清空后失效，全程不需要印刷图', async () => {
+  const r = createRuntime();
+  const draft = await r.storage.createDiyDraft({ modelName: '展示图草稿', craftMode: 'dual' });
+  for (const [key, name] of [['renderedPreviewUri', 'cover'], ['previewBackgroundTextureUri', 'bg'], ['previewForegroundTextureUri', 'fg']]) {
+    const uri = `file:///tmp-${name}.png`;
+    r.files.set(uri, new Uint8Array([1, 2, 3]));
+    draft.exports[key] = uri;
+  }
+  const saved = await r.storage.saveDiyDraft(draft);
+  for (const uri of Object.values(saved.exports).filter(uri => typeof uri === 'string' && uri.startsWith('file:'))) {
+    assert.ok(uri.includes('/' + draft.draftId + '/'));
+    assert.ok(r.files.has(uri));
+  }
+  for (const name of ['cover', 'bg', 'fg']) r.files.delete(`file:///tmp-${name}.png`);
+  const reopened = await r.storage.loadDiyDraft(draft.draftId);
+  assert.equal(reopened.exports.previewBackgroundTextureUri, saved.exports.previewBackgroundTextureUri);
+  assert.equal(reopened.summary.previewForegroundTextureUri, saved.exports.previewForegroundTextureUri);
+  assert.equal(reopened.exports.printImg1Uri, undefined);
+  assert.equal(reopened.exports.printImg2Uri, undefined);
+  const duplicate = await r.storage.duplicateDiyDraft(draft.draftId);
+  await r.storage.deleteDiyDraft(draft.draftId);
+  const independent = await r.storage.loadDiyDraft(duplicate.draftId);
+  for (const key of ['previewBackgroundTextureUri', 'previewForegroundTextureUri']) {
+    assert.ok(independent.exports[key].includes('/' + duplicate.draftId + '/'));
+    assert.ok(r.files.has(independent.exports[key]));
+  }
+  const cleared = await r.session.clearDraftDesign(duplicate.draftId);
+  assert.equal(cleared.exports.previewBackgroundTextureUri, undefined);
+  assert.equal(cleared.exports.previewForegroundTextureUri, undefined);
+});
+
+test('上传回填在草稿写队列内重读，不丢并发成功项，旧版本和已删除草稿不回填', async () => {
+  const r = createRuntime(true);
+  const draft = await r.storage.createDiyDraft({ modelName: 'test', craftMode: 'dual' });
+  await Promise.all(['preview', 'print1'].map(purpose => r.storage.updatePersistedDiyDraft(draft.draftId, async latest => {
+    latest.exports.uploadedImages = { ...latest.exports.uploadedImages, [purpose]: {
+      accountScope: 'user-test', localUri: purpose, exportVersion: 'test', remoteUri: 'https://test/' + purpose } };
+    return latest;
+  })));
+  const latest = await r.storage.loadDiyDraft(draft.draftId);
+  assert.deepEqual(Object.keys(latest.exports.uploadedImages).sort(), ['preview', 'print1']);
+  latest.product.modelName = 'new-design';
+  await r.storage.saveDiyDraft(latest);
+  assert.equal(await r.storage.updatePersistedDiyDraft(draft.draftId, async value =>
+    value.product.modelName === 'test' ? value : null), null);
+  assert.equal((await r.storage.loadDiyDraft(draft.draftId)).product.modelName, 'new-design');
+  const duplicate = await r.storage.duplicateDiyDraft(draft.draftId);
+  assert.equal(duplicate.exports.uploadedImages, undefined);
+  await r.storage.deleteDiyDraft(draft.draftId);
+  assert.equal(await r.storage.updatePersistedDiyDraft(draft.draftId, async value => value), null);
 });

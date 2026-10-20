@@ -6,7 +6,7 @@ import { orderApi, orderReviewApi, userRefundApplyApi } from '@/api/modules';
 import type { OrdOrderBean, OrdOrderBeanAO } from '@/api/modules/openapi-types';
 import { getCurrentAccountStorageScope, normalizePhoneNumber } from '@/features/account/repository';
 import { backfillDiyDraftCatalogIdentity } from '@/features/diy/draft/catalog-identity';
-import { loadDiyDraft, saveDiyDraft } from '@/features/diy/draft';
+import { loadDiyDraft, updatePersistedDiyDraft } from '@/features/diy/draft';
 import type { DiyCraftMode, DiyDraft } from '@/features/diy/document/types';
 import { uploadImageToRemote } from '@/features/app-cache/upload-repository';
 import { getCachedGeneralSetting } from '@/features/general-setting/repository';
@@ -38,6 +38,7 @@ import type {
   SubmitOrderReviewInput,
 } from './types';
 import { isPaymentConfirmedOrderStatus } from './display-status';
+import { resolveDiyOrderUploads, createOrderUploadSourceSignature } from './print-image-upload';
 import { resolveOrderPaymentDeadlineAt } from './payment-deadline';
 
 const ORDER_RECORDS_STORAGE_KEY = 'order.records.v1';
@@ -1250,25 +1251,6 @@ function resolveDraftCraftMode(draft: DiyDraft | null): DiyCraftMode {
   return draft?.product.craftMode === 'dual' ? 'dual' : 'single';
 }
 
-async function uploadOrderPrintImage(input: {
-  fileName: string;
-  localUri?: string;
-  remoteUri?: string;
-}) {
-  // 本地文件是当前草稿最新导出；存在本地图时不能复用旧远端图。
-  if (input.localUri) {
-    const uploadResult = await uploadImageToRemote({
-      uri: input.localUri,
-      fileName: input.fileName,
-      contentType: 'image/png',
-    });
-
-    return uploadResult.showUrl;
-  }
-
-  return toRemoteImageUri(input.remoteUri);
-}
-
 async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderProductSnapshot) {
   if (!draft) {
     const backgroundTextureUri = toRemoteImageUri(product.backgroundTextureUri);
@@ -1291,74 +1273,12 @@ async function resolveOrderPrintImages(draft: DiyDraft | null, product: OrderPro
     };
   }
 
-  const craftMode = resolveDraftCraftMode(draft);
-  // loadDiyDraft 已完成存储映射；此后只读写同一领域文档的 exports。
-  let previewUri: string | undefined;
-
-  if (draft.exports.renderedPreviewUri) {
-    const uploadResult = await uploadImageToRemote({
-      uri: draft.exports.renderedPreviewUri,
-      fileName: `${draft.draftId || 'design'}-preview.png`,
-      contentType: 'image/png',
-    });
-
-    previewUri = uploadResult.showUrl;
-    draft.exports.renderedPreviewRemoteUri = uploadResult.showUrl;
-  } else {
-    previewUri =
-      toRemoteImageUri(draft.exports.renderedPreviewRemoteUri) ??
-      toRemoteImageUri(draft.summary.renderedPreviewRemoteUri);
-  }
-
-  // 确认页可能带入旧的商品快照；只有当前草稿没有预览图时，才允许回退到它。
-  // 否则订单展示图会被裸机模型图覆盖掉，和第三步缩略图不一致。
-  if (!previewUri) {
-    previewUri = toRemoteImageUri(product.previewUri);
-  }
-
-  const printImg1 = await uploadOrderPrintImage({
-    fileName: `${draft.draftId || 'design'}-print-1.png`,
-    // 上传编辑器按线稿像素尺寸导出的设计图；定位图由管理端合成。
-    localUri: draft.exports.printImg1Uri ?? draft.summary.printImg1Uri,
-    remoteUri: draft.exports.printImg1RemoteUri ?? draft.summary.printImg1RemoteUri,
+  return resolveDiyOrderUploads(draft, {
+    getAccountScope: getCurrentAccountStorageScope,
+    readDraft: loadDiyDraft,
+    updateDraft: updatePersistedDiyDraft,
+    upload: uploadImageToRemote,
   });
-
-  if (printImg1) {
-    draft.exports.printImg1RemoteUri = printImg1;
-  }
-
-  let printImg2: string | undefined;
-
-  if (craftMode === 'dual') {
-    printImg2 = await uploadOrderPrintImage({
-      fileName: `${draft.draftId || 'design'}-print-2.png`,
-      // 上传编辑器按线稿像素尺寸导出的前景设计图；定位图由管理端合成。
-      localUri: draft.exports.printImg2Uri ?? draft.summary.printImg2Uri,
-      remoteUri: draft.exports.printImg2RemoteUri ?? draft.summary.printImg2RemoteUri,
-    });
-
-    if (printImg2) {
-      draft.exports.printImg2RemoteUri = printImg2;
-    }
-  }
-
-  if (!printImg1) {
-    throw new Error('未找到有效的印刷图，请返回 DIY 编辑器重新提交制作。');
-  }
-
-  if (craftMode === 'dual' && !printImg2) {
-    throw new Error('双层工艺需要同时生成背景图和前景图，请返回 DIY 编辑器重新提交制作。');
-  }
-
-
-  draft.updatedAt = new Date().toISOString();
-  await saveDiyDraft(draft);
-
-  return {
-    previewUri: previewUri ?? printImg1,
-    printImg1,
-    printImg2,
-  };
 }
 
 async function resolveOrderShowModel(
@@ -1472,7 +1392,7 @@ function getWechatPayResultExtraInfo(result: WechatPayResult) {
 async function buildRemoteCreatePayload(
   input: CreateOrderInput,
   orderNo: string
-): Promise<{ payload: OrdOrderBean; designSignature?: string }> {
+): Promise<{ payload: OrdOrderBean; designSignature?: string; uploadSourceSignature?: string }> {
   let draft = input.sourceDraftId ? await loadDiyDraft(input.sourceDraftId) : null;
 
   if (draft) {
@@ -1549,7 +1469,8 @@ async function buildRemoteCreatePayload(
     showModel,
   };
 
-  return { payload: remotePayload, designSignature };
+  return { payload: remotePayload, designSignature,
+    uploadSourceSignature: draft ? createOrderUploadSourceSignature(draft) : undefined };
 }
 
 /**
@@ -1758,6 +1679,7 @@ export async function createPaidOrder(input: CreateOrderInput) {
     throw new Error('请先登录后再下单。');
   }
 
+  const paymentAccountScope = await getCurrentAccountStorageScope();
   const pendingDraftOrders = phaseOneInput.sourceDraftId
     ? (await readStoredOrderRecords()).filter(
         (order) =>
@@ -1785,6 +1707,7 @@ export async function createPaidOrder(input: CreateOrderInput) {
       : undefined;
 
     if (reusableOrder) {
+      if (paymentAccountScope !== await getCurrentAccountStorageScope()) throw new Error('账号已切换，请重新点击支付。');
       debugOrder('reuse pending order for payment', {
         orderId: reusableOrder.orderId,
         draftId: phaseOneInput.sourceDraftId,
@@ -1803,7 +1726,7 @@ export async function createPaidOrder(input: CreateOrderInput) {
   }
 
   const orderNo = createOrderNo();
-  const { payload, designSignature } = await buildRemoteCreatePayload(phaseOneInput, orderNo);
+  const { payload, designSignature, uploadSourceSignature } = await buildRemoteCreatePayload(phaseOneInput, orderNo);
   const isDualLayerDesign = Boolean(phaseOneInput.product.backgroundTextureUri);
   const persistedProductSnapshot: OrderProductSnapshot = {
     ...phaseOneInput.product,
@@ -1814,6 +1737,15 @@ export async function createPaidOrder(input: CreateOrderInput) {
     showModelUri: payload.showModel ?? phaseOneInput.product.showModelUri,
     designSignature,
   };
+  if (phaseOneInput.sourceDraftId && uploadSourceSignature) {
+    const latest = await loadDiyDraft(phaseOneInput.sourceDraftId);
+    if (!latest || createOrderUploadSourceSignature(latest) !== uploadSourceSignature) {
+      throw new Error('设计已更新，请返回 DIY 编辑器重新提交制作。');
+    }
+  }
+  if (paymentAccountScope !== await getCurrentAccountStorageScope()) {
+    throw new Error('账号已切换，请重新点击支付。');
+  }
   debugOrder('create order request payload', payload);
   const saveResult = await orderApi.save(payload);
   debugOrder('create order save result', saveResult);

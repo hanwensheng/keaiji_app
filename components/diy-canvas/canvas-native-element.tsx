@@ -1,11 +1,13 @@
 import { memo } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import type { DiyElement } from '@/features/diy/document/types';
 import { getDiyRenderedFontWeight, isRemoteDiyVariableFont } from '@/features/diy/font/variation';
 
 import { DiyCutoutOutline } from '@/components/diy-canvas/cutout-outline';
 import { DiyVariableFontText } from '@/components/diy-canvas/variable-font-text';
+import { CanvasReadyImage } from './canvas-ready-image';
+import { getCanvasImageNodeKey, getCanvasOutlineNodeKey, type CanvasNodeStateChange } from './use-canvas-node-readiness';
 
 type DiyCanvasElementProps = {
   /** 元素数据。 */
@@ -36,6 +38,8 @@ type DiyCanvasElementProps = {
   ignoreOpacity?: boolean;
   /** iOS 静态字体测得内容宽度后通知画布所有者，单位为逻辑画布坐标。 */
   onTextContentWidthChange?: (elementId: string, width: number) => void;
+  onOutlineReady?: (uri: string) => void;
+  onNodeState?: CanvasNodeStateChange;
 };
 
 /**
@@ -57,6 +61,8 @@ const DiyCanvasElementBase = ({
   disablePress = false,
   ignoreOpacity = false,
   onTextContentWidthChange,
+  onOutlineReady,
+  onNodeState,
 }: DiyCanvasElementProps) => {
   const elementOpacity = element.visible ? (ignoreOpacity ? 1 : element.opacity) : 0;
   const pressDisabled = disablePress || isSelected || !element.visible || !isInteractive;
@@ -133,10 +139,15 @@ const DiyCanvasElementBase = ({
               outlineWidth={outlineWidth}
               color={element.outlineColor!}
               contentMode={element.contentMode}
+              onReady={onOutlineReady}
+              nodeKey={getCanvasOutlineNodeKey(element, assetUri)}
+              onNodeState={onNodeState}
             />
           ) : null}
           {imageSource ? (
-            <Image
+            <CanvasReadyImage
+              nodeKey={getCanvasImageNodeKey(element, assetUri)}
+              onNodeState={onNodeState}
               source={imageSource}
               fadeDuration={0}
               style={{
@@ -211,7 +222,9 @@ const DiyCanvasElementBase = ({
         onPress={onPress}
         style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
         <View pointerEvents="none" style={contentStyle}>
-          <Image
+          <CanvasReadyImage
+            nodeKey={getCanvasImageNodeKey(element, element.imageUri)}
+            onNodeState={onNodeState}
             source={{ uri: element.imageUri }}
             fadeDuration={0}
             resizeMode="contain"
@@ -274,6 +287,8 @@ export const DiyCanvasElement = memo(DiyCanvasElementBase, (prev, next) => {
     prev.disablePress === next.disablePress &&
     prev.ignoreOpacity === next.ignoreOpacity &&
     prev.onTextContentWidthChange === next.onTextContentWidthChange &&
+    prev.onOutlineReady === next.onOutlineReady &&
+    prev.onNodeState === next.onNodeState &&
     prev.assetUri === next.assetUri &&
     // 文字元素特有属性
     (prev.element.type !== 'text' ||

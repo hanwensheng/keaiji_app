@@ -10,10 +10,10 @@ function setup() {
   const appState = { currentState: 'active', addEventListener: (_, callback) => {
     listeners.add(callback); return { remove: () => listeners.delete(callback) };
   } };
-  const images = { renderedPreviewUri: 'latest', printImg1Uri: 'bg' };
+  const images = { renderedPreviewUri: 'latest', previewForegroundTextureUri: 'fg' };
   const options = { isDualMode: false,
-    captureOrderPrintImages: async () => { calls.push('capture'); return images; },
-    saveNow: async () => { calls.push('save'); return images; },
+    captureDraftPreviewImages: async () => { calls.push('capture'); return images; },
+    saveNow: async () => { calls.push('save'); return { exports: images }; },
     checkpoint: { hasEditableContent: true, nativePickerActiveRef: { current: false },
       previewOpeningRef: { current: false }, submitting: false, leaving: false } };
   const harness = hookHarness(new URL('./use-workspace-save.ts', import.meta.url), 'useWorkspaceSave', {
@@ -114,7 +114,7 @@ test('后台或卸载取消正在截图的保存，晚到成图不得进入 save
   for (const reason of ['background', 'unmount']) {
     const h = setup();
     const pending = deferred();
-    h.options.captureOrderPrintImages = () => pending.promise;
+    h.options.captureDraftPreviewImages = () => pending.promise;
     const saving = h.render().handleSave({ showLoading: false });
     if (reason === 'background') { h.emit('background'); h.emit('active'); }
     else h.unmount();

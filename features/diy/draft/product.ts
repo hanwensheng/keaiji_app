@@ -83,6 +83,11 @@ function clearMaterial(draft: DiyDraft) {
 /** 产品视觉输入变化后回到编辑态，同时废弃预览、印刷和工厂成图。 */
 function invalidateOutput(draft: DiyDraft) {
   draft.status = 'editing';
+  draft.exports.printExportVersion = undefined;
+  draft.exports.previewExportVersion = undefined;
+  draft.exports.uploadedImages = undefined;
+  draft.exports.previewBackgroundTextureUri = undefined;
+  draft.exports.previewForegroundTextureUri = undefined;
   draft.exports.renderedPreviewUri = undefined;
   draft.exports.renderedPreviewRemoteUri = undefined;
   draft.exports.printImg1Uri = undefined;

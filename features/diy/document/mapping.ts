@@ -5,6 +5,8 @@ import type { DiyDocument, DiyStoredDraft, DiyExportResult } from './types';
  * 防止 DiyDocument 与旧存储格式只迁移了一半。
  */
 const EXPORT_KEYS = [
+  'printExportVersion', 'previewExportVersion', 'uploadedImages',
+  'previewBackgroundTextureUri', 'previewForegroundTextureUri',
   'renderedPreviewUri', 'renderedPreviewRemoteUri',
   'printImg1Uri', 'printImg1RemoteUri', 'printImg2Uri', 'printImg2RemoteUri',
   'factoryTifStatus', 'factoryTifUri', 'factoryTifGeneratedAt', 'factoryTifTemplateKey', 'factoryTifError',

@@ -19,6 +19,7 @@ export type SelectedImageCutoutState = {
 };
 
 export type DiyEditorOverviewProps = {
+  fontsReady: boolean;
   draft: DiyDraft;
   mode: 'single' | 'dual';
   assetUriMap: Record<string, string>;

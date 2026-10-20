@@ -7,6 +7,7 @@ import { useFocusEffect } from '@react-navigation/native';
 
 import { debugLog, getAccessToken } from '@/api';
 import { HOME_SHEET_ID, HomeEntryOverlay } from '@/components/home/home-entry-overlay';
+import { DiyBusyOverlay } from '@/components/diy-editor/diy-busy-overlay';
 import { DiyMissingForegroundDialog } from '@/components/diy-editor/diy-missing-foreground-dialog';
 import { MyDesignsPanel, type MyDesignCardItem } from '@/components/home/my-designs-panel';
 import { SelectionPageShell } from '@/components/select/selection-page-shell';
@@ -35,6 +36,9 @@ import {
   resolveDiyDraftSession,
   setActiveDiyDraftId,
 } from '@/features/diy/draft';
+import { getReusablePrintExports } from '@/features/diy/export/snapshot';
+import { isDiyExportFileAvailable } from '@/features/diy/export/files';
+import { warmDiyDraftPreview, handoffDiyDraftPreview } from '@/features/diy/image/draft-preview-warmup';
 import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy/preview/session';
 import type { DiyDraft, DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy/document/types';
 import {
@@ -557,6 +561,7 @@ export function SelectCraftScreen() {
   const [currentModel, setCurrentModel] = useState(
     getSingleParam(params.model)?.trim() || '选择手机型号'
   );
+  const [canvasDraft, setCanvasDraft] = useState<DiyDraft | null>(null);
   const [diySummary, setDiySummary] = useState<DiyDraftSummary | null>(null);
   const [previewModelAssets, setPreviewModelAssets] = useState<{
     caseBackImageUri?: string;
@@ -586,6 +591,7 @@ export function SelectCraftScreen() {
     null
   );
   const previewOpeningRef = useRef(false);
+  const homeSubmitInFlightRef = useRef(false);
   const hasResolvedDraftOnceRef = useRef(false);
   const hydrateDraftPromiseRef = useRef<Promise<void> | null>(null);
   const draftHydrationVersionRef = useRef(0);
@@ -824,6 +830,7 @@ export function SelectCraftScreen() {
       setSelectedMaterialKey(null);
       setSelectedMaterialLabel(null);
       setDiySummary(null);
+      setCanvasDraft(null);
       setPreviewModelAssets({});
       setActiveHomePrimaryTab('craft');
       hasResolvedDraftOnceRef.current = true;
@@ -838,6 +845,7 @@ export function SelectCraftScreen() {
     setSelectedMaterialKey(nextDraft.product.materialKey ?? null);
     setSelectedMaterialLabel(nextDraft.product.materialLabel ?? null);
     setDiySummary(nextDraft.summary);
+    setCanvasDraft(nextDraft);
     setPreviewModelAssets({
       caseBackImageUri: nextDraft.product.caseBackImageUri,
       caseBaseImageUri: nextDraft.product.caseBaseImageUri,
@@ -874,6 +882,7 @@ export function SelectCraftScreen() {
     setSelectedMaterialKey(null);
     setSelectedMaterialLabel(null);
     setDiySummary(null);
+    setCanvasDraft(null);
     setPreviewModelAssets({});
     setActiveHomePrimaryTab('craft');
     setCreatingDraft(false);
@@ -890,6 +899,7 @@ export function SelectCraftScreen() {
     setSelectedMaterialKey(nextDraft.product.materialKey ?? null);
     setSelectedMaterialLabel(nextDraft.product.materialLabel ?? null);
     setDiySummary(nextDraft.summary);
+    setCanvasDraft(nextDraft);
     setPreviewModelAssets({
       caseBackImageUri: nextDraft.product.caseBackImageUri,
       caseBaseImageUri: nextDraft.product.caseBaseImageUri,
@@ -958,6 +968,10 @@ export function SelectCraftScreen() {
     }, [hydrateCatalogOptions, hydrateMyDesigns, runHydrateDraft])
   );
 
+  useFocusEffect(useCallback(() => {
+    if (canvasDraft?.draftId === currentDraftId) return warmDiyDraftPreview(canvasDraft);
+  }, [canvasDraft, currentDraftId]));
+
   const selectedEffectTitle =
     selectedEffectLabel || getOptionTitleByKey(EFFECT_OPTIONS, selectedEffectKey);
   const selectedMaterialTitle =
@@ -976,9 +990,8 @@ export function SelectCraftScreen() {
     diySummary &&
       hasRequiredDiyPreviewBackground(previewModelAssets.craftMode, diySummary)
   );
-  const hasGeneratedPrintImages = Boolean(
-    diySummary?.printImg1Uri && (previewModelAssets.craftMode !== 'dual' || diySummary.printImg2Uri)
-  );
+  const hasGeneratedPrintImages = Boolean(canvasDraft?.draftId === currentDraftId &&
+    getReusablePrintExports(canvasDraft, isDiyExportFileAvailable));
   const hasCompletedCraftSteps = hasCompletedEffectStep && hasCompletedMaterialStep && hasCompletedEditorStep;
   const currentDraftIsVisible = Boolean(
     currentDraftId && draftTabs.some((item) => item.draftId === currentDraftId)
@@ -1097,6 +1110,7 @@ export function SelectCraftScreen() {
         setSelectedMaterialKey(nextDraft.product.materialKey ?? null);
         setSelectedMaterialLabel(nextDraft.product.materialLabel ?? null);
         setDiySummary(nextDraft.summary);
+        setCanvasDraft(nextDraft);
         setPreviewModelAssets({
           caseBackImageUri: nextDraft.product.caseBackImageUri,
           caseBaseImageUri: nextDraft.product.caseBaseImageUri,
@@ -1188,6 +1202,7 @@ export function SelectCraftScreen() {
 
     if (latestDraft) {
       setDiySummary(nextSummary);
+      setCanvasDraft(latestDraft);
       setPreviewModelAssets(nextPreviewAssets);
       setCurrentModel(latestDraft.product.modelName);
       setSelectedEffectKey(latestDraft.product.effectKey ?? null);
@@ -1202,6 +1217,8 @@ export function SelectCraftScreen() {
     try {
       const previewTextures = buildDiyPreviewTextures({
         craftMode: nextPreviewAssets.craftMode,
+        previewBackgroundTextureUri: nextSummary?.previewBackgroundTextureUri,
+        previewForegroundTextureUri: nextSummary?.previewForegroundTextureUri,
         printImg1Uri: nextSummary?.printImg1Uri,
         printImg2Uri: nextSummary?.printImg2Uri,
         hasForegroundContent: nextSummary?.hasForegroundContent,
@@ -1252,8 +1269,11 @@ export function SelectCraftScreen() {
   ]);
 
   const handleContinueSubmit = useCallback(async () => {
+    if (homeSubmitInFlightRef.current) return;
     const orderConfirmReturnTo = currentDraftId
-      ? `/order-confirm?draftId=${encodeURIComponent(currentDraftId)}`
+      ? hasGeneratedPrintImages
+        ? `/order-confirm?draftId=${encodeURIComponent(currentDraftId)}`
+        : `/diy-editor?draftId=${encodeURIComponent(currentDraftId)}&submitOnReady=1`
       : currentReturnTo || '/home';
 
     if (
@@ -1262,23 +1282,30 @@ export function SelectCraftScreen() {
       return;
     }
 
-    if (!hasGeneratedPrintImages) {
-      showToast('请先进入编辑器点击提交制作，生成下单图');
-      return;
-    }
-
     if (!getAccessToken()) {
       router.replace({
         pathname: '/mine-login',
         params: {
-          returnTo: `/order-confirm?draftId=${encodeURIComponent(currentDraftId ?? '')}`,
+          returnTo: orderConfirmReturnTo,
         },
       });
       return;
     }
 
+    homeSubmitInFlightRef.current = true;
     try {
       setSubmitting(true);
+      const latest = currentDraftId ? await loadDiyDraft(currentDraftId) : null;
+      if (currentDraftIdRef.current !== currentDraftId) return;
+      const reusable = latest && getReusablePrintExports(latest, isDiyExportFileAvailable);
+      if (!reusable) {
+        // 普通保存不再生成印刷图；首页提交复用工作区高清导出，不要求再点一次提交。
+        if (currentDraftId) handoffDiyDraftPreview(currentDraftId);
+        if (currentDraftId) router.push({
+          pathname: '/diy-editor', params: { draftId: currentDraftId, submitOnReady: '1' },
+        });
+        return;
+      }
       router.push({
         pathname: '/order-confirm',
         params: {
@@ -1297,12 +1324,18 @@ export function SelectCraftScreen() {
       );
       showToast('提交失败，请稍后重试');
     } finally {
+      homeSubmitInFlightRef.current = false;
       setSubmitting(false);
     }
   }, [currentDraftId, currentReturnTo, hasGeneratedPrintImages, requireLogin, router, showToast]);
 
   const handleOpenSubmitConfirm = useCallback(() => {
     if (submitting) {
+      return;
+    }
+    if (!hasGeneratedPrintImages) {
+      // 导出在工作区执行，缺前景确认也交由工作区，避免同一次提交确认两遍。
+      void handleContinueSubmit();
       return;
     }
 
@@ -1315,7 +1348,7 @@ export function SelectCraftScreen() {
     }
 
     void handleContinueSubmit();
-  }, [diySummary?.hasForegroundContent, handleContinueSubmit, previewModelAssets.craftMode, submitting]);
+  }, [diySummary?.hasForegroundContent, handleContinueSubmit, hasGeneratedPrintImages, previewModelAssets.craftMode, submitting]);
 
   /**
    * 删除当前工艺草稿，并自动切换到下一个可用草稿。
@@ -1347,6 +1380,7 @@ export function SelectCraftScreen() {
       setSelectedMaterialKey(null);
       setSelectedMaterialLabel(null);
       setDiySummary(null);
+      setCanvasDraft(null);
       setPreviewModelAssets({});
     } finally {
       setTransitioningMessage(null);
@@ -1527,6 +1561,7 @@ export function SelectCraftScreen() {
                       return;
                     }
 
+                    handoffDiyDraftPreview(currentDraftId);
                     router.push({
                       pathname: '/diy-editor',
                       params: currentDraftId ? { draftId: currentDraftId } : undefined,
@@ -1552,6 +1587,7 @@ export function SelectCraftScreen() {
 
         </View>
       </SelectionPageShell>
+      <DiyBusyOverlay visible={submitting} label="正在准备设计" />
       <HomeEntryOverlay
         showStartPanel={showHomeOverlay}
         onDraftCreated={handleHomeDraftCreated}

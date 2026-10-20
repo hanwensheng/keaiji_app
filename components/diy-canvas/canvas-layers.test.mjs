@@ -16,6 +16,7 @@ function load(path, dependencies = {}) {
   return module.exports;
 }
 const rendered = load('./rendered-element.ts');
+const nodeKeys = load('./use-canvas-node-readiness.ts', { react: {} });
 const constants = load('../../features/diy/document/constants.ts');
 const queries = load('../../features/diy/document/queries.ts', { './constants': constants, './text-layout': load('../../features/diy/document/text-layout.ts', { './constants': constants }) });
 const jsx = (type, props, key) => ({ type, props, key });
@@ -38,7 +39,7 @@ function canvasHarness() {
       const index = cursor++;
       if (!slots[index]) {
         const slot = { value: initial };
-        slot.set = value => { if (!Object.is(slot.value, value)) { slot.value = value; dirty = true; } };
+        slot.set = value => { const next = typeof value === 'function' ? value(slot.value) : value; if (!Object.is(slot.value, next)) { slot.value = next; dirty = true; } };
         slots[index] = slot;
       }
       return [slots[index].value, slots[index].set];
@@ -50,11 +51,15 @@ function canvasHarness() {
       }
     },
   };
+  const readiness = load('./use-canvas-node-readiness.ts', { react });
   const { DiyEditorCanvas } = load('./canvas.tsx', {
+    './canvas-ready-image': { CanvasReadyImage: 'Image' },
+    './use-canvas-node-readiness': readiness,
+    './use-canvas-committed-ready': { useCanvasCommittedReady: ready => ready },
     react, 'react/jsx-runtime': runtime,
     'react-native': { Platform: { OS: 'ios' }, Image: 'Image', Pressable: 'Pressable', View: 'View', Text: 'Text', ActivityIndicator: 'Spinner' },
     '@/api': { debugLog() {} },
-    './use-canvas-resources': { useCanvasResources: options => { resourceOptions = options; return {}; } },
+    './use-canvas-resources': { useCanvasResources: options => { resourceOptions = options; return { caseDisplaySource: { uri: 'base' }, caseOverlaySource: { uri: 'overlay' } }; } },
     './rendered-element': rendered,
     './canvas-interaction-layer': { DiyCanvasInteractionLayer: 'Interaction' },
     '@/features/diy/document/constants': { DIY_CANVAS_WIDTH: 220, DIY_CANVAS_HEIGHT: 460 },
@@ -64,6 +69,7 @@ function canvasHarness() {
   });
   return {
     resourcesReady: ready => resourceOptions.onRenderReadyChange(ready),
+    completeTemplates(tree) { nodes(tree, 'Image').forEach(node => { const instance = {}; node.props.onNodeState(node.props.nodeKey, instance, false); node.props.onNodeState(node.props.nodeKey, instance, true); }); },
     render(options = {}) {
       let tree, rounds = 0;
       do {
@@ -88,6 +94,8 @@ test('画布准备不显示加载遮罩；截图仍等待资源与 SVG 及后续
   assert.equal(nodes(tree, 'Spinner').length, 0, '模板就绪但 SVG 未齐备时也不显示遮罩');
   assert.equal(ready.at(-1), false);
   nodes(tree, 'Svg')[0].props.onPreviewReadyChange(true); tree = h.render(options);
+  assert.equal(ready.at(-1), false, 'SVG 完成仍须等底图与镜头图加载');
+  h.completeTemplates(tree); tree = h.render(options);
   assert.equal(nodes(tree, 'Spinner').length, 0);
   assert.equal(ready.at(-1), true);
   nodes(tree, 'Svg')[0].props.onPreviewReadyChange(false); tree = h.render(options);
@@ -95,7 +103,7 @@ test('画布准备不显示加载遮罩；截图仍等待资源与 SVG 及后续
   assert.equal(ready.at(-1), false, '不能截取尚缺新素材的画布');
 });
 
-test('隐藏导出不包含加载提示；透明高清分支只等待原有资源', () => {
+test('隐藏导出不包含加载提示；透明分支等待资源与异步描边', () => {
   for (const transparentBackground of [false, true]) {
     const h = canvasHarness(), ready = [];
     const options = { renderWidth: 2200, renderHeight: 4600, transparentBackground, onRenderReadyChange: value => ready.push(value) };
@@ -103,9 +111,15 @@ test('隐藏导出不包含加载提示；透明高清分支只等待原有资�
     assert.equal(nodes(tree, 'Spinner').length, 0);
     assert.equal(ready.at(-1), false);
     h.resourcesReady(true); tree = h.render(options);
-    assert.equal(ready.at(-1), transparentBackground);
+    assert.equal(ready.at(-1), false);
+    if (transparentBackground) {
+      nodes(tree, 'Native')[0].props.onRenderReadyChange(true); h.render(options);
+      assert.equal(ready.at(-1), true);
+      nodes(tree, 'Native')[0].props.onRenderReadyChange(false); h.render(options);
+      assert.equal(ready.at(-1), false, '新描边未完成时阻止截图');
+    }
     if (!transparentBackground) {
-      nodes(tree, 'Svg')[0].props.onPreviewReadyChange(true); h.render(options);
+      nodes(tree, 'Svg')[0].props.onPreviewReadyChange(true); h.completeTemplates(tree); h.render(options);
       assert.equal(ready.at(-1), true);
     }
   }
@@ -151,6 +165,8 @@ const b = { ...a, id: 'b', assetId: 'b', name: 'B', scene: 'foreground' };
 
 test('RN 图片导出先适配逻辑比例；矩形描边内缘与 SVG 图片边界一致', () => {
   const { DiyCanvasElement } = load('./canvas-native-element.tsx', {
+    './canvas-ready-image': { CanvasReadyImage: 'Image' },
+    './use-canvas-node-readiness': nodeKeys,
     react: { memo: (component) => component }, 'react/jsx-runtime': runtime,
     'react-native': { Image: 'Image', Pressable: 'Pressable', Text: 'Text', View: 'View' },
     '@/features/diy/font/variation': {},
@@ -158,9 +174,10 @@ test('RN 图片导出先适配逻辑比例；矩形描边内缘与 SVG 图片边
     '@/components/diy-canvas/variable-font-text': {},
   });
   for (const type of ['image', 'cutout']) {
+    const onOutlineReady = () => {};
     const tree = DiyCanvasElement({ element: { ...a, type, outlineWidth: 4, outlineColor: '#7DCF72',
       contentMode: 'contain', transform: { ...a.transform, flipY: true } },
-    assetUri: 'original', renderScale: 2, renderScaleY: 3, layerOpacity: 1 });
+    assetUri: 'original', renderScale: 2, renderScaleY: 3, layerOpacity: 1, onOutlineReady });
     const content = nodes(tree, 'View')[0];
     assert.equal(content.props.style.height, 400);
     assert.equal(content.props.style.transform[1].scaleY, -1.5);
@@ -174,14 +191,17 @@ test('RN 图片导出先适配逻辑比例；矩形描边内缘与 SVG 图片边
       const outline = nodes(tree, 'CutoutOutline')[0];
       assert.equal(outline.props.height, content.props.style.height);
       assert.equal(outline.props.outlineWidth, 8);
+      assert.equal(outline.props.onReady, onOutlineReady);
     }
     assert.equal(nodes(tree, 'Image')[0].props.resizeMode, 'contain');
   }
 });
 const native = load('./canvas-native-layers.tsx', {
+  './canvas-ready-image': { CanvasReadyImage: 'Image' },
   react: { memo: (component) => component, useCallback: (callback) => callback }, 'react/jsx-runtime': runtime,
   'react-native': { Image: 'Image', View: 'View' },
   './canvas-native-element': { DiyCanvasElement: 'Element' }, './rendered-element': rendered,
+  './use-native-cutout-readiness': { useNativeCutoutReadiness: () => () => {}, getNativeRingNodeKey: () => 'ring' },
 });
 const nativeOptions = { backgroundElements: [a], foregroundElements: [b], assetUriMap: { a: 'original-a', b: 'original-b' },
   canvasWidth: 2300, canvasHeight: 4740, renderScale: 10, renderScaleY: 9,
@@ -194,13 +214,15 @@ test('RN 绘制保留原图、出血偏移和独立比例；磁环排序正确',
   const tree = native.DiyCanvasNativeLayers(nativeOptions);
   const elements = nodes(tree, 'Element');
   assert.deepEqual(elements.map((node) => node.props.assetUri), ['original-a', 'original-b']);
-  assert.deepEqual(elements.map((node) => node.key), ['background-layer-slot-0', 'foreground-layer-slot-0']);
+  assert.deepEqual(elements.map((node) => node.key), ['background:a', 'foreground:b']);
   for (const node of elements) {
     assert.equal(node.props.offsetX, 80); assert.equal(node.props.offsetY, 90);
     assert.equal(node.props.renderScale, 10); assert.equal(node.props.renderScaleY, 9);
     assert.equal(node.props.ignoreOpacity, true);
   }
-  assert.equal(elements[0].props.layerOpacity, 0.4);
+  assert.equal(elements[0].props.layerOpacity, 1);
+  const background = nodes(tree, 'View').find(node => node.props.style?.opacity === 0.4);
+  assert.ok(background); assert.equal(background.props.needsOffscreenAlphaCompositing, true);
   assert.equal(elements[1].props.layerOpacity, 1);
   const order = (value) => {
     const result = [];

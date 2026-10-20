@@ -137,7 +137,7 @@ export function useCanvasResources({
     allElements.forEach((sourceElement) => {
       const element = getDiyRenderedElement(sourceElement, { activeTransformOverride });
       const uri = getElementUri(element);
-      if (!uri || element.type === 'text') {
+      if (!element.visible || !uri || element.type === 'text') {
         return;
       }
       addRequest(

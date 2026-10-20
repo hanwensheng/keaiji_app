@@ -6,6 +6,20 @@ const { buildDiyPreviewTextures, createPreviewSession, readPreviewSession, delet
 const { CASE_3D_TEXTURE_MAX_SIDE_BY_QUALITY } = loadDiyModule('@/features/case-3d/config');
 const { DIY_CANVAS_WIDTH, DIY_CANVAS_HEIGHT } = loadDiyModule('@/features/diy/document/constants');
 
+test('首页优先使用展示纹理，兼容旧印刷图；单层与缺前景的双层映射保持正确', () => {
+  const input = { craftMode: 'dual', previewBackgroundTextureUri: 'preview-bg',
+    previewForegroundTextureUri: 'preview-fg', printImg1Uri: 'print-bg', printImg2Uri: 'print-fg' };
+  const dual = buildDiyPreviewTextures({ ...input, hasForegroundContent: true });
+  assert.equal(dual.backgroundTextureUri, 'preview-bg');
+  assert.equal(dual.foregroundTextureUri, 'preview-fg');
+  const single = buildDiyPreviewTextures({ ...input, craftMode: 'single' });
+  assert.equal(single.foregroundTextureUri, 'preview-fg');
+  assert.equal(single.backgroundTextureUri, undefined);
+  const backgroundOnly = buildDiyPreviewTextures({ ...input, hasForegroundContent: false });
+  assert.equal(backgroundOnly.foregroundTextureUri, 'preview-bg');
+  assert.equal(backgroundOnly.foregroundTextureUnderRing, true);
+});
+
 test('预览层计划：单层、编辑器背景/前景及完整成品；所有画质限制最大边并保留比例', () => {
   for (const [mode, scene, layers] of [
     ['single', undefined, ['composite', 'foreground']],

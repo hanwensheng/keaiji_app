@@ -115,7 +115,7 @@ test('两图交替选中和拖动不准备翻转素材，实际翻转才改变�
     runInNewContext(code, sandbox);
     return sandbox.result;
   };
-  const images = ['a', 'b'].map((id) => ({ id, assetId: id, type: 'image', transform: { x: 0, flipX: false, flipY: false } }));
+  const images = ['a', 'b'].map((id) => ({ id, assetId: id, type: 'image', visible: true, transform: { x: 0, flipX: false, flipY: false } }));
   const context = { useMemo: (callback) => callback(), getDiyRenderedElement, showCaseOverlay: true, transparentBackground: false, activeTransformOverride: undefined,
     assetUriMap: { a: 'file:///a.png', b: 'file:///b.png' }, backgroundElements: images, foregroundElements: [],
     getDiyFlippedImageVariantKey: (uri, x, y) => `${uri}:${x}:${y}` };

@@ -28,6 +28,8 @@ export type PreviewSessionPayload = {
 
 export type DiyPreviewTextureInput = {
   craftMode?: 'single' | 'dual' | string;
+  previewBackgroundTextureUri?: string;
+  previewForegroundTextureUri?: string;
   printImg1Uri?: string;
   printImg2Uri?: string;
   hasForegroundContent?: boolean;
@@ -46,36 +48,41 @@ const previewSessionStore = new Map<string, { payload: PreviewSessionPayload; di
 
 export function buildDiyPreviewTextures({
   craftMode,
+  previewBackgroundTextureUri,
+  previewForegroundTextureUri,
   printImg1Uri,
   printImg2Uri,
   hasForegroundContent,
   activeScene,
 }: DiyPreviewTextureInput): DiyPreviewTextures {
+  // 新草稿使用展示纹理；已有草稿继续兼容已生成的高清印刷图。
+  const background = previewBackgroundTextureUri ?? printImg1Uri;
+  const foreground = previewForegroundTextureUri ?? (craftMode === 'dual' ? printImg2Uri : printImg1Uri);
   if (craftMode !== 'dual') {
     return {
       backgroundLayerOpacity: 1,
-      foregroundTextureUri: printImg1Uri,
+      foregroundTextureUri: foreground,
     };
   }
 
   if (activeScene === 'background') {
-    return { backgroundTextureUri: printImg1Uri, backgroundLayerOpacity: 1 };
+    return { backgroundTextureUri: background, backgroundLayerOpacity: 1 };
   }
 
-  const shouldUseForeground = hasForegroundContent ?? Boolean(printImg2Uri);
+  const shouldUseForeground = hasForegroundContent ?? Boolean(foreground);
 
   if (!shouldUseForeground) {
     return {
       backgroundLayerOpacity: 1,
-      foregroundTextureUri: printImg1Uri,
+      foregroundTextureUri: background,
       foregroundTextureUnderRing: true,
     };
   }
 
   return {
-    backgroundTextureUri: printImg1Uri,
+    backgroundTextureUri: background,
     backgroundLayerOpacity: 1,
-    foregroundTextureUri: printImg2Uri,
+    foregroundTextureUri: foreground,
   };
 }
 

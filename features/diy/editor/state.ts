@@ -30,6 +30,8 @@ export function createDraftQuickSignature(draft: DiyDraft) {
 
 /** 原位废弃编辑快照的派生成图，不触发存储；调用方负责提交该快照。 */
 export function clearDraftRenderedImagesSnapshot(draft: DiyDraft) {
+  draft.exports.previewBackgroundTextureUri = undefined;
+  draft.exports.previewForegroundTextureUri = undefined;
   draft.exports.renderedPreviewUri = undefined;
   draft.exports.renderedPreviewRemoteUri = undefined;
   draft.exports.printImg1Uri = undefined;

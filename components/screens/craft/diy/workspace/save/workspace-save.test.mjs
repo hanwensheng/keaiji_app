@@ -16,7 +16,7 @@ function loadModule(path, require, extra = {}) {
   return exports;
 }
 
-const images = { renderedPreviewUri: 'preview', printImg1Uri: 'background', printImg2Uri: 'foreground' };
+const images = { renderedPreviewUri: 'preview', previewBackgroundTextureUri: 'background', previewForegroundTextureUri: 'foreground' };
 const draft = { id: 'saved-draft', exports: { ...images } };
 
 function setup({ platform = 'ios', isDualMode = false, capture, save } = {}) {
@@ -64,7 +64,7 @@ function setup({ platform = 'ios', isDualMode = false, capture, save } = {}) {
     refCursor = stateCursor = 0;
     return runHook({
       isDualMode,
-      captureOrderPrintImages: async (options) => {
+      captureDraftPreviewImages: async (options) => {
         captures.push(options);
         return capture ? capture(options, captures.length) : images;
       },
@@ -133,13 +133,13 @@ test('无 loading 保存不受手动锁限制，也不产生最小反馈计时�
   assert.equal(h.timers.length, 0);
 });
 
-for (const [platform, attempts, textureResult] of [['android', 3, 'tmpfile'], ['ios', 2, 'tmpfile'], ['web', 2, 'data-uri']]) {
+for (const [platform, attempts] of [['android', 3], ['ios', 2], ['web', 2]]) {
   test(`${platform} 截图重试耗尽后不持久化，返回 null`, async () => {
     const h = setup({ platform, capture: async () => { throw new Error('截图失败'); } });
     assert.equal(await h.render().handleSave({ showLoading: false }), null);
     assert.equal(h.captures.length, attempts);
     assert.deepEqual(h.retries, Array.from({ length: attempts - 1 }, (_, index) => index + 1));
-    assert.ok(h.captures.every((options) => options.textureResult === textureResult && options.traceSource === 'save'));
+    assert.ok(h.captures.every((options) => typeof options.isCancelled === 'function'));
     assert.equal(h.saves.length, 0);
     assert.equal(h.timers.length, 0);
   });
@@ -173,14 +173,14 @@ test('空截图、空草稿与必需成图缺失均返回 null，不回退旧结
   const emptyCapture = setup({ capture: async () => undefined });
   assert.equal(await emptyCapture.render().handleSave({ showLoading: false }), null);
   assert.equal(emptyCapture.saves.length, 0);
-  for (const result of [null, { ...draft, exports: { ...images, renderedPreviewUri: undefined } }, { ...draft, exports: { ...images, printImg1Uri: undefined } }]) {
+  for (const result of [null, { ...draft, exports: { ...images, renderedPreviewUri: undefined } }, { ...draft, exports: { ...images, previewForegroundTextureUri: undefined } }]) {
     const h = setup({ save: async () => result });
     assert.equal(await h.render().handleSave({ showLoading: false }), null);
   }
 });
 
-test('单层允许无前景成图，双层必须同时具备两张印刷图', async () => {
-  const singleDraft = { ...draft, exports: { ...images, printImg2Uri: undefined } };
+test('普通保存不要求印刷图：单层要求前景展示纹理，双层还要求背景纹理', async () => {
+  const singleDraft = { ...draft, exports: { ...images, previewBackgroundTextureUri: undefined } };
   const single = setup({ save: async () => singleDraft });
   assert.equal(await single.render().handleSave({ showLoading: false }), singleDraft);
   const dual = setup({ isDualMode: true, save: async () => singleDraft });

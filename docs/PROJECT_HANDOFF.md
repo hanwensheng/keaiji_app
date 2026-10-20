@@ -1,6 +1,20 @@
 # Keaiji App Handoff Map
 本文只维护当前接手摘要、阻塞和验证入口。DIY 重构详细进度统一记录在 [DIY 步骤入口](./diy-rebuild/ui-operation-steps.md) 及对应任务文档。
 
+## 2026-10-20 提交归档
+
+用户已授权提交全部工作区变更；本次包含 DIY 保存/提交/重复图层/支付上传优化、Android SVG 原生补丁及已有 iOS CocoaPods 镜像插件，未推送。292 项自动回归、TypeScript、lint（0 error / 19 条既有 warning）与 diff check 通过；平台未验收范围保留。完整范围及 Git 追溯见 [提交记录](./daily-reports/2026-10-20-DIY优化提交记录.md)。下方“未提交”描述为此前轮次的历史状态。
+
+## 2026-10-19 重复图层修复（当前续项）
+
+- 编辑器复制的同 URI 图片按场景整体应用背景参考透明度，避免逐张半透明叠加透底；前景、PNG Alpha 和 30% 越界辅助保留。
+- 画布按图层 ID/场景/来源/挂载实例等待图片、描边、蒙版、磁环、底图与镜头图，完成后跨两帧才交接/截图；旧实例晚到回调不能解锁新节点。
+- 总览占位与画布统一透明度/几何/层序；恢复文案延迟 160ms，齐备后原生驱动 180ms 淡出，适配减少动态效果设置。
+- 成图缓存升级 print-v4 / preview-v3。订单确认的草稿入口只展示当前完整制作组的合成图，缺失/加载失败提供重新生成并禁付；历史订单快照不变。上传仍只在立即支付后发生。
+- **新增 Android 原生依赖补丁**：react-native-svg 15.12.1 缓存命中不发送 onLoad，离屏节点又依赖 draw 才解码；补丁逐节点主动解码并发送成功回调，阻断旧来源结果。统一入口 scripts/patch-native-dependencies.js 包含已有阿里补丁和新 SVG 补丁，安装/原生构建均调用；**Android 必须重建 Dev Client，旧二进制不能只热更新本次 JS**。iOS 原生代码未修改。
+- 本轮 Android debug/arm64 已构建并覆盖安装；定向 ADB 实测 reload→首页 DIY→总览恢复正常，16 层设计提交单次 5946ms，确认页与实际合成 PNG 均有设计+模型；两张印刷图 1886×3902。自动验证 292 项通过，TypeScript/lint/diff check 通过（19 条既有 warning）。iOS 视觉、单层及完整编辑 E2E 尚未验收，未创建订单/支付。
+- 本轮验证与剩余验收集中记录在 [重复图层修复记录](./plans/2026-10-19-DIY重复图层与总览过渡修复.md)。之前 279 项/耗时基准属于上一版，不能作为本次渲染版本的真机验收。保持原暂存区，不提交不推送。
+
 ## 1. Five-Minute Mental Model
 
 ```text
@@ -21,7 +35,7 @@ launch/privacy
   -> device/effect/material selection
   -> single or dual DIY editor
   -> in-memory 3D preview session
-  -> order confirmation + background TIFF generation
+  -> order confirmation (local images ready; no upload yet)
   -> WeChat Pay
   -> order list/detail/refund/receive/review
 ```
@@ -225,7 +239,7 @@ home submit
   -> require current print images
   -> OrderConfirmScreen
      -> account address + draft product snapshot
-     -> background factory TIFF job
+     -> pay tap: at most 2 concurrent image uploads with per-file retry reuse
      -> createPaidOrder
         -> resume existing pending order for the same draft when possible
         -> backfill missing draft brand/model catalog identity
@@ -256,9 +270,9 @@ Payment protection exists at two levels:
 
 `OrderProductSnapshot` persists brand, model, effect, and material identifiers. Remote order mapping must keep those fields so rebuy does not depend on a local DIY draft. The save boundary validates every OpenAPI-required product field before calling `/v1/ordOrder/save`.
 
-DIY drafts are device-local and survive logout/login. The repository reads only the current device-level index, uses schema v2 as the sole shape, and clears incompatible development drafts/images once without migrating legacy structures. Order confirmation re-checks auth and reloads its draft/order snapshot whenever the screen regains focus.
+DIY drafts are device-local and survive logout/login. The repository reads only the current device-level index, uses schema v3 with optional export/upload metadata; flat storage DTOs are mapped to the nested domain document. Order confirmation re-checks auth and reloads its draft/order snapshot whenever the screen regains focus.
 
-The factory TIFF template is currently only `17PROMAX`: 2367 x 5000, 600 DPI, CMYK. The feature layer de-duplicates in-flight jobs by draft ID and persists status/URI/template/error on the draft. The native module is unavailable in Expo Go and web.
+Current production factory composition runs on the management backend. The App exports the model-specific design PNGs and uploads them only on Pay. Historical factory-composite/native fields remain for compatibility; the new payment path does not invoke local composition.
 
 ### 4.6 Account And Mine
 
@@ -366,9 +380,9 @@ Run `npm run viewer:build` when viewer source changes. Use Expo Go only for flow
 
 ## 10. Known Risks And Current Limits
 
-- No automated test suite exists; native and visual regressions require explicit device checks.
+- Domain regression tests use node --test; native and visual regressions still require explicit device checks.
 - The HelloAGENTS wiki is mostly dated 2026-06-02 and is not current enough to be used alone.
-- Only one factory TIFF template is configured, despite the product supporting multiple phone models.
+- Historical factory TIFF/composite code remains for compatibility; current factory composition is owned by the management backend.
 - Cutout, text, and sticker infrastructure exists but is hidden from the current editor product UI.
 - Preview sessions are memory-only.
 - The 3D stack crosses React Native, WebView, generated JS, Three.js, binary GLB assets, and model mesh naming.
@@ -395,3 +409,34 @@ S7-A 当前接手入口为 features/diy/document/mapping.ts：DiyDocument.export
 - 文本框缩放保留 layoutLines，只相对稳定的 textBaseWidth/textBaseHeight 更新独立 textScale；基础 fontSize 不再在连续手势中累积缩小，RN/SVG/可变字体渲染统一读取缩放后的字号。旧草稿缺少基准时加载会重置到当前文本框尺寸。
 - 已执行：`node --test features/diy/document/text-layout.test.mjs features/diy/document/commands.test.mjs components/screens/craft/diy/workspace/text/text-keyboard-input.test.mjs`，以及编辑器、SVG 和导出生命周期回归；`npx tsc --noEmit` 通过；`npm run lint` 0 error、19 条原有 warning。
 - 未验证：iOS/Android 实际键盘、多行点击收起、字体实际绘制、保存重开与预览/印刷图，以及访客/短信登录回跳。当前会话没有技能要求的 Computer Use UI 交互工具，自动测试不代表设备验收通过。
+
+### DIY 保存耗时优化（2026-10-16）
+
+普通保存已从高清印刷导出分离，使用独立展示纹理（长边上限 1536px）；高清图仅在提交制作生成。首页预览兼容新展示图与旧印刷图；首页无高清图的提交经登录回跳进入工作区单次自动导出。展示快照进一步复用持久化素材预览，正式印刷仍取原图；新增抠图解码与素材来源计时。
+
+已连接用户指定真机 `2509FPN0BC`：设备原有日志两次慢保存约 9.6s、持久化约 42ms，缓存命中后约 1.6～2s；新增计时测得 1024px 抠图 Alpha 解码约 1.24s。新路径已有一次 2.539s 成功日志，但首次观测因开关控制引导/后台切换取消，尚无受控冷/热对照，不能宣称首次慢保存已解决。自动回归 248 项通过，TypeScript 通过，lint 0 error / 19 条现有 warning。双平台模拟器、访客/短信登录、首页 3D 和完整高清提交仍需补测。具体修改、日志口径及下一步见 [保存耗时专项](./diy-rebuild/save-latency.md) 和 [当日交接](./daily-reports/2026-10-16-DIY保存优化交接.md)。当前代码未提交、未推送。
+
+### DIY 保存真机续测（2026-10-19，更新以上结论）
+
+按用户要求仅使用定向 ADB 操作 `2509FPN0BC`（`7f4e5881`），不再读取会触发系统设置引导的 UI 层级。描边 PNG 改为原生最长 512px 计算副本 + 协作分片解码/扫描，RN 导出新增实际描边提交就绪门禁，印刷图片仍用原图。中间版本大图解码 17.7s 造成高清就绪超时，是新增缩图的直接依据。
+
+同一已有双层草稿连续保存三次 1800/1769/1875ms，中位数 1800ms；重启后首次保存已测 1937/1876/1930ms，中位数 1930ms（页面素材已准备，磁盘缓存保留）。1876ms 批次写盘 44ms，主要等待为三次截图和画布切换。首页非空缩略图、双层重开和可见橙色描边已目视检查；完整单/双层 E2E、导入新素材立即保存、iOS/模拟器、登录回跳、首页 3D 和工厂质量仍需补测。
+
+高清提交一次完成并进入订单确认，截图阶段 12.131s、双层 PNG 均为 1742×3586；实际合成文件检查发现 SVG 展示模式漏等描边，随后补齐按实际预览/翻转 URI 等待描边提交的门禁及回归测试。自动回归 255 项通过，TypeScript 通过，lint 0 error / 19 条现有 warning。后续优先评估按场景版本签名复用未变成图，再考虑批次内复用隐藏画布；尚未实施。详见 [专项记录](./diy-rebuild/save-latency.md)。不提交、不推送。
+
+补齐门禁后的重启复测：高清导出 14.275s，一次进入订单确认，读回实际合成图确认描边完整，双层印刷 PNG 仍为 1742×3586；前一批 12.131s 漏等描边，不能列作最终质量通过基准。未创建/支付订单。续测交接见 [2026-10-19 日报](./daily-reports/2026-10-19-DIY保存优化续测.md)。
+
+随后普通保存 1915ms，读回文件发现镜头遮罩被截在 Android `Image` 默认淡入中间帧；对底图/镜头模板设 `fadeDuration={0}` 后再测 1746ms、写盘 36ms，实际 PNG 中镜头遮罩与描边完整。255 项回归、TypeScript 和 lint 均在最后改动后重跑通过。此前三次连续/三次重启数据属于这两项成图修正前，最终版未重做三组基准；关闭模板淡入后未再次跑高清提交或 iOS。
+
+
+### DIY 总览 / 提交 / 支付上传交接（2026-10-19 后续，更新早间待办）
+
+已完成当前草稿实际资源预热和导航持有权移交、总览同版本纹理/恢复占位、制作文件整组版本复用、Android 编码前目标像素与 PNG 头校验、提交阶段全工作区 loading、支付后两路并发上传与成功项原子绑定复用。schema 仍为 v3；视觉变更/商品变化清除失效成图及绑定，复制不继承。渲染签名规范键顺序且只取被引用素材，完整快照门禁保持。未改原生/API/viewer，不需重建 Dev Client。
+
+核心接手文件：DIY export/snapshot.ts、png-size.ts，image/draft-preview-warmup.ts，draft/storage.ts 的 updatePersistedDiyDraft，订单 print-image-upload.ts；页面只编排预热、占位、实际阶段和导航。提交制作仅本地生成/保存；立即支付才上传展示合成图与设计 PNG、复用/创建订单并拉起微信，不重新截图。新流程无 App 工厂合成。
+
+指定 Android 2509FPN0BC / ADB 7f4e5881：最终连续重复提交 257/245/245ms；重启保留磁盘文件 195/195/267ms（排除约 6.9～10s Dev Client 启动）；缺前景文件整组重建 6986/7585/8736ms。文字移动保存后旧印刷字段/版本已失效，恢复位置重新提交 7361ms，两张 1886×3902 PNG 与目标一致；已有单层补齐版本 3361ms，1742×3586。首次双层生成仍约 7～11s，主要是资源/高清截图/PNG 编码。不能把缓存命中成绩当作首次或完整冷启动耗时。
+
+279 项相关回归、TypeScript 通过；lint 0 error / 19 条现有 warning，git diff --check 通过。未创建/支付订单，上传部分由自动回归验证并发/重试/账号与草稿门禁。工具缺少 Computer Use，且用户要求 Android ADB，未运行 iOS/Simulator、访客/短信登录、Release、完整编辑 E2E、首页 3D 与工厂质量验收。impact-report.sh 缺失，人工梳理跨领域影响。按场景局部复用、隐藏画布批次复用仍未实施。
+
+完整原因、测量口径和脱敏占位截图见 [保存/提交专项](./diy-rebuild/save-latency.md)；当日记录见 [续测日报](./daily-reports/2026-10-19-DIY保存优化续测.md)。保留已有暂存区，不提交、不推送。

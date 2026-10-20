@@ -49,6 +49,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     exportCraftMode,
     exportCanvasSize,
     submitting,
+    fontsReady,
+    submitLoading,
+    submitLoadingLabel,
     leaving,
     previewing,
     leaveConfirmVisible,
@@ -132,9 +135,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           justifyContent: "center",
         }}
       >
-        <Text style={{ color: "#222222", fontSize: scaleSize(14) }}>
-          正在加载 DIY 编辑器...
-        </Text>
+        <WorkspacePreviewLock visible label={submitLoading ? '正在准备设计' : '正在恢复设计'} />
       </View>
     );
   }
@@ -197,10 +198,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     return (
       <>
         <StatusBar style="dark" translucent backgroundColor="transparent" />
-        <WorkspacePreviewLock visible={previewing} />
+        <WorkspacePreviewLock visible={previewing || submitLoading} label={submitLoading ? submitLoadingLabel : undefined} />
         <DiyEditorOverview
           draft={draft}
           mode={effectiveMode}
+          fontsReady={fontsReady}
           assetUriMap={canvasAssetUriMap}
           submitting={submitting}
           previewing={previewing}
@@ -254,7 +256,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#F2F2F2" }}>
-      <WorkspacePreviewLock visible={previewing} />
+      <WorkspacePreviewLock visible={previewing || submitLoading} label={submitLoading ? submitLoadingLabel : undefined} />
       <StatusBar style="dark" translucent backgroundColor="transparent" />
       <FineEditorHeader
         insets={insets} scaleSize={scaleSize} draft={draft} isDualMode={isDualMode}

@@ -239,6 +239,8 @@ test('手势结束一次写回，废弃旧预览与工厂成图；无位移不�
   const h = harness();
   const draft = h.getDisk();
   draft.exports.renderedPreviewUri = 'old-preview';
+  draft.exports.previewBackgroundTextureUri = 'old-preview-bg';
+  draft.exports.previewForegroundTextureUri = 'old-preview-fg';
   draft.exports.printImg1Uri = 'old-print';
   draft.exports.factoryCompositeStatus = 'ready';
   h.setDisk(draft);
@@ -251,6 +253,8 @@ test('手势结束一次写回，废弃旧预览与工厂成图；无位移不�
   assert.equal(next.scenes.background.elements[0].transform.x, 110);
   assert.equal(next.exports.printImg1Uri, undefined);
   assert.equal(next.exports.renderedPreviewUri, undefined);
+  assert.equal(next.exports.previewBackgroundTextureUri, undefined);
+  assert.equal(next.exports.previewForegroundTextureUri, undefined);
   assert.equal(next.exports.factoryCompositeStatus, 'idle');
   editor.beginElementGesture();
   editor.finishElementGesture();
@@ -499,4 +503,22 @@ test('共享手动保存的另一个调用取消后，不将首任务成功误�
   assert.ok(await first);
   assert.equal(await repeated, null);
   assert.equal(h.saved.length, 1);
+});
+
+test('普通保存持久化展示纹理且不冒充印刷图；再次编辑同时清空展示和印刷输出', async () => {
+  const h = harness();
+  let editor = await h.ready();
+  editor.addTextElement('快速保存');
+  const saved = await editor.saveNow({ renderedPreviewUri: 'preview',
+    previewBackgroundTextureUri: 'preview-bg', previewForegroundTextureUri: 'preview-fg' });
+  assert.equal(saved.exports.previewBackgroundTextureUri, 'preview-bg');
+  assert.equal(saved.exports.previewForegroundTextureUri, 'preview-fg');
+  assert.equal(saved.exports.printImg1Uri, undefined);
+  assert.equal(saved.exports.printImg2Uri, undefined);
+  assert.equal(h.getDisk().exports.previewForegroundTextureUri, 'preview-fg');
+  editor = h.render();
+  assert.equal(editor.hasUnsavedChanges, false);
+  editor.addTextElement('新设计');
+  assert.equal(editor.getCurrentDraft().exports.previewBackgroundTextureUri, undefined);
+  assert.equal(editor.getCurrentDraft().exports.previewForegroundTextureUri, undefined);
 });

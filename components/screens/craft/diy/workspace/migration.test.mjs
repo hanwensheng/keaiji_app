@@ -71,15 +71,15 @@ test('总览五项操作保持原登录门禁、场景与选图切换顺序', ()
   }
 });
 
-test('总览视图迁移仅变更依赖路径与类型位置', () => {
-  const normalize = (text) => {
-    const source = parse(text);
-    return tokens(source.statements
-      .filter((node) => !ts.isImportDeclaration(node) && !ts.isTypeAliasDeclaration(node))
-      .map((node) => node.getText(source)).join('\n')
-      .replaceAll('../../assets/', '@/assets/'));
-  };
-  assert.deepEqual(normalize(read('./components/workspace-overview.tsx')), normalize(read('../../../../diy-editor/diy-editor-overview.tsx')));
+test('总览首帧衔接不改变原操作入口，纹理占位独立于可截图画布', () => {
+  const current = parse(read('./components/workspace-overview.tsx'));
+  const old = parse(read('../../../../diy-editor/diy-editor-overview.tsx'));
+  const actions = source => findNodes(source, ts.isJsxAttribute)
+    .filter(attr => attr.name.getText(source) === 'onPress').map(attr => attr.initializer.getText(source));
+  assert.deepEqual(actions(current), actions(old));
+  const canvas = findNodes(current, node => ts.isJsxSelfClosingElement(node) && node.tagName.getText(current) === 'DiyEditorCanvas')[0];
+  assert.ok(canvas.attributes.properties.some(attr => attr.name?.getText(current) === 'onRenderReadyChange'));
+  assert.equal(findNodes(canvas, node => ts.isJsxSelfClosingElement(node) && node.tagName.getText(current) === 'OverviewDesignPlaceholder').length, 0);
 });
 
 test('顶部栏与可视区展开后布局一致，导出画布仍是可视区兄弟节点', () => {

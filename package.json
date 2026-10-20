@@ -3,8 +3,8 @@
   "main": "expo-router/entry",
   "version": "1.0.44",
   "scripts": {
-    "postinstall": "node scripts/patch-ali-auth-modern.js",
-    "native:patch": "node scripts/patch-ali-auth-modern.js --strict",
+    "postinstall": "node scripts/patch-native-dependencies.js",
+    "native:patch": "node scripts/patch-native-dependencies.js --strict",
     "preandroid": "npm run android:prebuild && npm run native:patch",
     "preios": "npm run native:patch",
     "start": "expo start",
