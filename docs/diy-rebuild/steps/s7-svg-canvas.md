@@ -174,3 +174,10 @@
 - G3：常驻 RN 命中层、稳定 key、`collapsable={false}` 和 Android `onPressIn` 防护保留，避免在缺少设备证据时移除回退。
 - 设备：目标 Android 设备为 `24115RA8EC (device)`（ADB serial `c6b93876`，Android 16）；已确认应用可启动且启动日志无崩溃。当前会话缺少 Computer Use 触摸工具，四组合与首次拖动结果仍待交互工具可用后补录。
 - 2026-10-13 设备复核：Computer Use 已读取“编辑-背景图”页面，手机壳线稿、磁环层、缩放刻度尺和底部工具栏均正常显示；尝试点击“图片”入口时，设备返回 `SecurityException: Injecting input events requires the caller ... INJECT_EVENTS`，因此首次点选、拖动和四组合操作尚未取得直接交互证据。
+
+### 2026-10-20：优先级实施补充
+
+- 使用独立开发探针对图片翻转/旋转/contain-cover、孔洞抠图描边、多行中英文字与双层出血导出 RN/SVG 8 张 PNG（440×920）。翻转与孔洞可见正常；文字基线及部分栅格边缘不同，不切正式默认。
+- 合成样本不覆盖高清真实照片、双端四组合、完整交互或性能。iOS 当时因旧 Simulator.app 入口解析失败未运行；后续确认本机提供 DeviceHub.app 且 simctl 有运行中的设备，环境纠正见统一验证记录；G4 保持未完成。
+
+详见 [验证记录](../verification.md) 与 [Android 对照](../pixel-comparison-2026-10-20/README.md)。

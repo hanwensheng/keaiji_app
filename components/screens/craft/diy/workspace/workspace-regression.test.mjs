@@ -141,7 +141,7 @@ test('两图交替选中和拖动不准备翻转素材，实际翻转才改变�
   assert.equal(evaluate('flipVariantState', { ...context, transparentBackground: true }).requests.length, 0);
 });
 
-test('翻转准备使用内容签名，忽略过期结果且缓存命中不改状态', async () => {
+test('翻转准备忽略过期结果，相同请求不改状态，移除来源清理旧映射', async () => {
   const source = parse(read('../../../../diy-canvas/use-canvas-resources.ts'));
   const effect = find(source, (node) => ts.isCallExpression(node) && node.expression.getText(source) === 'useEffect' &&
     node.arguments[1]?.getText(source) === '[flipVariantRequestKey]');
@@ -170,12 +170,15 @@ test('翻转准备使用内容签名，忽略过期结果且缓存命中不改�
   assert.equal(writes, 0, '过期结果不写入');
   pending[1].resolve('b-flipped'); await flush();
   assert.equal(current['b-v'], 'b-flipped');
+  render([{ ...b }]); await flush();
+  assert.equal(pending.length, 2);
+  assert.equal(writes, 1, '相同请求不触发额外状态更新');
   render([]); render([b]);
   pending[2].resolve('b-flipped'); await flush();
-  assert.equal(writes, 1, '相同缓存结果不触发额外状态更新');
+  assert.equal(writes, 3, '空来源释放映射，再加入时读取当前缓存结果');
   render([a]); pending[3].resolve('a-flipped'); await flush();
   assert.equal(current['a-h'], 'a-flipped');
-  assert.equal(current['b-v'], 'b-flipped', '切换回来保留另一素材');
+  assert.equal(current['b-v'], undefined, '不保留已离开当前来源集合的临时 URI');
 });
 
 test('新工作区不接图库编排，保留选中图片接口抠图', () => {

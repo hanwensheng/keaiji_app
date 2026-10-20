@@ -137,3 +137,83 @@ test('web 派生 URI 只清内存，不按本地文件删除', async () => {
   assert.deepEqual(h.deleted, []);
   assert.equal(h.getResolvedDiyCanvasPreviewUri('original'), undefined);
 });
+
+test('同会话移除素材仅释放其派生链，其他画布与原图不受影响', async () => {
+  const h = load();
+  const releaseBoth = h.retainDiyCanvasVariants(['file://a', 'file://b']);
+  const a = await h.resolveDiyFlippedImageUri('file://a', true, false);
+  const aPreview = await h.resolveDiyCanvasPreviewUri(a);
+  const bPreview = await h.resolveDiyCanvasPreviewUri('file://b');
+  const releaseB = h.retainDiyCanvasVariants(['file://b']);
+  releaseBoth(); await flush();
+  assert.deepEqual(h.deleted, [a, aPreview]);
+  assert.equal(h.getResolvedDiyCanvasPreviewUri('file://b'), bPreview);
+  assert.equal(h.getResolvedDiyCanvasPreviewUri(a), undefined);
+  releaseB(); await flush();
+  assert.deepEqual(h.deleted, [a, aPreview, bPreview]);
+  assert.ok(!h.deleted.includes('file://a') && !h.deleted.includes('file://b'));
+});
+
+test('共享来源与 effect 重放保留变体，最后一个来源租约释放才清理', async () => {
+  const h = load();
+  const releaseA = h.retainDiyCanvasVariants(['original']);
+  const releaseB = h.retainDiyCanvasVariants(['original']);
+  const preview = await h.resolveDiyCanvasPreviewUri('original');
+  releaseA(); await flush();
+  assert.deepEqual(h.deleted, []);
+  releaseB();
+  const releaseC = h.retainDiyCanvasVariants(['original']);
+  await flush();
+  assert.equal(await h.resolveDiyCanvasPreviewUri('original'), preview);
+  assert.deepEqual(h.deleted, []);
+  releaseC(); await flush();
+  assert.deepEqual(h.deleted, [preview]);
+});
+
+test('两个独立导出事务均保护临时图，全部释放后才按可见来源回收', async () => {
+  const h = load();
+  const releaseCanvas = h.retainDiyCanvasVariants(['visible']);
+  const releaseExportA = h.retainDiyCanvasVariants();
+  const releaseExportB = h.retainDiyCanvasVariants();
+  const removed = await h.resolveDiyCanvasPreviewUri('removed');
+  releaseExportA(); releaseExportA(); await flush();
+  assert.deepEqual(h.deleted, []);
+  releaseExportB(); await flush();
+  assert.deepEqual(h.deleted, [removed]);
+  releaseCanvas(); await flush();
+});
+
+test('来源移除取消排队任务，已开始任务排空且旧结果不覆盖重新加入的同键', async () => {
+  const pending = [];
+  const h = load({ manipulateAsync: () => new Promise(resolve => pending.push(resolve)) });
+  const releaseA = h.retainDiyCanvasVariants(['original']);
+  const old = h.resolveDiyCanvasPreviewUri('original');
+  const queued = h.resolveDiyFlippedImageUri('original', true, false);
+  const oldRejected = assert.rejects(old, /会话已结束/);
+  const queuedRejected = assert.rejects(queued, /会话已结束/);
+  await flush();
+  const releaseOther = h.retainDiyCanvasVariants(['other']);
+  releaseA(); await flush();
+  const releaseNew = h.retainDiyCanvasVariants(['original']);
+  const current = h.resolveDiyCanvasPreviewUri('original');
+  pending[0]({ uri: 'file://old' });
+  await oldRejected; await queuedRejected; await flush();
+  assert.equal(h.calls.length, 2, '废弃排队翻转不启动，新任务等待旧 native 排空');
+  assert.deepEqual(h.deleted, ['file://old']);
+  assert.equal(h.resolveDiyCanvasPreviewUri('original'), current);
+  pending[1]({ uri: 'file://current' });
+  assert.equal(await current, 'file://current');
+  releaseOther(); releaseNew(); await flush();
+  assert.deepEqual(h.deleted, ['file://old', 'file://current']);
+});
+
+test('派生文件被另一画布直接使用时保留，解除直接引用后再删除', async () => {
+  const h = load();
+  const releaseSource = h.retainDiyCanvasVariants(['original']);
+  const preview = await h.resolveDiyCanvasPreviewUri('original');
+  const releaseDerived = h.retainDiyCanvasVariants([preview]);
+  releaseSource(); await flush();
+  assert.deepEqual(h.deleted, []);
+  releaseDerived(); await flush();
+  assert.deepEqual(h.deleted, [preview]);
+});

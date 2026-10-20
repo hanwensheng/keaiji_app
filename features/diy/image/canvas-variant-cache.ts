@@ -5,9 +5,58 @@ const tasks = new Map<string, Promise<string>>();
 const resolved = new Map<string, string>();
 const sizes = new Map<string, Promise<{ width: number; height: number }>>();
 const files = new Set<string>();
+// 变体可能继续派生预览或轮廓图，按来源链保留，不能只比较最终 PNG。
+const sources = new Map<string, string>();
+const owners = new Map<symbol, Set<string> | null>();
 let queue: Promise<void> = Promise.resolve();
 let generation = 0;
-let owners = 0;
+let cleanupScheduled = false;
+
+function scheduleCleanup() {
+  if (cleanupScheduled) return;
+  cleanupScheduled = true;
+  void Promise.resolve().then(() => {
+    cleanupScheduled = false;
+    // 导出、首页交接和素材落盘的短事务仍持有整个会话，不能删其处理中间图。
+    if ([...owners.values()].some(owner => owner === null)) return;
+    if (!owners.size) {
+      generation++;
+      tasks.clear();
+      resolved.clear();
+      sources.clear();
+      sizes.clear();
+      files.forEach(deleteDiyCanvasVariant);
+      files.clear();
+      return;
+    }
+    const retainedUris = new Set([...owners.values()].flatMap(owner => owner ? [...owner] : []));
+    const retainedKeys = new Set<string>();
+    let changed = true;
+    while (changed) {
+      changed = false;
+      sources.forEach((uri, key) => {
+        if (!retainedUris.has(uri) || retainedKeys.has(key)) return;
+        retainedKeys.add(key);
+        const output = resolved.get(key);
+        if (output) retainedUris.add(output);
+        changed = true;
+      });
+    }
+    sources.forEach((_uri, key) => {
+      if (retainedKeys.has(key)) return;
+      // 排队任务通过 Promise 身份识别失效；已经开始的 native 任务仍必须排空。
+      tasks.delete(key);
+      resolved.delete(key);
+      sources.delete(key);
+    });
+    files.forEach(uri => {
+      if (retainedUris.has(uri)) return;
+      deleteDiyCanvasVariant(uri);
+      files.delete(uri);
+    });
+    sizes.forEach((_size, uri) => { if (!retainedUris.has(uri)) sizes.delete(uri); });
+  });
+}
 
 /** 仅删除本模块生成的本地 PNG；原图、模板与 web URI 从不归缓存所有。 */
 export function deleteDiyCanvasVariant(uri: string) {
@@ -18,27 +67,22 @@ export function deleteDiyCanvasVariant(uri: string) {
 }
 
 /**
- * 总览、精调和隐藏画布共享会话。最后一个宿主卸载才清理，避免互相删图。
+ * 总览、精调可按实际来源持有变体，移除素材后不必等退出整个工作区才回收。
+ * 不传来源用于截图/落盘等短事务，继续保护完整会话；原图与持久预览从不删除。
  * 延至微任务确认，兼容 React effect 重放及同帧画布切换；后台/失焦不删在用文件。
  * 原生任务无法取消，代次使其晚到结果失效；队列仍等待它结束，不能并行解码。
  */
-export function retainDiyCanvasVariants() {
-  owners++;
+export function retainDiyCanvasVariants(sourceUris?: readonly string[]) {
+  // 每个持有者使用独立集合，即使来源相同也不能互相释放。
+  const token = Symbol();
+  owners.set(token, sourceUris ? new Set(sourceUris) : null);
+  scheduleCleanup();
   let released = false;
   return () => {
     if (released) return;
     released = true;
-    owners--;
-    const expectedGeneration = generation;
-    void Promise.resolve().then(() => {
-      if (owners || generation !== expectedGeneration) return;
-      generation++;
-      tasks.clear();
-      resolved.clear();
-      sizes.clear();
-      files.forEach(deleteDiyCanvasVariant);
-      files.clear();
-    });
+    owners.delete(token);
+    scheduleCleanup();
   };
 }
 
@@ -69,9 +113,9 @@ export function resolveDiyCanvasVariant(key: string, sourceUri: string, create: 
   if (cached) return cached;
   const expectedGeneration = generation;
   const promise = queue.then(async () => {
-    if (generation !== expectedGeneration) throw new Error('画布变体会话已结束');
+    if (generation !== expectedGeneration || tasks.get(key) !== promise) throw new Error('画布变体会话已结束');
     const uri = await create();
-    if (generation !== expectedGeneration) {
+    if (generation !== expectedGeneration || tasks.get(key) !== promise) {
       if (uri !== sourceUri) deleteDiyCanvasVariant(uri);
       throw new Error('画布变体会话已结束');
     }
@@ -83,6 +127,7 @@ export function resolveDiyCanvasVariant(key: string, sourceUri: string, create: 
     throw error;
   });
   tasks.set(key, promise);
+  sources.set(key, sourceUri);
   queue = promise.then(() => undefined, () => undefined);
   return promise;
 }

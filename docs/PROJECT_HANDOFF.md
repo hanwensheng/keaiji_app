@@ -1,4 +1,5 @@
 # Keaiji App Handoff Map
+
 本文只维护当前接手摘要、阻塞和验证入口。DIY 重构详细进度统一记录在 [DIY 步骤入口](./diy-rebuild/ui-operation-steps.md) 及对应任务文档。
 
 ## 2026-10-20 提交归档
@@ -9,7 +10,7 @@
 
 - 编辑器复制的同 URI 图片按场景整体应用背景参考透明度，避免逐张半透明叠加透底；前景、PNG Alpha 和 30% 越界辅助保留。
 - 画布按图层 ID/场景/来源/挂载实例等待图片、描边、蒙版、磁环、底图与镜头图，完成后跨两帧才交接/截图；旧实例晚到回调不能解锁新节点。
-- 总览占位与画布统一透明度/几何/层序；恢复文案延迟 160ms，齐备后原生驱动 180ms 淡出，适配减少动态效果设置。
+- 总览占位与画布统一透明度/几何/层序；恢复文案延迟 160ms；占位至少保持 480ms，画布与字体连续就绪 120ms 后直接移除，不做淡出。
 - 成图缓存升级 print-v4 / preview-v3。订单确认的草稿入口只展示当前完整制作组的合成图，缺失/加载失败提供重新生成并禁付；历史订单快照不变。上传仍只在立即支付后发生。
 - **新增 Android 原生依赖补丁**：react-native-svg 15.12.1 缓存命中不发送 onLoad，离屏节点又依赖 draw 才解码；补丁逐节点主动解码并发送成功回调，阻断旧来源结果。统一入口 scripts/patch-native-dependencies.js 包含已有阿里补丁和新 SVG 补丁，安装/原生构建均调用；**Android 必须重建 Dev Client，旧二进制不能只热更新本次 JS**。iOS 原生代码未修改。
 - 本轮 Android debug/arm64 已构建并覆盖安装；定向 ADB 实测 reload→首页 DIY→总览恢复正常，16 层设计提交单次 5946ms，确认页与实际合成 PNG 均有设计+模型；两张印刷图 1886×3902。自动验证 292 项通过，TypeScript/lint/diff check 通过（19 条既有 warning）。iOS 视觉、单层及完整编辑 E2E 尚未验收，未创建订单/支付。
@@ -440,3 +441,10 @@ S7-A 当前接手入口为 features/diy/document/mapping.ts：DiyDocument.export
 279 项相关回归、TypeScript 通过；lint 0 error / 19 条现有 warning，git diff --check 通过。未创建/支付订单，上传部分由自动回归验证并发/重试/账号与草稿门禁。工具缺少 Computer Use，且用户要求 Android ADB，未运行 iOS/Simulator、访客/短信登录、Release、完整编辑 E2E、首页 3D 与工厂质量验收。impact-report.sh 缺失，人工梳理跨领域影响。按场景局部复用、隐藏画布批次复用仍未实施。
 
 完整原因、测量口径和脱敏占位截图见 [保存/提交专项](./diy-rebuild/save-latency.md)；当日记录见 [续测日报](./daily-reports/2026-10-19-DIY保存优化续测.md)。保留已有暂存区，不提交、不推送。
+
+
+### 首页提交制作留在首页（2026-10-20）
+
+首页不再为生成高清制作文件跳转 DIY 总览，改由工作区 submit/home-draft-submit.tsx 组合现有 useWorkspaceSubmit、useDiyExport 与 WorkspaceExportCanvas；草稿/字体加载、阶段 loading、缺前景确认均在首页承接。取消或失败卸载事务并解除锁，成功才进入订单确认；访客登录回首页消费一次 submitOnReady 意图。既有编辑器自动提交入口保留。未改存储键、schema、API、原生或 viewer；提交仍只导出保存，不创建/支付订单。
+
+提交/工作区/导出队列与重试回归 36 项通过，TypeScript 通过，lint 0 error / 19 条原有 warning。impact-report.sh 缺失，影响按首页→草稿加载→导出→订单确认人工追踪。当前会话无技能要求的 mcp__node_repl__js，未进行 iOS/Android Simulator、访客/短信登录或实际截图验收；需补测首页 loading、缺前景取消/确认、单/双层导出和登录回跳。保留既有改动与暂存区，未提交或推送。

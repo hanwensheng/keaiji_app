@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { ActivityIndicator, Animated, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import Svg, { Defs, G, Mask } from 'react-native-svg';
 import type { DiyDraft } from '@/features/diy/document/types';
 import { getOverviewPlaceholderTextures } from '@/features/diy/export/overview-placeholder';
@@ -19,7 +19,6 @@ export function OverviewDesignPlaceholder({ draft, width, height, ready }: { dra
   const back = draft.product.caseBackImageUri ?? draft.product.caseBaseImageUri;
   const baseSource = back ? { uri: back } : require('@/assets/images/default-phone.png');
   const ring = shouldShowDiyRingLayer(draft) ? draft.product.caseRingImageUri : undefined;
-  const { hidden, opacity, showRecovery } = useOverviewTransition(ready);
   const entries = [
     ['base', baseSource], ['mask', baseSource],
     ...(dual && textures ? [['background', { uri: textures.background }]] : []),
@@ -30,12 +29,13 @@ export function OverviewDesignPlaceholder({ draft, width, height, ready }: { dra
   const nodeKeys = entries.map(([role, source]) => JSON.stringify([role, source]));
   const { ready: imagesReady, onNodeState } = useCanvasNodeReadiness(textures ? nodeKeys : []);
   const texturesReady = useCanvasCommittedReady(Boolean(textures) && imagesReady, JSON.stringify(nodeKeys));
+  const { hidden, showRecovery } = useOverviewTransition(ready, texturesReady);
   const template = (role: string, source: { uri?: string } | number) =>
     <CanvasReadySvgImage nodeKey={JSON.stringify([role, source])} onNodeState={onNodeState}
       href={source} width={width} height={height} preserveAspectRatio="none" />;
   if (hidden) return null;
   return (
-    <Animated.View pointerEvents="none" style={{ opacity, position: 'absolute', left: 0, top: 0, width, height,
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width, height,
       backgroundColor: '#F6F6F6', alignItems: 'center', justifyContent: 'center' }}>
       {textures ? <Svg width={width} height={height} >
         <Defs><Mask id={maskId} x={0} y={0} width={width} height={height} maskType="alpha"
@@ -49,7 +49,7 @@ export function OverviewDesignPlaceholder({ draft, width, height, ready }: { dra
         </G>
         {draft.product.caseMaskImageUri ? template('overlay', { uri: draft.product.caseMaskImageUri }) : null}
       </Svg> : null}
-      {!texturesReady ? <View style={{ position: 'absolute', inset: 0, backgroundColor: '#F6F6F6', alignItems: 'center', justifyContent: 'center' }}>
+      {showRecovery || !texturesReady ? <View style={{ position: 'absolute', inset: 0, backgroundColor: '#F6F6F6', alignItems: 'center', justifyContent: 'center' }}>
         <View style={{ width: width * 0.9, height: height * 0.96, borderRadius: width * 0.12,
         borderWidth: 1, borderColor: '#DADADA', alignItems: 'center', justifyContent: 'center' }}>
         {showRecovery ? <>
@@ -58,6 +58,6 @@ export function OverviewDesignPlaceholder({ draft, width, height, ready }: { dra
         </> : null}
         </View>
       </View> : null}
-    </Animated.View>
+    </View>
   );
 }

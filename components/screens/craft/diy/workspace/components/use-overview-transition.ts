@@ -1,32 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated } from 'react-native';
 
-/** 保持整张占位直到画布完成，再移除；没有可靠贴图时不立即闪出 loading 文案。 */
-export function useOverviewTransition(ready: boolean) {
-  const opacity = useRef(new Animated.Value(ready ? 0 : 1)).current;
-  const [hidden, setHidden] = useState(ready);
+/** 占位至少保留 480ms，画布/字体连续就绪 120ms 后直接移除，避免短闪和叠化。 */
+export function useOverviewTransition(ready: boolean, previewReady = false) {
+  const shownAt = useRef(Date.now());
+  const [hidden, setHidden] = useState(false);
   const [showRecovery, setShowRecovery] = useState(false);
-  const [reduceMotion, setReduceMotion] = useState(false);
+  useEffect(() => {
+    if (previewReady) return;
+    const timer = setTimeout(() => setShowRecovery(true), 160);
+    return () => clearTimeout(timer);
+  }, [previewReady]);
   useEffect(() => {
     let disposed = false;
-    void AccessibilityInfo.isReduceMotionEnabled().then(value => { if (!disposed) setReduceMotion(value); }).catch(() => undefined);
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => { disposed = true; subscription.remove(); };
-  }, []);
-  useEffect(() => {
-    let disposed = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    opacity.stopAnimation();
-    setShowRecovery(false);
     if (!ready) {
+      shownAt.current = Date.now();
       setHidden(false);
-      opacity.setValue(1);
-      timer = setTimeout(() => { if (!disposed) setShowRecovery(true); }, 160);
-    } else {
-      Animated.timing(opacity, { toValue: 0, duration: reduceMotion ? 0 : 180, useNativeDriver: true })
-        .start(({ finished }) => { if (finished && !disposed) setHidden(true); });
     }
-    return () => { disposed = true; if (timer) clearTimeout(timer); opacity.stopAnimation(); };
-  }, [opacity, ready, reduceMotion]);
-  return { hidden, opacity, showRecovery };
+    if (!ready) return;
+    const timer = setTimeout(() => { if (!disposed) setHidden(true); }, Math.max(120, 480 - (Date.now() - shownAt.current)));
+    return () => { disposed = true; clearTimeout(timer); };
+  }, [ready]);
+  // 就绪失效的这一帧也必须立即盖住画布，不等待 effect 更新 hidden。
+  return { hidden: ready && hidden, showRecovery };
 }

@@ -39,8 +39,6 @@ export function useCanvasResources({
   showCaseOverlay, transparentBackground, caseBaseImageUri, caseBackImageUri,
   caseLineImageUri, caseRingImageUri, caseMaskImageUri, onRenderReadyChange,
 }: CanvasResourceOptions) {
-  useEffect(() => retainDiyCanvasVariants(), []);
-
   const [resolvedCaseBaseImageUri, setResolvedCaseBaseImageUri] = useState(caseBaseImageUri);
   const [resolvedCaseBackImageUri, setResolvedCaseBackImageUri] = useState(caseBackImageUri);
   // 线稿图仅用于展示与圆角检测，统一走 OSS 缩略图(低清)，避免纯 JS 解码高清线稿
@@ -58,6 +56,23 @@ export function useCanvasResources({
     resolved: boolean;
   }>({ resolved: !caseLineImageUri });
   const [flippedAssetUriMap, setFlippedAssetUriMap] = useState<Record<string, string>>({});
+  // 可见画布只保护实际显示素材及模板的派生链。不能把整张 assetUriMap 当引用：
+  // 删除最后一个图层后素材记录可能仍在草稿中，继续持有会使临时 PNG 永不释放。
+  // 隐藏导出维持整组事务租约，原生读取结束前不参与逐素材回收。
+  const retainedSourceKey = showCaseOverlay && !transparentBackground
+    ? JSON.stringify([...new Set([
+      ...[...backgroundElements, ...foregroundElements].flatMap(element => {
+        if (!element.visible) return [];
+        const uri = element.type === 'image' || element.type === 'cutout'
+          ? assetUriMap[element.assetId] : element.type === 'sticker' ? element.imageUri : undefined;
+        return uri ? [uri] : [];
+      }),
+      resolvedCaseBaseImageUri, resolvedCaseBackImageUri, resolvedCaseLineImageUri,
+      resolvedCaseRingImageUri, resolvedCaseMaskImageUri,
+    ].filter((uri): uri is string => !!uri))].sort())
+    : null;
+  useEffect(() => retainDiyCanvasVariants(retainedSourceKey === null
+    ? undefined : JSON.parse(retainedSourceKey)), [retainedSourceKey]);
   // URI 未变时复用 source 对象，避免素材/抠图状态更新反复刷新 SVG 蒙版图片。
   const caseBackSource = useMemo(() => resolvedCaseBackImageUri || resolvedCaseBaseImageUri
     ? { uri: resolvedCaseBackImageUri ?? resolvedCaseBaseImageUri ?? '' }
@@ -187,6 +202,13 @@ export function useCanvasResources({
   useEffect(() => {
     let cancelled = false;
     const requests: FlipVariantRequest[] = JSON.parse(flipVariantRequestKey);
+    // 请求集合变化时先移除已失去来源的 URI，不能等新 native 任务完成才清。
+    // 否则 A→B（仍在准备）→A 可能读到已被来源租约回收的旧 A 文件。
+    const requestedKeys = new Set(requests.map(request => request.key));
+    setFlippedAssetUriMap(current => {
+      const retained = Object.entries(current).filter(([key]) => requestedKeys.has(key));
+      return retained.length === Object.keys(current).length ? current : Object.fromEntries(retained);
+    });
     if (!requests.length) return;
     const startedAt = Date.now();
 
@@ -205,12 +227,9 @@ export function useCanvasResources({
           return;
         }
         setFlippedAssetUriMap((current) => {
-          if (resolvedVariants.every((item) => current[item.key] === item.uri)) return current;
-          const next = { ...current };
-          resolvedVariants.forEach((item) => {
-            next[item.key] = item.uri;
-          });
-          return next;
+          if (Object.keys(current).length === resolvedVariants.length &&
+            resolvedVariants.every((item) => current[item.key] === item.uri)) return current;
+          return Object.fromEntries(resolvedVariants.map(item => [item.key, item.uri]));
         });
         debugLog('DIY画布', '实际翻转变体准备完成', {
           count: resolvedVariants.length, durationMs: Date.now() - startedAt, platform: Platform.OS,

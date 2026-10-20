@@ -18,6 +18,8 @@ type WorkspaceSubmitOptions = Pick<ReturnType<typeof useDiyEditor>, 'draft' | 'g
   setSubmitting: (value: boolean) => void;
   /** 首页提交在此复用唯一高清导出画布，加载指定草稿后只执行一次。 */
   autoSubmitDraftId?: string;
+  onSubmitted?: (draftId: string) => void;
+  onFailure?: () => void;
 };
 
 function hasVisibleSceneContent(elements: { visible: boolean }[]) {
@@ -29,7 +31,7 @@ function hasVisibleSceneContent(elements: { visible: boolean }[]) {
  */
 export function useWorkspaceSubmit({ router, draft, getCurrentDraft, submitDraft,
   captureOrderPrintImagesForSubmit, closeAllEditorPopups, mode, isDualMode,
-  hasEditableContent, leaving, submitting, setSubmitting, autoSubmitDraftId }: WorkspaceSubmitOptions) {
+  hasEditableContent, leaving, submitting, setSubmitting, autoSubmitDraftId, onSubmitted, onFailure }: WorkspaceSubmitOptions) {
   const [submitExportStage, setSubmitExportStage] = useState<SubmitExportStage>('prepare');
   const [missingForegroundConfirmVisible, setMissingForegroundConfirmVisible] = useState(false);
   const submitActiveRef = useRef(true);
@@ -75,7 +77,8 @@ export function useWorkspaceSubmit({ router, draft, getCurrentDraft, submitDraft
         throw new Error("submit draft failed");
       }
       if (!submitActiveRef.current) return;
-      router.replace({
+      if (onSubmitted) onSubmitted(savedDraft.draftId);
+      else router.replace({
         pathname: "/order-confirm",
         params: { draftId: savedDraft.draftId },
       });
@@ -101,13 +104,18 @@ export function useWorkspaceSubmit({ router, draft, getCurrentDraft, submitDraft
     } finally {
       if (!handedOff) {
         submitInFlightRef.current = false;
-        if (submitActiveRef.current) setSubmitting(false);
+        if (submitActiveRef.current) {
+          setSubmitting(false);
+          onFailure?.();
+        }
       }
     }
   }, [
     captureOrderPrintImagesForSubmit,
     closeAllEditorPopups,
     mode,
+    onSubmitted,
+    onFailure,
     router,
     setSubmitting,
     submitDraft,
@@ -121,6 +129,7 @@ export function useWorkspaceSubmit({ router, draft, getCurrentDraft, submitDraft
 
     if (!hasEditableContent) {
       showGlobalToast("请先添加设计图，再提交制作");
+      onFailure?.();
       return;
     }
 
@@ -144,6 +153,7 @@ export function useWorkspaceSubmit({ router, draft, getCurrentDraft, submitDraft
     handleSubmit,
     hasEditableContent,
     isDualMode,
+    onFailure,
     leaving,
     submitting,
   ]);

@@ -9,6 +9,12 @@ export function useCanvasPreviewUris(uris: string[], enabled: boolean) {
   useEffect(() => {
     let cancelled = false;
     const requested: string[] = JSON.parse(signature);
+    const requestedSet = new Set(requested);
+    // 新批次仍在准备时也要丢弃旧来源，避免再次加入时读取已经回收的临时文件。
+    setMap(current => {
+      const retained = Object.entries(current).filter(([uri]) => requestedSet.has(uri));
+      return retained.length === Object.keys(current).length ? current : Object.fromEntries(retained);
+    });
     if (!requested.length) return;
     void Promise.all(requested.map(async (uri) => {
       try { return { uri, preview: await resolveDiyCanvasPreviewUri(uri) }; }
@@ -20,8 +26,9 @@ export function useCanvasPreviewUris(uris: string[], enabled: boolean) {
     })).then((results) => {
       if (cancelled) return;
       setMap((current) => {
-        if (results.every(({ uri, preview }) => current[uri] === preview)) return current;
-        return { ...current, ...Object.fromEntries(results.map(({ uri, preview }) => [uri, preview])) };
+        if (Object.keys(current).length === results.length &&
+          results.every(({ uri, preview }) => current[uri] === preview)) return current;
+        return Object.fromEntries(results.map(({ uri, preview }) => [uri, preview]));
       });
     });
     return () => { cancelled = true; };

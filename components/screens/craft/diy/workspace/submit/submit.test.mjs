@@ -27,6 +27,48 @@ function setup() {
   return { ...harness, render: () => harness.render(options), options, boundary, calls, routes, toasts, logs, images };
 }
 
+test('首页成功交由调用方导航，失败和空设计通知调用方解除锁', async () => {
+  const h = setup();
+  const submitted = [];
+  let failures = 0;
+  h.options.onSubmitted = id => submitted.push(id);
+  h.options.onFailure = () => failures++;
+  await h.render().handleSubmit();
+  assert.deepEqual(submitted, ['draft-id']);
+  assert.equal(h.routes.length, 0);
+  assert.equal(failures, 0);
+  const failed = setup();
+  failed.options.onFailure = () => failures++;
+  failed.options.captureOrderPrintImagesForSubmit = async () => { throw new Error('capture'); };
+  await failed.render().handleSubmit();
+  assert.equal(failures, 1);
+  assert.equal(failed.options.submitting, false);
+  failed.options.hasEditableContent = false;
+  failed.render().handleRequestSubmit();
+  assert.equal(failures, 2);
+});
+
+test('首页自动提交缺前景先确认，取消不截图，确认继续只交回首页一次', async () => {
+  const h = setup();
+  h.options.draft.draftId = 'home';
+  h.options.autoSubmitDraftId = 'home';
+  h.options.draft.scenes.foreground.elements = [];
+  const submitted = [];
+  h.options.onSubmitted = id => submitted.push(id);
+  h.render();
+  await settle();
+  assert.equal(h.render().missingForegroundConfirmVisible, true);
+  assert.ok(!h.calls.includes('capture'));
+  h.render().setMissingForegroundConfirmVisible(false);
+  h.render();
+  await settle();
+  assert.ok(!h.calls.includes('capture'));
+  h.render().handleRequestSubmit();
+  await h.render().handleSubmit();
+  assert.deepEqual(submitted, ['draft-id']);
+  assert.equal(h.routes.length, 0);
+});
+
 test('首页提交仅在指定草稿加载完成后执行一次，失败不自动循环且可手动重试', async () => {
   const h = setup();
   h.options.autoSubmitDraftId = 'requested';

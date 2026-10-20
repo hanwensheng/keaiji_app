@@ -26,14 +26,20 @@ const image = { id: 'image', type: 'image', assetId: 'a', scene: 'background', v
   transform: { x: 0, y: 0, width: 100, height: 200, rotation: 0 }, outlineWidth: 0 };
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-test('资源宿主持有变体会话，重绘不重复获取，卸载释放所有权', () => {
+test('资源宿主按可见来源持有变体，变换不重复获取，换源和卸载释放所有权', () => {
   let retained = 0, released = 0;
-  const h = resourceHarness({ retain() { retained++; return () => { released++; }; } });
-  h.render(); h.render({ backgroundElements: [image], assetUriMap: { a: 'original' } });
-  assert.equal(retained, 1);
-  assert.equal(released, 0);
-  h.unmount();
+  const sources = [];
+  const h = resourceHarness({ retain(uris) { sources.push(uris); retained++; return () => { released++; }; } });
+  h.render();
+  h.render({ backgroundElements: [image], assetUriMap: { a: 'original', unused: 'unused' } });
+  h.render({ backgroundElements: [{ ...image, transform: { ...image.transform, x: 20 } }], assetUriMap: { a: 'original' } });
+  assert.equal(retained, 2);
   assert.equal(released, 1);
+  assert.deepEqual(Array.from(sources.at(-1)), ['original']);
+  h.render({ backgroundElements: [{ ...image, visible: false }], assetUriMap: { a: 'original' } });
+  assert.deepEqual(Array.from(sources.at(-1)), []);
+  h.unmount();
+  assert.equal(retained, released);
 });
 
 test('几何命中按旋转矩形和视觉顶层返回元素，空白返回 undefined', () => {

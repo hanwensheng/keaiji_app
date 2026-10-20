@@ -5,10 +5,9 @@ import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'rea
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { debugLog, getAccessToken } from '@/api';
+import { getAccessToken } from '@/api';
 import { HOME_SHEET_ID, HomeEntryOverlay } from '@/components/home/home-entry-overlay';
-import { DiyBusyOverlay } from '@/components/diy-editor/diy-busy-overlay';
-import { DiyMissingForegroundDialog } from '@/components/diy-editor/diy-missing-foreground-dialog';
+import { HomeDraftSubmit } from './diy/workspace/submit/home-draft-submit';
 import { MyDesignsPanel, type MyDesignCardItem } from '@/components/home/my-designs-panel';
 import { SelectionPageShell } from '@/components/select/selection-page-shell';
 import {
@@ -36,8 +35,6 @@ import {
   resolveDiyDraftSession,
   setActiveDiyDraftId,
 } from '@/features/diy/draft';
-import { getReusablePrintExports } from '@/features/diy/export/snapshot';
-import { isDiyExportFileAvailable } from '@/features/diy/export/files';
 import { warmDiyDraftPreview, handoffDiyDraftPreview } from '@/features/diy/image/draft-preview-warmup';
 import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy/preview/session';
 import type { DiyDraft, DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy/document/types';
@@ -46,7 +43,6 @@ import {
   shouldShowDiyRingLayer,
 } from '@/features/diy/document/queries';
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
-import { useCurrentRouteReturnTo } from '@/hooks/use-current-route-return-to';
 import { deleteUserDesignById, loadUserDesigns } from '@/features/my-designs';
 import { loadCachedOrderRecords } from '@/features/order';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
@@ -531,7 +527,6 @@ function CraftBottomActions({
 export function SelectCraftScreen() {
   const router = useRouter();
   const currentDeviceModel = useCurrentDeviceModel();
-  const currentReturnTo = useCurrentRouteReturnTo();
   const { scaleSize } = useDesignScale();
   const craftActionBottomPadding = useBottomSafeSpacing({ minimum: scaleSize(12) });
   const tabBarBottomInset = useBottomSafeSpacing({ minimum: scaleSize(30) });
@@ -545,6 +540,7 @@ export function SelectCraftScreen() {
     draftId?: string | string[];
     tab?: string | string[];
     preserveSubmittedDraft?: string | string[];
+    submitOnReady?: string | string[];
   }>();
   const routeBrand = getSingleParam(params.brand)?.trim() || undefined;
   const preserveSubmittedDraft = getSingleParam(params.preserveSubmittedDraft) === '1';
@@ -581,8 +577,8 @@ export function SelectCraftScreen() {
   const [hasResolvedMyDesigns, setHasResolvedMyDesigns] = useState(false);
   const [hasResolvedDraftOnce, setHasResolvedDraftOnce] = useState(false);
   const [draftDeleteConfirmVisible, setDraftDeleteConfirmVisible] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [missingForegroundConfirmVisible, setMissingForegroundConfirmVisible] = useState(false);
+  const [submittingDraftId, setSubmittingDraftId] = useState<string | null>(null);
+  const submitting = Boolean(submittingDraftId);
   const [previewing, setPreviewing] = useState(false);
   const [creatingDraft, setCreatingDraft] = useState(false);
   const [unsupportedCurrentModel, setUnsupportedCurrentModel] = useState<string | null>(null);
@@ -990,8 +986,6 @@ export function SelectCraftScreen() {
     diySummary &&
       hasRequiredDiyPreviewBackground(previewModelAssets.craftMode, diySummary)
   );
-  const hasGeneratedPrintImages = Boolean(canvasDraft?.draftId === currentDraftId &&
-    getReusablePrintExports(canvasDraft, isDiyExportFileAvailable));
   const hasCompletedCraftSteps = hasCompletedEffectStep && hasCompletedMaterialStep && hasCompletedEditorStep;
   const currentDraftIsVisible = Boolean(
     currentDraftId && draftTabs.some((item) => item.draftId === currentDraftId)
@@ -1268,87 +1262,30 @@ export function SelectCraftScreen() {
     showToast,
   ]);
 
-  const handleContinueSubmit = useCallback(async () => {
-    if (homeSubmitInFlightRef.current) return;
-    const orderConfirmReturnTo = currentDraftId
-      ? hasGeneratedPrintImages
-        ? `/order-confirm?draftId=${encodeURIComponent(currentDraftId)}`
-        : `/diy-editor?draftId=${encodeURIComponent(currentDraftId)}&submitOnReady=1`
-      : currentReturnTo || '/home';
-
-    if (
-      !requireLogin(orderConfirmReturnTo)
-    ) {
-      return;
-    }
-
-    if (!getAccessToken()) {
-      router.replace({
-        pathname: '/mine-login',
-        params: {
-          returnTo: orderConfirmReturnTo,
-        },
-      });
-      return;
-    }
-
-    homeSubmitInFlightRef.current = true;
-    try {
-      setSubmitting(true);
-      const latest = currentDraftId ? await loadDiyDraft(currentDraftId) : null;
-      if (currentDraftIdRef.current !== currentDraftId) return;
-      const reusable = latest && getReusablePrintExports(latest, isDiyExportFileAvailable);
-      if (!reusable) {
-        // 普通保存不再生成印刷图；首页提交复用工作区高清导出，不要求再点一次提交。
-        if (currentDraftId) handoffDiyDraftPreview(currentDraftId);
-        if (currentDraftId) router.push({
-          pathname: '/diy-editor', params: { draftId: currentDraftId, submitOnReady: '1' },
-        });
-        return;
-      }
-      router.push({
-        pathname: '/order-confirm',
-        params: {
-          draftId: currentDraftId,
-        },
-      });
-    } catch (error) {
-      debugLog(
-        'select-craft',
-        'open order confirmation failed',
-        {
-          draftId: currentDraftId,
-          message: error instanceof Error ? error.message : String(error),
-        },
-        'error'
-      );
-      showToast('提交失败，请稍后重试');
-    } finally {
-      homeSubmitInFlightRef.current = false;
-      setSubmitting(false);
-    }
-  }, [currentDraftId, currentReturnTo, hasGeneratedPrintImages, requireLogin, router, showToast]);
-
+  const handleCloseSubmit = useCallback(() => {
+    homeSubmitInFlightRef.current = false;
+    setSubmittingDraftId(null);
+  }, []);
+  const handleSubmitted = useCallback((draftId: string) => {
+    homeSubmitInFlightRef.current = false;
+    setSubmittingDraftId(null);
+    router.push({ pathname: '/order-confirm', params: { draftId } });
+  }, [router]);
   const handleOpenSubmitConfirm = useCallback(() => {
-    if (submitting) {
-      return;
-    }
-    if (!hasGeneratedPrintImages) {
-      // 导出在工作区执行，缺前景确认也交由工作区，避免同一次提交确认两遍。
-      void handleContinueSubmit();
-      return;
-    }
+    if (submitting || homeSubmitInFlightRef.current || !currentDraftId) return;
+    const returnTo = '/home?draftId=' + encodeURIComponent(currentDraftId) + '&submitOnReady=1';
+    if (!requireLogin(returnTo)) return;
+    homeSubmitInFlightRef.current = true;
+    setSubmittingDraftId(currentDraftId);
+  }, [currentDraftId, requireLogin, submitting]);
 
-    const foregroundMissing =
-      previewModelAssets.craftMode === 'dual' && !diySummary?.hasForegroundContent;
-
-    if (foregroundMissing) {
-      setMissingForegroundConfirmVisible(true);
-      return;
-    }
-
-    void handleContinueSubmit();
-  }, [diySummary?.hasForegroundContent, handleContinueSubmit, hasGeneratedPrintImages, previewModelAssets.craftMode, submitting]);
+  // 登录后回首页继续本次提交，先消费参数，取消/失败后不自动重复。
+  useFocusEffect(useCallback(() => {
+    if (getSingleParam(params.submitOnReady) !== '1' || !getAccessToken() ||
+      !hasResolvedDraftOnce || currentDraftId !== getSingleParam(params.draftId)) return;
+    router.setParams({ submitOnReady: undefined });
+    handleOpenSubmitConfirm();
+  }, [currentDraftId, handleOpenSubmitConfirm, hasResolvedDraftOnce, params.draftId, params.submitOnReady, router]));
 
   /**
    * 删除当前工艺草稿，并自动切换到下一个可用草稿。
@@ -1587,7 +1524,8 @@ export function SelectCraftScreen() {
 
         </View>
       </SelectionPageShell>
-      <DiyBusyOverlay visible={submitting} label="正在准备设计" />
+      {submittingDraftId ? <HomeDraftSubmit key={submittingDraftId} draftId={submittingDraftId}
+        onSubmitted={handleSubmitted} onClose={handleCloseSubmit} /> : null}
       <HomeEntryOverlay
         showStartPanel={showHomeOverlay}
         onDraftCreated={handleHomeDraftCreated}
@@ -1632,15 +1570,6 @@ export function SelectCraftScreen() {
         onConfirm={() => {
           setDraftDeleteConfirmVisible(false);
           void resetDesignSelections();
-        }}
-      />
-      <DiyMissingForegroundDialog
-        visible={missingForegroundConfirmVisible}
-        submitting={submitting}
-        onCancel={() => setMissingForegroundConfirmVisible(false)}
-        onConfirm={() => {
-          setMissingForegroundConfirmVisible(false);
-          void handleContinueSubmit();
         }}
       />
       {myDesignActionSheetConfig ? (
