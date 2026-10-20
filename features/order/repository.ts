@@ -855,9 +855,11 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
 }
 
 async function readStoredOrderRecords() {
+  const token = getAccessToken();
   const storageKey = await getScopedOrderStorageKey();
   const raw = await AsyncStorage.getItem(storageKey);
 
+  if (token !== getAccessToken()) return [];
   if (!raw) {
     return [] as OrderRecord[];
   }
@@ -875,13 +877,15 @@ async function readStoredOrderRecords() {
   }
 }
 
-export async function saveOrderRecords(orders: OrderRecord[]) {
+export async function saveOrderRecords(orders: OrderRecord[], expectedToken = getAccessToken()) {
   const storageKey = await getScopedOrderStorageKey();
+  if (expectedToken !== getAccessToken()) return [];
   await AsyncStorage.setItem(storageKey, JSON.stringify(orders));
   return orders;
 }
 
 async function fetchRemoteOrders(search: Partial<OrdOrderBeanAO> = {}) {
+  const token = getAccessToken();
   // 用户身份由 Authorization 请求头携带，订单查询不再显式传 userId。
   const result = await orderApi.findPageBySearch({
     pageNum: search.pageNum ?? 1,
@@ -893,12 +897,13 @@ async function fetchRemoteOrders(search: Partial<OrdOrderBeanAO> = {}) {
     allowEmpty: true,
     fallbackMessage: '获取订单列表失败。',
   });
+  if (token !== getAccessToken()) return [];
   const list = extractRemoteOrderArray(data);
 
   return list.map((item) => mapRemoteOrder(item));
 }
 
-async function mergeOrdersIntoCache(nextOrders: OrderRecord[]) {
+async function mergeOrdersIntoCache(nextOrders: OrderRecord[], expectedToken = getAccessToken()) {
   const currentOrders = await readStoredOrderRecords();
   const byIdentity = new Map<string, OrderRecord>();
 
@@ -948,7 +953,8 @@ async function mergeOrdersIntoCache(nextOrders: OrderRecord[]) {
     }
   }
 
-  await saveOrderRecords(merged);
+  if (expectedToken !== getAccessToken()) return [];
+  await saveOrderRecords(merged, expectedToken);
   return merged;
 }
 
@@ -1497,6 +1503,7 @@ function createOrderDesignSignature(draft: DiyDraft) {
 }
 
 let orderRecordsRequest: Promise<OrderRecord[]> | null = null;
+let orderRecordsRequestToken: string | null = null;
 
 /**
  * 拉取订单列表（远端第一页 + 本地快照合并）。
@@ -1504,18 +1511,18 @@ let orderRecordsRequest: Promise<OrderRecord[]> | null = null;
  * 后续调用复用同一个 Promise，避免订单列表被重复请求与并发写缓存。
  */
 export async function loadOrderRecords() {
-  if (orderRecordsRequest) {
-    return orderRecordsRequest;
-  }
-
-  orderRecordsRequest = fetchOrderRecords().finally(() => {
-    orderRecordsRequest = null;
+  const token = getAccessToken();
+  if (orderRecordsRequest && orderRecordsRequestToken === token) return orderRecordsRequest;
+  const task = fetchOrderRecords().finally(() => {
+    if (orderRecordsRequest === task) orderRecordsRequest = null;
   });
-
-  return orderRecordsRequest;
+  orderRecordsRequestToken = token;
+  orderRecordsRequest = task;
+  return task;
 }
 
 async function fetchOrderRecords(): Promise<OrderRecord[]> {
+  const token = getAccessToken();
   if (!getAccessToken()) {
     await saveOrderRecords([]);
     return [] as OrderRecord[];
@@ -1553,7 +1560,8 @@ async function fetchOrderRecords(): Promise<OrderRecord[]> {
       resolveCachedDraftId(reconciledOrder, cache)
     );
   });
-  await saveOrderRecords(ordersWithDraftIds);
+  if (token !== getAccessToken()) return [];
+  await saveOrderRecords(ordersWithDraftIds, token);
   return ordersWithDraftIds;
 }
 
@@ -1568,7 +1576,8 @@ export async function loadRemoteOrderPage(input: {
   pageNum: number;
   pageSize: number;
 }) {
-  if (!getAccessToken()) {
+  const token = getAccessToken();
+  if (!token) {
     return [] as OrderRecord[];
   }
 
@@ -1600,8 +1609,9 @@ export async function loadRemoteOrderPage(input: {
     );
   });
 
-  await mergeOrdersIntoCache(pageOrders);
-  return pageOrders;
+  if (token !== getAccessToken()) return [];
+  await mergeOrdersIntoCache(pageOrders, token);
+  return token === getAccessToken() ? pageOrders : [];
 }
 
 export async function loadCachedOrderRecords() {

@@ -3,7 +3,7 @@ import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import { useEffect, useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, TextInput, View, Pressable } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -13,6 +13,7 @@ import { GlobalToastHost } from "@/components/ui/global-toast-host";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { NetworkFloatingMonitor } from "@/components/ui/network-floating-monitor";
 import { getLatestLoginReturnTo } from "@/features/account/login-return-to";
+import { initializeAccountDraftSession, endAccountSession } from "@/features/account/repository";
 import { useAppResetSignal } from "@/features/app-cache";
 
 if (__DEV__) {
@@ -47,6 +48,8 @@ disableFontScaling(TextInput as FontScalingComponent);
  */
 export default function RootLayout() {
   const appResetVersion = useAppResetSignal();
+  const [authInitializationError, setAuthInitializationError] = useState(false);
+  const [authInitializationAttempt, setAuthInitializationAttempt] = useState(0);
   const [isAuthSessionReady, setIsAuthSessionReady] = useState(false);
   const [fontsLoaded, fontLoadError] = useFonts({
     "SmileySans-Oblique": require("@/assets/fonts/diy-commercial/SmileySans-Oblique.ttf"),
@@ -62,27 +65,37 @@ export default function RootLayout() {
 
   useEffect(() => {
     let active = true;
+    setAuthInitializationError(false);
 
-    void initializeAuthSession().finally(() => {
+    void initializeAuthSession().then(initializeAccountDraftSession).then(() => {
       if (active) {
         registerAuthInterceptorHandlers({
-          onAuthExpired() {
+          async onAuthExpired() {
+            const returnTo = getLatestLoginReturnTo();
+            await endAccountSession();
+            if (/^\/(home|hot|select-device-model|select-effect|select-material)(\?|$)/.test(returnTo)) {
+              router.dismissAll();
+              router.replace('/home');
+              return;
+            }
             router.replace({
               pathname: "/mine-login",
               params: {
-                returnTo: getLatestLoginReturnTo(),
+                returnTo,
               },
             });
           },
         });
         setIsAuthSessionReady(true);
       }
+    }).catch(() => {
+      if (active) setAuthInitializationError(true);
     });
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [authInitializationAttempt]);
 
   if (!isAuthSessionReady || (!fontsLoaded && !fontLoadError)) {
     return (
@@ -97,6 +110,11 @@ export default function RootLayout() {
             }}
           >
             <BrandLogo size={110} />
+            {authInitializationError && (
+              <Pressable onPress={() => setAuthInitializationAttempt(value => value + 1)} style={{ padding: 20 }}>
+                <Text>账号草稿加载失败，点击重试</Text>
+              </Pressable>
+            )}
             <Text
               style={{
                 marginTop: 20,

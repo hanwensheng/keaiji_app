@@ -1,3 +1,4 @@
+import { cancelAccountLogin } from '@/features/account/repository';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { BackHandler, Platform, Pressable, Text, View } from 'react-native';
@@ -251,7 +252,8 @@ export function LoginScreen() {
     replaceAfterLogin();
   }, [profile?.isLoggedIn, replaceAfterLogin]);
 
-  const handleBack = useCallback(() => {
+  const handleBack = useCallback(async () => {
+    await cancelAccountLogin();
     if (router.canGoBack()) {
       router.back();
       return;

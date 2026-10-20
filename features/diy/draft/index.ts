@@ -4,3 +4,5 @@ export { copyPickerAssetToDraft, copyLocalImageToDraft, addImageAssetToDraft, re
 export { requestSelectedImageCutout, replaceImageWithCutoutResult, storePendingCutoutAsset, clearPendingCutoutAsset, addCutoutAssetToDraft, syncRemoteCutoutLibrary, markPendingCutout, clearPendingCutout, resolvePendingCutoutScene } from './cutout';
 export type { PreparedSelectedImageCutout } from './cutout';
 export * from './product';
+
+export { suspendDiyDraftSession, switchDiyDraftAccount, clearCurrentAccountDiyDrafts, prepareGuestDiyLogin, cancelGuestDiyLogin, getDiyDraftSessionVersion, subscribeToDiyDraftSession, isDiyDraftSessionReady } from './storage';

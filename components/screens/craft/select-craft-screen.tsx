@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { ImageResizeMode, ImageSourcePropType } from 'react-native';
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 
 import { getAccessToken } from '@/api';
 import { HOME_SHEET_ID, HomeEntryOverlay } from '@/components/home/home-entry-overlay';
@@ -31,6 +31,10 @@ import {
   clearActiveDiyDraftId,
   deleteDiyDraft,
   loadDiyDraft,
+  getDiyDraftSessionVersion,
+  subscribeToDiyDraftSession,
+  isDiyDraftSessionReady,
+  prepareGuestDiyLogin,
   readDiyDraftIndex,
   resolveDiyDraftSession,
   setActiveDiyDraftId,
@@ -525,7 +529,13 @@ function CraftBottomActions({
  * 这是机型选择后的中间页，负责承接效果、材质、图片三个入口。
  */
 export function SelectCraftScreen() {
+  const version = useSyncExternalStore(subscribeToDiyDraftSession, getDiyDraftSessionVersion);
+  return isDiyDraftSessionReady() ? <SelectCraftContent key={version} /> : <View style={{ flex: 1, backgroundColor: '#fff' }} />;
+}
+
+function SelectCraftContent() {
   const router = useRouter();
+  const navigation = useNavigation();
   const currentDeviceModel = useCurrentDeviceModel();
   const { scaleSize } = useDesignScale();
   const craftActionBottomPadding = useBottomSafeSpacing({ minimum: scaleSize(12) });
@@ -1126,6 +1136,8 @@ export function SelectCraftScreen() {
     try {
       setCreatingDraft(true);
       const supportedDeviceResult = await resolveSupportedDeviceWithTimeout(currentDeviceModel);
+      // 检测期间可能已进入登录等页面，晚到结果不能再弹出首页提示。
+      if (!navigation.isFocused()) return;
 
       if (supportedDeviceResult.status === 'supported') {
         const nextDraft = await createDraftFromSupportedDevice(
@@ -1157,7 +1169,7 @@ export function SelectCraftScreen() {
     } finally {
       setCreatingDraft(false);
     }
-  }, [currentDeviceModel, handleHomeDraftCreated, hydrateDraftTabs, showToast]);
+  }, [currentDeviceModel, handleHomeDraftCreated, hydrateDraftTabs, navigation, showToast]);
 
   /**
    * 预览当前最新成图。
@@ -1498,6 +1510,9 @@ export function SelectCraftScreen() {
                       return;
                     }
 
+                    if (!currentDraftId) return;
+                    if (!getAccessToken()) prepareGuestDiyLogin(currentDraftId);
+                    if (!requireLogin('/diy-editor?draftId=' + encodeURIComponent(currentDraftId))) return;
                     handoffDiyDraftPreview(currentDraftId);
                     router.push({
                       pathname: '/diy-editor',

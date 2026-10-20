@@ -1,3 +1,4 @@
+import { getDiyDraftSessionVersion } from './storage';
 /**
  * 抠图服务边界：解析远端字段、限制上传尺寸与体积、上传及远端删除。
  * 不读写草稿；网络结果由 cutout 流程在用户确认后提交。
@@ -225,7 +226,9 @@ async function prepareCutoutAssetForUpload(asset: DiyDraftAsset, temporaryUris: 
 
 /** 先校验登录，再准备 multipart 上传；返回远端标识但不改变草稿或替换本地图。 */
 export async function uploadCutoutAssetToRemote(asset: DiyDraftAsset) {
-  if (!getAccessToken()) {
+  const token = getAccessToken();
+  const generation = getDiyDraftSessionVersion();
+  if (!token) {
     throw new Error('请先登录后再使用抠图。');
   }
 
@@ -243,11 +246,14 @@ export async function uploadCutoutAssetToRemote(asset: DiyDraftAsset) {
       })
     );
 
+    if (generation !== getDiyDraftSessionVersion() || token !== getAccessToken()) throw new Error('账号已切换，已取消抠图上传');
     const result = await userCutoutApi.saveByFile(formData, {
+      skipAuth: true, headers: { Authorization: token },
       // 非 10000 的业务错误需要留在精调页的抠图失败态展示服务端 msg。
       allowBusinessError: true,
       skipAuthRefresh: true,
     });
+    if (generation !== getDiyDraftSessionVersion() || token !== getAccessToken()) throw new Error('账号已切换，已取消抠图上传');
     const payload = unwrapApiResult<unknown>(result, {
       allowEmpty: true,
       fallbackMessage: '抠图上传失败。',

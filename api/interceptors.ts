@@ -78,10 +78,10 @@ function toBusinessError(response: AxiosResponse) {
   });
 }
 
-async function handleAuthExpired() {
+async function handleAuthExpired(requestToken?: unknown) {
   // Several in-flight requests can fail together. They must result in one logout
   // and one route replacement instead of repeatedly replacing the login screen.
-  if (!getAccessToken()) {
+  if (!requestToken || requestToken !== getAccessToken()) {
     return;
   }
 
@@ -220,6 +220,7 @@ function resolveAccessToken(result: AuthTokens | string | null) {
 async function refreshAccessToken() {
   const handlers = getAuthInterceptorHandlers();
   const refreshToken = getRefreshToken();
+  const originalAccessToken = getAccessToken();
 
   if (!handlers.refreshAccessToken) {
     return null;
@@ -243,11 +244,11 @@ async function refreshAccessToken() {
                 refreshToken: result.refreshToken ?? refreshToken,
               };
 
+        if (getAccessToken() !== originalAccessToken) return null;
         await setAuthTokens(nextTokens);
         return resolveAccessToken(nextTokens);
       })
-      .catch(async () => {
-        await clearAuthTokens();
+      .catch(() => {
         throw new Error('REFRESH_ACCESS_TOKEN_FAILED');
       })
       .finally(() => {
@@ -301,7 +302,7 @@ export function applyHttpInterceptors(instance: AxiosInstance) {
         const businessError = toBusinessError(response);
 
         if (isAuthExpiredBusinessCode(payload.code)) {
-          await handleAuthExpired();
+          await handleAuthExpired(response.config.headers.get('Authorization'));
           throw businessError;
         }
 
@@ -321,7 +322,8 @@ export function applyHttpInterceptors(instance: AxiosInstance) {
         requestConfig &&
         !requestConfig.skipAuth &&
         !requestConfig.skipAuthRefresh &&
-        !requestConfig._retry
+        !requestConfig._retry &&
+        AxiosHeaders.from(requestConfig.headers).get('Authorization') === getAccessToken()
       ) {
         requestConfig._retry = true;
 
@@ -338,11 +340,11 @@ export function applyHttpInterceptors(instance: AxiosInstance) {
             return instance.request(requestConfig);
           }
         } catch {
-          await handleAuthExpired();
+          await handleAuthExpired(AxiosHeaders.from(requestConfig.headers).get('Authorization'));
           return Promise.reject(normalizeApiError(error));
         }
 
-        await handleAuthExpired();
+        await handleAuthExpired(AxiosHeaders.from(requestConfig.headers).get('Authorization'));
         return Promise.reject(normalizeApiError(error));
       }
 

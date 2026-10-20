@@ -92,7 +92,8 @@ export function SettingsScreen() {
           label="退出登录"
           onPress={async () => {
             await logout();
-            router.replace('/mine-login');
+            router.dismissAll();
+            router.replace('/home');
           }}
           style={{
             width: scaleSize(154),

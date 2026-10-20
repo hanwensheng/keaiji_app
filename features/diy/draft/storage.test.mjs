@@ -6,9 +6,9 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-function createRuntime(web = false, previewOptions = {}) {
-  const values = new Map();
-  const files = new Map([['file:///picked.png', new Uint8Array([1, 2, 3])]]);
+function createRuntime(web = false, previewOptions = {}, persisted = {}) {
+  const values = persisted.values ?? new Map();
+  const files = persisted.files ?? new Map([['file:///picked.png', new Uint8Array([1, 2, 3])]]);
   const calls = [];
   let loggedIn = true;
   let failWrite = false;
@@ -140,6 +140,7 @@ function createRuntime(web = false, previewOptions = {}) {
     storage: load('@/features/diy/draft/storage'),
     assets: load('@/features/diy/draft/assets'),
     cutout: load('@/features/diy/draft/cutout'),
+    cutoutService: load('@/features/diy/draft/cutout-service'),
     lease: load('@/features/diy/export/asset-lease'),
     session: load('@/features/diy/draft/session'),
     values, files, calls,
@@ -474,7 +475,8 @@ test('预览文件随沙盒路径恢复，缺失预览回退原图，小图无�
   assert.equal(missing.assets[0].previewUri, undefined);
   assert.equal(missing.assets[0].uri, added.asset.uri);
   const small = createRuntime();
-  const local = await small.assets.copyLocalImageToDraft('small-draft', { uri: 'file:///picked.png', width: 100, height: 120 });
+  const smallDraft = await small.storage.createDiyDraft({ modelName: 'small' });
+  const local = await small.assets.copyLocalImageToDraft(smallDraft.draftId, { uri: 'file:///picked.png', width: 100, height: 120 });
   assert.equal(local.previewUri, undefined);
   assert.deepEqual(small.calls, []);
 });
@@ -490,7 +492,8 @@ test('生成/持久复制预览失败不阻断原图导入，Web 不存 native �
     assert.equal(added.draft.scenes.foreground.elements.length, 1);
   }
   const web = createRuntime(true, { size: [4000, 3000] });
-  const asset = await web.assets.copyLocalImageToDraft('web-draft', { uri: 'data:image/png;base64,test', width: 4000, height: 3000 });
+  const webDraft = await web.storage.createDiyDraft({ modelName: 'web' });
+  const asset = await web.assets.copyLocalImageToDraft(webDraft.draftId, { uri: 'data:image/png;base64,test', width: 4000, height: 3000 });
   assert.equal(asset.previewUri, undefined);
   assert.deepEqual(web.calls, []);
 });
@@ -530,7 +533,7 @@ for (const web of [false, true]) {
     const a = await r.storage.createDiyDraft({ modelName: 'a' });
     const b = await r.storage.createDiyDraft({ modelName: 'b' });
     await r.storage.setActiveDiyDraftId(a.draftId);
-    const indexKey = '@keaiji/diy-v3/draft-index';
+    const indexKey = '@keaiji/diy-v3/accounts';
     const gate = r.holdWrite(web ? 'diy-documents-v3:' + a.draftId : indexKey);
     const startedSave = r.storage.saveDiyDraft(a);
     await gate.entered;
@@ -673,4 +676,143 @@ test('上传回填在草稿写队列内重读，不丢并发成功项，旧版�
   assert.equal(duplicate.exports.uploadedImages, undefined);
   await r.storage.deleteDiyDraft(draft.draftId);
   assert.equal(await r.storage.updatePersistedDiyDraft(draft.draftId, async value => value), null);
+});
+
+for (const web of [false, true]) {
+  const platform = web ? 'Web' : '原生';
+  test(platform + '：账号 A/B/游客索引、激活态与正文隔离，重新登录和重启恢复', async () => {
+    const r = createRuntime(web);
+    await r.storage.switchDiyDraftAccount('A');
+    const a = await r.storage.createDiyDraft({ modelName: 'A 的双层', craftMode: 'dual' });
+    await r.storage.setActiveDiyDraftId(a.draftId);
+    await r.storage.switchDiyDraftAccount();
+    assert.equal((await r.storage.readDiyDraftIndex()).length, 0);
+    assert.equal(await r.storage.loadDiyDraft(a.draftId), null);
+    await r.storage.switchDiyDraftAccount('B');
+    const b = await r.storage.createDiyDraft({ modelName: 'B 的单层', craftMode: 'single' });
+    await r.storage.setActiveDiyDraftId(b.draftId);
+    await r.storage.saveDiyDraft({ ...a, product: { ...a.product, modelName: '泄漏' } });
+    await r.storage.deleteDiyDraft(a.draftId);
+    assert.equal(await r.storage.duplicateDiyDraft(a.draftId), null);
+    assert.equal(await r.storage.updatePersistedDiyDraft(a.draftId, async d => d), null);
+    assert.equal((await r.storage.readDiyDraftIndex()).length, 1);
+    await r.storage.switchDiyDraftAccount('A');
+    assert.equal((await r.storage.loadDiyDraft(a.draftId)).product.modelName, 'A 的双层');
+    assert.equal(await r.storage.getActiveDiyDraftId(), a.draftId);
+    // 同一账号重新登录后，退出前仍存活的旧页面快照也不可覆盖新会话。
+    await r.storage.saveDiyDraft({ ...a, product: { ...a.product, modelName: '过期快照' } });
+    assert.equal((await r.storage.loadDiyDraft(a.draftId)).product.modelName, 'A 的双层');
+    const restarted = createRuntime(web, {}, r);
+    await restarted.storage.switchDiyDraftAccount('B');
+    assert.equal((await restarted.storage.loadDiyDraft(b.draftId)).product.modelName, 'B 的单层');
+    assert.equal(await restarted.storage.getActiveDiyDraftId(), b.draftId);
+    assert.equal(await restarted.storage.loadDiyDraft(a.draftId), null);
+  });
+
+  test(platform + '：仅带入指定游客草稿，保留账号旧草稿，重复登录不重复认领', async () => {
+    const r = createRuntime(web);
+    await r.storage.switchDiyDraftAccount('A');
+    const old = await r.storage.createDiyDraft({ modelName: '已有设计' });
+    await r.storage.switchDiyDraftAccount();
+    const selected = await r.storage.createDiyDraft({ modelName: '本次选择', craftMode: 'dual' });
+    const other = await r.storage.createDiyDraft({ modelName: '其他游客选择' });
+    r.storage.prepareGuestDiyLogin(selected.draftId);
+    await r.storage.switchDiyDraftAccount('A', { adoptGuest: true });
+    assert.deepEqual(Array.from(await r.storage.readDiyDraftIndex(), d => d.draftId), [old.draftId, selected.draftId]);
+    assert.equal(await r.storage.getActiveDiyDraftId(), selected.draftId);
+    assert.equal((await r.storage.loadDiyDraft(selected.draftId)).product.craftMode, 'dual');
+    await r.storage.switchDiyDraftAccount('A', { adoptGuest: true });
+    assert.equal((await r.storage.readDiyDraftIndex()).length, 2);
+    await r.storage.switchDiyDraftAccount();
+    assert.deepEqual(Array.from(await r.storage.readDiyDraftIndex(), d => d.draftId), [other.draftId]);
+    r.storage.prepareGuestDiyLogin(other.draftId);
+    r.storage.cancelGuestDiyLogin();
+    await r.storage.switchDiyDraftAccount('B', { adoptGuest: true });
+    assert.equal((await r.storage.readDiyDraftIndex()).length, 0);
+  });
+
+  test(platform + '：旧设备草稿游客不可见，首次账号一次认领；失败重试不丢旧索引', async () => {
+    const r = createRuntime(web);
+    // 模拟升级前：正文位置不变，只有设备级索引。
+    const draft = await r.storage.createDiyDraft({ modelName: '历史设计' });
+    const index = await r.storage.readDiyDraftIndex();
+    r.values.delete('@keaiji/diy-v3/accounts');
+    r.values.set('@keaiji/diy-v3/draft-index', JSON.stringify(index));
+    r.values.set('@keaiji/diy-v3/active-draft-id', draft.draftId);
+    const upgraded = createRuntime(web, {}, r);
+    await upgraded.storage.switchDiyDraftAccount();
+    assert.equal((await upgraded.storage.readDiyDraftIndex()).length, 0);
+    upgraded.failNextWrite();
+    await assert.rejects(upgraded.storage.switchDiyDraftAccount('A'), /storage write failed/);
+    assert.ok(r.values.has('@keaiji/diy-v3/draft-index'));
+    await upgraded.storage.switchDiyDraftAccount('A');
+    assert.equal((await upgraded.storage.loadDiyDraft(draft.draftId)).product.modelName, '历史设计');
+    assert.equal(await upgraded.storage.getActiveDiyDraftId(), draft.draftId);
+    await upgraded.storage.switchDiyDraftAccount('B');
+    assert.equal((await upgraded.storage.readDiyDraftIndex()).length, 0);
+    assert.equal(await upgraded.storage.loadDiyDraft(draft.draftId), null);
+  });
+
+  test(platform + '：注销只删除当前账号；应用重置清除所有账号文件', async () => {
+    const r = createRuntime(web);
+    await r.storage.switchDiyDraftAccount('A');
+    const a = await r.storage.createDiyDraft({ modelName: 'A' });
+    await r.storage.switchDiyDraftAccount('B');
+    const b = await r.storage.createDiyDraft({ modelName: 'B' });
+    await r.storage.clearCurrentAccountDiyDrafts();
+    assert.equal(await r.storage.loadDiyDraft(b.draftId), null);
+    await r.storage.switchDiyDraftAccount('A');
+    assert.ok(await r.storage.loadDiyDraft(a.draftId));
+    await r.storage.clearAllDiyDrafts();
+    assert.equal(await r.storage.loadDiyDraft(a.draftId), null);
+    await r.storage.switchDiyDraftAccount('B');
+    assert.equal((await r.storage.readDiyDraftIndex()).length, 0);
+    assert.equal([...r.files.keys()].some(uri => uri.includes('diy-documents-v3/')), false);
+  });
+
+  test(platform + '：切换账号等待写盘尾任务，拒绝旧保存与上传回调', async () => {
+    const r = createRuntime(web);
+    await r.storage.switchDiyDraftAccount('A');
+    const a = await r.storage.createDiyDraft({ modelName: 'A' });
+    const gate = r.holdWrite(web ? 'diy-documents-v3:' + a.draftId : '@keaiji/diy-v3/accounts');
+    const saving = r.storage.saveDiyDraft(a);
+    await gate.entered;
+    const switching = r.storage.switchDiyDraftAccount('B');
+    assert.equal(r.storage.isDiyDraftSessionReady(), false);
+    assert.equal((await r.storage.readDiyDraftIndex()).length, 0);
+    gate.release();
+    await Promise.all([saving, switching]);
+    assert.equal((await r.storage.readDiyDraftIndex()).length, 0);
+    await r.storage.saveDiyDraft(a);
+    assert.equal(await r.storage.updatePersistedDiyDraft(a.draftId, async d => d), null);
+    await r.storage.switchDiyDraftAccount('A');
+    assert.ok(await r.storage.loadDiyDraft(a.draftId));
+  });
+}
+
+test('切换账号后不能向其他账号草稿直接复制素材；预处理中的抠图不上传到新账号', async () => {
+  const r = createRuntime();
+  await r.storage.switchDiyDraftAccount('A');
+  const a = await r.storage.createDiyDraft({ modelName: 'A' });
+  const added = await r.assets.addImageAssetToDraft({ draftId: a.draftId, scene: 'background',
+    asset: { uri: 'file:///picked.png', width: 100, height: 120 } });
+  const gate = r.holdRead(added.asset.uri);
+  const upload = r.cutoutService.uploadCutoutAssetToRemote(added.asset);
+  await gate.entered;
+  await r.storage.switchDiyDraftAccount('B');
+  gate.release();
+  await assert.rejects(upload, /账号已切换/);
+  assert.equal(r.calls.includes('upload'), false);
+  await assert.rejects(r.assets.copyLocalImageToDraft(a.draftId,
+    { uri: 'file:///picked.png', width: 100, height: 120 }), /无法访问此草稿/);
+});
+
+test('损坏的旧索引保留原数据并允许修复后重试，不能空认领后清理', async () => {
+  const r = createRuntime();
+  r.values.set('@keaiji/diy-v3/draft-index', '{broken');
+  await assert.rejects(r.storage.switchDiyDraftAccount('A'));
+  assert.equal(r.values.get('@keaiji/diy-v3/draft-index'), '{broken');
+  r.values.set('@keaiji/diy-v3/draft-index', '[]');
+  await r.storage.switchDiyDraftAccount('A');
+  assert.equal(r.storage.isDiyDraftSessionReady(), true);
 });

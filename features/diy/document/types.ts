@@ -446,6 +446,8 @@ export type DiyExportResult = {
 
 /** 唯一运行时领域事实；持久化边界通过 mapping.ts 与平铺 DiyStoredDraft 往返。 */
 export type DiyDocument = Omit<DiyStoredDraft, keyof DiyExportResult> & {
+  /** 仅当前进程使用；账号切换后旧快照不可再保存。 */
+  storageSession?: number;
   exports: DiyExportResult;
 };
 

@@ -56,6 +56,108 @@ let draftIndexQueue: Promise<void> = Promise.resolve();
 /** 共享初始化任务，避免多个入口同时读写结构版本。失败后允许重试。 */
 let draftSchemaReadyTask: Promise<void> | null = null;
 
+/** 索引与激活状态原子保存；正文/素材仍按全局唯一草稿 ID 存放。 */
+const ACCOUNT_DRAFTS_KEY = '@keaiji/diy-v3/accounts';
+type DraftScopeData = { index: DiyDraftIndexItem[]; activeDraftId: string | null };
+type AccountDrafts = { scopes: Record<string, DraftScopeData>; legacyOwner?: string };
+let accountDraftsTask: Promise<AccountDrafts> | null = null;
+let currentDraftScope = 'guest';
+let switchingScope = false;
+let scopeQueue: Promise<unknown> = Promise.resolve();
+const newDraftSessions = new Map<string, number>();
+const removedDraftScopes = new Map<string, string>();
+let scopeRequest = 0;
+const scopeListeners = new Set<() => void>();
+let pendingGuestDraftId: string | undefined;
+
+export const getDiyDraftSessionVersion = () => draftStorageGeneration;
+export const subscribeToDiyDraftSession = (listener: () => void) => {
+  scopeListeners.add(listener);
+  return () => { scopeListeners.delete(listener); };
+};
+export function prepareGuestDiyLogin(draftId?: string) {
+  pendingGuestDraftId = currentDraftScope === 'guest' ? draftId : undefined;
+}
+export function cancelGuestDiyLogin() { pendingGuestDraftId = undefined; }
+export function suspendDiyDraftSession() {
+  scopeRequest += 1;
+  switchingScope = true;
+  draftStorageGeneration += 1;
+  scopeListeners.forEach(listener => listener());
+}
+
+function readAccountDrafts() {
+  if (!accountDraftsTask) {
+    accountDraftsTask = (async () => {
+      const raw = await AsyncStorage.getItem(ACCOUNT_DRAFTS_KEY);
+      if (!raw) return { scopes: {} } as AccountDrafts;
+      const parsed = JSON.parse(raw) as AccountDrafts;
+      if (!parsed.scopes || typeof parsed.scopes !== 'object') throw new Error('草稿账号索引损坏，请保留数据后重试');
+      return parsed;
+    })().catch(error => { accountDraftsTask = null; throw error; });
+  }
+  return accountDraftsTask;
+}
+function scopeData(data: AccountDrafts, scope = currentDraftScope): DraftScopeData {
+  return data.scopes[scope] ?? { index: [], activeDraftId: null };
+}
+async function writeAccountDrafts(data: AccountDrafts) {
+  await AsyncStorage.setItem(ACCOUNT_DRAFTS_KEY, JSON.stringify(data));
+  accountDraftsTask = Promise.resolve(data);
+}
+
+/** 首先封锁旧任务，再等待已开始的写盘，最后一次性切换归属。失败保持封锁，可重试。 */
+export function switchDiyDraftAccount(userId?: string, options?: { adoptGuest?: boolean }) {
+  const target = userId ? 'user-' + encodeURIComponent(userId) : 'guest';
+  const request = ++scopeRequest;
+  switchingScope = true;
+  draftStorageGeneration += 1;
+  scopeListeners.forEach(listener => listener());
+  const task = scopeQueue.catch(() => undefined).then(async () => {
+    await Promise.all([...draftSaveQueues.values()].map(task => task.catch(() => undefined)));
+    await draftIndexQueue;
+    const data = await readAccountDrafts();
+    const next: AccountDrafts = JSON.parse(JSON.stringify(data));
+    const destination = scopeData(next, target);
+    next.scopes[target] = destination;
+    if (userId && !next.legacyOwner) {
+      const raw = await AsyncStorage.getItem(DIY_DRAFT_INDEX_STORAGE_KEY);
+      if (raw && !Array.isArray(JSON.parse(raw))) throw new Error('旧草稿索引损坏，请保留数据后重试');
+      const legacy = parseStoredDiyDraftIndex(raw);
+      destination.index = [...destination.index, ...legacy.filter(item =>
+        !Object.values(next.scopes).some(scope => scope.index.some(existing => existing.draftId === item.draftId)))];
+      destination.activeDraftId ??= await AsyncStorage.getItem(DIY_ACTIVE_DRAFT_STORAGE_KEY);
+      next.legacyOwner = target;
+    }
+    const guest = scopeData(next, 'guest');
+    const transferId = options?.adoptGuest ? pendingGuestDraftId : undefined;
+    const transfer = guest.index.find(item => item.draftId === transferId);
+    if (userId && transfer) {
+      destination.index = [...destination.index.filter(item => item.draftId !== transfer.draftId), transfer];
+      destination.activeDraftId = transfer.draftId;
+      next.scopes.guest = { index: guest.index.filter(item => item.draftId !== transfer.draftId),
+        activeDraftId: guest.activeDraftId === transfer.draftId ? null : guest.activeDraftId };
+    }
+    await writeAccountDrafts(next);
+    currentDraftScope = target;
+    newDraftSessions.clear();
+    if (userId || !options?.adoptGuest) pendingGuestDraftId = undefined;
+    if (next.legacyOwner) await AsyncStorage.multiRemove([DIY_DRAFT_INDEX_STORAGE_KEY, DIY_ACTIVE_DRAFT_STORAGE_KEY]).catch(() => undefined);
+    switchingScope = request !== scopeRequest;
+    if (request === scopeRequest) draftStorageGeneration += 1;
+    scopeListeners.forEach(listener => listener());
+  });
+  scopeQueue = task;
+  return task;
+}
+
+export function isDiyDraftSessionReady() { return !switchingScope; }
+
+async function canWriteDraft(draft: DiyDraft) {
+  return !switchingScope && !draftDeleteTasks.has(draft.draftId) && draft.storageSession === draftStorageGeneration &&
+    (newDraftSessions.get(draft.draftId) === draftStorageGeneration || await isDraftIdInCurrentScope(draft.draftId));
+}
+
 /** 容忍空值与损坏索引，仅保留带草稿 ID 的条目；完整草稿校验在读取 JSON 时进行。 */
 function parseStoredDiyDraftIndex(raw?: string | null) {
   if (!raw) {
@@ -72,11 +174,13 @@ function parseStoredDiyDraftIndex(raw?: string | null) {
 
 /**
  * 从持久化存储中读取原始草稿索引。
- * 第一代生产包只使用设备级固定 key，不兼容历史账号/访客作用域。
+ * 仅返回当前账号的索引；未认领的设备级旧索引不对游客展示。
  */
 async function readStoredDiyDraftIndex() {
-  const raw = await AsyncStorage.getItem(DIY_DRAFT_INDEX_STORAGE_KEY);
-  return parseStoredDiyDraftIndex(raw);
+  const generation = draftStorageGeneration;
+  if (switchingScope) return [];
+  const data = await readAccountDrafts();
+  return generation === draftStorageGeneration && !switchingScope ? scopeData(data).index : [];
 }
 
 /**
@@ -129,6 +233,7 @@ function normalizeDiySceneKey(value?: string): DiySceneKey | undefined {
  * 避免草稿数量和图片数据量直接阻塞首页与保存链路。
  */
 export async function readDiyDraftIndex() {
+  const generation = draftStorageGeneration;
   await ensureCurrentDiyDraftSchema();
   const storedItems = await readStoredDiyDraftIndex();
   const nextItems: DiyDraftIndexItem[] = [];
@@ -159,20 +264,25 @@ export async function readDiyDraftIndex() {
     }
   }
 
-  return nextItems;
+  return generation === draftStorageGeneration && !switchingScope ? nextItems : [];
 }
 
 /**
  * 删除指定草稿，并同步清理索引和当前激活态。
  */
 export function deleteDiyDraft(draftId: string) {
+  if (switchingScope) return Promise.resolve();
+  const generation = draftStorageGeneration;
   const existing = draftDeleteTasks.get(draftId);
   if (existing) return existing;
   // 在第一个 await 前封锁写入；已启动 native/Web 写入无法取消，等待尾任务再删。
-  clearedDraftIds.add(draftId);
   const pendingSave = draftSaveQueues.get(draftId);
   const task = (async () => {
+    if (!(await isDraftIdInCurrentScope(draftId)) || generation !== draftStorageGeneration) return;
+    clearedDraftIds.add(draftId);
+    removedDraftScopes.set(draftId, currentDraftScope);
     await pendingSave?.catch(() => undefined);
+    if (generation !== draftStorageGeneration) return;
     // 另一草稿的索引写入可能已过滤此 ID；仍须清理其当前 v3 文件，不能靠索引跳过。
     await deleteDraftDirectory(draftId);
     await updateDiyDraftIndex((items) => items.filter((item) => item.draftId !== draftId));
@@ -197,7 +307,7 @@ export function deleteDiyDraft(draftId: string) {
 export async function duplicateDiyDraft(draftId: string) {
   const sourceDraft = await loadDiyDraft(draftId);
 
-  if (!sourceDraft) {
+  if (!sourceDraft || !(await canWriteDraft(sourceDraft))) {
     return null;
   }
 
@@ -207,6 +317,7 @@ export async function duplicateDiyDraft(draftId: string) {
   const { draftDirectory, assetsDirectory } = ensureDraftDirectories(nextDraftId);
   const assetIdMap = new Map<string, string>();
 
+  newDraftSessions.set(nextDraftId, draftStorageGeneration);
   nextDraft.draftId = nextDraftId;
   nextDraft.createdAt = now;
   nextDraft.updatedAt = now;
@@ -339,7 +450,10 @@ function updateDiyDraftIndex(update: (items: DiyDraftIndexItem[]) => DiyDraftInd
     const items = await readStoredDiyDraftIndex();
     if (generation !== draftStorageGeneration) return;
     const nextItems = update(items).filter((item) => !clearedDraftIds.has(item.draftId));
-    await AsyncStorage.setItem(DIY_DRAFT_INDEX_STORAGE_KEY, JSON.stringify(nextItems));
+    const data = await readAccountDrafts();
+    if (generation !== draftStorageGeneration || switchingScope) return;
+    await writeAccountDrafts({ ...data, scopes: { ...data.scopes,
+      [currentDraftScope]: { ...scopeData(data), index: nextItems } } });
   });
   draftIndexQueue = task.catch(() => undefined);
   return task;
@@ -349,23 +463,36 @@ function updateDiyDraftIndex(update: (items: DiyDraftIndexItem[]) => DiyDraftInd
  * 读取当前激活中的 DIY 草稿 ID。
  */
 export async function getActiveDiyDraftId() {
-  const draftId = await AsyncStorage.getItem(DIY_ACTIVE_DRAFT_STORAGE_KEY);
-  return draftId?.trim() ? draftId.trim() : null;
+  const generation = draftStorageGeneration;
+  if (switchingScope) return null;
+  const data = await readAccountDrafts();
+  return generation === draftStorageGeneration && !switchingScope ? scopeData(data).activeDraftId : null;
 }
 
-/**
- * 设置当前激活中的 DIY 草稿 ID。
- */
 export async function setActiveDiyDraftId(draftId: string) {
-  await AsyncStorage.setItem(DIY_ACTIVE_DRAFT_STORAGE_KEY, draftId);
+  await updateActiveDiyDraftId(draftId);
   return draftId;
 }
+export async function clearActiveDiyDraftId() { await updateActiveDiyDraftId(null); }
+function updateActiveDiyDraftId(draftId: string | null) {
+  const generation = draftStorageGeneration;
+  const task = draftIndexQueue.then(async () => {
+    const data = await readAccountDrafts();
+    if (switchingScope || generation !== draftStorageGeneration) return;
+    const current = scopeData(data);
+    if (draftId && !current.index.some(item => item.draftId === draftId)) return;
+    await writeAccountDrafts({ ...data, scopes: { ...data.scopes,
+      [currentDraftScope]: { ...current, activeDraftId: draftId } } });
+  });
+  draftIndexQueue = task.catch(() => undefined);
+  return task;
+}
 
-/**
- * 清空当前激活中的 DIY 草稿 ID。
- */
-export async function clearActiveDiyDraftId() {
-  await AsyncStorage.removeItem(DIY_ACTIVE_DRAFT_STORAGE_KEY);
+/** 注销只删除当前账号；退出登录不调用此函数。 */
+export async function clearCurrentAccountDiyDrafts() {
+  const ids = (await readStoredDiyDraftIndex()).map(item => item.draftId);
+  for (const id of ids) await deleteDiyDraft(id);
+  await clearActiveDiyDraftId();
 }
 
 /**
@@ -376,8 +503,8 @@ export async function clearAllDiyDrafts() {
   const cleanupGeneration = draftStorageGeneration + 1;
   draftStorageGeneration = cleanupGeneration;
 
-  const indexedDraftIds = (await readStoredDiyDraftIndex()).map((item) => item.draftId);
-  indexedDraftIds.forEach((draftId) => clearedDraftIds.add(draftId));
+  const indexedDraftIds = Object.values((await readAccountDrafts()).scopes).flatMap(scope => scope.index.map(item => item.draftId));
+  indexedDraftIds.forEach((draftId) => { clearedDraftIds.add(draftId); removedDraftScopes.set(draftId, currentDraftScope); });
   draftSaveQueues.forEach((_task, draftId) => clearedDraftIds.add(draftId));
 
   const pendingSaves = [...draftSaveQueues.values()];
@@ -389,6 +516,7 @@ export async function clearAllDiyDrafts() {
   const storageKeys = await AsyncStorage.getAllKeys();
   const draftKeys = storageKeys.filter(
     (key) =>
+      key === ACCOUNT_DRAFTS_KEY ||
       key === DIY_ACTIVE_DRAFT_STORAGE_KEY ||
       key === DIY_DRAFT_INDEX_STORAGE_KEY ||
       key.startsWith(`${DIY_DRAFT_ROOT_DIR}:`)
@@ -398,10 +526,13 @@ export async function clearAllDiyDrafts() {
     await AsyncStorage.multiRemove(draftKeys);
   }
 
+  accountDraftsTask = null;
+  newDraftSessions.clear();
   if (!IS_WEB) {
     deleteDirectoryIfExists(getDraftRootDirectory());
   }
 }
+
 
 /**
  * 根据草稿内容生成索引项。
@@ -477,10 +608,12 @@ export async function updatePersistedDiyDraft(draftId: string,
   const previous = draftSaveQueues.get(draftId) ?? Promise.resolve();
   const task = previous.catch(() => undefined).then(async () => {
     if (generation !== draftStorageGeneration || clearedDraftIds.has(draftId)) return null;
+    if (!(await isDraftIdInCurrentScope(draftId))) return null;
     const latest = await loadDiyDraftFile(draftId);
     if (!latest) return null;
     const next = await update(latest);
     if (!next || next.draftId !== draftId || generation !== draftStorageGeneration || clearedDraftIds.has(draftId)) return null;
+    if (!(await canWriteDraft(next)) || generation !== draftStorageGeneration || clearedDraftIds.has(draftId) || draftDeleteTasks.has(draftId)) return null;
     return persistDiyDraftSnapshot(next);
   });
   const entry = task.then(() => undefined, () => undefined);
@@ -509,6 +642,7 @@ export async function saveDiyDraft(draft: DiyDraft) {
       return cloneDraft(draft);
     }
 
+    if (!(await canWriteDraft(draft)) || saveGeneration !== draftStorageGeneration || clearedDraftIds.has(draftId) || draftDeleteTasks.has(draftId)) return cloneDraft(draft);
     return persistDiyDraftSnapshot(draft);
   });
   const queueEntry = saveTask.then(() => undefined, () => undefined);
@@ -525,6 +659,7 @@ export async function saveDiyDraft(draft: DiyDraft) {
 
 /** 素材失败清理直接检查 JSON，不依赖可能写入失败的摘要索引；读取失败必须向上传递。 */
 export async function readPersistedDraftAssets(draftId: string): Promise<DiyDraft['assets']> {
+  if (!(await isDraftIdInCurrentScope(draftId)) && removedDraftScopes.get(draftId) !== currentDraftScope) throw new Error('当前会话无法访问此草稿');
   const raw = IS_WEB
     ? await AsyncStorage.getItem(getDraftStorageKey(draftId))
     : await (async () => {
@@ -570,6 +705,7 @@ async function loadDiyDraftFile(draftId: string) {
     // 已有 v3 JSON 保持原样可读；进领域前一次性收口到 exports。
     const normalizedDraft: DiyDraft = {
       ...toDiyDocument(parsed),
+      storageSession: draftStorageGeneration,
       assets: parsed.assets,
       pendingCutoutAssetId: parsed.pendingCutoutAssetId,
       pendingCutoutSceneKey: normalizeDiySceneKey(parsed.pendingCutoutSceneKey),
@@ -590,12 +726,23 @@ async function loadDiyDraftFile(draftId: string) {
  * 读取当前设备草稿索引中的本地草稿。
  */
 export async function loadDiyDraft(draftId: string) {
+  const generation = draftStorageGeneration;
   await ensureCurrentDiyDraftSchema();
   if (!(await isDraftIdInCurrentScope(draftId))) {
     return null;
   }
 
-  return loadDiyDraftFile(draftId);
+  if (generation !== draftStorageGeneration || switchingScope) return null;
+  const draft = await loadDiyDraftFile(draftId);
+  return generation === draftStorageGeneration && !switchingScope ? draft : null;
+}
+
+/** 素材入口只查索引，不为校验额外解析完整草稿文件。 */
+export async function assertCurrentDiyDraftAccess(draftId: string) {
+  const generation = draftStorageGeneration;
+  if (!(await isDraftIdInCurrentScope(draftId)) || switchingScope || generation !== draftStorageGeneration) {
+    throw new Error('当前账号无法访问此草稿，请返回首页');
+  }
 }
 
 async function isDraftIdInCurrentScope(draftId: string) {
@@ -626,7 +773,10 @@ export async function createDiyDraft(params: {
   caseModelGlbUri?: string;
   craftMode?: DiyCraftMode;
 }) {
+  const generation = draftStorageGeneration;
+  if (switchingScope) throw new Error('正在切换账号，请稍后重试');
   await ensureCurrentDiyDraftSchema();
+  if (generation !== draftStorageGeneration) throw new Error('账号已切换，请重试');
   if (params.draftId && !(await isDraftIdInCurrentScope(params.draftId))) {
     throw new Error('draftId does not exist in local drafts');
   }
@@ -634,5 +784,7 @@ export async function createDiyDraft(params: {
   const draft = createEmptyDraft({
     ...params,
   });
+  draft.storageSession = generation;
+  newDraftSessions.set(draft.draftId, generation);
   return saveDiyDraft(draft);
 }

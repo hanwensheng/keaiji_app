@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, View } from 'react-native';
 
@@ -18,7 +19,6 @@ import {
 } from '@/features/device/supported-device-draft';
 import type { DiyDraft } from '@/features/diy/document/types';
 import {
-  clearSheetQueue,
   dismissSheet,
   getCurrentSheet,
   requestSheet,
@@ -40,6 +40,12 @@ export const HOME_SHEET_ID = {
 
 const HOME_ENTRY_OVERLAY_Z_INDEX = 160;
 
+// 首页只关闭自己拥有的提示，保留协议等其他流程的弹窗。
+function dismissHomeDeviceSheets() {
+  dismissSheet(HOME_SHEET_ID.UNSUPPORTED);
+  dismissSheet(HOME_SHEET_ID.NOT_DETECTED);
+}
+
 type HomeEntryOverlayProps = {
   showStartPanel: boolean;
   onDraftCreated: (draft: DiyDraft) => void;
@@ -59,6 +65,7 @@ export function HomeEntryOverlay({
   unsupportedDeviceModel: unsupportedDeviceModelOverride,
 }: HomeEntryOverlayProps) {
   const router = useRouter();
+  const isFocused = useIsFocused();
   const { width: screenWidth, height: screenHeight, scaleSize } = useDesignScale();
   const tabBarBottomInset = useBottomSafeSpacing({ minimum: scaleSize(30) });
   const tabBarReservedHeight = scaleSize(68) + tabBarBottomInset;
@@ -167,12 +174,21 @@ export function HomeEntryOverlay({
     });
   }, [shouldRenderStartPanel, shouldShowEntryPanel, startPanelOpacity, startPanelTranslateY]);
 
-  // 离开首页时清理弹窗队列
+  // 首页失焦后仍可能挂载，未处理的自动提示延后到返回首页。
+  useFocusEffect(useCallback(() => () => {
+    const sheet = getCurrentSheet();
+    if (sheet === HOME_SHEET_ID.UNSUPPORTED || sheet === HOME_SHEET_ID.NOT_DETECTED) {
+      recognitionFailureShownRef.current = false;
+    }
+    dismissHomeDeviceSheets();
+  }, []));
+
+  // 收起开始面板时重置检测。
   useEffect(() => {
     if (shouldRunDeviceRecognition) {
       draftCreatedRef.current = false;
     } else {
-      clearSheetQueue();
+      dismissHomeDeviceSheets();
       lastAutoResolvedModelRef.current = null;
       lastPrefetchedModelAssetKeyRef.current = null;
       activeDeviceCheckPromiseRef.current = null;
@@ -182,7 +198,7 @@ export function HomeEntryOverlay({
     }
 
     return () => {
-      clearSheetQueue();
+      dismissHomeDeviceSheets();
     };
   }, [shouldRunDeviceRecognition]);
 
@@ -272,6 +288,7 @@ export function HomeEntryOverlay({
 
   useEffect(() => {
     if (
+      !isFocused ||
       !showStartPanel ||
       !recognitionAnimationDismissed ||
       !recognitionAnimationWasShownRef.current ||
@@ -291,7 +308,7 @@ export function HomeEntryOverlay({
       recognitionFailureShownRef.current = true;
       requestSheet(HOME_SHEET_ID.NOT_DETECTED);
     }
-  }, [currentSheet, deviceSupportStatus, recognitionAnimationDismissed, showStartPanel]);
+  }, [currentSheet, deviceSupportStatus, isFocused, recognitionAnimationDismissed, showStartPanel]);
 
   // 创建草稿
   const createDraftFromMatchedModel = useCallback(async (brand: CatalogBrand, model: CatalogModel) => {
@@ -509,14 +526,14 @@ export function HomeEntryOverlay({
       ) : null}
 
       <UnsupportedDeviceSheet
-        visible={isVisible(HOME_SHEET_ID.UNSUPPORTED)}
+        visible={isFocused && isVisible(HOME_SHEET_ID.UNSUPPORTED)}
         currentModel={unsupportedDeviceModelOverride ?? unsupportedDeviceModel ?? '未识别机型'}
         onClose={handleCloseDeviceSheet}
         onRegisterModel={handleRegisterDeviceModelEntry}
         onDesignOtherModel={handleDesignOtherModel}
       />
       <DeviceNotDetectedSheet
-        visible={isVisible(HOME_SHEET_ID.NOT_DETECTED)}
+        visible={isFocused && isVisible(HOME_SHEET_ID.NOT_DETECTED)}
         onClose={handleCloseDeviceSheet}
         onSelectModel={handleDesignOtherModel}
       />

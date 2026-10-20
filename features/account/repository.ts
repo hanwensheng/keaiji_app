@@ -11,6 +11,9 @@ import {
 } from '@/api';
 import { authApi, userAddressApi, userApi } from '@/api/modules';
 import type { AppUserAddressBean, AppUserAddressBeanVO, AppUserMinBean, LoginVO } from '@/api/modules/openapi-types';
+import { suspendDiyDraftSession, switchDiyDraftAccount, cancelGuestDiyLogin, isDiyDraftSessionReady } from '@/features/diy/draft';
+import { setLatestLoginReturnTo } from './login-return-to';
+import { clearPreviewSessions } from '@/features/diy/preview/session';
 import { clearAccountLocalData } from '@/features/app-cache/repository';
 import { requestOneTapAccessToken } from '@/features/account/one-tap-client';
 import { extractRemoteArray, readRemoteBoolean, readRemoteId, readRemoteString } from '@/utils/remote-data';
@@ -510,6 +513,39 @@ async function withRemoteAddresses(profile: AccountProfile) {
 
 let accountProfileRequest: Promise<AccountProfile> | null = null;
 let accountProfileCache: AccountProfile | null = null;
+let accountSessionGeneration = 0;
+
+function invalidateAccountRequests() {
+  accountSessionGeneration += 1;
+  accountProfileRequest = null;
+  accountAddressesRequest = null;
+  accountProfileCache = null;
+}
+
+export async function cancelAccountLogin() {
+  invalidateAccountRequests();
+  cancelGuestDiyLogin();
+  if (!isDiyDraftSessionReady()) await endAccountSession();
+}
+
+export async function initializeAccountDraftSession() {
+  let profile = await readStoredAccountProfile();
+  if (getAccessToken() && !profile.userId) profile = await loadAccountProfile({ force: true });
+  if (getAccessToken() && !profile.userId) throw new Error('无法确认账号身份，请重新登录');
+  await switchDiyDraftAccount(getAccessToken() ? profile.userId : undefined);
+}
+
+/** 登录失效与主动退出共用本地会话清理，草稿文件保留。 */
+export async function endAccountSession(options?: { preserveGuestIntent?: boolean }) {
+  invalidateAccountRequests();
+  if (!options?.preserveGuestIntent) cancelGuestDiyLogin();
+  clearPreviewSessions();
+  setLatestLoginReturnTo('/home');
+  const switched = switchDiyDraftAccount(undefined, { adoptGuest: options?.preserveGuestIntent });
+  await clearAuthTokens();
+  await switched;
+  return saveAccountProfile(mergeAccountProfile());
+}
 
 /**
  * 读取账号原型数据。
@@ -530,15 +566,17 @@ export async function loadAccountProfile(options?: { force?: boolean }) {
     return accountProfileRequest;
   }
 
-  accountProfileRequest = fetchAccountProfile().finally(() => {
-    accountProfileRequest = null;
+  const task = fetchAccountProfile().finally(() => {
+    if (accountProfileRequest === task) accountProfileRequest = null;
   });
-
-  return accountProfileRequest;
+  accountProfileRequest = task;
+  return task;
 }
 
 async function fetchAccountProfile(): Promise<AccountProfile> {
+  const generation = accountSessionGeneration;
   const localProfile = await readStoredAccountProfile();
+  if (generation !== accountSessionGeneration) return accountProfileCache ?? mergeAccountProfile();
   const accessToken = getAccessToken();
 
   if (!accessToken) {
@@ -572,6 +610,7 @@ async function fetchAccountProfile(): Promise<AccountProfile> {
     });
     // 地址列表与账号信息解耦：只有地址相关页面按需调用 loadAccountAddresses。
     // 否则每个使用 useAccountProfile 的页面都会多请求一次地址接口。
+    if (generation !== accountSessionGeneration) return accountProfileCache ?? mergeAccountProfile();
     if (!getAccessToken()) {
       // 请求期间登录态可能已被清除（用户主动退出登录/注销，或拦截器判定登录失效）。
       // 此时不能把“已登录”资料写回本地与内存缓存，否则页面会重新显示为已登录。
@@ -590,6 +629,7 @@ async function fetchAccountProfile(): Promise<AccountProfile> {
     await saveAccountProfile(nextProfile);
     return nextProfile;
   } catch (error) {
+    if (generation !== accountSessionGeneration) return accountProfileCache ?? mergeAccountProfile();
     if (error instanceof ApiError && (error.isNetworkError || error.isTimeout)) {
       return mergeAccountProfile({
         ...localProfile,
@@ -597,18 +637,7 @@ async function fetchAccountProfile(): Promise<AccountProfile> {
       });
     }
 
-    await clearAuthTokens();
-
-    const nextProfile = mergeAccountProfile({
-      ...localProfile,
-      isLoggedIn: false,
-      wechatBound: false,
-      loginMethod: 'unknown',
-      wechatOpenId: undefined,
-    });
-
-    await saveAccountProfile(nextProfile);
-    return nextProfile;
+    return endAccountSession();
   }
 }
 
@@ -625,15 +654,17 @@ export async function loadAccountAddresses() {
     return accountAddressesRequest;
   }
 
-  accountAddressesRequest = fetchAccountAddresses().finally(() => {
-    accountAddressesRequest = null;
+  const task = fetchAccountAddresses().finally(() => {
+    if (accountAddressesRequest === task) accountAddressesRequest = null;
   });
-
-  return accountAddressesRequest;
+  accountAddressesRequest = task;
+  return task;
 }
 
 async function fetchAccountAddresses(): Promise<AccountProfile> {
+  const generation = accountSessionGeneration;
   const current = await readStoredAccountProfile();
+  if (generation !== accountSessionGeneration) return accountProfileCache ?? mergeAccountProfile();
 
   if (!getAccessToken()) {
     return current;
@@ -643,8 +674,8 @@ async function fetchAccountAddresses(): Promise<AccountProfile> {
 
   if (syncedProfile !== current) {
     // 请求期间登录态可能已被清除（用户退出登录/注销），此时不能把账号地址写回。
-    if (!getAccessToken()) {
-      return current;
+    if (!getAccessToken() || generation !== accountSessionGeneration) {
+      return accountProfileCache ?? mergeAccountProfile();
     }
 
     await saveAccountProfile(syncedProfile);
@@ -657,6 +688,11 @@ async function fetchAccountAddresses(): Promise<AccountProfile> {
  * 保存账号原型数据。
  */
 export async function saveAccountProfile(profile: AccountProfile) {
+  if (!getAccessToken() && profile.userId) profile = mergeAccountProfile();
+  if (profile.isLoggedIn && (!getAccessToken() ||
+    (accountProfileCache?.isLoggedIn && accountProfileCache.userId !== profile.userId))) {
+    return accountProfileCache ?? mergeAccountProfile();
+  }
   // 持久化即最新：同步内存缓存，后续读取无需再请求用户信息接口。
   accountProfileCache = profile;
   await AsyncStorage.setItem(ACCOUNT_PROFILE_STORAGE_KEY, JSON.stringify(profile));
@@ -733,13 +769,28 @@ export async function requestSmsLoginCode(phone: string, options?: { requireAuth
   return normalized;
 }
 
-async function syncProfileAfterLogin(loginData?: LoginVO, seedProfile?: Partial<AccountProfile>) {
+async function syncProfileAfterLogin(loginData?: LoginVO, seedProfile?: Partial<AccountProfile>, requestGeneration = accountSessionGeneration) {
+  if (requestGeneration !== accountSessionGeneration) throw new Error('登录已取消，请重试');
+  try {
+    return await syncProfileAfterLoginInternal(loginData, seedProfile);
+  } catch (error) {
+    // 失败不能留下 token + 上一账号快照；保留本次游客选择供重试。
+    if (getAccessToken() === loginData?.token?.trim()) await endAccountSession({ preserveGuestIntent: true });
+    throw error;
+  }
+}
+
+async function syncProfileAfterLoginInternal(loginData?: LoginVO, seedProfile?: Partial<AccountProfile>) {
   const accessToken = loginData?.token?.trim() ?? '';
 
   if (!accessToken) {
     throw new Error('登录失败：后端未返回 token。');
   }
 
+  invalidateAccountRequests();
+  suspendDiyDraftSession();
+  clearPreviewSessions();
+  const generation = accountSessionGeneration;
   await clearAuthTokens();
   await setAuthTokens({
     accessToken,
@@ -751,8 +802,6 @@ async function syncProfileAfterLogin(loginData?: LoginVO, seedProfile?: Partial<
     ...mapRemoteProfile((loginData ?? {}) as RemoteUserPayload),
     ...seedProfile,
   });
-  await saveAccountProfile(nextProfile);
-
   try {
     const userInfoResult = await authApi.getUserInfo({
       skipAuthRefresh: true,
@@ -771,15 +820,24 @@ async function syncProfileAfterLogin(loginData?: LoginVO, seedProfile?: Partial<
     }
   }
 
-  const syncedProfile = await withRemoteAddresses(nextProfile);
-  await saveAccountProfile(syncedProfile);
-  return syncedProfile;
+  if (generation !== accountSessionGeneration || !getAccessToken()) throw new Error('登录会话已结束，请重试');
+  if (!nextProfile.userId) {
+    throw new Error('登录失败：无法确认账号身份，草稿已保留');
+  }
+  // 先落盘身份但不广播登录完成；工作区恢复时不得读到上个账号资料。
+  await AsyncStorage.setItem(ACCOUNT_PROFILE_STORAGE_KEY, JSON.stringify(nextProfile));
+  accountProfileCache = nextProfile;
+  await switchDiyDraftAccount(nextProfile.userId, { adoptGuest: true });
+  if (generation !== accountSessionGeneration || !getAccessToken()) throw new Error('登录会话已结束，请重试');
+  await saveAccountProfile(nextProfile);
+  return nextProfile;
 }
 
 /**
  * 使用短信验证码登录。
  */
 export async function loginWithSmsCode(phone: string, smsCode: string) {
+  const requestGeneration = accountSessionGeneration;
   const normalizedPhone = normalizePhoneNumber(phone);
   const normalizedSmsCode = smsCode.trim();
 
@@ -822,13 +880,14 @@ export async function loginWithSmsCode(phone: string, smsCode: string) {
   return syncProfileAfterLogin(loginData, {
     phone: normalizedPhone,
     loginMethod: 'sms',
-  });
+  }, requestGeneration);
 }
 
 /**
  * 使用微信授权码登录。
  */
 export async function loginWithWechatAuth(code: string) {
+  const requestGeneration = accountSessionGeneration;
   const normalizedCode = code.trim();
 
   if (!normalizedCode) {
@@ -861,13 +920,14 @@ export async function loginWithWechatAuth(code: string) {
 
   return syncProfileAfterLogin(loginData, {
     loginMethod: 'wechat',
-  });
+  }, requestGeneration);
 }
 
 /**
  * 使用阿里云一键登录 token 完成登录。
  */
 export async function loginWithOneTap() {
+  const requestGeneration = accountSessionGeneration;
   const tokenPayload = await requestOneTapAccessToken();
   const loginResult = await authApi.oneClickLogin(
     {
@@ -885,13 +945,14 @@ export async function loginWithOneTap() {
   return syncProfileAfterLogin(loginData, {
     phone: normalizePhoneNumber(tokenPayload.maskedPhone ?? ''),
     loginMethod: 'one-tap',
-  });
+  }, requestGeneration);
 }
 
 /**
  * 微信登录返回未绑定手机号后，使用 openId + 手机验证码完成绑定，并保存返回 token。
  */
 export async function bindWechatPhoneAndLogin(openId: string, phone: string, smsCode: string) {
+  const requestGeneration = accountSessionGeneration;
   const normalizedOpenId = openId.trim();
   const normalizedPhone = normalizePhoneNumber(phone);
   const normalizedSmsCode = smsCode.trim();
@@ -929,41 +990,20 @@ export async function bindWechatPhoneAndLogin(openId: string, phone: string, sms
     loginMethod: 'wechat',
     wechatBound: true,
     wechatOpenId: normalizedOpenId,
-  });
+  }, requestGeneration);
 }
 
 /**
  * 退出登录。
  */
 export async function logoutAccount() {
-  const current = await readStoredAccountProfile();
-
-  try {
-    if (getAccessToken()) {
-      const result = await authApi.logout({
-        skipAuthRefresh: true,
-      });
-
-      unwrapApiResult(result, {
-        allowEmpty: true,
-        fallbackMessage: '退出登录失败。',
-      });
-    }
-  } catch {
-    // 退出登录允许远端失败时本地照常清理。
+  const token = getAccessToken();
+  // 先结束本地会话；远端退出失败不影响首页和草稿隔离。
+  const next = await endAccountSession();
+  if (token) {
+    void authApi.logout({ skipAuthRefresh: true, skipAuth: true,
+      headers: { Authorization: token }, allowBusinessError: true }).catch(() => undefined);
   }
-
-  await clearAuthTokens();
-
-  const next = mergeAccountProfile({
-    ...current,
-    isLoggedIn: false,
-    wechatBound: false,
-    loginMethod: 'unknown',
-    wechatOpenId: undefined,
-  });
-
-  await saveAccountProfile(next);
   return next;
 }
 
@@ -1350,8 +1390,9 @@ export async function deleteAccount() {
   });
   assertApiResult(result, '注销失败，请稍后重试。');
 
-  await clearAuthTokens();
+  invalidateAccountRequests();
   await clearAccountLocalData();
+  await endAccountSession();
 
   const next = mergeAccountProfile();
   // 与退出登录一致：必须走 saveAccountProfile，否则内存缓存会残留注销前的已登录资料。

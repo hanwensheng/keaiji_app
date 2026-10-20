@@ -14,7 +14,7 @@ import {
 } from '../document/queries';
 import { DIY_MAX_TOTAL_ELEMENTS } from '../document/constants';
 import { resolveAssetExtension, ensureDraftDirectories, getDraftAssetsDirectory } from './files';
-import { loadDiyDraft, saveDiyDraft, readPersistedDraftAssets } from './storage';
+import { loadDiyDraft, saveDiyDraft, readPersistedDraftAssets, assertCurrentDiyDraftAccess, getDiyDraftSessionVersion } from './storage';
 import { uploadCutoutAssetToRemote, deleteRemoteCutoutAsset } from './cutout-service';
 import { clearDraftRenderedImages } from './rendered-images';
 import { persistDraftAssetPreview } from './asset-preview';
@@ -62,6 +62,7 @@ export async function copyPickerAssetToDraft(draftId: string, asset: ImagePicker
  * 该方法统一承接系统相册和相机原图，确保两端都使用 App 持久目录 URI。
  */
 export async function copyLocalImageToDraft(draftId: string, asset: LocalDraftAssetInput) {
+  await assertCurrentDiyDraftAccess(draftId);
   const extension = resolveAssetExtension(asset);
   const fileName = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}${extension}`;
   let targetUri = asset.uri;
@@ -283,6 +284,7 @@ export async function removeDraftAsset(params: {
     await discardUnreferencedDraftAssets(params.draftId, [targetAsset]);
   }
 
+  if (draft.storageSession !== getDiyDraftSessionVersion()) return null;
   if (targetAsset.kind === 'cutout-result') {
     await deleteRemoteCutoutAsset(targetAsset.remoteId);
   }

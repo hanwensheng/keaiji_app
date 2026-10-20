@@ -114,3 +114,7 @@ export function deletePreviewSession(sessionId?: string | null) {
   // 先删除再释放，重复返回/卸载只能释放一次。首页的持久文件没有 dispose。
   session?.dispose?.();
 }
+
+export function clearPreviewSessions() {
+  for (const id of previewSessionStore.keys()) deletePreviewSession(id);
+}

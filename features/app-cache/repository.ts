@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { clearAuthTokens } from '@/api';
 
-import { clearAllDiyDrafts } from '@/features/diy/draft';
+import { clearAllDiyDrafts, clearCurrentAccountDiyDrafts, switchDiyDraftAccount } from '@/features/diy/draft';
 import { IS_WEB } from '@/utils/file-system';
 
 import { clearModelCache } from './model-cache';
@@ -21,14 +22,13 @@ function isAccountLocalStorageKey(key: string) {
  * 模型缓存、启动协议、机型识别动画等设备级缓存保留，避免注销后重新下载固定资源。
  */
 export async function clearAccountLocalData() {
+  await clearCurrentAccountDiyDrafts();
   const storageKeys = await AsyncStorage.getAllKeys();
   const keysToRemove = storageKeys.filter(isAccountLocalStorageKey);
 
   if (keysToRemove.length > 0) {
     await AsyncStorage.multiRemove(keysToRemove);
   }
-
-  await clearAllDiyDrafts();
 }
 
 /**
@@ -37,6 +37,7 @@ export async function clearAccountLocalData() {
  * 以便隐藏入口触发后尽量恢复到首次进入时的页面状态。
  */
 export async function clearAllAppCaches() {
+  await clearAuthTokens();
   await clearAllDiyDrafts();
 
   const storageKeys = await AsyncStorage.getAllKeys();
@@ -44,6 +45,8 @@ export async function clearAllAppCaches() {
   if (storageKeys.length > 0) {
     await AsyncStorage.multiRemove(storageKeys);
   }
+
+  await switchDiyDraftAccount();
 
   try {
     if (IS_WEB) {

@@ -2,6 +2,10 @@
 
 本文只维护当前接手摘要、阻塞和验证入口。DIY 重构详细进度统一记录在 [DIY 步骤入口](./diy-rebuild/ui-operation-steps.md) 及对应任务文档。
 
+## 当前接手：登录入口与账号草稿隔离
+
+实现和验证集中见 [登录与草稿隔离任务记录](./plans/2026-10-20-登录与草稿隔离.md)。待补 iOS/Android 游客、短信登录及草稿重开 UI 验收；既有首页提交测试失效情况也在任务记录中说明。
+
 ## 2026-10-20 提交归档
 
 用户已授权提交全部工作区变更；本次包含 DIY 保存/提交/重复图层/支付上传优化、Android SVG 原生补丁及已有 iOS CocoaPods 镜像插件，未推送。292 项自动回归、TypeScript、lint（0 error / 19 条既有 warning）与 diff check 通过；平台未验收范围保留。完整范围及 Git 追溯见 [提交记录](./daily-reports/2026-10-20-DIY优化提交记录.md)。下方“未提交”描述为此前轮次的历史状态。
@@ -271,7 +275,7 @@ Payment protection exists at two levels:
 
 `OrderProductSnapshot` persists brand, model, effect, and material identifiers. Remote order mapping must keep those fields so rebuy does not depend on a local DIY draft. The save boundary validates every OpenAPI-required product field before calling `/v1/ordOrder/save`.
 
-DIY drafts are device-local and survive logout/login. The repository reads only the current device-level index, uses schema v3 with optional export/upload metadata; flat storage DTOs are mapped to the nested domain document. Order confirmation re-checks auth and reloads its draft/order snapshot whenever the screen regains focus.
+DIY drafts remain device-local and survive logout/login, with account-scoped indexes and active IDs in @keaiji/diy-v3/accounts. Only the active account can access its drafts. Legacy device-level v3 indexes are claimed once by the existing signed-in user or the first successful login. Schema v3 bodies and asset paths remain unchanged; flat storage DTOs are mapped to the nested domain document. Order confirmation re-checks auth and reloads its draft/order snapshot whenever the screen regains focus.
 
 Current production factory composition runs on the management backend. The App exports the model-specific design PNGs and uploads them only on Pay. Historical factory-composite/native fields remain for compatibility; the new payment path does not invoke local composition.
 
@@ -298,9 +302,9 @@ SMS, WeChat, and one-tap login converge on token/profile synchronization and ret
 | --- | --- | --- |
 | Auth tokens | `api/auth-session.ts` | AsyncStorage `auth.tokens.v1` + in-memory auth adapter |
 | Account snapshot | `features/account/repository.ts` | AsyncStorage `account.profile.v1` |
-| Draft index | `features/diy-editor/repository.ts` | Device-local AsyncStorage `@keaiji/diy-draft-index` |
-| Active draft | `features/diy-editor/repository.ts` | Device-local AsyncStorage `@keaiji/diy-active-draft-id` |
-| Draft assets/body | `features/diy-editor/repository.ts` | FileSystem `diy-drafts/` + storage fallback |
+| Draft index | `features/diy/draft/storage.ts` | Account-scoped AsyncStorage `@keaiji/diy-v3/accounts` |
+| Active draft | `features/diy/draft/storage.ts` | Per-account activeDraftId in `@keaiji/diy-v3/accounts` |
+| Draft assets/body | `features/diy/draft/storage.ts` | FileSystem `diy-documents-v3/` + storage fallback |
 | Orders | `features/order/repository.ts` | Remote API + scoped `order.records.v1:<scope>` cache |
 | Model/texture cache | `features/app-cache/model-cache.ts` | FileSystem document cache |
 | Preview route payload | `features/diy/preview/session.ts` | In-memory map only; route passes short `sessionId` |
@@ -308,7 +312,7 @@ SMS, WeChat, and one-tap login converge on token/profile synchronization and ret
 | Recognition animation | `features/home-entry-animation/repository.ts` | AsyncStorage + module-level decision promise |
 | Factory TIFF | `features/factory-tiff` | cache file + draft status fields |
 
-账号注销为最终操作：倒计时确认后调用 `/userOff`，成功后清理 auth token、账号快照、订单缓存、DIY 草稿索引与 `diy-drafts/`，再替换到登录页。模型/纹理缓存、启动协议和机型识别动画属于设备级缓存，不随账号注销清理；后端当前不再提供取消注销接口。
+账号注销为最终操作：倒计时确认后调用 /userOff，成功后清理当前账号 DIY 草稿、auth token、账号快照和订单缓存，再替换到登录页；保留其他账号草稿。模型/纹理缓存、启动协议和机型识别动画不随注销清理。后端不提供取消注销接口。
 
 ## 6. Business Invariants To Protect
 
