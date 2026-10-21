@@ -7,7 +7,7 @@ import { acquireDiyExportAssetLease } from '@/features/diy/export/asset-lease';
 import { retainDiyCanvasVariants } from '@/features/diy/image/canvas-variant-cache';
 import { resolveDiyCanvasPreviewUri } from '@/features/diy/image/canvas-preview-cache';
 import type { DiyElement } from '@/features/diy/document/types';
-import { getDiyFlippedImageVariantKey, resolveDiyFlippedImageUri } from '@/features/diy/image/flipped-image-cache';
+import { getDiyFlippedImageVariantKey, getResolvedDiyFlippedImageUri, resolveDiyFlippedImageUri } from '@/features/diy/image/flipped-image-cache';
 import { resolveDiyLineArtInnerClip, toLineArtPreviewUri, type DiyLineArtInnerClip } from '@/features/diy/image/line-art-inner-clip';
 
 import { getDiyRenderedElement, type DiyCanvasPreview } from './rendered-element';
@@ -184,11 +184,19 @@ export function useCanvasResources({
   // 使用内容稳定的签名作为 effect 边界，位置/缩放/旋转变化不重启异步任务。
   const flipVariantRequestKey = JSON.stringify(flipVariantState.requests);
   const retainedFlipKey = JSON.stringify(flipVariantState.requiredKeys.map(key => 'flip:' + key).sort());
-  // 来源和实际翻转版本共用租约，X→Y 后不再因原图仍可见而保留废弃 X。
-  // 同图多个副本/两个画布所需的翻转版本在缓存层取并集；导出仍保护完整会话。
+  // 来源和实际翻转版本共用租约；缓存层额外保留预算内的已完成历史方向。
+  // 同图多个副本/两个画布所需的当前方向取并集；导出仍保护完整会话。
   useEffect(() => retainDiyCanvasVariants(retainedSourceKey === null
     ? undefined : JSON.parse(retainedSourceKey), JSON.parse(retainedFlipKey)),
   [retainedSourceKey, retainedFlipKey]);
+  // 共享缓存是文件有效性的依据；本地 state 仅负责异步完成后的重新渲染。
+  // 不回退到已经被回收的旧 state URI，切回缓存方向也不经历 undefined 中间帧。
+  const availableFlippedAssetUriMap = { ...flippedAssetUriMap };
+  for (const request of flipVariantState.requests) {
+    const uri = getResolvedDiyFlippedImageUri(request.uri, request.flipX, request.flipY);
+    if (uri) availableFlippedAssetUriMap[request.key] = uri;
+    else delete availableFlippedAssetUriMap[request.key];
+  }
   // 草稿加载后即预热两个场景的可见素材，切换场景复用同一缓存任务。
   // 只预热实际使用的翻转版本；不生成未来翻转或高清导出的低清替身。
   const previewWarmupKey = JSON.stringify(showCaseOverlay && !transparentBackground
@@ -200,7 +208,7 @@ export function useCanvasResources({
       if (!sourceUri) return [];
       const flipX = element.transform.flipX ?? false, flipY = element.transform.flipY ?? false;
       const uri = flipX || flipY
-        ? flippedAssetUriMap[getDiyFlippedImageVariantKey(sourceUri, flipX, flipY)] : sourceUri;
+        ? availableFlippedAssetUriMap[getDiyFlippedImageVariantKey(sourceUri, flipX, flipY)] : sourceUri;
       return uri ? [uri] : [];
     }))].sort() : []);
   useEffect(() => {
@@ -253,7 +261,7 @@ export function useCanvasResources({
   }, [flipVariantRequestKey]);
 
   const areFlipVariantsReady = flipVariantState.requiredKeys.every(
-    (key) => Boolean(flippedAssetUriMap[key])
+    (key) => Boolean(availableFlippedAssetUriMap[key])
   );
   const isCanvasRenderReady = isLineArtClipReady && areFlipVariantsReady;
 
@@ -269,6 +277,6 @@ export function useCanvasResources({
 
   return {
     caseBackSource, caseDisplaySource, caseOverlaySource, caseRingSource,
-    resolvedCaseRingImageUri, flippedAssetUriMap, lineArtInnerClip, isLineArtClipReady,
+    resolvedCaseRingImageUri, flippedAssetUriMap: availableFlippedAssetUriMap, lineArtInnerClip, isLineArtClipReady,
   };
 }

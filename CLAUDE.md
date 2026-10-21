@@ -82,6 +82,13 @@ npm run pgyer:publish           # 蒲公英发布
 
 ## 强制变更工作流
 
+涉及实现方案取舍、过度设计审查、任务边界或重复验证时，加载并遵循 [stop-that-shit](.codex/skills/stop-that-shit/SKILL.md)；用户显式调用时也必须加载。该 Skill 固定来自 [lennney/stop-that-shit 0.2.5](https://github.com/lennney/stop-that-shit/tree/0.2.5/skills/stop-that-shit)，仅安装在本项目，提供行为指导，没有 Hook 运行时拦截。
+
+- 完整完成当前授权任务；只补齐真实缺口，避免无关重构、假设性防御和无变化的重复验证。
+- `review`、`answer`、`monitor` 保持只读；`change` 仅允许当前任务及必要关联修改。
+- 不削弱下述变更守护、业务不变量及必需验证；适用的检查通过且没有范围内阻塞后结束。
+- 可在消息首行使用 `$stop-that-shit change -- 任务内容` 或 `$stop-that-shit review -- 审查内容` 明确模式。
+
 任何 bug 修复、需求新增、功能改动、行为调整，**先加载并遵循 `.codex/skills/keaiji-change-guard/SKILL.md`**（用户显式禁用除外），并默认搭配 `.codex/skills/keaiji-simulator-e2e/SKILL.md` 做模拟器 E2E 验证（guest 路线 + 短信登录路线，短信码 `13100000001/111111`）。跳过 Simulator 需明确说明原因。相关技能：
 
 - `keaiji-change-guard`：变更域分类、业务不变量守护、回归矩阵

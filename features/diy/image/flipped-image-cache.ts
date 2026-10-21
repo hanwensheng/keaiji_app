@@ -1,11 +1,17 @@
 import { FlipType, SaveFormat, manipulateAsync } from 'expo-image-manipulator';
-import { adoptDiyCanvasVariantFile, resolveDiyCanvasImageSize, resolveDiyCanvasVariant } from './canvas-variant-cache';
+import { adoptDiyCanvasVariantFile, getResolvedDiyCanvasVariant, resolveDiyCanvasImageSize, resolveDiyCanvasVariant } from './canvas-variant-cache';
 
 // 仅供可见 SVG 编辑画布使用；高清印刷导出仍读取草稿原图并应用变换。
 const FLIP_PREVIEW_MAX_EDGE = 1536;
 
 export function getDiyFlippedImageVariantKey(uri: string, flipX: boolean, flipY: boolean) {
   return `${uri}\u0000${flipX ? 1 : 0}${flipY ? 1 : 0}`;
+}
+
+/** 重复切回已生成方向时，当前 render 即可读取同一 URI，无需等 effect/Promise 回写。 */
+export function getResolvedDiyFlippedImageUri(uri: string, flipX: boolean, flipY: boolean) {
+  return !flipX && !flipY ? uri
+    : getResolvedDiyCanvasVariant(`flip:${getDiyFlippedImageVariantKey(uri, flipX, flipY)}`);
 }
 
 /**

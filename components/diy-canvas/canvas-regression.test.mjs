@@ -78,6 +78,8 @@ function deferred() {
 
 // 执行真实 Hook 的状态、依赖与 cleanup；异步边界用可控 Promise，不复制资源规则。
 function resourceHarness({ cache = async (uri) => uri, clip = async () => undefined, flip = async (uri) => uri, preview = async (uri) => uri, retain = () => () => {} } = {}) {
+  const resolvedFlips = new Map();
+  const frames = [];
   const slots = [];
   let cursor = 0, dirty = false, writes = 0, effects = [], lastOptions;
   const react = {
@@ -112,7 +114,13 @@ function resourceHarness({ cache = async (uri) => uri, clip = async () => undefi
     '@/features/diy/image/canvas-variant-cache': { retainDiyCanvasVariants: retain },
     '@/features/diy/image/canvas-preview-cache': { resolveDiyCanvasPreviewUri: preview },
     '@/features/diy/image/flipped-image-cache': {
-      getDiyFlippedImageVariantKey: (uri, x, y) => `${uri}:${x}:${y}`, resolveDiyFlippedImageUri: flip,
+      getDiyFlippedImageVariantKey: (uri, x, y) => `${uri}:${x}:${y}`,
+      getResolvedDiyFlippedImageUri: (uri, x, y) => resolvedFlips.get(`${uri}:${x}:${y}`),
+      resolveDiyFlippedImageUri: async (uri, x, y) => {
+        const key = `${uri}:${x}:${y}`;
+        if (resolvedFlips.has(key)) return resolvedFlips.get(key);
+        const result = await flip(uri, x, y); resolvedFlips.set(key, result); return result;
+      },
     },
     '@/features/diy/image/line-art-inner-clip': {
       toLineArtPreviewUri: (uri) => uri + '-preview', resolveDiyLineArtInnerClip: clip,
@@ -127,6 +135,7 @@ function resourceHarness({ cache = async (uri) => uri, clip = async () => undefi
       do {
         dirty = false; cursor = 0;
         output = renderResources({ ...defaults, ...options });
+        frames.push(output);
         const pending = effects; effects = []; pending.forEach((effect) => effect());
         assert.ok(++rounds < 20, 'Hook 不得无限触发状态更新');
       } while (dirty);
@@ -134,8 +143,26 @@ function resourceHarness({ cache = async (uri) => uri, clip = async () => undefi
     },
     unmount() { slots.forEach((slot) => slot.cleanup?.()); },
     get writes() { return writes; },
+    frames,
   };
 }
+
+test('X→Y→原图→X 首个 render 直接显示缓存翻转，不等待 effect 回写或重新生成', async () => {
+  let conversions = 0;
+  const h = resourceHarness({ flip: async (uri, x, y) => { conversions++; return uri + ':' + x + ':' + y; } });
+  const original = { backgroundElements: [image], assetUriMap: { a: 'original' } };
+  const x = { ...original, backgroundElements: [{ ...image, transform: { ...image.transform, flipX: true } }] };
+  const y = { ...original, backgroundElements: [{ ...image, transform: { ...image.transform, flipY: true } }] };
+  h.render(x); await flush(); h.render(x);
+  h.render(y); await flush(); h.render(y);
+  h.render(original); await flush(); h.render(original);
+  const firstFrame = h.frames.length;
+  h.render(x);
+  assert.equal(h.frames[firstFrame].flippedAssetUriMap['original:true:false'], 'original:true:false');
+  await flush(); h.render(x);
+  assert.equal(conversions, 2, '只生成用户实际用过的 X/Y，不预生成 XY，也不重复生成 X');
+  h.unmount();
+});
 
 test('显示副本合并手势与描边，不改变原元素且不影响其他目标', () => {
   const original = structuredClone(image);

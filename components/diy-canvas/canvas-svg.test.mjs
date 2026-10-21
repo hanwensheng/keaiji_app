@@ -37,6 +37,7 @@ const textLayout = load('../../features/diy/document/text-layout.ts', { './const
 const variantKey = (uri, x, y) => uri + ':' + Number(x) + ':' + Number(y);
 let previewMap, requestedPreviewUris = [];
 const { DiyCanvasSvgLayers: render } = load('./canvas-svg-layers.tsx', {
+  './canvas-preview-element': { DiyCanvasPreviewElement: element },
   ...shared, './use-canvas-preview-uris': { useCanvasPreviewUris: (uris) => { requestedPreviewUris = uris; return previewMap ?? Object.fromEntries(uris.map((uri) => [uri, uri])); } }, './rendered-element': rendered, './canvas-svg-element': { DiyCanvasSvgElement: element },
   '@/features/diy/document/constants': constants,
   '@/features/diy/document/text-layout': textLayout,
@@ -119,6 +120,19 @@ test('SVG 图片矩形描边与抠图 Alpha 描边保持分开', () => {
   assert.equal(outline.props.uri, 'alpha'); assert.equal(outline.props.asSvgLayer, true);
   assert.equal(outline.props.x, 10); assert.equal(outline.props.contentMode, 'cover');
 
+});
+
+test('待切换图片及描边在叶子节点隐藏，异步加载不能提前露出；正常透明度只合成一次', () => {
+  for (const type of ['image', 'cutout']) {
+    const outlined = { ...a, type, outlineWidth: 4, outlineColor: '#fff' };
+    for (const layerOpacity of [0, 0.3, 1]) {
+      const tree = element({ element: outlined, layerOpacity, keyPrefix: 'main', uri: 'pending' });
+      const contentOpacity = layerOpacity === 0 ? 0 : 1;
+      assert.equal(tree.props.opacity, layerOpacity);
+      assert.equal(nodes(tree, 'Image')[0].props.opacity, contentOpacity);
+      assert.equal(nodes(tree, type === 'cutout' ? 'Outline' : 'Rect')[0].props.opacity, contentOpacity);
+    }
+  }
 });
 
 test('文字描边复用相同分行、字重和基线，先描边后填充且随文字缩放', () => {
@@ -222,6 +236,7 @@ function readinessHarness(preview = false) {
   const react = { ...shared.react, useState: () => [states, update => { states = update(states); }] };
   const realReadiness = load('./use-canvas-node-readiness.ts', { react });
   const { DiyCanvasSvgLayers } = load('./canvas-svg-layers.tsx', {
+    './canvas-preview-element': { DiyCanvasPreviewElement: element },
     ...shared, react, './use-canvas-node-readiness': realReadiness,
     './use-canvas-preview-uris': { useCanvasPreviewUris: (uris, enabled) => {
       assert.equal(enabled, preview);
@@ -328,7 +343,7 @@ test('描边开关、改色和粗细不重建原图，复制保留原层并独�
   }
 });
 
-test('副本挂载首帧直接显示缓存轮廓，改色只刷新 Path', () => {
+test('副本挂载首帧直接显示缓存轮廓，改色复用 Path 节点', () => {
   const data = { width: 10, height: 10, path: 'M0 0L10 10Z' };
   let resolves = 0;
   const { useDiyCutoutOutline, DiyCutoutOutline } = load('./cutout-outline.tsx', {
@@ -342,8 +357,12 @@ test('副本挂载首帧直接显示缓存轮廓，改色只刷新 Path', () => 
   const props = { uri: 'cached', width: 100, height: 100, outlineWidth: 4, color: '#fff', contentMode: 'contain', asSvgLayer: true };
   const before = DiyCutoutOutline(props), after = DiyCutoutOutline({ ...props, color: '#f00' });
   assert.equal(nodes(before, 'Path')[0].props.d, data.path);
-  assert.notEqual(nodes(before, 'Path')[0].key, nodes(after, 'Path')[0].key);
+  assert.equal(nodes(before, 'Path')[0].key, nodes(after, 'Path')[0].key);
+  assert.equal(nodes(after, 'Path')[0].props.stroke, '#f00');
   assert.equal(before.key, after.key);
+  const pending = DiyCutoutOutline({ ...props, opacity: 0 });
+  assert.equal(nodes(pending, 'Path')[0].props.opacity, 0, '轮廓已解析仍不得提前显示待切换路径');
+  assert.equal(nodes(before, 'Path')[0].props.opacity, 1);
 });
 
 test('抠图轮廓换 URI 的首帧不复用旧结果，晚到解析不放行新导出', async () => {

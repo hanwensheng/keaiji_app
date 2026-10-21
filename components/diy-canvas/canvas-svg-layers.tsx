@@ -15,6 +15,7 @@ import type { DiyElement, DiyScene } from '@/features/diy/document/types';
 
 import { useCanvasPreviewUris } from './use-canvas-preview-uris';
 import { DiyCanvasSvgElement } from './canvas-svg-element';
+import { DiyCanvasPreviewElement } from './canvas-preview-element';
 import { CanvasReadySvgImage } from './canvas-ready-image';
 import { getCanvasImageNodeKey, getCanvasOutlineNodeKey, getSvgImageRevision, useCanvasNodeReadiness } from './use-canvas-node-readiness';
 
@@ -182,8 +183,9 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
       activeTransformOverride, outlinePreview, textColorPreview, textStylePreview,
     });
     // 预览模式仅使用已就绪的烘焙变体；原图导出模式保留 SVG 负缩放，避免生成高清翻转副本。
+    const Element = usePreviewAssets && element.type !== 'text' ? DiyCanvasPreviewElement : DiyCanvasSvgElement;
     return (
-      <DiyCanvasSvgElement
+      <Element
         key={`${keyPrefix}:${element.id}`}
         element={element}
         layerOpacity={layerOpacity}

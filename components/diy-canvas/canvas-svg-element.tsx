@@ -34,7 +34,7 @@ function getTextAnchor(align: 'left' | 'center' | 'right') {
   return 'middle' as const;
 }
 
-type CanvasSvgElementProps = {
+export type CanvasSvgElementProps = {
   /** 已合并临时预览的显示副本；不修改草稿。 */
   element: DiyElement;
   layerOpacity: number;
@@ -75,6 +75,9 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
   // 与 RN 绘制面 forceOpaque=true 保持一致：编辑画布和成品
   // 贴图不继承素材节点自身透明度，双层背景淡化只由场景透明度控制。
   const opacity = layerOpacity;
+  // 待切换副本必须在绘制节点自身隐藏，不能只依赖父 G 的离屏透明度。
+  // 普通场景透明度仍由 G 一次合成，叶子只负责 0/1 可见性，避免重复淡化。
+  const contentOpacity = opacity === 0 ? 0 : 1;
   if (element.type === 'image' || element.type === 'cutout') {
     if (!uri) {
       return null;
@@ -91,7 +94,7 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
         {outlineWidth > 0 && outlineColor && element.type === 'image' ? (
           // 不透明图片仅渲染矩形 stroke；透明轮廓逻辑只适用于 cutout 元素。
           <Rect
-            key={`outline:${outlineColor}:${outlineWidth}`}
+            opacity={contentOpacity}
             x={x - outlineWidth / 2}
             y={y - outlineWidth / 2}
             width={elementWidth + outlineWidth}
@@ -111,6 +114,7 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
             y={y}
             outlineWidth={outlineWidth}
             color={outlineColor}
+            opacity={contentOpacity}
             contentMode={element.contentMode}
             asSvgLayer
             onReady={onOutlineReady}
@@ -119,6 +123,7 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
           />
         ) : null}
         <CanvasReadySvgImage
+          opacity={contentOpacity}
           nodeKey={imageNodeKey}
           onNodeState={onNodeState}
           onLoad={handleImageLoad}

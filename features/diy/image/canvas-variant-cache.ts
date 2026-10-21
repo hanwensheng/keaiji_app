@@ -5,6 +5,8 @@ export { adoptDiyCanvasVariantFile } from './canvas-variant-files';
 
 const tasks = new Map<string, Promise<string>>();
 const resolved = new Map<string, string>();
+// 当前方向始终保留；额外复用最近使用的 6 个历史方向，覆盖两张图的全部翻转组合。
+export const DIY_MAX_REUSABLE_FLIP_VARIANTS = 6;
 const sizes = new Map<string, Promise<{ width: number; height: number }>>();
 const files = new Set<string>();
 // 变体可能继续派生预览或轮廓图，按来源链保留，不能只比较最终 PNG。
@@ -40,15 +42,22 @@ function scheduleCleanup() {
     const unrestrictedSources = new Set([...owners.values()].flatMap(owner =>
       owner && !owner.flipKeys ? [...owner.sources] : []));
     const requestedFlipKeys = new Set([...owners.values()].flatMap(owner => owner?.flipKeys ? [...owner.flipKeys] : []));
+    // 只保留仍有素材引用、已经生成成功的历史方向；排队中的废弃任务仍按原规则取消。
+    // resolved 的翻转条目按使用顺序排列，超额时连同其预览/轮廓派生链一起回收。
+    const reusableFlipKeys = new Set([...resolved.keys()].filter(key => {
+      const source = sources.get(key);
+      return key.startsWith('flip:') && source && retainedUris.has(source) &&
+        !unrestrictedSources.has(source) && !requestedFlipKeys.has(key);
+    }).slice(-DIY_MAX_REUSABLE_FLIP_VARIANTS));
     const retainedKeys = new Set<string>();
     let changed = true;
     while (changed) {
       changed = false;
       sources.forEach((uri, key) => {
         if (!retainedUris.has(uri) || retainedKeys.has(key)) return;
-        // 同一原图仍在画布，不代表历史 X/Y/XY 翻转都还在使用。
-        // 合并所有画布的实际 key；旧式来源租约继续保留完整派生链。
-        if (key.startsWith('flip:') && !unrestrictedSources.has(uri) && !requestedFlipKeys.has(key)) return;
+        // 在用版本取所有画布的并集，历史版本按预算保留；旧式租约保护完整派生链。
+        if (key.startsWith('flip:') && !unrestrictedSources.has(uri) &&
+          !requestedFlipKeys.has(key) && !reusableFlipKeys.has(key)) return;
         retainedKeys.add(key);
         const output = resolved.get(key);
         if (output) retainedUris.add(output);
@@ -99,7 +108,8 @@ export function deleteDiyCanvasVariant(uri: string) {
 /**
  * 总览、精调可按实际来源持有变体，移除素材后不必等退出整个工作区才回收。
  * 不传来源用于截图/落盘等短事务，继续保护完整会话；原图与持久预览从不删除。
- * 实际翻转 key 传空数组表示无需翻转；省略该参数保留来源的全部版本，兼容短事务调用。
+ * 实际翻转 key 保护在用方向；其余已完成方向按最近使用预算复用。
+ * 省略该参数保留来源的全部版本，兼容短事务调用。
  * 延至微任务确认，兼容 React effect 重放及同帧画布切换；后台/失焦不删在用文件。
  * 原生任务无法取消，代次使其晚到结果失效；队列仍等待它结束，不能并行解码。
  */
@@ -138,13 +148,21 @@ export function resolveDiyCanvasImageSize(uri: string) {
 }
 
 export function getResolvedDiyCanvasVariant(key: string) {
-  return resolved.get(key);
+  const uri = resolved.get(key);
+  if (uri && key.startsWith('flip:')) {
+    resolved.delete(key);
+    resolved.set(key, uri);
+  }
+  return uri;
 }
 
 /** 普通预览与翻转共用唯一原生队列；相同变体共享任务，失败不阻塞后续请求。 */
 export function resolveDiyCanvasVariant(key: string, sourceUri: string, create: () => Promise<string>) {
   const cached = tasks.get(key);
-  if (cached) return cached;
+  if (cached) {
+    getResolvedDiyCanvasVariant(key);
+    return cached;
+  }
   const expectedGeneration = generation;
   const promise = queue.then(async () => {
     if (generation !== expectedGeneration || tasks.get(key) !== promise) throw new Error('画布变体会话已结束');

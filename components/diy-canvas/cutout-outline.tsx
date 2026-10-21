@@ -16,6 +16,8 @@ type DiyCutoutOutlineProps = {
   y?: number;
   outlineWidth: number;
   color: string;
+  /** 待切换预览在路径自身隐藏；不影响轮廓解析与就绪回报。 */
+  opacity?: number;
   contentMode: 'cover' | 'contain';
   asSvgLayer?: boolean;
   /** 展示/印刷导出均等待异步 Alpha 轮廓提交；未解析成功时由截图队列超时。 */
@@ -80,6 +82,7 @@ export function DiyCutoutOutline({
   y = 0,
   outlineWidth,
   color,
+  opacity = 1,
   contentMode,
   asSvgLayer = false,
   onReady,
@@ -104,8 +107,7 @@ export function DiyCutoutOutline({
     <G transform={`translate(${x} ${y})`}>
       <G transform={`translate(${offsetX} ${offsetY}) scale(${scale})`}>
         <Path
-          // Android 离散样式刷新只重建描边路径，保留原图和轮廓解析 Hook。
-          key={`${color}:${outlineWidth}`}
+          opacity={opacity}
           d={outline.path}
           fill="none"
           stroke={color}
