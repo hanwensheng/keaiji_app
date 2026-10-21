@@ -103,7 +103,7 @@ export const DiyCanvasInteractionLayer = memo(function DiyCanvasInteractionLayer
             collapsable={false}
             pointerEvents={disabled ? 'none' : 'auto'}
             accessibilityRole="button"
-            accessibilityLabel={element.type === 'text' ? element.text : element.type === 'sticker' ? element.label : element.name}
+            accessibilityLabel={element.type === 'text' ? element.text : element.name}
             disabled={disabled}
             // Android 按下即选中，避免等抬手识别造成慢一拍；不是按住直接拖拽，
             // 拖动由选中浮层接管。后续统一 SVG 也不能直接删掉此原生命中边界。

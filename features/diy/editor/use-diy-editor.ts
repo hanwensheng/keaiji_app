@@ -26,7 +26,7 @@ export function useDiyEditor(params: UseDiyEditorParams) {
   // 翻转落盘也必须经过领域命令，组合入口向变换 Hook 注入统一写回能力。
   const transform = useEditorTransform({ ...state, ...mutations });
   const layers = useEditorLayers({ ...state, ...mutations });
-  const product = useEditorProduct(state);
+  const product = useEditorProduct({ ...state, persistCurrentDraft: save.persistCurrentDraft });
   const {
     draft,
     hasUnsavedChanges,
@@ -50,7 +50,7 @@ export function useDiyEditor(params: UseDiyEditorParams) {
   } = state;
   const { isAtElementLimit, updateSceneOpacity, selectScene: selectSceneCommand } = mutations;
   const { reloadDraft } = loading;
-  const { isSaving, saveNow, submitDraft, updateRenderedPreviewUri } = save;
+  const { isSaving, saveNow, submitDraft } = save;
   const { addImageFromPicker } = images;
   const {
     isCuttingOut,
@@ -133,7 +133,6 @@ export function useDiyEditor(params: UseDiyEditorParams) {
     toggleFillImage,
     saveNow,
     submitDraft,
-    updateRenderedPreviewUri,
     reloadDraft,
     syncProductSelection,
     switchColorVariant,

@@ -1,3 +1,4 @@
+import { acquireDiyExportAssetLease } from '../export/asset-lease';
 import { getDiyDraftSessionVersion } from './storage';
 /**
  * 抠图服务边界：解析远端字段、限制上传尺寸与体积、上传及远端删除。
@@ -193,6 +194,7 @@ export async function uploadCutoutAssetToRemote(asset: DiyDraftAsset) {
     throw new Error('请先登录后再使用抠图。');
   }
 
+  const release = acquireDiyExportAssetLease([asset.uri, asset.previewUri]);
   const temporaryUris = new Set<string>();
   try {
     // 抠图服务对上传体积和分辨率敏感，先在本地压到约束范围内。
@@ -233,6 +235,7 @@ export async function uploadCutoutAssetToRemote(asset: DiyDraftAsset) {
   } catch (error) {
     throw error instanceof Error ? error : new Error('抠图失败，请稍后重试。');
   } finally {
+    release();
     // multipart 上传结束后才释放压缩图；原图不属于本次派生任务。
     for (const uri of temporaryUris) {
       try { deleteFileIfExists(uri); }

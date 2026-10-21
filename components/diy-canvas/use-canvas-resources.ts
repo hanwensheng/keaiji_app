@@ -1,8 +1,9 @@
+import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { debugLog } from '@/api';
-import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
+import { acquireDiyExportAssetLease } from '@/features/diy/export/asset-lease';
 import { retainDiyCanvasVariants } from '@/features/diy/image/canvas-variant-cache';
 import { resolveDiyCanvasPreviewUri } from '@/features/diy/image/canvas-preview-cache';
 import type { DiyElement } from '@/features/diy/document/types';
@@ -64,13 +65,18 @@ export function useCanvasResources({
       ...[...backgroundElements, ...foregroundElements].flatMap(element => {
         if (!element.visible) return [];
         const uri = element.type === 'image' || element.type === 'cutout'
-          ? assetUriMap[element.assetId] : element.type === 'sticker' ? element.imageUri : undefined;
+          ? assetUriMap[element.assetId] : undefined;
         return uri ? [uri] : [];
       }),
       resolvedCaseBaseImageUri, resolvedCaseBackImageUri, resolvedCaseLineImageUri,
       resolvedCaseRingImageUri, resolvedCaseMaskImageUri,
     ].filter((uri): uri is string => !!uri))].sort())
     : null;
+  // 可见画布和隐藏导出都保护实际输入字节，独立于派生 PNG 的缓存租约。
+  const retainedFileKey = JSON.stringify([...new Set([...backgroundElements, ...foregroundElements]
+    .flatMap(element => element.visible && element.type !== 'text' ? [assetUriMap[element.assetId]] : [])
+    .filter(Boolean))].sort());
+  useEffect(() => acquireDiyExportAssetLease(JSON.parse(retainedFileKey)), [retainedFileKey]);
   // URI 未变时复用 source 对象，避免素材/抠图状态更新反复刷新 SVG 蒙版图片。
   const caseBackSource = useMemo(() => resolvedCaseBackImageUri || resolvedCaseBaseImageUri
     ? { uri: resolvedCaseBackImageUri ?? resolvedCaseBaseImageUri ?? '' }
@@ -136,7 +142,7 @@ export function useCanvasResources({
       if (element.type === 'image' || element.type === 'cutout') {
         return assetUriMap[element.assetId];
       }
-      return element.type === 'sticker' ? element.imageUri : undefined;
+      return undefined;
     };
     const addRequest = (uri: string, flipX: boolean, flipY: boolean) => {
       if (!flipX && !flipY) {
@@ -190,7 +196,7 @@ export function useCanvasResources({
       const element = getDiyRenderedElement(sourceElement, { activeTransformOverride });
       if (!element.visible) return [];
       const sourceUri = element.type === 'image' || element.type === 'cutout'
-        ? assetUriMap[element.assetId] : element.type === 'sticker' ? element.imageUri : undefined;
+        ? assetUriMap[element.assetId] : undefined;
       if (!sourceUri) return [];
       const flipX = element.transform.flipX ?? false, flipY = element.transform.flipY ?? false;
       const uri = flipX || flipY

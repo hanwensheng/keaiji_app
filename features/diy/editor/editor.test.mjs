@@ -58,6 +58,7 @@ function harness() {
   let sessionTask;
   let readTask;
   let saveTask;
+  let failSave = false;
   let importTask;
   let pickerResult = { canceled: true };
   let header = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -119,6 +120,7 @@ function harness() {
     loadDiyDraft: async () => readTask ? readTask.promise : clone(disk),
     saveDiyDraft: async draft => {
       saved.push(clone(draft));
+      if (failSave) { failSave = false; throw new Error("save failed"); }
       if (saveTask) await saveTask.promise;
       disk = clone(draft);
       return clone(disk);
@@ -185,6 +187,7 @@ function harness() {
     sessionTask: task => { sessionTask = task; },
     readTask: task => { readTask = task; },
     saveTask: task => { saveTask = task; },
+    failNextSave: () => { failSave = true; },
     importTask: task => { importTask = task; },
     picker: result => { pickerResult = result; },
     header: value => { header = value; },
@@ -736,4 +739,92 @@ for (const action of ['delete', 'lock', 'scene']) test('手势期间' + action +
   if (action === 'delete') assert.equal(element, undefined);
   else assert.equal(element.transform.x, target.transform.x);
   assert.equal(h.render().activeTransformOverride, undefined);
+});
+
+
+test('颜色写盘期间的新文字、位置与再次切色保留，补写最终意图', async () => {
+  const h = harness();
+  const disk = h.getDisk();
+  disk.product.colorVariants = [{ id: 'red', baseImageUri: 'red.png' }, { id: 'blue', baseImageUri: 'blue.png' }];
+  h.setDisk(disk);
+  let editor = await h.ready();
+  editor.addTextElement('原文字'); editor = h.render();
+  const gate = deferred(); h.saveTask(gate);
+  const first = editor.switchColorVariant('red');
+  await settle();
+  editor = h.render();
+  assert.equal(editor.draft.product.activeColorVariantId, 'red');
+  editor.updateSelectedTextContent('等待期间的新文字');
+  editor.beginElementGesture();
+  editor.updateSelectedTransform({ x: 42 });
+  editor.finishElementGesture();
+  const second = editor.switchColorVariant('blue');
+  editor = h.render();
+  gate.resolve();
+  await Promise.all([first, second]);
+  editor = h.render();
+  assert.equal(editor.draft.product.activeColorVariantId, 'blue');
+  assert.equal(editor.draft.scenes.background.elements[0].text, '等待期间的新文字');
+  assert.equal(h.getDisk().product.caseBaseImageUri, 'blue.png');
+  assert.equal(h.getDisk().scenes.background.elements[0].transform.x, 42);
+  assert.equal(h.getDisk().scenes.background.elements[0].text, '等待期间的新文字');
+  assert.equal(editor.hasUnsavedChanges, true);
+});
+
+test('清空同步移除旧内容，等待保存期间新建图层不被旧结果删除', async () => {
+  const h = harness(); let editor = await h.ready();
+  editor.addTextElement('旧文字'); editor = h.render();
+  const gate = deferred(); h.saveTask(gate);
+  const clearing = editor.resetEditorContent();
+  assert.equal(editor.getCurrentDraft().scenes.background.elements.length, 0);
+  await settle(); editor = h.render();
+  editor.addTextElement('清空之后新建'); editor = h.render();
+  gate.resolve(); await clearing; editor = h.render();
+  assert.equal(editor.draft.scenes.background.elements[0].text, '清空之后新建');
+  assert.equal(h.getDisk().scenes.background.elements[0].text, '清空之后新建');
+  assert.equal(editor.selectedElement.text, '清空之后新建');
+});
+
+test('产品保存失败保留本地选择和编辑，可经手动保存重试', async () => {
+  const h = harness(); let editor = await h.ready();
+  editor.addTextElement('保留'); editor = h.render();
+  h.failNextSave();
+  assert.equal(await editor.syncProductSelection({ caseBaseImageUri: 'new.png' }), null);
+  editor = h.render();
+  assert.match(editor.errorMessage, /保存失败/);
+  assert.equal(editor.draft.product.caseBaseImageUri, 'new.png');
+  assert.equal(editor.draft.scenes.background.elements[0].text, '保留');
+  assert.ok(await editor.saveNow());
+  assert.equal(h.getDisk().product.caseBaseImageUri, 'new.png');
+});
+
+test('产品检查点排队后切草稿或卸载，不替新会话保存或回填', async () => {
+  for (const leave of ['switch', 'unmount']) {
+    const h = harness(); let editor = await h.ready();
+    const gate = deferred(); h.saveTask(gate);
+    const saving = editor.saveNow(); await settle();
+    const product = editor.syncProductSelection({ caseBaseImageUri: 'old-session.png' });
+    if (leave === 'unmount') h.unmount();
+    else {
+      const next = h.queries.createEmptyDraft({ modelName: 'another', craftMode: 'dual' });
+      h.setDisk(next); h.render({ draftId: next.draftId }); await settle();
+      editor = h.render({ draftId: next.draftId });
+      assert.equal(editor.draft.draftId, next.draftId);
+    }
+    gate.resolve(); await saving;
+    assert.equal(await product, null);
+    assert.equal(h.saved.length, 1);
+    if (leave === 'switch') assert.equal(editor.getCurrentDraft().product.caseBaseImageUri, undefined);
+  }
+});
+
+test('产品补记快照固定颜色列表，不受调用方随后修改影响', async () => {
+  const h = harness(); let editor = await h.ready();
+  const variants = [{ id: 'a', baseImageUri: 'a.png' }];
+  const task = editor.syncProductSelection({ colorVariants: variants });
+  variants[0].baseImageUri = 'tampered.png';
+  await task; editor = h.render();
+  assert.equal(editor.draft.product.colorVariants[0].baseImageUri, 'a.png');
+  assert.equal(h.getDisk().product.colorVariants[0].baseImageUri, 'a.png');
+  assert.equal(editor.updateRenderedPreviewUri, undefined);
 });

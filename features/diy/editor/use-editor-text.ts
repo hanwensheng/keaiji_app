@@ -50,8 +50,6 @@ export function useEditorText(context: Pick<ReturnType<typeof useEditorState> & 
     selectedElement,
   } = context;
 
-  /** 兼容贴纸方法的同步防重锁；当前正式 UI 不提供入口。 */
-
   /**
    * 新增文字元素。
    */

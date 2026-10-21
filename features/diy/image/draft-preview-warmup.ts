@@ -1,9 +1,9 @@
+import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
 import type { DiyDraft } from '../document/types';
 import { retainDiyCanvasVariants } from './canvas-variant-cache';
 import { resolveDiyCanvasPreviewUri } from './canvas-preview-cache';
 import { resolveDiyFlippedImageUri } from './flipped-image-cache';
 import { resolveDiyCutoutOutline } from './cutout-outline';
-import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
 
 // 首页只持有当前草稿；导航后最多保留 10 秒，画布接手后立即释放桥接持有者。
 let active: { draftId: string; handoff: () => void; claim: () => void } | undefined;
@@ -30,7 +30,7 @@ export function warmDiyDraftPreview(draft: DiyDraft) {
   const elements = [...draft.scenes.background.elements, ...draft.scenes.foreground.elements];
   void Promise.allSettled(elements.filter(element => element.visible).map(async element => {
     const uri = element.type === 'image' || element.type === 'cutout' ? assets.get(element.assetId)
-      : element.type === 'sticker' ? element.imageUri : undefined;
+      : undefined;
     if (!uri || disposed) return;
     const flipped = await resolveDiyFlippedImageUri(uri, !!element.transform.flipX, !!element.transform.flipY);
     if (disposed) return;

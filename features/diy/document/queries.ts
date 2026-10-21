@@ -4,7 +4,6 @@ import {
   DIY_DEFAULT_DUAL_BACKGROUND_OPACITY,
   DIY_DEFAULT_IMAGE_MAX_HEIGHT,
   DIY_DEFAULT_IMAGE_MAX_WIDTH,
-  DIY_DEFAULT_STICKER_FONT_SIZE,
   DIY_DEFAULT_TEXT,
   DIY_DEFAULT_TEXT_COLOR,
   DIY_DEFAULT_TEXT_FONT_SIZE,
@@ -22,7 +21,6 @@ import type {
   DiyElementType,
   DiyScene,
   DiySceneKey,
-  DiyStickerPreset,
   DiyTextElement,
 } from './types';
 
@@ -374,34 +372,6 @@ export function createTextElement(
     textBaseWidth: textTransform.width,
     textBaseHeight: textTransform.height,
     layoutLines: createDiyTextLayout({ text: safeText, fontSize: style?.fontSize ?? DIY_DEFAULT_TEXT_FONT_SIZE }).lines,
-    createdAt: now,
-    updatedAt: now,
-  };
-}
-
-/**
- * 创建贴纸元素。
- */
-export function createStickerElement(
-  scene: DiySceneKey,
-  preset: DiyStickerPreset
-): DiyElement {
-  const now = createNowIsoString();
-
-  return {
-    id: createDiyId('sticker'),
-    type: 'sticker',
-    scene,
-    name: `贴纸-${preset.label}`,
-    stickerKey: preset.key,
-    label: preset.label,
-    imageUri: preset.imageUri,
-    color: preset.color,
-    fontSize: DIY_DEFAULT_STICKER_FONT_SIZE,
-    opacity: 1,
-    locked: false,
-    visible: true,
-    transform: getCenteredTransform(88, 88),
     createdAt: now,
     updatedAt: now,
   };

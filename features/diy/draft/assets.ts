@@ -2,6 +2,7 @@
  * 素材流程：复制图片文件、创建素材/图层、删除文件及画布引用。
  * 文件复制成功后才将素材写入草稿；普通图片导入不访问抠图接口。
  */
+import { retainPreparedDiyAsset, releasePreparedDiyAsset, reclaimDiyDraftAssets } from './asset-reclamation';
 import type { DiyDraftAsset, DiyDraftAssetKind, DiySceneKey, DiyDraft } from '../document/types';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { IS_WEB, readFileBytes, deleteFileIfExists } from '@/utils/file-system';
@@ -13,7 +14,7 @@ import {
   createImageLikeElement,
 } from '../document/queries';
 import { DIY_MAX_TOTAL_ELEMENTS } from '../document/constants';
-import { resolveAssetExtension, ensureDraftDirectories, getDraftAssetsDirectory } from './files';
+import { resolveAssetExtension, ensureDraftDirectories } from './files';
 import { loadDiyDraft, updatePersistedDiyDraft, readPersistedDraftAssets, assertCurrentDiyDraftAccess, getDiyDraftSessionVersion } from './storage';
 import { uploadCutoutAssetToRemote, deleteRemoteCutoutAsset } from './cutout-service';
 import { clearDraftRenderedImages } from './rendered-images';
@@ -66,6 +67,7 @@ export async function copyLocalImageToDraft(draftId: string, asset: LocalDraftAs
   const extension = resolveAssetExtension(asset);
   const fileName = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}${extension}`;
   let targetUri = asset.uri;
+  const assetId = createDiyId('asset');
 
   if (!IS_WEB) {
     const { assetsDirectory } = ensureDraftDirectories(draftId);
@@ -75,6 +77,7 @@ export async function copyLocalImageToDraft(draftId: string, asset: LocalDraftAs
     }
 
     const targetFile = new File(assetsDirectory, fileName);
+    retainPreparedDiyAsset(assetId, [targetFile.uri, new File(assetsDirectory, assetId + '_preview.png').uri]);
 
     try {
       if (targetFile.exists) {
@@ -104,12 +107,13 @@ export async function copyLocalImageToDraft(draftId: string, asset: LocalDraftAs
       // copy/write 可能先创建部分文件再失败；只清理本次新建目标，不碰相册原图。
       try { deleteFileIfExists(targetFile.uri); }
       catch (cleanupError) { console.warn('DIY 清理导入失败文件失败', cleanupError); }
+      releasePreparedDiyAsset(assetId);
       throw error;
     }
   }
 
   const savedAsset: DiyDraftAsset = {
-    id: createDiyId('asset'),
+    id: assetId,
     fileName,
     uri: targetUri,
     mimeType: asset.mimeType,
@@ -213,23 +217,14 @@ export async function addImageAssetToDraft(params: {
   }
 }
 
-/** 只回收本次任务创建的草稿私有文件；JSON 已引用或引用无法读取时保留。 */
+/** 放弃任务后交给草稿私有回收器；正在使用、JSON 已引用或无法确认引用时保留。 */
 export async function discardUnreferencedDraftAssets(draftId: string, assets: DiyDraftAsset[]) {
   if (IS_WEB || assets.length === 0) return;
   try {
-    const persisted = await readPersistedDraftAssets(draftId);
-    const referenced = new Set(persisted.flatMap((asset) => [asset.uri, asset.previewUri]));
-    const assetsUri = getDraftAssetsDirectory(draftId).uri;
-    const directoryUri = assetsUri.endsWith('/') ? assetsUri : assetsUri + '/';
-    for (const asset of assets) {
-      if (persisted.some((item) => item.id === asset.id)) continue;
-      for (const uri of new Set([asset.uri, asset.previewUri])) {
-        if (!uri?.startsWith(directoryUri) || referenced.has(uri)) continue;
-        await waitForDiyExportAssetLeases([uri]);
-        try { deleteFileIfExists(uri); }
-        catch (error) { console.warn('DIY 清理未提交素材失败', error); }
-      }
-    }
+    for (const asset of assets) releasePreparedDiyAsset(asset.id);
+    await waitForDiyExportAssetLeases(assets.flatMap(asset => [asset.uri, asset.previewUri]));
+    // 租约结束后重新同步读取所有草稿引用，避免等待期间的引用变化或跨草稿回退。
+    reclaimDiyDraftAssets(draftId);
   } catch (error) {
     console.warn('DIY 无法确认素材引用，保留文件', error);
   }
@@ -252,12 +247,14 @@ export async function saveDraftWithNewAsset(draft: DiyDraft, asset: DiyDraftAsse
   } catch (error) {
     await discardUnreferencedDraftAssets(draft.draftId, [asset]);
     throw error;
+  } finally {
+    releasePreparedDiyAsset(asset.id);
   }
 }
 
 /**
  * 删除草稿中的指定素材，并同步清理引用该素材的画布元素。
- * 抠图库里的删除动作会走这条链路，避免留下悬空 assetId。
+ * 显式素材删除同时处理双场景，避免留下悬空 assetId。
  */
 export async function removeDraftAsset(params: {
   /** 草稿 ID。 */
@@ -301,7 +298,7 @@ export async function removeDraftAsset(params: {
 }
 
 
-/** 按 ID 去重后将素材放到图库首位；仅更新内存，文件和保存由调用流程负责。 */
+/** 按 ID 去重后将素材放到列表首位；仅更新内存，文件和保存由调用流程负责。 */
 export function prependDraftAsset(draft: DiyDraft, asset: DiyDraftAsset) {
   draft.assets = [asset, ...draft.assets.filter((item) => item.id !== asset.id)];
   return draft;
@@ -310,7 +307,7 @@ export function prependDraftAsset(draft: DiyDraft, asset: DiyDraftAsset) {
 /** 同时移除双场景引用，防止删除素材后留下悬空 assetId。 */
 export function removeDraftAssetReference(draft: DiyDraft, assetId: string) {
   draft.assets = draft.assets.filter((item) => item.id !== assetId);
-  draft.scenes.background.elements = draft.scenes.background.elements.filter((item) => item.type === 'text' || item.type === 'sticker' || item.assetId !== assetId);
-  draft.scenes.foreground.elements = draft.scenes.foreground.elements.filter((item) => item.type === 'text' || item.type === 'sticker' || item.assetId !== assetId);
+  draft.scenes.background.elements = draft.scenes.background.elements.filter((item) => item.type === 'text' || item.assetId !== assetId);
+  draft.scenes.foreground.elements = draft.scenes.foreground.elements.filter((item) => item.type === 'text' || item.assetId !== assetId);
   return draft;
 }

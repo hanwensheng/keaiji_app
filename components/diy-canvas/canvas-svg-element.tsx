@@ -65,7 +65,7 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
   }, [element.id, keyPrefix, uri, onImageReady]);
   const imageNodeKey = getCanvasImageNodeKey(element, uri, getSvgImageRevision(element, keyPrefix));
   const imageSource = useMemo(() => uri ? { uri } : undefined, [uri]);
-  // 预览图片和贴纸的镜像已烘焙到 PNG，不能再次负缩放；原图导出与文字由 SVG 镜像。
+  // 预览图片的镜像已烘焙到 PNG，不能再次负缩放；原图导出与文字由 SVG 镜像。
   // 旋转始终采用草稿的正向角度，与选中框一致。
   const flipAlreadyBaked = imageFlipBaked && Boolean(element.transform.flipX || element.transform.flipY);
   // 图片身份不随描边变化，避免重挂原图并再次解码。
@@ -128,31 +128,6 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
           width={elementWidth}
           height={elementHeight}
           preserveAspectRatio={element.contentMode === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}
-        />
-      </G>
-    );
-  }
-
-  if (element.type === 'sticker') {
-    if (!uri) {
-      return null;
-    }
-
-    return (
-      <G
-        key={`${layerRevisionKey}:${uri}`}
-        opacity={opacity}
-        transform={getElementTransform(element, flipAlreadyBaked)}>
-        <CanvasReadySvgImage
-          nodeKey={imageNodeKey}
-          onNodeState={onNodeState}
-          onLoad={handleImageLoad}
-          href={imageSource}
-          x={x}
-          y={y}
-          width={elementWidth}
-          height={elementHeight}
-          preserveAspectRatio="xMidYMid meet"
         />
       </G>
     );

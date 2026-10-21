@@ -7,7 +7,7 @@ import { getCanvasImageNodeKey, getCanvasOutlineNodeKey, useCanvasNodeReadiness 
 export const getNativeRingNodeKey = (source: ImageSourcePropType | undefined, above: boolean) =>
   JSON.stringify(['ring', above, source]);
 
-/** 保留历史文件名；RN 导出必须等待每个图片、贴纸、描边和磁环节点，不能仅等 URI/描边。 */
+/** 保留历史文件名；RN 导出必须等待每个图片、描边和磁环节点，不能仅等 URI/描边。 */
 export function useNativeCutoutReadiness({
   backgroundElements, foregroundElements, assetUriMap,
   showBackgroundLayer, showForegroundLayer, outlinePreview, activeTransformOverride,
@@ -30,7 +30,7 @@ export function useNativeCutoutReadiness({
   const keys = elements.filter(element => element.visible).flatMap(source => {
     const element = getDiyRenderedElement(source, { outlinePreview, activeTransformOverride });
     if (element.type === 'text') return [];
-    const uri = element.type === 'sticker' ? element.imageUri : assetUriMap[element.assetId];
+    const uri = assetUriMap[element.assetId];
     return [getCanvasImageNodeKey(element, uri),
       ...(element.type === 'cutout' && element.outlineWidth && element.outlineColor
         ? [getCanvasOutlineNodeKey(element, uri)] : [])];

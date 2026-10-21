@@ -123,9 +123,7 @@ export function DiyWorkspaceLayersPanel({
             const previewUri =
               item.type === 'image' || item.type === 'cutout'
                 ? assetUriMap[item.assetId]
-                : item.type === 'sticker'
-                  ? item.imageUri
-                  : undefined;
+                : undefined;
 
             return (
               <Pressable
@@ -176,15 +174,6 @@ export function DiyWorkspaceLayersPanel({
                         fontWeight: '400',
                       }}>
                       {item.text || '文字'}
-                    </Text>
-                  ) : item.type === 'sticker' ? (
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        color: activeTextColor,
-                        fontSize: scaleSize(24),
-                      }}>
-                      {item.label}
                     </Text>
                   ) : (
                     <Text

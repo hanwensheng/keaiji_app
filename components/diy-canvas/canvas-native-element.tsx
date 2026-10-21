@@ -214,35 +214,6 @@ const DiyCanvasElementBase = ({
     );
   }
 
-  // 贴纸元素
-  if (element.type === 'sticker') {
-    if (!element.imageUri) {
-      return null;
-    }
-
-    return (
-      <Pressable
-        disabled={pressDisabled}
-        pointerEvents={pointerEvents}
-        onPress={onPress}
-        style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
-        <View pointerEvents="none" style={contentStyle}>
-          <CanvasReadyImage
-            nodeKey={getCanvasImageNodeKey(element, element.imageUri)}
-            onNodeState={onNodeState}
-            source={{ uri: element.imageUri }}
-            fadeDuration={0}
-            resizeMode="contain"
-            style={{
-              width: '100%',
-              height: '100%',
-            }}
-          />
-        </View>
-      </Pressable>
-    );
-  }
-
   // 未知类型
   return (
     <Pressable
@@ -307,12 +278,7 @@ export const DiyCanvasElement = memo(DiyCanvasElementBase, (prev, next) => {
         prev.element.outlineWidth === next.element.outlineWidth &&
         prev.element.fontWeight === next.element.fontWeight &&
         prev.element.fontFamily === next.element.fontFamily &&
-        prev.element.align === next.element.align)) &&
-    // 贴纸元素特有属性
-    (prev.element.type !== 'sticker' ||
-      (prev.element.type === 'sticker' &&
-        next.element.type === 'sticker' &&
-        prev.element.imageUri === next.element.imageUri))
+        prev.element.align === next.element.align))
   );
 });
 

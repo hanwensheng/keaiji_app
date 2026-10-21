@@ -16,6 +16,7 @@ function load(path, dependencies = {}) {
   return module.exports;
 }
 const rendered = load('./rendered-element.ts');
+const fileLease = load('../../features/diy/export/asset-lease.ts');
 const queries = load('../../features/diy/document/queries.ts', {
   './constants': load('../../features/diy/document/constants.ts'),
   './text-layout': load('../../features/diy/document/text-layout.ts', {
@@ -105,7 +106,8 @@ function resourceHarness({ cache = async (uri) => uri, clip = async () => undefi
     },
   };
   const { useCanvasResources: renderResources } = load('./use-canvas-resources.ts', {
-    react, 'react-native': { Platform: { OS: 'ios' } }, '@/api': { debugLog() {} },
+    react,
+    '@/features/diy/export/asset-lease': fileLease, 'react-native': { Platform: { OS: 'ios' } }, '@/api': { debugLog() {} },
     '@/features/app-cache/model-cache': { resolveCachedDeviceAssetUri: cache },
     '@/features/diy/image/canvas-variant-cache': { retainDiyCanvasVariants: retain },
     '@/features/diy/image/canvas-preview-cache': { resolveDiyCanvasPreviewUri: preview },
@@ -287,4 +289,19 @@ test('抠图/素材更新不改变未变模板 source 引用，避免反复刷�
     assert.equal(after[key], before[key], key);
   }
   h.unmount();
+});
+
+
+test('画布按实际图层保护原文件，隐藏截图也持有，换源和卸载释放', () => {
+  const h = resourceHarness();
+  const uri = 'file:///raw-lease-original.png', next = 'file:///raw-lease-next.png';
+  h.render({ backgroundElements: [image], assetUriMap: { a: uri, unused: 'unused-file' } });
+  assert.equal(fileLease.isDiyAssetLeased(uri), true);
+  assert.equal(fileLease.isDiyAssetLeased('unused-file'), false);
+  h.render({ backgroundElements: [image], assetUriMap: { a: uri }, transparentBackground: true });
+  assert.equal(fileLease.isDiyAssetLeased(uri), true);
+  h.render({ backgroundElements: [image], assetUriMap: { a: next } });
+  assert.equal(fileLease.isDiyAssetLeased(uri), false);
+  assert.equal(fileLease.isDiyAssetLeased(next), true);
+  h.unmount(); assert.equal(fileLease.isDiyAssetLeased(next), false);
 });

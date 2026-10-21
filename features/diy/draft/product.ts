@@ -92,3 +92,48 @@ function invalidateOutput(draft: DiyDraft) {
   draft.exports.printImg2RemoteUri = undefined;
   resetDraftFactoryComposite(draft);
 }
+
+/**
+ * 清空依赖商品选择的 DIY 编辑内容与派生文件。
+ */
+function clearDraftEditorContent(draft: DiyDraft) {
+  draft.scenes.background.elements = [];
+  draft.scenes.background.backgroundOpacity = 1;
+  draft.scenes.foreground.elements = [];
+  draft.scenes.foreground.backgroundOpacity =
+    draft.product.craftMode === 'dual' ? DIY_DEFAULT_DUAL_BACKGROUND_OPACITY : 1;
+  draft.assets = [];
+  invalidateOutput(draft);
+  draft.exports.factoryTifStatus = 'idle';
+  draft.exports.factoryTifUri = undefined;
+  draft.exports.factoryTifGeneratedAt = undefined;
+  draft.exports.factoryTifTemplateKey = undefined;
+  draft.exports.factoryTifError = undefined;
+  // 工厂合成字段由 invalidateOutput 统一失效。
+  draft.activeScene = draft.product.craftMode === 'dual' ? 'background' : 'foreground';
+  draft.status = 'editing';
+}
+
+/** 清空材质标识、价格、规格及底图；保留机型与效果，由上层决定清理范围。 */
+function clearDraftMaterialSelection(draft: DiyDraft) {
+  draft.product.materialKey = undefined;
+  draft.product.materialId = undefined;
+  draft.product.materialLabel = undefined;
+  draft.product.materialCasePrice = undefined;
+  draft.product.materialRingPrice = undefined;
+  draft.product.materialPrice = undefined;
+  draft.product.materialVariantKey = undefined;
+  draft.product.materialVariantLabel = undefined;
+  draft.product.caseMaterialImageUri = undefined;
+}
+
+/** 清空设计和效果/材质选择；仅改变文档，成功保存后才回收文件。 */
+export function clearDraftDesignContent(draft: DiyDraft) {
+  clearDraftEditorContent(draft);
+  draft.product.effectKey = undefined;
+  draft.product.effectId = undefined;
+  draft.product.effectLabel = undefined;
+  draft.product.effectPrice = undefined;
+  clearDraftMaterialSelection(draft);
+  return draft;
+}

@@ -27,7 +27,7 @@ import { useTransformEditor } from './transform/use-transform-editor';
 import { useLayerEditor } from './layers/use-layer-editor';
 import type { DiyEditorWorkspaceProps, DiyEditorOverviewProps } from './index.type';
 
-const HIDDEN_DIY_TOOL_KEYS = new Set<DiyToolKey>(["cutout", "sticker"]);
+const HIDDEN_DIY_TOOL_KEYS = new Set<DiyToolKey>(["cutout"]);
 
 
 function hasVisibleSceneContent(elements: { visible: boolean }[]) {
@@ -360,7 +360,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     }
   }, [activeFineEditorTool, selectedImageCutout.state]);
 
-  // 描边停留期间若失去可描边对象（取消选中、切到贴纸等，文字元素除外，
+  // 描边停留期间若失去可描边对象（取消选中等，文字元素除外，
   // 文字切到“文字”tab 由上方切图层 effect 管理），自动退回缩放，
   // 避免“高亮描边但无对象可描”的陈旧态。
   useEffect(() => {

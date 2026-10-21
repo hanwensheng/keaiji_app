@@ -72,9 +72,9 @@ export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditor
     const signature = createSaveSignature(input);
     const saved = await saveDiyDraft(input);
     let latest = draftRef.current;
-    if (latest?.draftId !== input.draftId) return null;
+    if (latest?.draftId !== input.draftId || latest.storageSession !== input.storageSession) return null;
     if (createSaveSignature(latest) === signature) return saved;
-    while (mountedRef.current && latest?.draftId === input.draftId) {
+    while (mountedRef.current && latest?.draftId === input.draftId && latest.storageSession === input.storageSession) {
       const repair = cloneDraft(latest);
       const repairSignature = createSaveSignature(repair);
       await saveDiyDraft(repair);
@@ -234,45 +234,31 @@ export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditor
     [saveNow],
   );
 
-  /**
-   * 更新导出的合成图 URI。
-   */
-  const updateRenderedPreviewUri = useCallback(
-    async (uri: string, remoteUri?: string) => {
-      if (!draftRef.current) {
+  /** 绑定调用时的会话；排队后不可替另一草稿写入。失败保留本地意图供重试。 */
+  const persistCurrentDraft = useCallback(() => {
+    const owner = draftRef.current;
+    return enqueueWrite(async () => {
+      const current = draftRef.current;
+      if (!owner || !current || !mountedRef.current || current.draftId !== owner.draftId ||
+        current.storageSession !== owner.storageSession) return null;
+      try {
+        await persistSnapshot(cloneDraft(current));
+        return mountedRef.current && draftRef.current?.draftId === owner.draftId &&
+          draftRef.current.storageSession === owner.storageSession ? draftRef.current : null;
+      } catch {
+        if (mountedRef.current && draftRef.current?.draftId === owner.draftId &&
+          draftRef.current.storageSession === owner.storageSession) {
+          setErrorMessage('草稿保存失败，已保留当前编辑，请重试保存。');
+        }
         return null;
       }
-
-      return enqueueWrite(async () => {
-        const current = draftRef.current;
-        if (!mountedRef.current || !current) return null;
-        const nextDraft = cloneDraft(current);
-        nextDraft.exports.renderedPreviewUri = uri;
-        nextDraft.exports.renderedPreviewRemoteUri = remoteUri;
-        nextDraft.updatedAt = createNowIsoString();
-        const saved = await persistSnapshot(nextDraft);
-        if (!saved || !mountedRef.current) return null;
-        commitDraftState(saved);
-        // 此兼容命令不重置离开确认基线，与显式保存/提交区分。
-        return saved;
-      });
-    },
-    [commitDraftState, draftRef, enqueueWrite, persistSnapshot]
-  );
-
-  /** 素材异步流程的检查点；共用保存队列，但不改变用户手动保存的离开确认基线。 */
-  const persistCurrentDraft = useCallback(() => enqueueWrite(async () => {
-    const current = draftRef.current;
-    if (!current || !mountedRef.current) return null;
-    await persistSnapshot(cloneDraft(current));
-    return mountedRef.current && draftRef.current?.draftId === current.draftId ? draftRef.current : null;
-  }), [draftRef, enqueueWrite, persistSnapshot]);
+    });
+  }, [draftRef, enqueueWrite, persistSnapshot, setErrorMessage]);
 
   return {
     isSaving,
     saveNow,
     submitDraft,
-    updateRenderedPreviewUri,
     persistCurrentDraft,
   };
 }

@@ -2,6 +2,8 @@
  * 草稿持久化实现：管理 JSON、索引、激活 ID、结构版本与串行保存队列。
  * 图片、抠图和产品会话调用本模块；本模块不反向依赖这些业务流程。
  */
+import { reclaimDiyDraftAssets, releasePreparedDiyAsset } from './asset-reclamation';
+import { acquireDiyExportAssetLease } from '../export/asset-lease';
 import type {
   DiyDraftIndexItem,
   DiyDraft,
@@ -566,6 +568,10 @@ async function upsertDraftIndex(draft: DiyDraft) {
 /** 仅在同草稿写队列内部调用。 */
 async function persistDiyDraftSnapshot(draft: DiyDraft) {
   const nextDraft = cloneDraft(draft);
+  // 无独立素材库；仅保留双场景中实际使用的素材，最后一个引用移除后才可回收。
+  const assetIds = new Set([...nextDraft.scenes.background.elements, ...nextDraft.scenes.foreground.elements]
+    .flatMap(element => element.type === 'image' || element.type === 'cutout' ? [element.assetId] : []));
+  nextDraft.assets = nextDraft.assets.filter(asset => assetIds.has(asset.id));
   nextDraft.schemaVersion = DIY_DRAFT_SCHEMA_VERSION;
   nextDraft.updatedAt = nextDraft.updatedAt || createNowIsoString();
   nextDraft.summary = buildDraftSummary(nextDraft);
@@ -587,6 +593,9 @@ async function persistDiyDraftSnapshot(draft: DiyDraft) {
     file.write(JSON.stringify(fromDiyDocument(nextDraft), null, 2));
   }
 
+  // JSON 是文件引用真值；索引失败也不能删除仍在 JSON 中使用的文件。
+  draft.assets.forEach(asset => releasePreparedDiyAsset(asset.id));
+  reclaimDiyDraftAssets(nextDraft.draftId, nextDraft);
   await upsertDraftIndex(nextDraft);
 
   return nextDraft;
@@ -633,6 +642,7 @@ export async function saveDiyDraft(draft: DiyDraft) {
     return cloneDraft(draft);
   }
 
+  const releaseAssets = acquireDiyExportAssetLease(draft.assets.flatMap(asset => [asset.uri, asset.previewUri]));
   const previousSave = draftSaveQueues.get(draftId) ?? Promise.resolve();
   const saveTask = previousSave.catch(() => undefined).then(async () => {
     // 账号注销清理后，旧页面/定时器的草稿快照不得重新落盘。
@@ -649,6 +659,7 @@ export async function saveDiyDraft(draft: DiyDraft) {
   try {
     return await saveTask;
   } finally {
+    releaseAssets();
     if (draftSaveQueues.get(draftId) === queueEntry) {
       draftSaveQueues.delete(draftId);
     }
@@ -733,6 +744,7 @@ export async function loadDiyDraft(draftId: string) {
 
   if (generation !== draftStorageGeneration || switchingScope) return null;
   const draft = await loadDiyDraftFile(draftId);
+  if (draft) reclaimDiyDraftAssets(draftId, draft);
   return generation === draftStorageGeneration && !switchingScope ? draft : null;
 }
 

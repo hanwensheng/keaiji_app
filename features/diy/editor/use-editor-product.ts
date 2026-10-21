@@ -1,11 +1,13 @@
-/** 产品操作：效果/材质/颜色回填与清空；领域仓储决定成图失效，成功才更新编辑状态。 */
+/** 产品操作：效果/材质/颜色回填与清空；领域命令立即更新意图，共用保存队列持久化。 */
 import {
   useCallback,
 } from 'react';
 import {
   updateDraftProductSelection,
-  clearDraftDesign,
 } from '../draft';
+import { applyDraftProductSelection, clearDraftDesignContent } from '../draft/product';
+import { cloneDraft, buildDraftSummary, createNowIsoString } from '../document/queries';
+import type { useEditorSaveLifecycle } from './save-lifecycle';
 import type {
   useEditorState,
 } from './use-editor-state';
@@ -15,12 +17,13 @@ export function useEditorProduct(context: Pick<ReturnType<typeof useEditorState>
   'draftRef'
   | 'commitDraftState'
   | 'selectedElementIdRef'
-  | 'setUiState'>) {
+  | 'setUiState'> & Pick<ReturnType<typeof useEditorSaveLifecycle>, 'persistCurrentDraft'>) {
   const {
     draftRef,
     commitDraftState,
     selectedElementIdRef,
     setUiState,
+    persistCurrentDraft,
   } = context;
 
   /**
@@ -32,21 +35,23 @@ export function useEditorProduct(context: Pick<ReturnType<typeof useEditorState>
         return null;
       }
 
-      const savedDraft = await updateDraftProductSelection(draftRef.current.draftId, patch);
-
-      if (savedDraft) {
-        commitDraftState(savedDraft);
-      }
-
-      return savedDraft;
+      const next = cloneDraft(draftRef.current);
+      applyDraftProductSelection(next, { ...patch,
+        ...(patch.colorVariants ? { colorVariants: patch.colorVariants.map(variant => ({ ...variant })) } : {}),
+      });
+      next.updatedAt = createNowIsoString();
+      next.summary = buildDraftSummary(next);
+      // 先应用调用时的用户意图；后续编辑共用保存队列，不回填旧整份文档。
+      commitDraftState(next);
+      return persistCurrentDraft();
     },
-    [commitDraftState, draftRef]
+    [commitDraftState, draftRef, persistCurrentDraft]
   );
 
   /**
    * 切换机型颜色变体(modelImgList)。
    * 整套替换底图/镜头图/3D 模型，用户图层保持不动；
-   * 变更经由 updateDraftProductSelection 自动失效旧的预览与成图。
+   * 变更经由产品领域命令自动失效旧的预览与成图。
    */
   const switchColorVariant = useCallback(
     async (variantId: string) => {
@@ -82,20 +87,14 @@ export function useEditorProduct(context: Pick<ReturnType<typeof useEditorState>
       return null;
     }
 
-    const savedDraft = await clearDraftDesign(draftRef.current.draftId);
-
-    if (savedDraft) {
-      commitDraftState(savedDraft);
-      selectedElementIdRef.current = undefined;
-      setUiState({
-        activeTool: null,
-        previewVisible: false,
-        selectedElementId: undefined,
-      });
-    }
-
-    return savedDraft;
-  }, [commitDraftState, draftRef, selectedElementIdRef, setUiState]);
+    const next = clearDraftDesignContent(cloneDraft(draftRef.current));
+    next.updatedAt = createNowIsoString();
+    next.summary = buildDraftSummary(next);
+    commitDraftState(next);
+    selectedElementIdRef.current = undefined;
+    setUiState({ activeTool: null, previewVisible: false, selectedElementId: undefined });
+    return persistCurrentDraft();
+  }, [commitDraftState, draftRef, selectedElementIdRef, setUiState, persistCurrentDraft]);
 
   return {
     syncProductSelection,

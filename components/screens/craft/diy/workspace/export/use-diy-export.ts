@@ -42,7 +42,7 @@ export const FACTORY_EXPORT_BLEED_ENABLED = false;
  * 判断是否为"铺满整个画布的 cover 图片"。工厂图导出时这类元素向外扩展
  * 覆盖出血区:cover 裁剪窗口变大只会多露出图片周围一圈内容(中心锚定),
  * 编辑时贴边的内容因此退到出血带内,工厂切割误差不会切到设计内容。
- * contain 元素内容不满框、文字/贴纸无周围内容可延伸,不做外扩。
+ * contain 元素内容不满框、文字无周围内容可延伸,不做外扩。
  */
 export function isFullBleedCoverImageElement(element: DiyElement) {
   if (

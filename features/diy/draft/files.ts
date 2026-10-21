@@ -7,7 +7,6 @@ import {
   IS_WEB,
   ensureDirectory,
   deleteDirectoryIfExists,
-  recreateDirectory,
 } from '@/utils/file-system';
 import { DIY_DRAFT_ROOT_DIR } from '../document/constants';
 import { Directory, File } from 'expo-file-system';
@@ -100,16 +99,6 @@ export function deleteDraftDirectory(draftId: string) {
   }
 
   deleteDirectoryIfExists(getDraftDirectory(draftId));
-}
-
-/** 重建素材目录用于清空设计；调用方仍须保存清空后的草稿引用。 */
-export function resetDraftAssetsDirectory(draftId: string) {
-  if (IS_WEB) {
-    return;
-  }
-
-  const assetsDirectory = getDraftAssetsDirectory(draftId);
-  recreateDirectory(assetsDirectory);
 }
 
 /**

@@ -106,7 +106,7 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
     ...visibleElements.filter((element) => element.visible).flatMap((sourceElement) => {
       const element = getDiyRenderedElement(sourceElement, { activeTransformOverride });
       const sourceUri = element.type === 'image' || element.type === 'cutout'
-        ? assetUriMap[element.assetId] : element.type === 'sticker' ? element.imageUri : undefined;
+        ? assetUriMap[element.assetId] : undefined;
       if (!sourceUri) return [];
       const flipX = element.transform.flipX ?? false, flipY = element.transform.flipY ?? false;
       const uri = flipX || flipY
@@ -120,7 +120,7 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
   const previewUris = useCanvasPreviewUris(requestedPreviewUris, usePreviewAssets);
   const resolveElementUri = (element: DiyElement) => {
     const sourceUri = element.type === 'image' || element.type === 'cutout'
-      ? assetUriMap[element.assetId] : element.type === 'sticker' ? element.imageUri : undefined;
+      ? assetUriMap[element.assetId] : undefined;
     const flipX = element.transform.flipX ?? false, flipY = element.transform.flipY ?? false;
     const uri = sourceUri && (flipX || flipY) && usePreviewAssets
       ? flippedAssetUriMap[getDiyFlippedImageVariantKey(sourceUri, flipX, flipY)] : sourceUri;

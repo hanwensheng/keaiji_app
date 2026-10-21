@@ -109,7 +109,7 @@ test('SVG 三种翻转仅消费就绪变体，不重复镜像；文字保留镜�
   }
 });
 
-test('SVG 图片矩形描边、抠图 Alpha 描边与贴纸比例保持分开', () => {
+test('SVG 图片矩形描边与抠图 Alpha 描边保持分开', () => {
   const outlined = { ...a, outlineWidth: 4, outlineColor: '#ffffff' };
   const image = element({ element: outlined, layerOpacity: 1, keyPrefix: 'main', uri: 'image' });
   assert.equal(nodes(image, 'Rect')[0].props.x, 8); assert.equal(nodes(image, 'Rect')[0].props.width, 104);
@@ -118,9 +118,7 @@ test('SVG 图片矩形描边、抠图 Alpha 描边与贴纸比例保持分开', 
   const outline = nodes(cutout, 'Outline')[0];
   assert.equal(outline.props.uri, 'alpha'); assert.equal(outline.props.asSvgLayer, true);
   assert.equal(outline.props.x, 10); assert.equal(outline.props.contentMode, 'cover');
-  const sticker = { ...a, type: 'sticker', imageUri: 'sticker', label: '贴纸' };
-  const tree = expand(render({ ...options, foregroundScene: { elements: [sticker] } }));
-  assert.equal(nodes(tree, 'Image').find((node) => node.props.href.uri === 'sticker').props.preserveAspectRatio, 'xMidYMid meet');
+
 });
 
 test('文字描边复用相同分行、字重和基线，先描边后填充且随文字缩放', () => {
@@ -303,7 +301,7 @@ test('预览缓存齐备也必须逐节点等待；新副本与描边样式变�
 });
 
 test('SVG 原图图片、抠图、贴纸三种镜像方向保持草稿变换', () => {
-  for (const type of ['image', 'cutout', 'sticker']) {
+  for (const type of ['image', 'cutout']) {
     for (const [flipX, flipY] of [[true, false], [false, true], [true, true]]) {
       const tree = element({ element: { ...a, type, transform: { ...a.transform, flipX, flipY } },
         layerOpacity: 1, keyPrefix: 'export', uri: 'original', imageFlipBaked: false });

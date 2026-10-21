@@ -9,7 +9,6 @@ import {
   DiyToolbarCutoutIcon,
   DiyToolbarImageIcon,
   DiyToolbarLayersIcon,
-  DiyToolbarStickerIcon,
   DiyToolbarTextIcon,
 } from './diy-editor-icons';
 
@@ -40,8 +39,6 @@ export const DiyEditorToolbar = memo(function DiyEditorToolbar({
         return <DiyToolbarCutoutIcon size={scaleSize(20)} color={color} />;
       case 'text':
         return <DiyToolbarTextIcon size={scaleSize(20)} color={color} />;
-      case 'sticker':
-        return <DiyToolbarStickerIcon size={scaleSize(20)} color={color} />;
       case 'layers':
         return <DiyToolbarLayersIcon size={scaleSize(20)} color={color} />;
     }

@@ -1,4 +1,5 @@
 /** 唯一编辑状态与同步 ref；负责选中态、工具态、实时变换与视图派生，不读写存储。 */
+import { acquireDiyExportAssetLease } from '../export/asset-lease';
 import {
   useState,
   useRef,
@@ -27,6 +28,8 @@ import type {
 
 export function useEditorState() {
 
+  const assetReleaseRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => { assetReleaseRef.current?.(); assetReleaseRef.current = null; }, []);
   const [draft, setDraft] = useState<DiyDraft | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
@@ -68,7 +71,14 @@ export function useEditorState() {
    * 同步更新 state 与 ref，避免异步保存时读取到旧草稿快照。
    */
   const commitDraftState = useCallback((nextDraft: DiyDraft | null) => {
+    const usedIds = new Set(nextDraft ? [...nextDraft.scenes.background.elements, ...nextDraft.scenes.foreground.elements]
+      .flatMap(element => element.type === 'text' ? [] : [element.assetId]) : []);
+    const release = acquireDiyExportAssetLease(nextDraft?.assets.filter(asset => usedIds.has(asset.id))
+      .flatMap(asset => [asset.uri, asset.previewUri]) ?? []);
+    const previousRelease = assetReleaseRef.current;
+    assetReleaseRef.current = release;
     draftRef.current = nextDraft;
+    previousRelease?.();
     gestureTransactionRef.current = null;
     activeTransformOverrideRef.current = undefined;
     setActiveTransformOverride(undefined);

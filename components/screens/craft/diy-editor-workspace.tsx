@@ -84,7 +84,7 @@ import { useTextEditor } from "./diy-editor-workspace/text/use-text-editor";
 import { restoreCachedDiyFont } from "@/features/diy/font/repository";
 
 type ExportLayerMode = "composite" | "foreground" | "background";
-const HIDDEN_DIY_TOOL_KEYS = new Set<DiyToolKey>(["cutout", "sticker"]);
+const HIDDEN_DIY_TOOL_KEYS = new Set<DiyToolKey>(["cutout"]);
 
 type SelectedImageCutoutState = {
   status: "processing" | "success" | "failure";
@@ -127,7 +127,7 @@ const FACTORY_EXPORT_BLEED_ENABLED = false;
  * 判断是否为"铺满整个画布的 cover 图片"。工厂图导出时这类元素向外扩展
  * 覆盖出血区:cover 裁剪窗口变大只会多露出图片周围一圈内容(中心锚定),
  * 编辑时贴边的内容因此退到出血带内,工厂切割误差不会切到设计内容。
- * contain 元素内容不满框、文字/贴纸无周围内容可延伸,不做外扩。
+ * contain 元素内容不满框、文字无周围内容可延伸,不做外扩。
  */
 function isFullBleedCoverImageElement(element: DiyElement) {
   if (
@@ -1040,7 +1040,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     }
   }, [activeFineEditorTool, selectedImageCutout.state]);
 
-  // 描边停留期间若失去可描边对象（取消选中、切到贴纸等，文字元素除外，
+  // 描边停留期间若失去可描边对象（取消选中等，文字元素除外，
   // 文字切到“文字”tab 由上方切图层 effect 管理），自动退回缩放，
   // 避免“高亮描边但无对象可描”的陈旧态。
   useEffect(() => {

@@ -133,11 +133,6 @@ export const DIY_DEFAULT_TEXT_COLOR = '#222222';
 export const DIY_DEFAULT_TEXT_FONT_PRESET_KEY = 'top-fun';
 
 /**
- * 新增贴纸元素的默认字号。
- */
-export const DIY_DEFAULT_STICKER_FONT_SIZE = 40;
-
-/**
  * 画布视口允许的最小缩放倍数。
  */
 export const DIY_VIEWPORT_MIN_SCALE = 1;
@@ -154,7 +149,6 @@ export const DIY_TOOL_LABELS: Record<DiyToolKey, string> = {
   image: '图片',
   cutout: '抠图',
   text: '文字',
-  sticker: '贴纸',
   layers: '图层',
 };
 

@@ -58,16 +58,14 @@ test('同 URI 副本的 RN 图片和描边逐个完成，旧素材回调不能�
   h.render(options); assert.equal(h.results.at(-1), true);
 });
 
-test('隐藏场景/图层不阻塞；普通图片、贴纸与磁环仍要 onLoad，文字无需图片', () => {
+test('隐藏场景/图层不阻塞；普通图片与磁环仍要 onLoad，文字无需图片', () => {
   const h = harness();
   const image = { ...cutout, type: 'image' };
-  const sticker = { ...cutout, id: 'sticker', type: 'sticker', imageUri: 'sticker' };
-  const options = { backgroundElements: [image, sticker, { ...cutout, visible: false }],
+  const options = { backgroundElements: [image, { ...cutout, visible: false }],
     foregroundElements: [cutout], assetUriMap: { asset: 'uri' }, showForegroundLayer: false,
     showRingLayer: true, caseRingSource: { uri: 'ring' } };
   h.render(options); assert.equal(h.results.at(-1), false);
   h.complete(keys.getCanvasImageNodeKey(image, 'uri'));
-  h.complete(keys.getCanvasImageNodeKey(sticker, 'sticker'));
   h.render(options); assert.equal(h.results.at(-1), false);
   h.complete(JSON.stringify(['ring', false, { uri: 'ring' }]));
   h.render(options); assert.equal(h.results.at(-1), true);

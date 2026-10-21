@@ -11,12 +11,12 @@ export type DiyCraftMode = 'single' | 'dual';
 /**
  * DIY 编辑器工具栏类型。
  */
-export type DiyToolKey = 'image' | 'cutout' | 'text' | 'sticker' | 'layers';
+export type DiyToolKey = 'image' | 'cutout' | 'text' | 'layers';
 
 /**
  * DIY 元素类型。
  */
-export type DiyElementType = 'image' | 'cutout' | 'text' | 'sticker';
+export type DiyElementType = 'image' | 'cutout' | 'text';
 
 /**
  * 基础变换信息，全部使用设计区逻辑坐标。
@@ -168,27 +168,9 @@ export type DiyTextElement = DiyBaseElement & DiyOutlineStyle & {
 };
 
 /**
- * 贴纸元素。
- */
-export type DiyStickerElement = DiyBaseElement & {
-  /** 元素类型。 */
-  type: 'sticker';
-  /** 贴纸唯一 key。 */
-  stickerKey: string;
-  /** 贴纸名称。 */
-  label: string;
-  /** 贴纸远端图片地址。 */
-  imageUri?: string;
-  /** 贴纸颜色。 */
-  color: string;
-  /** 贴纸字号。 */
-  fontSize: number;
-};
-
-/**
  * DIY 可编辑元素联合类型。
  */
-export type DiyElement = DiyImageElement | DiyTextElement | DiyStickerElement;
+export type DiyElement = DiyImageElement | DiyTextElement;
 
 /**
  * 单个场景的数据结构。
@@ -455,30 +437,6 @@ export type DiyDocument = Omit<DiyStoredDraft, keyof DiyExportResult> & {
 export type DiyDraft = DiyDocument;
 
 export type DiyDocumentSummary = DiyDraftSummary;
-
-/**
- * 面板内可直接插入的贴纸预设。
- */
-export type DiyStickerPreset = {
-  /** 贴纸唯一 key。 */
-  key: string;
-  /** 风格分组 key。 */
-  styleKey?: string;
-  /** 风格分组文案。 */
-  styleLabel?: string;
-  /** 风格分组图片。 */
-  styleImageUri?: string;
-  /** 风格分组图片本地缓存地址。 */
-  cachedStyleImageUri?: string;
-  /** 展示名称。 */
-  label: string;
-  /** 贴纸远端图片地址。 */
-  imageUri: string;
-  /** 贴纸图片本地缓存地址。 */
-  cachedImageUri?: string;
-  /** 贴纸颜色。 */
-  color: string;
-};
 
 /**
  * 文字字体预设。

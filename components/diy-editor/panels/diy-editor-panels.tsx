@@ -1,9 +1,6 @@
 import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import type { DimensionValue } from 'react-native';
-import { memo, useEffect, useMemo, useState } from 'react';
 
-import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
-import type { DiyElement, DiyStickerPreset } from '@/features/diy/document/types';
+import type { DiyElement } from '@/features/diy/document/types';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
@@ -16,8 +13,6 @@ import {
   DiyRemoveCircleIcon,
   DiySendToBackIcon,
 } from '../diy-editor-icons';
-
-const STICKER_IMAGE_RETRY_DELAY_MS = 260;
 
 type CommonPanelProps = {
   /** 是否显示弹层。 */
@@ -46,13 +41,6 @@ type TextPanelProps = CommonPanelProps & {
   editingExisting?: boolean;
 };
 
-type StickerPanelProps = CommonPanelProps & {
-  /** 贴纸列表。 */
-  presets: DiyStickerPreset[];
-  /** 选择贴纸时触发。 */
-  onSelectSticker: (preset: DiyStickerPreset) => void | Promise<void>;
-};
-
 type LayersPanelProps = CommonPanelProps & {
   /** 当前图层列表。 */
   layers: DiyElement[];
@@ -69,57 +57,6 @@ type LayersPanelProps = CommonPanelProps & {
   /** 删除图层。 */
   onDeleteLayer: (elementId: string) => void;
 };
-
-const RetryableStickerImage = memo(function RetryableStickerImage({
-  uri,
-  sizeRatio,
-}: {
-  uri: string;
-  sizeRatio: DimensionValue;
-}) {
-  const [retryVersion, setRetryVersion] = useState(0);
-  const [resolvedUri, setResolvedUri] = useState(uri);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    setRetryVersion(0);
-    setResolvedUri(uri);
-    void resolveCachedDeviceAssetUri(uri, {
-      strategy: 'fast',
-      priority: 'normal',
-    }).then((cachedUri) => {
-      if (!cancelled && cachedUri) {
-        setResolvedUri(cachedUri);
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [uri]);
-
-  return (
-    <Image
-      key={`${resolvedUri}-${retryVersion}`}
-      source={{ uri: resolvedUri }}
-      resizeMode="contain"
-      onError={() => {
-        if (retryVersion >= 2) {
-          return;
-        }
-
-        setTimeout(() => {
-          setRetryVersion((current) => (current >= 2 ? current : current + 1));
-        }, STICKER_IMAGE_RETRY_DELAY_MS);
-      }}
-      style={{
-        width: sizeRatio,
-        height: sizeRatio,
-      }}
-    />
-  );
-});
 
 /**
  * 图片工具面板。
@@ -247,211 +184,6 @@ export function DiyTextPanel({
 }
 
 /**
- * 贴纸工具面板。
- */
-export function DiyStickerPanel({
-  visible,
-  onClose,
-  presets,
-  onSelectSticker,
-}: StickerPanelProps) {
-  const { scaleSize } = useDesignScale();
-  const bottomPadding = useBottomSafeSpacing({
-    minimum: scaleSize(20),
-    iosExtra: scaleSize(20),
-  });
-  const styleGroups = useMemo(
-    () =>
-      presets.reduce(
-        (groups, preset) => {
-          const key = preset.styleKey ?? 'default';
-          const label = preset.styleLabel ?? '全部';
-          const imageUri = preset.cachedStyleImageUri ?? preset.styleImageUri;
-
-          if (!groups.some((item) => item.key === key)) {
-            groups.push({ key, label, imageUri });
-          }
-
-          return groups;
-        },
-        [] as { key: string; label: string; imageUri?: string }[]
-      ),
-    [presets]
-  );
-  const allStyleGroups = useMemo(
-    () => styleGroups,
-    [styleGroups]
-  );
-  const [activeStyleKey, setActiveStyleKey] = useState(allStyleGroups[0]?.key ?? 'default');
-
-  useEffect(() => {
-    if (!visible) {
-      return;
-    }
-
-    if (allStyleGroups.length === 0) {
-      setActiveStyleKey('default');
-      return;
-    }
-
-    if (!allStyleGroups.some((group) => group.key === activeStyleKey)) {
-      setActiveStyleKey(allStyleGroups[0].key);
-    }
-  }, [activeStyleKey, allStyleGroups, visible]);
-
-  const filteredPresets = presets.filter((preset) => {
-    const presetStyleKey = preset.styleKey ?? 'default';
-    return presetStyleKey === activeStyleKey;
-  });
-
-  return (
-    <BottomSheetModal
-      visible={visible}
-      onClose={onClose}
-      closeOnOverlayPress
-      sheetStyle={{
-        minHeight: scaleSize(264),
-        borderTopLeftRadius: scaleSize(24),
-        borderTopRightRadius: scaleSize(24),
-      }}>
-      <View
-        style={{
-          width: '100%',
-          minHeight: scaleSize(264),
-          paddingTop: scaleSize(10),
-          paddingHorizontal: scaleSize(20),
-          paddingBottom: bottomPadding,
-          position: 'relative',
-        }}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onClose}
-          style={{
-            position: 'absolute',
-            top: scaleSize(6),
-            right: scaleSize(20),
-            width: scaleSize(28),
-            height: scaleSize(28),
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 2,
-          }}>
-          <Text
-            style={{
-              color: '#999999',
-              fontSize: scaleSize(18),
-              fontWeight: '400',
-            }}>
-            ×
-          </Text>
-        </Pressable>
-
-        {allStyleGroups.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={{
-              flexGrow: 0,
-            }}
-            contentContainerStyle={{
-              paddingTop: scaleSize(2),
-              paddingBottom: scaleSize(6),
-              gap: scaleSize(8),
-              paddingRight: scaleSize(32),
-            }}>
-            {allStyleGroups.map((group) => {
-              const active = group.key === activeStyleKey;
-
-              return (
-                <Pressable
-                  key={group.key}
-                  onPress={() => setActiveStyleKey(group.key)}
-                  style={{
-                    minWidth: scaleSize(44),
-                    height: scaleSize(44),
-                    paddingHorizontal: scaleSize(10),
-                    borderRadius: scaleSize(12),
-                    backgroundColor: active ? '#017BF9' : '#F5F5F5',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    overflow: 'hidden',
-                  }}>
-                  {group.imageUri ? (
-                    <RetryableStickerImage uri={group.imageUri} sizeRatio="76%" />
-                  ) : (
-                    <Text
-                      style={{
-                        color: active ? '#FFFFFF' : '#666666',
-                        fontSize: scaleSize(11),
-                        fontWeight: active ? '600' : '500',
-                      }}>
-                      {group.label}
-                    </Text>
-                  )}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        ) : null}
-
-        <View
-          style={{
-            width: '100%',
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            alignContent: 'flex-start',
-            alignItems: 'flex-start',
-            justifyContent: 'flex-start',
-            marginTop: scaleSize(2),
-            marginHorizontal: -scaleSize(4),
-          }}>
-          {filteredPresets.map((preset) => (
-            <Pressable
-              key={preset.key}
-              onPress={() => void onSelectSticker(preset)}
-              style={{
-                width: '20%',
-                aspectRatio: 1,
-                paddingHorizontal: scaleSize(4),
-                paddingBottom: scaleSize(8),
-              }}>
-              <View
-                style={{
-                  flex: 1,
-                  borderRadius: scaleSize(14),
-                  backgroundColor: '#F7F7F7',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  overflow: 'hidden',
-                }}>
-                <RetryableStickerImage uri={preset.cachedImageUri ?? preset.imageUri} sizeRatio="68%" />
-              </View>
-            </Pressable>
-          ))}
-          {filteredPresets.length === 0 ? (
-            <View
-              style={{
-                width: '100%',
-                paddingVertical: scaleSize(30),
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Text
-                style={{
-                  color: '#999999',
-                  fontSize: scaleSize(14),
-                }}>
-                暂无贴纸
-              </Text>
-            </View>
-          ) : null}
-        </View>
-      </View>
-    </BottomSheetModal>
-  );
-}
-
-/**
  * 图层面板。
  */
 export function DiyLayersPanel({
@@ -543,9 +275,7 @@ export function DiyLayersPanel({
             const previewUri =
               item.type === 'image' || item.type === 'cutout'
                 ? assetUriMap[item.assetId]
-                : item.type === 'sticker'
-                  ? item.imageUri
-                  : undefined;
+                : undefined;
 
             return (
               <Pressable
@@ -596,15 +326,6 @@ export function DiyLayersPanel({
                         fontWeight: '400',
                       }}>
                       {item.text || '文字'}
-                    </Text>
-                  ) : item.type === 'sticker' ? (
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        color: activeTextColor,
-                        fontSize: scaleSize(24),
-                      }}>
-                      {item.label}
                     </Text>
                   ) : (
                     <Text

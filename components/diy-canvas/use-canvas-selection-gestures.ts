@@ -37,7 +37,7 @@ export function useCanvasSelectionGestures({
   const hasTextTap = Boolean(onPressSelectedText);
   // 缩放算法只依赖类型；位置/尺寸变化由手势开始时的 ref 快照读取。
   // 不依赖整个元素对象，避免每帧临时变换重建缩放 handler。
-  const proportionalResize = element.type === 'image' || element.type === 'cutout' || element.type === 'sticker';
+  const proportionalResize = element.type === 'image' || element.type === 'cutout';
   const currentTransformRef = useRef(element.transform);
   const callbacksRef = useRef({
     disabled,

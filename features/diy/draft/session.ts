@@ -3,12 +3,10 @@
  * 保留产品快照规则；修改内容后经 storage 保存，文件清理由 files 执行。
  */
 import type { DiyDraft, DiyDraftProduct, DiyDraftColorVariant, DiyCraftMode } from '../document/types';
-import { DIY_DEFAULT_DUAL_BACKGROUND_OPACITY } from '../document/constants';
 import { resetDraftFactoryComposite, createNowIsoString } from '../document/queries';
 import { normalizeDeviceModelForMatch } from '@/utils/normalize-device-model';
-import { applyDraftProductSelection, resetDraftForCraftMode, resetDraftForDevice } from './product';
+import { applyDraftProductSelection, resetDraftForCraftMode, resetDraftForDevice, clearDraftDesignContent } from './product';
 import { clearDraftRenderedImages } from './rendered-images';
-import { resetDraftAssetsDirectory } from './files';
 import {
   updatePersistedDiyDraft,
   loadDiyDraft,
@@ -24,41 +22,6 @@ function snapshotProductPatch<T extends Partial<DiyDraftProduct>>(patch: T): T {
   const snapshot = { ...patch };
   if (patch.colorVariants) snapshot.colorVariants = patch.colorVariants.map(variant => ({ ...variant }));
   return snapshot;
-}
-
-/**
- * 清空依赖商品选择的 DIY 编辑内容与派生文件。
- */
-function clearDraftEditorContent(draft: DiyDraft) {
-  draft.scenes.background.elements = [];
-  draft.scenes.background.backgroundOpacity = 1;
-  draft.scenes.foreground.elements = [];
-  draft.scenes.foreground.backgroundOpacity =
-    draft.product.craftMode === 'dual' ? DIY_DEFAULT_DUAL_BACKGROUND_OPACITY : 1;
-  draft.assets = [];
-  clearDraftRenderedImages(draft);
-  draft.exports.factoryTifStatus = 'idle';
-  draft.exports.factoryTifUri = undefined;
-  draft.exports.factoryTifGeneratedAt = undefined;
-  draft.exports.factoryTifTemplateKey = undefined;
-  draft.exports.factoryTifError = undefined;
-  // factoryComposite* 已由 clearDraftRenderedImages -> resetDraftFactoryComposite 统一清空。
-  draft.activeScene = draft.product.craftMode === 'dual' ? 'background' : 'foreground';
-  draft.status = 'editing';
-  resetDraftAssetsDirectory(draft.draftId);
-}
-
-/** 清空材质标识、价格、规格及底图；保留机型与效果，由上层决定清理范围。 */
-function clearDraftMaterialSelection(draft: DiyDraft) {
-  draft.product.materialKey = undefined;
-  draft.product.materialId = undefined;
-  draft.product.materialLabel = undefined;
-  draft.product.materialCasePrice = undefined;
-  draft.product.materialRingPrice = undefined;
-  draft.product.materialPrice = undefined;
-  draft.product.materialVariantKey = undefined;
-  draft.product.materialVariantLabel = undefined;
-  draft.product.caseMaterialImageUri = undefined;
 }
 
 type DiyDraftModelPatch = Pick<
@@ -393,12 +356,7 @@ export async function updateDraftProductSelection(
  */
 export async function clearDraftDesign(draftId: string) {
   return updatePersistedDiyDraft(draftId, async draft => {
-    clearDraftEditorContent(draft);
-    draft.product.effectKey = undefined;
-    draft.product.effectId = undefined;
-    draft.product.effectLabel = undefined;
-    draft.product.effectPrice = undefined;
-    clearDraftMaterialSelection(draft);
+    clearDraftDesignContent(draft);
     return draft;
   });
 }
@@ -410,7 +368,6 @@ export async function updateDraftCraftMode(draftId: string, craftMode: DiyCraftM
   return updatePersistedDiyDraft(draftId, async latest => {
     if (latest.product.craftMode !== craftMode) {
       resetDraftForCraftMode(latest, craftMode);
-      resetDraftAssetsDirectory(draftId);
     }
     return latest;
   }, { skipUnchanged: true });
@@ -432,7 +389,6 @@ export async function replaceDraftDevice(
   const snapshot = snapshotProductPatch(params);
   return updatePersistedDiyDraft(draftId, async draft => {
     resetDraftForDevice(draft, snapshot);
-    resetDraftAssetsDirectory(draftId);
     return draft;
   });
 }
