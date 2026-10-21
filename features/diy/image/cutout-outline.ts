@@ -4,7 +4,7 @@ import { debugLog } from '@/api';
 
 import { decodePngAlphaAsync, type DecodedPngAlpha } from './png-alpha-decoder';
 import { runCooperativeTask } from './cooperative-task';
-import { resolveDiyCanvasImageSize, resolveDiyCanvasVariant, retainDiyCanvasVariants } from './canvas-variant-cache';
+import { adoptDiyCanvasVariantFile, resolveDiyCanvasImageSize, resolveDiyCanvasVariant, retainDiyCanvasVariants } from './canvas-variant-cache';
 
 export type DiyCutoutOutline = {
   width: number;
@@ -183,7 +183,7 @@ async function readBoundedCutoutBytes(uri: string) {
     const boundedUri = await resolveDiyCanvasVariant(`outline:${uri}`, uri, async () => {
       const result = await manipulateAsync(uri, [{ resize: { width: targetWidth, height: targetHeight } }],
         { compress: 1, format: SaveFormat.PNG });
-      return result.uri;
+      return adoptDiyCanvasVariantFile(result.uri);
     });
     const bytes = await readCutoutBytes(boundedUri);
     debugLog('DIY画布', '抠图描边缩图完成', {

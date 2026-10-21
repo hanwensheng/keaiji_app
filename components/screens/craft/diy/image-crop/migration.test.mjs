@@ -65,7 +65,7 @@ test('裁剪参数、状态、effects、五个手势和确认写回完整保留�
 test('预设比例顺序、数值解析和文件名规则未变', () => {
   const preset = (source) => findNodes(source, (node) => ts.isVariableDeclaration(node) && node.name.getText(source) === 'CROP_PRESETS')[0].initializer;
   assert.deepEqual(tokens(preset(logicSource).getText(logicSource)), tokens(preset(oldSource).getText(oldSource)));
-  for (const name of ['getNumberParam', 'createCroppedFileName', 'createCutoutFileName']) {
+  for (const name of ['getNumberParam', 'createCroppedFileName']) {
     assert.deepEqual(tokens(findFunction(logicSource, name).getText(logicSource)), tokens(findFunction(oldSource, name).getText(oldSource)), name);
   }
 });
@@ -88,7 +88,8 @@ test('原路由切新页、保留旧页源文件，数据访问接入新草稿�
   assert.ok(read('../../../../../app/diy-image-crop.tsx').includes("from '@/components/screens'"));
   const api = parse(read('./index.api.ts'));
   assert.deepEqual(api.statements.map((node) => node.getText(api)), [
-    "export { addImageAssetToDraft, loadDiyDraft, storePendingCutoutAsset } from '@/features/diy/draft';",
+    "export { addImageAssetToDraft, loadDiyDraft } from '@/features/diy/draft';",
     "export { SaveFormat, manipulateAsync } from 'expo-image-manipulator';",
+    "export { deleteFileIfExists, IS_WEB } from '@/utils/file-system';",
   ]);
 });

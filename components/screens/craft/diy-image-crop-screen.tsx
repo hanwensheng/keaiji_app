@@ -1,3 +1,4 @@
+import { deleteFileIfExists, IS_WEB } from '@/utils/file-system';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -26,7 +27,7 @@ import {
   type DiyCropHandle,
   type DiyCropRect,
 } from '@/features/diy/image/crop-utils';
-import { addImageAssetToDraft, loadDiyDraft, storePendingCutoutAsset } from '@/features/diy/draft';
+import { addImageAssetToDraft, loadDiyDraft } from '@/features/diy/draft';
 import { DIY_ELEMENT_LIMIT_MESSAGE, DIY_MAX_TOTAL_ELEMENTS } from '@/features/diy/document/constants';
 import { canAddDiyElement } from '@/features/diy/document/queries';
 import type { DiySceneKey } from '@/features/diy/document/types';
@@ -69,15 +70,6 @@ function createCroppedFileName(fileName: string) {
 }
 
 /**
- * 模拟抠图结果文件名。
- */
-function createCutoutFileName(fileName: string) {
-  const normalizedName = fileName.trim() || '抠图';
-  const strippedName = normalizedName.replace(/\.[a-zA-Z0-9]+$/, '');
-  return `${strippedName}-cutout.png`;
-}
-
-/**
  * DIY 图片裁剪页。
  * 用于承接相册选图后的项目自定义裁剪步骤，确认后再把结果写回草稿。
  */
@@ -91,7 +83,6 @@ export function DiyImageCropScreen() {
     model?: string | string[];
     brand?: string | string[];
     scene?: string | string[];
-    mode?: string | string[];
     imageUri?: string | string[];
     imageWidth?: string | string[];
     imageHeight?: string | string[];
@@ -102,11 +93,9 @@ export function DiyImageCropScreen() {
   const modelName = pickFirstParam(params.model);
   const brandName = pickFirstParam(params.brand);
   const sceneKey = (pickFirstParam(params.scene) as DiySceneKey | undefined) ?? 'background';
-  const mode = pickFirstParam(params.mode) === 'cutout' ? 'cutout' : 'image';
   const imageUri = pickFirstParam(params.imageUri);
   const fileName = pickFirstParam(params.fileName) ?? '图片';
   const croppedFileName = useMemo(() => createCroppedFileName(fileName), [fileName]);
-  const cutoutFileName = useMemo(() => createCutoutFileName(fileName), [fileName]);
   const initialImageWidth = getNumberParam(params.imageWidth);
   const initialImageHeight = getNumberParam(params.imageHeight);
   const [sourceSize, setSourceSize] = useState({
@@ -120,6 +109,16 @@ export function DiyImageCropScreen() {
   const [activePresetKey, setActivePresetKey] = useState<CropPreset['key']>('free');
   const [cropRect, setCropRect] = useState<DiyCropRect | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // 原生裁剪不可撤销；同步锁阻止同帧重复提交，来源身份阻止离开后的晚到写回。
+  const submittingRef = useRef(false);
+  const mountedRef = useRef(false);
+  const sourceKey = JSON.stringify([draftId, imageUri]);
+  const sourceKeyRef = useRef(sourceKey);
+  sourceKeyRef.current = sourceKey;
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   const cropRectRef = useRef<DiyCropRect | null>(null);
   const gestureStartRectRef = useRef<DiyCropRect | null>(null);
 
@@ -270,14 +269,18 @@ export function DiyImageCropScreen() {
 
   /**
    * 确认裁剪并回写到草稿。
- * 普通图片模式会直接入稿；抠图模式必须拿到后端抠图结果后再挂起确认。
+ * 裁剪后的普通图片直接写入草稿，不再提供独立抠图库入口。
    */
   const handleConfirm = useCallback(async () => {
+    if (submittingRef.current || !mountedRef.current) return;
     if (!draftId || !imageUri || !displayFrame || !cropRect || !sourceSize.width || !sourceSize.height) {
       Alert.alert('提示', '当前裁剪信息不完整，请重新选择图片。');
       return;
     }
 
+    submittingRef.current = true;
+    const isCurrent = () => mountedRef.current && sourceKeyRef.current === sourceKey;
+    let generatedUri: string | undefined;
     try {
       setIsSubmitting(true);
       const cropRegion = mapCropRectToImage({
@@ -290,7 +293,7 @@ export function DiyImageCropScreen() {
       // exceeds 2000px on the long edge to avoid oversized PNGs entering the draft.
       const SMART_MAX_EDGE = 2000;
       const longEdge = Math.max(cropRegion.width, cropRegion.height);
-      const shouldDownsample = mode !== 'cutout' && longEdge > SMART_MAX_EDGE;
+      const shouldDownsample = longEdge > SMART_MAX_EDGE;
       const downsampleRatio = shouldDownsample ? SMART_MAX_EDGE / longEdge : 1;
       const cropActions = shouldDownsample
         ? [
@@ -312,33 +315,13 @@ export function DiyImageCropScreen() {
         }
       );
 
+      generatedUri = result.uri;
+      if (!isCurrent()) return;
       await new Promise((resolve) => setTimeout(resolve, 120));
-
-      if (mode === 'cutout') {
-        const savedCutout = await storePendingCutoutAsset({
-          draftId,
-          scene: sceneKey,
-          name: fileName,
-          asset: {
-            uri: result.uri,
-            width: result.width,
-            height: result.height,
-            fileName: cutoutFileName,
-            mimeType: 'image/png',
-            source: 'generated',
-            kind: 'cutout-result',
-          },
-        });
-
-        if (!savedCutout?.asset.remoteUri) {
-          throw new Error('抠图失败，请稍后重试。');
-        }
-
-        router.back();
-        return;
-      }
+      if (!isCurrent()) return;
 
       const latestDraft = await loadDiyDraft(draftId);
+      if (!isCurrent()) return;
 
       if (!latestDraft || !canAddDiyElement(latestDraft, DIY_MAX_TOTAL_ELEMENTS)) {
         throw new Error(DIY_ELEMENT_LIMIT_MESSAGE);
@@ -350,6 +333,7 @@ export function DiyImageCropScreen() {
         name: fileName,
         type: 'image',
         kind: 'editor-image',
+        isCancelled: () => !isCurrent(),
         asset: {
           uri: result.uri,
           width: result.width,
@@ -361,21 +345,27 @@ export function DiyImageCropScreen() {
         },
       });
 
+      if (!isCurrent()) return;
       if (!savedResult) {
-        throw new Error('save crop result failed');
+        throw new Error('保存裁剪结果失败，请稍后重试。');
       }
 
       router.back();
     } catch (error) {
+      if (!isCurrent()) return;
       const message =
         error instanceof Error && error.message.trim()
           ? error.message
-        : mode === 'cutout'
-          ? '抠图失败，请稍后重试。'
           : '图片裁剪或写入草稿失败，请稍后重试。';
-      Alert.alert(mode === 'cutout' ? '抠图失败' : '裁剪失败', message);
+      Alert.alert('裁剪失败', message);
     } finally {
-      setIsSubmitting(false);
+      submittingRef.current = false;
+      // 只删除本次裁剪生成的临时源；仓储已复制的草稿文件和原始选图不在清理范围。
+      if (!IS_WEB && generatedUri?.startsWith('file://') && generatedUri !== imageUri) {
+        try { deleteFileIfExists(generatedUri); }
+        catch (error) { console.warn('DIY 清理裁剪临时图失败', error); }
+      }
+      if (mountedRef.current) setIsSubmitting(false);
     }
   }, [
     cropRect,
@@ -384,10 +374,9 @@ export function DiyImageCropScreen() {
     fileName,
     imageUri,
     croppedFileName,
-    cutoutFileName,
-    mode,
     router,
     sceneKey,
+    sourceKey,
     sourceSize.height,
     sourceSize.width,
   ]);
@@ -433,7 +422,7 @@ export function DiyImageCropScreen() {
                 fontWeight: '600',
                 textAlign: 'center',
               }}>
-              {mode === 'cutout' ? '设计图案' : '裁剪图片'}
+              裁剪图片
             </Text>
             <Text
               numberOfLines={1}
@@ -443,9 +432,7 @@ export function DiyImageCropScreen() {
                 fontSize: scaleSize(11),
                 textAlign: 'center',
             }}>
-              {mode === 'cutout'
-                ? '拖动裁剪框，截取需要抠图的主体'
-                : brandName
+              {brandName
                   ? `${brandName} ${modelName ?? ''}`.trim()
                   : modelName ?? '选择图案'}
             </Text>
@@ -674,7 +661,7 @@ export function DiyImageCropScreen() {
                 color: 'rgba(255,255,255,0.72)',
                   fontSize: scaleSize(13),
               }}>
-                {mode === 'cutout' ? '正在准备抠图裁剪区域...' : '正在准备裁剪画布...'}
+                正在准备裁剪画布...
               </Text>
             </View>
           )}

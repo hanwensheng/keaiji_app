@@ -1,4 +1,4 @@
-/** 加载/恢复生命周期：解析会话、回填裁剪结果、合并远端素材；旧初始化任务在 cleanup 后不写回。 */
+/** 加载/恢复生命周期：解析会话、回填裁剪结果；旧初始化任务在 cleanup 后不写回。 */
 import {
   useRef,
   useEffect,
@@ -6,40 +6,27 @@ import {
 } from 'react';
 import {
   resolveDiyDraftSession,
-  syncRemoteCutoutLibrary,
   loadDiyDraft,
 } from '../draft';
 import {
   createDraftEditSignature,
-  createDraftQuickSignature,
 } from './state';
-import {
-  cloneDraft,
-  createNowIsoString,
-  buildDraftSummary,
-} from '../document/queries';
 import type {
   useEditorState,
 } from './use-editor-state';
 import type {
-  useEditorHistory,
-} from './use-editor-history';
-import type {
   UseDiyEditorParams,
 } from './types';
 
-export function useEditorLoading(context: Pick<ReturnType<typeof useEditorState> & ReturnType<typeof useEditorHistory>,
+export function useEditorLoading(context: Pick<ReturnType<typeof useEditorState>,
 
   'setIsLoading'
   | 'setErrorMessage'
   | 'commitDraftState'
   | 'initialEditSignatureRef'
   | 'setTextDraft'
-  | 'clearHistory'
-  | 'clearFuture'
   | 'hasHydratedRef'
   | 'draftRef'
-  | 'pushHistorySnapshot'
   | 'selectedElementIdRef'
   | 'setUiState'> & UseDiyEditorParams) {
   const {
@@ -48,11 +35,8 @@ export function useEditorLoading(context: Pick<ReturnType<typeof useEditorState>
     commitDraftState,
     initialEditSignatureRef,
     setTextDraft,
-    clearHistory,
-    clearFuture,
     hasHydratedRef,
     draftRef,
-    pushHistorySnapshot,
     selectedElementIdRef,
     setUiState,
     modelName,
@@ -60,16 +44,17 @@ export function useEditorLoading(context: Pick<ReturnType<typeof useEditorState>
     draftId,
   } = context;
 
-  /** 同一草稿只发起一次兼容图库同步；异步合并以当前草稿为准，不覆盖新编辑。 */
-  const remoteCutoutSyncDraftIdRef = useRef<string | null>(null);
   // 页面焦点快速切换可能并发触发 reload；只允许最后一次读取结果回填，避免旧快照覆盖新草稿。
   const reloadTokenRef = useRef(0);
+  const mountedRef = useRef(false);
 
   /**
    * 首次加载或创建本地草稿。
    */
   useEffect(() => {
     let isMounted = true;
+    mountedRef.current = true;
+    reloadTokenRef.current += 1;
 
     async function bootstrapDraft() {
       try {
@@ -96,57 +81,7 @@ export function useEditorLoading(context: Pick<ReturnType<typeof useEditorState>
           signature: createDraftEditSignature(nextDraft),
         };
         setTextDraft('');
-        clearHistory();
         hasHydratedRef.current = true;
-
-        if (remoteCutoutSyncDraftIdRef.current === nextDraft.draftId) {
-          return;
-        }
-
-        remoteCutoutSyncDraftIdRef.current = nextDraft.draftId;
-        void syncRemoteCutoutLibrary(nextDraft.draftId).then((syncedDraft) => {
-          if (!isMounted || !syncedDraft) {
-            return;
-          }
-
-          const currentDraft = draftRef.current;
-
-          if (!currentDraft || currentDraft.draftId !== syncedDraft.draftId) {
-            return;
-          }
-
-          const currentRemoteIds = new Set(
-            currentDraft.assets
-              .filter((asset) => asset.kind === 'cutout-result' && asset.remoteId)
-              .map((asset) => asset.remoteId)
-          );
-          const currentRemoteUris = new Set(
-            currentDraft.assets
-              .filter((asset) => asset.kind === 'cutout-result' && asset.remoteUri)
-              .map((asset) => asset.remoteUri)
-          );
-          const missingRemoteAssets = syncedDraft.assets.filter(
-            (asset) => {
-              if (asset.kind !== 'cutout-result') {
-                return false;
-              }
-
-              const alreadyHasRemoteId = Boolean(asset.remoteId && currentRemoteIds.has(asset.remoteId));
-              const alreadyHasRemoteUri = Boolean(asset.remoteUri && currentRemoteUris.has(asset.remoteUri));
-              return !alreadyHasRemoteId && !alreadyHasRemoteUri;
-            }
-          );
-
-          if (missingRemoteAssets.length === 0) {
-            return;
-          }
-
-          const mergedDraft = cloneDraft(currentDraft);
-          mergedDraft.assets = [...missingRemoteAssets, ...mergedDraft.assets];
-          mergedDraft.updatedAt = createNowIsoString();
-          mergedDraft.summary = buildDraftSummary(mergedDraft);
-          commitDraftState(mergedDraft);
-        }).catch(() => undefined);
       } catch (error) {
         if (!isMounted) {
           return;
@@ -164,8 +99,10 @@ export function useEditorLoading(context: Pick<ReturnType<typeof useEditorState>
 
     return () => {
       isMounted = false;
+      mountedRef.current = false;
+      reloadTokenRef.current += 1;
     };
-  }, [brandName, commitDraftState, draftId, modelName, setIsLoading, setErrorMessage, initialEditSignatureRef, setTextDraft, clearHistory, hasHydratedRef, draftRef]);
+  }, [brandName, commitDraftState, draftId, modelName, setIsLoading, setErrorMessage, initialEditSignatureRef, setTextDraft, hasHydratedRef, draftRef]);
 
   /**
    * 在页面重新获得焦点时刷新草稿。
@@ -173,19 +110,22 @@ export function useEditorLoading(context: Pick<ReturnType<typeof useEditorState>
    */
   const reloadDraft = useCallback(async () => {
     const reloadToken = ++reloadTokenRef.current;
-    const targetDraftId = draftRef.current?.draftId ?? draftId;
+    const previousDraft = draftRef.current;
+    const targetDraftId = previousDraft?.draftId ?? draftId;
 
-    if (!targetDraftId) {
+    if (!targetDraftId || !mountedRef.current) {
       return null;
     }
 
     const latestDraft = await loadDiyDraft(targetDraftId);
 
-    if (!latestDraft || reloadToken !== reloadTokenRef.current) {
+    // 读取期间本地编辑/保存回填/换草稿都会替换同步 ref。
+    // 此时旧磁盘结果不能覆盖更新后的会话；卸载与重载也使旧请求失效。
+    if (!latestDraft || !mountedRef.current || reloadToken !== reloadTokenRef.current ||
+      draftRef.current !== previousDraft) {
       return null;
     }
 
-    const previousDraft = draftRef.current;
     const previousElementIds = new Set(
       [
         ...(previousDraft?.scenes.background.elements ?? []),
@@ -196,19 +136,6 @@ export function useEditorLoading(context: Pick<ReturnType<typeof useEditorState>
       ...latestDraft.scenes.background.elements,
       ...latestDraft.scenes.foreground.elements,
     ].find((element) => !previousElementIds.has(element.id))?.id;
-    const shouldCompareDeep =
-      previousDraft !== null &&
-      previousDraft.draftId === latestDraft.draftId &&
-      createDraftQuickSignature(previousDraft) !== createDraftQuickSignature(latestDraft);
-    const hasEditChanges =
-      shouldCompareDeep &&
-      createDraftEditSignature(previousDraft) !== createDraftEditSignature(latestDraft);
-
-    if (hasEditChanges) {
-      pushHistorySnapshot(previousDraft);
-      clearFuture();
-    }
-
     commitDraftState(latestDraft);
     if (insertedElementId) {
       selectedElementIdRef.current = insertedElementId;
@@ -247,7 +174,7 @@ export function useEditorLoading(context: Pick<ReturnType<typeof useEditorState>
           };
     });
     return latestDraft;
-  }, [commitDraftState, draftId, pushHistorySnapshot, draftRef, clearFuture, selectedElementIdRef, setUiState]);
+  }, [commitDraftState, draftId, draftRef, selectedElementIdRef, setUiState]);
 
   return {
     reloadDraft,

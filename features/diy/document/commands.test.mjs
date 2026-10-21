@@ -383,3 +383,23 @@ test('文字描边六档存储、复制和导出失效，0 清理样式，越界
     assert.equal(next?.scenes.foreground.elements[0].outlineWidth, expected);
   }
 });
+
+test('抠图增量保留当前变换、样式和场景，拒绝删除或换图后的目标', () => {
+  const draft = createDraft();
+  const image = queries.createImageLikeElement({ type: 'image', scene: 'background', name: '图片', assetId: 'source', width: 100, height: 100 });
+  image.transform.x = 73;
+  image.opacity = 0.4;
+  draft.scenes.background.elements.push(image);
+  const asset = { id: 'cutout', uri: 'file:///cutout.png', width: 100, height: 100 };
+  const result = { ...image, type: 'cutout', assetId: asset.id, transform: { ...image.transform, x: 0 } };
+  const command = commands.applyPreparedImageAsset(result, asset, 'source');
+  const next = command(draft);
+  assert.equal(next.scenes.background.elements.at(-1).transform.x, 73);
+  assert.equal(next.scenes.background.elements.at(-1).opacity, 0.4);
+  assert.equal(next.activeScene, 'foreground');
+  assert.equal(next.exports.printImg1Uri, undefined);
+  image.assetId = 'changed';
+  assert.equal(command(draft), null);
+  draft.scenes.background.elements.pop();
+  assert.equal(command(draft), null);
+});

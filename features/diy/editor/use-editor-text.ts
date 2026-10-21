@@ -1,12 +1,10 @@
-/** 文字与描边编辑：只确认最终样式，经过统一场景写回；贴纸兼容操作保留但不新增入口。 */
+/** 文字与描边编辑：只确认最终样式，经过统一场景写回。 */
 import {
-  useRef,
   useCallback,
 } from 'react';
 import {
   createTextElement,
   clamp,
-  createStickerElement,
 } from '../document/queries';
 import {
   insertElement,
@@ -22,9 +20,6 @@ import {
   DIY_CANVAS_WIDTH,
   DIY_MAX_ELEMENT_SCALE,
 } from '../document/constants';
-import type {
-  DiyStickerPreset,
-} from '../document/types';
 import type {
   TextStylePatch,
   ImageOutlinePatch,
@@ -56,7 +51,6 @@ export function useEditorText(context: Pick<ReturnType<typeof useEditorState> & 
   } = context;
 
   /** 兼容贴纸方法的同步防重锁；当前正式 UI 不提供入口。 */
-  const addingStickerRef = useRef(false);
 
   /**
    * 新增文字元素。
@@ -144,8 +138,7 @@ export function useEditorText(context: Pick<ReturnType<typeof useEditorState> & 
         updateTransform(elementId, {
           x: location.element.transform.x - (nextWidth - location.element.transform.width) / 2,
           width: nextWidth,
-        }),
-        { withHistory: false }
+        })
       );
     },
     [applyDraftCommand, selectedElementIdRef, draftRef]
@@ -187,52 +180,11 @@ export function useEditorText(context: Pick<ReturnType<typeof useEditorState> & 
     [selectedElement, applyDraftCommand]
   );
 
-  /**
-   * 新增贴纸元素。
-   */
-  const addStickerElement = useCallback(
-    async (preset: DiyStickerPreset) => {
-      const currentDraft = draftRef.current;
-      if (addingStickerRef.current) {
-        return;
-      }
-
-      if (!currentDraft || rejectElementAddition(currentDraft)) {
-        return;
-      }
-
-      addingStickerRef.current = true;
-      try {
-        const stickerPreset = {
-          ...preset,
-          imageUri: preset.imageUri,
-          cachedImageUri: undefined,
-          cachedStyleImageUri: undefined,
-        };
-        let insertedElementId = '';
-        const nextElement = createStickerElement(currentDraft.activeScene, stickerPreset);
-        insertedElementId = nextElement.id;
-        // 贴纸入口虽已下线，兼容方法仍必须复用同一新增预算和成图失效规则。
-        if (!applyDraftCommand(insertElement(nextElement))) return;
-        selectedElementIdRef.current = insertedElementId;
-        setUiState((current) => ({
-          ...current,
-          activeTool: null,
-          selectedElementId: insertedElementId,
-        }));
-      } finally {
-        addingStickerRef.current = false;
-      }
-    },
-    [applyDraftCommand, rejectElementAddition, draftRef, selectedElementIdRef, setUiState]
-  );
-
   return {
     addTextElement,
     updateSelectedTextContent,
     expandSelectedTextWidth,
     updateSelectedTextStyle,
     updateSelectedImageOutline,
-    addStickerElement,
   };
 }

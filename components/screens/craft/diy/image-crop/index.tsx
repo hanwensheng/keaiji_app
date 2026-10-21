@@ -13,7 +13,6 @@ export function DiyImageCropScreen() {
     bottomSafeSpacing,
     brandName,
     modelName,
-    mode,
     imageUri,
     activePresetKey,
     cropRect,
@@ -68,7 +67,7 @@ export function DiyImageCropScreen() {
                 fontWeight: '600',
                 textAlign: 'center',
               }}>
-              {mode === 'cutout' ? '设计图案' : '裁剪图片'}
+              裁剪图片
             </Text>
             <Text
               numberOfLines={1}
@@ -78,9 +77,7 @@ export function DiyImageCropScreen() {
                 fontSize: scaleSize(11),
                 textAlign: 'center',
             }}>
-              {mode === 'cutout'
-                ? '拖动裁剪框，截取需要抠图的主体'
-                : brandName
+              {brandName
                   ? `${brandName} ${modelName ?? ''}`.trim()
                   : modelName ?? '选择图案'}
             </Text>
@@ -138,7 +135,6 @@ export function DiyImageCropScreen() {
           northEastGesture={northEastGesture}
           southWestGesture={southWestGesture}
           southEastGesture={southEastGesture}
-          mode={mode}
         />
 
         <View

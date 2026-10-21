@@ -412,10 +412,6 @@ export type DiyStoredDraft = {
   factoryCompositeGeneratedAt?: string;
   /** 工厂合成图最近失败原因。 */
   factoryCompositeError?: string;
-  /** 等待用户确认是否添加到画布的抠图结果资产 ID。 */
-  pendingCutoutAssetId?: string;
-  /** 等待确认抠图结果应插入的目标场景。 */
-  pendingCutoutSceneKey?: DiySceneKey;
   /** 草稿摘要。 */
   summary: DiyDraftSummary;
 };

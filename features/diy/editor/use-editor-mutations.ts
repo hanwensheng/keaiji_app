@@ -1,4 +1,4 @@
-/** 编辑写回入口：克隆草稿、应用修改、更新摘要与成图失效；场景无变化时不保存历史。 */
+/** 编辑写回入口：克隆草稿、应用修改、更新摘要与成图失效；无效操作不触发写回。 */
 import {
   useCallback,
   useMemo,
@@ -8,9 +8,7 @@ import type {
   DiySceneKey,
 } from '../document/types';
 import {
-  cloneDraft,
   canAddDiyElement,
-  clamp,
 } from '../document/queries';
 import { applyDiyCommand, setActiveScene, setSceneOpacity, type DiyDraftCommand } from '../document/commands';
 import {
@@ -20,42 +18,33 @@ import {
 import type {
   useEditorState,
 } from './use-editor-state';
-import type {
-  useEditorHistory,
-} from './use-editor-history';
 
-export function useEditorMutations(context: Pick<ReturnType<typeof useEditorState> & ReturnType<typeof useEditorHistory>,
+export function useEditorMutations(context: Pick<ReturnType<typeof useEditorState>,
 
   'draftRef'
-  | 'pushHistorySnapshot'
   | 'setDraft'
   | 'draft'
   | 'setErrorMessage'
   | 'selectElement'>) {
-  const { draftRef, pushHistorySnapshot, setDraft, draft, setErrorMessage, selectElement } = context;
+  const { draftRef, setDraft, draft, setErrorMessage, selectElement } = context;
 
   /**
-   * 应用领域命令；命令返回 null 时保持草稿、历史和成图状态不变。
+   * 应用领域命令；命令返回 null 时保持草稿和成图状态不变。
    */
   const applyDraftCommand = useCallback(
-    (command: DiyDraftCommand, options?: { withHistory?: boolean }) => {
+    (command: DiyDraftCommand) => {
       const current = draftRef.current;
       if (!current) return false;
 
       const nextDraft = applyDiyCommand(current, command);
       if (!nextDraft || nextDraft === current) return false;
 
-      // 普通确认操作保留一条撤销快照；透明度滑块等高频预览可显式关闭历史。
-      if (options?.withHistory !== false) {
-        pushHistorySnapshot(cloneDraft(current));
-      }
-
       // 先同步 ref 再触发 React 更新，保证紧接着的保存/导航读取到同一份草稿。
       draftRef.current = nextDraft;
       setDraft(nextDraft);
       return true;
     },
-    [draftRef, pushHistorySnapshot, setDraft]
+    [draftRef, setDraft]
   );
 
   const isAtElementLimit = useMemo(
@@ -78,7 +67,7 @@ export function useEditorMutations(context: Pick<ReturnType<typeof useEditorStat
    */
   const updateSceneOpacity = useCallback(
     (sceneKey: DiySceneKey, opacity: number) => {
-      applyDraftCommand(setSceneOpacity(sceneKey, opacity), { withHistory: false });
+      applyDraftCommand(setSceneOpacity(sceneKey, opacity));
     },
     [applyDraftCommand]
   );
@@ -86,7 +75,7 @@ export function useEditorMutations(context: Pick<ReturnType<typeof useEditorStat
   /** 切换当前编辑场景；场景变化统一经过领域命令并清除旧场景选中态。 */
   const selectScene = useCallback(
     (sceneKey: DiySceneKey) => {
-      if (applyDraftCommand(setActiveScene(sceneKey), { withHistory: false })) {
+      if (applyDraftCommand(setActiveScene(sceneKey))) {
         // 场景切换后旧元素不可继续作为当前操作目标。
         selectElement(undefined);
         return true;

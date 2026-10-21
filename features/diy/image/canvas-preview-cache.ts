@@ -1,5 +1,5 @@
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
-import { deleteDiyCanvasVariant, getResolvedDiyCanvasVariant, resolveDiyCanvasImageSize, resolveDiyCanvasVariant } from './canvas-variant-cache';
+import { adoptDiyCanvasVariantFile, deleteDiyCanvasVariant, getResolvedDiyCanvasVariant, resolveDiyCanvasImageSize, resolveDiyCanvasVariant } from './canvas-variant-cache';
 
 // Android SVG 依赖位图缓存；单张超大解码图可能无法进入缓存，反复加载/重绘。
 // 可见编辑/总览长边 1024，PNG 保留 Alpha；草稿原图与高清导出不使用此派生 URI。
@@ -17,13 +17,14 @@ export function resolveDiyCanvasPreviewUri(uri: string): Promise<string> {
     const result = await manipulateAsync(uri, [{ resize: width >= height
       ? { width: DIY_CANVAS_PREVIEW_MAX_EDGE } : { height: DIY_CANVAS_PREVIEW_MAX_EDGE } }],
     { compress: 1, format: SaveFormat.PNG });
+    const previewUri = adoptDiyCanvasVariantFile(result.uri);
     // SVG Android 首帧只读解码缓存；提前读取预览尺寸，让受控位图完成解码后再挂载。
     try {
-      await resolveDiyCanvasImageSize(result.uri);
-      return result.uri;
+      await resolveDiyCanvasImageSize(previewUri);
+      return previewUri;
     } catch (error) {
       // 编码已完成但预解码失败，也必须释放生成文件。
-      deleteDiyCanvasVariant(result.uri);
+      deleteDiyCanvasVariant(previewUri);
       throw error;
     }
   });

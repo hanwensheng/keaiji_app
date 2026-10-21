@@ -22,7 +22,7 @@ import {
 } from './state';
 import type {
   ActiveTransformOverride,
-  GestureSnapshot,
+  GestureTransaction,
 } from './types';
 
 export function useEditorState() {
@@ -49,8 +49,8 @@ export function useEditorState() {
   /** 跟踪前一轮图层 ID，用于裁剪返回后选中新插入图层；不保存草稿副本。 */
   const lastKnownElementIdsRef = useRef<Set<string>>(new Set());
 
-  /** 手势开始前的事务快照，只用于结束比较/历史记录，不等同于撤销历史栈。 */
-  const gestureSnapshotRef = useRef<GestureSnapshot | null>(null);
+  /** 手势所属的草稿和目标身份；结束时校验，不复制整份文档。 */
+  const gestureTransactionRef = useRef<GestureTransaction | null>(null);
 
   /** 高频手势的实时变换；结束或翻转时才合并进草稿，避免每帧持久化。 */
   const activeTransformOverrideRef = useRef<ActiveTransformOverride | undefined>(undefined);
@@ -69,6 +69,7 @@ export function useEditorState() {
    */
   const commitDraftState = useCallback((nextDraft: DiyDraft | null) => {
     draftRef.current = nextDraft;
+    gestureTransactionRef.current = null;
     activeTransformOverrideRef.current = undefined;
     setActiveTransformOverride(undefined);
     setDraft(nextDraft);
@@ -114,22 +115,6 @@ export function useEditorState() {
   }, [draft?.scenes.background.elements, draft?.scenes.foreground.elements, uiState.selectedElementId]);
 
   const activeScene = draft?.scenes[draft.activeScene];
-
-  const cutoutLibraryAssets = useMemo(() => {
-    return (
-      draft?.assets.filter((item) => {
-        return item.kind === 'cutout-result' && item.id !== draft.pendingCutoutAssetId;
-      }) ?? []
-    );
-  }, [draft?.assets, draft?.pendingCutoutAssetId]);
-
-  const pendingCutoutAsset = useMemo(() => {
-    if (!draft?.pendingCutoutAssetId) {
-      return undefined;
-    }
-
-    return draft.assets.find((item) => item.id === draft.pendingCutoutAssetId);
-  }, [draft?.assets, draft?.pendingCutoutAssetId]);
 
   const selectedElement = useMemo(() => {
     if (!draft || !uiState.selectedElementId) {
@@ -243,7 +228,7 @@ export function useEditorState() {
     selectedElementIdRef,
     setUiState,
     selectedElement,
-    gestureSnapshotRef,
+    gestureTransactionRef,
     activeTransformOverrideRef,
     setActiveTransformOverride,
     selectElement,
@@ -256,8 +241,6 @@ export function useEditorState() {
     selectedElementSceneKey,
     getCurrentDraft,
     activeScene,
-    cutoutLibraryAssets,
-    pendingCutoutAsset,
     orderedActiveElements,
     orderedLayerElements,
     selectScene,

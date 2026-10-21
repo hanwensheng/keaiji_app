@@ -546,8 +546,6 @@ export function createEmptyDraft(params: {
       factoryCompositeGeneratedAt: undefined,
       factoryCompositeError: undefined,
     },
-    pendingCutoutAssetId: undefined,
-    pendingCutoutSceneKey: undefined,
     summary: {
       hasEffectSelection: false,
       hasMaterialSelection: false,

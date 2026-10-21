@@ -20,7 +20,7 @@ import { captureRef } from "react-native-view-shot";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import Svg, { Path } from "react-native-svg";
 
-import { case3dElapsedMs, case3dTrace, debugLog, getAccessToken } from "@/api";
+import { case3dElapsedMs, case3dTrace, debugLog } from "@/api";
 import {
   DIY_CANVAS_HEIGHT,
   DIY_CANVAS_WIDTH,
@@ -45,7 +45,6 @@ import { FACTORY_BLEED_EXPORT_PX } from "@/features/factory-composite/constants"
 import { resolveLineArtPixelSize } from "@/features/factory-composite/line-art-size";
 import { useBottomSafeSpacing } from "@/hooks/use-bottom-safe-spacing";
 import { useDesignScale } from "@/hooks/use-design-scale";
-import { useRequireLogin } from "@/hooks/use-require-login";
 import { pickFirstParam } from "@/utils/route-params";
 import { DiyEditorCanvas } from "@/components/diy-editor/diy-editor-canvas";
 import { DiyEditorOverview } from "@/components/diy-editor/diy-editor-overview";
@@ -70,8 +69,6 @@ import { DiyMissingForegroundDialog } from "@/components/diy-editor/diy-missing-
 import { BottomSheetModal } from "@/components/ui/bottom-sheet-modal";
 import { showGlobalToast } from "@/components/ui/toast-service";
 import {
-  DiyCutoutPanel,
-  DiyCutoutResultSheet,
   DiyImagePanel,
   DiyLayersPanel,
 } from "@/components/diy-editor/panels/diy-editor-panels";
@@ -691,7 +688,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const router = useRouter();
   const { width: screenWidth, scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
-  const requireLogin = useRequireLogin();
 
   const { profile } = useAccountProfile();
   const currentReturnTo = useCurrentRouteReturnTo();
@@ -700,7 +696,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     draftId?: string | string[];
     model?: string | string[];
     brand?: string | string[];
-    openCutoutGuide?: string | string[];
   }>();
   const canvasRef = useRef<View>(null);
   const exportCanvasRef = useRef<View>(null);
@@ -732,10 +727,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const [leaving, setLeaving] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [, setManualSaveLoading] = useState(false);
-  const [cutoutPanelVisible, setCutoutPanelVisible] = useState(false);
-  const [cutoutPanelMode, setCutoutPanelMode] = useState<"library" | "guide">(
-    "library",
-  );
   const [leaveConfirmVisible, setLeaveConfirmVisible] = useState(false);
   const [missingForegroundConfirmVisible, setMissingForegroundConfirmVisible] =
     useState(false);
@@ -753,10 +744,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const modelName = pickFirstParam(params.model)?.trim() || undefined;
   const brandName = pickFirstParam(params.brand)?.trim() || undefined;
   const routeDraftId = pickFirstParam(params.draftId) || undefined;
-  const shouldOpenCutoutGuideFromRoute =
-    pickFirstParam(params.openCutoutGuide) === "1";
-  const shouldReturnHomeFromLoginFlow =
-    shouldOpenCutoutGuideFromRoute && Boolean(getAccessToken());
   const isDualMode = mode === "dual";
   const baseContentHeight = scaleSize(DIY_EDITOR_CONTENT_HEIGHT);
   const editorContentScale =
@@ -792,8 +779,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     activeTransformOverride,
     activeScene,
     getCurrentDraft,
-    cutoutLibraryAssets,
-    pendingCutoutAsset,
     orderedLayerElements,
     selectScene,
     openTool,
@@ -801,12 +786,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     selectElement,
     updateSceneOpacity,
     addImageFromPicker,
-    addCutoutFromPicker,
-    addCutoutToCanvas,
     cutoutSelectedImage,
     confirmSelectedImageCutout,
-    dismissPendingCutout,
-    removeCutoutAsset,
     addTextElement,
     updateSelectedTextContent,
     expandSelectedTextWidth,
@@ -835,27 +816,16 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     draft?.product.caseRingImageUri &&
       draft.product.materialVariantKey?.toLowerCase() === "mag-safe",
   );
-  const cutoutPickerLaunchLockedRef = useRef(false);
   const pendingImagePickerSourceRef = useRef<"library" | "camera" | null>(null);
   const imagePickerLaunchTimeoutRef = useRef<ReturnType<
     typeof setTimeout
   > | null>(null);
-  const pendingCutoutPickerLaunchRef = useRef(false);
-  const cutoutPickerLaunchTimeoutRef = useRef<ReturnType<
-    typeof setTimeout
-  > | null>(null);
-  const consumedCutoutGuideReturnRef = useRef<string | null>(null);
 
   const assetUriMap = useMemo(() => {
     return Object.fromEntries(
       (draft?.assets ?? []).map((item) => [item.id, item.uri]),
     );
   }, [draft?.assets]);
-  const pendingCutoutPreviewUri = pendingCutoutAsset
-    ? (assetUriMap[pendingCutoutAsset.id] ??
-      pendingCutoutAsset.remoteUri ??
-      pendingCutoutAsset.uri)
-    : undefined;
   const selectedTextElement =
     selectedElement?.type === "text" ? selectedElement : undefined;
   const editingTextElement =
@@ -935,7 +905,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       active = false;
     };
   }, [draft, selectedTextElement]);
-  const currentDraftId = draft?.draftId ?? routeDraftId;
   const hasEditableContent = useMemo(
     () =>
       Boolean(
@@ -1152,34 +1121,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     }
   }, [draft, isDualMode, selectScene]);
 
-  useEffect(() => {
-    return () => {
-      if (cutoutPickerLaunchTimeoutRef.current) {
-        clearTimeout(cutoutPickerLaunchTimeoutRef.current);
-        cutoutPickerLaunchTimeoutRef.current = null;
-      }
-    };
-  }, []);
 
   const closeAllEditorPopups = useCallback(() => {
-    pendingCutoutPickerLaunchRef.current = false;
-    setCutoutPanelMode("library");
-    setCutoutPanelVisible(false);
     closeTool();
   }, [closeTool]);
-
-  /**
-   * 抠图工具面板使用单一 sheet，在“图库 / 说明”之间切换内容，
-   * 避免两个 ActionSheet 连续切换导致 Android 卡死。
-   */
-  useEffect(() => {
-    if (uiState.activeTool === "cutout") {
-      setCutoutPanelVisible(true);
-      return;
-    }
-
-    setCutoutPanelVisible(false);
-  }, [uiState.activeTool]);
 
   /**
    * 返回编辑器页时刷新草稿。
@@ -1210,30 +1155,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     }, [draft?.draftId, reloadDraft]),
   );
 
-  useFocusEffect(
-    useCallback(() => {
-      if (
-        !shouldOpenCutoutGuideFromRoute ||
-        !getAccessToken() ||
-        !draft?.draftId
-      ) {
-        return undefined;
-      }
-
-      if (HIDDEN_DIY_TOOL_KEYS.has("cutout")) {
-        return undefined;
-      }
-
-      if (consumedCutoutGuideReturnRef.current === draft.draftId) {
-        return undefined;
-      }
-
-      consumedCutoutGuideReturnRef.current = draft.draftId;
-      setCutoutPanelMode("guide");
-      openTool("cutout");
-      return undefined;
-    }, [draft?.draftId, openTool, shouldOpenCutoutGuideFromRoute]),
-  );
 
   /**
    * 错误统一用原生弹窗提示，避免静默失败。
@@ -1516,10 +1437,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       return;
     }
 
-    if (pendingCutoutAsset) {
-      showGlobalToast("请先确认或取消当前抠图结果");
-      return;
-    }
 
     const currentDraft = getCurrentDraft() ?? draft;
     if (
@@ -1672,7 +1589,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     draft,
     getCurrentDraft,
     isDualMode,
-    pendingCutoutAsset,
     router,
     workspaceMode,
   ]);
@@ -1945,18 +1861,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       return;
     }
 
-    if (pendingCutoutAsset) {
-      showGlobalToast("请先确认或取消当前抠图结果");
-      return;
-    }
 
     closeAllEditorPopups();
 
     if (!hasUnsavedChanges) {
-      if (shouldReturnHomeFromLoginFlow) {
-        router.replace("/home");
-        return;
-      }
 
       if (router.canGoBack()) {
         router.back();
@@ -1972,9 +1880,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     closeAllEditorPopups,
     hasUnsavedChanges,
     leaving,
-    pendingCutoutAsset,
     router,
-    shouldReturnHomeFromLoginFlow,
     submitting,
   ]);
 
@@ -1998,10 +1904,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       return;
     }
 
-    if (shouldReturnHomeFromLoginFlow) {
-      router.replace("/home");
-      return;
-    }
 
     if (router.canGoBack()) {
       router.back();
@@ -2014,7 +1916,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     hasEditableContent,
     leaving,
     router,
-    shouldReturnHomeFromLoginFlow,
   ]);
 
   useFocusEffect(
@@ -2045,10 +1946,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       return;
     }
 
-    if (pendingCutoutAsset) {
-      showGlobalToast("请先确认或取消当前抠图结果");
-      return;
-    }
 
     let submitStage = "prepare";
 
@@ -2096,7 +1993,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     captureOrderPrintImagesForSubmit,
     closeAllEditorPopups,
     mode,
-    pendingCutoutAsset,
     router,
     submitDraft,
     submitting,
@@ -2107,10 +2003,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       return;
     }
 
-    if (pendingCutoutAsset) {
-      showGlobalToast("请先确认或取消当前抠图结果");
-      return;
-    }
 
     if (!hasEditableContent) {
       showGlobalToast("请先添加设计图，再提交制作");
@@ -2138,7 +2030,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     hasEditableContent,
     isDualMode,
     leaving,
-    pendingCutoutAsset,
     submitting,
   ]);
 
@@ -2191,22 +2082,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const handleCutoutSelectedImage = selectedImageCutout.start;
   const handleConfirmSelectedImageCutout = selectedImageCutout.confirm;
 
-  const buildCutoutGuideReturnTo = useCallback(() => {
-    const returnToParams = new URLSearchParams();
-    if (currentDraftId) {
-      returnToParams.set("draftId", currentDraftId);
-    } else {
-      if (modelName) {
-        returnToParams.set("model", modelName);
-      }
-      if (brandName) {
-        returnToParams.set("brand", brandName);
-      }
-    }
-    returnToParams.set("openCutoutGuide", "1");
-    return `/diy-editor?${returnToParams.toString()}`;
-  }, [brandName, currentDraftId, modelName]);
-
   /**
    * 切换工具面板，点击同一个工具时收起。
    */
@@ -2242,122 +2117,18 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         return;
       }
 
-      if (tool === "cutout" && !requireLogin(buildCutoutGuideReturnTo())) {
-        closeAllEditorPopups();
-        return;
-      }
-
-      if (tool === "cutout") {
-        setCutoutPanelMode(
-          cutoutLibraryAssets.length > 0 ? "library" : "guide",
-        );
-      }
-
       openTool(tool);
     },
     [
-      buildCutoutGuideReturnTo,
       addTextElement,
-      closeAllEditorPopups,
       closeTool,
-      cutoutLibraryAssets.length,
       fineEditorConfirming,
       isAtElementLimit,
       openTool,
-      requireLogin,
       setErrorMessage,
       textEditor.defaultTextStyle,
       uiState.activeTool,
     ],
-  );
-
-  /**
-   * 抠图工具点击上传时，先切到说明视图。
-   */
-  const handleOpenCutoutGuide = useCallback(() => {
-    const isLoggedIn = requireLogin(buildCutoutGuideReturnTo());
-
-    if (!isLoggedIn) {
-      closeAllEditorPopups();
-      return;
-    }
-
-    setCutoutPanelMode("guide");
-  }, [buildCutoutGuideReturnTo, closeAllEditorPopups, requireLogin]);
-
-  /**
-   * 关闭抠图面板。
-   */
-  const handleCloseCutoutPanel = useCallback(() => {
-    setCutoutPanelMode("library");
-    closeTool();
-  }, [closeTool]);
-
-  const handleCancelPendingCutout = useCallback(() => {
-    void dismissPendingCutout();
-  }, [dismissPendingCutout]);
-
-  const handleConfirmPendingCutout = useCallback(() => {
-    if (!pendingCutoutAsset?.id) {
-      return;
-    }
-
-    void addCutoutToCanvas(pendingCutoutAsset.id);
-  }, [addCutoutToCanvas, pendingCutoutAsset?.id]);
-
-  const handleBlockedPendingCutoutClose = useCallback(() => {
-    showGlobalToast("请先确认或取消当前抠图结果");
-  }, []);
-
-  /**
-   * 阅读抠图说明后，正式进入选图与裁剪流程。
-   */
-  const handleAcknowledgeCutoutGuide = useCallback(() => {
-    if (cutoutPickerLaunchLockedRef.current) {
-      return;
-    }
-
-    cutoutPickerLaunchLockedRef.current = true;
-    pendingCutoutPickerLaunchRef.current = true;
-    setCutoutPanelMode("library");
-    closeTool();
-  }, [closeTool]);
-
-  /**
-   * 只有在抠图面板真正关闭之后，才去拉起系统相册。
-   * 这样可以避免 Android 下弹层遮罩和系统面板抢占焦点导致的卡死。
-   */
-  const handleAfterCloseCutoutPanel = useCallback(() => {
-    if (!pendingCutoutPickerLaunchRef.current) {
-      return;
-    }
-
-    pendingCutoutPickerLaunchRef.current = false;
-
-    if (cutoutPickerLaunchTimeoutRef.current) {
-      clearTimeout(cutoutPickerLaunchTimeoutRef.current);
-    }
-
-    cutoutPickerLaunchTimeoutRef.current = setTimeout(() => {
-      cutoutPickerLaunchTimeoutRef.current = null;
-      InteractionManager.runAfterInteractions(() => {
-        nativePickerActiveRef.current = true;
-        void addCutoutFromPicker().finally(() => {
-          nativePickerActiveRef.current = false;
-          cutoutPickerLaunchLockedRef.current = false;
-        });
-      });
-    }, 120);
-  }, [addCutoutFromPicker]);
-
-  /**
-   * 删除图库中的单个抠图结果。
-   */
-  const handleDeleteCutoutAsset = useCallback(
-    (assetId: string) => {
-      void removeCutoutAsset(assetId);
-    },
-    [removeCutoutAsset],
   );
 
   if (isLoading) {
@@ -3257,21 +3028,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         onSelectFromAlbum={() => handleSelectImageSource("library")}
       />
 
-      <DiyCutoutPanel
-        visible={cutoutPanelVisible}
-        mode={cutoutPanelMode}
-        onClose={handleCloseCutoutPanel}
-        onAfterClose={handleAfterCloseCutoutPanel}
-        libraryAssets={cutoutLibraryAssets}
-        assetUriMap={assetUriMap}
-        onPressAdd={handleOpenCutoutGuide}
-        onAcknowledgeGuide={handleAcknowledgeCutoutGuide}
-        onDeleteCutout={handleDeleteCutoutAsset}
-        onSelectCutout={(assetId) => {
-          void addCutoutToCanvas(assetId);
-        }}
-      />
-
       <DiyLayersPanel
         visible={uiState.activeTool === "layers"}
         onClose={closeTool}
@@ -3291,15 +3047,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           selectElement(elementId);
           handleDeleteEditorElement(elementId);
         }}
-      />
-
-      <DiyCutoutResultSheet
-        visible={Boolean(pendingCutoutAsset)}
-        previewUri={pendingCutoutPreviewUri}
-        onClose={handleBlockedPendingCutoutClose}
-        onCancel={handleCancelPendingCutout}
-        onConfirm={handleConfirmPendingCutout}
-        closeOnOverlayPress={false}
       />
 
       <DiySelectedImageCutoutDialog

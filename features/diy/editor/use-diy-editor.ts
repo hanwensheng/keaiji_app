@@ -1,7 +1,6 @@
 import type { UseDiyEditorParams } from './types';
 import { getDiyElementCount } from '../document/queries';
 import { useEditorState } from './use-editor-state';
-import { useEditorHistory } from './use-editor-history';
 import { useEditorMutations } from './use-editor-mutations';
 import { useEditorLoading } from './use-editor-loading';
 import { useEditorSaveLifecycle } from './save-lifecycle';
@@ -14,21 +13,20 @@ import { useEditorProduct } from './use-editor-product';
 
 /**
  * 编辑器组合入口：共享一份状态/ref，将加载、保存与各类操作交给对应模块。
- * 保留原返回接口；子模块只接收所需字段，不互相调用或重新创建编辑状态。
+ * 只暴露在用的编辑能力；子模块不互相调用或重新创建编辑状态。
  */
 export function useDiyEditor(params: UseDiyEditorParams) {
   const state = useEditorState();
-  const history = useEditorHistory(state);
-  const mutations = useEditorMutations({ ...state, ...history });
-  const loading = useEditorLoading({ ...state, ...history, ...params });
+  const mutations = useEditorMutations(state);
+  const loading = useEditorLoading({ ...state, ...params });
   const save = useEditorSaveLifecycle(state);
-  const images = useEditorImages({ ...state, ...mutations, ...history });
-  const cutout = useEditorCutout({ ...state, ...mutations, ...history });
+  const images = useEditorImages({ ...state, ...mutations, persistCurrentDraft: save.persistCurrentDraft });
+  const cutout = useEditorCutout({ ...state, persistCurrentDraft: save.persistCurrentDraft });
   const text = useEditorText({ ...state, ...mutations });
   // 翻转落盘也必须经过领域命令，组合入口向变换 Hook 注入统一写回能力。
-  const transform = useEditorTransform({ ...state, ...history, ...mutations });
+  const transform = useEditorTransform({ ...state, ...mutations });
   const layers = useEditorLayers({ ...state, ...mutations });
-  const product = useEditorProduct({ ...state, ...history });
+  const product = useEditorProduct(state);
   const {
     draft,
     hasUnsavedChanges,
@@ -44,26 +42,20 @@ export function useDiyEditor(params: UseDiyEditorParams) {
     selectedElementSceneKey,
     getCurrentDraft,
     activeScene,
-    cutoutLibraryAssets,
-    pendingCutoutAsset,
     orderedActiveElements,
     orderedLayerElements,
     openTool,
     closeTool,
     selectElement,
   } = state;
-  const { historyPast, historyFuture, undo, redo } = history;
   const { isAtElementLimit, updateSceneOpacity, selectScene: selectSceneCommand } = mutations;
   const { reloadDraft } = loading;
   const { isSaving, saveNow, submitDraft, updateRenderedPreviewUri } = save;
-  const { addImageFromPicker, addCutoutFromPicker } = images;
+  const { addImageFromPicker } = images;
   const {
     isCuttingOut,
-    addCutoutToCanvas,
     cutoutSelectedImage,
     confirmSelectedImageCutout,
-    dismissPendingCutout,
-    removeCutoutAsset,
   } = cutout;
   const {
     addTextElement,
@@ -71,7 +63,6 @@ export function useDiyEditor(params: UseDiyEditorParams) {
     expandSelectedTextWidth,
     updateSelectedTextStyle,
     updateSelectedImageOutline,
-    addStickerElement,
   } = text;
   const {
     beginElementGesture,
@@ -112,30 +103,21 @@ export function useDiyEditor(params: UseDiyEditorParams) {
     selectedElementSceneKey,
     getCurrentDraft,
     activeScene,
-    cutoutLibraryAssets,
-    pendingCutoutAsset,
     orderedActiveElements,
     orderedLayerElements,
-    canUndo: historyPast.length > 0,
-    canRedo: historyFuture.length > 0,
     selectScene: selectSceneCommand,
     openTool,
     closeTool,
     selectElement,
     updateSceneOpacity,
     addImageFromPicker,
-    addCutoutFromPicker,
-    addCutoutToCanvas,
     cutoutSelectedImage,
     confirmSelectedImageCutout,
-    dismissPendingCutout,
-    removeCutoutAsset,
     addTextElement,
     updateSelectedTextContent,
     expandSelectedTextWidth,
     updateSelectedTextStyle,
     updateSelectedImageOutline,
-    addStickerElement,
     beginElementGesture,
     updateSelectedTransform,
     finishElementGesture,
@@ -149,8 +131,6 @@ export function useDiyEditor(params: UseDiyEditorParams) {
     toggleSelectedLocked,
     deleteElementById,
     toggleFillImage,
-    undo,
-    redo,
     saveNow,
     submitDraft,
     updateRenderedPreviewUri,

@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 function load({ size, manipulate }) {
   const dependencies = {
+    './canvas-variant-files': { prepareDiyCanvasVariantFiles() {}, adoptDiyCanvasVariantFile: uri => uri },
     'react-native': { Image: { getSize: (uri, ok, fail) => { try { ok(...size(uri)); } catch (e) { fail(e); } } } },
     'expo-image-manipulator': { manipulateAsync: manipulate, SaveFormat: { PNG: 'png' } },
     '@/utils/file-system': { IS_WEB: false, deleteFileIfExists() {} },

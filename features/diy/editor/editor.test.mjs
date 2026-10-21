@@ -15,7 +15,7 @@ const deferred = () => {
   return { promise, resolve };
 };
 
-test('文字描边经统一命令支持撤销重做、复制和自动保存', async () => {
+test('文字描边经统一命令支持复制和自动保存', async () => {
   const h = harness();
   let editor = await h.ready();
   editor.addTextElement('描边文字');
@@ -24,9 +24,6 @@ test('文字描边经统一命令支持撤销重做、复制和自动保存', as
   editor.updateSelectedImageOutline({ outlineWidth: 1.2, outlineColor: '#F14800', outlineColorSource: 'preset' });
   editor = h.render();
   assert.equal(editor.selectedElement.outlineWidth, 1.2);
-  editor.undo(); editor = h.render();
-  assert.equal(editor.selectedElement.outlineWidth, undefined);
-  editor.redo(); editor = h.render();
   assert.equal(editor.selectedElement.outlineWidth, 1.2);
   editor.duplicateSelectedElement(); editor = h.render();
   assert.notEqual(editor.selectedElement.id, sourceId);
@@ -59,7 +56,9 @@ function harness() {
   let timerId = 0;
   let disk;
   let sessionTask;
+  let readTask;
   let saveTask;
+  let importTask;
   let pickerResult = { canceled: true };
   let header = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   const timers = new Map();
@@ -96,9 +95,28 @@ function harness() {
     },
   };
   const api = {
+    discardUnreferencedDraftAssets: async () => {},
+    replaceImageWithCutoutResult: async params => {
+      const snapshot = clone(disk);
+      if (importTask) await importTask.promise;
+      if (params.isCancelled?.()) return null;
+      const element = snapshot.scenes.background.elements.find(item => item.id === params.preparedCutout.elementId);
+      const asset = { id: 'cutout-asset', uri: 'file:///cutout.png', width: 100, height: 100, kind: 'cutout-result' };
+      element.type = 'cutout'; element.assetId = asset.id;
+      snapshot.assets.push(asset);
+      return { draft: snapshot, asset, elementId: element.id };
+    },
+    addImageAssetToDraft: async params => {
+      if (importTask) await importTask.promise;
+      if (params.isCancelled?.()) return null;
+      const asset = { id: 'imported-asset', uri: params.asset.uri, width: 100, height: 100, kind: 'editor-image' };
+      const element = queries.createImageLikeElement({ type: 'image', scene: params.scene, name: '图片', assetId: asset.id, width: 100, height: 100 });
+      disk.assets.push(asset);
+      disk.scenes[params.scene].elements.push(element);
+      return { draft: clone(disk), asset, elementId: element.id };
+    },
     resolveDiyDraftSession: async () => sessionTask ? sessionTask.promise : clone(disk),
-    syncRemoteCutoutLibrary: async () => null,
-    loadDiyDraft: async () => clone(disk),
+    loadDiyDraft: async () => readTask ? readTask.promise : clone(disk),
     saveDiyDraft: async draft => {
       saved.push(clone(draft));
       if (saveTask) await saveTask.promise;
@@ -165,7 +183,9 @@ function harness() {
     setDisk: value => { disk = clone(value); },
     getDisk: () => clone(disk),
     sessionTask: task => { sessionTask = task; },
+    readTask: task => { readTask = task; },
     saveTask: task => { saveTask = task; },
+    importTask: task => { importTask = task; },
     picker: result => { pickerResult = result; },
     header: value => { header = value; },
   };
@@ -234,9 +254,6 @@ test('文字手势放大后切换字体、字重和颜色，撤销重做、复�
     editor.updateSelectedTextStyle(patch); editor = h.render();
     assertGeometry(editor.selectedElement);
   }
-  editor.undo(); editor = h.render(); assertGeometry(editor.selectedElement);
-  assert.equal(editor.selectedElement.color, original.color);
-  editor.redo(); editor = h.render(); assertGeometry(editor.selectedElement);
   assert.equal(editor.selectedElement.color, '#ff0000');
   editor.duplicateSelectedElement(); editor = h.render();
   assert.equal(editor.selectedElement.textScale, 2);
@@ -302,7 +319,7 @@ test('文本框触及最小尺寸后再放大，文字比例恢复到原始值',
   assert.equal(restored.textScale, 1);
 });
 
-test('手势结束一次写回，废弃旧预览与工厂成图；无位移不新增历史', async () => {
+test('手势结束一次写回，废弃旧预览与工厂成图；无位移不写回或废弃成图', async () => {
   const h = harness();
   const draft = h.getDisk();
   draft.exports.renderedPreviewUri = 'old-preview';
@@ -325,9 +342,9 @@ test('手势结束一次写回，废弃旧预览与工厂成图；无位移不�
   assert.equal(next.exports.factoryCompositeStatus, 'idle');
   editor.beginElementGesture();
   editor.finishElementGesture();
-  editor.undo();
   editor = h.render();
-  assert.notEqual(editor.selectedElement.transform.x, 110);
+  assert.equal(editor.selectedElement.transform.x, 110);
+  assert.equal(editor.getCurrentDraft(), next);
 });
 
 test('20 层新增/复制共用预算；到顶排序为空操作；删除不影响另一场景', async () => {
@@ -412,7 +429,7 @@ test('相册取消、相机拒绝和动图拦截都不新增图层或保存', as
   assert.match(editor.errorMessage, /动图|GIF|静态/);
 });
 
-test('裁剪回填选中新图层，丢失选中目标时清理；兼容撤销/重做不丢层', async () => {
+test('裁剪回填选中新图层，删除后保存重载不复活', async () => {
   const h = harness();
   let editor = await h.ready();
   const next = h.getDisk();
@@ -423,9 +440,6 @@ test('裁剪回填选中新图层，丢失选中目标时清理；兼容撤销/�
   editor = h.render();
   assert.equal(editor.selectedElement.id, text.id);
   editor.deleteSelectedElement();
-  editor.undo();
-  assert.equal(editor.getCurrentDraft().scenes.background.elements.length, 1);
-  editor.redo();
   assert.equal(editor.getCurrentDraft().scenes.background.elements.length, 0);
   await editor.saveNow();
   await editor.reloadDraft();
@@ -588,4 +602,138 @@ test('普通保存持久化展示纹理且不冒充印刷图；再次编辑同�
   editor.addTextElement('新设计');
   assert.equal(editor.getCurrentDraft().exports.previewBackgroundTextureUri, undefined);
   assert.equal(editor.getCurrentDraft().exports.previewForegroundTextureUri, undefined);
+});
+
+test('焦点刷新读取期间的新编辑不被旧磁盘快照覆盖', async () => {
+  const h = harness();
+  const editor = await h.ready();
+  const task = deferred();
+  h.readTask(task);
+  const reloading = editor.reloadDraft();
+  editor.addTextElement('读取期间的新文字');
+  task.resolve(h.getDisk());
+  assert.equal(await reloading, null);
+  assert.equal(editor.getCurrentDraft().scenes.background.elements[0].text, '读取期间的新文字');
+});
+
+test('焦点刷新在卸载或换草稿后晚到，不再回填旧文档', async () => {
+  for (const mode of ['unmount', 'switch']) {
+    const h = harness();
+    const editor = await h.ready();
+    const old = h.getDisk();
+    const task = deferred(); h.readTask(task);
+    const reloading = editor.reloadDraft();
+    if (mode === 'unmount') h.unmount();
+    else {
+      const next = h.queries.createEmptyDraft({ modelName: '另一个草稿' });
+      h.setDisk(next); h.render({ draftId: next.draftId }); await settle();
+    }
+    task.resolve(old);
+    assert.equal(await reloading, null);
+    if (mode === 'switch') assert.equal(editor.getCurrentDraft().product.modelName, '另一个草稿');
+  }
+});
+
+
+test('相册等待期间的文字编辑保留并保存最新内容', async () => {
+  const h = harness();
+  let editor = await h.ready();
+  const picker = deferred();
+  h.picker(picker.promise);
+  const importing = editor.addImageFromPicker();
+  editor.addTextElement('选图期间');
+  picker.resolve({ canceled: false, assets: [{ uri: 'file:///picked.png', width: 100, height: 100 }] });
+  assert.equal(await importing, true);
+  editor = h.render();
+  assert.equal(editor.draft.scenes.background.elements.length, 2);
+  assert.equal(h.getDisk().scenes.background.elements.length, 2);
+
+  assert.equal(editor.draft.scenes.background.elements[0].text, '选图期间');
+});
+
+test('素材准备期间的新文字不会被整份仓储结果覆盖', async () => {
+  const h = harness();
+  let editor = await h.ready();
+  const task = deferred(); h.importTask(task);
+  h.picker({ canceled: false, assets: [{ uri: 'file:///picked.png', width: 100, height: 100 }] });
+  const importing = editor.addImageFromPicker();
+  await settle();
+  editor.addTextElement('复制期间');
+  task.resolve();
+  assert.equal(await importing, true);
+  editor = h.render();
+  assert.equal(editor.draft.scenes.background.elements.length, 2);
+  assert.equal(h.getDisk().scenes.background.elements.length, 2);
+});
+
+test('选图后卸载拒绝晚到结果，重复点击只启动一次', async () => {
+  const h = harness();
+  const editor = await h.ready();
+  const picker = deferred(); h.picker(picker.promise);
+  const importing = editor.addImageFromPicker();
+  assert.equal(await editor.addImageFromPicker(), false);
+  h.unmount();
+  picker.resolve({ canceled: false, assets: [{ uri: 'file:///picked.png', width: 100, height: 100 }] });
+  assert.equal(await importing, false);
+  assert.equal(h.saved.length, 0);
+});
+
+
+test('确认抠图等待期间的新位置和其他文字仅通过增量合并', async () => {
+  const h = harness();
+  let editor = await h.ready();
+  h.picker({ canceled: false, assets: [{ uri: 'file:///picked.png', width: 100, height: 100 }] });
+  await editor.addImageFromPicker(); editor = h.render();
+  const imageId = editor.selectedElement.id;
+  const task = deferred(); h.importTask(task);
+  const confirming = editor.confirmSelectedImageCutout({ elementId: imageId, sourceAssetId: 'imported-asset', remoteUri: 'https://cutout.png' });
+  await settle();
+  editor.beginElementGesture(); editor.updateSelectedTransform({ x: 62 }); editor.finishElementGesture();
+  editor.addTextElement('抠图等待期间');
+  task.resolve();
+  assert.equal((await confirming).status, 'success');
+  editor = h.render();
+  const image = editor.draft.scenes.background.elements.find(item => item.id === imageId);
+  assert.equal(image.type, 'cutout');
+  assert.equal(image.transform.x, 62);
+  assert.equal(editor.draft.scenes.background.elements.length, 2);
+  assert.equal(h.getDisk().scenes.background.elements.find(item => item.id === imageId).transform.x, 62);
+});
+
+
+test('新编辑器不暴露历史栈、独立图库与待确认图库入口', async () => {
+  const h = harness();
+  const editor = await h.ready();
+  for (const key of ['undo', 'redo', 'canUndo', 'canRedo', 'cutoutLibraryAssets', 'pendingCutoutAsset', 'addCutoutToCanvas', 'dismissPendingCutout', 'removeCutoutAsset', 'addCutoutFromPicker']) {
+    assert.equal(Object.hasOwn(editor, key), false, key);
+  }
+  assert.equal(typeof editor.cutoutSelectedImage, 'function');
+  assert.equal(typeof editor.confirmSelectedImageCutout, 'function');
+});
+
+test('手势提交只更新开始时的目标，保留期间新建的其他图层', async () => {
+  const h = harness(); let editor = await h.ready();
+  editor.addTextElement('手势目标'); editor = h.render();
+  const targetId = editor.selectedElement.id;
+  editor.beginElementGesture(); editor.updateSelectedTransform({ x: 91 });
+  editor.addTextElement('期间新增'); editor.finishElementGesture();
+  const draft = editor.getCurrentDraft();
+  assert.equal(draft.scenes.background.elements.find(item => item.id === targetId).transform.x, 91);
+  assert.equal(draft.scenes.background.elements.length, 2);
+  assert.equal(draft.scenes.background.elements[1].text, '期间新增');
+});
+
+for (const action of ['delete', 'lock', 'scene']) test('手势期间' + action + '后拒绝晚到变换', async () => {
+  const h = harness(); let editor = await h.ready();
+  editor.addTextElement('目标'); editor = h.render();
+  const target = clone(editor.selectedElement);
+  editor.beginElementGesture(); editor.updateSelectedTransform({ x: 123 });
+  if (action === 'delete') editor.deleteElementById(target.id);
+  if (action === 'lock') editor.toggleSelectedLocked();
+  if (action === 'scene') editor.selectScene('foreground');
+  editor.finishElementGesture();
+  const element = editor.getCurrentDraft().scenes.background.elements.find(item => item.id === target.id);
+  if (action === 'delete') assert.equal(element, undefined);
+  else assert.equal(element.transform.x, target.transform.x);
+  assert.equal(h.render().activeTransformOverride, undefined);
 });

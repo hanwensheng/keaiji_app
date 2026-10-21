@@ -10,7 +10,7 @@ import { applyDraftProductSelection, resetDraftForCraftMode, resetDraftForDevice
 import { clearDraftRenderedImages } from './rendered-images';
 import { resetDraftAssetsDirectory } from './files';
 import {
-  saveDiyDraft,
+  updatePersistedDiyDraft,
   loadDiyDraft,
   createDiyDraft,
   setActiveDiyDraftId,
@@ -18,6 +18,13 @@ import {
   clearActiveDiyDraftId,
   readDiyDraftIndex,
 } from './storage';
+
+/** 产品字段仅颜色列表为嵌套结构；固定排队输入，并保留显式 undefined 清空字段。 */
+function snapshotProductPatch<T extends Partial<DiyDraftProduct>>(patch: T): T {
+  const snapshot = { ...patch };
+  if (patch.colorVariants) snapshot.colorVariants = patch.colorVariants.map(variant => ({ ...variant }));
+  return snapshot;
+}
 
 /**
  * 清空依赖商品选择的 DIY 编辑内容与派生文件。
@@ -36,8 +43,6 @@ function clearDraftEditorContent(draft: DiyDraft) {
   draft.exports.factoryTifTemplateKey = undefined;
   draft.exports.factoryTifError = undefined;
   // factoryComposite* 已由 clearDraftRenderedImages -> resetDraftFactoryComposite 统一清空。
-  draft.pendingCutoutAssetId = undefined;
-  draft.pendingCutoutSceneKey = undefined;
   draft.activeScene = draft.product.craftMode === 'dual' ? 'background' : 'foreground';
   draft.status = 'editing';
   resetDraftAssetsDirectory(draft.draftId);
@@ -181,11 +186,14 @@ async function refreshDraftModelAssets(
   draft: DiyDraft,
   patch: Partial<DiyDraftModelPatch>
 ) {
-  if (!applyLatestDraftModelAssets(draft, patch)) {
-    return draft;
-  }
-
-  return saveDiyDraft(draft);
+  const snapshot = snapshotProductPatch(patch);
+  return updatePersistedDiyDraft(draft.draftId, async latest => {
+    // 目录补齐也按队首最新文档判断，不能把读取期间的旧机型资源覆盖到新机型。
+    if (latest.product.modelId !== draft.product.modelId || latest.product.modelName !== draft.product.modelName ||
+      latest.product.brandId !== draft.product.brandId || latest.product.brandName !== draft.product.brandName) return latest;
+    applyLatestDraftModelAssets(latest, snapshot);
+    return latest;
+  }, { skipUnchanged: true });
 }
 
 /**
@@ -372,42 +380,40 @@ export async function updateDraftProductSelection(
   draftId: string,
   patch: Partial<DiyDraftProduct>
 ) {
-  const draft = await loadDiyDraft(draftId);
-  if (!draft) return null;
-  applyDraftProductSelection(draft, patch);
-  return saveDiyDraft(draft);
+  // 参数也固定在调用时，等待其他写入期间不受页面对象后续修改影响。
+  const snapshot = snapshotProductPatch(patch);
+  return updatePersistedDiyDraft(draftId, async draft => {
+    applyDraftProductSelection(draft, snapshot);
+    return draft;
+  });
 }
 
 /**
  * 清空草稿中的设计内容，但保留草稿与机型信息。
  */
 export async function clearDraftDesign(draftId: string) {
-  const draft = await loadDiyDraft(draftId);
-
-  if (!draft) {
-    return null;
-  }
-
-  clearDraftEditorContent(draft);
-  draft.product.effectKey = undefined;
-  draft.product.effectId = undefined;
-  draft.product.effectLabel = undefined;
-  draft.product.effectPrice = undefined;
-  clearDraftMaterialSelection(draft);
-
-  return saveDiyDraft(draft);
+  return updatePersistedDiyDraft(draftId, async draft => {
+    clearDraftEditorContent(draft);
+    draft.product.effectKey = undefined;
+    draft.product.effectId = undefined;
+    draft.product.effectLabel = undefined;
+    draft.product.effectPrice = undefined;
+    clearDraftMaterialSelection(draft);
+    return draft;
+  });
 }
 
 /**
  * 切换草稿工艺模式，并重置当前设计内容。
  */
 export async function updateDraftCraftMode(draftId: string, craftMode: DiyCraftMode) {
-  const draft = await loadDiyDraft(draftId);
-  if (!draft) return null;
-  if (draft.product.craftMode === craftMode) return draft;
-  resetDraftForCraftMode(draft, craftMode);
-  resetDraftAssetsDirectory(draftId);
-  return saveDiyDraft(draft);
+  return updatePersistedDiyDraft(draftId, async latest => {
+    if (latest.product.craftMode !== craftMode) {
+      resetDraftForCraftMode(latest, craftMode);
+      resetDraftAssetsDirectory(draftId);
+    }
+    return latest;
+  }, { skipUnchanged: true });
 }
 
 /**
@@ -423,9 +429,10 @@ export async function replaceDraftDevice(
     caseModelGlbUri?: string; modelId?: string; modelName: string; brandName?: string;
   }
 ) {
-  const draft = await loadDiyDraft(draftId);
-  if (!draft) return null;
-  resetDraftForDevice(draft, params);
-  resetDraftAssetsDirectory(draftId);
-  return saveDiyDraft(draft);
+  const snapshot = snapshotProductPatch(params);
+  return updatePersistedDiyDraft(draftId, async draft => {
+    resetDraftForDevice(draft, snapshot);
+    resetDraftAssetsDirectory(draftId);
+    return draft;
+  });
 }

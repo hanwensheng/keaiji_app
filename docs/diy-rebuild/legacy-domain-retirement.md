@@ -47,13 +47,13 @@
 | use-editor-mutations.ts | applyDraftMutation、场景修改、透明度、20 层校验 | 修改在克隆上执行；到顶/到底空操作不废弃成图或记历史 |
 | commands.ts | 纯克隆/摘要更新/成图失效 | 不直接调用 React setter、文件系统或保存 |
 | save-lifecycle.ts | 实际自动保存、手动保存、提交导出与预览 URI 回填 | 450ms 防抖不驱动手动 loading；手动保存共享 Promise；提交不下单 |
-| use-editor-transform.ts | 手势快照、临时变换、结束提交、翻转 | 中途不把手势指向另一层；翻转合并临时变换再一次写回 |
+| use-editor-transform.ts | 目标身份事务、临时变换、统一命令提交、翻转 | 中途不把手势指向另一层；翻转合并临时变换再一次写回 |
 | use-editor-layers.ts | 删除、复制、铺满、排序、隐藏与锁定 | 删除指定层仍校验当前选中 ID；复制受双场景预算约束 |
-| use-editor-text.ts | 文字内容、字体/颜色/宽度、图片描边、兼容贴纸新增 | 临时预览由页面持有，确认才写；描边关闭时清颜色来源 |
+| use-editor-text.ts | 文字内容、字体/颜色/宽度、图片描边 | 临时预览由页面持有，确认才写；描边关闭时清颜色来源 |
 | use-editor-images.ts | 相机/相册、动图拦截、素材插入、兼容裁剪导航 | 拒绝/取消不写入；导入前刷新持久化草稿，沿用有限照片授权 |
-| use-editor-cutout.ts | 当前图片抠图请求/确认、兼容待确认/图库操作 | 请求不改图层；确认才保存替换；同步锁 finally 释放 |
+| use-editor-cutout.ts | 当前图片抠图请求/确认，独立图库已删除 | 请求不改图层；确认才保存替换；同步锁 finally 释放 |
 | use-editor-product.ts | 产品/颜色选择与清空设计 | 仅保存成功回填编辑态，失效规则仍归产品领域 |
-| use-editor-history.ts | 兼容历史快照、撤销/重做 | 本轮隔离但未移除，手势事务快照与历史栈不是同一能力 |
+| use-editor-history.ts | 已于 2026-10-21 删除 | 不保留撤销/重做 API；目标身份手势事务独立保留 |
 | state.ts、types.ts | 纯查询/签名/失效辅助与编辑入参/事务类型 | 不新增持久化字段，不再放未接入的保存生命周期 helper |
 
 ## 4. 引用检查与删除准备
@@ -74,7 +74,7 @@ git diff --check
 
 1. 高：iOS/Android 单双层 × 裸壳/磁环对照通过，包含首次点击、手势/翻转、文字/描边/抠图、保存重开、最新预览/印刷、后台恢复及游客/短信登录回跳。
 2. 高：确认订单/工厂/缓存/设备/首页消费者仍使用 v3 新领域，印刷上传两张和提交≠下单保持；运行引用门禁、静态检查与完整回归。
-3. 中：独立删除 features/diy-editor，包含内部测试和废弃 sticker-repository.ts；保留新模块，不清除设备旧 v2 数据。重新执行检查与构建。本轮仅准备，尚未删除。
+3. 中：独立删除 features/diy-editor，包含内部测试和废弃 sticker-repository.ts；保留新模块，旧 v2 数据按 2026-10-21 用户约束无需兼容、允许清理。重新执行检查与构建。本轮仅准备，尚未删除。
 4. 中：新领域遗留的历史栈、贴纸类型/渲染分支及兼容抠图库按单独任务核对全部消费者再删除。旧目录删除不等于这些能力已清理，也不等于 G/H 的画布/导出目标已完成。
 
 ## 5. 验证边界与已有风险
@@ -90,3 +90,6 @@ git diff --check
 ~~~bash
 node --test --test-reporter=dot components/screens/craft/diy/image-crop/migration.test.mjs components/screens/craft/diy/workspace/*.test.mjs components/screens/craft/diy/workspace/components/*.test.mjs components/screens/craft/diy/workspace/export/*.test.mjs components/screens/craft/diy/workspace/save/*.test.mjs components/screens/craft/diy/workspace/navigation/*.test.mjs components/screens/craft/diy/workspace/submit/*.test.mjs features/diy/image/image-format.test.mjs features/diy/draft/storage.test.mjs features/diy/editor/editor.test.mjs
 ~~~
+
+
+2026-10-21 状态补充：以上第 5 节测试数量和风险描述属于原拆分批次历史留痕。当前新领域已删除历史栈/独立抠图库，贴纸新增入口已移除；手势身份事务和裁剪取消/失败临时图收口详见 [S7-D/E](./steps/s7-domain-refactor.md)。旧 features/diy-editor 及仍在用的画布/组件未整体删除，I3 仍需双端设备与契约验收后独立收口。

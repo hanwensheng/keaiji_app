@@ -6,7 +6,6 @@ import type {
   DiyDraftIndexItem,
   DiyDraft,
   DiyStoredDraft,
-  DiySceneKey,
   DiyDraftColorVariant,
   DiyCraftMode,
 } from '../document/types';
@@ -222,11 +221,6 @@ function isValidDiyDraftShape(parsed?: DiyStoredDraft | null): parsed is DiyStor
   );
 }
 
-/** 仅接受双场景的合法键，历史/损坏的待确认场景值按未指定处理。 */
-function normalizeDiySceneKey(value?: string): DiySceneKey | undefined {
-  return value === 'background' || value === 'foreground' ? value : undefined;
-}
-
 /**
  * 读取当前设备草稿索引。
  * 索引本身已经包含首页展示所需字段，这里不再逐个解析完整草稿文件，
@@ -396,9 +390,6 @@ export async function duplicateDiyDraft(draftId: string) {
     };
   });
 
-  nextDraft.pendingCutoutAssetId = nextDraft.pendingCutoutAssetId
-    ? assetIdMap.get(nextDraft.pendingCutoutAssetId) ?? nextDraft.pendingCutoutAssetId
-    : undefined;
   if (nextDraft.exports.renderedPreviewUri) {
     const previewExtension = resolveAssetExtension({ uri: nextDraft.exports.renderedPreviewUri });
     nextDraft.exports.renderedPreviewUri =
@@ -601,9 +592,10 @@ async function persistDiyDraftSnapshot(draft: DiyDraft) {
   return nextDraft;
 }
 
-/** 在同一写队列内重读并修改，上传晚到结果不能覆盖新设计或复活已删除草稿。 */
+/** 在同一写队列内重读并修改，供产品会话/上传等读改写流程复用。
+ * update 只修改传入文档；不得再次调用本草稿的公开读写 API，以免等待自身队列。 */
 export async function updatePersistedDiyDraft(draftId: string,
-  update: (latest: DiyDraft) => Promise<DiyDraft | null>) {
+  update: (latest: DiyDraft) => Promise<DiyDraft | null>, options?: { skipUnchanged?: boolean }) {
   const generation = draftStorageGeneration;
   const previous = draftSaveQueues.get(draftId) ?? Promise.resolve();
   const task = previous.catch(() => undefined).then(async () => {
@@ -611,9 +603,12 @@ export async function updatePersistedDiyDraft(draftId: string,
     if (!(await isDraftIdInCurrentScope(draftId))) return null;
     const latest = await loadDiyDraftFile(draftId);
     if (!latest) return null;
+    // 仅目录补齐/工艺选择等低频幂等操作启用，避免无变化刷新也重写文件和索引。
+    const before = options?.skipUnchanged ? JSON.stringify(latest) : undefined;
     const next = await update(latest);
     if (!next || next.draftId !== draftId || generation !== draftStorageGeneration || clearedDraftIds.has(draftId)) return null;
     if (!(await canWriteDraft(next)) || generation !== draftStorageGeneration || clearedDraftIds.has(draftId) || draftDeleteTasks.has(draftId)) return null;
+    if (before !== undefined && JSON.stringify(next) === before) return next;
     return persistDiyDraftSnapshot(next);
   });
   const entry = task.then(() => undefined, () => undefined);
@@ -628,6 +623,9 @@ export async function updatePersistedDiyDraft(draftId: string,
  * 不提供跨草稿事务，也不与页面截图/提交锁合并。
  */
 export async function saveDiyDraft(draft: DiyDraft) {
+  // 固定调用时的输入；排队期间调用方仍可继续修改自己的对象。
+  // 到队首才克隆会把尚未请求保存的修改混入本次落盘。
+  draft = cloneDraft(draft);
   const draftId = draft.draftId;
   const saveGeneration = draftStorageGeneration;
 
@@ -707,8 +705,6 @@ async function loadDiyDraftFile(draftId: string) {
       ...toDiyDocument(parsed),
       storageSession: draftStorageGeneration,
       assets: parsed.assets,
-      pendingCutoutAssetId: parsed.pendingCutoutAssetId,
-      pendingCutoutSceneKey: normalizeDiySceneKey(parsed.pendingCutoutSceneKey),
       summary: parsed.summary,
     };
 
@@ -727,6 +723,9 @@ async function loadDiyDraftFile(draftId: string) {
  */
 export async function loadDiyDraft(draftId: string) {
   const generation = draftStorageGeneration;
+  // 等待读取请求之前已登记的写入；队列内部使用 loadDiyDraftFile，避免自锁。
+  // 后续新增写入不延长本次等待，读取不持有全局锁或跨草稿锁。
+  await draftSaveQueues.get(draftId);
   await ensureCurrentDiyDraftSchema();
   if (!(await isDraftIdInCurrentScope(draftId))) {
     return null;

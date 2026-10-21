@@ -1,5 +1,7 @@
 import { Image } from 'react-native';
 import { deleteFileIfExists, IS_WEB } from '@/utils/file-system';
+import { prepareDiyCanvasVariantFiles } from './canvas-variant-files';
+export { adoptDiyCanvasVariantFile } from './canvas-variant-files';
 
 const tasks = new Map<string, Promise<string>>();
 const resolved = new Map<string, string>();
@@ -102,6 +104,8 @@ export function deleteDiyCanvasVariant(uri: string) {
  * 原生任务无法取消，代次使其晚到结果失效；队列仍等待它结束，不能并行解码。
  */
 export function retainDiyCanvasVariants(sourceUris?: readonly string[], flipVariantKeys?: readonly string[]) {
+  // 清理失败不阻断画布挂载；生成新图前还会重试，且不会发布未接管文件。
+  try { prepareDiyCanvasVariantFiles(); } catch (error) { console.warn('DIY 准备画布缓存目录失败', error); }
   // 每个持有者使用独立集合，即使来源相同也不能互相释放。
   const token = Symbol();
   owners.set(token, sourceUris ? { sources: new Set(sourceUris),

@@ -14,7 +14,7 @@ import {
 } from '../document/queries';
 import { DIY_MAX_TOTAL_ELEMENTS } from '../document/constants';
 import { resolveAssetExtension, ensureDraftDirectories, getDraftAssetsDirectory } from './files';
-import { loadDiyDraft, saveDiyDraft, readPersistedDraftAssets, assertCurrentDiyDraftAccess, getDiyDraftSessionVersion } from './storage';
+import { loadDiyDraft, updatePersistedDiyDraft, readPersistedDraftAssets, assertCurrentDiyDraftAccess, getDiyDraftSessionVersion } from './storage';
 import { uploadCutoutAssetToRemote, deleteRemoteCutoutAsset } from './cutout-service';
 import { clearDraftRenderedImages } from './rendered-images';
 import { persistDraftAssetPreview } from './asset-preview';
@@ -155,6 +155,8 @@ export async function addImageAssetToDraft(params: {
   kind?: DiyDraftAssetKind;
   /** 来源素材。 */
   derivedFromAssetId?: string;
+  /** 编辑页面离开/换草稿后不再提交晚到结果；已经开始的原生写入不能撤销。 */
+  isCancelled?: () => boolean;
 }) {
   const draft = await loadDiyDraft(params.draftId);
 
@@ -187,16 +189,17 @@ export async function addImageAssetToDraft(params: {
       height: savedAsset.height,
     });
 
-    prependDraftAsset(draft, savedAsset);
-    draft.scenes[params.scene].elements.push(nextElement);
-    draft.activeScene = params.scene;
-    clearDraftRenderedImages(draft);
-    draft.pendingCutoutAssetId = undefined;
-    draft.pendingCutoutSceneKey = undefined;
-    draft.status = 'editing';
-    draft.updatedAt = createNowIsoString();
-
-    const savedDraft = await saveDraftWithNewAsset(draft, savedAsset);
+    const savedDraft = await saveDraftWithNewAsset(draft, savedAsset, latest => {
+      // 复制/上传期间其他导入也可能成功，最终预算必须在同草稿队首校验。
+      if (!canAddDiyElement(latest, DIY_MAX_TOTAL_ELEMENTS)) return null;
+      prependDraftAsset(latest, savedAsset);
+      latest.scenes[params.scene].elements.push(nextElement);
+      latest.activeScene = params.scene;
+      clearDraftRenderedImages(latest);
+      latest.status = 'editing';
+      latest.updatedAt = createNowIsoString();
+      return latest;
+    }, params.isCancelled);
     if (!savedDraft) return null;
 
     return {
@@ -233,10 +236,15 @@ export async function discardUnreferencedDraftAssets(draftId: string, assets: Di
 }
 
 /** 删除/清空会让旧保存跳过；只有素材实际写入 JSON 才能报告导入成功。 */
-export async function saveDraftWithNewAsset(draft: DiyDraft, asset: DiyDraftAsset) {
+export async function saveDraftWithNewAsset(draft: DiyDraft, asset: DiyDraftAsset,
+  mutate: (latest: DiyDraft) => DiyDraft | null, isCancelled?: () => boolean) {
   try {
-    const saved = await saveDiyDraft(draft);
-    if ((await readPersistedDraftAssets(draft.draftId)).some((item) => item.id === asset.id)) {
+    const saved = await updatePersistedDiyDraft(draft.draftId, async latest => {
+      // 原生复制无法取消；账号/商品切换后的旧任务只回收自己的文件，不写入新会话。
+      if (isCancelled?.() || latest.storageSession !== draft.storageSession || JSON.stringify(latest.product) !== JSON.stringify(draft.product)) return null;
+      return mutate(latest);
+    });
+    if (saved && (await readPersistedDraftAssets(draft.draftId)).some((item) => item.id === asset.id)) {
       return saved;
     }
     await discardUnreferencedDraftAssets(draft.draftId, [asset]);
@@ -269,15 +277,15 @@ export async function removeDraftAsset(params: {
     return draft;
   }
 
-  removeDraftAssetReference(draft, params.assetId);
-
-  clearDraftRenderedImages(draft);
-  draft.status = 'editing';
-  draft.updatedAt = createNowIsoString();
-
-  let savedDraft: DiyDraft;
+  let savedDraft: DiyDraft | null;
   try {
-    savedDraft = await saveDiyDraft(draft);
+    savedDraft = await updatePersistedDiyDraft(params.draftId, async latest => {
+      removeDraftAssetReference(latest, params.assetId);
+      clearDraftRenderedImages(latest);
+      latest.status = 'editing';
+      latest.updatedAt = createNowIsoString();
+      return latest;
+    });
   } finally {
     // JSON 失败保留旧引用；仅索引失败时 JSON 已移除素材，仍应清理私有文件。
     await waitForDiyExportAssetLeases([targetAsset.uri, targetAsset.previewUri]);
@@ -299,14 +307,10 @@ export function prependDraftAsset(draft: DiyDraft, asset: DiyDraftAsset) {
   return draft;
 }
 
-/** 同时移除双场景引用及待确认状态，防止删除素材后留下悬空 assetId。 */
+/** 同时移除双场景引用，防止删除素材后留下悬空 assetId。 */
 export function removeDraftAssetReference(draft: DiyDraft, assetId: string) {
   draft.assets = draft.assets.filter((item) => item.id !== assetId);
   draft.scenes.background.elements = draft.scenes.background.elements.filter((item) => item.type === 'text' || item.type === 'sticker' || item.assetId !== assetId);
   draft.scenes.foreground.elements = draft.scenes.foreground.elements.filter((item) => item.type === 'text' || item.type === 'sticker' || item.assetId !== assetId);
-  if (draft.pendingCutoutAssetId === assetId) {
-    draft.pendingCutoutAssetId = undefined;
-    draft.pendingCutoutSceneKey = undefined;
-  }
   return draft;
 }

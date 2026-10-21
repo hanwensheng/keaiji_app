@@ -24,11 +24,10 @@ import type {
   useEditorState,
 } from './use-editor-state';
 
-/** 截图不关心活动场景，持久化回填却必须保留它及待确认抠图状态。
+/** 截图不关心活动场景，持久化回填却必须保留它。
  * 不比较成图 URI/updatedAt，保存自身产生的派生字段不应造成版本循环。 */
 function createSaveSignature(draft: DiyDraft) {
-  return JSON.stringify({ input: createExportSignature(draft), activeScene: draft.activeScene,
-    pendingCutoutAssetId: draft.pendingCutoutAssetId, pendingCutoutSceneKey: draft.pendingCutoutSceneKey });
+  return JSON.stringify({ input: createExportSignature(draft), activeScene: draft.activeScene });
 }
 
 export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditorState>,
@@ -261,10 +260,19 @@ export function useEditorSaveLifecycle(context: Pick<ReturnType<typeof useEditor
     [commitDraftState, draftRef, enqueueWrite, persistSnapshot]
   );
 
+  /** 素材异步流程的检查点；共用保存队列，但不改变用户手动保存的离开确认基线。 */
+  const persistCurrentDraft = useCallback(() => enqueueWrite(async () => {
+    const current = draftRef.current;
+    if (!current || !mountedRef.current) return null;
+    await persistSnapshot(cloneDraft(current));
+    return mountedRef.current && draftRef.current?.draftId === current.draftId ? draftRef.current : null;
+  }), [draftRef, enqueueWrite, persistSnapshot]);
+
   return {
     isSaving,
     saveNow,
     submitDraft,
     updateRenderedPreviewUri,
+    persistCurrentDraft,
   };
 }

@@ -3,7 +3,7 @@ import type {
   DiyElement,
   DiyTextElement,
   DiyImageElement,
-  DiyDraft,
+  DiySceneKey,
 } from '../document/types';
 
 /**
@@ -30,12 +30,12 @@ export type TextStylePatch = Partial<
 export type ImageOutlinePatch = Required<Pick<DiyImageElement, 'outlineColor' | 'outlineWidth'>> &
   Pick<DiyImageElement, 'outlineColorSource' | 'outlineCustomColor'>;
 
-/**
- * 拖拽开始时的快照数据。
- */
-export type GestureSnapshot = {
-  /** 操作前的草稿快照。 */
-  draft: DiyDraft;
+/** 单次手势的草稿/目标身份；临时变换独立存储，不保存整份文档历史。 */
+export type GestureTransaction = {
+  draftId: string;
+  storageSession?: number;
+  elementId: string;
+  scene: DiySceneKey;
 };
 
 export type ActiveTransformOverride = {

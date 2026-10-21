@@ -1,15 +1,12 @@
-/** 抠图操作：预览请求与确认写回分离，共用同步请求锁；兼容待确认图库行为不改变现有入口。 */
+/** 抠图操作：仅处理选中图片的预览请求和确认替换，共用同步请求锁。 */
 import {
   useState,
+  useEffect,
   useRef,
   useCallback,
 } from 'react';
 import {
-  addCutoutAssetToDraft,
-  clearPendingCutoutAsset,
-  removeDraftAsset,
   requestSelectedImageCutout,
-  saveDiyDraft,
   replaceImageWithCutoutResult,
 } from '../draft';
 import type {
@@ -18,153 +15,35 @@ import type {
 import {
   findDiyElementLocation,
 } from './state';
-import {
-  cloneDraft,
-} from '../document/queries';
+import { useEditorAssetMutation } from './use-editor-asset-mutation';
+import type { useEditorSaveLifecycle } from './save-lifecycle';
 import type {
   useEditorState,
 } from './use-editor-state';
-import type {
-  useEditorMutations,
-} from './use-editor-mutations';
-import type {
-  useEditorHistory,
-} from './use-editor-history';
 
-export function useEditorCutout(context: Pick<ReturnType<typeof useEditorState> & ReturnType<typeof useEditorMutations> & ReturnType<typeof useEditorHistory>,
+export function useEditorCutout(context: Pick<ReturnType<typeof useEditorState>,
 
   'draftRef'
-  | 'rejectElementAddition'
   | 'setErrorMessage'
-  | 'commitDraftState'
   | 'selectedElementIdRef'
-  | 'setUiState'
-  | 'pushHistorySnapshot'>) {
+  | 'commitDraftState'> & Pick<ReturnType<typeof useEditorSaveLifecycle>, 'persistCurrentDraft'>) {
   const {
     draftRef,
-    rejectElementAddition,
     setErrorMessage,
-    commitDraftState,
     selectedElementIdRef,
-    setUiState,
-    pushHistorySnapshot,
+    persistCurrentDraft,
   } = context;
 
+  const { capture, finish } = useEditorAssetMutation(context);
   const [isCuttingOut, setIsCuttingOut] = useState(false);
 
   /** 抠图请求与确认共用同步锁，防止同一帧重复发起；finally 必须释放。 */
   const cuttingOutRef = useRef(false);
-
-  /**
-   * 将图库中的抠图结果真正添加到目标编辑场景。
-   */
-  const addCutoutToCanvas = useCallback(
-    async (assetId: string) => {
-      const currentDraft = draftRef.current;
-
-      if (!currentDraft) {
-        return null;
-      }
-
-      if (rejectElementAddition(currentDraft)) {
-        return null;
-      }
-
-      const savedResult = await addCutoutAssetToDraft({
-        draftId: currentDraft.draftId,
-        assetId,
-      });
-
-      if (!savedResult) {
-        setErrorMessage('添加抠图失败，请稍后重试。');
-        return null;
-      }
-
-      commitDraftState(savedResult.draft);
-      selectedElementIdRef.current = savedResult.elementId;
-      setUiState((current) => ({
-        ...current,
-        activeTool: null,
-        selectedElementId: savedResult.elementId,
-      }));
-
-      return savedResult;
-    },
-    [commitDraftState, rejectElementAddition, draftRef, setErrorMessage, selectedElementIdRef, setUiState]
-  );
-
-  /**
-   * 关闭抠图完成确认态，并丢弃这次未确认添加的抠图结果。
-   */
-  const dismissPendingCutout = useCallback(async () => {
-    const currentDraft = draftRef.current;
-
-    if (!currentDraft) {
-      return null;
-    }
-
-    const savedDraft = await clearPendingCutoutAsset(currentDraft.draftId);
-
-    if (savedDraft) {
-      commitDraftState(savedDraft);
-    }
-
-    return savedDraft;
-  }, [commitDraftState, draftRef]);
-
-  /**
-   * 删除抠图库中的单个结果素材，并同步移除画布上的关联元素。
-   */
-  const removeCutoutAsset = useCallback(
-    async (assetId: string) => {
-      const currentDraft = draftRef.current;
-
-      if (!currentDraft) {
-        return null;
-      }
-
-      const savedDraft = await removeDraftAsset({
-        draftId: currentDraft.draftId,
-        assetId,
-      });
-
-      if (!savedDraft) {
-        setErrorMessage('删除抠图失败，请稍后重试。');
-        return null;
-      }
-
-      commitDraftState(savedDraft);
-      const selectedElementStillExists = selectedElementIdRef.current
-        ? [
-            ...savedDraft.scenes.background.elements,
-            ...savedDraft.scenes.foreground.elements,
-          ].some((item) => item.id === selectedElementIdRef.current)
-        : false;
-      if (!selectedElementStillExists) {
-        selectedElementIdRef.current = undefined;
-      }
-      setUiState((current) => {
-        if (!current.selectedElementId) {
-          return current;
-        }
-
-        const stillExists = [
-          ...savedDraft.scenes.background.elements,
-          ...savedDraft.scenes.foreground.elements,
-        ].some((item) => item.id === current.selectedElementId);
-
-        return stillExists
-          ? current
-          : {
-              ...current,
-              selectedElementId: undefined,
-            };
-      });
-
-      return savedDraft;
-    },
-    [commitDraftState, draftRef, setErrorMessage, selectedElementIdRef, setUiState]
-  );
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   /** 请求当前选中图片的抠图预览，不修改草稿或画布。 */
   const cutoutSelectedImage = useCallback(async () => {
@@ -180,6 +59,8 @@ export function useEditorCutout(context: Pick<ReturnType<typeof useEditorState> 
       return null;
     }
 
+    const guard = capture();
+    if (!guard) return null;
     const selectedImageElement = selectedLocation.element;
     const sourceAsset = currentDraft.assets.find(
       (item) => item.id === selectedImageElement.assetId
@@ -194,11 +75,14 @@ export function useEditorCutout(context: Pick<ReturnType<typeof useEditorState> 
     setIsCuttingOut(true);
 
     try {
+      await persistCurrentDraft();
+      if (!guard.isCurrent()) return null;
       const preparedCutout = await requestSelectedImageCutout({
         draftId: currentDraft.draftId,
         elementId: selectedImageElement.id,
       });
 
+      if (!guard.isCurrent()) return null;
       if (!preparedCutout) {
         throw new Error('抠图失败，请稍后重试。');
       }
@@ -210,6 +94,7 @@ export function useEditorCutout(context: Pick<ReturnType<typeof useEditorState> 
         preparedCutout,
       };
     } catch (error) {
+      if (!guard.isCurrent()) return null;
       return {
         status: 'failure' as const,
         sourceUri: sourceAsset.uri,
@@ -220,9 +105,9 @@ export function useEditorCutout(context: Pick<ReturnType<typeof useEditorState> 
       };
     } finally {
       cuttingOutRef.current = false;
-      setIsCuttingOut(false);
+      if (mountedRef.current) setIsCuttingOut(false);
     }
-  }, [draftRef, selectedElementIdRef, setErrorMessage]);
+  }, [capture, persistCurrentDraft, draftRef, selectedElementIdRef, setErrorMessage]);
 
   /** 用户确认预览结果后，才将透明图写入草稿并替换当前图层。 */
   const confirmSelectedImageCutout = useCallback(
@@ -244,25 +129,31 @@ export function useEditorCutout(context: Pick<ReturnType<typeof useEditorState> 
         };
       }
 
-      const previousDraft = cloneDraft(currentDraft);
+      const guard = capture();
+      if (!guard) return null;
       cuttingOutRef.current = true;
       setIsCuttingOut(true);
 
       try {
-        await saveDiyDraft(currentDraft);
+        await persistCurrentDraft();
+        if (!guard.isCurrent()) return null;
         const savedResult = await replaceImageWithCutoutResult({
           draftId: currentDraft.draftId,
           preparedCutout,
+          isCancelled: () => !guard.isCurrent(),
         });
 
+        if (!guard.isCurrent()) return null;
         if (!savedResult) {
           throw new Error('原始图片已变更，请重新发起抠图。');
         }
 
-        pushHistorySnapshot(previousDraft);
-        commitDraftState(savedResult.draft);
+        if (!await finish(savedResult, guard, preparedCutout.sourceAssetId)) {
+          throw new Error('原始图片已变更，请重新发起抠图。');
+        }
         return { status: 'success' as const };
       } catch (error) {
+        if (!guard.isCurrent()) return null;
         return {
           status: 'failure' as const,
           sourceUri: sourceAsset.uri,
@@ -273,18 +164,15 @@ export function useEditorCutout(context: Pick<ReturnType<typeof useEditorState> 
         };
       } finally {
         cuttingOutRef.current = false;
-        setIsCuttingOut(false);
+        if (mountedRef.current) setIsCuttingOut(false);
       }
     },
-    [commitDraftState, pushHistorySnapshot, draftRef]
+    [capture, finish, persistCurrentDraft, draftRef]
   );
 
   return {
     isCuttingOut,
-    addCutoutToCanvas,
     cutoutSelectedImage,
     confirmSelectedImageCutout,
-    dismissPendingCutout,
-    removeCutoutAsset,
   };
 }

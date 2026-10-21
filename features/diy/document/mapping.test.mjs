@@ -21,21 +21,18 @@ const constants = load('./constants.ts');
 const queries = load('./queries.ts', { './constants': constants, './text-layout': load('./text-layout.ts', { './constants': constants }) });
 const mapping = load('./mapping.ts');
 
-test('DiyStoredDraft 与 DiyDocument 映射完整保留输出、工厂和待确认字段', () => {
+test('DiyStoredDraft 与 DiyDocument 映射完整保留输出与工厂字段', () => {
   const draft = mapping.fromDiyDocument(queries.createEmptyDraft({ draftId: 'mapping-test', modelName: '测试机型', craftMode: 'dual' }));
   draft.renderedPreviewUri = 'file://preview';
   draft.printImg1Uri = 'file://print-1';
   draft.printImg2RemoteUri = 'https://example/print-2';
   draft.factoryCompositeStatus = 'ready';
   draft.factoryCompositeImg1Uri = 'file://factory-1';
-  draft.pendingCutoutAssetId = 'asset-pending';
-  draft.pendingCutoutSceneKey = 'foreground';
 
   const document = mapping.toDiyDocument(draft);
   assert.equal(document.exports.renderedPreviewUri, 'file://preview');
   assert.equal(document.exports.printImg2RemoteUri, 'https://example/print-2');
   assert.equal(document.exports.factoryCompositeImg1Uri, 'file://factory-1');
-  assert.equal(document.pendingCutoutAssetId, 'asset-pending');
   assert.equal(document.printImg1Uri, undefined);
 
   document.exports.printImg1Uri = 'file://new-print';
@@ -44,7 +41,6 @@ test('DiyStoredDraft 与 DiyDocument 映射完整保留输出、工厂和待确�
   const restored = mapping.fromDiyDocument(document);
   assert.equal(restored.printImg1Uri, 'file://new-print');
   assert.equal(restored.factoryCompositeStatus, 'ready');
-  assert.equal(restored.pendingCutoutSceneKey, 'foreground');
   assert.deepEqual(JSON.parse(JSON.stringify(restored)), JSON.parse(JSON.stringify({
     ...draft, printImg1Uri: 'file://new-print',
   })));

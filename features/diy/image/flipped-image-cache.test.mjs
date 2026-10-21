@@ -6,6 +6,7 @@ import ts from 'typescript';
 
 function load({ getSize, manipulateAsync }) {
   const native = {
+    './canvas-variant-files': { prepareDiyCanvasVariantFiles() {}, adoptDiyCanvasVariantFile: uri => uri },
     'react-native': { Image: { getSize } },
     '@/utils/file-system': { IS_WEB: false, deleteFileIfExists() {} },
     'expo-image-manipulator': { manipulateAsync, FlipType: { Horizontal: 'horizontal', Vertical: 'vertical' }, SaveFormat: { PNG: 'png' } },

@@ -7,6 +7,7 @@ import {
 } from './constants';
 import type {
   DiyDraft,
+  DiyDraftAsset,
   DiyElementTransform,
   DiyElement,
   DiyImageElement,
@@ -434,6 +435,29 @@ export function insertElement(element: DiyElement): DiyDraftCommand {
       // 新元素也要断开调用方临时对象，避免后续选中态修改反向污染草稿。
       const insertedElement = JSON.parse(JSON.stringify(element)) as DiyElement;
       next.scenes[element.scene].elements.push(insertedElement);
+    });
+  };
+}
+
+/** 异步素材结果只提交增量，不能用准备阶段的整份文档覆盖期间的新编辑。 */
+export function applyPreparedImageAsset(element: DiyElement, asset: DiyDraftAsset, sourceAssetId?: string): DiyDraftCommand {
+  return draft => {
+    if ((element.type !== 'image' && element.type !== 'cutout') || element.assetId !== asset.id) return null;
+    const location = findElement(draft, element.id);
+    const existing = location && draft.scenes[location.sceneKey].elements[location.index];
+    if (existing && (existing.type === 'image' || existing.type === 'cutout') && existing.assetId === asset.id) return draft;
+    if (sourceAssetId) {
+      if (!existing || existing.type !== 'image' || existing.assetId !== sourceAssetId) return null;
+    } else if (location || !canInsertDiyElement(draft)) return null;
+    return commit(draft, next => {
+      next.assets = [JSON.parse(JSON.stringify(asset)), ...next.assets.filter(item => item.id !== asset.id)];
+      if (location && sourceAssetId) {
+        const current = next.scenes[location.sceneKey].elements[location.index];
+        next.scenes[location.sceneKey].elements[location.index] = { ...current, type: 'cutout', assetId: asset.id, updatedAt: next.updatedAt } as DiyElement;
+      } else {
+        next.scenes[element.scene].elements.push(JSON.parse(JSON.stringify(element)));
+      }
+      next.status = 'editing';
     });
   };
 }

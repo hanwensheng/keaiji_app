@@ -28,6 +28,7 @@ function setup(bytes, { bounded, nativeFailure = false, headerFailure = false } 
           readFileHeaderBytes: async (_uri, length) => headerFailure ? null : bytes.subarray(0, length),
           readFileBytes: async uri => { reads++; readUris.push(uri); return uri === 'file:///bounded.png' ? bounded : bytes; } };
         if (name === './canvas-variant-cache') return {
+          adoptDiyCanvasVariantFile: uri => uri,
           resolveDiyCanvasImageSize: async () => ({ width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }),
           resolveDiyCanvasVariant: (_key, _uri, create) => create(),
           retainDiyCanvasVariants: () => { owners++; return () => { owners--; }; },

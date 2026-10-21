@@ -9,23 +9,18 @@ import {
 import type {
   useEditorState,
 } from './use-editor-state';
-import type {
-  useEditorHistory,
-} from './use-editor-history';
 
-export function useEditorProduct(context: Pick<ReturnType<typeof useEditorState> & ReturnType<typeof useEditorHistory>,
+export function useEditorProduct(context: Pick<ReturnType<typeof useEditorState>,
 
   'draftRef'
   | 'commitDraftState'
   | 'selectedElementIdRef'
-  | 'setUiState'
-  | 'clearHistory'>) {
+  | 'setUiState'>) {
   const {
     draftRef,
     commitDraftState,
     selectedElementIdRef,
     setUiState,
-    clearHistory,
   } = context;
 
   /**
@@ -97,11 +92,10 @@ export function useEditorProduct(context: Pick<ReturnType<typeof useEditorState>
         previewVisible: false,
         selectedElementId: undefined,
       });
-      clearHistory();
     }
 
     return savedDraft;
-  }, [commitDraftState, draftRef, selectedElementIdRef, setUiState, clearHistory]);
+  }, [commitDraftState, draftRef, selectedElementIdRef, setUiState]);
 
   return {
     syncProductSelection,

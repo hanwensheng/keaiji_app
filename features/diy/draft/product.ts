@@ -34,8 +34,6 @@ export function resetDraftForCraftMode(draft: DiyDraft, craftMode: DiyCraftMode)
   draft.scenes.foreground.elements = [];
   draft.scenes.foreground.backgroundOpacity = craftMode === 'dual' ? DIY_DEFAULT_DUAL_BACKGROUND_OPACITY : 1;
   draft.assets = [];
-  draft.pendingCutoutAssetId = undefined;
-  draft.pendingCutoutSceneKey = undefined;
   draft.activeScene = craftMode === 'dual' ? 'background' : 'foreground';
   draft.status = 'editing';
   invalidateOutput(draft);
@@ -63,8 +61,6 @@ function clearDesign(draft: DiyDraft) {
   draft.scenes.background.elements = [];
   draft.scenes.foreground.elements = [];
   draft.assets = [];
-  draft.pendingCutoutAssetId = undefined;
-  draft.pendingCutoutSceneKey = undefined;
   invalidateOutput(draft);
 }
 

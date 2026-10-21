@@ -3,16 +3,11 @@ import {
   useCallback,
 } from 'react';
 import {
-  cloneDraft,
   clamp,
-  replaceSceneElement,
-  createNowIsoString,
-  buildDraftSummary,
 } from '../document/queries';
 import {
   findDiyElementLocation,
   normalizeRotation,
-  clearDraftRenderedImagesSnapshot,
 } from './state';
 import {
   scaleTextScale,
@@ -20,7 +15,6 @@ import {
 } from '../document/commands';
 import type {
   DiyElement,
-  DiyDraft,
 } from '../document/types';
 import {
   DIY_MAX_IMAGE_ELEMENT_SCALE,
@@ -38,45 +32,41 @@ import type {
   useEditorState,
 } from './use-editor-state';
 import type {
-  useEditorHistory,
-} from './use-editor-history';
-import type {
   useEditorMutations,
 } from './use-editor-mutations';
 
-export function useEditorTransform(context: Pick<ReturnType<typeof useEditorState> & ReturnType<typeof useEditorHistory> & ReturnType<typeof useEditorMutations>,
+export function useEditorTransform(context: Pick<ReturnType<typeof useEditorState> & ReturnType<typeof useEditorMutations>,
 
   'draftRef'
-  | 'gestureSnapshotRef'
+  | 'gestureTransactionRef'
   | 'selectedElementIdRef'
   | 'activeTransformOverrideRef'
   | 'setActiveTransformOverride'
-  | 'pushHistorySnapshot'
-  | 'applyDraftCommand'
-  | 'setDraft'>) {
+  | 'applyDraftCommand'>) {
   const {
     draftRef,
-    gestureSnapshotRef,
+    gestureTransactionRef,
     selectedElementIdRef,
     activeTransformOverrideRef,
     setActiveTransformOverride,
-    pushHistorySnapshot,
     applyDraftCommand,
-    setDraft,
   } = context;
 
   /**
    * 开始元素拖拽/缩放手势。
    */
   const beginElementGesture = useCallback(() => {
-    if (draftRef.current && !gestureSnapshotRef.current) {
-      gestureSnapshotRef.current = {
-        draft: cloneDraft(draftRef.current),
-      };
-    }
-
-    const selectedLocation = findDiyElementLocation(draftRef.current, selectedElementIdRef.current);
-    if (selectedLocation) {
+    const currentDraft = draftRef.current;
+    const selectedLocation = findDiyElementLocation(currentDraft, selectedElementIdRef.current);
+    if (currentDraft && selectedLocation) {
+      if (!gestureTransactionRef.current) {
+        gestureTransactionRef.current = {
+          draftId: currentDraft.draftId,
+          storageSession: currentDraft.storageSession,
+          elementId: selectedLocation.element.id,
+          scene: currentDraft.activeScene,
+        };
+      }
       const nextOverride = {
         elementId: selectedLocation.element.id,
         transform: selectedLocation.element.transform,
@@ -87,7 +77,7 @@ export function useEditorTransform(context: Pick<ReturnType<typeof useEditorStat
       activeTransformOverrideRef.current = nextOverride;
       setActiveTransformOverride(nextOverride);
     }
-  }, [draftRef, gestureSnapshotRef, selectedElementIdRef, activeTransformOverrideRef, setActiveTransformOverride]);
+  }, [draftRef, gestureTransactionRef, selectedElementIdRef, activeTransformOverrideRef, setActiveTransformOverride]);
 
   /** 保持图片比例及原越界规则，将位置/尺寸/旋转限定在当前画布允许范围。 */
   const resolveTransformPatch = useCallback(
@@ -199,56 +189,27 @@ export function useEditorTransform(context: Pick<ReturnType<typeof useEditorStat
   );
 
   /**
-   * 结束元素手势并补记一条历史记录。
+   * 结束元素手势并提交当前临时变换。
    */
   const finishElementGesture = useCallback(() => {
-    const snapshot = gestureSnapshotRef.current;
+    const transaction = gestureTransactionRef.current;
     const currentDraft = draftRef.current;
     const override = activeTransformOverrideRef.current;
-    let nextDraftAfterOverride: DiyDraft | null = currentDraft;
-
-    if (snapshot && currentDraft) {
-      const before = JSON.stringify(snapshot.draft.scenes);
-      const draftForCompare = override
-        ? (() => {
-            const nextDraft = cloneDraft(currentDraft);
-            const location = findDiyElementLocation(nextDraft, override.elementId);
-            if (location) {
-              nextDraft.scenes[location.sceneKey] = replaceSceneElement(
-                nextDraft.scenes[location.sceneKey],
-                override.elementId,
-                (element) => ({
-                  ...element,
-                  transform: override.transform,
-                  ...(element.type === 'text' && override.textScale !== undefined
-                    ? { textScale: override.textScale }
-                    : {}),
-                })
-              );
-            }
-            return nextDraft;
-          })()
-        : currentDraft;
-      const after = JSON.stringify(draftForCompare.scenes);
-
-      if (before !== after) {
-        pushHistorySnapshot(snapshot.draft);
-      }
-
-      if (override) {
-        nextDraftAfterOverride = draftForCompare;
-        clearDraftRenderedImagesSnapshot(nextDraftAfterOverride);
-        nextDraftAfterOverride.updatedAt = createNowIsoString();
-        nextDraftAfterOverride.summary = buildDraftSummary(nextDraftAfterOverride);
-        draftRef.current = nextDraftAfterOverride;
-        setDraft(nextDraftAfterOverride);
-      }
+    // 只提交同一会话的原目标，目标删除、锁定或场景切换后不把旧手势写入另一图层。
+    if (transaction && currentDraft && override &&
+      transaction.draftId === currentDraft.draftId &&
+      transaction.storageSession === currentDraft.storageSession &&
+      transaction.scene === currentDraft.activeScene &&
+      transaction.elementId === override.elementId) {
+      applyDraftCommand(updateTransform(override.elementId, override.transform, {
+        textScale: override.textScale,
+      }));
     }
 
     activeTransformOverrideRef.current = undefined;
     setActiveTransformOverride(undefined);
-    gestureSnapshotRef.current = null;
-  }, [pushHistorySnapshot, gestureSnapshotRef, draftRef, activeTransformOverrideRef, setDraft, setActiveTransformOverride]);
+    gestureTransactionRef.current = null;
+  }, [applyDraftCommand, gestureTransactionRef, draftRef, activeTransformOverrideRef, setActiveTransformOverride]);
 
   /**
    * 翻转当前选中元素。
@@ -285,21 +246,19 @@ export function useEditorTransform(context: Pick<ReturnType<typeof useEditorStat
             ? !(currentTransform.flipY ?? false)
             : (currentTransform.flipY ?? false),
       };
-      // 命令不直接记历史：撤销快照必须回到手势开始前，覆盖临时变换与本次翻转。
+      // 临时变换与翻转经同一命令提交，画布和导出读取同一份状态。
       const applied = applyDraftCommand(
         updateTransform(selectedLocation.element.id, nextTransform, {
           textScale: pendingOverride?.textScale,
-        }),
-        { withHistory: false }
+        })
       );
       if (!applied) return;
 
-      pushHistorySnapshot(gestureSnapshotRef.current?.draft ?? currentDraft);
-      gestureSnapshotRef.current = null;
+      gestureTransactionRef.current = null;
       activeTransformOverrideRef.current = undefined;
       setActiveTransformOverride(undefined);
     },
-    [applyDraftCommand, pushHistorySnapshot, draftRef, activeTransformOverrideRef, selectedElementIdRef, gestureSnapshotRef, setActiveTransformOverride]
+    [applyDraftCommand, draftRef, activeTransformOverrideRef, selectedElementIdRef, gestureTransactionRef, setActiveTransformOverride]
   );
 
   return {

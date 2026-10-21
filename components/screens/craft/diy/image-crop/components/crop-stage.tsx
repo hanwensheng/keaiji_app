@@ -15,7 +15,6 @@ export function CropStage({
   northEastGesture,
   southWestGesture,
   southEastGesture,
-  mode,
 }: CropStageProps) {
   return (
         <View
@@ -201,7 +200,7 @@ export function CropStage({
                 color: 'rgba(255,255,255,0.72)',
                   fontSize: scaleSize(13),
               }}>
-                {mode === 'cutout' ? '正在准备抠图裁剪区域...' : '正在准备裁剪画布...'}
+                正在准备裁剪画布...
               </Text>
             </View>
           )}

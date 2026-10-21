@@ -1,5 +1,5 @@
 import { FlipType, SaveFormat, manipulateAsync } from 'expo-image-manipulator';
-import { resolveDiyCanvasImageSize, resolveDiyCanvasVariant } from './canvas-variant-cache';
+import { adoptDiyCanvasVariantFile, resolveDiyCanvasImageSize, resolveDiyCanvasVariant } from './canvas-variant-cache';
 
 // 仅供可见 SVG 编辑画布使用；高清印刷导出仍读取草稿原图并应用变换。
 const FLIP_PREVIEW_MAX_EDGE = 1536;
@@ -30,6 +30,6 @@ export function resolveDiyFlippedImageUri(uri: string, flipX: boolean, flipY: bo
       ...(flipY ? [{ flip: FlipType.Vertical }] : []),
     ];
     const result = await manipulateAsync(uri, actions, { compress: 1, format: SaveFormat.PNG });
-    return result.uri;
+    return adoptDiyCanvasVariantFile(result.uri);
   });
 }

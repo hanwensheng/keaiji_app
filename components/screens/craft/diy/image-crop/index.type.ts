@@ -6,7 +6,6 @@ export type DiyImageCropRouteParams = {
   model?: string | string[];
   brand?: string | string[];
   scene?: string | string[];
-  mode?: string | string[];
   imageUri?: string | string[];
   imageWidth?: string | string[];
   imageHeight?: string | string[];
@@ -27,5 +26,5 @@ export type CropPreset = {
 export type DiyImageCropViewModel = ReturnType<typeof useDiyImageCropLogic>;
 
 export type CropStageProps = Pick<DiyImageCropViewModel,
-  'scaleSize' | 'handleStageLayout' | 'stageHeight' | 'imageUri' | 'displayFrame' | 'cropRect' | 'moveGesture' | 'northWestGesture' | 'northEastGesture' | 'southWestGesture' | 'southEastGesture' | 'mode'
+  'scaleSize' | 'handleStageLayout' | 'stageHeight' | 'imageUri' | 'displayFrame' | 'cropRect' | 'moveGesture' | 'northWestGesture' | 'northEastGesture' | 'southWestGesture' | 'southEastGesture'
 >;

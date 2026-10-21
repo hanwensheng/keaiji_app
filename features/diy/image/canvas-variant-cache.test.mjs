@@ -8,6 +8,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 function load({ getSize = (_uri, success) => success(4000, 3000), manipulateAsync, web = false, deletionFails = false } = {}) {
   const deleted = [], calls = [], timers = new Map();
   const dependencies = {
+    './canvas-variant-files': { prepareDiyCanvasVariantFiles() {}, adoptDiyCanvasVariantFile: uri => uri },
     'react-native': { Image: { getSize } },
     '@/utils/file-system': { IS_WEB: web, deleteFileIfExists(uri) {
       deleted.push(uri);

@@ -3,7 +3,7 @@ import { getDiyDraftSessionVersion } from './storage';
  * 抠图服务边界：解析远端字段、限制上传尺寸与体积、上传及远端删除。
  * 不读写草稿；网络结果由 cutout 流程在用户确认后提交。
  */
-import { readRemoteString, readRemoteNumber, extractRemoteArray } from '@/utils/remote-data';
+import { readRemoteString, readRemoteNumber } from '@/utils/remote-data';
 import { readFileBytes, createMultipartFilePart, deleteFileIfExists } from '@/utils/file-system';
 import type { DiyDraftAsset } from '../document/types';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
@@ -36,45 +36,6 @@ const CUTOUT_UPLOAD_MIN_DIMENSION = 200;
 const readUnknownString = readRemoteString;
 
 const readUnknownNumber = readRemoteNumber;
-
-/** 统一图库列表字段，忽略缺少图片地址的记录；保留远端 ID 用于去重和删除。 */
-function parseRemoteCutoutItems(data: unknown): RemoteCutoutItem[] {
-  const source = extractRemoteArray<Record<string, unknown>>(data);
-
-  const mapped = source.map<RemoteCutoutItem | null>((item) => {
-      const remoteUri =
-        readUnknownString(item, ['cutoutImg', 'img', 'url', 'fileUrl']) || undefined;
-
-      if (!remoteUri) {
-        return null;
-      }
-
-      const remoteId = readUnknownString(item, ['pkId', 'id']) || undefined;
-
-      return {
-        remoteId,
-        remoteUri,
-        fileName: readUnknownString(item, ['fileName', 'name']) || undefined,
-        width: readUnknownNumber(item, ['width', 'imgWidth']),
-        height: readUnknownNumber(item, ['height', 'imgHeight']),
-      } satisfies RemoteCutoutItem;
-    });
-
-  return mapped.filter((item): item is RemoteCutoutItem => Boolean(item));
-}
-
-/** 获取远端图库记录；仅处理接口/字段，草稿去重与写回由 cutout 负责。 */
-export async function listRemoteCutoutItems() {
-  const result = await userCutoutApi.findAllBySearch(
-    { pageNum: 1, pageSize: 200 },
-    { skipAuthRefresh: true }
-  );
-  const payload = unwrapApiResult<unknown>(result, {
-    allowEmpty: true,
-    fallbackMessage: '加载抠图库失败。',
-  });
-  return parseRemoteCutoutItems(payload);
-}
 
 /** 统一上传接口返回的单条记录；缺少图片地址表示没有可用的抠图结果。 */
 function extractRemoteCutoutItem(data: unknown): RemoteCutoutItem | null {

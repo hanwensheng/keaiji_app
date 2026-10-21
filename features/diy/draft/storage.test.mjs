@@ -9,7 +9,9 @@ import ts from 'typescript';
 function createRuntime(web = false, previewOptions = {}, persisted = {}) {
   const values = persisted.values ?? new Map();
   const files = persisted.files ?? new Map([['file:///picked.png', new Uint8Array([1, 2, 3])]]);
+  const directories = new Set();
   const calls = [];
+  let draftWrites = 0;
   let loggedIn = true;
   let failWrite = false;
   let failDelete = false;
@@ -27,7 +29,16 @@ function createRuntime(web = false, previewOptions = {}, persisted = {}) {
     return { entered, release };
   }
   class Directory {
-    constructor(parent, name) { this.uri = (parent.uri ?? parent) + '/' + name; }
+    constructor(parent, name) { this.uri = name ? (parent.uri ?? parent) + '/' + name : (parent.uri ?? parent); }
+    get name() { return this.uri.split('/').at(-1); }
+    create() { directories.add(this.uri); }
+    list() {
+      const prefix = this.uri + '/';
+      return [...directories, ...files.keys()]
+        .filter(uri => uri.startsWith(prefix) && !uri.slice(prefix.length).includes('/'))
+        .map(uri => directories.has(uri) ? new Directory(uri) : new File(uri));
+    }
+    delete() { deleteDirectory(this); directories.delete(this.uri); }
   }
   class File {
     constructor(parent, name) { this.uri = name ? (parent.uri ?? parent) + '/' + name : parent; }
@@ -36,9 +47,16 @@ function createRuntime(web = false, previewOptions = {}, persisted = {}) {
     write(data) {
       if (failFileWrite) { failFileWrite = false; throw new Error('file write failed'); }
       files.set(this.uri, data);
+      if (this.uri.endsWith('/draft.json')) draftWrites++;
     }
     text() {
       if (failFileRead) { failFileRead = false; return Promise.reject(new Error('file read failed')); }
+      const held = heldReads.get(this.uri);
+      if (held) {
+        heldReads.delete(this.uri); held.started();
+        const snapshot = files.get(this.uri);
+        return held.gate.then(() => snapshot);
+      }
       return Promise.resolve(files.get(this.uri));
     }
     copy(target) {
@@ -50,6 +68,12 @@ function createRuntime(web = false, previewOptions = {}, persisted = {}) {
       if (previewOptions.failCopy && target.uri.endsWith('_preview.png')) throw new Error('copy failed');
       files.set(target.uri, files.get(this.uri));
     }
+    move(target) {
+      if (!this.exists) throw new Error('missing source');
+      files.set(target.uri, files.get(this.uri));
+      files.delete(this.uri);
+      this.uri = target.uri;
+    }
     delete() { files.delete(this.uri); }
   }
   const storage = {
@@ -59,6 +83,7 @@ function createRuntime(web = false, previewOptions = {}, persisted = {}) {
       if (held) { heldWrites.delete(key); held.started(); await held.gate; }
       if (failWrite) { failWrite = false; throw new Error('storage write failed'); }
       values.set(key, value);
+      if (key.startsWith('diy-documents-v3:')) draftWrites++;
     },
     removeItem: async key => {
       const held = heldRemovals.get(key);
@@ -75,14 +100,14 @@ function createRuntime(web = false, previewOptions = {}, persisted = {}) {
   };
   const mocks = {
     '@react-native-async-storage/async-storage': { default: storage },
-    'expo-file-system': { Directory, File },
+    'expo-file-system': { Directory, File, Paths: { cache: new Directory('file:///cache') } },
     'react-native': { Image: { prefetch: async () => true, getSize: (_uri, success) => success(...(previewOptions.size ?? [100, 120])) } },
     'expo-image-manipulator': {
       SaveFormat: { JPEG: 'jpeg', PNG: 'png' },
       manipulateAsync: async () => {
         calls.push('preview');
         if (previewOptions.fail) throw new Error('preview failed');
-        const uri = `file:///temporary-preview-${calls.length}.png`;
+        const uri = `file:///cache/temporary-preview-${calls.length}.png`;
         files.set(uri, new Uint8Array([7, 8]));
         return { uri, width: 1000, height: 1000 };
       },
@@ -132,7 +157,7 @@ function createRuntime(web = false, previewOptions = {}, persisted = {}) {
     vm.runInNewContext(code, {
       module, exports: module.exports, require: name => load(name, filename),
       console, Uint8Array, FormData: class { append() {} },
-      fetch: async () => ({ ok: !previewOptions.failFetch, status: 503, arrayBuffer: async () => new Uint8Array([4, 5]).buffer }),
+      fetch: async uri => ({ ok: !previewOptions.failFetch, status: 503, arrayBuffer: async () => { const held = heldReads.get(uri); if (held) { heldReads.delete(uri); held.started(); await held.gate; } return new Uint8Array([4, 5]).buffer; } }),
     }, { filename });
     return module.exports;
   };
@@ -144,6 +169,7 @@ function createRuntime(web = false, previewOptions = {}, persisted = {}) {
     lease: load('@/features/diy/export/asset-lease'),
     session: load('@/features/diy/draft/session'),
     values, files, calls,
+    get draftWrites() { return draftWrites; },
     logout: () => { loggedIn = false; },
     failNextWrite: () => { failWrite = true; },
     failNextDelete: () => { failDelete = true; },
@@ -236,9 +262,9 @@ test('抠图上传及确认保存失败清理新文件，保留原图层与变�
   const added = await r.assets.addImageAssetToDraft(params);
   const before = draftAssetFiles(r, draft.draftId);
   r.failNextUpload();
-  await assert.rejects(r.cutout.storePendingCutoutAsset(params), /抠图失败/);
+  await assert.rejects(r.cutout.requestSelectedImageCutout({ draftId: draft.draftId, elementId: added.elementId }), /抠图失败/);
   assert.deepEqual(draftAssetFiles(r, draft.draftId), before);
-  assert.equal([...r.files.keys()].some(uri => uri.startsWith('file:///temporary-preview-')), false);
+  assert.equal([...r.files.keys()].some(uri => uri.startsWith('file:///cache/')), false);
   const preparedCutout = await r.cutout.requestSelectedImageCutout({ draftId: draft.draftId, elementId: added.elementId });
   r.failNextFileWrite();
   await assert.rejects(r.cutout.replaceImageWithCutoutResult({ draftId: draft.draftId, preparedCutout }), /file write failed/);
@@ -246,38 +272,38 @@ test('抠图上传及确认保存失败清理新文件，保留原图层与变�
   assert.equal((await r.storage.loadDiyDraft(draft.draftId)).scenes.foreground.elements[0].type, 'image');
 });
 
-test('取消待确认抠图先保存引用，保存失败保留文件，重试才清理', async () => {
+test('删除素材先保存引用，保存失败保留文件，重试才清理', async () => {
   const r = createRuntime(false, { size: [6000, 4000] });
   const draft = await r.storage.createDiyDraft({ modelName: 'test' });
-  const pending = await r.cutout.storePendingCutoutAsset({ draftId: draft.draftId, scene: 'background',
-    asset: { uri: 'file:///picked.png', width: 100, height: 100 } });
+  const added = await r.assets.addImageAssetToDraft({ draftId: draft.draftId, scene: 'background', asset: { uri: 'file:///picked.png', width: 100, height: 100 } });
   const before = draftAssetFiles(r, draft.draftId);
   r.failNextFileWrite();
-  await assert.rejects(r.cutout.clearPendingCutoutAsset(draft.draftId), /file write failed/);
+  await assert.rejects(r.assets.removeDraftAsset({ draftId: draft.draftId, assetId: added.asset.id }), /file write failed/);
   assert.deepEqual(draftAssetFiles(r, draft.draftId), before);
-  assert.equal((await r.storage.loadDiyDraft(draft.draftId)).pendingCutoutAssetId, pending.asset.id);
-  await r.cutout.clearPendingCutoutAsset(draft.draftId);
+  assert.equal((await r.storage.loadDiyDraft(draft.draftId)).assets[0].id, added.asset.id);
+  await r.assets.removeDraftAsset({ draftId: draft.draftId, assetId: added.asset.id });
   assert.deepEqual(draftAssetFiles(r, draft.draftId), []);
 });
 
-test('待确认抠图索引失败只保留 JSON 引用的结果，不遗留上传源', async () => {
+test('抠图替换索引失败只保留 JSON 引用的透明图和原图', async () => {
   const r = createRuntime(false, { size: [6000, 4000] });
   const draft = await r.storage.createDiyDraft({ modelName: 'test' });
+  const added = await r.assets.addImageAssetToDraft({ draftId: draft.draftId, scene: 'background', asset: { uri: 'file:///picked.png', width: 100, height: 100 } });
+  const prepared = await r.cutout.requestSelectedImageCutout({ draftId: draft.draftId, elementId: added.elementId });
   r.failNextWrite();
-  await assert.rejects(r.cutout.storePendingCutoutAsset({ draftId: draft.draftId, scene: 'background',
-    asset: { uri: 'file:///picked.png', width: 100, height: 100 } }), /storage write failed/);
+  await assert.rejects(r.cutout.replaceImageWithCutoutResult({ draftId: draft.draftId, preparedCutout: prepared }), /storage write failed/);
   const restored = await r.storage.loadDiyDraft(draft.draftId);
-  assert.equal(restored.assets.length, 1);
-  assert.deepEqual(draftAssetFiles(r, draft.draftId), [restored.assets[0].uri, restored.assets[0].previewUri].sort());
+  assert.equal(restored.assets.length, 2);
+  assert.equal(restored.scenes.background.elements[0].type, 'cutout');
+  assert.deepEqual(draftAssetFiles(r, draft.draftId), Array.from(restored.assets).flatMap(asset => [asset.uri, asset.previewUri]).filter(Boolean).sort());
 });
 
-test('取消时 JSON 已移除素材而索引失败，仍清理未引用文件', async () => {
+test('删除时 JSON 已移除素材而索引失败，仍清理未引用文件', async () => {
   const r = createRuntime(false, { size: [6000, 4000] });
   const draft = await r.storage.createDiyDraft({ modelName: 'test' });
-  await r.cutout.storePendingCutoutAsset({ draftId: draft.draftId, scene: 'background',
-    asset: { uri: 'file:///picked.png', width: 100, height: 100 } });
+  const added = await r.assets.addImageAssetToDraft({ draftId: draft.draftId, scene: 'background', asset: { uri: 'file:///picked.png', width: 100, height: 100 } });
   r.failNextWrite();
-  await assert.rejects(r.cutout.clearPendingCutoutAsset(draft.draftId), /storage write failed/);
+  await assert.rejects(r.assets.removeDraftAsset({ draftId: draft.draftId, assetId: added.asset.id }), /storage write failed/);
   assert.equal((await r.storage.loadDiyDraft(draft.draftId)).assets.length, 0);
   assert.deepEqual(draftAssetFiles(r, draft.draftId), []);
 });
@@ -290,9 +316,9 @@ test('Web 导入保存失败保留源图，重试后正常；抠图失败不增�
   await assert.rejects(r.assets.addImageAssetToDraft(params), /storage write failed/);
   assert.equal((await r.storage.loadDiyDraft(draft.draftId)).assets.length, 0);
   assert.ok(r.files.has('file:///picked.png'));
-  await r.assets.addImageAssetToDraft(params);
+  const added = await r.assets.addImageAssetToDraft(params);
   r.failNextUpload();
-  await assert.rejects(r.cutout.storePendingCutoutAsset(params), /抠图失败/);
+  await assert.rejects(r.cutout.requestSelectedImageCutout({ draftId: draft.draftId, elementId: added.elementId }), /抠图失败/);
   assert.equal((await r.storage.loadDiyDraft(draft.draftId)).assets.length, 1);
   assert.ok(r.files.has('file:///picked.png'));
 });
@@ -375,23 +401,6 @@ test('抠图预览不写回；拒绝过期确认，正常确认保留图层变�
   assert.deepEqual(r.calls, ['upload', ['delete', 12]]);
 });
 
-test('待确认抠图取消删除素材，确认始终插入发起场景', async () => {
-  const r = createRuntime();
-  const draft = await r.storage.createDiyDraft({ modelName: 'test', craftMode: 'dual' });
-  const params = { draftId: draft.draftId, scene: 'background', asset: { uri: 'file:///picked.png', width: 100, height: 100 } };
-  const pending = await r.cutout.storePendingCutoutAsset(params);
-  assert.equal(pending.draft.scenes.background.elements.length, 0);
-  const cleared = await r.cutout.clearPendingCutoutAsset(draft.draftId);
-  assert.equal(cleared.assets.length, 0);
-  assert.equal(cleared.pendingCutoutAssetId, undefined);
-  const next = await r.cutout.storePendingCutoutAsset(params);
-  next.draft.activeScene = 'foreground';
-  await r.storage.saveDiyDraft(next.draft);
-  const added = await r.cutout.addCutoutAssetToDraft({ draftId: draft.draftId, assetId: next.asset.id });
-  assert.equal(added.draft.scenes.background.elements.length, 1);
-  assert.equal(added.draft.scenes.foreground.elements.length, 0);
-});
-
 test('产品会话保留已存底图，线稿更新只清理工厂成图', async () => {
   const r = createRuntime(true);
   const draft = await r.storage.createDiyDraft({ modelName: 'test', caseBaseImageUri: 'old-base', caseLineImageUri: 'old-line' });
@@ -447,7 +456,7 @@ test('大图预览随素材持久化、重开与独立复制，删除源草稿�
   assert.equal(added.asset.width, 6000);
   assert.equal(added.asset.height, 4000);
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal([...r.files.keys()].some(uri => uri.startsWith('file:///temporary-preview-')), false);
+  assert.equal([...r.files.keys()].some(uri => uri.startsWith('file:///cache/')), false);
   const reopened = await r.storage.loadDiyDraft(draft.draftId);
   assert.equal(reopened.assets[0].previewUri, added.asset.previewUri);
   const copy = await r.storage.duplicateDiyDraft(draft.draftId);
@@ -514,61 +523,18 @@ test('复制预览失败不引用源草稿文件，删除整个草稿清理持�
 });
 
 
-test('待确认抠图替换上传用素材时一并清理其预览副本，取消清理结果副本', async () => {
+test('当前图片抠图压缩上传后释放临时文件，原图与透明结果预览保留', async () => {
   const r = createRuntime(false, { size: [4000, 3000] });
   const draft = await r.storage.createDiyDraft({ modelName: 'test' });
-  const pending = await r.cutout.storePendingCutoutAsset({ draftId: draft.draftId, scene: 'foreground',
-    asset: { uri: 'file:///picked.png', width: 100, height: 120 } });
-  assert.ok(pending.asset.previewUri);
-  const previews = [...r.files.keys()].filter(uri => uri.endsWith('_preview.png'));
-  assert.deepEqual(previews, [pending.asset.previewUri], '上传用素材的预览不能遗留在草稿目录');
-  await r.cutout.clearPendingCutoutAsset(draft.draftId);
-  assert.equal(r.files.has(pending.asset.previewUri), false);
+  const added = await r.assets.addImageAssetToDraft({ draftId: draft.draftId, scene: 'foreground', asset: { uri: 'file:///picked.png', width: 4000, height: 3000 } });
+  const prepared = await r.cutout.requestSelectedImageCutout({ draftId: draft.draftId, elementId: added.elementId });
+  const replaced = await r.cutout.replaceImageWithCutoutResult({ draftId: draft.draftId, preparedCutout: prepared });
+  assert.ok(replaced.asset.previewUri);
+  assert.ok(r.files.has(added.asset.previewUri));
+  assert.equal([...r.files.keys()].some(uri => uri.startsWith('file:///cache/')), false);
+  assert.deepEqual(draftAssetFiles(r, draft.draftId), Array.from(replaced.draft.assets).flatMap(asset => [asset.uri, asset.previewUri]).filter(Boolean).sort());
 });
 
-
-for (const web of [false, true]) {
-  test((web ? 'Web' : '原生') + '：删除等待已开始保存，拒绝排队/晚到快照，其他草稿并发保存保留', async () => {
-    const r = createRuntime(web);
-    const a = await r.storage.createDiyDraft({ modelName: 'a' });
-    const b = await r.storage.createDiyDraft({ modelName: 'b' });
-    await r.storage.setActiveDiyDraftId(a.draftId);
-    const indexKey = '@keaiji/diy-v3/accounts';
-    const gate = r.holdWrite(web ? 'diy-documents-v3:' + a.draftId : indexKey);
-    const startedSave = r.storage.saveDiyDraft(a);
-    await gate.entered;
-    const queued = r.storage.saveDiyDraft({ ...a, product: { ...a.product, modelName: 'stale' } });
-    const deletion = r.storage.deleteDiyDraft(a.draftId);
-    assert.equal(r.storage.deleteDiyDraft(a.draftId), deletion, '重复删除共享任务');
-    let finished = false;
-    deletion.then(() => { finished = true; });
-    const otherSave = r.storage.saveDiyDraft({ ...b, product: { ...b.product, modelName: 'updated-b' } });
-    await new Promise(resolve => setImmediate(resolve));
-    assert.equal(finished, false, '不能在原生尾任务完成前报告删除成功');
-    gate.release();
-    await Promise.all([startedSave, queued, deletion, otherSave]);
-    await r.storage.saveDiyDraft(a);
-    assert.equal(await r.storage.loadDiyDraft(a.draftId), null);
-    assert.equal((await r.storage.loadDiyDraft(b.draftId)).product.modelName, 'updated-b');
-    assert.deepEqual(Array.from(await r.storage.readDiyDraftIndex(), item => item.draftId), [b.draftId]);
-    assert.equal(await r.storage.getActiveDiyDraftId(), b.draftId);
-    if (web) assert.equal(r.values.has('diy-documents-v3:' + a.draftId), false);
-    else assert.equal([...r.files.keys()].some(uri => uri.includes('/' + a.draftId + '/')), false);
-  });
-
-  test((web ? 'Web' : '原生') + '：删除文件失败可重试，旧保存不能复活，删除最后草稿清空激活态', async () => {
-    const r = createRuntime(web);
-    const draft = await r.storage.createDiyDraft({ modelName: 'test' });
-    await r.storage.setActiveDiyDraftId(draft.draftId);
-    r.failNextDelete();
-    await assert.rejects(r.storage.deleteDiyDraft(draft.draftId), /delete failed/);
-    await r.storage.saveDiyDraft({ ...draft, product: { ...draft.product, modelName: 'stale' } });
-    await r.storage.deleteDiyDraft(draft.draftId);
-    assert.equal(await r.storage.loadDiyDraft(draft.draftId), null);
-    assert.equal((await r.storage.readDiyDraftIndex()).length, 0);
-    assert.equal(await r.storage.getActiveDiyDraftId(), null);
-  });
-}
 
 test('Web 删除等待 removeItem 完成；删除索引写入失败可重试', async () => {
   const r = createRuntime(true);
@@ -815,4 +781,221 @@ test('损坏的旧索引保留原数据并允许修复后重试，不能空认�
   r.values.set('@keaiji/diy-v3/draft-index', '[]');
   await r.storage.switchDiyDraftAccount('A');
   assert.equal(r.storage.isDiyDraftSessionReady(), true);
+});
+
+for (const web of [false, true]) {
+  test((web ? 'Web' : '原生') + '：并发商品字段更新在同草稿队列内合并，不覆盖先前已保存字段', async () => {
+    const r = createRuntime(web);
+    const draft = await r.storage.createDiyDraft({ modelName: '并发商品', craftMode: 'dual' });
+    await Promise.all([
+      r.session.updateDraftProductSelection(draft.draftId, { effectKey: 'effect-new' }),
+      r.session.updateDraftProductSelection(draft.draftId, { materialKey: 'material-new' }),
+    ]);
+    const latest = await r.storage.loadDiyDraft(draft.draftId);
+    assert.equal(latest.product.effectKey, 'effect-new');
+    assert.equal(latest.product.materialKey, 'material-new');
+  });
+
+  test((web ? 'Web' : '原生') + '：排队保存固定调用时快照，后续修改调用方对象不混入落盘', async () => {
+    const r = createRuntime(web);
+    const draft = await r.storage.createDiyDraft({ modelName: '原始机型' });
+    let release, entered;
+    const gate = new Promise(resolve => { release = resolve; });
+    const started = new Promise(resolve => { entered = resolve; });
+    const blocker = r.storage.updatePersistedDiyDraft(draft.draftId, async () => { entered(); await gate; return null; });
+    await started;
+    const saving = r.storage.saveDiyDraft(draft);
+    draft.product.modelName = '尚未保存的新修改';
+    release();
+    await blocker;
+    assert.equal((await saving).product.modelName, '原始机型');
+    assert.equal((await r.storage.loadDiyDraft(draft.draftId)).product.modelName, '原始机型');
+    assert.equal(draft.product.modelName, '尚未保存的新修改');
+  });
+
+  test((web ? 'Web' : '原生') + '：公开读取等待先前已入队更新结束，失败更新不阻塞恢复', async () => {
+    const r = createRuntime(web);
+    const draft = await r.storage.createDiyDraft({ modelName: 'before' });
+    let release, entered;
+    const gate = new Promise(resolve => { release = resolve; });
+    const started = new Promise(resolve => { entered = resolve; });
+    const updating = r.storage.updatePersistedDiyDraft(draft.draftId, async latest => {
+      entered(); await gate; latest.product.modelName = 'after'; return latest;
+    });
+    await started;
+    let settled = false;
+    const reading = r.storage.loadDiyDraft(draft.draftId).then(value => { settled = true; return value; });
+    await new Promise(resolve => setImmediate(resolve));
+    const settledBeforeWrite = settled;
+    release(); await updating;
+    const read = await reading;
+    assert.equal(settledBeforeWrite, false);
+    assert.equal(read.product.modelName, 'after');
+    const failed = r.storage.updatePersistedDiyDraft(draft.draftId, async () => { throw new Error('update failed'); });
+    await assert.rejects(failed, /update failed/);
+    assert.equal((await r.storage.loadDiyDraft(draft.draftId)).product.modelName, 'after');
+  });
+}
+
+for (const web of [false, true]) {
+  test((web ? 'Web' : '原生') + '：排队产品参数固定且保留显式清空，机型切换不意外清除未提供的颜色列表', async () => {
+    const r = createRuntime(web);
+    const draft = await r.storage.createDiyDraft({ modelName: 'old', colorVariants: [{ id: 'old-color' }] });
+    let release, entered;
+    const gate = new Promise(resolve => { release = resolve; });
+    const started = new Promise(resolve => { entered = resolve; });
+    const blocker = r.storage.updatePersistedDiyDraft(draft.draftId, async latest => {
+      entered(); await gate; latest.product.brandLogoUri = 'prior-logo'; return latest;
+    });
+    await started;
+    const patch = { colorVariants: [{ id: 'new-color', baseImageUri: 'before' }], brandLogoUri: undefined };
+    const updating = r.session.updateDraftProductSelection(draft.draftId, patch);
+    patch.colorVariants[0].baseImageUri = 'not-saved';
+    release(); await blocker;
+    const updated = await updating;
+    assert.equal(updated.product.brandLogoUri, undefined);
+    assert.equal(updated.product.colorVariants[0].baseImageUri, 'before');
+    const replaced = await r.session.replaceDraftDevice(draft.draftId, { modelName: 'new-model' });
+    assert.equal(replaced.product.colorVariants[0].id, 'new-color');
+  });
+
+  test((web ? 'Web' : '原生') + '：商品/工艺/机型及清空排队后遇删除或切账号，不复活旧草稿', async () => {
+    for (const cancel of ['delete', 'account']) {
+      const r = createRuntime(web);
+      const draft = await r.storage.createDiyDraft({ modelName: 'old', craftMode: 'dual' });
+      let release, entered;
+      const gate = new Promise(resolve => { release = resolve; });
+      const started = new Promise(resolve => { entered = resolve; });
+      const blocker = r.storage.updatePersistedDiyDraft(draft.draftId, async () => { entered(); await gate; return null; });
+      await started;
+      const tasks = [r.session.updateDraftProductSelection(draft.draftId, { materialKey: 'new' }),
+        r.session.updateDraftCraftMode(draft.draftId, 'single'),
+        r.session.replaceDraftDevice(draft.draftId, { modelName: 'replaced' }),
+        r.session.clearDraftDesign(draft.draftId)];
+      const cancelled = cancel === 'delete' ? r.storage.deleteDiyDraft(draft.draftId)
+        : r.storage.switchDiyDraftAccount('another-user');
+      release(); await blocker; await cancelled;
+      assert.deepEqual(await Promise.all(tasks), [null, null, null, null]);
+      assert.equal(await r.storage.loadDiyDraft(draft.draftId), null);
+      if (cancel === 'account') {
+        await r.storage.switchDiyDraftAccount();
+        assert.equal((await r.storage.loadDiyDraft(draft.draftId)).product.modelName, 'old');
+      }
+    }
+  });
+}
+
+for (const web of [false, true]) test((web ? 'Web' : '原生') + '：连续切换工艺按调用顺序执行，后一次与旧值相同也不能跳过', async () => {
+  const r = createRuntime(web);
+  const draft = await r.storage.createDiyDraft({ modelName: 'test', craftMode: 'dual' });
+  await Promise.all([r.session.updateDraftCraftMode(draft.draftId, 'single'),
+    r.session.updateDraftCraftMode(draft.draftId, 'dual')]);
+  const latest = await r.storage.loadDiyDraft(draft.draftId);
+  assert.equal(latest.product.craftMode, 'dual');
+  assert.equal(latest.activeScene, 'background');
+});
+
+for (const web of [false, true]) test((web ? 'Web' : '原生') + '：工艺和目录无变化不重写 JSON/索引，另一草稿读取不等待本草稿写队列', async () => {
+  const r = createRuntime(web);
+  const draft = await r.storage.createDiyDraft({ modelName: 'same', craftMode: 'dual' });
+  const other = await r.storage.createDiyDraft({ modelName: 'other' });
+  const writes = r.draftWrites;
+  await r.session.updateDraftCraftMode(draft.draftId, 'dual');
+  await r.session.resolveDiyDraftSession({ draftId: draft.draftId });
+  assert.equal(r.draftWrites, writes);
+  let release, entered;
+  const gate = new Promise(resolve => { release = resolve; });
+  const started = new Promise(resolve => { entered = resolve; });
+  const pending = r.storage.updatePersistedDiyDraft(draft.draftId, async () => { entered(); await gate; return null; });
+  await started;
+  try { assert.equal((await r.storage.loadDiyDraft(other.draftId)).product.modelName, 'other'); }
+  finally { release(); await pending; }
+});
+
+test('目录刷新读取到旧机型后晚到，不能把旧线稿补到已切换的新机型', async () => {
+  const r = createRuntime(false);
+  const draft = await r.storage.createDiyDraft({ modelName: 'old-model', modelId: 'old-id' });
+  const held = r.holdRead('file:///documents/diy-documents-v3/' + draft.draftId + '/draft.json');
+  const restoring = r.session.resolveDiyDraftSession({ draftId: draft.draftId, caseLineImageUri: 'old-line' });
+  await held.entered;
+  await r.session.replaceDraftDevice(draft.draftId, { modelName: 'new-model', modelId: 'new-id', caseLineImageUri: 'new-line' });
+  held.release();
+  assert.equal((await restoring).product.caseLineImageUri, 'new-line');
+  const latest = await r.storage.loadDiyDraft(draft.draftId);
+  assert.equal(latest.product.modelName, 'new-model');
+  assert.equal(latest.product.caseLineImageUri, 'new-line');
+});
+
+
+test('导图复制期间保存的新编辑在原子插入后保留', async () => {
+  const r = createRuntime(false);
+  const draft = await r.storage.createDiyDraft({ modelName: 'test' });
+  const gate = r.holdRead('content://importing');
+  const importing = r.assets.addImageAssetToDraft({ draftId: draft.draftId, scene: 'background', asset: { uri: 'content://importing', width: 100, height: 100 } });
+  await gate.entered;
+  const latest = await r.storage.loadDiyDraft(draft.draftId);
+  latest.scenes.background.opacity = 0.3;
+  await r.storage.saveDiyDraft(latest);
+  gate.release();
+  const result = await importing;
+  assert.equal(result.draft.scenes.background.opacity, 0.3);
+  assert.equal(result.draft.scenes.background.elements.length, 1);
+});
+
+test('取消准备中的导图不插入图层并清理新素材', async () => {
+  const r = createRuntime(false);
+  const draft = await r.storage.createDiyDraft({ modelName: 'test' });
+  let cancelled = false;
+  const gate = r.holdRead('content://cancelled');
+  const importing = r.assets.addImageAssetToDraft({ draftId: draft.draftId, scene: 'background', asset: { uri: 'content://cancelled', width: 100, height: 100 }, isCancelled: () => cancelled });
+  await gate.entered; cancelled = true; gate.release();
+  assert.equal(await importing, null);
+  assert.deepEqual(draftAssetFiles(r, draft.draftId), []);
+});
+
+for (const deleted of [false, true]) test('抠图下载期间目标' + (deleted ? '删除后不复活' : '移动后保留最新变换'), async () => {
+  const r = createRuntime(false);
+  const draft = await r.storage.createDiyDraft({ modelName: 'test' });
+  const added = await r.assets.addImageAssetToDraft({ draftId: draft.draftId, scene: 'background', asset: { uri: 'file:///picked.png', width: 100, height: 100 } });
+  const prepared = await r.cutout.requestSelectedImageCutout({ draftId: draft.draftId, elementId: added.elementId });
+  const beforeFiles = draftAssetFiles(r, draft.draftId);
+  const gate = r.holdRead(prepared.remoteUri);
+  const replacing = r.cutout.replaceImageWithCutoutResult({ draftId: draft.draftId, preparedCutout: prepared });
+  await gate.entered;
+  const latest = await r.storage.loadDiyDraft(draft.draftId);
+  if (deleted) latest.scenes.background.elements = [];
+  else latest.scenes.background.elements[0].transform.x = 37;
+  latest.scenes.background.opacity = 0.4;
+  await r.storage.saveDiyDraft(latest);
+  gate.release();
+  const result = await replacing;
+  if (deleted) {
+    assert.equal(result, null);
+    assert.deepEqual(draftAssetFiles(r, draft.draftId), beforeFiles);
+  } else {
+    assert.equal(result.draft.scenes.background.elements[0].transform.x, 37);
+    assert.equal(result.draft.scenes.background.opacity, 0.4);
+  }
+});
+
+test('19 层时并发导入共享最后一个名额，失败者回收素材', async () => {
+  const r = createRuntime(false);
+  const draft = await r.storage.createDiyDraft({ modelName: 'test', craftMode: 'dual' });
+  const seed = await r.assets.addImageAssetToDraft({ draftId: draft.draftId, scene: 'background', asset: { uri: 'file:///picked.png', width: 100, height: 100 } });
+  const base = seed.draft;
+  base.scenes.background.elements = Array.from({ length: 19 }, (_, i) => ({ ...seed.draft.scenes.background.elements[0], id: 'seed-' + i }));
+  await r.storage.saveDiyDraft(base);
+  const firstGate = r.holdRead('content://first');
+  const secondGate = r.holdRead('content://second');
+  const first = r.assets.addImageAssetToDraft({ draftId: draft.draftId, scene: 'background', asset: { uri: 'content://first', width: 100, height: 100 } });
+  const second = r.assets.addImageAssetToDraft({ draftId: draft.draftId, scene: 'foreground', asset: { uri: 'content://second', width: 100, height: 100 } });
+  await Promise.all([firstGate.entered, secondGate.entered]);
+  firstGate.release(); secondGate.release();
+  const results = await Promise.all([first, second]);
+  assert.equal(results.filter(Boolean).length, 1);
+  const saved = await r.storage.loadDiyDraft(draft.draftId);
+  assert.equal(saved.scenes.background.elements.length + saved.scenes.foreground.elements.length, 20);
+  assert.equal(saved.assets.length, 2);
+  const referenced = new Set(saved.assets.flatMap(asset => [asset.uri, asset.previewUri]).filter(Boolean));
+  assert.deepEqual(draftAssetFiles(r, draft.draftId), [...referenced].sort());
 });
