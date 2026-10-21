@@ -36,8 +36,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     rulerValue,
     handleRulerChange,
     handleDeleteSelected,
-    handleBringLayerToFront,
-    handleSendLayerToBack,
+    handleMoveLayerUp,
+    handleMoveLayerDown,
     handleDeleteLayer,
     exportLayerMode,
     exportCanvasMounted,
@@ -491,8 +491,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         selectedElementId={selectedElement?.id}
         assetUriMap={canvasAssetUriMap}
         onSelectLayer={selectElement}
-        onBringLayerToFront={handleBringLayerToFront}
-        onSendLayerToBack={handleSendLayerToBack}
+        onMoveLayerUp={handleMoveLayerUp}
+        onMoveLayerDown={handleMoveLayerDown}
         onDeleteLayer={handleDeleteLayer}
       />
 

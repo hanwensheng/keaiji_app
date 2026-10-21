@@ -1,4 +1,5 @@
-import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { DiyLayerThumbnail } from '@/components/diy-canvas/layer-thumbnail';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import type { DiyElement } from '@/features/diy/document/types';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
@@ -50,10 +51,10 @@ type LayersPanelProps = CommonPanelProps & {
   assetUriMap: Record<string, string>;
   /** 选择图层时触发。 */
   onSelectLayer: (elementId: string) => void;
-  /** 置顶图层。 */
-  onBringLayerToFront: (elementId: string) => void;
-  /** 置底图层。 */
-  onSendLayerToBack: (elementId: string) => void;
+  /** 上移一层。 */
+  onMoveLayerUp: (elementId: string) => void;
+  /** 下移一层。 */
+  onMoveLayerDown: (elementId: string) => void;
   /** 删除图层。 */
   onDeleteLayer: (elementId: string) => void;
 };
@@ -193,8 +194,8 @@ export function DiyLayersPanel({
   selectedElementId,
   assetUriMap,
   onSelectLayer,
-  onBringLayerToFront,
-  onSendLayerToBack,
+  onMoveLayerUp,
+  onMoveLayerDown,
   onDeleteLayer,
 }: LayersPanelProps) {
   const { scaleSize } = useDesignScale();
@@ -266,7 +267,6 @@ export function DiyLayersPanel({
           showsVerticalScrollIndicator={false}>
           {layers.map((item) => {
             const active = item.id === selectedElementId;
-            const activeTextColor = active ? '#222222' : '#5F5F5F';
             const actionColor = '#222222';
             // The panel receives the canvas order reversed, so the first row
             // is the visual top layer and the last row is the bottom layer.
@@ -300,44 +300,11 @@ export function DiyLayersPanel({
                     minWidth: 0,
                     paddingRight: scaleSize(12),
                   }}>
-                  {previewUri ? (
-                    <View
-                      style={{
-                        width: scaleSize(44),
-                        height: scaleSize(44),
-                        borderRadius: scaleSize(10),
-                        overflow: 'hidden',
-                      }}>
-                      <Image
-                        source={{ uri: previewUri }}
-                        resizeMode="contain"
-                        style={{
-                          width: '100%',
-                          height: '100%',
-                        }}
-                      />
-                    </View>
-                  ) : item.type === 'text' ? (
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        color: activeTextColor,
-                        fontSize: scaleSize(14),
-                        fontWeight: '400',
-                      }}>
-                      {item.text || '文字'}
-                    </Text>
-                  ) : (
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        color: activeTextColor,
-                        fontSize: scaleSize(14),
-                        fontWeight: '400',
-                      }}>
-                      {item.name}
-                    </Text>
-                  )}
+                  <DiyLayerThumbnail
+                    element={item}
+                    uri={previewUri}
+                    size={scaleSize(44)}
+                  />
                 </View>
 
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(18) }}>
@@ -345,11 +312,11 @@ export function DiyLayersPanel({
                     <Pressable
                       key="bring-to-front"
                       accessibilityRole="button"
-                      accessibilityLabel="置顶层"
+                      accessibilityLabel="上移图层"
                       hitSlop={8}
                       onPress={(event) => {
                         event.stopPropagation();
-                        onBringLayerToFront(item.id);
+                        onMoveLayerUp(item.id);
                       }}
                       style={{
                         width: scaleSize(22),
@@ -365,11 +332,11 @@ export function DiyLayersPanel({
                     <Pressable
                       key="send-to-back"
                       accessibilityRole="button"
-                      accessibilityLabel="置底层"
+                      accessibilityLabel="下移图层"
                       hitSlop={8}
                       onPress={(event) => {
                         event.stopPropagation();
-                        onSendLayerToBack(item.id);
+                        onMoveLayerDown(item.id);
                       }}
                       style={{
                         width: scaleSize(22),

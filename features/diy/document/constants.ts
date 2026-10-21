@@ -125,7 +125,7 @@ export const DIY_TEXT_FONT_SIZE_STEP = 2;
 /**
  * 新增文字元素的默认颜色。
  */
-export const DIY_DEFAULT_TEXT_COLOR = '#222222';
+export const DIY_DEFAULT_TEXT_COLOR = '#000000';
 
 /**
  * 新增文字元素的默认字体预设。

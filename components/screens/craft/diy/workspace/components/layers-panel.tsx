@@ -1,4 +1,5 @@
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { DiyLayerThumbnail } from '@/components/diy-canvas/layer-thumbnail';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import type { DiyElement } from '@/features/diy/document/types';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
@@ -25,8 +26,8 @@ type LayersPanelProps = {
   /** 点击图层后回写 workspace 的选中状态。 */
   onSelectLayer: (elementId: string) => void;
   /** 图层操作调用新领域 useDiyEditor 组合入口暴露的方法。 */
-  onBringLayerToFront: (elementId: string) => void;
-  onSendLayerToBack: (elementId: string) => void;
+  onMoveLayerUp: (elementId: string) => void;
+  onMoveLayerDown: (elementId: string) => void;
   onDeleteLayer: (elementId: string) => void;
 };
 
@@ -41,8 +42,8 @@ export function DiyWorkspaceLayersPanel({
   selectedElementId,
   assetUriMap,
   onSelectLayer,
-  onBringLayerToFront,
-  onSendLayerToBack,
+  onMoveLayerUp,
+  onMoveLayerDown,
   onDeleteLayer,
 }: LayersPanelProps) {
   const { scaleSize } = useDesignScale();
@@ -114,7 +115,6 @@ export function DiyWorkspaceLayersPanel({
           showsVerticalScrollIndicator={false}>
           {layers.map((item) => {
             const active = item.id === selectedElementId;
-            const activeTextColor = active ? '#222222' : '#5F5F5F';
             const actionColor = '#222222';
             // 工作区已反转画布顺序：首项为最上层，末项为最下层。
             // 边界项隐藏无效排序动作，保留原按钮布局与判断规则。
@@ -148,44 +148,11 @@ export function DiyWorkspaceLayersPanel({
                     minWidth: 0,
                     paddingRight: scaleSize(12),
                   }}>
-                  {previewUri ? (
-                    <View
-                      style={{
-                        width: scaleSize(44),
-                        height: scaleSize(44),
-                        borderRadius: scaleSize(10),
-                        overflow: 'hidden',
-                      }}>
-                      <Image
-                        source={{ uri: previewUri }}
-                        resizeMode="contain"
-                        style={{
-                          width: '100%',
-                          height: '100%',
-                        }}
-                      />
-                    </View>
-                  ) : item.type === 'text' ? (
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        color: activeTextColor,
-                        fontSize: scaleSize(14),
-                        fontWeight: '400',
-                      }}>
-                      {item.text || '文字'}
-                    </Text>
-                  ) : (
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        color: activeTextColor,
-                        fontSize: scaleSize(14),
-                        fontWeight: '400',
-                      }}>
-                      {item.name}
-                    </Text>
-                  )}
+                  <DiyLayerThumbnail
+                    element={item}
+                    uri={previewUri}
+                    size={scaleSize(44)}
+                  />
                 </View>
 
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(18) }}>
@@ -193,12 +160,12 @@ export function DiyWorkspaceLayersPanel({
                     <Pressable
                       key="bring-to-front"
                       accessibilityRole="button"
-                      accessibilityLabel="置顶层"
+                      accessibilityLabel="上移图层"
                       hitSlop={8}
                       onPress={(event) => {
                         // 防止点击操作按钮同时触发行选中，选中与写回顺序由工作区负责。
                         event.stopPropagation();
-                        onBringLayerToFront(item.id);
+                        onMoveLayerUp(item.id);
                       }}
                       style={{
                         width: scaleSize(22),
@@ -214,11 +181,11 @@ export function DiyWorkspaceLayersPanel({
                     <Pressable
                       key="send-to-back"
                       accessibilityRole="button"
-                      accessibilityLabel="置底层"
+                      accessibilityLabel="下移图层"
                       hitSlop={8}
                       onPress={(event) => {
                         event.stopPropagation();
-                        onSendLayerToBack(item.id);
+                        onMoveLayerDown(item.id);
                       }}
                       style={{
                         width: scaleSize(22),

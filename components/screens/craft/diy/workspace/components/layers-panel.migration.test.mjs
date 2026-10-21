@@ -21,18 +21,18 @@ test('图层面板布局、边界动作、缩略图与事件顺序原样迁移',
   );
 });
 
-test('S4 图层面板已迁入 workspace，并保留旧操作契约', () => {
+test('S4 图层面板已迁入 workspace，使用逐层排序契约', () => {
   const source = read('./layers-panel.tsx');
   const workspace = read('../index.tsx');
 
   assert.match(source, /export function DiyWorkspaceLayersPanel/);
   assert.match(source, /onSelectLayer/);
-  assert.match(source, /onBringLayerToFront/);
-  assert.match(source, /onSendLayerToBack/);
+  assert.match(source, /onMoveLayerUp/);
+  assert.match(source, /onMoveLayerDown/);
   assert.match(source, /onDeleteLayer/);
   assert.match(source, /暂无图层/);
-  assert.match(source, /置顶层/);
-  assert.match(source, /置底层/);
+  assert.match(source, /上移图层/);
+  assert.match(source, /下移图层/);
   assert.match(source, /删除图层/);
   assert.match(workspace, /from ['"]\.\/components\/layers-panel['"]/);
   assert.match(workspace, /<DiyWorkspaceLayersPanel/);

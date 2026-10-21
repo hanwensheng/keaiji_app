@@ -800,7 +800,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     isAtElementLimit,
     flipSelectedElement,
     moveSelectedLayerToEdge,
-    moveLayerToEdgeById,
+    moveSelectedLayer,
     deleteElementById,
     toggleFillImage,
     saveNow,
@@ -985,11 +985,11 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const handleOpenImageOutline = imageOutlineEditor.open;
 
   const fineEditorTopBarActions = useMemo(() => {
-    // 文字元素 + “文字”tab：固定展示字体/颜色/复制/置顶。
-    if (selectedTextElement && activeFineEditorTool === "text") {
+    // 文字元素 + “文字”tab：固定展示字体/样式/复制/置顶。
+    if (activeFineEditorTool === "text") {
       return [
         { key: "font", label: "字体", onPress: textEditor.openFont },
-        { key: "color", label: "颜色", onPress: textEditor.openColor },
+        { key: "color", label: "样式", onPress: textEditor.openColor },
         { key: "duplicate", label: "复制", icon: FINE_EDITOR_DUPLICATE_ICON, onPress: duplicateSelectedElement },
         { key: "front", label: "置顶", onPress: () => moveSelectedLayerToEdge("front") },
       ];
@@ -1027,7 +1027,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     moveSelectedLayerToEdge,
     rulerMode,
     selectedImageElement,
-    selectedTextElement,
     textEditor.openColor,
     textEditor.openFont,
   ]);
@@ -3035,13 +3034,15 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         selectedElementId={selectedElement?.id}
         assetUriMap={assetUriMap}
         onSelectLayer={(elementId) => selectElement(elementId)}
-        onBringLayerToFront={(elementId) => {
+        onMoveLayerUp={(elementId) => {
+          finishElementGesture();
           selectElement(elementId);
-          moveLayerToEdgeById(elementId, "front");
+          moveSelectedLayer("up");
         }}
-        onSendLayerToBack={(elementId) => {
+        onMoveLayerDown={(elementId) => {
+          finishElementGesture();
           selectElement(elementId);
-          moveLayerToEdgeById(elementId, "back");
+          moveSelectedLayer("down");
         }}
         onDeleteLayer={(elementId) => {
           selectElement(elementId);

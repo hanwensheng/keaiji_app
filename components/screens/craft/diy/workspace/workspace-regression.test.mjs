@@ -207,3 +207,28 @@ test('翻转和样式变化只刷新对应 SVG 图层，根节点不重新挂载
   assert.equal(evaluate(a), evaluate({ ...a, transform: { ...a.transform, x: 200, rotation: 45 } }));
   assert.equal(evaluate(a), evaluate({ ...a, outlineWidth: 4 }), '图片描边不重挂原图');
 });
+
+for (const file of ['./index.logic.ts', '../../diy-editor-workspace.tsx']) {
+  test(file + ' 文字失焦仍保留字体/样式/复制/置顶四项', () => {
+    const source = parse(read(file));
+    const declaration = find(source, node => ts.isVariableDeclaration(node) && node.name.getText(source) === 'fineEditorTopBarActions');
+    const noop = () => {};
+    const context = {
+      useMemo: factory => factory(), activeFineEditorTool: 'text',
+      selectedTextElement: undefined, selectedImageElement: undefined,
+      textEditor: { openFont: noop, openColor: noop },
+      duplicateSelectedElement: noop, flipSelectedElement: noop,
+      handleOpenImageOutline: noop, moveSelectedLayerToEdge: noop,
+      FINE_EDITOR_DUPLICATE_ICON: 'copy', rulerMode: 'scale',
+    };
+    const actions = runInNewContext(declaration.initializer.getText(source), context);
+    assert.deepEqual(Array.from(actions, item => item.label), ['字体', '样式', '复制', '置顶']);
+    const toolbar = parse(read(file === './index.logic.ts' ? './components/fine-editor-toolbar.tsx' : file));
+    const button = find(toolbar, node => ts.isJsxAttribute(node) && node.name.getText(toolbar) === 'disabled' &&
+      node.parent.parent.getText(toolbar).includes('key={item.key}'));
+    assert.ok(button?.initializer && ts.isJsxExpression(button.initializer));
+    assert.equal(runInNewContext(button.initializer.expression.getText(toolbar), {
+      selectedElement: undefined, fineEditorConfirming: false,
+    }), true, '失焦后四项操作禁用');
+  });
+}

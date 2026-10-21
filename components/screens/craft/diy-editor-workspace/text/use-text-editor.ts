@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { GestureResponderEvent, LayoutChangeEvent } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { GestureResponderEvent, LayoutChangeEvent, View } from 'react-native';
 
 import { DIY_TEXT_COLOR_PRESETS } from '@/features/diy/document/constants';
 import {
@@ -77,8 +77,10 @@ export function useTextEditor({
   const [defaultTextStyle, setDefaultTextStyle] = useState<Partial<Pick<DiyTextElement, 'fontPresetKey' | 'fontFamily' | 'fontWeight'>>>({});
   const [fontDraft, setFontDraft] = useState<FontDraft | null>(null);
   const [colorDraft, setColorDraft] = useState<{ elementId: string; color: string; customColor?: string } | null>(null);
-  const [colorPickerDraft, setColorPickerDraft] = useState<string | null>(null);
+  const [colorPickerDraft, setColorPickerDraft] = useState<HsvColor | null>(null);
   const [colorPickerLayout, setColorPickerLayout] = useState<PickerLayout | null>(null);
+  const hueSliderRef = useRef<View>(null);
+  const hueSliderBoundsRef = useRef<{ x: number; width: number } | null>(null);
   const [hueSliderLayout, setHueSliderLayout] = useState<PickerLayout | null>(null);
 
   const colorItems = useMemo(() => {
@@ -248,6 +250,7 @@ export function useTextEditor({
     selectedColorItemKey,
     colorPickerLayout,
     hueSliderLayout,
+    hueSliderRef,
     openFont,
     closeFont,
     retryFonts: loadFonts,
@@ -260,25 +263,32 @@ export function useTextEditor({
     openColor,
     closeColor,
     confirmColor,
-    openColorPicker: () => colorDraft && setColorPickerDraft(colorDraft.color),
+    openColorPicker: () => colorDraft && setColorPickerDraft(hexToHsv(colorDraft.color)),
     cancelColorPicker: () => setColorPickerDraft(null),
     confirmColorPicker: () => {
       if (!colorPickerDraft) return;
-      setColorDraft((current) => current ? { ...current, color: colorPickerDraft, customColor: colorPickerDraft } : current);
+      const color = hsvToHex(colorPickerDraft);
+      const customColor = DIY_TEXT_COLOR_PRESETS.includes(color) ? undefined : color;
+      setColorDraft((current) => current ? { ...current, color, customColor } : current);
       setColorPickerDraft(null);
     },
     selectColor: (color: string) => setColorDraft((current) => current ? { ...current, color } : current),
     onColorPickerLayout: (event: LayoutChangeEvent) => setColorPickerLayout(event.nativeEvent.layout),
-    onHueSliderLayout: (event: LayoutChangeEvent) => setHueSliderLayout(event.nativeEvent.layout),
+    onHueSliderLayout: (event: LayoutChangeEvent) => {
+      setHueSliderLayout(event.nativeEvent.layout);
+      hueSliderRef.current?.measureInWindow((x, _y, width) => { hueSliderBoundsRef.current = { x, width }; });
+    },
     handleColorPickerPress: (event: GestureResponderEvent) => {
       if (!colorPickerDraft || !colorPickerLayout) return;
-      const { hue } = hexToHsv(colorPickerDraft);
-      setColorPickerDraft(hsvToHex({ hue, saturation: clampChannel(event.nativeEvent.locationX / colorPickerLayout.width), value: clampChannel(1 - event.nativeEvent.locationY / colorPickerLayout.height) }));
+      const { locationX, locationY } = event.nativeEvent;
+      setColorPickerDraft((current) => current ? { ...current, saturation: clampChannel(locationX / colorPickerLayout.width), value: clampChannel(1 - locationY / colorPickerLayout.height) } : current);
     },
     handleHueSliderPress: (event: GestureResponderEvent) => {
       if (!colorPickerDraft || !hueSliderLayout) return;
-      const { saturation, value } = hexToHsv(colorPickerDraft);
-      setColorPickerDraft(hsvToHex({ hue: clampChannel(event.nativeEvent.locationX / hueSliderLayout.width) * 360, saturation, value }));
+      const bounds = hueSliderBoundsRef.current;
+      const progress = bounds ? (event.nativeEvent.pageX - bounds.x) / bounds.width : event.nativeEvent.locationX / hueSliderLayout.width;
+      const hue = clampChannel(progress) * 360;
+      setColorPickerDraft((current) => current ? { ...current, hue } : current);
     },
   };
 }

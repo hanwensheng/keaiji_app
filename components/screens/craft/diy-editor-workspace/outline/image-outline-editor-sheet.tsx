@@ -76,7 +76,7 @@ export function ImageOutlineEditorSheet({ editor }: { editor: ImageOutlineEditor
                     const top = (1 - color.value) * (colorPickerLayout?.height ?? 0);
                     return (
                       <>
-                        <Svg width='100%' height='100%' viewBox='0 0 100 100' preserveAspectRatio='none'>
+                        <Svg pointerEvents='none' width='100%' height='100%' viewBox='0 0 100 100' preserveAspectRatio='none'>
                           <Defs>
                             <LinearGradient id='outline-color-picker-white' x1='0' x2='1' y1='0' y2='0'>
                               <Stop offset='0' stopColor='#FFFFFF' />
@@ -113,6 +113,7 @@ export function ImageOutlineEditorSheet({ editor }: { editor: ImageOutlineEditor
                 </View>
                 <View
                   accessibilityRole='adjustable'
+                  ref={editor.hueSliderRef}
                   accessibilityLabel='描边色相'
                   onLayout={editor.onHueSliderLayout}
                   onMoveShouldSetResponder={() => true}
@@ -126,7 +127,7 @@ export function ImageOutlineEditorSheet({ editor }: { editor: ImageOutlineEditor
                     const left = (hue / 360) * (hueSliderLayout?.width ?? 0);
                     return (
                       <>
-                        <Svg width='100%' height={scaleSize(2)}>
+                        <Svg pointerEvents='none' width='100%' height={scaleSize(2)}>
                           <Defs>
                             <LinearGradient id='outline-hue-slider' x1='0' x2='1' y1='0' y2='0'>
                               <Stop offset='0' stopColor='#FF0000' />

@@ -14,7 +14,11 @@ function loadHook(path, dependencies = {}) {
   const react = {
     useCallback: (callback) => callback,
     useMemo: (callback) => callback(),
-    useRef: (value) => ({ current: value }),
+    useRef: (value) => {
+      const index = cursor++;
+      if (!(index in states)) states[index] = { current: value };
+      return states[index];
+    },
     useEffect: (callback) => effects.push(callback),
     useState: (initial) => {
       const index = cursor++;
@@ -81,7 +85,7 @@ test('S4 图层门禁、先选再排序、末层删除下一帧回总览', () =>
     getCurrentDraft: () => ({ scenes: { background: { elements: [{}] }, foreground: { elements: [] } } }),
     selectElement: (id) => events.push(['select', id]), closeTool: () => events.push(['close']),
     deleteElementById: (id) => events.push(['delete', id]),
-    moveLayerToEdgeById: (id, edge) => events.push(['move', id, edge]),
+    moveSelectedLayer: (direction) => events.push(['move', direction]),
     setWorkspaceMode: (mode) => events.push(['mode', mode]),
     selectedElementRef: { current: { id: 'last' } },
     duplicateSelectedElement: () => {}, moveSelectedLayerToEdge: () => {},
@@ -90,8 +94,8 @@ test('S4 图层门禁、先选再排序、末层删除下一帧回总览', () =>
   const editor = runner.render('useLayerEditor', options);
   editor.handlePressElement({ id: 'wrong', scene: 'foreground' });
   assert.equal(events.length, 0);
-  editor.handleBringLayerToFront('last');
-  assert.deepEqual(events.splice(0), [['finish'], ['select', 'last'], ['move', 'last', 'front']]);
+  editor.handleMoveLayerUp('last');
+  assert.deepEqual(events.splice(0), [['finish'], ['select', 'last'], ['move', 'up']]);
   editor.handleDeleteSelected();
   assert.deepEqual(events.splice(0), [['delete', 'last'], ['close'], ['select', undefined]]);
   assert.equal(runner.frames.length, 1);
@@ -215,3 +219,69 @@ test('文字复用描边面板的六档粗细，取消不写回，确认与重�
   assert.equal(patches[0].outlineWidth, 1.2);
   assert.equal(patches[0].outlineColor, '#123456');
 });
+
+// 使用实际预置色和默认色，避免测试数据掩盖“近黑色被当成常用色”的问题。
+const actualConstants = {};
+runInNewContext(ts.transpileModule(read('../../../../../features/diy/document/constants.ts'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS },
+}).outputText, { exports: actualConstants });
+
+for (const root of ['.', '../../diy-editor-workspace']) {
+  test(root + ' 新文字选中末尾黑色；黑色拖动色相并保留右端，确认预置色不重复', () => {
+    const runner = loadHook(root + '/text/use-text-editor.ts', {
+      '@/features/diy/document/constants': actualConstants,
+      '../index.api': {},
+      '@/features/diy/font/repository': {},
+    });
+    const options = { selectedTextElement: { id: 'text', color: actualConstants.DIY_DEFAULT_TEXT_COLOR },
+      disabled: false, updateSelectedTextStyle() {} };
+    const render = () => runner.render('useTextEditor', options);
+    render().openColor();
+    let editor = render();
+    assert.equal(editor.selectedColorItemKey, 'preset-' + (actualConstants.DIY_TEXT_COLOR_PRESETS.length - 1));
+    assert.equal(editor.colorItems.filter(item => item.color === '#000000').length, 1);
+    editor.openColorPicker();
+    editor = render();
+    editor.hueSliderRef.current = { measureInWindow: callback => callback(20, 0, 200) };
+    editor.onHueSliderLayout({ nativeEvent: { layout: { width: 200, height: 28 } } });
+    editor.onColorPickerLayout({ nativeEvent: { layout: { width: 200, height: 100 } } });
+    editor = render();
+    // locationX 模拟原生子节点相对坐标；整个拖拽始终使用滑条的屏幕坐标。
+    editor.handleHueSliderPress({ nativeEvent: { pageX: 120, locationX: 0 } });
+    editor = render();
+    assert.equal(editor.colorPickerDraft.hue, 180, '黑色不能抹掉刚选中的色相');
+    assert.equal(editor.colorPickerDraft.value, 0);
+    editor.handleHueSliderPress({ nativeEvent: { pageX: 240, locationX: 0 } });
+    editor = render();
+    assert.equal(editor.colorPickerDraft.hue, 360, '越过右端固定在右端');
+    editor.handleColorPickerPress({ nativeEvent: { locationX: 200, locationY: 0 } });
+    editor = render();
+    assert.equal(editor.colorPickerDraft.hue, 360, '调整饱和度/明度不使色相回到左端');
+    editor.handleColorPickerPress({ nativeEvent: { locationX: 200, locationY: 100 } });
+    render().confirmColorPicker();
+    editor = render();
+    assert.equal(editor.selectedColorItemKey, 'preset-' + (actualConstants.DIY_TEXT_COLOR_PRESETS.length - 1));
+    assert.equal(editor.colorItems.filter(item => item.color === '#000000').length, 1);
+    assert.equal(editor.colorDraft.customColor, undefined);
+  });
+
+  test(root + ' 描边拖到最右端保持 360，反向拖动及越界钳制正常', () => {
+    const runner = loadHook(root + '/outline/use-image-outline-editor.ts', {
+      '@/features/diy/document/constants': actualConstants,
+      '@/hooks/use-design-scale': { useDesignScale: () => ({ scaleSize: value => value }) },
+    });
+    const options = { selectedImageElement: { id: 'image', type: 'image', outlineColor: '#123456' },
+      disabled: false, updateSelectedImageOutline() {} };
+    const render = () => runner.render('useImageOutlineEditor', options);
+    render().open(); render().openColorPicker();
+    let editor = render();
+    editor.hueSliderRef.current = { measureInWindow: callback => callback(20, 0, 200) };
+    editor.onHueSliderLayout({ nativeEvent: { layout: { width: 200, height: 28 } } });
+    editor = render();
+    for (const [pageX, hue] of [[220, 360], [240, 360], [120, 180], [0, 0]]) {
+      editor.handleHueSliderPress({ nativeEvent: { pageX, locationX: 0 } });
+      editor = render();
+      assert.equal(editor.colorPickerDraft.hue, hue);
+    }
+  });
+}

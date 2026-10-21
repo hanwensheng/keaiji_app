@@ -103,6 +103,8 @@ export function useImageOutlineEditor({
   const [colorPickerDraft, setColorPickerDraft] = useState<HsvColor | null>(null);
   const [selectedColorItemKey, setSelectedColorItemKey] = useState<string | null>(null);
   const [colorPickerLayout, setColorPickerLayout] = useState<PickerLayout | null>(null);
+  const hueSliderRef = useRef<View>(null);
+  const hueSliderBoundsRef = useRef<{ x: number; width: number } | null>(null);
   const [hueSliderLayout, setHueSliderLayout] = useState<PickerLayout | null>(null);
 
   const colorItems = useMemo(() => {
@@ -161,10 +163,10 @@ export function useImageOutlineEditor({
 
   const handleHueSliderPress = useCallback((event: GestureResponderEvent) => {
     if (!colorPickerDraft || !hueSliderLayout) return;
-    setColorPickerDraft({
-      ...colorPickerDraft,
-      hue: clampColorChannel(event.nativeEvent.locationX / hueSliderLayout.width) * 360,
-    });
+    const bounds = hueSliderBoundsRef.current;
+    const progress = bounds ? (event.nativeEvent.pageX - bounds.x) / bounds.width : event.nativeEvent.locationX / hueSliderLayout.width;
+    const hue = clampColorChannel(progress) * 360;
+    setColorPickerDraft((current) => current ? { ...current, hue } : current);
   }, [colorPickerDraft, hueSliderLayout]);
 
   const handleWidthSliderMove = useCallback((event: GestureResponderEvent) => {
@@ -189,6 +191,7 @@ export function useImageOutlineEditor({
     selectedColorItemKey,
     colorPickerLayout,
     hueSliderLayout,
+    hueSliderRef,
     outlineWidthSliderRef,
     open,
     close,
@@ -204,7 +207,10 @@ export function useImageOutlineEditor({
       if (widthPresets.includes(width)) setDraft((current) => current ? { ...current, width } : current);
     },
     onColorPickerLayout: (event: LayoutChangeEvent) => setColorPickerLayout(event.nativeEvent.layout),
-    onHueSliderLayout: (event: LayoutChangeEvent) => setHueSliderLayout(event.nativeEvent.layout),
+    onHueSliderLayout: (event: LayoutChangeEvent) => {
+      setHueSliderLayout(event.nativeEvent.layout);
+      hueSliderRef.current?.measureInWindow((x, _y, width) => { hueSliderBoundsRef.current = { x, width }; });
+    },
     onWidthSliderLayout: () => outlineWidthSliderRef.current?.measureInWindow((x, _y, width) => { outlineWidthSliderBoundsRef.current = { x, width }; }),
     handleColorPickerPress,
     handleHueSliderPress,

@@ -6,7 +6,7 @@ import type { useDiyEditor } from '@/features/diy/editor/use-diy-editor';
 
 type LayerEditorOptions = Pick<ReturnType<typeof useDiyEditor>,
   'draft' | 'getCurrentDraft' | 'selectElement' | 'closeTool' | 'deleteElementById' |
-  'duplicateSelectedElement' | 'moveSelectedLayerToEdge' | 'moveLayerToEdgeById'
+  'duplicateSelectedElement' | 'moveSelectedLayerToEdge' | 'moveSelectedLayer'
 > & {
   finishElementGesture: () => void;
   isDualMode: boolean;
@@ -21,7 +21,7 @@ type LayerEditorOptions = Pick<ReturnType<typeof useDiyEditor>,
  */
 export function useLayerEditor({
   draft, getCurrentDraft, selectElement, closeTool, deleteElementById,
-  duplicateSelectedElement, moveSelectedLayerToEdge, moveLayerToEdgeById, finishElementGesture,
+  duplicateSelectedElement, moveSelectedLayerToEdge, moveSelectedLayer, finishElementGesture,
   isDualMode, workspaceMode, setWorkspaceMode, selectedElementRef,
 }: LayerEditorOptions) {
   /** 点击画布只能选择活动场景，不自动切换场景。 */
@@ -48,16 +48,16 @@ export function useLayerEditor({
   }, [closeTool, deleteElementById, getCurrentDraft, selectElement, setWorkspaceMode, workspaceMode]);
 
   // 子按钮阻止冒泡后，必须显式先选中再操作，保持旧面板回调写回顺序。
-  const handleBringLayerToFront = useCallback((elementId: string) => {
+  const handleMoveLayerUp = useCallback((elementId: string) => {
     finishElementGesture();
     selectElement(elementId);
-    moveLayerToEdgeById(elementId, 'front');
-  }, [finishElementGesture, moveLayerToEdgeById, selectElement]);
-  const handleSendLayerToBack = useCallback((elementId: string) => {
+    moveSelectedLayer('up');
+  }, [finishElementGesture, moveSelectedLayer, selectElement]);
+  const handleMoveLayerDown = useCallback((elementId: string) => {
     finishElementGesture();
     selectElement(elementId);
-    moveLayerToEdgeById(elementId, 'back');
-  }, [finishElementGesture, moveLayerToEdgeById, selectElement]);
+    moveSelectedLayer('down');
+  }, [finishElementGesture, moveSelectedLayer, selectElement]);
   const handleDeleteLayer = useCallback((elementId: string) => {
     finishElementGesture();
     selectElement(elementId);
@@ -72,7 +72,7 @@ export function useLayerEditor({
 
   return {
     handlePressElement, handleDeleteEditorElement, handleDeleteSelected,
-    handleBringLayerToFront, handleSendLayerToBack, handleDeleteLayer,
+    handleMoveLayerUp, handleMoveLayerDown, handleDeleteLayer,
     selectElement, duplicateSelectedElement, moveSelectedLayerToEdge,
   };
 }

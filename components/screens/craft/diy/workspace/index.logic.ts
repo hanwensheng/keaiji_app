@@ -138,7 +138,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     isAtElementLimit,
     flipSelectedElement: domainFlipSelectedElement,
     moveSelectedLayerToEdge: domainMoveSelectedLayerToEdge,
-    moveLayerToEdgeById,
+    moveSelectedLayer,
     deleteElementById,
     toggleFillImage,
     saveNow,
@@ -241,13 +241,13 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
   );
   const {
     handlePressElement, handleDeleteEditorElement, handleDeleteSelected,
-    handleBringLayerToFront, handleSendLayerToBack, handleDeleteLayer,
+    handleMoveLayerUp, handleMoveLayerDown, handleDeleteLayer,
     duplicateSelectedElement, moveSelectedLayerToEdge,
   } = useLayerEditor({
     draft, getCurrentDraft, selectElement, closeTool, deleteElementById,
     duplicateSelectedElement: domainDuplicateSelectedElement,
     moveSelectedLayerToEdge: domainMoveSelectedLayerToEdge,
-    moveLayerToEdgeById, finishElementGesture: domainFinishElementGesture,
+    moveSelectedLayer, finishElementGesture: domainFinishElementGesture,
     isDualMode, workspaceMode, setWorkspaceMode, selectedElementRef,
   });
   const {
@@ -306,7 +306,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
 
   const fineEditorTopBarActions = useMemo(() => {
     // 文字元素 + “文字”tab：固定展示字体/颜色/复制/置顶。
-    if (selectedTextElement && activeFineEditorTool === "text") {
+    if (activeFineEditorTool === "text") {
       return [
         { key: "font", label: "字体", onPress: textEditor.openFont },
         { key: "color", label: "样式", onPress: textEditor.openColor },
@@ -690,8 +690,8 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     rulerValue,
     handleRulerChange,
     handleDeleteSelected,
-    handleBringLayerToFront,
-    handleSendLayerToBack,
+    handleMoveLayerUp,
+    handleMoveLayerDown,
     handleDeleteLayer,
     exportCanvasReadyRef,
     exportRenderId,
@@ -749,7 +749,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     beginElementGesture,
     updateSelectedTransform,
     finishElementGesture,
-    moveLayerToEdgeById,
+    moveSelectedLayer,
     shouldShowFineEditorRingLayer,
     assetUriMap,
     canvasAssetUriMap,
