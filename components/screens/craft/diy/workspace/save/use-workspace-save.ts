@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, InteractionManager } from 'react-native';
+import { releaseDiyTemporaryExportFiles } from '@/features/diy/export/temporary-files';
 import { debugLog } from '@/api';
 import type { DiyDraft } from '@/features/diy/document/types';
 import type { useDiyEditor } from '@/features/diy/editor/use-diy-editor';
@@ -76,10 +77,8 @@ export function useWorkspaceSave({ captureDraftPreviewImages, saveNow, isDualMod
         setManualSaveLoading(true);
       }
 
+      let exportImages: Awaited<ReturnType<typeof captureDraftPreviewImages>> | undefined;
       try {
-        let exportImages:
-          | Awaited<ReturnType<typeof captureDraftPreviewImages>>
-          | undefined;
 
         // 使用原平台重试次数与等待策略，失败不拿历史截图兜底。
         for (
@@ -132,6 +131,8 @@ export function useWorkspaceSave({ captureDraftPreviewImages, saveNow, isDualMod
         // 保存失败已由编辑器状态承接，避免频繁点击时弹出原生提示。
         return null;
       } finally {
+        if (exportImages) releaseDiyTemporaryExportFiles([exportImages.renderedPreviewUri,
+          exportImages.previewBackgroundTextureUri, exportImages.previewForegroundTextureUri]);
         debugLog('diy-editor', '普通保存结束', { durationMs: Date.now() - startedAt, cancelled: isCancelled() });
         if (showLoading) {
           const remainingLoadingMs =

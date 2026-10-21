@@ -10,6 +10,17 @@
 
 ## 子任务
 
+### 2026-10-21：H4 导出临时图所有权与失败回收
+
+- 已确认缺口：印刷尺寸归一化失败时，外层尚未取得该层 URI，原始截图未释放；ImageManipulator 输出也不能依赖 view-shot 的 releaseCapture 清理。成功保存后的截图源此前没有统一结束边界，异常退出后缺少归属明确的回收入口。
+- 新增 `features/diy/export/temporary-files.ts`，将本次原生截图和归一化 PNG 移入 `Paths.cache/diy-export-temporary-v1/session-*/`。支持 iOS 绝对路径和 Android file URI；热更新保留同一进程会话，新进程首次接管输出时回收该命名空间的旧会话目录，失败留待后续接管重试。未接管成功的原生源由生成边界释放；归一化失败释放其输入，接管失败也释放本次新 PNG。
+- 普通保存/提交在持久化结束、失败或取消后释放本次受管临时图；360 纹理由内存 Preview Session 持有至返回/卸载。复用的草稿持久文件不符合临时路径规则，不会删除。失败批次和超时晚到原生截图也有释放路径。
+- 仓储对受管临时输入要求成功复制到草稿目录，复制失败/源丢失不回退保存临时 URI。复制或 JSON 写入失败回收本批新副本，保留先前有效成图；JSON 已成功而索引失败时保留已提交文件。复制使用独立版本文件名，避免本批回滚命中旧版本。此处理不提供进程强杀下的 JSON 原子事务。
+- 影响限于 DIY 导出、预览会话释放和成图保存；不改 schema/key、API、订单上传两图、工厂合成、3D Runtime 或原生配置。`scripts/impact-report.sh` 不存在，按生成→接管→保存/会话→释放调用链核查。
+- 自动验证：完整 DIY 389 项，388 通过、1 项既有失败；失败为 `workspace/migration.test.mjs` 的 `DiyLayersPanel.onBringLayerToFront` 旧布局断言，在独立 HEAD 源码副本复现，未扩大本批去修改该测试。订单双图上传 9 项通过；TypeScript 通过；lint 0 错误/19 条既有警告；旧领域门禁 504 个源文件/0 外部引入；diff 检查通过。新增生产模块/Hook 测试覆盖归一化/接管失败、复制部分失败、JSON/索引失败、成功/失败/卸载释放、跨进程恢复、热更新和持久文件保护。
+- 验证命令：`rg --files features/diy components/diy-canvas components/screens/craft/diy | rg 'test.mjs$' | xargs node --test`；`node --test features/order/print-image-upload.test.mjs`；`npx tsc --noEmit`；`npm run lint`；`node scripts/check-diy-legacy-imports.mjs`；`git diff --check`。
+- 按用户本轮安排，实机闭环和双端整体操作交测试人员，本批不执行 Simulator、不将文件系统 mock 记为实机通过。H4 仍未整体完成：历史未登记临时图、原生返回/接管前强杀窗口、强杀发生在草稿成图复制与 JSON 提交之间的残留、既有草稿根目录历史输出及实际文件删除失败仍待设备/引用核查；不扫描系统临时目录或删除历史订单可能引用的成图。H5 量测仍待。回退需同步恢复导出/预览释放、保存/提交 finally 和受管输入的持久化规则，不清有效草稿与账户/订单。
+
 ### 2026-10-21：H4 草稿素材文件回收补齐
 
 草稿原图/持久预览已接入按实际图层引用裁剪、保存后回收、重新加载时孤儿检查，以及编辑文档/画布/导入/保存/抠图上传/导出的共享文件租约。清空不再提前删除目录，跨草稿引用、沙盒恢复、effect 交接与失败重试受保护。边界、验证与回退统一记录在 [A–F 本批收口记录](./s7-domain-refactor.md#2026-10-21剩余异步写回素材回收与贴纸残留收口)。仅扫描草稿私有 assets 直属文件；不覆盖未登记系统临时图、原生接管前强杀窗口、草稿根目录导出历史输出；H4 不据此标记全部完成，H5 与设备验收仍待补。

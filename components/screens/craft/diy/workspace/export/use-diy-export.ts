@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, PixelRatio, Platform, type View } from 'react-native';
 import { setStatusBarStyle } from 'expo-status-bar';
-import { captureRef, releaseCapture } from 'react-native-view-shot';
+import { captureRef } from 'react-native-view-shot';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { case3dElapsedMs, case3dTrace, debugLog } from '@/api';
 import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy/document/constants';
@@ -16,6 +16,7 @@ import {
   acquireDiyExportAssetLease,
   type ExportLayerMode, type ExportSnapshot,
 } from '@/features/diy/export/snapshot';
+import { adoptDiyTemporaryExportFile, discardDiyGeneratedExportFile, releaseDiyTemporaryExportFiles } from '@/features/diy/export/temporary-files';
 import { readDiyPngPixelSize } from '@/features/diy/export/png-size';
 import { isDiyExportFileAvailable } from '@/features/diy/export/files';
 import { buildPreviewExportPlan } from '@/features/diy/export/preview-plan';
@@ -134,7 +135,7 @@ async function captureRefWithTimeout(
   const nativeTask = captureRef(target, options);
   // 超时只结束 JS 等待，不能取消 native；尾任务真正结束前禁止复用同一画布。
   nativeTaskRef.current = nativeTask.then((uri) => {
-    if (expired && options?.result === 'tmpfile') releaseCapture(uri);
+    if (expired && options?.result === 'tmpfile') discardDiyGeneratedExportFile(uri);
   }, () => undefined);
   try {
     return await Promise.race([
@@ -163,11 +164,16 @@ async function normalizePrintImageSize(uri: string, pixelSize: { width: number; 
     resizeRequired: actual?.width !== pixelSize.width || actual?.height !== pixelSize.height,
   });
   if (actual?.width === pixelSize.width && actual.height === pixelSize.height) return uri;
-  const result = await manipulateAsync(uri,
-    [{ resize: { width: pixelSize.width, height: pixelSize.height } }],
-    { compress: 1, format: SaveFormat.PNG });
-  releaseCapture(uri);
-  return result.uri;
+  try {
+    const result = await manipulateAsync(uri,
+      [{ resize: { width: pixelSize.width, height: pixelSize.height } }],
+      { compress: 1, format: SaveFormat.PNG });
+    try { return adoptDiyTemporaryExportFile(result.uri); }
+    catch (error) { discardDiyGeneratedExportFile(result.uri); throw error; }
+  } finally {
+    // 缩放/编码失败也必须释放原始截图，外层尚未拿到该层 URI。
+    discardDiyGeneratedExportFile(uri);
+  }
 }
 
 
@@ -347,11 +353,17 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
           captureOptions.useRenderInContext = true;
         }
 
-        const capturedUri = await traceDiyExportStage(
+        const rawUri = await traceDiyExportStage(
           "captureRef截图",
           mode,
           () => captureRefWithTimeout(captureTargetRef, captureOptions, nativeTaskRef),
         );
+
+        let capturedUri = rawUri;
+        if (result === 'tmpfile') {
+          try { capturedUri = adoptDiyTemporaryExportFile(rawUri); }
+          catch (error) { discardDiyGeneratedExportFile(rawUri); throw error; }
+        }
 
         if (exportPixelSize && !previewPixelSize && mode !== "composite" && result === "tmpfile") {
           return await traceDiyExportStage(
@@ -426,9 +438,7 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
           printImg2Uri: snapshot.craftMode === 'dual' ? images.foreground : undefined,
         };
       } catch (error) {
-        Object.entries(images).forEach(([layer, uri]) => {
-          if (uri && (layer === 'composite' || textureResult === 'tmpfile')) releaseCapture(uri);
-        });
+        releaseDiyTemporaryExportFiles(Object.values(images));
         throw error;
       } finally {
         releaseAssetLease();
@@ -485,7 +495,7 @@ export function useDiyExport({ getCurrentDraft, isDualMode }: {
         backgroundTextureUri: images.background, foregroundTextureUri: images.foreground };
     } catch (error) {
       // 失败批次不交给 session；已完成的临时图可立即释放，native 超时尾图由 capture 边界释放。
-      Object.values(images).forEach(uri => { if (uri) releaseCapture(uri); });
+      releaseDiyTemporaryExportFiles(Object.values(images));
       throw error;
     } finally {
       releaseAssetLease();

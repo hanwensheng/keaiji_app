@@ -31,7 +31,7 @@ function previewSetup() {
   const backListeners = new Set();
   const harness = hookHarness(new URL('./use-workspace-preview.ts', import.meta.url), 'useWorkspacePreview', {
     '@/features/diy/export/snapshot': { createExportSignature },
-    'react-native-view-shot': { releaseCapture: uri => released.push(uri) },
+    '@/features/diy/export/temporary-files': { releaseDiyTemporaryExportFiles: uris => uris.filter(Boolean).forEach(uri => released.push(uri)) },
     'react-native': { Platform: { OS: 'android' }, InteractionManager: queue,
       AppState: { addEventListener: (_, listener) => { appListeners.add(listener); return { remove: () => appListeners.delete(listener) }; } },
       BackHandler: { addEventListener: (_, listener) => { backListeners.add(listener); return { remove: () => backListeners.delete(listener) }; } } },

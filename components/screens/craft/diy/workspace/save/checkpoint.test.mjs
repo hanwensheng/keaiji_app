@@ -18,6 +18,7 @@ function setup() {
       previewOpeningRef: { current: false }, submitting: false, leaving: false } };
   const harness = hookHarness(new URL('./use-workspace-save.ts', import.meta.url), 'useWorkspaceSave', {
     'react-native': { AppState: appState, InteractionManager: queue },
+    '@/features/diy/export/temporary-files': { releaseDiyTemporaryExportFiles: () => {} },
     '@/api': { debugLog: () => {} },
     '../export/use-diy-export': { SAVE_EXPORT_MAX_ATTEMPTS: 2, SAVED_EXPORT_CAPTURE_RESULT: 'tmpfile',
       waitBeforeExportRetry: async () => {} },

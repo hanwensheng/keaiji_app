@@ -28,6 +28,7 @@ function setup({ platform = 'ios', isDualMode = false, capture, save } = {}) {
   const timers = [];
   const retries = [];
   const captures = [];
+  const released = [];
   const saves = [];
   let refCursor = 0;
   let stateCursor = 0;
@@ -46,6 +47,7 @@ function setup({ platform = 'ios', isDualMode = false, capture, save } = {}) {
   const { useWorkspaceSave: runHook } = loadModule('./use-workspace-save.ts', (name) => {
     if (name === 'react') return react;
     if (name === 'react-native') return { AppState: { addEventListener: () => ({ remove() {} }) } };
+    if (name === '@/features/diy/export/temporary-files') return { releaseDiyTemporaryExportFiles: uris => released.push(...uris.filter(Boolean)) };
     if (name === '@/api') return { debugLog: () => {} };
     if (name === '../export/use-diy-export') return {
       ...exportModule,
@@ -75,7 +77,7 @@ function setup({ platform = 'ios', isDualMode = false, capture, save } = {}) {
     });
   };
   return {
-    render, captures, saves, retries, timers,
+    render, captures, saves, released, retries, timers,
     waitForTimer: () => timers.length ? Promise.resolve() : new Promise((resolve) => { timerListener = resolve; }),
     advance: () => {
       const timer = timers.shift();
@@ -185,4 +187,15 @@ test('普通保存不要求印刷图：单层要求前景展示纹理，双层�
   assert.equal(await single.render().handleSave({ showLoading: false }), singleDraft);
   const dual = setup({ isDualMode: true, save: async () => singleDraft });
   assert.equal(await dual.render().handleSave({ showLoading: false }), null);
+});
+
+for (const failure of [false, true]) test('保存' + (failure ? '失败' : '成功') + '后释放本次临时展示图，持久化完成前不释放', async () => {
+  let h;
+  h = setup({ save: async () => {
+    assert.equal(h.released.length, 0);
+    if (failure) throw new Error('save failed');
+    return draft;
+  } });
+  await h.render().handleSave({ showLoading: false });
+  assert.deepEqual(h.released, ['preview', 'background', 'foreground']);
 });

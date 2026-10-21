@@ -67,6 +67,9 @@ function createRuntime(web = false, previewOptions = {}, persisted = {}) {
     }
     copy(target) {
       if (!this.exists) throw new Error('missing source');
+      if (previewOptions.failExportCopy && target.uri.includes('/print_img_1_')) {
+        files.set(target.uri, new Uint8Array()); throw new Error('export partial copy failed');
+      }
       if (previewOptions.failOriginalCopy && !target.uri.endsWith('_preview.png')) {
         files.set(target.uri, new Uint8Array());
         throw new Error('partial copy failed');
@@ -1163,4 +1166,51 @@ test('抠图上传读取期间清空保留原文件，上传完成才回收', as
   assert.ok(r.files.has(added.asset.uri));
   gate.release(); assert.ok(await uploading);
   await Promise.resolve(); assert.equal(r.files.has(added.asset.uri), false);
+});
+
+function managedExportInput(r, draft) {
+  for (const [key, suffix] of [['renderedPreviewUri', 1], ['printImg1Uri', 2]]) {
+    const uri = `file:///cache/diy-export-temporary-v1/session-test-abc/export-${suffix}.png`;
+    r.files.set(uri, new Uint8Array([1, 2, suffix]));
+    draft.exports[key] = uri;
+  }
+}
+
+for (const failure of ['copy', 'json', 'missing']) test('受管导出 ' + failure + ' 失败保留旧 JSON/有效成图并回滚本批副本，重试后不保存临时 URI', async () => {
+  const options = {}, r = createRuntime(false, options);
+  let draft = await r.storage.createDiyDraft({ modelName: '导出文件回收' });
+  r.files.set('file:///old-print.png', new Uint8Array([9]));
+  draft.exports.printImg1Uri = 'file:///old-print.png';
+  draft = await r.storage.saveDiyDraft(draft);
+  const old = structuredClone(draft), before = new Set(r.files.keys());
+  managedExportInput(r, draft);
+  if (failure === 'copy') options.failExportCopy = true;
+  if (failure === 'json') r.failNextFileWrite();
+  if (failure === 'missing') r.files.delete(draft.exports.printImg1Uri);
+  await assert.rejects(r.storage.saveDiyDraft(draft));
+  const loaded = await r.storage.loadDiyDraft(draft.draftId);
+  assert.equal(loaded.exports.printImg1Uri, old.exports.printImg1Uri);
+  assert.ok(r.files.has(old.exports.printImg1Uri));
+  assert.deepEqual([...r.files.keys()].filter(uri => uri.includes('/' + draft.draftId + '/') && !before.has(uri)), []);
+  options.failExportCopy = false;
+  managedExportInput(r, draft);
+  const saved = await r.storage.saveDiyDraft(draft);
+  for (const uri of [saved.exports.printImg1Uri, saved.exports.renderedPreviewUri]) {
+    assert.ok(uri.includes('/' + draft.draftId + '/'));
+    assert.ok(!uri.includes('diy-export-temporary-v1'));
+    assert.ok(r.files.has(uri));
+  }
+});
+
+test('受管导出 JSON 已写成功但索引失败时，保留已提交副本；临时源释放后可重开', async () => {
+  const r = createRuntime();
+  const draft = await r.storage.createDiyDraft({ modelName: '索引失败的成图' });
+  managedExportInput(r, draft);
+  r.failNextWrite();
+  await assert.rejects(r.storage.saveDiyDraft(draft));
+  r.files.delete(draft.exports.renderedPreviewUri); r.files.delete(draft.exports.printImg1Uri);
+  const loaded = await r.storage.loadDiyDraft(draft.draftId);
+  assert.ok(loaded.exports.printImg1Uri.includes('/' + draft.draftId + '/'));
+  assert.ok(r.files.has(loaded.exports.printImg1Uri));
+  assert.ok(r.files.has(loaded.exports.renderedPreviewUri));
 });

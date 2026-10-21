@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import { deferred, hookHarness, settle } from '../test-utils/hook-harness.mjs';
 import { loadDiyModule } from '../test-utils/diy-modules.mjs';
 
-function setup({ firstCapture, ready = true, isDualMode = true, platform = 'ios', exactSize = false } = {}) {
+function setup({ firstCapture, ready = true, isDualMode = true, platform = 'ios', exactSize = false, failNormalization = false, failAdoption = false, failAdoptionAt = 0 } = {}) {
   const calls = [], released = [], listeners = new Set(), timers = new Map();
-  const work = { lineArtQueries: 0, normalizations: 0 };
+  const work = { lineArtQueries: 0, normalizations: 0, adoptions: 0 };
   const draft = loadDiyModule('@/features/diy/document/queries').createEmptyDraft({ modelName: 'test', craftMode: 'dual' });
   const state = { currentState: 'active', addEventListener: (_, fn) => { listeners.add(fn); return { remove: () => listeners.delete(fn) }; } };
   let h, current, serial = 0, timerId = 0, now = 0;
@@ -32,6 +32,7 @@ function setup({ firstCapture, ready = true, isDualMode = true, platform = 'ios'
       SaveFormat: { PNG: 'png' },
       manipulateAsync: async (uri, actions) => {
         work.normalizations += 1;
+        if (failNormalization) throw new Error('normalization failed');
         return { uri: uri + '-normalized', width: actions[0].resize.width, height: actions[0].resize.height };
       },
     },
@@ -39,6 +40,11 @@ function setup({ firstCapture, ready = true, isDualMode = true, platform = 'ios'
     '@/features/diy/document/constants': loadDiyModule('@/features/diy/document/constants'),
     '@/features/diy/export/snapshot': loadDiyModule('@/features/diy/export/snapshot'),
     '@/features/diy/export/png-size': { readDiyPngPixelSize: () => ({ width: exactSize ? 1887 : 1886, height: 3903 }) },
+    '@/features/diy/export/temporary-files': {
+      adoptDiyTemporaryExportFile: uri => { if (++work.adoptions === failAdoptionAt || failAdoption) throw new Error('adoption failed'); return uri; },
+      discardDiyGeneratedExportFile: uri => released.push(uri),
+      releaseDiyTemporaryExportFiles: uris => uris.filter(Boolean).forEach(uri => released.push(uri)),
+    },
     '@/features/diy/export/files': { isDiyExportFileAvailable: uri => !uri.includes('missing') },
     '@/features/diy/export/preview-plan': loadDiyModule('@/features/diy/export/preview-plan'),
     '@/features/factory-composite/constants': { FACTORY_BLEED_EXPORT_PX: 0 },
@@ -225,4 +231,20 @@ test('提交只复用签名匹配且整组文件存在的制作文件；改图�
   h.draft.scenes.foreground.backgroundOpacity = 0.37;
   await h.render().captureOrderPrintImagesForSubmit();
   assert.equal(h.calls.length, 9);
+});
+
+for (const failure of ['normalization', 'adoption']) test(failure + ' 失败释放未返回的当层截图和已完成层，后续可重试', async () => {
+  const h = setup({ failNormalization: failure === 'normalization', failAdoption: failure === 'adoption' });
+  await assert.rejects(h.render().captureOrderPrintImages(), new RegExp(failure + ' failed'));
+  assert.ok(h.released.includes('tmp-1'), '第一张截图必须释放');
+  if (failure === 'normalization') assert.ok(h.released.includes('tmp-2'), '尚未返回的归一化输入也必须释放');
+  assert.equal(h.render().exportCanvasMounted, false);
+});
+
+test('归一化成功但新 PNG 接管失败时释放原截图、新 PNG 与前序层', async () => {
+  const h = setup({ failAdoptionAt: 3 });
+  await assert.rejects(h.render().captureOrderPrintImages(), /adoption failed/);
+  assert.ok(h.released.includes('tmp-1'));
+  assert.ok(h.released.includes('tmp-2'));
+  assert.ok(h.released.includes('tmp-2-normalized'));
 });

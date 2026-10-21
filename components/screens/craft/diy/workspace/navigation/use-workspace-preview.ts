@@ -7,7 +7,7 @@ import { hasRequiredDiyPreviewBackground, shouldShowDiyRingLayer } from '@/featu
 import type { useDiyEditor } from '@/features/diy/editor/use-diy-editor';
 import { showGlobalToast } from '@/components/ui/toast-service';
 import { createExportSignature } from '@/features/diy/export/snapshot';
-import { releaseCapture } from 'react-native-view-shot';
+import { releaseDiyTemporaryExportFiles } from '@/features/diy/export/temporary-files';
 import type { useDiyExport } from '../export/use-diy-export';
 
 type Editor = ReturnType<typeof useDiyEditor>;
@@ -108,7 +108,7 @@ export function useWorkspacePreview({ router, draft, getCurrentDraft, capturePre
             isCancelled: () => previewRequestTokenRef.current !== requestToken,
           });
           releaseTextures = () => {
-            [result.imageUri, result.backgroundTextureUri, result.foregroundTextureUri].forEach(uri => { if (uri) releaseCapture(uri); });
+            releaseDiyTemporaryExportFiles([result.imageUri, result.backgroundTextureUri, result.foregroundTextureUri]);
           };
           // 素材与商品元数据取截图快照；失焦/后台不跳转，编辑变化按失败解锁。
           if (previewRequestTokenRef.current !== requestToken) return;

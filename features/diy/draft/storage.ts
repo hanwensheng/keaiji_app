@@ -582,15 +582,16 @@ async function persistDiyDraftSnapshot(draft: DiyDraft) {
     await AsyncStorage.setItem(getDraftStorageKey(nextDraft.draftId), JSON.stringify(fromDiyDocument(nextDraft)));
   } else {
     const { draftDirectory } = ensureDraftDirectories(nextDraft.draftId);
-    persistDraftRenderedImages(nextDraft, draftDirectory);
-    nextDraft.summary = buildDraftSummary(nextDraft);
-    const file = getDraftFile(nextDraft.draftId);
-
-    if (!file.exists) {
-      file.create({ intermediates: true, overwrite: true });
+    const rollbackRenderedImages = persistDraftRenderedImages(nextDraft, draftDirectory);
+    try {
+      nextDraft.summary = buildDraftSummary(nextDraft);
+      const file = getDraftFile(nextDraft.draftId);
+      if (!file.exists) file.create({ intermediates: true, overwrite: true });
+      file.write(JSON.stringify(fromDiyDocument(nextDraft), null, 2));
+    } catch (error) {
+      rollbackRenderedImages?.();
+      throw error;
     }
-
-    file.write(JSON.stringify(fromDiyDocument(nextDraft), null, 2));
   }
 
   // JSON 是文件引用真值；索引失败也不能删除仍在 JSON 中使用的文件。

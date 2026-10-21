@@ -5,6 +5,7 @@ import { deferred, hookHarness, settle } from '../test-utils/hook-harness.mjs';
 function setup() {
   const calls = [];
   const routes = [];
+  const released = [];
   const toasts = [];
   const logs = [];
   const images = { renderedPreviewUri: 'latest', printImg1Uri: 'bg', printImg2Uri: 'fg' };
@@ -21,10 +22,11 @@ function setup() {
   const boundary = { waitForNextFrame: async () => { calls.push('frame'); } };
   const harness = hookHarness(new URL('./use-workspace-submit.ts', import.meta.url), 'useWorkspaceSubmit', {
     '../export/use-diy-export': boundary,
+    '@/features/diy/export/temporary-files': { releaseDiyTemporaryExportFiles: uris => released.push(...uris.filter(Boolean)) },
     '@/components/ui/toast-service': { showGlobalToast: (message) => toasts.push(message) },
     '@/api': { case3dTrace: () => {}, debugLog: (...args) => logs.push(args) },
   });
-  return { ...harness, render: () => harness.render(options), options, boundary, calls, routes, toasts, logs, images };
+  return { ...harness, render: () => harness.render(options), options, boundary, calls, routes, toasts, logs, images, released };
 }
 
 test('首页成功交由调用方导航，失败和空设计通知调用方解除锁', async () => {
@@ -158,6 +160,7 @@ for (const stage of ['frame', 'capture', 'save']) {
     assert.equal(h.toasts.length, 0);
     if (stage !== 'save') assert.ok(!h.calls.includes('save'));
     if (stage === 'frame') assert.ok(!h.calls.includes('capture'));
+    assert.deepEqual(h.released, stage === 'frame' ? [] : ['latest', 'bg', 'fg']);
   });
 }
 
@@ -177,4 +180,15 @@ test('提交展示实际导出阶段，保存阶段在写盘前出现', async ()
   pending.resolve(h.images);
   await task;
   assert.equal(h.render().submitExportStage, 'save');
+});
+
+for (const failure of [false, true]) test('提交' + (failure ? '失败' : '成功') + '后释放本次临时成图，复用持久文件由清理边界保护', async () => {
+  const h = setup();
+  h.options.submitDraft = async () => {
+    assert.equal(h.released.length, 0);
+    if (failure) throw new Error('save failed');
+    return { draftId: 'draft-id' };
+  };
+  await h.render().handleSubmit();
+  assert.deepEqual(h.released, ['latest', 'bg', 'fg']);
 });

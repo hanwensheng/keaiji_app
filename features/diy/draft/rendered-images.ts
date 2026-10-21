@@ -5,6 +5,7 @@
 import type { DiyDraft } from '../document/types';
 import { Directory, File } from 'expo-file-system';
 import { IS_WEB } from '@/utils/file-system';
+import { isDiyTemporaryExportFile } from '../export/temporary-files';
 import { resetDraftFactoryComposite } from '../document/queries';
 import {
   copyDraftFileToDirectory,
@@ -19,30 +20,43 @@ export function persistDraftRenderedImages(draft: DiyDraft, draftDirectory: Dire
     return;
   }
 
+  const created: File[] = [];
+  const rollback = () => {
+    for (const file of created) {
+      try { if (file.exists) file.delete(); }
+      catch (error) { console.warn('DIY 清理未提交成图副本失败', error); }
+    }
+  };
   const persistImage = (sourceUri: string | undefined, filePrefix: string) => {
-    if (!sourceUri || sourceUri.startsWith('data:')) {
-      return sourceUri;
-    }
+    if (!sourceUri || sourceUri.startsWith('data:')) return sourceUri;
+    if (sourceUri.startsWith(draftDirectory.uri.replace(/\/$/, '') + '/')) return sourceUri;
 
-    // 每次新导出使用独立文件名，避免 RN Image / WebView 按旧 URI 复用旧像素。
-    if (sourceUri.startsWith(draftDirectory.uri)) {
-      return sourceUri;
+    // 独立文件名既避免像素缓存复用，也保证失败回滚不会删掉之前已提交的版本。
+    const fileName = `${filePrefix}_${Date.now()}_${Math.random().toString(36).slice(2)}${resolveAssetExtension({ uri: sourceUri })}`;
+    const target = new File(draftDirectory, fileName);
+    created.push(target);
+    if (isDiyTemporaryExportFile(sourceUri)) {
+      // 私有临时图会在保存结束/进程恢复时回收，复制失败必须报错，不能持久化临时 URI。
+      const source = new File(sourceUri);
+      if (!source.exists) throw new Error('DIY 导出临时图已丢失');
+      source.copy(target);
+      if (!target.exists) throw new Error('DIY 导出图持久化失败');
+      return target.uri;
     }
-
-    return (
-      copyDraftFileToDirectory({
-        sourceUri,
-        directory: draftDirectory,
-        fileName: `${filePrefix}_${Date.now()}${resolveAssetExtension({ uri: sourceUri })}`,
-      }) ?? sourceUri
-    );
+    return copyDraftFileToDirectory({ sourceUri, directory: draftDirectory, fileName }) ?? sourceUri;
   };
 
-  draft.exports.renderedPreviewUri = persistImage(draft.exports.renderedPreviewUri, 'rendered_preview');
-  draft.exports.previewBackgroundTextureUri = persistImage(draft.exports.previewBackgroundTextureUri, 'preview_background');
-  draft.exports.previewForegroundTextureUri = persistImage(draft.exports.previewForegroundTextureUri, 'preview_foreground');
-  draft.exports.printImg1Uri = persistImage(draft.exports.printImg1Uri, 'print_img_1');
-  draft.exports.printImg2Uri = persistImage(draft.exports.printImg2Uri, 'print_img_2');
+  try {
+    draft.exports.renderedPreviewUri = persistImage(draft.exports.renderedPreviewUri, 'rendered_preview');
+    draft.exports.previewBackgroundTextureUri = persistImage(draft.exports.previewBackgroundTextureUri, 'preview_background');
+    draft.exports.previewForegroundTextureUri = persistImage(draft.exports.previewForegroundTextureUri, 'preview_foreground');
+    draft.exports.printImg1Uri = persistImage(draft.exports.printImg1Uri, 'print_img_1');
+    draft.exports.printImg2Uri = persistImage(draft.exports.printImg2Uri, 'print_img_2');
+    return rollback;
+  } catch (error) {
+    rollback();
+    throw error;
+  }
 }
 
 /**

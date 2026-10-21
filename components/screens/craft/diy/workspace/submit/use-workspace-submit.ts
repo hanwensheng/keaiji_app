@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { useRouter } from 'expo-router';
+import { releaseDiyTemporaryExportFiles } from '@/features/diy/export/temporary-files';
 import { case3dTrace, debugLog } from '@/api';
 import type { useDiyEditor } from '@/features/diy/editor/use-diy-editor';
 import { showGlobalToast } from '@/components/ui/toast-service';
@@ -52,6 +53,7 @@ export function useWorkspaceSubmit({ router, draft, getCurrentDraft, submitDraft
 
     let submitStage = "prepare";
     let handedOff = false;
+    let exportImages: Awaited<ReturnType<typeof captureOrderPrintImagesForSubmit>> | undefined;
     const startedAt = Date.now();
 
     try {
@@ -63,7 +65,7 @@ export function useWorkspaceSubmit({ router, draft, getCurrentDraft, submitDraft
       await waitForNextFrame();
       if (!submitActiveRef.current) return;
       submitStage = "capture";
-      const exportImages = await captureOrderPrintImagesForSubmit(stage => {
+      exportImages = await captureOrderPrintImagesForSubmit(stage => {
         if (submitActiveRef.current) setSubmitExportStage(stage);
       });
       if (!submitActiveRef.current) return;
@@ -102,6 +104,7 @@ export function useWorkspaceSubmit({ router, draft, getCurrentDraft, submitDraft
         showGlobalToast("设计保存失败，请稍后重试");
       }
     } finally {
+      if (exportImages) releaseDiyTemporaryExportFiles([exportImages.renderedPreviewUri, exportImages.printImg1Uri, exportImages.printImg2Uri]);
       if (!handedOff) {
         submitInFlightRef.current = false;
         if (submitActiveRef.current) {

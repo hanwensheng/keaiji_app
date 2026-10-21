@@ -49,7 +49,7 @@ function setup(capture, mode = 'dual') {
   visit(source);
   const resets = [];
   const run = vm.runInNewContext(compile('(' + callback.getText(source) + ')'), {
-    mountedRef: { current: true }, releaseCapture: () => {},
+    mountedRef: { current: true }, releaseDiyTemporaryExportFiles: () => {},
     useCallback: fn => fn, getCurrentDraft: () => current, isDualMode: mode === 'dual',
     ...production, isDiyExportFileAvailable: () => true, case3dTrace: () => {}, waitForNextFrame: async () => {},
     captureCanvasForExport: (snapshot, layer, result) => capture(snapshot, layer, result, current),
