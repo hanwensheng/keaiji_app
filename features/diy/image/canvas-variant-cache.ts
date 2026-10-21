@@ -7,7 +7,12 @@ const sizes = new Map<string, Promise<{ width: number; height: number }>>();
 const files = new Set<string>();
 // 变体可能继续派生预览或轮廓图，按来源链保留，不能只比较最终 PNG。
 const sources = new Map<string, string>();
-const owners = new Map<symbol, Set<string> | null>();
+type VariantOwner = { sources: Set<string>; flipKeys?: Set<string> };
+const owners = new Map<symbol, VariantOwner | null>();
+// 删除失败仍保留记录；定时最多补试三次，之后随下次会话清理重试。
+const failedDeletions = new Map<string, number>();
+let deletionRetryTimer: ReturnType<typeof setTimeout> | undefined;
+const DELETION_RETRY_DELAYS = [1000, 5000, 30000];
 let queue: Promise<void> = Promise.resolve();
 let generation = 0;
 let cleanupScheduled = false;
@@ -25,17 +30,23 @@ function scheduleCleanup() {
       resolved.clear();
       sources.clear();
       sizes.clear();
-      files.forEach(deleteDiyCanvasVariant);
+      new Set([...files, ...failedDeletions.keys()]).forEach(deleteDiyCanvasVariant);
       files.clear();
       return;
     }
-    const retainedUris = new Set([...owners.values()].flatMap(owner => owner ? [...owner] : []));
+    const retainedUris = new Set([...owners.values()].flatMap(owner => owner ? [...owner.sources] : []));
+    const unrestrictedSources = new Set([...owners.values()].flatMap(owner =>
+      owner && !owner.flipKeys ? [...owner.sources] : []));
+    const requestedFlipKeys = new Set([...owners.values()].flatMap(owner => owner?.flipKeys ? [...owner.flipKeys] : []));
     const retainedKeys = new Set<string>();
     let changed = true;
     while (changed) {
       changed = false;
       sources.forEach((uri, key) => {
         if (!retainedUris.has(uri) || retainedKeys.has(key)) return;
+        // 同一原图仍在画布，不代表历史 X/Y/XY 翻转都还在使用。
+        // 合并所有画布的实际 key；旧式来源租约继续保留完整派生链。
+        if (key.startsWith('flip:') && !unrestrictedSources.has(uri) && !requestedFlipKeys.has(key)) return;
         retainedKeys.add(key);
         const output = resolved.get(key);
         if (output) retainedUris.add(output);
@@ -49,7 +60,7 @@ function scheduleCleanup() {
       resolved.delete(key);
       sources.delete(key);
     });
-    files.forEach(uri => {
+    new Set([...files, ...failedDeletions.keys()]).forEach(uri => {
       if (retainedUris.has(uri)) return;
       deleteDiyCanvasVariant(uri);
       files.delete(uri);
@@ -62,20 +73,39 @@ function scheduleCleanup() {
 export function deleteDiyCanvasVariant(uri: string) {
   sizes.delete(uri);
   if (IS_WEB || !uri.startsWith('file://')) return;
-  try { deleteFileIfExists(uri); }
-  catch (error) { console.warn('DIY 清理画布临时变体失败', error); }
+  try {
+    deleteFileIfExists(uri);
+    failedDeletions.delete(uri);
+    if (!failedDeletions.size && deletionRetryTimer) {
+      clearTimeout(deletionRetryTimer);
+      deletionRetryTimer = undefined;
+    }
+  } catch (error) {
+    const attempts = (failedDeletions.get(uri) ?? 0) + 1;
+    failedDeletions.set(uri, attempts);
+    console.warn('DIY 清理画布临时变体失败', error);
+    if (!deletionRetryTimer && attempts <= DELETION_RETRY_DELAYS.length) {
+      deletionRetryTimer = setTimeout(() => {
+        deletionRetryTimer = undefined;
+        // 重算租约后补试，不能删掉已被其他画布重新引用的文件。
+        scheduleCleanup();
+      }, DELETION_RETRY_DELAYS[attempts - 1]);
+    }
+  }
 }
 
 /**
  * 总览、精调可按实际来源持有变体，移除素材后不必等退出整个工作区才回收。
  * 不传来源用于截图/落盘等短事务，继续保护完整会话；原图与持久预览从不删除。
+ * 实际翻转 key 传空数组表示无需翻转；省略该参数保留来源的全部版本，兼容短事务调用。
  * 延至微任务确认，兼容 React effect 重放及同帧画布切换；后台/失焦不删在用文件。
  * 原生任务无法取消，代次使其晚到结果失效；队列仍等待它结束，不能并行解码。
  */
-export function retainDiyCanvasVariants(sourceUris?: readonly string[]) {
+export function retainDiyCanvasVariants(sourceUris?: readonly string[], flipVariantKeys?: readonly string[]) {
   // 每个持有者使用独立集合，即使来源相同也不能互相释放。
   const token = Symbol();
-  owners.set(token, sourceUris ? new Set(sourceUris) : null);
+  owners.set(token, sourceUris ? { sources: new Set(sourceUris),
+    flipKeys: flipVariantKeys ? new Set(flipVariantKeys) : undefined } : null);
   scheduleCleanup();
   let released = false;
   return () => {

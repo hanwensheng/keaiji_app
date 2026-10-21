@@ -1,5 +1,12 @@
 # DIY 重构：验证与验收
 
+### 2026-10-20 后续：H4 实际翻转回收与删除补试
+
+- 正式导出仍 RN；SVG 固定比例基线与 RN Text / CoreText 的排版差异没有被本批修复，不标记 G4 完成。
+- 新增 6 项生产回归：同图 X→Y→无翻转的派生链回收、共享来源不同版本并集及导出保护、废弃 native 晚到、删除失败自动补试与上限、重试前重新检查引用、资源 Hook 实际翻转 key/手势临时值/隐藏事务接线。完整 DIY 测试命令（rg --files features/diy components/diy-canvas components/screens/craft/diy | rg 'test.mjs$' | xargs node --test --test-reporter=dot）通过。
+- npx tsc --noEmit 通过；npm run lint 为 0 error / 19 条既有 warning；旧领域引入门禁 494 个源文件 / 0 条外部引入。模拟器指定的 mcp__node_repl__js / Computer Use 不可用，本轮未操作设备或执行游客/短信 E2E。
+- 待设备验证：同图多副本分别翻转、快速 X/Y/XY 切换、总览/精调交接、抠图描边、保存/重开、后台及高清导出。失败记录仅内存，进程强杀后孤儿治理、H5 和完整双端四组合仍待，不以自动回归代替像素/性能证据。
+
 ### 2026-10-20：总览取消淡出与文档纠偏
 
 - 总览占位不再做 180ms 淡出，至少保留 480ms，画布及字体连续就绪 120ms 后直接移除。恢复提示一旦出现，保持至交接，避免提示→临时纹理→真实画布的连续切换；完整纹理及时就绪时仍可作为占位。

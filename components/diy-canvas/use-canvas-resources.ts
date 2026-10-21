@@ -71,8 +71,6 @@ export function useCanvasResources({
       resolvedCaseRingImageUri, resolvedCaseMaskImageUri,
     ].filter((uri): uri is string => !!uri))].sort())
     : null;
-  useEffect(() => retainDiyCanvasVariants(retainedSourceKey === null
-    ? undefined : JSON.parse(retainedSourceKey)), [retainedSourceKey]);
   // URI 未变时复用 source 对象，避免素材/抠图状态更新反复刷新 SVG 蒙版图片。
   const caseBackSource = useMemo(() => resolvedCaseBackImageUri || resolvedCaseBaseImageUri
     ? { uri: resolvedCaseBackImageUri ?? resolvedCaseBaseImageUri ?? '' }
@@ -179,6 +177,12 @@ export function useCanvasResources({
   ]);
   // 使用内容稳定的签名作为 effect 边界，位置/缩放/旋转变化不重启异步任务。
   const flipVariantRequestKey = JSON.stringify(flipVariantState.requests);
+  const retainedFlipKey = JSON.stringify(flipVariantState.requiredKeys.map(key => 'flip:' + key).sort());
+  // 来源和实际翻转版本共用租约，X→Y 后不再因原图仍可见而保留废弃 X。
+  // 同图多个副本/两个画布所需的翻转版本在缓存层取并集；导出仍保护完整会话。
+  useEffect(() => retainDiyCanvasVariants(retainedSourceKey === null
+    ? undefined : JSON.parse(retainedSourceKey), JSON.parse(retainedFlipKey)),
+  [retainedSourceKey, retainedFlipKey]);
   // 草稿加载后即预热两个场景的可见素材，切换场景复用同一缓存任务。
   // 只预热实际使用的翻转版本；不生成未来翻转或高清导出的低清替身。
   const previewWarmupKey = JSON.stringify(showCaseOverlay && !transparentBackground

@@ -6,12 +6,12 @@ import ts from 'typescript';
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 function load({ getSize = (_uri, success) => success(4000, 3000), manipulateAsync, web = false, deletionFails = false } = {}) {
-  const deleted = [], calls = [];
+  const deleted = [], calls = [], timers = new Map();
   const dependencies = {
     'react-native': { Image: { getSize } },
     '@/utils/file-system': { IS_WEB: web, deleteFileIfExists(uri) {
       deleted.push(uri);
-      if (deletionFails) throw new Error('delete failed');
+      if (typeof deletionFails === 'function' ? deletionFails(uri) : deletionFails) throw new Error('delete failed');
     } },
     'expo-image-manipulator': { SaveFormat: { PNG: 'png' }, FlipType: { Horizontal: 'h', Vertical: 'v' },
       async manipulateAsync(uri, actions, options) {
@@ -24,7 +24,9 @@ function load({ getSize = (_uri, success) => success(4000, 3000), manipulateAsyn
     const code = ts.transpileModule(readFileSync(new URL(name, import.meta.url), 'utf8'), {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     }).outputText;
-    runInNewContext(code, { module, exports: module.exports, console: { warn() {} }, require(name) {
+    runInNewContext(code, { module, exports: module.exports, console: { warn() {} },
+      setTimeout(callback, delay) { const token = Symbol(); timers.set(token, { callback, delay }); return token; },
+      clearTimeout(token) { timers.delete(token); }, require(name) {
       if (name in dependencies) return dependencies[name];
       throw new Error(name);
     } });
@@ -32,7 +34,8 @@ function load({ getSize = (_uri, success) => success(4000, 3000), manipulateAsyn
   }
   const cache = read('./canvas-variant-cache.ts');
   dependencies['./canvas-variant-cache'] = cache;
-  return { ...cache, ...read('./canvas-preview-cache.ts'), ...read('./flipped-image-cache.ts'), deleted, calls };
+  return { ...cache, ...read('./canvas-preview-cache.ts'), ...read('./flipped-image-cache.ts'), deleted, calls,
+    timers, runRetry() { const pending = [...timers.values()]; timers.clear(); pending.forEach(item => item.callback()); } };
 }
 
 test('总览与精调共享缓存，最后宿主释放才删除派生文件，原图和小图保持不变', async () => {
@@ -126,7 +129,7 @@ test('派生图预解码失败即释放文件，失败可重试，删除异常�
   assert.equal(await h.resolveDiyCanvasPreviewUri('original'), 'file://variant-2');
   await h.resolveDiyFlippedImageUri('original', true, false);
   release(); await flush();
-  assert.deepEqual(h.deleted, ['file://variant-1', 'file://variant-2', 'file://variant-3']);
+  assert.deepEqual(h.deleted, ['file://variant-1', 'file://variant-2', 'file://variant-3', 'file://variant-1']);
 });
 
 test('web 派生 URI 只清内存，不按本地文件删除', async () => {
@@ -216,4 +219,104 @@ test('派生文件被另一画布直接使用时保留，解除直接引用后�
   assert.deepEqual(h.deleted, []);
   releaseDerived(); await flush();
   assert.deepEqual(h.deleted, [preview]);
+});
+
+const flipKey = (uri, x, y) => 'flip:' + uri + '\u0000' + (x ? 1 : 0) + (y ? 1 : 0);
+
+test('同图 X→Y 翻转只回收废弃版本及其预览，保留当前 Y 与原图预览', async () => {
+  const h = load();
+  const releaseX = h.retainDiyCanvasVariants(['original'], [flipKey('original', true, false)]);
+  const x = await h.resolveDiyFlippedImageUri('original', true, false);
+  const xPreview = await h.resolveDiyCanvasPreviewUri(x);
+  const originalPreview = await h.resolveDiyCanvasPreviewUri('original');
+  const releaseY = h.retainDiyCanvasVariants(['original'], [flipKey('original', false, true)]);
+  releaseX(); await flush();
+  assert.deepEqual(h.deleted, [x, xPreview]);
+  const y = await h.resolveDiyFlippedImageUri('original', false, true);
+  const yPreview = await h.resolveDiyCanvasPreviewUri(y);
+  assert.equal(await h.resolveDiyCanvasPreviewUri('original'), originalPreview);
+  assert.ok(!h.deleted.includes(y) && !h.deleted.includes(yPreview));
+  const releaseUnflipped = h.retainDiyCanvasVariants(['original'], []);
+  releaseY(); await flush();
+  assert.deepEqual(h.deleted, [x, xPreview, y, yPreview]);
+  releaseUnflipped(); await flush();
+  assert.equal(h.deleted.at(-1), originalPreview);
+});
+
+test('同源多个副本和画布按实际翻转取并集，导出事务退出后才修剪废弃分支', async () => {
+  const h = load();
+  const releaseA = h.retainDiyCanvasVariants(['original'], [flipKey('original', true, false)]);
+  const releaseB = h.retainDiyCanvasVariants(['original'], [flipKey('original', false, true)]);
+  const x = await h.resolveDiyFlippedImageUri('original', true, false);
+  const y = await h.resolveDiyFlippedImageUri('original', false, true);
+  const releaseExport = h.retainDiyCanvasVariants();
+  releaseA(); await flush();
+  assert.deepEqual(h.deleted, []);
+  releaseExport(); await flush();
+  assert.deepEqual(h.deleted, [x]);
+  assert.equal(await h.resolveDiyFlippedImageUri('original', false, true), y);
+  releaseB(); await flush();
+  assert.deepEqual(h.deleted, [x, y]);
+});
+
+test('同图翻转切换拒绝废弃排队任务，晚到结果清理且新任务等待 native 排空', async () => {
+  const pending = [];
+  const h = load({ manipulateAsync: () => new Promise(resolve => pending.push(resolve)) });
+  const releaseX = h.retainDiyCanvasVariants(['original'], [flipKey('original', true, false)]);
+  const old = h.resolveDiyFlippedImageUri('original', true, false);
+  const rejected = assert.rejects(old, /会话已结束/);
+  await flush();
+  const releaseY = h.retainDiyCanvasVariants(['original'], [flipKey('original', false, true)]);
+  releaseX(); await flush();
+  const current = h.resolveDiyFlippedImageUri('original', false, true);
+  await flush();
+  assert.equal(h.calls.length, 1);
+  pending[0]({ uri: 'file://old-x' }); await rejected; await flush();
+  assert.deepEqual(h.deleted, ['file://old-x']);
+  assert.equal(h.calls.length, 2);
+  pending[1]({ uri: 'file://current-y' }); await current;
+  releaseY(); await flush();
+  assert.deepEqual(h.deleted, ['file://old-x', 'file://current-y']);
+});
+
+test('临时删除失败自动重试，成功即移出重试集合，永久失败有次数上限', async () => {
+  let failing = true;
+  const h = load({ deletionFails: () => failing });
+  const release = h.retainDiyCanvasVariants();
+  await h.resolveDiyCanvasPreviewUri('original');
+  release(); await flush();
+  assert.equal(h.deleted.length, 1);
+  assert.equal([...h.timers.values()][0].delay, 1000);
+  failing = false;
+  h.runRetry(); await flush();
+  assert.equal(h.deleted.length, 2);
+  assert.equal(h.timers.size, 0);
+  const permanent = load({ deletionFails: true });
+  const releasePermanent = permanent.retainDiyCanvasVariants();
+  await permanent.resolveDiyCanvasPreviewUri('original');
+  releasePermanent(); await flush();
+  for (const delay of [1000, 5000, 30000]) {
+    assert.equal([...permanent.timers.values()][0].delay, delay);
+    permanent.runRetry(); await flush();
+  }
+  assert.equal(permanent.deleted.length, 4);
+  assert.equal(permanent.timers.size, 0);
+  const releaseNext = permanent.retainDiyCanvasVariants();
+  releaseNext(); await flush();
+  assert.equal(permanent.deleted.length, 5, '下一次会话仍保留失败记录供重试');
+});
+
+test('删除补试前重新检查直接引用和完整事务，不误删重新被画布持有的文件', async () => {
+  let failing = true;
+  const h = load({ deletionFails: () => failing });
+  const release = h.retainDiyCanvasVariants();
+  const uri = await h.resolveDiyCanvasPreviewUri('original');
+  release(); await flush();
+  const releaseDirect = h.retainDiyCanvasVariants([uri], []);
+  failing = false;
+  h.runRetry(); await flush();
+  assert.deepEqual(h.deleted, [uri]);
+  releaseDirect(); await flush();
+  assert.deepEqual(h.deleted, [uri, uri]);
+  assert.equal(h.timers.size, 0);
 });

@@ -42,6 +42,23 @@ test('资源宿主按可见来源持有变体，变换不重复获取，换源�
   assert.equal(retained, released);
 });
 
+test('资源租约包含同源副本的实际翻转版本，手势预览切换版本且隐藏导出不限制事务', () => {
+  const owners = [];
+  const h = resourceHarness({ retain(uris, keys) {
+    owners.push({ uris, keys }); return () => {};
+  } });
+  const x = { ...image, transform: { ...image.transform, flipX: true } };
+  const y = { ...image, id: 'copy', transform: { ...image.transform, flipY: true } };
+  h.render({ backgroundElements: [x, y], assetUriMap: { a: 'original' } });
+  assert.deepEqual(Array.from(owners.at(-1).keys), ['flip:original:false:true', 'flip:original:true:false']);
+  h.render({ backgroundElements: [x], assetUriMap: { a: 'original' },
+    activeTransformOverride: { elementId: x.id, transform: { ...x.transform, flipX: false } } });
+  assert.deepEqual(Array.from(owners.at(-1).keys), []);
+  h.render({ backgroundElements: [x], assetUriMap: { a: 'original' }, transparentBackground: true });
+  assert.equal(owners.at(-1).uris, undefined);
+  h.unmount();
+});
+
 test('几何命中按旋转矩形和视觉顶层返回元素，空白返回 undefined', () => {
   const rotated = { ...image, id: 'rotated', transform: { x: 50, y: 50, width: 100, height: 40, rotation: 90 } };
   const top = { ...image, id: 'top', transform: { x: 70, y: 60, width: 50, height: 50, rotation: 0 } };

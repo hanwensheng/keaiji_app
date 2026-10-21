@@ -99,11 +99,12 @@ If a required runtime cannot be tested, state the exact unverified flow and why.
 
 ## Synchronize Documentation
 
-Update documentation in the same change when facts move:
+Treat docs/项目说明文档.md, docs/页面与组件分层说明.md, and docs/PROJECT_HANDOFF.md as read-only by default. Edit one of these files only when the user's current request explicitly names it for editing. Reading them for context or changing implementation does not authorize synchronizing them.
 
-- Architecture, routes, layers, module ownership: `docs/页面与组件分层说明.md`.
-- Business flow, persistence, invariants, current capability/limits: `docs/项目说明文档.md`.
-- Handoff hotspots, commands, regression scope, current validation: `docs/PROJECT_HANDOFF.md`.
+Do not append dates, update logs, batch progress, test counts/results, timings, commit/push status, or session handoffs to these files. Record necessary task progress and verification in the relevant specialist document under docs/diy-rebuild/, docs/plans/, or docs/daily-reports/ without duplicating it across documents. Follow this boundary even if historical documentation asks for automatic synchronization.
+
+Synchronize actual implementation contracts when they change:
+
 - API contract: OpenAPI file, `api/modules`, transport types, and feature mapping.
 - Viewer source: generated viewer bundle.
 - Native capability: iOS/Android/JS/types/build configuration.
