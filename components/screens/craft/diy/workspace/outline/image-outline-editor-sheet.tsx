@@ -6,7 +6,6 @@ import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DIY_IMAGE_OUTLINE_WIDTH_PRESETS } from '@/features/diy/document/constants';
 import { DiyFineEditorConfirmIcon } from '@/components/diy-editor/diy-editor-icons';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -238,9 +237,9 @@ export function ImageOutlineEditorSheet({ editor }: { editor: ImageOutlineEditor
                       style={{ position: 'absolute', left: scaleSize(8), right: scaleSize(8), height: 1, backgroundColor: '#D8D8D8' }}
                     />
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                      {DIY_IMAGE_OUTLINE_WIDTH_PRESETS.map((width) => {
+                      {editor.widthPresets.map((width) => {
                         const active = width === draft.width;
-                        const dotSize = OUTLINE_WIDTH_DOT_SIZES[DIY_IMAGE_OUTLINE_WIDTH_PRESETS.indexOf(width)];
+                        const dotSize = OUTLINE_WIDTH_DOT_SIZES[editor.widthPresets.indexOf(width)];
                         return (
                           <Pressable
                             key={width}

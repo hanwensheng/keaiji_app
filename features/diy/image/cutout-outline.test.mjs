@@ -7,10 +7,11 @@ import ts from 'typescript';
 import { zlibSync } from 'fflate';
 
 const require = createRequire(import.meta.url);
-function setup(bytes, { bounded, nativeFailure = false } = {}) {
+function setup(bytes, { bounded, nativeFailure = false, headerFailure = false } = {}) {
   const cache = new Map();
   const timers = [];
   const resizes = [];
+  const readUris = [];
   let reads = 0, clock = 0, owners = 0;
   function load(file) {
     const url = new URL(file, import.meta.url);
@@ -24,7 +25,8 @@ function setup(bytes, { bounded, nativeFailure = false } = {}) {
       setTimeout(fn) { timers.push(fn); },
       require(name) {
         if (name === '@/utils/file-system') return { IS_WEB: false,
-          readFileBytes: async uri => { reads++; return uri === 'file:///bounded.png' ? bounded : bytes; } };
+          readFileHeaderBytes: async (_uri, length) => headerFailure ? null : bytes.subarray(0, length),
+          readFileBytes: async uri => { reads++; readUris.push(uri); return uri === 'file:///bounded.png' ? bounded : bytes; } };
         if (name === './canvas-variant-cache') return {
           resolveDiyCanvasImageSize: async () => ({ width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }),
           resolveDiyCanvasVariant: (_key, _uri, create) => create(),
@@ -54,7 +56,7 @@ function setup(bytes, { bounded, nativeFailure = false } = {}) {
     }
     return result;
   }
-  return { ...module, finish, timers, resizes, get reads() { return reads; }, get owners() { return owners; } };
+  return { ...module, finish, timers, resizes, readUris, get reads() { return reads; }, get owners() { return owners; } };
 }
 function png(width, height, alpha) {
   const header = Buffer.alloc(13);
@@ -75,6 +77,7 @@ test('分片解析保留外边界、孔洞与 Alpha 阈值，任务期间可处�
   const width = 3, height = 3, alpha = Uint8Array.from([255,16,255,255,15,255,255,255,255]);
   const h = setup(png(width, height, alpha));
   const pending = h.resolveDiyCutoutOutline('file:///cutout.png');
+  assert.equal(h.getCachedDiyCutoutOutline('file:///cutout.png'), undefined);
   assert.equal(pending, h.resolveDiyCutoutOutline('file:///cutout.png'), '同 URI 共用任务');
   for (let i = 0; i < 20 && !h.timers.length; i++) await Promise.resolve();
   assert.ok(h.timers.length > 0, '解析应让出宏任务，不能同步阻塞至结束');
@@ -83,6 +86,8 @@ test('分片解析保留外边界、孔洞与 Alpha 阈值，任务期间可处�
   assert.equal(result.width, width); assert.equal(result.height, height);
   assert.equal(result.path, h.getDiyCutoutOutlinePathForTest({ width, height, alpha }).path);
   assert.equal(await h.resolveDiyCutoutOutline('file:///cutout.png'), result);
+  assert.equal(h.getCachedDiyCutoutOutline('file:///cutout.png'), result, '副本首帧同步复用相同对象');
+  assert.equal(h.getCachedDiyCutoutOutline('file:///other.png'), undefined);
   assert.equal(h.reads, 1);
   assert.equal(h.owners, 0);
 });
@@ -107,6 +112,7 @@ test('大 PNG 只解析原生缩小后的轮廓输入，保持原比例和 512px
   assert.equal(h.resizes[0].actions[0].resize.height, 512);
   assert.equal(result.width, 341); assert.equal(result.height, 512);
   assert.equal(result.path, 'M0 0L341 0L341 512L0 512L0 0Z');
+  assert.deepEqual(h.readUris, ['file:///bounded.png'], '不完整读取高清原图');
   assert.equal(h.owners, 0);
 });
 
@@ -116,5 +122,16 @@ test('原生缩图失败仍按原 PNG 解析，不影响原图与轮廓结果', 
   const result = await h.finish(h.resolveDiyCutoutOutline('file:///original.png'));
   assert.equal(h.resizes.length, 1);
   assert.equal(result.path, h.getDiyCutoutOutlinePathForTest({ width, height, alpha }).path);
+  assert.deepEqual(h.readUris, ['file:///original.png']);
   assert.equal(h.owners, 0);
+});
+
+test('不支持文件头读取时回退完整读取，非 PNG 不通过原生转码伪造轮廓', async () => {
+  const bytes = png(2, 2, new Uint8Array(4).fill(255));
+  const h = setup(bytes, { headerFailure: true });
+  assert.ok(await h.finish(h.resolveDiyCutoutOutline('file:///cutout.png')));
+  assert.equal(h.reads, 1);
+  const jpeg = setup(new Uint8Array([255,216,255,224,0,0,0,0]));
+  assert.equal(await jpeg.finish(jpeg.resolveDiyCutoutOutline('file:///not-png.jpg')), undefined);
+  assert.equal(jpeg.resizes.length, 0);
 });

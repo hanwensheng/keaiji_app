@@ -237,7 +237,68 @@ test('文字内容和样式命令只更新文字元素并限制字号', () => {
   assert.equal(commands.applyDiyCommand(styled, commands.setTextContent('missing-text', '错误类型')), null);
 });
 
-test('图片描边命令支持确认和关闭，并忽略文字元素', () => {
+test('手动放大或缩小的文字改色保留比例、变换和分行，保存重读后仍保持', () => {
+  for (const scale of [0.5, 2.4]) {
+    const draft = createDraft();
+    const element = draft.scenes.foreground.elements[0];
+    element.textBaseWidth = 80;
+    element.textBaseHeight = 40;
+    element.layoutLines = ['手动缩放', 'Ab123'];
+    element.outlineColor = '#fff';
+    element.outlineWidth = 1.6;
+    const resized = commands.applyDiyCommand(draft, commands.updateTransform(element.id, {
+      width: 80 * scale, height: 40 * scale, x: 42, y: 63, rotation: 30, flipX: true,
+    }, { textScale: scale }));
+    const before = resized.scenes.foreground.elements[0];
+    const recolored = commands.applyDiyCommand(resized, commands.setTextStyle(element.id, { color: '#ff0000' }));
+    const restored = queries.normalizeDiyTextScale(JSON.parse(JSON.stringify(recolored)));
+    const after = restored.scenes.foreground.elements[0];
+    assert.equal(after.color, '#ff0000');
+    assert.equal(after.textScale, scale);
+    for (const key of ['transform', 'layoutLines', 'textBaseWidth', 'textBaseHeight', 'fontSize', 'outlineWidth', 'outlineColor']) {
+      assert.equal(JSON.stringify(after[key]), JSON.stringify(before[key]), key);
+    }
+    assert.equal(recolored.exports.renderedPreviewUri, undefined);
+    assert.equal(recolored.exports.printImg1Uri, undefined);
+    assert.equal(commands.applyDiyCommand(recolored, commands.setTextStyle(element.id, { color: '#ff0000' })), null);
+  }
+});
+
+test('缩放后的多行文字切换字体和字重保持显示比例及排版，连续切换和重读不回退', () => {
+  for (const scale of [0.5, 2.4]) {
+    const draft = createDraft();
+    const element = draft.scenes.foreground.elements[0];
+    element.text = '手动缩放\nAb123';
+    element.layoutLines = ['手动缩放', 'Ab123'];
+    element.textBaseWidth = 80;
+    element.textBaseHeight = 40;
+    element.outlineColor = '#fff';
+    element.outlineWidth = 1.6;
+    let current = commands.applyDiyCommand(draft, commands.updateTransform(element.id, {
+      width: 80 * scale, height: 40 * scale, x: 42, y: 63, rotation: 30, flipX: true,
+    }, { textScale: scale }));
+    const before = current.scenes.foreground.elements[0];
+    for (const patch of [
+      { fontPresetKey: 'remote-a', fontFamily: 'RemoteA', fontWeight: '400' },
+      { fontPresetKey: 'remote-a', fontFamily: 'RemoteA-Bold', fontWeight: '700' },
+      { fontPresetKey: 'remote-b', fontFamily: 'RemoteB', fontWeight: '400' },
+      { color: '#ff0000' },
+    ]) {
+      current = commands.applyDiyCommand(current, commands.setTextStyle(element.id, patch));
+      const restored = queries.normalizeDiyTextScale(JSON.parse(JSON.stringify(current)));
+      const after = restored.scenes.foreground.elements[0];
+      for (const [key, value] of Object.entries(patch)) assert.equal(after[key], value);
+      for (const key of ['textScale', 'transform', 'layoutLines', 'textBaseWidth', 'textBaseHeight', 'fontSize', 'outlineWidth', 'outlineColor']) {
+        assert.equal(JSON.stringify(after[key]), JSON.stringify(before[key]), key);
+      }
+      assert.equal(after.fontSize * after.textScale, before.fontSize * scale);
+      assert.equal(current.exports.printImg1Uri, undefined);
+      assert.equal(commands.applyDiyCommand(current, commands.setTextStyle(element.id, patch)), null);
+    }
+  }
+});
+
+test('描边命令支持图片和文字，0 关闭并清理颜色来源', () => {
   const draft = createDraft();
   draft.scenes.foreground.elements.push({
     id: 'foreground-image',
@@ -262,10 +323,10 @@ test('图片描边命令支持确认和关闭，并忽略文字元素', () => {
   }));
   assert.ok(outlined);
   assert.equal(outlined.scenes.foreground.elements[2].outlineWidth, 8);
-  assert.equal(commands.applyDiyCommand(outlined, commands.setImageOutline('foreground-a', {
-    outlineColor: '#fff',
-    outlineWidth: 2,
-  })), null);
+  const textOutlined = commands.applyDiyCommand(outlined, commands.setImageOutline('foreground-a', {
+    outlineColor: '#fff', outlineWidth: 2,
+  }));
+  assert.equal(textOutlined.scenes.foreground.elements[0].outlineWidth, 2, '文字粗细上限 2');
 
   const cleared = commands.applyDiyCommand(outlined, commands.setImageOutline('foreground-image', {
     outlineColor: '#00ff00',
@@ -297,4 +358,28 @@ test('新增命令统一执行双场景 20 层预算并拒绝重复 ID', () => {
   }));
   assert.equal(commands.applyDiyCommand(full, commands.insertElement({ ...newElement, id: 'overflow' })), null);
   assert.equal(full.scenes.background.elements.length + full.scenes.foreground.elements.length, 20);
+});
+
+test('文字描边六档存储、复制和导出失效，0 清理样式，越界/非有限值归一化', () => {
+  for (const width of constants.DIY_TEXT_OUTLINE_WIDTH_PRESETS) {
+    const draft = createDraft();
+    draft.scenes.foreground.elements[0].outlineWidth = 2;
+    draft.scenes.foreground.elements[0].outlineColor = '#fff';
+    const next = commands.applyDiyCommand(draft, commands.setImageOutline('foreground-a', {
+      outlineWidth: width, outlineColor: '#f00', outlineCustomColor: '#f00', outlineColorSource: 'custom',
+    }));
+    assert.equal(next.scenes.foreground.elements[0].outlineWidth, width || undefined);
+    assert.equal(next.exports.printImg1Uri, undefined);
+    assert.equal(next.exports.factoryCompositeStatus, 'idle');
+    const restored = JSON.parse(JSON.stringify(next));
+    const copied = commands.applyDiyCommand(restored, commands.insertElement({ ...restored.scenes.foreground.elements[0], id: 'text-copy' }));
+    assert.equal(copied.scenes.foreground.elements.find(item => item.id === 'text-copy').outlineWidth, width || undefined);
+    if (width === 0) {
+      for (const key of ['outlineColor', 'outlineCustomColor', 'outlineColorSource']) assert.equal(next.scenes.foreground.elements[0][key], undefined);
+    }
+  }
+  for (const [input, expected] of [[-1, undefined], [10, 2], [0.61, 0.8], [NaN, undefined], [Infinity, undefined]]) {
+    const next = commands.applyDiyCommand(createDraft(), commands.setImageOutline('foreground-a', { outlineWidth: input, outlineColor: '#fff' }));
+    assert.equal(next?.scenes.foreground.elements[0].outlineWidth, expected);
+  }
 });

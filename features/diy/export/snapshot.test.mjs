@@ -214,6 +214,12 @@ test('两处正式隐藏画布接收快照素材与模式，生产画布绘制�
     assert.equal(drawing.props.foregroundScene, snapshot.draft.scenes.foreground);
     assert.equal(drawing.props.showBackgroundLayer, mode === 'dual');
     assert.equal(drawing.props.showForegroundLayer, true);
+    for (const layer of ['background', 'foreground', 'composite']) {
+      const output = component.WorkspaceExportCanvas({ ...props, exportLayerMode: layer }).props.children.props.children;
+      assert.equal(output.props.transparentExportRenderer, 'svg', '正式成品图必须与可见画布共用 SVG');
+      assert.equal(output.props.transparentBackground, layer !== 'composite');
+      assert.equal(output.props.ignoreElementOpacity, true);
+    }
     assert.equal(component.WorkspaceExportCanvas({ ...props, exportCanvasMounted: false }), null);
   }
 });
@@ -227,6 +233,7 @@ test('制作文件版本忽略保存时间与活动场景；旧草稿、缺图�
   current.updatedAt = 'autosaved'; current.activeScene = 'foreground';
   assert.ok(production.getReusablePrintExports(current, exists));
   for (const alter of [value => { delete value.exports.printExportVersion; },
+    value => { value.exports.printExportVersion = 'print-v4:' + production.createPrintExportVersion(value).split(':').slice(1).join(':'); },
     value => { value.exports.printImg2Uri = 'missing'; },
     value => { value.scenes.foreground.elements[0].text = '改字'; },
     value => { value.product.caseMaskImageUri = 'different'; },

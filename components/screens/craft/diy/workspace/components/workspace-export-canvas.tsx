@@ -138,6 +138,9 @@ export function WorkspaceExportCanvas({ exportCanvasMounted, exportDraftSnapshot
             // 导出图由真机图 + 镜头编辑图 + 用户背景/前景图组成；线稿只用于精调页。
             caseMaskImageUri={exportDraftSnapshot.product.caseMaskImageUri}
             transparentBackground={exportLayerMode !== "composite"}
+            // 成品透明图与可见画布共用 SVG 的文字基线、描边与变换顺序。
+            // 透明模式仍读取快照原图，不消费编辑态的低清/翻转预览或模板遮罩。
+            transparentExportRenderer="svg"
             ignoreElementOpacity
             onRenderReadyChange={(ready) => {
               onExportRenderReadyChange(exportRenderId, ready);

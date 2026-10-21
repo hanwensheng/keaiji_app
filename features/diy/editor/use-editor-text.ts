@@ -167,7 +167,7 @@ export function useEditorText(context: Pick<ReturnType<typeof useEditorState> & 
   );
 
   /**
-   * 确认当前图片的描边样式；调用方在弹窗内自行维护临时预览。
+   * 确认当前图片或文字的描边样式；调用方在弹窗内自行维护临时预览。
    *
    * 必须经领域命令写入，才能统一触发撤销快照、草稿自动保存和预览/印刷图失效；
    * 宽度为 0 时同时清空颜色及其来源，表示“关闭描边”而不是保存一条不可见样式。
@@ -176,7 +176,7 @@ export function useEditorText(context: Pick<ReturnType<typeof useEditorState> & 
     (patch: ImageOutlinePatch) => {
       if (
         !selectedElement ||
-        (selectedElement.type !== 'image' && selectedElement.type !== 'cutout')
+        (selectedElement.type !== 'image' && selectedElement.type !== 'cutout' && selectedElement.type !== 'text')
       ) {
         return;
       }

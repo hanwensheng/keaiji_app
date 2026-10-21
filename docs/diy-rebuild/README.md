@@ -18,7 +18,7 @@
 - **2026-10-10 执行调整**：用户确认 UI/操作层优先，允许暂时复用旧 Hook、仓储、画布与组件；已迁移页面直接切正式路由，旧页面保留，回退位置与分批任务见 [ui-operation-steps.md](./ui-operation-steps.md)。最终仍须移除旧依赖。
 
 - **UI 不重设计**：直接复用旧版视觉语言和操作习惯，不以“新架构”作为改变页面外观或交互流程的理由。
-- **图层规则已确认调整**：旧 v2 实现为背景与前景共享 24 层，新领域已接入共享 20 层；这是本次唯一已确认的用户可见能力变化。
+- **已确认的能力调整**：背景与前景由旧 v2 共享 24 层改为共享 20 层；2026-10-21 按用户要求新增文字六档描边、“样式”文案及 iOS 文字输入外部点击收键盘，详见 [文字专项](./text-outline.md)。
 - **功能完整重写**：页面按 `index.tsx`、`index.logic.ts`、`index.api.ts`、`index.type.ts`、`components/` 拆分；状态、命令、持久化、导出和预览进入新的 `features/diy/`。
 - **跨平台实现可重写**：iOS 与 Android 可统一画布技术方案并减少平台分支，但两端都必须达到旧版可见行为与结果。
 - **旧实现延迟删除**：`components/diy-editor/`、`features/diy-editor/` 与旧 workspace 在重构期继续作为对照和回退基线；只有完成全部消费者迁移、订单/工厂契约检查和 iOS/Android 人工验收后才能独立删除。
@@ -52,8 +52,8 @@
 - [ui-operation-steps.md](./ui-operation-steps.md)：短导航、总进度和按需阅读规则；新任务从这里开始。
 - [steps/s1-s6-ui-migration.md](./steps/s1-s6-ui-migration.md)：已结束的 UI/操作迁移留痕，保留历史章节与原回退说明，按需追溯。
 - [steps/s7-domain-refactor.md](./steps/s7-domain-refactor.md)：A–F 当前任务、实际拆分、验收缺口与回退门禁。
-- [steps/s7-svg-canvas.md](./steps/s7-svg-canvas.md)：G 统一画布任务，待实施。
-- [steps/s7-export-preview.md](./steps/s7-export-preview.md)：H 导出与预览任务，待实施。
+- [steps/s7-svg-canvas.md](./steps/s7-svg-canvas.md)：G 统一画布任务，可见与正式透明导出已共用 SVG，完整双端验收待补。
+- [steps/s7-export-preview.md](./steps/s7-export-preview.md)：H 导出与预览任务，快照/队列/版本已接入，剩余验收见专项。
 - [steps/s7-cleanup.md](./steps/s7-cleanup.md)：I 删除与收口任务，待实施。
 - [legacy-domain-retirement.md](./legacy-domain-retirement.md)：旧领域文件去向与退出门禁。
 
@@ -62,6 +62,8 @@
 - [interfaces.md](./interfaces.md)：`DiyDocument`（schema v3）、编辑命令、导出快照、持久化与路由/预览会话契约。
 - [implementation-guide.md](./implementation-guide.md)：实施指南——新目录结构、并行与切换策略、P0~P7 分阶段任务、关键实现细节与风险对策。
 - [verification.md](./verification.md)：回归矩阵与双端 E2E 验收标准。
+- [cutout-render-flicker.md](./cutout-render-flicker.md)：抠图改色/复制闪烁根因、轮廓输入优化与双端渲染专项。
+- [text-outline.md](./text-outline.md)：文字六档描边、样式切换保留缩放、iOS 收键盘与待补触摸回归。
 - [plan-and-estimate.md](./plan-and-estimate.md)：里程碑拆分、人周与日历周估算、依赖与风险。
 - [preview-latency.md](./preview-latency.md)：360° 预览链路、入口清单、分段耗时诊断与重构目标（2026-10-09 由 `docs/3d-rebuild/` 合并迁入）。
 
@@ -71,8 +73,8 @@
 - S1–S6 迁移已结束，用户反馈真机功能基本正常；完整重构后由测试人员整体回归，双端证据待补。
 - 当前正式页面位于 components/screens/craft/diy/；领域与消费者已接入 features/diy/、v3 独立存储和共享 20 层。旧 v2 数据保留，不迁移、不清空。
 - A–F 尚未全部满足原目标：嵌套文档映射、完整命令接入、单草稿删除并发保护、孤立素材清理、入口只加载、兼容历史/图库清理和保存交错仍待推进，详见 [当前任务](./steps/s7-domain-refactor.md)。
-- G/H 待实施：画布仍有平台分支，导出仍复用现有 view-shot 队列；统一 SVG、版本快照、纹理/印刷解耦及大图变体尚未完成。
-- 最近代码交付记录：89 项测试通过，TypeScript 通过，Lint 0 错误/19 项既有警告，旧领域外部 import 为 0；这些不代替双端视觉/手势/真实存储验收，也不证明性能提升。
+- G/H 已有实际接入：可见画布与正式透明原图导出共用 SVG，制作缓存版本为 `print-v5-svg`；快照/队列、展示纹理与印刷输出分离、大图预览及派生变体已接入。RN 保留兼容/回退；完整四组合、命中/手势、性能与 H5 验收未完成。
+- 当前交付范围及自动检查以 [verification.md](./verification.md) 为准；自动回归不代替双端视觉/手势/真实存储验收，也不证明端到端性能提升。
 - 当前检查命令与整体待回归项统一在 [verification.md](./verification.md)；npm run diy:test 尚未建立。G 之前需补 Android 首次拖动诊断，I 之前需完整双端验收及订单/工厂契约证据。
 
 ## 关联文档

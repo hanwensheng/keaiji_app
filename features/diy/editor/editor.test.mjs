@@ -15,6 +15,35 @@ const deferred = () => {
   return { promise, resolve };
 };
 
+test('文字描边经统一命令支持撤销重做、复制和自动保存', async () => {
+  const h = harness();
+  let editor = await h.ready();
+  editor.addTextElement('描边文字');
+  editor = h.render();
+  const sourceId = editor.selectedElement.id;
+  editor.updateSelectedImageOutline({ outlineWidth: 1.2, outlineColor: '#F14800', outlineColorSource: 'preset' });
+  editor = h.render();
+  assert.equal(editor.selectedElement.outlineWidth, 1.2);
+  editor.undo(); editor = h.render();
+  assert.equal(editor.selectedElement.outlineWidth, undefined);
+  editor.redo(); editor = h.render();
+  assert.equal(editor.selectedElement.outlineWidth, 1.2);
+  editor.duplicateSelectedElement(); editor = h.render();
+  assert.notEqual(editor.selectedElement.id, sourceId);
+  assert.equal(editor.selectedElement.outlineWidth, 1.2);
+  assert.equal(editor.selectedElement.outlineColor, '#F14800');
+  editor.updateSelectedImageOutline({ outlineWidth: 0, outlineColor: '#F14800' });
+  editor = h.render();
+  assert.equal(editor.selectedElement.outlineWidth, undefined);
+  assert.equal(editor.getCurrentDraft().scenes.background.elements.find(item => item.id === sourceId).outlineWidth, 1.2);
+  const timer = [...h.timers.values()][0];
+  await timer.callback();
+  await settle();
+  const saved = h.saved.at(-1);
+  assert.equal(saved.scenes.background.elements.find(item => item.id === sourceId).outlineWidth, 1.2);
+  assert.equal(saved.scenes.background.elements.find(item => item.id === editor.selectedElement.id).outlineWidth, undefined);
+});
+
 function harness() {
   function gesture(type) {
     const g = { type, events: {}, children: [] };
@@ -178,6 +207,44 @@ test('同帧添加/选中/手势读取同步 ref，翻转原子合并临时变�
   assert.equal(editor.activeTransformOverride, undefined);
   assert.equal(editor.selectedElement.id, flipped.id);
   assert.equal(editor.hasUnsavedChanges, true);
+});
+
+test('文字手势放大后切换字体、字重和颜色，撤销重做、复制与保存均保留比例', async () => {
+  const h = harness();
+  let editor = await h.ready();
+  editor.addTextElement('字体切换\nAb123');
+  editor = h.render();
+  const original = clone(editor.selectedElement);
+  editor.beginElementGesture();
+  editor.updateSelectedTransform({ width: original.transform.width * 2, height: original.transform.height * 2 });
+  editor.finishElementGesture();
+  editor = h.render();
+  const scaled = clone(editor.selectedElement);
+  assert.equal(scaled.textScale, 2);
+  const assertGeometry = element => {
+    for (const key of ['textScale', 'textBaseWidth', 'textBaseHeight', 'transform', 'layoutLines']) {
+      assert.equal(JSON.stringify(element[key]), JSON.stringify(scaled[key]), key);
+    }
+  };
+  for (const patch of [
+    { fontPresetKey: 'remote-a', fontFamily: 'RemoteA', fontWeight: '400' },
+    { fontFamily: 'RemoteA-Bold', fontWeight: '700' },
+    { color: '#ff0000' },
+  ]) {
+    editor.updateSelectedTextStyle(patch); editor = h.render();
+    assertGeometry(editor.selectedElement);
+  }
+  editor.undo(); editor = h.render(); assertGeometry(editor.selectedElement);
+  assert.equal(editor.selectedElement.color, original.color);
+  editor.redo(); editor = h.render(); assertGeometry(editor.selectedElement);
+  assert.equal(editor.selectedElement.color, '#ff0000');
+  editor.duplicateSelectedElement(); editor = h.render();
+  assert.equal(editor.selectedElement.textScale, 2);
+  assert.equal(editor.selectedElement.fontFamily, 'RemoteA-Bold');
+  const saved = await editor.saveNow();
+  const restored = saved.scenes.background.elements.find(element => element.id === scaled.id);
+  assertGeometry(restored);
+  assert.equal(restored.fontWeight, '700');
 });
 
 test('文本框缩小时临时预览和最终草稿同步整体比例，基础字号不变', async () => {

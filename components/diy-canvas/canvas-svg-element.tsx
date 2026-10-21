@@ -68,9 +68,9 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
   // 预览图片和贴纸的镜像已烘焙到 PNG，不能再次负缩放；原图导出与文字由 SVG 镜像。
   // 旋转始终采用草稿的正向角度，与选中框一致。
   const flipAlreadyBaked = imageFlipBaked && Boolean(element.transform.flipX || element.transform.flipY);
-  // 离散样式变化只刷新当前图层；不能重建根 SVG 和其他图片/遮罩。
-  // 保留原刷新保护，拖动坐标不参与 key，避免每帧重挂载。
-  const layerRevisionKey = `${keyPrefix}:${element.id}:${element.transform.flipX ? 1 : 0}:${element.transform.flipY ? 1 : 0}:${element.type === 'image' || element.type === 'cutout' ? `${element.outlineColor ?? ''}:${element.outlineWidth ?? 0}` : element.type === 'text' ? `${element.color}:${element.fontFamily ?? ''}:${element.fontWeight}` : ''}`;
+  // 图片身份不随描边变化，避免重挂原图并再次解码。
+  // 镜像保留原生刷新保护；文字保留字体/颜色刷新。
+  const layerRevisionKey = `${keyPrefix}:${element.id}:${element.transform.flipX ? 1 : 0}:${element.transform.flipY ? 1 : 0}:${element.type === 'text' ? `${element.color}:${element.fontFamily ?? ''}:${element.fontWeight}` : ''}`;
   const { x, y, width: elementWidth, height: elementHeight } = element.transform;
   // 与 RN 绘制面 forceOpaque=true 保持一致：编辑画布和成品
   // 贴图不继承素材节点自身透明度，双层背景淡化只由场景透明度控制。
@@ -91,6 +91,7 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
         {outlineWidth > 0 && outlineColor && element.type === 'image' ? (
           // 不透明图片仅渲染矩形 stroke；透明轮廓逻辑只适用于 cutout 元素。
           <Rect
+            key={`outline:${outlineColor}:${outlineWidth}`}
             x={x - outlineWidth / 2}
             y={y - outlineWidth / 2}
             width={elementWidth + outlineWidth}
@@ -168,16 +169,18 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
         ? x + elementWidth
         : x + elementWidth / 2;
   const renderFontSize = element.fontSize * (element.textScale ?? 1);
-
-  return (
-    <G
-      key={layerRevisionKey}
-      opacity={opacity}
-      transform={getElementTransform(element)}>
+  const textOutlineWidth = Math.max(0, element.outlineWidth ?? 0) * (element.textScale ?? 1);
+  // 先描边再绘制同布局的填充，保留字面和孔洞，只在字形外侧显示用户选择的粗细。
+  // SVG stroke 沿字形边界居中，填充盖住内侧一半，因此 strokeWidth 取两倍。
+  const renderText = (outline: boolean) => (
       <SvgText
+        key={outline ? 'outline' : 'fill'}
         x={textX}
         y={y + elementHeight / 2 + renderFontSize * 0.35}
-        fill={element.color}
+        fill={outline ? element.outlineColor : element.color}
+        stroke={outline ? element.outlineColor : undefined}
+        strokeWidth={outline ? textOutlineWidth * 2 : 0}
+        strokeLinejoin="round"
         fontFamily={element.fontFamily}
         fontSize={renderFontSize}
         fontWeight={getDiyRenderedFontWeight(element.fontFamily, element.fontWeight)}
@@ -188,6 +191,14 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
           return <TSpan key={index} x={textX} y={firstBaseline + index * lineHeight}>{line}</TSpan>;
         })}
       </SvgText>
+  );
+  return (
+    <G
+      key={layerRevisionKey + ':' + (element.outlineColor ?? '') + ':' + textOutlineWidth}
+      opacity={opacity}
+      transform={getElementTransform(element)}>
+      {textOutlineWidth > 0 && element.outlineColor ? renderText(true) : null}
+      {renderText(false)}
     </G>
   );
 });

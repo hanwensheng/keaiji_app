@@ -185,7 +185,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
       ? selectedElement
       : undefined;
   const imageOutlineEditor = useImageOutlineEditor({
-    selectedImageElement,
+    selectedImageElement: selectedImageElement ?? selectedTextElement,
     disabled: fineEditorConfirming || isCuttingOut,
     updateSelectedImageOutline,
   });
@@ -309,16 +309,16 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     if (selectedTextElement && activeFineEditorTool === "text") {
       return [
         { key: "font", label: "字体", onPress: textEditor.openFont },
-        { key: "color", label: "颜色", onPress: textEditor.openColor },
+        { key: "color", label: "样式", onPress: textEditor.openColor },
         { key: "duplicate", label: "复制", icon: FINE_EDITOR_DUPLICATE_ICON, onPress: duplicateSelectedElement },
         { key: "front", label: "置顶", onPress: () => moveSelectedLayerToEdge("front") },
       ];
     }
 
-    // 描边 tab：颜色可重新唤起描边弹窗 / 复制 / 置顶。
-    if (activeFineEditorTool === "outline" && selectedImageElement) {
+    // 描边 tab：样式可重新唤起描边弹窗 / 复制 / 置顶。
+    if (activeFineEditorTool === "outline" && (selectedImageElement || selectedTextElement)) {
       return [
-        { key: "color", label: "颜色", onPress: handleOpenImageOutline },
+        { key: "color", label: "样式", onPress: handleOpenImageOutline },
         { key: "duplicate", label: "复制", icon: FINE_EDITOR_DUPLICATE_ICON, onPress: duplicateSelectedElement },
         { key: "front", label: "置顶", onPress: () => moveSelectedLayerToEdge("front") },
       ];

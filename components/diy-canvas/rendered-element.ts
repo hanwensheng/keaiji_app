@@ -35,7 +35,7 @@ export function getDiyRenderedElement(
           : {}),
       }
     : source;
-  if (outlinePreview?.elementId === source.id && (element.type === 'image' || element.type === 'cutout')) {
+  if (outlinePreview?.elementId === source.id && (element.type === 'image' || element.type === 'cutout' || element.type === 'text')) {
     element = { ...element, outlineColor: outlinePreview.outlineColor, outlineWidth: outlinePreview.outlineWidth };
   }
   if (element.type === 'text') {

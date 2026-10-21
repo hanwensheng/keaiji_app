@@ -66,7 +66,8 @@ function createRenderVersion(draft: DiyDraft) {
 
 /** 改动截图/描边/尺寸语义时升级此版本。与保存时间、远端 URL 无关。 */
 export function createPrintExportVersion(draft: DiyDraft) {
-  return 'print-v4:' + createRenderVersion(draft);
+  // SVG 替代 RN 透明图后不能复用旧基线/边缘的印刷图，未改草稿也需整组重导。
+  return 'print-v5-svg:' + createRenderVersion(draft);
 }
 
 export function createPreviewExportVersion(draft: DiyDraft) {

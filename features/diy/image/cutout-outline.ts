@@ -1,5 +1,5 @@
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
-import { IS_WEB, readFileBytes } from '@/utils/file-system';
+import { IS_WEB, readFileBytes, readFileHeaderBytes } from '@/utils/file-system';
 import { debugLog } from '@/api';
 
 import { decodePngAlphaAsync, type DecodedPngAlpha } from './png-alpha-decoder';
@@ -23,7 +23,12 @@ type Edge = {
 const ALPHA_THRESHOLD = 16;
 // 路径只服务于屏幕/导出描边，限制采样以避免超大抠图阻塞 JS 线程。
 const MAX_OUTLINE_DIMENSION = 512;
-const outlineCache = new Map<string, Promise<DiyCutoutOutline | undefined>>();
+const outlineCache = new Map<string, { pending: Promise<DiyCutoutOutline | undefined>; outline?: DiyCutoutOutline }>();
+
+/** 仅复用解析数据；新建图片节点仍须独立等待原生 onLoad。 */
+export function getCachedDiyCutoutOutline(uri?: string) {
+  return uri ? outlineCache.get(uri)?.outline : undefined;
+}
 
 function getPointKey(x: number, y: number) {
   return `${x}:${y}`;
@@ -160,15 +165,19 @@ async function readCutoutBytes(uri: string) {
 /** 轮廓本来就只采样到 512px；先原生缩图，避免 JS 还原整张原图的 RGBA。
  * 只缩描边输入，不改变图片/印刷原图。失败回退既有解析，非 PNG 保留原有失败语义。 */
 async function readBoundedCutoutBytes(uri: string) {
-  const original = await readCutoutBytes(uri);
-  if (IS_WEB || ![137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => original[index] === value)) {
-    return original;
+  // 本地 PNG 只读签名，避免为格式检测先把高清原图整体搬进 JS。
+  // 远端/Web/不支持定长读取的 URI 沿用单次完整读取，失败也可复用原字节。
+  let original: Uint8Array | undefined;
+  const header = !IS_WEB && !/^(https?:)?\/\//i.test(uri) ? await readFileHeaderBytes(uri, 8) : null;
+  const signature = header ?? (original = await readCutoutBytes(uri));
+  if (IS_WEB || ![137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => signature[index] === value)) {
+    return original ?? readCutoutBytes(uri);
   }
   try {
     const startedAt = Date.now();
     const { width, height } = await resolveDiyCanvasImageSize(uri);
     const scale = Math.min(1, MAX_OUTLINE_DIMENSION / Math.max(width, height));
-    if (scale === 1) return original;
+    if (scale === 1) return original ?? readCutoutBytes(uri);
     const targetWidth = Math.max(1, Math.round(width * scale));
     const targetHeight = Math.max(1, Math.round(height * scale));
     const boundedUri = await resolveDiyCanvasVariant(`outline:${uri}`, uri, async () => {
@@ -182,7 +191,7 @@ async function readBoundedCutoutBytes(uri: string) {
     });
     return bytes;
   } catch {
-    return original;
+    return original ?? readCutoutBytes(uri);
   }
 }
 
@@ -197,7 +206,7 @@ export function resolveDiyCutoutOutline(uri?: string) {
 
   const cached = outlineCache.get(uri);
   if (cached) {
-    return cached;
+    return cached.pending;
   }
 
   // 解析尚未结束时持有缩图文件，避免隐藏/可见画布切换清理正在读取的派生输入。
@@ -221,8 +230,11 @@ export function resolveDiyCutoutOutline(uri?: string) {
     .catch(() => undefined)
     .finally(releaseVariants);
 
-  outlineCache.set(uri, pending);
-  return pending;
+  const entry: { pending: Promise<DiyCutoutOutline | undefined>; outline?: DiyCutoutOutline } = {
+    pending: pending.then(outline => { entry.outline = outline; return outline; }),
+  };
+  outlineCache.set(uri, entry);
+  return entry.pending;
 }
 
 export function getDiyCutoutOutlinePathForTest(image: DecodedPngAlpha) {

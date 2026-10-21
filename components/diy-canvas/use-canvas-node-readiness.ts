@@ -50,11 +50,9 @@ export function getCanvasImageNodeKey(element: DiyElement, uri?: string, revisio
   return JSON.stringify(['image', element.scene, element.id, uri ?? null, revision]);
 }
 
-/** SVG 样式刷新会重挂载 G，其图片也需要重新登记；拖动/缩放不重挂图片。 */
+/** 图片只因换源/镜像重挂载而重新登记；描边样式有独立的就绪节点。 */
 export function getSvgImageRevision(element: DiyElement, prefix: string) {
-  return JSON.stringify([prefix, !!element.transform.flipX, !!element.transform.flipY,
-    element.type === 'image' || element.type === 'cutout' ? element.outlineColor : undefined,
-    element.type === 'image' || element.type === 'cutout' ? element.outlineWidth : undefined]);
+  return JSON.stringify([prefix, !!element.transform.flipX, !!element.transform.flipY]);
 }
 
 export function getCanvasOutlineNodeKey(element: DiyElement, uri?: string, prefix = 'main') {

@@ -24,7 +24,7 @@ const shared = {
   './canvas-ready-image': { CanvasReadySvgImage: 'Image' },
   './use-canvas-node-readiness': { ...readinessKeys, useCanvasNodeReadiness: () => ({ ready: true, onNodeState: stableOnNodeState }), useCanvasNodeReporter: () => () => {} },
   'react-native-svg': { __esModule: true, default: 'Svg', G: 'G', Image: 'Image', Rect: 'Rect',
-    Text: 'Text', Mask: 'Mask', Defs: 'Defs', ClipPath: 'ClipPath' },
+    Text: 'Text', TSpan: 'TSpan', Mask: 'Mask', Defs: 'Defs', ClipPath: 'ClipPath', Path: 'Path' },
 };
 const { DiyCanvasSvgElement: element } = load('./canvas-svg-element.tsx', {
   ...shared, '@/api': { debugLog() {} }, '@/features/diy/font/variation': { getDiyRenderedFontWeight: (_family, weight) => weight },
@@ -104,8 +104,8 @@ test('SVG 三种翻转仅消费就绪变体，不重复镜像；文字保留镜�
       transform: { ...a.transform, flipX: true } };
     const tree = element({ element: text, layerOpacity: 1, keyPrefix: 'main' });
     assert.ok(tree.props.transform.includes('scale(-1 1)'));
-    assert.equal(tree.props.children.props.x, x); assert.equal(tree.props.children.props.textAnchor, anchor);
-    assert.equal(tree.props.children.props.y, 127);
+    assert.equal(nodes(tree, 'Text')[0].props.x, x); assert.equal(nodes(tree, 'Text')[0].props.textAnchor, anchor);
+    assert.equal(nodes(tree, 'Text')[0].props.y, 127);
   }
 });
 
@@ -121,6 +121,26 @@ test('SVG 图片矩形描边、抠图 Alpha 描边与贴纸比例保持分开', 
   const sticker = { ...a, type: 'sticker', imageUri: 'sticker', label: '贴纸' };
   const tree = expand(render({ ...options, foregroundScene: { elements: [sticker] } }));
   assert.equal(nodes(tree, 'Image').find((node) => node.props.href.uri === 'sticker').props.preserveAspectRatio, 'xMidYMid meet');
+});
+
+test('文字描边复用相同分行、字重和基线，先描边后填充且随文字缩放', () => {
+  const text = { ...a, type: 'text', text: '壳爱记\nAb 123', layoutLines: ['壳爱记', 'Ab 123'], align: 'center',
+    color: '#123456', fontSize: 20, fontWeight: '700', textScale: 2, outlineColor: '#ff0000' };
+  for (const width of [0, 0.4, 0.8, 1.2, 1.6, 2]) {
+    const tree = element({ element: { ...text, outlineWidth: width }, layerOpacity: 1, keyPrefix: 'export' });
+    const texts = nodes(tree, 'Text');
+    assert.equal(texts.length, width > 0 ? 2 : 1);
+    const fill = texts.at(-1);
+    assert.equal(fill.props.fill, text.color);
+    assert.equal(fill.props.strokeWidth, 0);
+    if (width > 0) {
+      assert.equal(texts[0].props.stroke, text.outlineColor);
+      assert.equal(texts[0].props.strokeWidth, width * 4);
+      assert.deepEqual(nodes(texts[0], 'TSpan').map(node => node.props), nodes(fill, 'TSpan').map(node => node.props));
+      assert.equal(texts[0].props.fontSize, fill.props.fontSize);
+      assert.equal(texts[0].props.fontWeight, fill.props.fontWeight);
+    }
+  }
 });
 
 test('拖动 A 或更新其他翻转 URI 不改变 B 的 memo 输入；图层自身更新仍传递', () => {
@@ -270,8 +290,16 @@ test('预览缓存齐备也必须逐节点等待；新副本与描边样式变�
   tree = h.draw(added); assert.equal(h.ready.at(-1), false);
   h.register(tree); [...h.pending.keys()].forEach(h.complete);
   h.draw(added); assert.equal(h.ready.at(-1), true);
-  h.draw({ ...added, outlinePreview: { elementId: 'copy', outlineWidth: 8, outlineColor: '#ff0000' } });
+  const restyled = { ...added, outlinePreview: { elementId: 'copy', outlineWidth: 8, outlineColor: '#ff0000' } };
+  const previousKeys = new Set(h.pending.keys());
+  tree = h.draw(restyled);
   assert.equal(h.ready.at(-1), false, '旧描边提交不能代替新样式');
+  h.register(tree);
+  const newKeys = [...h.pending.keys()].filter(key => !previousKeys.has(key));
+  assert.equal(newKeys.length, 1, '只等待新的描边节点，不重新加载图片');
+  assert.equal(JSON.parse(newKeys[0])[0], 'outline');
+  h.complete(newKeys[0]); h.draw(restyled);
+  assert.equal(h.ready.at(-1), true);
 });
 
 test('SVG 原图图片、抠图、贴纸三种镜像方向保持草稿变换', () => {
@@ -286,6 +314,40 @@ test('SVG 原图图片、抠图、贴纸三种镜像方向保持草稿变换', (
   }
 });
 
+test('描边开关、改色和粗细不重建原图，复制保留原层并独立登记新图片', () => {
+  for (const type of ['image', 'cutout']) {
+    const props = { element: { ...a, type }, layerOpacity: 1, keyPrefix: 'main', uri: 'same-cutout' };
+    const before = element(props);
+    for (const outline of [{ outlineWidth: 4, outlineColor: '#fff' },
+      { outlineWidth: 8, outlineColor: '#f00' }, { outlineWidth: 0 }]) {
+      const after = element({ ...props, element: { ...props.element, ...outline } });
+      assert.equal(after.key, before.key, '原图的父 G 不重挂');
+      assert.equal(nodes(after, 'Image')[0].props.nodeKey, nodes(before, 'Image')[0].props.nodeKey);
+    }
+    const copy = element({ ...props, element: { ...props.element, id: 'copy' } });
+    assert.notEqual(nodes(copy, 'Image')[0].props.nodeKey, nodes(before, 'Image')[0].props.nodeKey);
+    assert.equal(element(props).key, before.key);
+  }
+});
+
+test('副本挂载首帧直接显示缓存轮廓，改色只刷新 Path', () => {
+  const data = { width: 10, height: 10, path: 'M0 0L10 10Z' };
+  let resolves = 0;
+  const { useDiyCutoutOutline, DiyCutoutOutline } = load('./cutout-outline.tsx', {
+    ...shared,
+    './use-canvas-node-readiness': { useCanvasNodeReporter: () => () => {} },
+    '@/features/diy/image/cutout-outline': { getCachedDiyCutoutOutline: uri => uri === 'cached' ? data : undefined,
+      resolveDiyCutoutOutline: () => { resolves++; return Promise.resolve(data); } },
+  });
+  assert.equal(useDiyCutoutOutline('cached'), data);
+  assert.equal(resolves, 0);
+  const props = { uri: 'cached', width: 100, height: 100, outlineWidth: 4, color: '#fff', contentMode: 'contain', asSvgLayer: true };
+  const before = DiyCutoutOutline(props), after = DiyCutoutOutline({ ...props, color: '#f00' });
+  assert.equal(nodes(before, 'Path')[0].props.d, data.path);
+  assert.notEqual(nodes(before, 'Path')[0].key, nodes(after, 'Path')[0].key);
+  assert.equal(before.key, after.key);
+});
+
 test('抠图轮廓换 URI 的首帧不复用旧结果，晚到解析不放行新导出', async () => {
   let state, pendingEffect, previousUri, cleanup;
   const tasks = new Map();
@@ -294,7 +356,8 @@ test('抠图轮廓换 URI 的首帧不复用旧结果，晚到解析不放行新
       useEffect(effect, [uri]) {
         if (uri !== previousUri) { cleanup?.(); previousUri = uri; pendingEffect = effect; }
       } },
-    '@/features/diy/image/cutout-outline': { resolveDiyCutoutOutline: uri => new Promise(resolve => tasks.set(uri, resolve)) },
+    '@/features/diy/image/cutout-outline': { getCachedDiyCutoutOutline: () => undefined,
+      resolveDiyCutoutOutline: uri => new Promise(resolve => tasks.set(uri, resolve)) },
   });
   const flush = () => { cleanup = pendingEffect(); };
   assert.equal(useDiyCutoutOutline('a'), undefined); flush();
@@ -306,4 +369,18 @@ test('抠图轮廓换 URI 的首帧不复用旧结果，晚到解析不放行新
   assert.equal(useDiyCutoutOutline('c'), undefined);
   tasks.get('c')({ path: 'path-c' }); await Promise.resolve();
   assert.equal(useDiyCutoutOutline('c').path, 'path-c');
+});
+
+test('共享轮廓在 render 与 effect 之间完成，也会唤醒新实例', () => {
+  let effect, cached, state;
+  const { useDiyCutoutOutline } = load('./cutout-outline.tsx', {
+    ...shared, react: { useState: () => [state, value => { state = value; }], useEffect: callback => { effect = callback; } },
+    '@/features/diy/image/cutout-outline': { getCachedDiyCutoutOutline: () => cached,
+      resolveDiyCutoutOutline: () => { throw new Error('已缓存不再请求'); } },
+  });
+  assert.equal(useDiyCutoutOutline('same'), undefined);
+  cached = { path: 'finished-between-render-and-effect' };
+  effect();
+  assert.equal(state.uri, 'same');
+  assert.equal(state.outline, cached);
 });

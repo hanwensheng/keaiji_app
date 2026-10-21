@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import Svg from 'react-native-svg';
 
 import type { DiyElement } from '@/features/diy/document/types';
 import { getDiyRenderedFontWeight, isRemoteDiyVariableFont } from '@/features/diy/font/variation';
@@ -7,6 +8,7 @@ import { getDiyRenderedFontWeight, isRemoteDiyVariableFont } from '@/features/di
 import { DiyCutoutOutline } from '@/components/diy-canvas/cutout-outline';
 import { DiyVariableFontText } from '@/components/diy-canvas/variable-font-text';
 import { CanvasReadyImage } from './canvas-ready-image';
+import { DiyCanvasSvgElement } from './canvas-svg-element';
 import { getCanvasImageNodeKey, getCanvasOutlineNodeKey, type CanvasNodeStateChange } from './use-canvas-node-readiness';
 
 type DiyCanvasElementProps = {
@@ -180,6 +182,13 @@ const DiyCanvasElementBase = ({
     };
     // 使用已确认的分行结果，避免文本框缩放后 RN 按新宽度重新换行。
     const textContent = element.layoutLines?.join('\n') ?? element.text;
+    const hasOutline = Boolean(element.outlineColor && (element.outlineWidth ?? 0) > 0);
+    const nativeText = isRemoteDiyVariableFont(element.fontFamily) ? (
+      <DiyVariableFontText text={textContent} lines={element.layoutLines} fontFamily={element.fontFamily}
+        fontWeight={element.fontWeight} fontSize={renderFontSize * renderScale} color={element.color}
+        align={element.align} width={textWidth} height={textHeight}
+        onContentWidthChange={(width) => onTextContentWidthChange?.(element.id, width / renderScale)} />
+    ) : <Text style={textStyle}>{textContent}</Text>;
 
     return (
       <Pressable
@@ -187,23 +196,19 @@ const DiyCanvasElementBase = ({
         pointerEvents={pointerEvents}
         onPress={onPress}
         style={[baseStyle, { opacity: elementOpacity * layerOpacity }]}>
-        <View pointerEvents="none" style={{ ...contentStyle, overflow: 'hidden' }}>
-          {isRemoteDiyVariableFont(element.fontFamily) ? (
-            <DiyVariableFontText
-              text={textContent}
-              lines={element.layoutLines}
-              fontFamily={element.fontFamily}
-              fontWeight={element.fontWeight}
-              fontSize={renderFontSize * renderScale}
-              color={element.color}
-              align={element.align}
-              width={textWidth}
-              height={textHeight}
-              onContentWidthChange={(width) => onTextContentWidthChange?.(element.id, width / renderScale)}
-            />
-          ) : (
-            <Text style={textStyle}>{textContent}</Text>
-          )}
+        <View pointerEvents="none" style={{ ...contentStyle, overflow: hasOutline ? 'visible' : 'hidden' }}>
+          {hasOutline ? (
+            // 外层 RN 已应用位移/旋转/镜像；共享 SVG 只在局部逻辑框内绘字，避免重复变换。
+            <Svg width={textWidth} height={textHeight} viewBox={'0 0 ' + element.transform.width + ' ' + element.transform.height}
+              style={{ overflow: 'visible' }}>
+              <DiyCanvasSvgElement element={{ ...element, transform: { ...element.transform, x: 0, y: 0,
+                rotation: 0, flipX: false, flipY: false } }} keyPrefix="native-text" layerOpacity={1} />
+            </Svg>
+          ) : nativeText}
+          {hasOutline && isRemoteDiyVariableFont(element.fontFamily) ? (
+            // 描边由 SVG 显示，透明原生文字仅保留字体实际宽度回报，不参与成品字面绘制。
+            <View style={{ position: 'absolute', opacity: 0 }} pointerEvents="none">{nativeText}</View>
+          ) : null}
         </View>
       </Pressable>
     );
@@ -298,6 +303,8 @@ export const DiyCanvasElement = memo(DiyCanvasElementBase, (prev, next) => {
         prev.element.color === next.element.color &&
         prev.element.fontSize === next.element.fontSize &&
         prev.element.textScale === next.element.textScale &&
+        prev.element.outlineColor === next.element.outlineColor &&
+        prev.element.outlineWidth === next.element.outlineWidth &&
         prev.element.fontWeight === next.element.fontWeight &&
         prev.element.fontFamily === next.element.fontFamily &&
         prev.element.align === next.element.align)) &&

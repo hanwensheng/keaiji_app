@@ -10,8 +10,10 @@ import {
   DIY_DEFAULT_IMAGE_OUTLINE_WIDTH,
   DIY_IMAGE_OUTLINE_COLOR_PRESETS,
   DIY_IMAGE_OUTLINE_WIDTH_PRESETS,
+  DIY_TEXT_OUTLINE_WIDTH_PRESETS,
+  DIY_DEFAULT_TEXT_OUTLINE_WIDTH,
 } from "@/features/diy/document/constants";
-import type { DiyImageElement } from "@/features/diy/document/types";
+import type { DiyImageElement, DiyTextElement } from "@/features/diy/document/types";
 import { useDesignScale } from "@/hooks/use-design-scale";
 
 export type ImageOutlineDraft = {
@@ -31,16 +33,16 @@ function clampColorChannel(value: number) {
   return Math.min(1, Math.max(0, value));
 }
 
-function getInitialOutlineWidth(width: number | undefined) {
-  return (DIY_IMAGE_OUTLINE_WIDTH_PRESETS as readonly number[]).includes(width ?? -1)
+function getInitialOutlineWidth(width: number | undefined, presets: readonly number[], defaultWidth: number) {
+  return presets.includes(width ?? -1)
     ? width!
-    : DIY_DEFAULT_IMAGE_OUTLINE_WIDTH;
+    : defaultWidth;
 }
 
-function getNearestOutlineWidth(progress: number) {
-  const lastIndex = DIY_IMAGE_OUTLINE_WIDTH_PRESETS.length - 1;
+function getNearestOutlineWidth(progress: number, presets: readonly number[]) {
+  const lastIndex = presets.length - 1;
   const index = Math.max(0, Math.min(lastIndex, Math.ceil(clampColorChannel(progress) * lastIndex - 0.5)));
-  return DIY_IMAGE_OUTLINE_WIDTH_PRESETS[index];
+  return presets[index];
 }
 
 export function hsvToHex({ hue, saturation, value }: HsvColor) {
@@ -81,7 +83,7 @@ export function useImageOutlineEditor({
   disabled,
   updateSelectedImageOutline,
 }: {
-  selectedImageElement?: DiyImageElement;
+  selectedImageElement?: DiyImageElement | DiyTextElement;
   disabled: boolean;
   updateSelectedImageOutline: (patch: {
     outlineColor: string;
@@ -91,6 +93,9 @@ export function useImageOutlineEditor({
   }) => void;
 }) {
   const { scaleSize } = useDesignScale();
+  // 复用同一个弹层和确认链路，只按选中元素切换档位；不建立第二份文字描边状态。
+  const widthPresets: readonly number[] = selectedImageElement?.type === "text" ? DIY_TEXT_OUTLINE_WIDTH_PRESETS : DIY_IMAGE_OUTLINE_WIDTH_PRESETS;
+  const defaultWidth = selectedImageElement?.type === "text" ? DIY_DEFAULT_TEXT_OUTLINE_WIDTH : DIY_DEFAULT_IMAGE_OUTLINE_WIDTH;
   const outlineWidthSliderRef = useRef<View>(null);
   const outlineWidthSliderBoundsRef = useRef<{ x: number; width: number } | null>(null);
   const [draft, setDraft] = useState<ImageOutlineDraft | null>(null);
@@ -122,9 +127,9 @@ export function useImageOutlineEditor({
     const customColor = selectedImageElement.outlineCustomColor ?? ((DIY_IMAGE_OUTLINE_COLOR_PRESETS as readonly string[]).includes(color) ? undefined : color);
     const colorSource = customColor && (selectedImageElement.outlineColorSource === "custom" || (!selectedImageElement.outlineColorSource && color === customColor)) ? "custom" : "preset";
     const presetIndex = DIY_IMAGE_OUTLINE_COLOR_PRESETS.findIndex((item) => item === color);
-    setDraft({ elementId: selectedImageElement.id, color, customColor, colorSource, width: getInitialOutlineWidth(selectedImageElement.outlineWidth) });
+    setDraft({ elementId: selectedImageElement.id, color, customColor, colorSource, width: getInitialOutlineWidth(selectedImageElement.outlineWidth, widthPresets, defaultWidth) });
     setSelectedColorItemKey(colorSource === "custom" ? "custom" : `preset-${Math.max(presetIndex, 0)}`);
-  }, [disabled, selectedImageElement]);
+  }, [disabled, selectedImageElement, widthPresets, defaultWidth]);
 
   /** 核对元素 ID 后一次性写回；取消只清预览，不修改领域。 */
   const confirm = useCallback(() => {
@@ -166,9 +171,9 @@ export function useImageOutlineEditor({
     const bounds = outlineWidthSliderBoundsRef.current;
     if (!bounds) return;
     const padding = scaleSize(9);
-    const width = getNearestOutlineWidth((event.nativeEvent.pageX - bounds.x - padding) / Math.max(1, bounds.width - padding * 2));
+    const width = getNearestOutlineWidth((event.nativeEvent.pageX - bounds.x - padding) / Math.max(1, bounds.width - padding * 2), widthPresets);
     setDraft((current) => current && current.width !== width ? { ...current, width } : current);
-  }, [scaleSize]);
+  }, [scaleSize, widthPresets]);
 
   // 切换选中时不向新对象注入上个对象的描边，即使关闭 effect 尚未执行。
   const outlinePreview = draft && selectedImageElement?.id === draft.elementId
@@ -177,6 +182,7 @@ export function useImageOutlineEditor({
 
   return {
     outlinePreview,
+    widthPresets,
     draft,
     colorPickerDraft,
     colorItems,
@@ -194,7 +200,9 @@ export function useImageOutlineEditor({
       setDraft((current) => current ? { ...current, color, colorSource: key === "custom" ? "custom" : "preset" } : current);
       setSelectedColorItemKey(key);
     },
-    selectWidth: (width: number) => setDraft((current) => current ? { ...current, width } : current),
+    selectWidth: (width: number) => {
+      if (widthPresets.includes(width)) setDraft((current) => current ? { ...current, width } : current);
+    },
     onColorPickerLayout: (event: LayoutChangeEvent) => setColorPickerLayout(event.nativeEvent.layout),
     onHueSliderLayout: (event: LayoutChangeEvent) => setHueSliderLayout(event.nativeEvent.layout),
     onWidthSliderLayout: () => outlineWidthSliderRef.current?.measureInWindow((x, _y, width) => { outlineWidthSliderBoundsRef.current = { x, width }; }),

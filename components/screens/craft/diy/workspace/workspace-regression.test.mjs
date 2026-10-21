@@ -205,5 +205,5 @@ test('翻转和样式变化只刷新对应 SVG 图层，根节点不重新挂载
   assert.notEqual(evaluate(a), evaluate({ ...a, transform: { ...a.transform, flipX: true } }));
   assert.equal(evaluate(b), before);
   assert.equal(evaluate(a), evaluate({ ...a, transform: { ...a.transform, x: 200, rotation: 45 } }));
-  assert.notEqual(evaluate(a), evaluate({ ...a, outlineWidth: 4 }));
+  assert.equal(evaluate(a), evaluate({ ...a, outlineWidth: 4 }), '图片描边不重挂原图');
 });

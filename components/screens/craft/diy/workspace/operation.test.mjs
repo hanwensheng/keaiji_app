@@ -172,3 +172,46 @@ test('S5 文字颜色取消不写回、确认只写当前对象，字体失败�
   await runner.render('useTextEditor', options).retryFonts();
   assert.equal(runner.render('useTextEditor', options).fontListStatus, 'ready');
 });
+
+test('文字复用描边面板的六档粗细，取消不写回，确认与重开恢复小数及自定义色', () => {
+  const source = ts.transpileModule(read('../../../../../features/diy/document/constants.ts'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const constants = { exports: {} };
+  runInNewContext(source, { module: constants, exports: constants.exports });
+  const runner = loadHook('./outline/use-image-outline-editor.ts', {
+    '@/features/diy/document/constants': constants.exports,
+    '@/hooks/use-design-scale': { useDesignScale: () => ({ scaleSize: value => value }) },
+  });
+  const patches = [];
+  let options = { selectedImageElement: { id: 'text', type: 'text' }, disabled: false,
+    updateSelectedImageOutline: patch => patches.push(patch) };
+  runner.render('useImageOutlineEditor', options).open();
+  let editor = runner.render('useImageOutlineEditor', options);
+  assert.deepEqual(Array.from(editor.widthPresets), [0, 0.4, 0.8, 1.2, 1.6, 2]);
+  assert.equal(editor.draft.width, 0.8);
+  for (const width of editor.widthPresets) {
+    editor.selectWidth(width);
+    editor = runner.render('useImageOutlineEditor', options);
+    assert.equal(editor.outlinePreview.outlineWidth, width);
+    editor.outlineWidthSliderRef.current = { measureInWindow: callback => callback(10, 0, 118) };
+    editor.onWidthSliderLayout();
+    editor.handleWidthSliderMove({ nativeEvent: { pageX: 19 + width * 50 } });
+    editor = runner.render('useImageOutlineEditor', options);
+    assert.equal(editor.outlinePreview.outlineWidth, width, '滑动也按 0.4 对齐');
+  }
+  editor.selectWidth(4);
+  assert.equal(runner.render('useImageOutlineEditor', options).draft.width, 2, '文字不能选图片粗细');
+  editor.close();
+  assert.equal(patches.length, 0);
+  options = { ...options, selectedImageElement: { ...options.selectedImageElement, outlineWidth: 1.2,
+    outlineColor: '#123456', outlineCustomColor: '#123456', outlineColorSource: 'custom' } };
+  runner.render('useImageOutlineEditor', options).open();
+  editor = runner.render('useImageOutlineEditor', options);
+  assert.equal(editor.draft.width, 1.2);
+  assert.equal(editor.selectedColorItemKey, 'custom');
+  editor.confirm();
+  assert.equal(patches.length, 1);
+  assert.equal(patches[0].outlineWidth, 1.2);
+  assert.equal(patches[0].outlineColor, '#123456');
+});

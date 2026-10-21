@@ -113,15 +113,9 @@ export type DiyBaseElement = {
 };
 
 /**
- * 图片/抠图元素。
+ * 图片与文字共用的描边样式。
  */
-export type DiyImageElement = DiyBaseElement & {
-  /** 图片或抠图元素。 */
-  type: 'image' | 'cutout';
-  /** 关联素材资产 ID。 */
-  assetId: string;
-  /** 图片填充模式。 */
-  contentMode: 'cover' | 'contain';
+export type DiyOutlineStyle = {
   /** 描边颜色；未设置时不显示描边。 */
   outlineColor?: string;
   /** 用户通过取色器确认的描边颜色，用于再次编辑时恢复颜色项顺序。 */
@@ -132,10 +126,20 @@ export type DiyImageElement = DiyBaseElement & {
   outlineWidth?: number;
 };
 
+/** 图片/抠图元素。 */
+export type DiyImageElement = DiyBaseElement & DiyOutlineStyle & {
+  /** 图片或抠图元素。 */
+  type: 'image' | 'cutout';
+  /** 关联素材资产 ID。 */
+  assetId: string;
+  /** 图片填充模式。 */
+  contentMode: 'cover' | 'contain';
+};
+
 /**
  * 文字元素。
  */
-export type DiyTextElement = DiyBaseElement & {
+export type DiyTextElement = DiyBaseElement & DiyOutlineStyle & {
   /** 元素类型。 */
   type: 'text';
   /** 文字内容。 */

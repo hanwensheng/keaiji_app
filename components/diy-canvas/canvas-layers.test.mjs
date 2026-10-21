@@ -165,6 +165,8 @@ const b = { ...a, id: 'b', assetId: 'b', name: 'B', scene: 'foreground' };
 
 test('RN 图片导出先适配逻辑比例；矩形描边内缘与 SVG 图片边界一致', () => {
   const { DiyCanvasElement } = load('./canvas-native-element.tsx', {
+    'react-native-svg': { __esModule: true, default: 'Svg' },
+    './canvas-svg-element': { DiyCanvasSvgElement: 'SvgElement' },
     './canvas-ready-image': { CanvasReadyImage: 'Image' },
     './use-canvas-node-readiness': nodeKeys,
     react: { memo: (component) => component }, 'react/jsx-runtime': runtime,

@@ -4,6 +4,7 @@ import { useCanvasNodeReporter, type CanvasNodeStateChange } from './use-canvas-
 
 import {
   resolveDiyCutoutOutline,
+  getCachedDiyCutoutOutline,
   type DiyCutoutOutline as DiyCutoutOutlineData,
 } from '@/features/diy/image/cutout-outline';
 
@@ -42,13 +43,18 @@ function getOutlinePlacement(
   };
 }
 
-/** URI 变化时清空旧轮廓；取消标记只阻断旧结果回写，不取消共享解析任务。 */
+/** 副本首帧复用已解析轮廓；换 URI 不显示旧结果，取消只阻断旧任务回写。 */
 export function useDiyCutoutOutline(uri?: string) {
   const [result, setResult] = useState<{ uri?: string; outline?: DiyCutoutOutlineData }>();
 
   useEffect(() => {
     let cancelled = false;
-    setResult(undefined);
+    const cached = getCachedDiyCutoutOutline(uri);
+    if (cached) {
+      // 共享任务可能恰好在 render 与 effect 之间完成，仍需通知当前实例重绘。
+      setResult({ uri, outline: cached });
+      return;
+    }
 
     resolveDiyCutoutOutline(uri).then((resolved) => {
       if (!cancelled) {
@@ -62,7 +68,7 @@ export function useDiyCutoutOutline(uri?: string) {
   }, [uri]);
 
   // URI 切换的首个 render 不能把旧轮廓报告为新素材已就绪。
-  return result?.uri === uri ? result?.outline : undefined;
+  return getCachedDiyCutoutOutline(uri) ?? (result?.uri === uri ? result?.outline : undefined);
 }
 
 /** 可见 SVG 与双端高清 RN 导出共用 alpha 轮廓；后绘制的原图遮住描边内半侧。 */
@@ -98,6 +104,8 @@ export function DiyCutoutOutline({
     <G transform={`translate(${x} ${y})`}>
       <G transform={`translate(${offsetX} ${offsetY}) scale(${scale})`}>
         <Path
+          // Android 离散样式刷新只重建描边路径，保留原图和轮廓解析 Hook。
+          key={`${color}:${outlineWidth}`}
           d={outline.path}
           fill="none"
           stroke={color}

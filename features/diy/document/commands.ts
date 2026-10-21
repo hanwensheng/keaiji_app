@@ -358,6 +358,11 @@ export function setTextStyle(elementId: string, patch: DiyTextStylePatch): DiyDr
     const changed = (Object.keys(nextStyle) as (keyof typeof nextStyle)[])
       .some((key) => nextStyle[key] !== element[key]);
     if (!changed) return null;
+    // 切换颜色、字体或字重不重置用户缩放和分行，与面板预览保持一致。
+    // transform 是缩放后的文字框，textBaseWidth/Height 是缩放基准；
+    // 若把基准覆盖为当前框并将 textScale 清成 1，确认样式后字面会缩回基础字号。
+    // 只有显式修改基础字号才沿用字号重排规则。
+    const layoutChanged = nextStyle.fontSize !== element.fontSize;
 
     return commit(draft, (next) => {
       const nextElement = next.scenes[found.sceneKey].elements[found.index];
@@ -365,14 +370,16 @@ export function setTextStyle(elementId: string, patch: DiyTextStylePatch): DiyDr
       next.scenes[found.sceneKey].elements[found.index] = {
         ...nextElement,
         ...nextStyle,
-        textScale: 1,
-        textBaseWidth: nextElement.transform.width,
-        textBaseHeight: nextElement.transform.height,
-        layoutLines: createDiyTextLayout({
-          text: nextElement.text,
-          fontSize: nextStyle.fontSize,
-          maxWidth: nextElement.boxMode === 'fixed' ? nextElement.transform.width : undefined,
-        }).lines,
+        ...(layoutChanged ? {
+          textScale: 1,
+          textBaseWidth: nextElement.transform.width,
+          textBaseHeight: nextElement.transform.height,
+          layoutLines: createDiyTextLayout({
+            text: nextElement.text,
+            fontSize: nextStyle.fontSize,
+            maxWidth: nextElement.boxMode === 'fixed' ? nextElement.transform.width : undefined,
+          }).lines,
+        } : {}),
         updatedAt: next.updatedAt,
       };
     });
@@ -380,20 +387,25 @@ export function setTextStyle(elementId: string, patch: DiyTextStylePatch): DiyDr
 }
 
 /**
- * 确认图片/抠图描边；宽度为 0 时清空全部描边字段，表示关闭描边。
+ * 确认图片/抠图/文字描边（保留原命令名兼容调用方）；宽度为 0 时清空全部描边字段，表示关闭描边。
  */
 export function setImageOutline(elementId: string, patch: DiyImageOutlinePatch): DiyDraftCommand {
   return (draft) => {
     const found = findElement(draft, elementId);
     if (!found) return null;
     const element = draft.scenes[found.sceneKey].elements[found.index];
-    if (element.type !== 'image' && element.type !== 'cutout') return null;
+    if (element.type !== 'image' && element.type !== 'cutout' && element.type !== 'text') return null;
+    // 文字按 0.4 单位归一到六档（乘/除 2.5），不能沿用图片的 2 单位档位。
+    // 在命令边界兜底非法输入，确保复制、撤销和落盘消费同一套有效样式。
+    const width = element.type === 'text'
+      ? (Number.isFinite(patch.outlineWidth) ? Math.round(Math.max(0, Math.min(2, patch.outlineWidth)) * 2.5) / 2.5 : 0)
+      : patch.outlineWidth;
 
     const nextOutline = {
-      outlineColor: patch.outlineWidth > 0 ? patch.outlineColor : undefined,
-      outlineCustomColor: patch.outlineWidth > 0 ? patch.outlineCustomColor : undefined,
-      outlineColorSource: patch.outlineWidth > 0 ? patch.outlineColorSource : undefined,
-      outlineWidth: patch.outlineWidth > 0 ? patch.outlineWidth : undefined,
+      outlineColor: width > 0 ? patch.outlineColor : undefined,
+      outlineCustomColor: width > 0 ? patch.outlineCustomColor : undefined,
+      outlineColorSource: width > 0 ? patch.outlineColorSource : undefined,
+      outlineWidth: width > 0 ? width : undefined,
     };
     const changed = (Object.keys(nextOutline) as (keyof typeof nextOutline)[])
       .some((key) => nextOutline[key] !== element[key]);
@@ -401,7 +413,7 @@ export function setImageOutline(elementId: string, patch: DiyImageOutlinePatch):
 
     return commit(draft, (next) => {
       const nextElement = next.scenes[found.sceneKey].elements[found.index];
-      if (nextElement.type !== 'image' && nextElement.type !== 'cutout') return;
+      if (nextElement.type !== 'image' && nextElement.type !== 'cutout' && nextElement.type !== 'text') return;
       next.scenes[found.sceneKey].elements[found.index] = {
         ...nextElement,
         ...nextOutline,

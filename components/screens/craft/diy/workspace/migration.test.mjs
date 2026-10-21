@@ -96,7 +96,10 @@ test('顶部栏与可视区展开后布局一致，导出画布仍是可视区�
   const toolbarSource = parse(read('./components/fine-editor-toolbar.tsx'));
   const toolbar = findFunction(toolbarSource, 'FineEditorToolbar').body.statements.at(-1).expression.expression.getText(toolbarSource);
   const toolbarUse = findNodes(newBody, (node) => ts.isJsxSelfClosingElement(node) && node.tagName.getText(newSource) === 'FineEditorToolbar')[0];
-  newReturn = newReturn.replace(toolbarUse.getText(newSource), toolbar);
+  // 文字现可描边，行为另有专项测试；布局对照仅归一化新增的可用性条件。
+  newReturn = newReturn.replace(toolbarUse.getText(newSource), toolbar.replace('selectedImageElement || selectedElement?.type === "text"', 'selectedImageElement'));
+  // 新增的完成按钮无障碍标识不改变布局。
+  newReturn = newReturn.replace(/accessibilityRole="button"\s+accessibilityLabel="完成当前场景编辑"/, '');
   // 只删除明确废弃的图库 UI；有效图片抠图弹窗不在这两个节点中。
   for (const node of findNodes(oldBody, (node) => ts.isJsxSelfClosingElement(node) &&
     ['DiyCutoutPanel', 'DiyCutoutResultSheet'].includes(node.tagName.getText(oldSource)))) {
@@ -145,6 +148,8 @@ test('顶部栏与可视区展开后布局一致，导出画布仍是可视区�
     .replace('assetUriMap={exportAssetUriMap}', 'assetUriMap={assetUriMap}')
     .replace('exportCraftMode === "dual"', 'isDualMode');
   const normalized = exportBody
+    // 正式 SVG 接线有独立回归；这里继续只对照旧的隐藏画布布局。
+    .replace('transparentExportRenderer="svg"', '')
     .replace('key={exportRenderId}', oldExport.getText(oldSource).match(/key=\{[^\n]+/)[0])
     .replace('(exportLayerMode === "composite" && exportPreviewScene !== "background")', 'exportLayerMode === "composite"')
     .replace('onExportRenderReadyChange(exportRenderId, ready);', 'exportCanvasReadyRef.current = ready;');

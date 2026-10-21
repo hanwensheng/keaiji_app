@@ -6,10 +6,11 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Keyboard,
   Platform,
+  Pressable,
   TextInput,
   Text,
 } from 'react-native';
-import { KeyboardStickyView } from 'react-native-keyboard-controller';
+import { KeyboardController, KeyboardStickyView } from 'react-native-keyboard-controller';
 
 import type { DiyTextElement } from '@/features/diy/document/types';
 import { DIY_DEFAULT_TEXT, DIY_MAX_TEXT_LENGTH } from '@/features/diy/document/constants';
@@ -70,50 +71,64 @@ export function TextKeyboardInput({
   }
 
   return (
-    <KeyboardStickyView
-      pointerEvents={keyboardHeight > 0 ? 'box-none' : 'none'}
-      style={{
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        bottom: 0,
-        zIndex: 20000,
-        elevation: 20000,
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        backgroundColor: '#FFFFFF',
-        borderTopWidth: 1,
-        borderTopColor: '#E8E8E8',
-        opacity: keyboardHeight > 0 ? 1 : 0,
-      }}>
-      <TextInput
-        ref={inputRef}
-        accessibilityLabel='文字内容'
-        editable={!disabled}
-        multiline
-        maxLength={DIY_MAX_TEXT_LENGTH}
-        value={element.text === DIY_DEFAULT_TEXT ? '' : element.text}
-        onChangeText={onChangeText}
-        onBlur={() => {
-          setKeyboardHeight(0);
-          onKeyboardVisibilityChange(false);
-        }}
-        placeholder={DIY_DEFAULT_TEXT}
-        placeholderTextColor='#999999'
+    <>
+      {/* 点击区位于输入条下方；只收键盘，避免同一次点击穿透后误选/删除画布图层。
+          收起后移除该区域，恢复画布手势；Android 保留现有返回键与输入交互。 */}
+      {Platform.OS === 'ios' && keyboardHeight > 0 ? (
+        <Pressable
+          accessibilityRole='button'
+          accessibilityLabel='收起文字键盘'
+          onPress={() => {
+            void KeyboardController.dismiss();
+          }}
+          style={{ position: 'absolute', inset: 0, zIndex: 19999 }}
+        />
+      ) : null}
+      <KeyboardStickyView
+        pointerEvents={keyboardHeight > 0 ? 'box-none' : 'none'}
         style={{
-          minHeight: 40,
-          maxHeight: 96,
-          paddingHorizontal: 12,
-          paddingVertical: 8,
-          borderWidth: 1,
-          borderColor: '#D9D9D9',
-          color: '#1C1C1E',
-          fontSize: 16,
-          lineHeight: 22,
-          textAlignVertical: 'center',
-        }}
-      />
-      <Text style={{ marginTop: 4, alignSelf: 'flex-end', color: '#999999', fontSize: 12 }}>{element.text.length}/100</Text>
-    </KeyboardStickyView>
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          zIndex: 20000,
+          elevation: 20000,
+          paddingHorizontal: 16,
+          paddingVertical: 10,
+          backgroundColor: '#FFFFFF',
+          borderTopWidth: 1,
+          borderTopColor: '#E8E8E8',
+          opacity: keyboardHeight > 0 ? 1 : 0,
+        }}>
+        <TextInput
+          ref={inputRef}
+          accessibilityLabel='文字内容'
+          editable={!disabled}
+          multiline
+          maxLength={DIY_MAX_TEXT_LENGTH}
+          value={element.text === DIY_DEFAULT_TEXT ? '' : element.text}
+          onChangeText={onChangeText}
+          onBlur={() => {
+            setKeyboardHeight(0);
+            onKeyboardVisibilityChange(false);
+          }}
+          placeholder={DIY_DEFAULT_TEXT}
+          placeholderTextColor='#999999'
+          style={{
+            minHeight: 40,
+            maxHeight: 96,
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+            borderWidth: 1,
+            borderColor: '#D9D9D9',
+            color: '#1C1C1E',
+            fontSize: 16,
+            lineHeight: 22,
+            textAlignVertical: 'center',
+          }}
+        />
+        <Text style={{ marginTop: 4, alignSelf: 'flex-end', color: '#999999', fontSize: 12 }}>{element.text.length}/100</Text>
+      </KeyboardStickyView>
+    </>
   );
 }

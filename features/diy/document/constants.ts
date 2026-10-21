@@ -313,3 +313,7 @@ export const DIY_DEFAULT_IMAGE_OUTLINE_COLOR = '#FFFFFF';
 
 /** 用户首次打开描边面板时的预览粗细。 */
 export const DIY_DEFAULT_IMAGE_OUTLINE_WIDTH = 4;
+
+/** 文字描边使用逻辑画布单位，0 表示关闭，按 0.4 递进。 */
+export const DIY_TEXT_OUTLINE_WIDTH_PRESETS = [0, 0.4, 0.8, 1.2, 1.6, 2] as const;
+export const DIY_DEFAULT_TEXT_OUTLINE_WIDTH = 0.8;

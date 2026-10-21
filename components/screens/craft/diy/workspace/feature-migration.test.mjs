@@ -32,7 +32,6 @@ function normalizedFunctions(text) {
 for (const file of [
   'text/use-text-editor.ts', 'text/text-font-editor-sheet.tsx',
   'text/text-color-editor-sheet.tsx', 'text/text-keyboard-input.tsx',
-  'outline/use-image-outline-editor.ts', 'outline/image-outline-editor-sheet.tsx',
   'cutout/use-selected-image-cutout.ts', 'cutout/selected-image-cutout-dialog.tsx',
 ]) {
   // 文字输入 Hook 有明确的焦点/失焦修复，改用下方行为断言，不再把新增行为误判为迁移差异。

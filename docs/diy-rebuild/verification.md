@@ -1,5 +1,29 @@
 # DIY 重构：验证与验收
 
+### 2026-10-21：本次提交范围与检查入口
+
+- 提交范围：共享 SVG 正式透明导出及制作版本失效、抠图改色/复制闪烁与轮廓输入优化、文字 0–2 六档描边和“样式”文案、改色/字体/字重保留缩放、iOS 文字键盘外部点击收起。
+- 自动检查：相关回归共 221 项通过，`npx tsc --noEmit` 通过，`npm run lint` 无错误（19 条既有警告），`git diff --check` 通过。复现命令：
+
+```bash
+node --test features/diy/document/*.test.mjs features/diy/editor/*.test.mjs features/diy/image/*.test.mjs features/diy/export/*.test.mjs components/diy-canvas/*.test.mjs components/screens/craft/diy/workspace/*.test.mjs components/screens/craft/diy/workspace/text/*.test.mjs components/screens/craft/diy/workspace/export/*.test.mjs components/screens/craft/diy/workspace/save/*.test.mjs
+npm run lint
+npx tsc --noEmit
+git diff --check
+```
+
+- 实测与限制分别见下方 SVG 记录、[抠图专项](./cutout-render-flicker.md)和[文字专项](./text-outline.md)。最新 Android 六档及样式入口、双端放大后改色/换字体、iOS 空白收键盘的真实触摸回归待补；设备问题没有按测试通过处理。
+- 不改变 G4/S7-G、H5 与完整游客/短信、单双层四组合的验收门禁；没有执行真实支付。提交记录使用 Git commit 正文保存范围、根因、验证命令及剩余设备项。
+
+### 2026-10-21：统一 SVG 正式透明导出专项
+
+- 正式 `WorkspaceExportCanvas` 改接原图 SVG，以可见 SVG 的文字基线/行距/变换为准；`print-v5-svg` 拒绝复用旧 RN 成图。共享宿主 native 默认和 RN 实现保留给兼容消费者及回退。
+- Android 2509FPN0BC（7f4e5881，定向 ADB）与 iOS 27.0 / iPhone 18 Pro（Device Hub 实时 AX 操作）各导出 15 张 PNG：RN 原图/SVG 原图/可见 SVG 预览 × 图片/孔洞抠图/文字/双层出血/高清原图。常规 440×920，高清 1760×3680，高清源 2048×3072。两端文字样本 SVG 原图与预览 RGBA 完全一致；镜像可见，无丢层。常规样本 Alpha 差异 Android 图片/抠图/双层为 8/259/203 像素，iOS 为 3/5/2，仍有栅格采样与轮廓离散差异。高清原图保留比 1024 预览更多细节，不声明所有图片逐像素相同。
+- 双端真实双层磁环草稿均完成首页提交制作→订单确认→返回首页，落盘 `print-v5-svg`；iOS 背景 16 层/前景 1 层，两张 PNG 1886×3902；Android 背景 3 层/前景 1 层，两张 PNG 1742×3586；均含 Alpha。未支付，不创建付款订单。
+- 101 项画布/快照/串行导出/提交重试/保存专项通过；TypeScript 通过，lint 0 错误/19 项既有警告。正式接线回归覆盖单/双层 × composite/background/foreground，旧 v4 缓存拒绝复用。`scripts/impact-report.sh` 缺失，按调用方与回归矩阵人工核对。
+- 临时审计路由和首页替换已移除。探针增加可见预览对照、高清样本、变体租约及屏幕倍率/最终尺寸归一化。图片与指标存于本地 [专项证据](./evidence/2026-10-21-svg-export/README.md)（evidence 目录按仓库规则忽略，不自动加入版本控制）。
+- 透明 SVG 接线与专项完成；完整四组合、游客/短信回跳、所有字体字重、编辑/裁剪/保存重开与峰值内存未在本轮重跑。按既定安排交整体测试，不将 G4/S7-G 整体标记完成。以下旧批次“正式导出 RN”描述为历史状态。
+
 ### 2026-10-20 后续：H4 实际翻转回收与删除补试
 
 - 正式导出仍 RN；SVG 固定比例基线与 RN Text / CoreText 的排版差异没有被本批修复，不标记 G4 完成。

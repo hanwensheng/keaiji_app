@@ -166,7 +166,7 @@ export function FineEditorToolbar({ scaleSize, fineEditorConfirming, handlePress
                 !fineEditorConfirming &&
                 !isCuttingOut) ||
               (item.key === "outline" &&
-                Boolean(selectedImageElement) &&
+                Boolean(selectedImageElement || selectedElement?.type === "text") &&
                 !fineEditorConfirming &&
                 !isCuttingOut) ||
               (item.key === "text" && !fineEditorConfirming && !isCuttingOut);
@@ -253,6 +253,8 @@ export function FineEditorToolbar({ scaleSize, fineEditorConfirming, handlePress
         </Pressable>
         <Pressable
           disabled={!hasEditorLayers || fineEditorConfirming}
+          accessibilityRole="button"
+          accessibilityLabel="完成当前场景编辑"
           onPress={() => void handleConfirmFineEditor()}
           style={{
             position: "absolute",
