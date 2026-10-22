@@ -43,7 +43,7 @@ import { warmDiyDraftPreview, handoffDiyDraftPreview } from '@/features/diy/imag
 import { buildDiyPreviewTextures, createPreviewSession } from '@/features/diy/preview/session';
 import type { DiyDraft, DiyDraftIndexItem, DiyDraftSummary } from '@/features/diy/document/types';
 import {
-  hasRequiredDiyPreviewBackground,
+  hasDiyPreviewContent,
   shouldShowDiyRingLayer,
 } from '@/features/diy/document/queries';
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
@@ -994,7 +994,7 @@ function SelectCraftContent() {
   const hasCompletedEditorStep = Boolean(diySummary?.hasEditorContent);
   const hasPreviewBackground = Boolean(
     diySummary &&
-      hasRequiredDiyPreviewBackground(previewModelAssets.craftMode, diySummary)
+      hasDiyPreviewContent(previewModelAssets.craftMode, diySummary)
   );
   const hasCompletedCraftSteps = hasCompletedEffectStep && hasCompletedMaterialStep && hasCompletedEditorStep;
   const currentDraftIsVisible = Boolean(
@@ -1195,9 +1195,9 @@ function SelectCraftContent() {
 
     if (
       !nextSummary ||
-      !hasRequiredDiyPreviewBackground(nextPreviewAssets.craftMode, nextSummary)
+      !hasDiyPreviewContent(nextPreviewAssets.craftMode, nextSummary)
     ) {
-      showToast('请先设置背景图');
+      showToast('请先添加设计图');
       return;
     }
 
@@ -1250,6 +1250,8 @@ function SelectCraftContent() {
             ? latestDraft?.product.caseRingImageUri
             : undefined,
         ...previewTextures,
+        ...(nextPreviewAssets.craftMode !== 'dual' && shouldShowDiyRingLayer(latestDraft)
+          ? { foregroundTextureUnderRing: true } : {}),
         allowZRotation: false,
       });
 

@@ -56,8 +56,8 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     previewing,
     leaveConfirmVisible,
     setLeaveConfirmVisible,
-    missingForegroundConfirmVisible,
-    setMissingForegroundConfirmVisible,
+    missingScene,
+    setMissingScene,
     workspaceMode,
     effectiveMode,
     fineEditorConfirming,
@@ -234,9 +234,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           exportCraftMode={exportCraftMode}
         />
         <DiyMissingForegroundDialog
-          visible={missingForegroundConfirmVisible}
+          visible={missingScene !== null}
+          missingScene={missingScene ?? undefined}
           submitting={submitting}
-          onCancel={() => setMissingForegroundConfirmVisible(false)}
+          onCancel={() => setMissingScene(null)}
           onConfirm={() => void handleSubmit()}
         />
         <DiyLeaveConfirmSheet
@@ -503,9 +504,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       />
 
       <DiyMissingForegroundDialog
-        visible={missingForegroundConfirmVisible}
+        visible={missingScene !== null}
+        missingScene={missingScene ?? undefined}
         submitting={submitting}
-        onCancel={() => setMissingForegroundConfirmVisible(false)}
+        onCancel={() => setMissingScene(null)}
         onConfirm={() => void handleSubmit()}
       />
 

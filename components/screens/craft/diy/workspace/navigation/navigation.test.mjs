@@ -5,6 +5,7 @@ import { deferred, hookHarness, interactionQueue, settle } from '../test-utils/h
 import { loadDiyModule } from '../test-utils/diy-modules.mjs';
 const { createExportSignature } = loadDiyModule('@/features/diy/export/snapshot');
 const realSession = loadDiyModule('@/features/diy/preview/session');
+const queries = loadDiyModule('@/features/diy/document/queries');
 const makeImages = draft => ({ imageUri: 'latest', backgroundTextureUri: 'background',
   foregroundTextureUri: draft.activeScene === 'background' ? undefined : 'foreground', activeScene: draft.activeScene,
   draft: structuredClone(draft), expectedExportSignature: createExportSignature(draft) });
@@ -37,18 +38,18 @@ function previewSetup() {
       BackHandler: { addEventListener: (_, listener) => { backListeners.add(listener); return { remove: () => backListeners.delete(listener) }; } } },
     '@/api': { case3dElapsedMs: () => 0, case3dTrace: () => {}, debugLog: () => {} },
     '@/components/ui/toast-service': { showGlobalToast: (message) => toasts.push(message) },
-    '@/features/diy/document/queries': { hasRequiredDiyPreviewBackground: (_, content) => content.hasBackgroundContent,
-      shouldShowDiyRingLayer: () => false },
+    '@/features/diy/document/queries': queries,
     '@/features/diy/preview/session': sessionBoundary,
   });
   return { ...harness, render: () => harness.render(options), queue, options, toasts, routes, sessions, captures, sessionBoundary, released, appListeners, backListeners };
 }
 
-test('预览背景门禁；同帧重复点击只排一次，使用最新截图且路由仅传 sessionId', async () => {
+test('预览空内容门禁；同帧重复点击只排一次，使用最新截图且路由仅传 sessionId', async () => {
   const h = previewSetup();
   h.options.draft.scenes.background.elements = [];
+  h.options.draft.scenes.foreground.elements = [];
   await h.render().handleOpenPreview();
-  assert.equal(h.toasts[0], '请先设置背景图');
+  assert.equal(h.toasts[0], '请先添加设计图');
   assert.equal(h.queue.tasks.length, 0);
   h.options.draft = makeDraft();
   const hook = h.render();
@@ -298,4 +299,21 @@ test('Android 返回按模式分派且失焦移除监听，iOS 不注册', async
   const ios = leaveSetup({ platform: 'ios' });
   ios.render();
   assert.equal(ios.listeners.size, 0);
+});
+
+test('总览和精调删除背景后，前景仍能生成含磁环的 360 会话', async () => {
+  for (const workspaceMode of ['overview', 'fine-editor']) {
+    const h = previewSetup();
+    h.options.workspaceMode = workspaceMode;
+    h.options.draft.scenes.background.elements = [];
+    Object.assign(h.options.draft.product, { caseRingImageUri: 'ring', materialVariantKey: 'mag-safe' });
+    await h.render().handleOpenPreview();
+    assert.equal(h.queue.tasks.length, 1);
+    h.queue.tasks[0].callback(); await settle();
+    assert.equal(h.toasts.length, 0);
+    assert.equal(h.routes.length, 1);
+    assert.equal(h.sessions[0].foregroundTextureUri, 'foreground');
+    assert.equal(h.sessions[0].ringTextureUri, 'ring');
+    assert.equal(h.sessions[0].backgroundLayerOpacity, 1);
+  }
 });

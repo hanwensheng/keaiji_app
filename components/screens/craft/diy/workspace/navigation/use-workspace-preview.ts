@@ -3,7 +3,7 @@ import { AppState, BackHandler, InteractionManager, Platform } from 'react-nativ
 import { useFocusEffect, type useRouter } from 'expo-router';
 import { case3dElapsedMs, case3dTrace } from '@/api';
 import { buildDiyPreviewTextures, createPreviewSession, deletePreviewSession } from '@/features/diy/preview/session';
-import { hasRequiredDiyPreviewBackground, shouldShowDiyRingLayer } from '@/features/diy/document/queries';
+import { hasDiyPreviewContent, shouldShowDiyRingLayer } from '@/features/diy/document/queries';
 import type { useDiyEditor } from '@/features/diy/editor/use-diy-editor';
 import { showGlobalToast } from '@/components/ui/toast-service';
 import { createExportSignature } from '@/features/diy/export/snapshot';
@@ -16,7 +16,6 @@ type WorkspacePreviewOptions = Pick<Editor, 'draft' | 'getCurrentDraft'> & {
   capturePreviewTextures: ReturnType<typeof useDiyExport>['capturePreviewTextures'];
   closeAllEditorPopups: () => void;
   isDualMode: boolean;
-  workspaceMode: 'overview' | 'fine-editor';
   blocked?: boolean;
 };
 
@@ -28,7 +27,7 @@ function hasVisibleSceneContent(elements: { visible: boolean }[]) {
  * token 覆盖等待交互、截图和返回时序；临时预览失败不使用旧印刷图冒充最新设计。
  */
 export function useWorkspacePreview({ router, draft, getCurrentDraft, capturePreviewTextures,
-  closeAllEditorPopups, isDualMode, workspaceMode, blocked }: WorkspacePreviewOptions) {
+  closeAllEditorPopups, isDualMode, blocked }: WorkspacePreviewOptions) {
   const previewRequestTokenRef = useRef(0);
   const previewOpeningRef = useRef(false);
   const [previewing, setPreviewing] = useState(false);
@@ -62,7 +61,7 @@ export function useWorkspacePreview({ router, draft, getCurrentDraft, capturePre
   );
 
 
-  /** 背景门禁 → 关闭弹层 → 等交互 → 最新截图 → 轻量 sessionId 导航。 */
+  /** 设计内容门禁 → 关闭弹层 → 等交互 → 最新截图 → 轻量 sessionId 导航。 */
   const handleOpenPreview = useCallback(async () => {
     if (blocked || previewOpeningRef.current) {
       return;
@@ -71,7 +70,7 @@ export function useWorkspacePreview({ router, draft, getCurrentDraft, capturePre
     const currentDraft = getCurrentDraft() ?? draft;
     if (
       !currentDraft ||
-      !hasRequiredDiyPreviewBackground(currentDraft.product.craftMode, {
+      !hasDiyPreviewContent(currentDraft.product.craftMode, {
         hasBackgroundContent: hasVisibleSceneContent(
           currentDraft.scenes.background.elements,
         ),
@@ -80,7 +79,7 @@ export function useWorkspacePreview({ router, draft, getCurrentDraft, capturePre
         ),
       })
     ) {
-      showGlobalToast("请先设置背景图");
+      showGlobalToast("请先添加设计图");
       return;
     }
 
@@ -126,13 +125,7 @@ export function useWorkspacePreview({ router, draft, getCurrentDraft, capturePre
             activeScene: result.activeScene,
           });
           const uri = result.imageUri;
-          const shouldShowPreviewRingLayer =
-            workspaceMode === "fine-editor"
-              ? Boolean(
-                  latestDraft?.product.caseRingImageUri &&
-                    latestDraft.product.materialVariantKey?.toLowerCase() === "mag-safe",
-                )
-              : shouldShowDiyRingLayer(latestDraft);
+          const shouldShowPreviewRingLayer = shouldShowDiyRingLayer(latestDraft);
           const sessionId = createPreviewSession({
             source: "editor",
             title: "预览",
@@ -192,7 +185,6 @@ export function useWorkspacePreview({ router, draft, getCurrentDraft, capturePre
     getCurrentDraft,
     isDualMode,
     router,
-    workspaceMode,
   ]);
 
 

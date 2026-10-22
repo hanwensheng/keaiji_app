@@ -34,7 +34,7 @@ export function useWorkspaceSubmit({ router, draft, getCurrentDraft, submitDraft
   captureOrderPrintImagesForSubmit, closeAllEditorPopups, mode, isDualMode,
   hasEditableContent, leaving, submitting, setSubmitting, autoSubmitDraftId, onSubmitted, onFailure }: WorkspaceSubmitOptions) {
   const [submitExportStage, setSubmitExportStage] = useState<SubmitExportStage>('prepare');
-  const [missingForegroundConfirmVisible, setMissingForegroundConfirmVisible] = useState(false);
+  const [missingScene, setMissingScene] = useState<'background' | 'foreground' | null>(null);
   const submitActiveRef = useRef(true);
   // React 状态用于共享忙反馈；同步 ref 拦截同一帧、尚未重渲染的重复点击。
   const submitInFlightRef = useRef(false);
@@ -57,7 +57,7 @@ export function useWorkspaceSubmit({ router, draft, getCurrentDraft, submitDraft
     const startedAt = Date.now();
 
     try {
-      setMissingForegroundConfirmVisible(false);
+      setMissingScene(null);
       closeAllEditorPopups();
       setSubmitting(true);
       setSubmitExportStage('prepare');
@@ -138,14 +138,14 @@ export function useWorkspaceSubmit({ router, draft, getCurrentDraft, submitDraft
 
     closeAllEditorPopups();
     const currentDraft = getCurrentDraft() ?? draft;
-    const foregroundMissing =
-      isDualMode &&
-      currentDraft &&
-      !hasVisibleSceneContent(currentDraft.scenes.foreground.elements);
-
-    if (foregroundMissing) {
-      setMissingForegroundConfirmVisible(true);
-      return;
+    if (isDualMode && currentDraft) {
+      const missing = (['background', 'foreground'] as const).find(
+        scene => !hasVisibleSceneContent(currentDraft.scenes[scene].elements),
+      );
+      if (missing) {
+        setMissingScene(missing);
+        return;
+      }
     }
 
     void handleSubmit();
@@ -169,6 +169,6 @@ export function useWorkspaceSubmit({ router, draft, getCurrentDraft, submitDraft
     void handleRequestSubmit();
   }, [autoSubmitDraftId, draft?.draftId, handleRequestSubmit, leaving, submitting]);
 
-  return { autoSubmitWaiting: Boolean(autoSubmitDraftId && autoSubmitConsumedRef.current !== autoSubmitDraftId), submitExportStage, handleSubmit, handleRequestSubmit, missingForegroundConfirmVisible,
-    setMissingForegroundConfirmVisible };
+  return { autoSubmitWaiting: Boolean(autoSubmitDraftId && autoSubmitConsumedRef.current !== autoSubmitDraftId), submitExportStage, handleSubmit, handleRequestSubmit, missingScene,
+    setMissingScene };
 }

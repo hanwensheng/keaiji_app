@@ -54,8 +54,9 @@ export function HomeDraftSubmit({ draftId, onSubmitted, onClose }: {
   return <>
     <WorkspaceExportCanvas {...exports} scaleSize={scaleSize} scaleEditorSize={scaleSize}
       canvasDisplayScale={1.06} canvasRenderHeight={scaleSize(DIY_CANVAS_HEIGHT) * 1.06} insets={insets} />
-    <DiyBusyOverlay visible={!submit.missingForegroundConfirmVisible} label={label} />
-    <DiyMissingForegroundDialog visible={submit.missingForegroundConfirmVisible}
+    <DiyBusyOverlay visible={!submit.missingScene} label={label} />
+    <DiyMissingForegroundDialog visible={submit.missingScene !== null}
+      missingScene={submit.missingScene ?? undefined}
       submitting={submitting} onCancel={onClose} onConfirm={() => void submit.handleSubmit()} />
   </>;
 }

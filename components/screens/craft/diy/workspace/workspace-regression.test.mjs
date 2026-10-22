@@ -232,3 +232,25 @@ for (const file of ['./index.logic.ts', '../../diy-editor-workspace.tsx']) {
     }), true, '失焦后四项操作禁用');
   });
 }
+
+test('参考透明度只在精调画布生效，总览和过渡占位保持完整背景', () => {
+  const draft = { activeScene: 'foreground', scenes: { foreground: { backgroundOpacity: 0.2 } } };
+  const evaluateOpacity = (file, name, context) => {
+    const source = parse(read(file));
+    const canvas = find(source, node => ts.isJsxSelfClosingElement(node) && node.tagName.getText(source) === name);
+    const attr = canvas.attributes.properties.find(prop => prop.name?.getText(source) === 'backgroundLayerOpacity');
+    return runInNewContext(attr.initializer.expression.getText(source), context);
+  };
+  assert.equal(evaluateOpacity('./components/workspace-overview.tsx', 'DiyEditorCanvas', {
+    draft, mode: 'dual', activeScene: 'foreground',
+  }), 1);
+  assert.equal(evaluateOpacity('./index.tsx', 'DiyEditorCanvas', {
+    draft, isDualMode: true, activeScene: 'foreground',
+  }), 0.2);
+  const placeholder = parse(read('./components/overview-design-placeholder.tsx'));
+  const background = find(placeholder, node => ts.isCallExpression(node) && node.expression.getText(placeholder) === 'template' &&
+    node.arguments[0]?.getText(placeholder) === "'background'");
+  assert.ok(background);
+  // 占位背景节点不能再次套用精调的参考透明度。
+  assert.ok(!read('./components/overview-design-placeholder.tsx').includes('backgroundOpacity'));
+});

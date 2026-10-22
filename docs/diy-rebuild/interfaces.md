@@ -122,6 +122,14 @@ export function buildDiyDocumentSummary(doc: DiyDocument): DiyDocumentSummary;
 
 ## 3. 导出契约（`features/diy/export/`）
 
+当前显示与导出规则（优先于下方历史实施说明）：
+
+- `hasDiyPreviewContent`：双层任一场景有可见内容即可打开预览；单层检查前景，完全空白仍阻断。首页、总览和精调使用相同门禁。
+- 双层提交缺背景或前景时，先确认该场景以纯透明制作；取消不导出，确认后仍生成完整双层制作文件。提交只保存制作文件并进入订单确认，不创建订单或支付。
+- `shouldShowDiyRingLayer` 由磁吸款式与磁环资源决定，不依赖设计内容。总览、精调、首页预览与成品合成保持一致；单层磁环位于设计上方，双层位于背景和前景之间，独立印刷纹理不叠磁环。
+- 参考背景透明度仅用于精调，总览与过渡占位始终显示完整背景。SVG 主设计仅按机型 Alpha 蒙版裁切，不重复套用线稿内侧圆角；内轮廓继续服务越界辅助层。
+- 制作缓存版本为 `print-v6-ring`，展示缓存为 `preview-v4-ring`，拒绝复用旧成图；草稿 schema、存储键及原生接口保持不变。
+
 2026-10-15 S7-A：运行时 DiyDraft 已是 DiyDocument 的类型别名，导出结果统一嵌套在 exports；仅存储 DTO DiyStoredDraft 保留原平铺 JSON，由 mapping.ts 往返。snapshot.ts 已接入 ExportSnapshot { draft, craftMode, assetUris, signature }、buildPrintExportPlan 和公开的 createExportSignature。preview-plan.ts 生成活动场景与画质像素计划，原生执行位于唯一 workspace 导出 Hook。印刷结果附 expectedExportSignature/isExportCancelled，只用于内存保存门禁，不进入持久化字段；预览结果使用 imageUri/backgroundTextureUri/foregroundTextureUri 与快照元数据，不含 printImg。H2 已在保存入口/队首核对版本，写盘中编辑补写最新会话且不回填旧状态。下列快照形状、统一 runExport 门面及完整素材字节/派生变体集合仍是目标，不能把当前 RN 镜像导出描述成已切 SVG 导出。
 
 ```ts

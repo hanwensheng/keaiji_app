@@ -66,12 +66,12 @@ function createRenderVersion(draft: DiyDraft) {
 
 /** 改动截图/描边/尺寸语义时升级此版本。与保存时间、远端 URL 无关。 */
 export function createPrintExportVersion(draft: DiyDraft) {
-  // SVG 替代 RN 透明图后不能复用旧基线/边缘的印刷图，未改草稿也需整组重导。
-  return 'print-v5-svg:' + createRenderVersion(draft);
+  // 成品合成加入磁环，旧的无磁环成品图不能随印刷文件整组复用。
+  return 'print-v6-ring:' + createRenderVersion(draft);
 }
 
 export function createPreviewExportVersion(draft: DiyDraft) {
-  return 'preview-v3:' + createRenderVersion(draft);
+  return 'preview-v4-ring:' + createRenderVersion(draft);
 }
 
 /** 整组复用：只要一张缺失或设计变化，就重新导出，禁止混用不同版本。 */

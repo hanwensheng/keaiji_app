@@ -1,5 +1,18 @@
 # DIY 重构：验证与验收
 
+### 2026-10-22：白边、缺场景提交与磁环一致性
+
+- 范围：SVG 主图移除重复内圆角裁切；双层仅背景或仅前景均可预览，提交时确认缺失场景按透明制作；磁环依款式显示并纳入成品合成；总览和占位不应用精调参考透明度。制作/展示缓存分别升级至 `print-v6-ring` / `preview-v4-ring`。当前规则见 [接口契约](./interfaces.md#3-导出契约featuresdiyexport)。
+- 归属：`features/diy/document` 查询、`features/diy/export` 版本、共享 SVG 画布、workspace 编排及首页预览/提交。上游仍为草稿场景、款式和模板资源，下游为预览会话、制作文件及订单确认。未改 API、存储键、草稿 schema、原生模块或 Viewer 源码。
+- 本次相关自动回归 71 项全部通过，覆盖透明缺场景确认/取消、重复提交、空内容门禁、预览会话、磁环层序、总览透明度、SVG 裁切和导出缓存失效。修正透明度测试草稿漏设 `activeScene` 的数据问题；生产精调逻辑不变。
+- `npm run lint`：0 错误、19 条既有警告；`npx tsc --noEmit` 通过；工作区及暂存区 `git diff --check` 通过。
+- 扩展执行完整 DIY 回归时，`workspace/migration.test.mjs` 的“顶部栏与可视区展开后布局一致”失败：仍查找 `DiyLayersPanel.onBringLayerToFront` / `onSendLayerToBack`，现有旧页面使用 `onMoveLayerUp` / `onMoveLayerDown`，新页面由面板封装；HEAD 已存在该接口不匹配。本次保留范围，不声明全量通过。
+- `scripts/impact-report.sh` 缺失，已按 diff 与调用方人工核查。当前工具目录无技能指定的 `mcp__node_repl__js` / Computer Use，未运行 Simulator 交互、游客/短信回跳或获取本轮 UI 截图。双端待补：四角白边、缺背景/缺前景透明提交、磁环显示与成品图、参考透明度、保存重开。自动测试不替代设备验收，未执行真实支付。
+
+```bash
+node --test components/diy-canvas/canvas-svg.test.mjs components/screens/craft/diy/workspace/navigation/navigation.test.mjs components/screens/craft/diy/workspace/submit/submit.test.mjs components/screens/craft/diy/workspace/workspace-regression.test.mjs features/diy/document/preview-queries.test.mjs features/diy/export/snapshot.test.mjs
+```
+
 ### 2026-10-21：本次提交范围与检查入口
 
 - 提交范围：共享 SVG 正式透明导出及制作版本失效、抠图改色/复制闪烁与轮廓输入优化、文字 0–2 六档描边和“样式”文案、改色/字体/字重保留缩放、iOS 文字键盘外部点击收起。

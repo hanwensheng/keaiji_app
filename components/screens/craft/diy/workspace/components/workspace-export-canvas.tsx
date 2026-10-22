@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { DiyEditorCanvas } from '@/components/diy-canvas/canvas';
 import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH } from '@/features/diy/document/constants';
+import { shouldShowDiyRingLayer } from '@/features/diy/document/queries';
 import type { DiyDraft } from '@/features/diy/document/types';
 import { FACTORY_BLEED_EXPORT_PX } from '@/features/factory-composite/constants';
 import { FACTORY_EXPORT_BLEED_ENABLED, isFullBleedCoverImageElement } from '../export/use-diy-export';
@@ -131,11 +132,14 @@ export function WorkspaceExportCanvas({ exportCanvasMounted, exportDraftSnapshot
               // 印刷组合始终含双层；编辑器总览/精调的临时背景预览显式排除前景。
               (exportLayerMode === "composite" && exportPreviewScene !== "background")
             }
+            showRingLayer={exportLayerMode === 'composite' && shouldShowDiyRingLayer(exportDraftSnapshot)}
+            ringAboveForeground={exportCraftMode === 'single'}
+            caseRingImageUri={exportDraftSnapshot.product.caseRingImageUri}
             backgroundLayerOpacity={1}
             showCaseOverlay={exportLayerMode === "composite"}
             caseBaseImageUri={exportDraftSnapshot.product.caseBaseImageUri}
             caseBackImageUri={exportDraftSnapshot.product.caseBackImageUri}
-            // 导出图由真机图 + 镜头编辑图 + 用户背景/前景图组成；线稿只用于精调页。
+            // 成品图包含款式磁环；独立印刷纹理保持纯设计内容。
             caseMaskImageUri={exportDraftSnapshot.product.caseMaskImageUri}
             transparentBackground={exportLayerMode !== "composite"}
             // 成品透明图与可见画布共用 SVG 的文字基线、描边与变换顺序。

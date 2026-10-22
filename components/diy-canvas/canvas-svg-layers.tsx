@@ -276,8 +276,10 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
             {overflowElements.map((element) => renderElement(element, 0.3, 'overflow'))}
           </G>
         ) : null}
-        <G clipPath={innerClip ? `url(#${outlineClipId})` : undefined}>
-          <G mask={maskSource ? `url(#${maskId})` : undefined}>
+        {/* 主设计图只按机型 Alpha 轮廓裁切。线稿内侧圆角仅用于越界辅助层；
+            如果把它再套到主图上，四角会露出底下的白色壳体边缘，选中图层后
+            越界预览又会暂时补回该区域，形成“点击后白边消失”的跨端闪现。 */}
+        <G mask={maskSource ? `url(#${maskId})` : undefined}>
             {showBackgroundLayer ? <G opacity={backgroundLayerOpacity}>
               {backgroundScene.elements.map(element => renderElement(element, 1))}
             </G> : null}
@@ -314,7 +316,6 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
               />
             ) : null}
           </G>
-        </G>
       </G>
     </Svg>
   );

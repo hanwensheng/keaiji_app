@@ -80,6 +80,9 @@ test('SVG 保留逻辑坐标、Alpha/内轮廓/越界遮罩和磁环层序；隐
   assert.equal(masks[1].props.width, constants.DIY_CANVAS_WIDTH); assert.equal(masks[1].props.height, constants.DIY_CANVAS_HEIGHT);
   assert.equal(nodes(tree, 'ClipPath')[0].props.children.props.rx, 12);
   assert.ok(nodes(tree, 'G').some((node) => node.props.transform === 'translate(40 60) scale(2 2)'));
+  const canvasGroup = nodes(tree, 'G').find((node) => node.props.transform === 'translate(40 60) scale(2 2)');
+  const mainGroup = canvasGroup?.props.children?.find?.((child) => child?.props?.mask?.includes?.('diy-case-mask'));
+  assert.equal(mainGroup?.props.clipPath, undefined, '主图不能重复套用线稿内侧圆角裁剪');
   const mainOrder = (opts) => nodes(expand(render(opts)), 'Image').map((node) => node.props.href.uri).filter((uri) => uri !== 'mask');
   assert.deepEqual(mainOrder(options), ['original-a', 'ring', 'original-b']);
   assert.deepEqual(mainOrder({ ...options, ringAboveForeground: true }), ['original-a', 'original-b', 'ring']);

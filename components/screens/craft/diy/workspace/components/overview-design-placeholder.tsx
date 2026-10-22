@@ -10,7 +10,7 @@ import { CanvasReadySvgImage } from '@/components/diy-canvas/canvas-ready-image'
 import { useCanvasNodeReadiness } from '@/components/diy-canvas/use-canvas-node-readiness';
 import { useCanvasCommittedReady } from '@/components/diy-canvas/use-canvas-committed-ready';
 
-/** 仅盖住正在准备的可见总览，位于截图目标之外；按当前场景、参考透明度与磁环顺序合成。 */
+/** 仅盖住正在准备的可见总览，位于截图目标之外；按当前场景与磁环顺序合成，参考透明度仅用于精调。 */
 export function OverviewDesignPlaceholder({ draft, width, height, ready }: { draft: DiyDraft; width: number; height: number; ready: boolean }) {
   const maskId = 'overview-placeholder-' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const textures = getOverviewPlaceholderTextures(draft, isDiyExportFileAvailable);
@@ -42,7 +42,7 @@ export function OverviewDesignPlaceholder({ draft, width, height, ready }: { dra
           maskUnits="userSpaceOnUse">{template('mask', baseSource)}</Mask></Defs>
         {template('base', baseSource)}
         <G mask={'url(#' + maskId + ')'}>
-          {dual ? <G opacity={showForeground ? draft.scenes.foreground.backgroundOpacity : 1}>{template('background', { uri: textures.background })}</G> : null}
+          {dual ? template('background', { uri: textures.background }) : null}
           {dual ? ring ? template('ring', { uri: ring }) : null : null}
           {showForeground ? template('foreground', { uri: textures.foreground }) : null}
           {!dual ? ring ? template('ring', { uri: ring }) : null : null}

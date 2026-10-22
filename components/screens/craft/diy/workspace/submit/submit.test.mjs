@@ -9,7 +9,7 @@ function setup() {
   const toasts = [];
   const logs = [];
   const images = { renderedPreviewUri: 'latest', printImg1Uri: 'bg', printImg2Uri: 'fg' };
-  const options = { draft: { scenes: { foreground: { elements: [{ visible: true }] } } },
+  const options = { draft: { scenes: { background: { elements: [{ visible: true }] }, foreground: { elements: [{ visible: true }] } } },
     getCurrentDraft: () => options.draft, mode: 'dual', isDualMode: true,
     hasEditableContent: true, leaving: false, submitting: false,
     setSubmitting: (value) => { options.submitting = value; },
@@ -59,9 +59,9 @@ test('首页自动提交缺前景先确认，取消不截图，确认继续只�
   h.options.onSubmitted = id => submitted.push(id);
   h.render();
   await settle();
-  assert.equal(h.render().missingForegroundConfirmVisible, true);
+  assert.equal(h.render().missingScene, 'foreground');
   assert.ok(!h.calls.includes('capture'));
-  h.render().setMissingForegroundConfirmVisible(false);
+  h.render().setMissingScene(null);
   h.render();
   await settle();
   assert.ok(!h.calls.includes('capture'));
@@ -104,9 +104,9 @@ test('提交空设计阻断、忙时阻断，双层缺前景可取消或确认�
   h.options.leaving = false;
   h.options.draft.scenes.foreground.elements = [];
   h.render().handleRequestSubmit();
-  assert.equal(h.render().missingForegroundConfirmVisible, true);
-  h.render().setMissingForegroundConfirmVisible(false);
-  assert.equal(h.render().missingForegroundConfirmVisible, false);
+  assert.equal(h.render().missingScene, 'foreground');
+  h.render().setMissingScene(null);
+  assert.equal(h.render().missingScene, null);
   assert.ok(!h.calls.includes('capture'));
   h.render().handleRequestSubmit();
   await h.render().handleSubmit();
@@ -191,4 +191,51 @@ for (const failure of [false, true]) test('提交' + (failure ? '失败' : '成�
   };
   await h.render().handleSubmit();
   assert.deepEqual(h.released, ['latest', 'bg', 'fg']);
+});
+
+for (const fromHome of [false, true]) {
+  test((fromHome ? '首页' : '编辑器') + '缺背景先确认，取消不导出，确认按透明背景继续一次', async () => {
+    const h = setup();
+    h.options.draft.scenes.background.elements = [{ visible: false }];
+    const submitted = [];
+    if (fromHome) {
+      h.options.draft.draftId = 'home';
+      h.options.autoSubmitDraftId = 'home';
+      h.options.onSubmitted = id => submitted.push(id);
+      h.render();
+      await settle();
+    } else h.render().handleRequestSubmit();
+    assert.equal(h.render().missingScene, 'background');
+    assert.ok(!h.calls.includes('capture'));
+    assert.equal(h.routes.length, 0);
+    h.render().setMissingScene(null);
+    h.render(); await settle();
+    assert.ok(!h.calls.includes('capture'));
+    assert.equal(h.options.draft.scenes.foreground.elements.length, 1);
+    h.render().handleRequestSubmit();
+    const hook = h.render();
+    await Promise.all([hook.handleSubmit(), hook.handleSubmit()]);
+    assert.equal(h.calls.filter(call => call === 'capture').length, 1);
+    assert.equal(h.render().missingScene, null);
+    assert.equal(fromHome ? submitted.length : h.routes.length, 1);
+  });
+}
+
+test('双层完整和单层有前景直接提交；完全空白仍阻断', async () => {
+  for (const isDualMode of [true, false]) {
+    const h = setup();
+    h.options.isDualMode = isDualMode;
+    if (!isDualMode) h.options.draft.scenes.background.elements = [];
+    h.render().handleRequestSubmit(); await settle();
+    assert.equal(h.render().missingScene, null);
+    assert.equal(h.routes.length, 1);
+  }
+  const empty = setup();
+  empty.options.draft.scenes.background.elements = [];
+  empty.options.draft.scenes.foreground.elements = [];
+  empty.options.hasEditableContent = false;
+  empty.render().handleRequestSubmit();
+  assert.equal(empty.render().missingScene, null);
+  assert.ok(!empty.calls.includes('capture'));
+  assert.equal(empty.toasts[0], '请先添加设计图，再提交制作');
 });

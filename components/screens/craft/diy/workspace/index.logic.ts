@@ -11,7 +11,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { DIY_CANVAS_HEIGHT, DIY_CANVAS_WIDTH, DIY_ELEMENT_LIMIT_MESSAGE } from "@/features/diy/document/constants";
 import { useDiyEditor } from "@/features/diy/editor/use-diy-editor";
 import type { DiyElement, DiyToolKey } from "@/features/diy/document/types";
-import { hasRequiredDiyPreviewBackground } from "@/features/diy/document/queries";
+import { hasDiyPreviewContent, shouldShowDiyRingLayer } from "@/features/diy/document/queries";
 import { useDesignScale } from "@/hooks/use-design-scale";
 import { pickFirstParam } from "@/utils/route-params";
 import { type DiyEditorRulerMode } from "@/components/diy-editor/diy-editor-ruler";
@@ -157,10 +157,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
   const { exportCanvasRef, exportTextureAtlasRef, exportCanvasReadyRef,
     exportLayerMode, exportCanvasMounted, exportDraftSnapshot, exportAssetUriMap, exportCraftMode, exportCanvasSize,
     captureDraftPreviewImages, captureOrderPrintImagesForSubmit, capturePreviewTextures, exportRenderId, exportPreviewScene, onExportRenderReadyChange } = useDiyExport({ getCurrentDraft, isDualMode });
-  const shouldShowFineEditorRingLayer = Boolean(
-    draft?.product.caseRingImageUri &&
-      draft.product.materialVariantKey?.toLowerCase() === "mag-safe",
-  );
+  const shouldShowFineEditorRingLayer = shouldShowDiyRingLayer(draft);
   const pendingImagePickerSourceRef = useRef<"library" | "camera" | null>(null);
   const imagePickerLaunchTimeoutRef = useRef<ReturnType<
     typeof setTimeout
@@ -230,7 +227,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
   );
   const hasPreviewBackground = Boolean(
     draft &&
-    hasRequiredDiyPreviewBackground(draft.product.craftMode, {
+    hasDiyPreviewContent(draft.product.craftMode, {
       hasBackgroundContent: hasVisibleSceneContent(
         draft.scenes.background.elements,
       ),
@@ -418,7 +415,7 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
   // 先复位/失效预览请求，再执行原草稿刷新 focus，保持原返回页处理顺序。
   const { handleOpenPreview, previewing, previewOpeningRef } = useWorkspacePreview({
     router, draft, getCurrentDraft, capturePreviewTextures, closeAllEditorPopups,
-    isDualMode, workspaceMode,
+    isDualMode,
     blocked: submitting || leaving || fineEditorConfirming || isCuttingOut,
   });
 
@@ -526,8 +523,8 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     };
   }, []);
 
-  const { autoSubmitWaiting, submitExportStage, handleSubmit, handleRequestSubmit, missingForegroundConfirmVisible,
-    setMissingForegroundConfirmVisible } = useWorkspaceSubmit({
+  const { autoSubmitWaiting, submitExportStage, handleSubmit, handleRequestSubmit, missingScene,
+    setMissingScene } = useWorkspaceSubmit({
     router, draft, getCurrentDraft, submitDraft, captureOrderPrintImagesForSubmit,
     closeAllEditorPopups, mode: effectiveMode, isDualMode, hasEditableContent, leaving,
     submitting, setSubmitting,
@@ -712,8 +709,8 @@ export function useDiyWorkspaceLogic({ mode }: DiyEditorWorkspaceProps) {
     previewing,
     leaveConfirmVisible,
     setLeaveConfirmVisible,
-    missingForegroundConfirmVisible,
-    setMissingForegroundConfirmVisible,
+    missingScene,
+    setMissingScene,
     workspaceMode,
     fineEditorConfirming,
     rulerMode,

@@ -6,19 +6,22 @@ const DIALOG_CLOSE_ICON = require('../../assets/images/ui/diy-editor/dialog-clos
 
 type DiyMissingForegroundDialogProps = {
   visible: boolean;
+  missingScene?: 'background' | 'foreground';
   submitting: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 };
 
-/** 双层设计未上传前景图时，统一确认是否以纯透明前景继续制作。 */
+/** 双层设计缺少某一场景时，统一确认是否以纯透明继续制作。 */
 export function DiyMissingForegroundDialog({
   visible,
+  missingScene = 'foreground',
   submitting,
   onCancel,
   onConfirm,
 }: DiyMissingForegroundDialogProps) {
   const { scaleSize } = useDesignScale();
+  const sceneLabel = missingScene === 'background' ? '背景图' : '前景图';
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
@@ -57,7 +60,7 @@ export function DiyMissingForegroundDialog({
             />
           </Pressable>
           <Text style={{ color: '#15171E', fontSize: scaleSize(16), fontWeight: '500' }}>
-            前景图缺失
+            {sceneLabel}缺失
           </Text>
           <Text
             style={{
@@ -66,7 +69,7 @@ export function DiyMissingForegroundDialog({
               color: '#666666',
               fontSize: scaleSize(14),
             }}>
-            您还没有上传前景图，确定前景图为纯透明制作吗？
+            您还没有上传{sceneLabel}，确定{sceneLabel}为纯透明制作吗？
           </Text>
           <View
             style={{

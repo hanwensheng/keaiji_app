@@ -38,7 +38,7 @@ import type {
   DiyToolKey,
 } from "@/features/diy/document/types";
 import {
-  hasRequiredDiyPreviewBackground,
+  hasDiyPreviewContent,
   shouldShowDiyRingLayer,
 } from "@/features/diy/document/queries";
 import { FACTORY_BLEED_EXPORT_PX } from "@/features/factory-composite/constants";
@@ -929,7 +929,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   );
   const hasPreviewBackground = Boolean(
     draft &&
-    hasRequiredDiyPreviewBackground(draft.product.craftMode, {
+    hasDiyPreviewContent(draft.product.craftMode, {
       hasBackgroundContent: hasVisibleSceneContent(
         draft.scenes.background.elements,
       ),
@@ -1440,7 +1440,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     const currentDraft = getCurrentDraft() ?? draft;
     if (
       !currentDraft ||
-      !hasRequiredDiyPreviewBackground(currentDraft.product.craftMode, {
+      !hasDiyPreviewContent(currentDraft.product.craftMode, {
         hasBackgroundContent: hasVisibleSceneContent(
           currentDraft.scenes.background.elements,
         ),

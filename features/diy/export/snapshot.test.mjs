@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { loadDiyModule } from '../../../components/screens/craft/diy/workspace/test-utils/diy-modules.mjs';
+const queries = loadDiyModule('@/features/diy/document/queries');
 
 const compile = text => ts.transpileModule(text, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
@@ -192,6 +194,7 @@ test('两处正式隐藏画布接收快照素材与模式，生产画布绘制�
     if (path === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
     if (path === 'react-native') return { View: 'View' };
     if (path === '@/components/diy-canvas/canvas') return { DiyEditorCanvas: canvas };
+    if (path === '@/features/diy/document/queries') return queries;
     if (path === '@/features/diy/document/constants') return { DIY_CANVAS_WIDTH: 300, DIY_CANVAS_HEIGHT: 600 };
     if (path === '@/features/factory-composite/constants') return { FACTORY_BLEED_EXPORT_PX: 0 };
     if (path === '../export/use-diy-export') return { FACTORY_EXPORT_BLEED_ENABLED: false };
@@ -200,6 +203,9 @@ test('两处正式隐藏画布接收快照素材与模式，生产画布绘制�
   } });
   for (const mode of ['single', 'dual']) {
     const snapshot = buildExportSnapshot(draft(mode), mode);
+    Object.assign(snapshot.draft.product, { caseRingImageUri: 'ring', materialVariantKey: 'mag-safe' });
+    // 前景单独存在也必须绘制磁环。
+    snapshot.draft.scenes.background.elements = [];
     const props = {
       exportCanvasMounted: true, exportDraftSnapshot: snapshot.draft, exportAssetUriMap: snapshot.assetUris,
       exportCraftMode: snapshot.craftMode, exportCanvasSize: null, scaleSize: x => x,
@@ -219,7 +225,13 @@ test('两处正式隐藏画布接收快照素材与模式，生产画布绘制�
       assert.equal(output.props.transparentExportRenderer, 'svg', '正式成品图必须与可见画布共用 SVG');
       assert.equal(output.props.transparentBackground, layer !== 'composite');
       assert.equal(output.props.ignoreElementOpacity, true);
+      assert.equal(output.props.backgroundLayerOpacity, 1);
+      assert.equal(output.props.showRingLayer, layer === 'composite');
+      assert.equal(output.props.ringAboveForeground, mode === 'single');
+      assert.equal(output.props.caseRingImageUri, 'ring');
     }
+    snapshot.draft.product.materialVariantKey = 'normal';
+    assert.equal(component.WorkspaceExportCanvas(props).props.children.props.children.props.showRingLayer, false);
     assert.equal(component.WorkspaceExportCanvas({ ...props, exportCanvasMounted: false }), null);
   }
 });
@@ -233,7 +245,7 @@ test('制作文件版本忽略保存时间与活动场景；旧草稿、缺图�
   current.updatedAt = 'autosaved'; current.activeScene = 'foreground';
   assert.ok(production.getReusablePrintExports(current, exists));
   for (const alter of [value => { delete value.exports.printExportVersion; },
-    value => { value.exports.printExportVersion = 'print-v4:' + production.createPrintExportVersion(value).split(':').slice(1).join(':'); },
+    value => { value.exports.printExportVersion = 'print-v5-svg:' + production.createPrintExportVersion(value).split(':').slice(1).join(':'); },
     value => { value.exports.printImg2Uri = 'missing'; },
     value => { value.scenes.foreground.elements[0].text = '改字'; },
     value => { value.product.caseMaskImageUri = 'different'; },

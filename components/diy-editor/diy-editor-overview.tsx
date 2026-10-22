@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DIY_CANVAS_HEIGHT } from '@/features/diy/document/constants';
 import type { DiyDraft, DiySceneKey } from '@/features/diy/document/types';
 import {
-  hasRequiredDiyPreviewBackground,
+  hasDiyPreviewContent,
   shouldShowDiyRingLayer,
 } from '@/features/diy/document/queries';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
@@ -90,7 +90,7 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, 
   const shouldShowRingLayer = shouldShowDiyRingLayer(draft);
   const previewDisabled =
     previewing ||
-    !hasRequiredDiyPreviewBackground(mode, {
+    !hasDiyPreviewContent(mode, {
       hasBackgroundContent: hasBackground,
       hasForegroundContent: hasForeground,
     });
