@@ -40,22 +40,30 @@ export function useCanvasResources({
   showCaseOverlay, transparentBackground, caseBaseImageUri, caseBackImageUri,
   caseLineImageUri, caseRingImageUri, caseMaskImageUri, onRenderReadyChange,
 }: CanvasResourceOptions) {
-  const [resolvedCaseBaseImageUri, setResolvedCaseBaseImageUri] = useState(caseBaseImageUri);
-  const [resolvedCaseBackImageUri, setResolvedCaseBackImageUri] = useState(caseBackImageUri);
   // 线稿图仅用于展示与圆角检测，统一走 OSS 缩略图(低清)，避免纯 JS 解码高清线稿
   // 阻塞主线程；尺寸读取与合成链路在 workspace 侧仍使用原始高清 URL。
   const lineArtPreviewUri = useMemo(
     () => (caseLineImageUri ? toLineArtPreviewUri(caseLineImageUri) : undefined),
     [caseLineImageUri]
   );
-  const [resolvedCaseLineImageUri, setResolvedCaseLineImageUri] = useState(lineArtPreviewUri);
-  const [resolvedCaseRingImageUri, setResolvedCaseRingImageUri] = useState(caseRingImageUri);
-  const [resolvedCaseMaskImageUri, setResolvedCaseMaskImageUri] = useState(caseMaskImageUri);
-  const [lineArtClipState, setLineArtClipState] = useState<{
-    uri?: string;
+  const templateKey = JSON.stringify([caseBaseImageUri, caseBackImageUri, lineArtPreviewUri, caseRingImageUri, caseMaskImageUri]);
+  const [templateState, setTemplateState] = useState<{
+    key?: string;
+    baseUri?: string;
+    backUri?: string;
+    lineUri?: string;
+    ringUri?: string;
+    maskUri?: string;
     clip?: DiyLineArtInnerClip;
-    resolved: boolean;
-  }>({ resolved: !caseLineImageUri });
+  }>({});
+  // props 切换的首个 render 就排除旧模板，不能等 effect 才清理旧 URI/轮廓。
+  const isCaseTemplateReady = templateState.key === templateKey;
+  const currentTemplate = isCaseTemplateReady ? templateState : undefined;
+  const resolvedCaseBaseImageUri = currentTemplate?.baseUri ?? caseBaseImageUri;
+  const resolvedCaseBackImageUri = currentTemplate?.backUri ?? caseBackImageUri;
+  const resolvedCaseLineImageUri = currentTemplate?.lineUri ?? lineArtPreviewUri;
+  const resolvedCaseRingImageUri = currentTemplate?.ringUri ?? caseRingImageUri;
+  const resolvedCaseMaskImageUri = currentTemplate?.maskUri ?? caseMaskImageUri;
   const [flippedAssetUriMap, setFlippedAssetUriMap] = useState<Record<string, string>>({});
   // 可见画布只保护实际显示素材及模板的派生链。不能把整张 assetUriMap 当引用：
   // 删除最后一个图层后素材记录可能仍在草稿中，继续持有会使临时 PNG 永不释放。
@@ -91,42 +99,41 @@ export function useCanvasResources({
     [resolvedCaseRingImageUri]);
   const isLineArtClipReady =
     !resolvedCaseLineImageUri ||
-    (lineArtClipState.resolved && lineArtClipState.uri === resolvedCaseLineImageUri);
-  const lineArtInnerClip = isLineArtClipReady ? lineArtClipState.clip : undefined;
+    isCaseTemplateReady;
+  const lineArtInnerClip = currentTemplate?.clip;
 
   useEffect(() => {
     let cancelled = false;
-    setLineArtClipState({ uri: lineArtPreviewUri, resolved: !lineArtPreviewUri });
 
     void Promise.all([
       resolveCachedDeviceAssetUri(caseBaseImageUri, { strategy: 'fast', priority: 'high' }),
       resolveCachedDeviceAssetUri(caseBackImageUri, { strategy: 'fast', priority: 'high' }),
       // 线稿图仅用于展示与圆角检测，走 OSS 缩略图(低清)即可；
       // 尺寸读取与合成链路在 workspace 侧仍使用原始高清 URL。
-      resolveCachedDeviceAssetUri(lineArtPreviewUri, { strategy: 'fast', priority: 'high' }),
+      resolveCachedDeviceAssetUri(lineArtPreviewUri, { strategy: 'fast', priority: 'high' }).then(async lineUri => {
+        const uri = lineUri || lineArtPreviewUri;
+        // 线稿就绪便开始解析，不等待无关的背板、磁环或镜头图下载。
+        const clip = cancelled ? undefined : await resolveDiyLineArtInnerClip(uri, lineArtPreviewUri);
+        return { uri, clip };
+      }),
       resolveCachedDeviceAssetUri(caseRingImageUri, { strategy: 'fast', priority: 'high' }),
       resolveCachedDeviceAssetUri(caseMaskImageUri, { strategy: 'fast', priority: 'high' }),
-    ]).then(([baseUri, backUri, lineUri, ringUri, maskUri]) => {
+    ]).then(([baseUri, backUri, lineArt, ringUri, maskUri]) => {
       if (cancelled) {
         return;
       }
 
-      setResolvedCaseBaseImageUri(baseUri || caseBaseImageUri);
-      setResolvedCaseBackImageUri(backUri || caseBackImageUri);
-      setResolvedCaseLineImageUri(lineUri || lineArtPreviewUri);
-      setResolvedCaseRingImageUri(ringUri || caseRingImageUri);
-      setResolvedCaseMaskImageUri(maskUri || caseMaskImageUri);
-      // 等资源缓存完成后只解析最终 URI，避免远程地址和本地地址各解码一次。
-      const clipUri = lineUri || lineArtPreviewUri;
-      void resolveDiyLineArtInnerClip(clipUri).then((clip) => {
-        if (!cancelled) setLineArtClipState({ uri: clipUri, clip, resolved: true });
+      // 图片与轮廓原子发布，禁止先切图片、再在几帧后切蒙版。
+      setTemplateState({
+        key: templateKey, baseUri: baseUri || caseBaseImageUri, backUri: backUri || caseBackImageUri,
+        lineUri: lineArt.uri, ringUri: ringUri || caseRingImageUri, maskUri: maskUri || caseMaskImageUri, clip: lineArt.clip,
       });
     });
 
     return () => {
       cancelled = true;
     };
-  }, [caseBackImageUri, caseBaseImageUri, caseLineImageUri, caseMaskImageUri, caseRingImageUri, lineArtPreviewUri]);
+  }, [caseBackImageUri, caseBaseImageUri, caseMaskImageUri, caseRingImageUri, lineArtPreviewUri, templateKey]);
 
   const flipVariantState = useMemo(() => {
     // 双端均使用 SVG，翻转素材都要等待预烘焙变体，避免 iOS 翻转后图层消失。
@@ -263,7 +270,7 @@ export function useCanvasResources({
   const areFlipVariantsReady = flipVariantState.requiredKeys.every(
     (key) => Boolean(availableFlippedAssetUriMap[key])
   );
-  const isCanvasRenderReady = isLineArtClipReady && areFlipVariantsReady;
+  const isCanvasRenderReady = isCaseTemplateReady && isLineArtClipReady && areFlipVariantsReady;
 
   useEffect(() => {
     onRenderReadyChange?.(isCanvasRenderReady);
@@ -277,6 +284,6 @@ export function useCanvasResources({
 
   return {
     caseBackSource, caseDisplaySource, caseOverlaySource, caseRingSource,
-    resolvedCaseRingImageUri, flippedAssetUriMap: availableFlippedAssetUriMap, lineArtInnerClip, isLineArtClipReady,
+    resolvedCaseRingImageUri, flippedAssetUriMap: availableFlippedAssetUriMap, lineArtInnerClip, isLineArtClipReady, isCaseTemplateReady,
   };
 }

@@ -233,7 +233,7 @@ for (const file of ['./index.logic.ts', '../../diy-editor-workspace.tsx']) {
   });
 }
 
-test('参考透明度只在精调画布生效，总览和过渡占位保持完整背景', () => {
+test('参考透明度只在精调画布生效，总览保持完整背景，恢复占位不绘制设计纹理', () => {
   const draft = { activeScene: 'foreground', scenes: { foreground: { backgroundOpacity: 0.2 } } };
   const evaluateOpacity = (file, name, context) => {
     const source = parse(read(file));
@@ -248,9 +248,8 @@ test('参考透明度只在精调画布生效，总览和过渡占位保持完�
     draft, isDualMode: true, activeScene: 'foreground',
   }), 0.2);
   const placeholder = parse(read('./components/overview-design-placeholder.tsx'));
-  const background = find(placeholder, node => ts.isCallExpression(node) && node.expression.getText(placeholder) === 'template' &&
-    node.arguments[0]?.getText(placeholder) === "'background'");
-  assert.ok(background);
+  const texture = find(placeholder, node => ts.isCallExpression(node) && node.expression.getText(placeholder) === 'template');
+  assert.equal(texture, undefined);
   // 占位背景节点不能再次套用精调的参考透明度。
   assert.ok(!read('./components/overview-design-placeholder.tsx').includes('backgroundOpacity'));
 });

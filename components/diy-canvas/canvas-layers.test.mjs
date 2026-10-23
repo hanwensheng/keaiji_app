@@ -25,7 +25,7 @@ const runtime = { jsx, jsxs: jsx, Fragment: 'Fragment' };
 // 执行真实宿主，手动推进资源/SVG 完成；验证加载反馈与截图门禁的组合，非原生像素验收。
 function canvasHarness() {
   const slots = [];
-  let cursor = 0, dirty = false, effects = [], resourceOptions;
+  let cursor = 0, dirty = false, effects = [], resourceOptions, templateReady = true;
   const react = {
     memo: component => component, forwardRef: component => component,
     useRef: value => react.useMemo(() => ({ current: value }), []),
@@ -59,7 +59,7 @@ function canvasHarness() {
     react, 'react/jsx-runtime': runtime,
     'react-native': { Platform: { OS: 'ios' }, Image: 'Image', Pressable: 'Pressable', View: 'View', Text: 'Text', ActivityIndicator: 'Spinner' },
     '@/api': { debugLog() {} },
-    './use-canvas-resources': { useCanvasResources: options => { resourceOptions = options; return { caseDisplaySource: { uri: 'base' }, caseOverlaySource: { uri: 'overlay' } }; } },
+    './use-canvas-resources': { useCanvasResources: options => { resourceOptions = options; return { isCaseTemplateReady: templateReady, caseDisplaySource: { uri: 'base' }, caseOverlaySource: { uri: 'overlay' } }; } },
     './rendered-element': rendered,
     './canvas-interaction-layer': { DiyCanvasInteractionLayer: 'Interaction' },
     '@/features/diy/document/constants': { DIY_CANVAS_WIDTH: 220, DIY_CANVAS_HEIGHT: 460 },
@@ -68,6 +68,7 @@ function canvasHarness() {
     './canvas-svg-layers': { DiyCanvasSvgLayers: 'Svg' },
   });
   return {
+    templateReady: ready => { templateReady = ready; },
     resourcesReady: ready => resourceOptions.onRenderReadyChange(ready),
     completeTemplates(tree) { nodes(tree, 'Image').forEach(node => { const instance = {}; node.props.onNodeState(node.props.nodeKey, instance, false); node.props.onNodeState(node.props.nodeKey, instance, true); }); },
     render(options = {}) {
@@ -82,6 +83,27 @@ function canvasHarness() {
     },
   };
 }
+
+test('首次加载立即显示正确模板，仅设计图等待轮廓；切换不露出旧蒙版，透明导出不受影响', () => {
+  const h = canvasHarness();
+  h.templateReady(false);
+  let tree = h.render({ caseLineImageUri: 'line' });
+  assert.equal(tree.props.style.opacity, undefined, '不能隐藏整张画布');
+  assert.equal(nodes(tree, 'Image').length, 2, '模板和顶部线稿立即挂载展示');
+  assert.equal(nodes(tree, 'View').find(node => nodes(node, 'Svg').length && node !== tree && node.props.style.opacity === 0)?.props.style.opacity, 0);
+  assert.equal(tree.props.pointerEvents, 'none');
+  assert.equal(nodes(tree, 'Interaction').length, 0, '不显示悬空选中框');
+  assert.ok(nodes(tree, 'Svg').length, '隐藏期间仍准备原生图层，避免等待加载死锁');
+  h.templateReady(true); tree = h.render({ caseLineImageUri: 'line' });
+  assert.equal(nodes(tree, 'View').find(node => node.props.style.opacity === 1)?.props.style.opacity, 1);
+  assert.equal(tree.props.pointerEvents, 'box-none');
+  h.templateReady(false); tree = h.render({ caseLineImageUri: 'next-line' });
+  assert.equal(tree.props.style.opacity, undefined);
+  assert.ok(nodes(tree, 'View').some(node => node.props.style.opacity === 0));
+  tree = h.render({ transparentBackground: true, showCaseOverlay: false });
+  assert.equal(tree.props.style.opacity, undefined);
+  assert.equal(nodes(tree, 'View').some(node => node.props.style.opacity === 0), false);
+});
 
 test('画布准备不显示加载遮罩；截图仍等待资源与 SVG 及后续新素材', () => {
   const h = canvasHarness(), ready = [];

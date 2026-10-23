@@ -11,6 +11,8 @@ function setup() {
     './canvas-preview-cache': { resolveDiyCanvasPreviewUri: async uri => { calls.push(['preview', uri]); return uri + '-preview'; } },
     './flipped-image-cache': { resolveDiyFlippedImageUri: async (uri, x, y) => { calls.push(['flip', uri, x, y]); return x || y ? uri + '-flip' : uri; } },
     './cutout-outline': { resolveDiyCutoutOutline: async uri => { calls.push(['outline', uri]); } },
+    './line-art-inner-clip': { toLineArtPreviewUri: uri => uri + '-small',
+      resolveDiyLineArtInnerClip: async (uri, key) => { calls.push(['clip', uri, key]); } },
     '@/features/app-cache/model-cache': { resolveCachedDeviceAssetUri: async uri => uri },
   };
   const code = ts.transpileModule(readFileSync(new URL('./draft-preview-warmup.ts', import.meta.url), 'utf8'), {
@@ -40,4 +42,16 @@ test('取消导航的预热持有者在期限后释放，普通首页失焦立�
   h.api.handoffDiyDraftPreview('test'); dispose();
   [...h.timers.values()][0].fn(); await settle(); assert.equal(h.owners, 0);
   const next = h.api.warmDiyDraftPreview(h.draft); next(); await settle(); assert.equal(h.owners, 0);
+});
+
+test('首页已有机型时提前解析线稿，导航前取消不继续启动解析', async () => {
+  const h = setup(); h.draft.product.caseLineImageUri = 'line';
+  const dispose = h.api.warmDiyDraftPreview(h.draft);
+  await settle();
+  assert.ok(h.calls.some(call => JSON.stringify(call) === JSON.stringify(['clip', 'line-small', 'line-small'])));
+  dispose();
+  const cancelled = setup(); cancelled.draft.product.caseLineImageUri = 'line';
+  cancelled.api.warmDiyDraftPreview(cancelled.draft)();
+  await settle();
+  assert.equal(cancelled.calls.some(call => call[0] === 'clip'), false);
 });

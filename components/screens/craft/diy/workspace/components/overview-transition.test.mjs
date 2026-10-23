@@ -50,12 +50,19 @@ test('首次已经就绪仍先保留占位，隐藏后失去就绪立即恢复�
   assert.equal(h.render(false).hidden, false);
 });
 
-test('可靠纹理及时就绪时取消恢复提示，已显示的提示不会因纹理完成而消失', () => {
+test('恢复提示保持到真实画布稳定交接，卸载后迟到回调不能复活提示', () => {
   const h = harness();
-  h.render(false, false);
-  h.render(false, true);
-  assert.equal(h.timers.size, 0);
-  assert.equal(h.render(false, true).showRecovery, false);
-  h.render(false, false); h.next().callback();
-  assert.equal(h.render(false, true).showRecovery, true);
+  h.render(false);
+  h.next().callback();
+  assert.equal(h.render(false).showRecovery, true);
+  h.time(1000); h.render(true);
+  assert.equal(h.render(true).showRecovery, true);
+  h.next().callback();
+  assert.equal(h.render(true).hidden, true);
+  assert.equal(h.render(true).showRecovery, false);
+  const cancelled = harness();
+  cancelled.render(false);
+  const late = cancelled.next().callback;
+  cancelled.unmount(); late();
+  assert.equal(cancelled.timers.size, 0);
 });

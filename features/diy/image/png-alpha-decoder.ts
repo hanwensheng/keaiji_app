@@ -144,6 +144,45 @@ function* decodePngAlphaSteps(bytes: Uint8Array, onStage?: (stage: string, durat
     return undefined;
   }
   const alphaStartedAt = Date.now();
+  const alphaChannel = colorType === 4 ? 1 : colorType === 6 ? 3 : -1;
+  if (alphaChannel >= 0) {
+    // PNG 滤波只依赖同一字节通道的左/上邻居。轮廓只读 Alpha，
+    // 无需还原 RGB，也无需分配整张 RGBA；16 位只需 Alpha 高字节。
+    const alpha = new Uint8Array(width * height);
+    for (let y = 0; y < height; y += 1) {
+      const inputRow = y * (rowLength + 1);
+      const filter = inflated[inputRow];
+      if (filter > 4) return undefined;
+      const row = y * width;
+      let input = inputRow + 1 + alphaChannel * bytesPerSample;
+      // 线稿的大多数行采用 Up；每行只分派一次滤波算法，避免每像素读取无关邻居。
+      if (filter === 0 || (filter === 2 && y === 0)) {
+        for (let x = 0; x < width; x++, input += bytesPerPixel) alpha[row + x] = inflated[input];
+      } else if (filter === 1) {
+        let left = 0;
+        for (let x = 0; x < width; x++, input += bytesPerPixel) {
+          left = (inflated[input] + left) & 0xff;
+          alpha[row + x] = left;
+        }
+      } else if (filter === 2) {
+        for (let x = 0; x < width; x++, input += bytesPerPixel) {
+          alpha[row + x] = (inflated[input] + alpha[row + x - width]) & 0xff;
+        }
+      } else {
+        let left = 0, upperLeft = 0;
+        for (let x = 0; x < width; x++, input += bytesPerPixel) {
+          const up = y > 0 ? alpha[row + x - width] : 0;
+          const predictor = filter === 3 ? Math.floor((left + up) / 2) : paethPredictor(left, up, upperLeft);
+          left = (inflated[input] + predictor) & 0xff;
+          alpha[row + x] = left;
+          upperLeft = up;
+        }
+      }
+      yield;
+    }
+    onStage?.('滤波还原与 Alpha 提取', Date.now() - alphaStartedAt);
+    return { width, height, alpha };
+  }
 
   const pixels = new Uint8Array(rowLength * height);
   let inputOffset = 0;
@@ -178,16 +217,10 @@ function* decodePngAlphaSteps(bytes: Uint8Array, onStage?: (stage: string, durat
   }
 
   const alpha = new Uint8Array(width * height);
-  const alphaChannel = colorType === 4 ? 1 : colorType === 6 ? 3 : -1;
 
   for (let pixelIndex = 0; pixelIndex < width * height; pixelIndex += 1) {
     if (pixelIndex % 4096 === 0) yield;
     const pixelOffset = pixelIndex * bytesPerPixel;
-
-    if (alphaChannel >= 0) {
-      alpha[pixelIndex] = pixels[pixelOffset + alphaChannel * bytesPerSample];
-      continue;
-    }
 
     if (colorType === 0 && transparency?.length === 2) {
       const transparentGray = bitDepth === 16 ? transparency[0] : transparency[1];

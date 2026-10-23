@@ -207,13 +207,15 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     (transparentBackground && transparentExportRenderer === 'svg');
   const {
     caseBackSource, caseDisplaySource, caseOverlaySource, caseRingSource,
-    resolvedCaseRingImageUri, flippedAssetUriMap, lineArtInnerClip,
+    resolvedCaseRingImageUri, flippedAssetUriMap, lineArtInnerClip, isCaseTemplateReady,
   } = useCanvasResources({
     backgroundElements, foregroundElements, assetUriMap, activeTransformOverride,
     showCaseOverlay, transparentBackground, caseBaseImageUri, caseBackImageUri,
     caseLineImageUri, caseRingImageUri, caseMaskImageUri, onRenderReadyChange: setResourcesReady,
   });
   const baseNodeKey = JSON.stringify(['base', caseDisplaySource]);
+  // 正确模板立即展示；只有设计图等待完整轮廓，避免整张画布白屏。
+  const waitingForCaseTemplate = shouldClipLayersToCase && !isCaseTemplateReady;
   const overlayNodeKey = JSON.stringify(['overlay', caseOverlaySource]);
   const { ready: templatesReady, onNodeState: onTemplateNodeState } = useCanvasNodeReadiness(
     shouldClipLayersToCase ? [baseNodeKey, ...(caseOverlaySource ? [overlayNodeKey] : [])] : [],
@@ -279,7 +281,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     <View
       ref={ref}
       collapsable={false}
-      pointerEvents="box-none"
+      pointerEvents={waitingForCaseTemplate ? "none" : "box-none"}
       renderToHardwareTextureAndroid={transparentBackground}
       needsOffscreenAlphaCompositing={transparentBackground}
       style={{
@@ -393,6 +395,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
               top: -canvasOffsetY,
               width: androidLayerViewportWidth,
               height: androidLayerViewportHeight,
+              opacity: waitingForCaseTemplate ? 0 : 1,
             }}>
             <DiyCanvasSvgLayers
               onPreviewReadyChange={setSvgPreviewsReady}
@@ -475,7 +478,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
 
       </View>
 
-      <DiyCanvasInteractionLayer
+      {!waitingForCaseTemplate ? <DiyCanvasInteractionLayer
         backgroundElements={backgroundElements}
         foregroundElements={foregroundElements}
         selectedElementForOverlay={selectedElementForOverlay}
@@ -498,7 +501,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
         onPressSelectedText={onPressSelectedText}
         onDoubleTapFillImage={onDoubleTapFillImage}
         hitTestVariant={hitTestVariant}
-      />
+      /> : null}
     </View>
   );
 });

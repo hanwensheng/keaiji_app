@@ -1,6 +1,8 @@
 import { OverviewDesignPlaceholder } from './overview-design-placeholder';
 import { claimDiyDraftPreview } from '@/features/diy/image/draft-preview-warmup';
 import { createPreviewExportVersion } from '@/features/diy/export/snapshot';
+import { resolveCachedDeviceAssetUri } from '@/features/app-cache/model-cache';
+import { resolveDiyLineArtInnerClip, toLineArtPreviewUri } from '@/features/diy/image/line-art-inner-clip';
 import type { DiyEditorOverviewProps } from '../index.type';
 
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
@@ -62,6 +64,14 @@ function hasVisibleContent(draft: DiyDraft, scene: DiySceneKey) {
 
 export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, assetUriMap, fontsReady, submitting, previewing, onBack, onSelectScene, onEdit, onUpload, onPreview, onSwitchColorVariant, onNext, onSubmit }: DiyEditorOverviewProps) {
   useEffect(() => { claimDiyDraftPreview(draft.draftId); }, [draft.draftId]);
+  const lineImageUri = draft.product.caseLineImageUri;
+  useEffect(() => {
+    if (!lineImageUri) return;
+    // 总览展示期间预热精调轮廓，进入编辑时复用已有解析任务/结果。
+    const uri = toLineArtPreviewUri(lineImageUri);
+    void resolveCachedDeviceAssetUri(uri, { strategy: 'fast', priority: 'high' })
+      .then(cached => resolveDiyLineArtInnerClip(cached || uri, uri));
+  }, [lineImageUri]);
   const { scaleSize } = useDesignScale();
   const insets = useSafeAreaInsets();
 

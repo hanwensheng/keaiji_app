@@ -47,12 +47,13 @@ async function readLineArtBytes(uri: string) {
   return bytes;
 }
 
-export function resolveDiyLineArtInnerClip(uri?: string) {
+export function resolveDiyLineArtInnerClip(uri?: string, cacheKey = uri) {
   if (!uri) {
     return Promise.resolve(undefined);
   }
 
-  const cached = clipCache.get(uri);
+  const key = cacheKey ?? uri;
+  const cached = clipCache.get(key);
   if (cached) {
     return cached;
   }
@@ -76,6 +77,7 @@ export function resolveDiyLineArtInnerClip(uri?: string) {
       return undefined;
     });
 
-  clipCache.set(uri, pending);
+  // 远程预热与随后落盘的本地 URI 属于同一资源，复用解析任务。
+  clipCache.set(key, pending);
   return pending;
 }

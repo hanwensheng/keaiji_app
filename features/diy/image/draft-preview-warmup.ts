@@ -4,6 +4,7 @@ import { retainDiyCanvasVariants } from './canvas-variant-cache';
 import { resolveDiyCanvasPreviewUri } from './canvas-preview-cache';
 import { resolveDiyFlippedImageUri } from './flipped-image-cache';
 import { resolveDiyCutoutOutline } from './cutout-outline';
+import { resolveDiyLineArtInnerClip, toLineArtPreviewUri } from './line-art-inner-clip';
 
 // 首页只持有当前草稿；导航后最多保留 10 秒，画布接手后立即释放桥接持有者。
 let active: { draftId: string; handoff: () => void; claim: () => void } | undefined;
@@ -40,6 +41,11 @@ export function warmDiyDraftPreview(draft: DiyDraft) {
     }
   }));
   const product = draft.product;
+  if (product.caseLineImageUri) {
+    const uri = toLineArtPreviewUri(product.caseLineImageUri);
+    void resolveCachedDeviceAssetUri(uri, { strategy: 'fast', priority: 'high' })
+      .then(cached => disposed ? undefined : resolveDiyLineArtInnerClip(cached || uri, uri));
+  }
   void Promise.allSettled([product.caseBaseImageUri, product.caseBackImageUri,
     product.caseRingImageUri, product.caseMaskImageUri].filter((uri): uri is string => !!uri)
     .map(async uri => {

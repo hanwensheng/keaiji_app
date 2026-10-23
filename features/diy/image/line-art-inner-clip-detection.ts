@@ -39,29 +39,19 @@ function getAlphaReader(image: DecodedPngAlpha) {
   return (x: number, y: number) => image.alpha[y * image.width + x] >= threshold;
 }
 
-function getRuns(length: number, isOpaque: (index: number) => boolean) {
-  const runs: PixelRun[] = [];
-  let start = -1;
-
-  for (let index = 0; index < length; index += 1) {
-    if (isOpaque(index)) {
-      if (start < 0) {
-        start = index;
-      }
-      continue;
-    }
-
-    if (start >= 0) {
-      runs.push({ start, end: index - 1 });
-      start = -1;
-    }
-  }
-
-  if (start >= 0) {
-    runs.push({ start, end: length - 1 });
-  }
-
-  return runs;
+function getOuterRuns(length: number, isOpaque: (index: number) => boolean): PixelRun[] {
+  // 只消费最外侧两段；从两端查找，跳过壳内透明区和镜头内线。
+  let start = 0;
+  while (start < length && !isOpaque(start)) start++;
+  if (start === length) return [];
+  let end = start;
+  while (end + 1 < length && isOpaque(end + 1)) end++;
+  let lastEnd = length - 1;
+  while (lastEnd > end && !isOpaque(lastEnd)) lastEnd--;
+  if (lastEnd === end) return [{ start, end }];
+  let lastStart = lastEnd;
+  while (lastStart > end + 1 && isOpaque(lastStart - 1)) lastStart--;
+  return [{ start, end }, { start: lastStart, end: lastEnd }];
 }
 
 function* detectClipSteps(image: DecodedPngAlpha): Generator<void, DiyLineArtInnerClip | undefined, void> {
@@ -91,7 +81,7 @@ function* detectClipSteps(image: DecodedPngAlpha): Generator<void, DiyLineArtInn
 
   for (let y = 0; y < height; y += 1) {
     yield;
-    const runs = getRuns(width, (x) => isOpaque(x, y));
+    const runs = getOuterRuns(width, (x) => isOpaque(x, y));
     // 按行填满外轮廓，不把透明线稿本身当 Alpha 蒙版（否则只剩线条）。
     // 每行保留上下边界，避免斜边和圆角因连接采样中心向内收缩。
     if (runs.length) {
@@ -133,7 +123,7 @@ function* detectClipSteps(image: DecodedPngAlpha): Generator<void, DiyLineArtInn
 
   for (let x = centerStartX; x < centerEndX; x += 1) {
     yield;
-    const runs = getRuns(height, (y) => isOpaque(x, y));
+    const runs = getOuterRuns(height, (y) => isOpaque(x, y));
     const topRun = runs.find((run) => run.start < height * 0.2);
     const bottomRun = [...runs].reverse().find((run) => run.end > height * 0.8);
 

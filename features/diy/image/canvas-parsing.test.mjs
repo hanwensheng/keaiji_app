@@ -53,6 +53,36 @@ test('分片 PNG 在五种滤波模式下与同步解析逐像素一致', async 
   }
   assert.equal(await decoder.decodePngAlphaAsync(new Uint8Array([1,2,3])), undefined);
 });
+
+test('只还原 Alpha 与独立编码的 RGBA/灰度透明图逐像素一致（8/16 位及五种滤波）', async () => {
+  const paeth = (a, b, c) => {
+    const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+    return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+  };
+  for (const channels of [2, 4]) for (const bits of [8, 16]) for (let filter = 0; filter <= 4; filter++) {
+    const width = 37, height = 51, stride = channels * bits / 8, rowLength = width * stride;
+    const pixels = Uint8Array.from({ length: rowLength * height }, (_, i) => (i * 73 + Math.floor(i / 19) * 29) % 256);
+    const expected = Uint8Array.from({ length: width * height }, (_, i) => pixels[i * stride + (channels - 1) * bits / 8]);
+    const rows = Buffer.alloc((rowLength + 1) * height);
+    for (let y = 0; y < height; y++) {
+      rows[y * (rowLength + 1)] = filter;
+      for (let x = 0; x < rowLength; x++) {
+        const i = y * rowLength + x;
+        const left = x >= stride ? pixels[i - stride] : 0;
+        const up = y ? pixels[i - rowLength] : 0;
+        const ul = y && x >= stride ? pixels[i - rowLength - stride] : 0;
+        const predictor = [0, left, up, Math.floor((left + up) / 2), paeth(left, up, ul)][filter];
+        rows[y * (rowLength + 1) + 1 + x] = (pixels[i] - predictor) & 255;
+      }
+    }
+    const chunk = (kind, data) => {
+      const out = Buffer.alloc(data.length + 12); out.writeUInt32BE(data.length); out.write(kind, 4); out.set(data, 8); return out;
+    };
+    const header = Buffer.alloc(13); header.writeUInt32BE(width); header.writeUInt32BE(height, 4); header[8] = bits; header[9] = channels === 2 ? 4 : 6;
+    const bytes = Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]), chunk('IHDR', header), chunk('IDAT', zlibSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+    assert.deepEqual((await decoder.decodePngAlphaAsync(bytes)).alpha, expected);
+  }
+});
 test('分片扫描保留圆角轮廓与无效素材结果', async () => {
   const width = 300, height = 600, alpha = new Uint8Array(width * height);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {

@@ -242,11 +242,14 @@ test('资源缓存完成后仅解析最终线稿；拖动不重新缓存模板�
   await flush();
   let output = harness.render();
   assert.deepEqual(parseCalls, ['cached-line-preview']);
-  assert.equal(output.caseBackSource.uri, 'cached-back');
-  assert.equal(output.caseRingSource.uri, 'cached-ring');
+  assert.equal(output.caseBackSource.uri, 'back', '轮廓完成前不能先发布缓存模板');
+  assert.equal(output.isCaseTemplateReady, false);
   assert.equal(output.isLineArtClipReady, false);
   const clip = { x: 2, y: 3, width: 220, height: 460, radius: 12 };
   parsed.resolve(clip); await flush(); output = harness.render();
+  assert.equal(output.isCaseTemplateReady, true);
+  assert.equal(output.caseBackSource.uri, 'cached-back');
+  assert.equal(output.caseRingSource.uri, 'cached-ring');
   assert.equal(output.lineArtInnerClip, clip);
   assert.equal(ready.at(-1), true);
   harness.render({ ...options, activeTransformOverride: { elementId: image.id, transform: { ...image.transform, x: 300 } } });
@@ -274,6 +277,50 @@ test('切换模板忽略旧缓存和旧裁剪结果，卸载后不写回', async
   const beforeUnmountedClip = harness.writes;
   pendingClip[1].resolve({ radius: 20 }); await flush();
   assert.equal(harness.writes, beforeUnmountedClip);
+});
+
+test('线稿缓存完成便开始轮廓解析，不被慢背板资源阻塞', async () => {
+  const back = deferred(), calls = [];
+  const h = resourceHarness({ cache: uri => uri === 'back' ? back.promise : Promise.resolve(uri),
+    clip: async uri => { calls.push(uri); return { silhouettePath: 'path' }; } });
+  h.render({ caseBackImageUri: 'back', caseLineImageUri: 'line' });
+  await flush();
+  assert.deepEqual(calls, ['line-preview']);
+  assert.equal(h.render().isCaseTemplateReady, false);
+  back.resolve('cached-back'); await flush();
+  assert.equal(h.render().isCaseTemplateReady, true);
+});
+
+test('模板切换首帧不复用旧线稿及轮廓，延迟解析完成后整组发布；移除线稿也不残留', async () => {
+  const pending = [];
+  const h = resourceHarness({ cache: async uri => uri ? 'cached-' + uri : undefined,
+    clip: uri => { const task = deferred(); pending.push({ uri, ...task }); return task.promise; } });
+  h.render({ caseLineImageUri: 'a', caseBackImageUri: 'back-a' });
+  await flush();
+  const aClip = { x: 0, y: 0, width: 220, height: 460, radius: 30, silhouettePath: 'a-path' };
+  pending[0].resolve(aClip); await flush();
+  assert.equal(h.render().lineArtInnerClip, aClip);
+  const frame = h.frames.length;
+  let out = h.render({ caseLineImageUri: 'b', caseBackImageUri: 'back-b' });
+  assert.equal(h.frames[frame].isCaseTemplateReady, false, 'effect 运行前已关闭展示');
+  assert.equal(out.lineArtInnerClip, undefined);
+  assert.equal(out.caseDisplaySource.uri, 'b-preview');
+  assert.equal(out.caseBackSource.uri, 'back-b');
+  await flush(); out = h.render();
+  assert.equal(out.isCaseTemplateReady, false, '缓存完成但轮廓解析未完成');
+  assert.equal(out.lineArtInnerClip, undefined);
+  assert.equal(out.caseDisplaySource.uri, 'b-preview');
+  const bClip = { ...aClip, silhouettePath: 'b-path' };
+  pending[1].resolve(bClip); await flush(); out = h.render();
+  assert.equal(out.isCaseTemplateReady, true);
+  assert.equal(out.caseDisplaySource.uri, 'cached-b-preview');
+  assert.equal(out.caseBackSource.uri, 'cached-back-b');
+  assert.equal(out.lineArtInnerClip, bClip);
+  out = h.render({ caseBackImageUri: 'back-c' });
+  assert.equal(out.caseDisplaySource.uri, 'back-c');
+  assert.equal(out.caseOverlaySource, undefined);
+  assert.equal(out.lineArtInnerClip, undefined);
+  assert.equal(out.isCaseTemplateReady, false);
 });
 
 test('实际翻转就绪前阻断截图；拖动不重启变体，完成后恢复就绪', async () => {
