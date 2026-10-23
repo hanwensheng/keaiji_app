@@ -209,7 +209,7 @@
       "text": "暂无数据"
     },
     "myOrdersScreen": {
-      "actionLabel": "确认收货并评价",
+      "actionLabel": "确认收货",
       "confirmLabel": "确认取消",
       "confirmLabel_2": "确认退款",
       "message": "资金将于 1–3 个工作日原路退回原支付渠道",

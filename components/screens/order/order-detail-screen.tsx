@@ -408,14 +408,14 @@ export function OrderDetailScreen() {
     try {
       setSheetSubmitting(true);
       await confirmReceived(nextOrderId);
-      pendingSheetActionRef.current = () => {
-        router.replace({
-          pathname: "/order-review",
-          params: {
-            orderId: nextOrderId,
-          },
-        });
-      };
+      // pendingSheetActionRef.current = () => {
+      //   router.replace({
+      //     pathname: "/order-review",
+      //     params: {
+      //       orderId: nextOrderId,
+      //     },
+      //   });
+      // };
       setConfirmReceiveVisible(false);
     } catch (error) {
       showToast(
@@ -694,22 +694,22 @@ export function OrderDetailScreen() {
             <OrderProductHeader
               order={order}
               compact
-              bottomActions={
-                displayStatus === "pending-receive" ||
-                displayStatus === "completed" ||
-                displayStatus === "pending-shipment" ? (
-                  <OrderActionButton
-                    label="再买一单"
-                    size="large"
-                    onPress={() =>
-                      router.push({
-                        pathname: "/order-confirm",
-                        params: { orderId: order.orderId },
-                      })
-                    }
-                  />
-                ) : null
-              }
+              // bottomActions={
+              //   displayStatus === "pending-receive" ||
+              //   displayStatus === "completed" ||
+              //   displayStatus === "pending-shipment" ? (
+              //     <OrderActionButton
+              //       label="再买一单"
+              //       size="large"
+              //       onPress={() =>
+              //         router.push({
+              //           pathname: "/order-confirm",
+              //           params: { orderId: order.orderId },
+              //         })
+              //       }
+              //     />
+              //   ) : null
+              // }
             />
 
             <View
@@ -928,7 +928,7 @@ export function OrderDetailScreen() {
         visible={confirmReceiveVisible}
         title="包裹尚未签收，请谨慎收货"
         message="物流轨迹显示快递尚未签收，确定要收货吗"
-        actionLabel="确认收货并评价"
+        actionLabel="确认收货"
         submitting={sheetSubmitting}
         onClose={closeConfirmReceiveSheet}
         onAfterClose={runPendingSheetAction}

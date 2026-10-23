@@ -275,14 +275,14 @@ export function MyOrdersScreen() {
     try {
       setSheetSubmitting(true);
       await confirmReceived(nextOrderId);
-      pendingSheetActionRef.current = () => {
-        router.push({
-          pathname: '/order-review',
-          params: {
-            orderId: nextOrderId,
-          },
-        });
-      };
+      // pendingSheetActionRef.current = () => {
+      //   router.push({
+      //     pathname: '/order-review',
+      //     params: {
+      //       orderId: nextOrderId,
+      //     },
+      //   });
+      // };
       setConfirmReceiveTarget(null);
     } catch (error) {
       showToast(error instanceof Error ? error.message : '确认收货失败，请稍后重试');
@@ -567,7 +567,7 @@ export function MyOrdersScreen() {
         visible={Boolean(confirmReceiveTarget)}
         title="包裹尚未签收，请谨慎收货"
         message="物流轨迹显示快递尚未签收，确定要收货吗"
-        actionLabel="确认收货并评价"
+        actionLabel="确认收货"
         submitting={sheetSubmitting}
         onClose={closeConfirmReceiveSheet}
         onAfterClose={runPendingSheetAction}
