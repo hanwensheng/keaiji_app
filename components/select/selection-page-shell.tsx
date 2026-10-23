@@ -328,17 +328,19 @@ function MultiDraftTabs({
 
               {active && index > 0 ? (
                 <Svg
-                  width={scaleSize(18)}
-                  height={scaleSize(24)}
-                  viewBox="0 0 18 24"
+                  width={scaleSize(17)}
+                  height={scaleSize(16)}
+                  viewBox="0 0 16 16"
                   style={{
                     position: "absolute",
-                    left: -scaleSize(17),
+                    left: -scaleSize(16),
                     bottom: -1,
                   }}
                 >
+
+
                   <Path
-                    d="M18 0C18 0 16.941 24 0 24C4.5 24 18 24 18 24V0Z"
+                    d="M16 0C16 0 15.0588 16 0 16H16V0Z"
                     fill="#FFFFFF"
                   />
                 </Svg>
@@ -346,17 +348,17 @@ function MultiDraftTabs({
 
               {active ? (
                 <Svg
-                  width={scaleSize(18)}
-                  height={scaleSize(24)}
-                  viewBox="0 0 18 24"
+                  width={scaleSize(17)}
+                  height={scaleSize(16)}
+                  viewBox="0 0 16 16"
                   style={{
                     position: "absolute",
-                    right: -scaleSize(17),
+                    right: -scaleSize(15),
                     bottom: -1,
                   }}
                 >
                   <Path
-                    d="M0 0C0 0 1.059 24 18 24C13.5 24 0 24 0 24V0Z"
+                    d="M0 0C0 0 0.941175 16 16 16H0V0Z"
                     fill="#FFFFFF"
                   />
                 </Svg>
