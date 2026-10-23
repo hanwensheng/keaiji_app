@@ -66,6 +66,41 @@ test('分片扫描保留圆角轮廓与无效素材结果', async () => {
   assert.deepEqual(await detection.detectDiyLineArtInnerClipAsync(image), expected);
   assert.equal(await detection.detectDiyLineArtInnerClipAsync({width:2,height:2,alpha:new Uint8Array(4)}), undefined);
 });
+test('线稿实心外轮廓覆盖侧边与圆角，填满镜头内线且不采用内侧缩进', () => {
+  const width = 100, height = 200, alpha = new Uint8Array(width * height);
+  const inside = (x, y, inset, radius) => {
+    if (x < inset || x >= width - inset || y < inset || y >= height - inset) return false;
+    const dx = Math.max(inset + radius - x, x - (width - inset - radius), 0);
+    const dy = Math.max(inset + radius - y, y - (height - inset - radius), 0);
+    return Math.hypot(dx, dy) <= radius;
+  };
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    if (inside(x, y, 0, 15) && (!inside(x, y, 2, 13) || (y === 40 && x > 15 && x < 85))) {
+      alpha[y * width + x] = 255;
+    }
+  }
+  const clip = detection.detectDiyLineArtInnerClip({ width, height, alpha });
+  assert.ok(clip?.silhouettePath);
+  const points = clip.silhouettePath.slice(1, -1).split('L').map(pair => pair.split(' ').map(Number));
+  const contains = (x, y) => {
+    let result = false;
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+      const [xi, yi] = points[i], [xj, yj] = points[j];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) result = !result;
+    }
+    return result;
+  };
+  for (let y = 0; y < height; y++) {
+    const row = alpha.subarray(y * width, (y + 1) * width);
+    const first = row.indexOf(255), last = row.lastIndexOf(255);
+    for (let x = 0; x < width; x++) {
+      assert.equal(contains((x + 0.5) * 220 / width, (y + 0.5) * 460 / height),
+        first >= 0 && x >= first && x <= last, `轮廓像素 ${x},${y}`);
+    }
+  }
+  assert.ok(points.length < height * 2, '直边省略共线点');
+});
+
 test('长任务分片时定时器能在解析结束前执行', async () => {
   let timerRan = false;
   setTimeout(() => { timerRan = true; }, 0);

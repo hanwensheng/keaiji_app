@@ -1150,7 +1150,7 @@ export async function setDefaultAddress(addressId: string) {
       await userAddressApi.update(payload);
     }
 
-    return loadAccountProfile();
+    return loadAccountAddresses();
   } catch (error) {
     if (shouldFallbackToLocal(error)) {
       return setDefaultAddressLocal(addressId);
@@ -1218,7 +1218,7 @@ export async function addAccountAddress(input: AccountAddressInput) {
       countryId: current.countryId,
     });
     await userAddressApi.save(payload);
-    return loadAccountProfile();
+    return loadAccountAddresses();
   } catch (error) {
     if (shouldFallbackToLocal(error)) {
       return addAccountAddressLocal(input);
@@ -1330,7 +1330,7 @@ export async function updateAccountAddress(addressId: string, input: AccountAddr
       countryId: current.countryId,
     });
     await userAddressApi.update(payload);
-    return loadAccountProfile();
+    return loadAccountAddresses();
   } catch (error) {
     if (shouldFallbackToLocal(error)) {
       return updateAccountAddressLocal(addressId, input);
@@ -1367,7 +1367,7 @@ export async function deleteAccountAddress(addressId: string) {
     }
 
     await userAddressApi.deleteById(pkId);
-    return loadAccountProfile();
+    return loadAccountAddresses();
   } catch (error) {
     if (shouldFallbackToLocal(error)) {
       return deleteAccountAddressLocal(addressId);

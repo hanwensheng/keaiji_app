@@ -38,6 +38,7 @@ Runtime 到 Host：
 
 - DIY 模型继续以小写规范名 `background`、`foreground` 作为可贴图 Mesh。
 - 单层纹理映射到 `foreground`。
+- DIY 背景材质不参与深度测试，避免位于手机背板内部的背景印刷面被不透明机身遮挡（如 iPhone 14 摄像头左侧、顶部）。覆盖仍受原网格轮廓、镜头开孔、Alpha 与 `FrontSide` 限制；前景保留深度测试，背景/前景的原有几何与间距不变。此规则只作用于 DIY 材质替换，不改变作者原样模型或效果舞台。
 - 双层纹理分别映射到 `background`、`foreground`；只有背景内容时沿用现有前景可见面兜底。
 - 磁环根据 `foregroundTextureUnderRing` 决定与用户前景的叠放顺序。
 - `renderModelAsAuthored=true` 时保留 GLB 自带材质和纹理，不执行 DIY 材质替换。

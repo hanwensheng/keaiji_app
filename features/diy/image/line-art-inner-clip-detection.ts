@@ -8,6 +8,8 @@ export type DiyLineArtInnerClip = {
   width: number;
   height: number;
   radius: number;
+  /** 线稿最外侧轮廓的实心路径，供主图与越界预览共用；不包含镜头内线。 */
+  silhouettePath?: string;
 };
 
 const ALPHA_THRESHOLD_RATIO = 0.12;
@@ -73,10 +75,33 @@ function* detectClipSteps(image: DecodedPngAlpha): Generator<void, DiyLineArtInn
   const leftInnerByRow = new Array<number | undefined>(height);
   const rightInnerByRow = new Array<number | undefined>(height);
   const sideZone = width * SIDE_SEARCH_ZONE_RATIO;
+  const leftEdge: [number, number][] = [];
+  const rightEdge: [number, number][] = [];
+  const coordinate = (value: number) => Number(value.toFixed(3));
+  const scaleX = DIY_CANVAS_WIDTH / width;
+  const scaleY = DIY_CANVAS_HEIGHT / height;
+  const appendEdge = (edge: [number, number][], x: number, top: number, bottom: number) => {
+    // 直边只保留两端，避免每行都向原生 SVG 发送重复共线点。
+    if (edge.length >= 2 && edge[edge.length - 2][0] === x && edge[edge.length - 1][0] === x) {
+      edge[edge.length - 1][1] = bottom;
+    } else {
+      edge.push([x, top], [x, bottom]);
+    }
+  };
 
   for (let y = 0; y < height; y += 1) {
     yield;
     const runs = getRuns(width, (x) => isOpaque(x, y));
+    // 按行填满外轮廓，不把透明线稿本身当 Alpha 蒙版（否则只剩线条）。
+    // 每行保留上下边界，避免斜边和圆角因连接采样中心向内收缩。
+    if (runs.length) {
+      const left = coordinate(runs[0].start * scaleX);
+      const right = coordinate((runs[runs.length - 1].end + 1) * scaleX);
+      const top = coordinate(y * scaleY);
+      const bottom = coordinate((y + 1) * scaleY);
+      appendEdge(leftEdge, left, top, bottom);
+      appendEdge(rightEdge, right, top, bottom);
+    }
     const leftRun = runs.find((run) => run.start < sideZone);
     const rightRun = [...runs].reverse().find((run) => run.end > width - 1 - sideZone);
 
@@ -175,8 +200,6 @@ function* detectClipSteps(image: DecodedPngAlpha): Generator<void, DiyLineArtInn
     return undefined;
   }
 
-  const scaleX = DIY_CANVAS_WIDTH / width;
-  const scaleY = DIY_CANVAS_HEIGHT / height;
   const x = leftInner * scaleX;
   const y = topInner * scaleY;
   const clipWidth = (rightInner - leftInner + 1) * scaleX;
@@ -193,6 +216,7 @@ function* detectClipSteps(image: DecodedPngAlpha): Generator<void, DiyLineArtInn
     width: clipWidth,
     height: clipHeight,
     radius,
+    silhouettePath: `M${[...leftEdge, ...rightEdge.reverse()].map(point => point.join(' ')).join('L')}Z`,
   };
 }
 

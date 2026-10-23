@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import * as THREE from 'three';
 
 import {
   DEFAULT_RENDER_QUALITY,
@@ -37,6 +38,35 @@ const textureSessionSource = readFileSync(
   new URL('../../features/case-3d/texture-session.ts', import.meta.url),
   'utf8'
 );
+
+test('keeps the DIY background visible over the phone body without moving either printable layer', () => {
+  const start = runtimeSource.indexOf('  function replacePrintableMaterial(');
+  const end = runtimeSource.indexOf('\n  /**', start);
+  const replaceMaterial = new Function('THREE', 'normalizeName', 'retainDetachedMaterial',
+    runtimeSource.slice(start, end) + '; return replacePrintableMaterial;')(
+    THREE, (name) => name.trim().toLowerCase(), () => {}
+  );
+  const texture = new THREE.Texture();
+  for (const [name, order, depthTest] of [[' Background ', 20, false], ['foreground', 30, true]]) {
+    const node = new THREE.Mesh(new THREE.PlaneGeometry(1, 2), new THREE.MeshBasicMaterial());
+    node.name = name;
+    node.position.set(1, 2, 3);
+    const geometry = node.geometry;
+    const sourceMaterial = node.material;
+    assert.equal(replaceMaterial({}, node, texture, 1, order), true);
+    assert.equal(node.material.depthTest, depthTest);
+    assert.equal(node.material.depthWrite, false);
+    assert.equal(node.material.side, THREE.FrontSide);
+    assert.equal(node.material.map, texture);
+    assert.equal(node.renderOrder, order);
+    assert.deepEqual(node.position.toArray(), [1, 2, 3]);
+    assert.equal(node.geometry, geometry);
+    node.material.dispose();
+    sourceMaterial.dispose();
+    geometry.dispose();
+  }
+  texture.dispose();
+});
 
 test('keeps every quality preset inside the documented safety limits', () => {
   assert.equal(DEFAULT_RENDER_QUALITY, 'high');

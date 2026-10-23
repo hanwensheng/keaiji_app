@@ -5,6 +5,7 @@ import Svg, {
   Defs,
   G,
   Mask,
+  Path,
   Rect,
 } from 'react-native-svg';
 
@@ -95,8 +96,12 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
   ringImageUri,
   onPreviewReadyChange,
 }: DiyCanvasSvgLayersProps) {
-  // 线稿异步解析期间立即显示矩形外的辅助图层；解析完成后收敛到真实内轮廓。
+  // 线稿异步解析期间使用矩形辅助边界；解析完成后优先使用线稿外轮廓。
   const overflowClip = innerClip ?? { x: 0, y: 0, width: DIY_CANVAS_WIDTH, height: DIY_CANVAS_HEIGHT, radius: 0 };
+  const silhouettePath = innerClip?.silhouettePath;
+  // 有线稿时按同一张线稿的外轮廓裁切；modelImg 真机图的边框/透明度
+  // 与线稿不一定匹配，不能继续参与主设计图的蒙版。
+  const imageMaskSource = silhouettePath ? undefined : maskSource;
   const overflowElements = overflowPreviewElements ?? (overflowPreviewElement ? [overflowPreviewElement] : []);
   // 包括蒙版和实际翻转变体；不能只缩小用户原图而让其他大图继续挤出缓存。
   const visibleElements = [
@@ -115,7 +120,7 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
         : sourceUri;
       return uri ? [uri] : [];
     }),
-    ...(typeof maskSource === 'object' ? [maskSource.uri] : []), ...(showRingLayer && ringImageUri ? [ringImageUri] : []),
+    ...(typeof imageMaskSource === 'object' ? [imageMaskSource.uri] : []), ...(showRingLayer && ringImageUri ? [ringImageUri] : []),
   ];
   // Hook 始终调用；关闭预览准备时直接消费原图，不读取共享低清缓存。
   const previewUris = useCanvasPreviewUris(requestedPreviewUris, usePreviewAssets);
@@ -151,7 +156,7 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
       ...(element.type === 'cutout' && element.outlineWidth && element.outlineColor
         ? [getCanvasOutlineNodeKey(element, uri)] : [])];
   });
-  if (maskSource) requiredNodes.push(maskNodeKey);
+  if (imageMaskSource) requiredNodes.push(maskNodeKey);
   if (showRingLayer && ringImageUri) requiredNodes.push(ringNodeKey);
   const { ready: nodesReady, onNodeState } = useCanvasNodeReadiness(requiredNodes);
   const arePreviewsReady = resourcesPrepared && nodesReady;
@@ -237,7 +242,7 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
               height={viewportLogicalHeight}
               fill="#FFFFFF"
             />
-            <Rect
+            {silhouettePath ? <Path d={silhouettePath} fill="#000000" /> : <Rect
               x={overflowClip.x}
               y={overflowClip.y}
               width={overflowClip.width}
@@ -245,10 +250,10 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
               rx={overflowClip.radius}
               ry={overflowClip.radius}
               fill="#000000"
-            />
+            />}
           </Mask>
         ) : null}
-        {maskSource ? <Mask
+        {maskSource || silhouettePath ? <Mask
           id={maskId}
           x={0}
           y={0}
@@ -257,7 +262,7 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
           maskUnits="userSpaceOnUse"
           maskContentUnits="userSpaceOnUse"
           maskType="alpha">
-          <CanvasReadySvgImage
+          {silhouettePath ? <Path d={silhouettePath} fill="#FFFFFF" /> : <CanvasReadySvgImage
             nodeKey={maskNodeKey}
             onNodeState={onNodeState}
             href={boundedMaskSource}
@@ -266,7 +271,7 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
             width={DIY_CANVAS_WIDTH}
             height={DIY_CANVAS_HEIGHT}
             preserveAspectRatio="none"
-          />
+          />}
         </Mask> : null}
       </Defs>
 
@@ -276,10 +281,8 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
             {overflowElements.map((element) => renderElement(element, 0.3, 'overflow'))}
           </G>
         ) : null}
-        {/* 主设计图只按机型 Alpha 轮廓裁切。线稿内侧圆角仅用于越界辅助层；
-            如果把它再套到主图上，四角会露出底下的白色壳体边缘，选中图层后
-            越界预览又会暂时补回该区域，形成“点击后白边消失”的跨端闪现。 */}
-        <G mask={maskSource ? `url(#${maskId})` : undefined}>
+        {/* 主图与越界预览互补使用线稿外轮廓，避免双重裁切及边缘透明叠加。 */}
+        <G mask={maskSource || silhouettePath ? `url(#${maskId})` : undefined}>
             {showBackgroundLayer ? <G opacity={backgroundLayerOpacity}>
               {backgroundScene.elements.map(element => renderElement(element, 1))}
             </G> : null}

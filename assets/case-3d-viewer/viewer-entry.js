@@ -766,6 +766,9 @@ function createRuntime(initialConfig) {
       opacity,
       alphaTest: 0.01,
       depthWrite: false,
+      // 背景印刷面可能位于手机背板内部（如 iPhone 14 摄像头周围），不能被背板深度裁掉。
+      // 仍由原网格的轮廓/开孔和 FrontSide 限定覆盖；前景保留深度测试及原有层间距。
+      depthTest: normalizeName(node.name) !== 'background',
       side: THREE.FrontSide,
       toneMapped: false,
     });

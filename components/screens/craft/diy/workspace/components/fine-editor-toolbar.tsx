@@ -45,12 +45,13 @@ export function FineEditorToolbar({ scaleSize, fineEditorConfirming, handlePress
           <ScrollView
             horizontal
             bounces={false}
-            scrollEnabled={!fineEditorConfirming}
+            // scrollEnabled={!fineEditorConfirming}
+            scrollEnabled={false}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{
               flexGrow: 1,
               height: "100%",
-              paddingHorizontal: scaleSize(8),
+              // paddingHorizontal: scaleSize(8),
               alignItems: "center",
               gap: scaleSize(4),
               justifyContent: "center",
@@ -62,8 +63,8 @@ export function FineEditorToolbar({ scaleSize, fineEditorConfirming, handlePress
                 disabled={!selectedElement || fineEditorConfirming}
                 onPress={item.onPress}
                 style={{
-                  width: scaleSize(57),
-                  height: scaleSize(42),
+                  // width: scaleSize(57),
+                  // height: scaleSize(42),
                   alignItems: "center",
                   justifyContent: "flex-start",
                   opacity: selectedElement ? 1 : 0.35,

@@ -92,6 +92,21 @@ test('SVG 保留逻辑坐标、Alpha/内轮廓/越界遮罩和磁环层序；隐
   assert.ok(nodes(tree, 'G').some(node => node.props.opacity === 0.4 && nodes(node, 'Image').some(image => image.props.href.uri === 'original-a')));
 });
 
+test('线稿外轮廓独立于真机图，主图与越界辅助共用互补边界，镜头区域仍显示设计', () => {
+  const silhouettePath = 'M0 0L0 460L220 460L220 0Z';
+  const tree = expand(render({ ...options, innerClip: { ...options.innerClip, silhouettePath }, overflowPreviewElement: a }));
+  const masks = nodes(tree, 'Mask');
+  assert.equal(masks.length, 2);
+  assert.equal(nodes(masks[0], 'Path')[0].props.d, silhouettePath);
+  assert.equal(nodes(masks[0], 'Path')[0].props.fill, '#000000');
+  assert.equal(nodes(masks[1], 'Path')[0].props.d, silhouettePath);
+  assert.equal(nodes(masks[1], 'Path')[0].props.fill, '#FFFFFF');
+  assert.equal(nodes(masks[1], 'Image').length, 0, '真机图的透明边缘不能参与裁切');
+  assert.ok(!requestedPreviewUris.includes('mask'), '不准备已被替代的真机蒙版');
+  const images = nodes(tree, 'Image').map(node => node.props.href.uri);
+  assert.ok(images.includes('original-a') && images.includes('original-b'));
+});
+
 test('SVG 三种翻转仅消费就绪变体，不重复镜像；文字保留镜像与对齐', () => {
   for (const [flipX, flipY] of [[true, false], [false, true], [true, true]]) {
     const flipped = { ...a, transform: { ...a.transform, flipX, flipY } };

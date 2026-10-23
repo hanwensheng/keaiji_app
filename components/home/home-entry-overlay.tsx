@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, View } from 'react-native';
+import { Animated, Easing, View } from 'react-native';
 
 import { DeviceNotDetectedSheet } from '@/components/home/device-not-detected-sheet';
 import { HomeDeviceRecognitionAnimation } from '@/components/home/home-device-recognition-animation';
@@ -74,7 +74,6 @@ export function HomeEntryOverlay({
 
   const [shouldRenderStartPanel, setShouldRenderStartPanel] = useState(showStartPanel);
   const [unsupportedDeviceModel, setUnsupportedDeviceModel] = useState<string | null>(null);
-  const [launchingDesign, setLaunchingDesign] = useState(false);
   const [deviceSupportStatus, setDeviceSupportStatus] = useState<
     'idle' | 'checking' | 'supported' | 'unsupported' | 'not-detected'
   >('idle');
@@ -194,7 +193,6 @@ export function HomeEntryOverlay({
       activeDeviceCheckPromiseRef.current = null;
       matchingDeviceRef.current = false;
       launchingDesignRef.current = false;
-      setLaunchingDesign(false);
     }
 
     return () => {
@@ -318,7 +316,6 @@ export function HomeEntryOverlay({
     }
 
     launchingDesignRef.current = true;
-    setLaunchingDesign(true);
 
     try {
       const nextDraft = await createDraftFromSupportedDevice(brand, model);
@@ -338,7 +335,6 @@ export function HomeEntryOverlay({
       showGlobalToast('创建设计失败，请稍后重试');
     } finally {
       launchingDesignRef.current = false;
-      setLaunchingDesign(false);
     }
   }, [onDraftCreated]);
 
@@ -399,7 +395,6 @@ export function HomeEntryOverlay({
     recognitionAnimationReadyRef.current = true;
   }, []);
 
-  const isWorking = launchingDesign;
   const recognitionAnimationWidth = Math.min(screenWidth * 0.96, scaleSize(356));
   const recognitionAnimationHeight = recognitionAnimationWidth / (600 / 681);
   const recognitionAnimationTop = Math.max((screenHeight - recognitionAnimationHeight) / 2, 0);
@@ -472,55 +467,6 @@ export function HomeEntryOverlay({
                   !resolvedSupportedDevice
               }
             />
-
-            {isWorking ? (
-              <View
-                pointerEvents="auto"
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  right: 0,
-                  bottom: 0,
-                  left: 0,
-                  backgroundColor: 'rgba(255,255,255,0.92)',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                <View
-                  style={{
-                    width: scaleSize(76),
-                    height: scaleSize(76),
-                    borderRadius: scaleSize(18),
-                    backgroundColor: '#FFFFFF',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    shadowColor: '#000000',
-                    shadowOpacity: 0.06,
-                    shadowRadius: scaleSize(20),
-                    shadowOffset: { width: 0, height: scaleSize(8) },
-                    elevation: 4,
-                  }}>
-                  <ActivityIndicator size="small" color="#222222" />
-                </View>
-                <View
-                  style={{
-                    marginTop: scaleSize(14),
-                    paddingHorizontal: scaleSize(14),
-                    paddingVertical: scaleSize(8),
-                    borderRadius: scaleSize(16),
-                    backgroundColor: '#FFFFFF',
-                  }}>
-                  <Animated.Text
-                    style={{
-                      color: '#222222',
-                      fontSize: scaleSize(13),
-                      fontWeight: '500',
-                    }}>
-                    {launchingDesign ? '正在创建设计...' : '正在匹配机型...'}
-                  </Animated.Text>
-                </View>
-              </View>
-            ) : null}
           </View>
         </Animated.View>
       ) : null}
