@@ -1,5 +1,7 @@
 import { Platform } from 'react-native';
 
+import { resolveIosDeviceMarketingName } from './ios-device-identifiers';
+
 type ReactNativeDeviceInfo = typeof import('react-native-device-info').default;
 
 export type CurrentDeviceIdentity = {
@@ -66,7 +68,11 @@ export function getDeviceInfoModelCandidates() {
   // not product names. Only use them when the native module cannot provide a
   // readable model; otherwise fuzzy matching can incorrectly hit `iPhone 17`.
   if (Platform.OS === 'ios' && (!model || model.toLowerCase() === 'iphone')) {
-    appendUniqueCandidate(candidates, deviceInfo.getDeviceId());
+    const deviceIdentifier = deviceInfo.getDeviceId();
+    // 先补营销型号（如 iPhone19,2 → iPhone 18 Pro），目录匹配与提示都按产品名走；
+    // 未收录的新标识保留原始标识，避免猜测机型。
+    appendUniqueCandidate(candidates, resolveIosDeviceMarketingName(deviceIdentifier));
+    appendUniqueCandidate(candidates, deviceIdentifier);
   }
 
   return candidates;
