@@ -15,6 +15,9 @@ import { NetworkFloatingMonitor } from "@/components/ui/network-floating-monitor
 import { getLatestLoginReturnTo } from "@/features/account/login-return-to";
 import { initializeAccountDraftSession, endAccountSession } from "@/features/account/repository";
 import { useAppResetSignal } from "@/features/app-cache";
+import { installRouterNavigationGuard } from "@/features/navigation/router-navigation-guard";
+
+installRouterNavigationGuard();
 
 if (__DEV__) {
   require("../utils/reactotron");
