@@ -99,6 +99,10 @@ export function SettingsScreen() {
             width: scaleSize(154),
             alignSelf: 'center',
           }}
+          labelStyle={{
+            fontWeight: '400',
+            color:'black'
+          }}
         />
       }>
       <MineCard>

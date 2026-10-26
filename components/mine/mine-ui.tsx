@@ -336,6 +336,7 @@ type MineActionButtonProps = {
   disabled?: boolean;
   style?: ViewStyle;
   labelFontWeight?: TextStyle['fontWeight'];
+  labelStyle?: TextStyle;
 };
 
 /**
@@ -379,7 +380,7 @@ export function MinePrimaryButton({
 /**
  * 白底描边按钮。
  */
-export function MineSecondaryButton({ label, onPress, disabled = false, style }: MineActionButtonProps) {
+export function MineSecondaryButton({ label, onPress, disabled = false, style, labelStyle }: MineActionButtonProps) {
   const { scaleSize } = useDesignScale();
 
   return (
@@ -404,6 +405,7 @@ export function MineSecondaryButton({ label, onPress, disabled = false, style }:
           color: '#999999',
           fontSize: scaleSize(16),
           fontWeight: '500',
+          ...(labelStyle ?? {}),
         })}>
         {label}
       </Text>

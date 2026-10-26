@@ -1,7 +1,7 @@
 import type { TextStyle } from 'react-native';
 
 type ButtonLabelStyleOptions = {
-  color: string;
+  color: TextStyle['color'];
   fontSize: number;
   fontWeight: TextStyle['fontWeight'];
 };

@@ -6,6 +6,8 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 
 import { getAccessToken } from '@/api';
+import type { ReactNode } from 'react';
+import { DraftThumbnail } from '@/components/home/draft-thumbnail';
 import { HOME_SHEET_ID, HomeEntryOverlay } from '@/components/home/home-entry-overlay';
 import { HomeDraftSubmit } from './diy/workspace/submit/home-draft-submit';
 import { MyDesignsPanel, type MyDesignCardItem } from '@/components/home/my-designs-panel';
@@ -73,6 +75,7 @@ type StepCardProps = {
   showPreview?: boolean;
   /** 自定义预览图。 */
   previewSource?: ImageSourcePropType;
+  previewContent?: ReactNode;
   /** 预览图填充方式。 */
   previewResizeMode?: ImageResizeMode;
   /** 选中后展示在预览态下的补充说明。 */
@@ -298,6 +301,7 @@ function StepCard({
   active = false,
   showPreview = false,
   previewSource,
+  previewContent,
   previewResizeMode = 'cover',
   selectedDescription,
   secondaryValue,
@@ -376,7 +380,7 @@ function StepCard({
           right: scaleSize(52),
           top: scaleSize(STEP_PREVIEW_VERTICAL_INSET),
         }}>
-        {onPressPreview && shouldShowPreview ? (
+        {previewContent ?? (onPressPreview && shouldShowPreview ? (
           <Pressable
             accessibilityRole="button"
             hitSlop={8}
@@ -392,7 +396,7 @@ function StepCard({
             source={shouldShowPreview ? previewSource : undefined}
             resizeMode={previewResizeMode}
           />
-        )}
+        ))}
       </View>
 
       <View
@@ -1015,12 +1019,6 @@ function SelectCraftContent() {
   const selectedMaterialTitle =
     selectedMaterialLabel || getOptionTitleByKey(MATERIAL_OPTIONS, selectedMaterialKey);
   const materialValue = selectedMaterialTitle || undefined;
-  // 优先展示编辑器导出的合成图；若设备在原生图片回调过早时未能保存成图，
-  // 仍使用摘要里的素材预览，避免首页把已有 DIY 设计显示成空白。
-  const latestDesignPreviewUri =
-    diySummary?.renderedPreviewUri ?? diySummary?.coverPreviewUri;
-  const designPreviewSource =
-    diySummary?.hasEditorContent && latestDesignPreviewUri ? { uri: latestDesignPreviewUri } : undefined;
   const hasCompletedEffectStep = Boolean(selectedEffectKey || selectedEffectLabel || diySummary?.hasEffectSelection);
   const hasCompletedMaterialStep = Boolean(
     selectedMaterialKey || selectedMaterialLabel || diySummary?.hasMaterialSelection
@@ -1538,7 +1536,9 @@ function SelectCraftContent() {
                   value={hasCompletedEditorStep ? '已完成设计' : undefined}
                   active={hasCompletedEditorStep}
                   showPreview
-                  previewSource={designPreviewSource}
+                  previewContent={canvasDraft?.summary.hasEditorContent
+                    ? <DraftThumbnail draft={canvasDraft} width={scaleSize(46)} height={scaleSize(94)} />
+                    : undefined}
                   previewResizeMode="contain"
                   selectedDescription="轻松DIY，随心如意"
                   onPress={() => {
