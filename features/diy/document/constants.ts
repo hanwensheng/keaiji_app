@@ -56,11 +56,9 @@ export const DIY_MIN_ELEMENT_SIZE = 36;
  */
 export const DIY_MAX_ELEMENT_SCALE = 3;
 
-/**
- * 图片类元素在编辑器中的最大放大倍数。
- * 允许素材覆盖手机壳并适当越界预览，但避免拉伸到屏幕外导致操作失控。
- */
-export const DIY_MAX_IMAGE_ELEMENT_SCALE = 3;
+/** 图片缩放相对首次导入的基准尺寸，与小程序保持一致。 */
+export const DIY_IMAGE_MIN_SCALE = 0.1;
+export const DIY_IMAGE_MAX_SCALE = 10;
 
 /**
  * DIY 运行时综合图层预算。
@@ -77,11 +75,6 @@ export const DIY_MAX_TOTAL_ELEMENTS = 20;
 export const DIY_ANIMATED_IMAGE_UNSUPPORTED_MESSAGE = '暂不支持动图，请选择静态图片。';
 
 export const DIY_ELEMENT_LIMIT_MESSAGE = `当前设计最多支持 ${DIY_MAX_TOTAL_ELEMENTS} 个图层，请先删除部分图层后再添加。`;
-
-/**
- * 图片类元素允许超出手机壳编辑区的最大比例。
- */
-export const DIY_IMAGE_OVERFLOW_RATIO = 1.2;
 
 /**
  * 元素拖出画布时至少保留的可视边缘。

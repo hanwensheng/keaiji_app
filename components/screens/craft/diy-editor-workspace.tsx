@@ -1070,7 +1070,9 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
       return {
         ...current,
-        [selectedElement.id]: Math.max(selectedElement.transform.width, 1),
+        [selectedElement.id]: selectedElement.type === 'text'
+          ? Math.max(selectedElement.transform.width, 1)
+          : (selectedElement.scaleBaseWidth ?? selectedElement.transform.width),
       };
     });
   }, [selectedElement, workspaceMode]);

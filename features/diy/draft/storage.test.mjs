@@ -1214,3 +1214,15 @@ test('受管导出 JSON 已写成功但索引失败时，保留已提交副本�
   assert.ok(r.files.has(loaded.exports.printImg1Uri));
   assert.ok(r.files.has(loaded.exports.renderedPreviewUri));
 });
+
+test('首页只读解析旧草稿不覆盖当前激活 ID，默认会话恢复仍正常激活', async () => {
+  const r = createRuntime();
+  const a = await r.storage.createDiyDraft({ modelName: 'A' });
+  const b = await r.storage.createDiyDraft({ modelName: 'B' });
+  await r.storage.setActiveDiyDraftId(b.draftId);
+  const resolved = await r.session.resolveDiyDraftSession({ draftId: a.draftId, activate: false });
+  assert.equal(resolved.draftId, a.draftId);
+  assert.equal(await r.storage.getActiveDiyDraftId(), b.draftId);
+  await r.session.resolveDiyDraftSession({ draftId: a.draftId });
+  assert.equal(await r.storage.getActiveDiyDraftId(), a.draftId);
+});

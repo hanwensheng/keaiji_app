@@ -338,17 +338,27 @@ export function useCanvasSelectionGestures({
           const deltaY = event.translationY / scaleValue;
 
           if (proportionalResize) {
-            const widthRatio = (snapshot.width + deltaX) / Math.max(snapshot.width, 1);
-            const heightRatio = (snapshot.height - deltaY) / Math.max(snapshot.height, 1);
-            const scaleRatio =
-              Math.abs(deltaX) >= Math.abs(deltaY) ? widthRatio : heightRatio;
+            // 把位移投影到图片的右上对角线，不在横/纵轴间切换公式。
+            // 原来的“取位移较大轴”在 |dx|≈|dy| 时会从缩小突然切为放大。
+            const radians = snapshot.rotation * Math.PI / 180;
+            const cos = Math.cos(radians);
+            const sin = Math.sin(radians);
+            const localDeltaX = deltaX * cos + deltaY * sin;
+            const localDeltaY = -deltaX * sin + deltaY * cos;
+            const diagonalSquared = snapshot.width ** 2 + snapshot.height ** 2;
+            const scaleRatio = 1 +
+              (localDeltaX * snapshot.width - localDeltaY * snapshot.height) / diagonalSquared;
             const nextWidth = snapshot.width * scaleRatio;
             const nextHeight = snapshot.height * scaleRatio;
+            // 以对侧左下角为固定点，旋转后仍保持同一锚点。
+            const centerShiftX = ((nextWidth - snapshot.width) * cos + (nextHeight - snapshot.height) * sin) / 2;
+            const centerShiftY = ((nextWidth - snapshot.width) * sin - (nextHeight - snapshot.height) * cos) / 2;
 
             throttledUpdateTransform({
               width: nextWidth,
               height: nextHeight,
-              y: snapshot.y + snapshot.height - nextHeight,
+              x: snapshot.x + (snapshot.width - nextWidth) / 2 + centerShiftX,
+              y: snapshot.y + (snapshot.height - nextHeight) / 2 + centerShiftY,
             });
             return;
           }

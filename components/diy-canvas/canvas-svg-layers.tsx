@@ -1,4 +1,5 @@
 import { memo, useEffect, useId, useMemo, useRef } from 'react';
+import { Platform } from 'react-native';
 import { getDiyRenderedElement, type DiyCanvasPreview } from './rendered-element';
 import Svg, {
   ClipPath,
@@ -99,6 +100,10 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
   // 线稿异步解析期间使用矩形辅助边界；解析完成后优先使用线稿外轮廓。
   const overflowClip = innerClip ?? { x: 0, y: 0, width: DIY_CANVAS_WIDTH, height: DIY_CANVAS_HEIGHT, radius: 0 };
   const silhouettePath = innerClip?.silhouettePath;
+  // 线稿外轮廓是几何裁切，不需要 Alpha 离屏合成。Android 在向带 Mask 的
+  // 主树加入抠图 Path 时会出现整幅设计空白帧；使用同一轮廓的 ClipPath
+  // 避开该合成边界，同时保留图层/描边/磁环的原有遮挡顺序。高清导出不变。
+  const useSilhouetteClip = Platform.OS === 'android' && usePreviewAssets && Boolean(silhouettePath);
   // 有线稿时按同一张线稿的外轮廓裁切；modelImg 真机图的边框/透明度
   // 与线稿不一定匹配，不能继续参与主设计图的蒙版。
   const imageMaskSource = silhouettePath ? undefined : maskSource;
@@ -215,14 +220,14 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
       <Defs>
         {innerClip ? (
           <ClipPath id={outlineClipId}>
-            <Rect
+            {useSilhouetteClip ? <Path d={silhouettePath} /> : <Rect
               x={innerClip.x}
               y={innerClip.y}
               width={innerClip.width}
               height={innerClip.height}
               rx={innerClip.radius}
               ry={innerClip.radius}
-            />
+            />}
           </ClipPath>
         ) : null}
         {overflowElements.length ? (
@@ -253,7 +258,7 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
             />}
           </Mask>
         ) : null}
-        {maskSource || silhouettePath ? <Mask
+        {!useSilhouetteClip && (maskSource || silhouettePath) ? <Mask
           id={maskId}
           x={0}
           y={0}
@@ -282,7 +287,9 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
           </G>
         ) : null}
         {/* 主图与越界预览互补使用线稿外轮廓，避免双重裁切及边缘透明叠加。 */}
-        <G mask={maskSource || silhouettePath ? `url(#${maskId})` : undefined}>
+        <G
+          clipPath={useSilhouetteClip ? `url(#${outlineClipId})` : undefined}
+          mask={!useSilhouetteClip && (maskSource || silhouettePath) ? `url(#${maskId})` : undefined}>
             {showBackgroundLayer ? <G opacity={backgroundLayerOpacity}>
               {backgroundScene.elements.map(element => renderElement(element, 1))}
             </G> : null}

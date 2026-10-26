@@ -4,6 +4,7 @@ import {
 } from 'react';
 import {
   clamp,
+  constrainDiyImageSize,
 } from '../document/queries';
 import {
   findDiyElementLocation,
@@ -17,12 +18,10 @@ import type {
   DiyElement,
 } from '../document/types';
 import {
-  DIY_MAX_IMAGE_ELEMENT_SCALE,
   DIY_MAX_ELEMENT_SCALE,
   DIY_CANVAS_WIDTH,
   DIY_CANVAS_HEIGHT,
   DIY_MIN_ELEMENT_SIZE,
-  DIY_IMAGE_OVERFLOW_RATIO,
   DIY_MIN_VISIBLE_EDGE,
 } from '../document/constants';
 import type {
@@ -79,50 +78,25 @@ export function useEditorTransform(context: Pick<ReturnType<typeof useEditorStat
     }
   }, [draftRef, gestureTransactionRef, selectedElementIdRef, activeTransformOverrideRef, setActiveTransformOverride]);
 
-  /** 保持图片比例及原越界规则，将位置/尺寸/旋转限定在当前画布允许范围。 */
+  /** 图片统一使用 0.1～10 倍缩放与元素可见边缘；文字保留既有尺寸规则。 */
   const resolveTransformPatch = useCallback(
     (element: DiyElement, patch: TransformPatch) => {
       const isImageLikeElement = element.type === 'image' || element.type === 'cutout';
-      const maxElementScale = isImageLikeElement ? DIY_MAX_IMAGE_ELEMENT_SCALE : DIY_MAX_ELEMENT_SCALE;
-      const maxWidth = DIY_CANVAS_WIDTH * maxElementScale;
-      const maxHeight = DIY_CANVAS_HEIGHT * maxElementScale;
-      const rawWidth = patch.width ?? element.transform.width;
-      const rawHeight = patch.height ?? element.transform.height;
-      const nextSize = (() => {
-        if (!isImageLikeElement) {
-          return {
-            width: clamp(rawWidth, DIY_MIN_ELEMENT_SIZE, maxWidth),
-            height: clamp(rawHeight, DIY_MIN_ELEMENT_SIZE, maxHeight),
+      const sizedTransform = isImageLikeElement
+        ? constrainDiyImageSize(element, patch)
+        : {
+            ...element.transform,
+            ...patch,
+            width: clamp(patch.width ?? element.transform.width, DIY_MIN_ELEMENT_SIZE, DIY_CANVAS_WIDTH * DIY_MAX_ELEMENT_SCALE),
+            height: clamp(patch.height ?? element.transform.height, DIY_MIN_ELEMENT_SIZE, DIY_CANVAS_HEIGHT * DIY_MAX_ELEMENT_SCALE),
           };
-        }
-
-        const safeWidth = Math.max(rawWidth, 1);
-        const safeHeight = Math.max(rawHeight, 1);
-        const maxRatio = Math.min(maxWidth / safeWidth, maxHeight / safeHeight, 1);
-        const minRatio = Math.max(
-          DIY_MIN_ELEMENT_SIZE / safeWidth,
-          DIY_MIN_ELEMENT_SIZE / safeHeight,
-          1
-        );
-        const resizeRatio = maxRatio < 1 ? maxRatio : minRatio > 1 ? minRatio : 1;
-
-        return {
-          width: safeWidth * resizeRatio,
-          height: safeHeight * resizeRatio,
-        };
-      })();
-      const nextWidth = nextSize.width;
-      const nextHeight = nextSize.height;
-      const imageOverflowX = DIY_CANVAS_WIDTH * DIY_IMAGE_OVERFLOW_RATIO;
-      const imageOverflowY = DIY_CANVAS_HEIGHT * DIY_IMAGE_OVERFLOW_RATIO;
+      const nextWidth = sizedTransform.width;
+      const nextHeight = sizedTransform.height;
       const visibleEdgeX = Math.min(DIY_MIN_VISIBLE_EDGE, nextWidth);
       const visibleEdgeY = Math.min(DIY_MIN_VISIBLE_EDGE, nextHeight);
-      const minX = isImageLikeElement ? -imageOverflowX : -nextWidth + visibleEdgeX;
-      const maxX = isImageLikeElement ? DIY_CANVAS_WIDTH - nextWidth + imageOverflowX : DIY_CANVAS_WIDTH - visibleEdgeX;
-      const minY = isImageLikeElement ? -imageOverflowY : -nextHeight + visibleEdgeY;
-      const maxY = isImageLikeElement ? DIY_CANVAS_HEIGHT - nextHeight + imageOverflowY : DIY_CANVAS_HEIGHT - visibleEdgeY;
-      const nextX = clamp(patch.x ?? element.transform.x, Math.min(minX, maxX), Math.max(minX, maxX));
-      const nextY = clamp(patch.y ?? element.transform.y, Math.min(minY, maxY), Math.max(minY, maxY));
+      // 依据元素尺寸保留可见边缘，大图放大后仍可移动至任意裁切位置。
+      const nextX = clamp(sizedTransform.x, -nextWidth + visibleEdgeX, DIY_CANVAS_WIDTH - visibleEdgeX);
+      const nextY = clamp(sizedTransform.y, -nextHeight + visibleEdgeY, DIY_CANVAS_HEIGHT - visibleEdgeY);
 
       return {
         x: nextX,
@@ -147,6 +121,7 @@ export function useEditorTransform(context: Pick<ReturnType<typeof useEditorStat
     const nextElement = {
       ...latestElement,
       transform: currentTransform,
+      ...(latestElement.type !== 'text' ? { scaleBaseWidth: latestElement.scaleBaseWidth ?? latestElement.transform.width } : {}),
     };
     const nextTransform = resolveTransformPatch(nextElement, patch);
     const nextOverride = {

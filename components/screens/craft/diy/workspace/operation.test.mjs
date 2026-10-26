@@ -285,3 +285,19 @@ for (const root of ['.', '../../diy-editor-workspace']) {
     }
   });
 }
+
+test('图片保存后重新进入精调仍显示原基准倍数，0.1 倍围绕当前中心缩放', () => {
+  const runner = loadHook('./transform/use-transform-editor.ts');
+  const patches = [];
+  const options = {
+    selectedElement: { id: 'saved-image', type: 'image', scaleBaseWidth: 100,
+      transform: { x: -390, y: -520, width: 1000, height: 1500, rotation: 0 } },
+    workspaceMode: 'fine-editor', rulerMode: 'scale',
+    updateSelectedTransform: patch => patches.push(JSON.parse(JSON.stringify(patch))),
+  };
+  runner.render('useTransformEditor', options); runner.runEffects();
+  const editor = runner.render('useTransformEditor', options);
+  assert.equal(editor.rulerValue, 10);
+  editor.handleRulerChange(0.1);
+  assert.deepEqual(patches.pop(), { width: 10, height: 15, x: 105, y: 222.5 });
+});

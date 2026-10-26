@@ -203,6 +203,8 @@ export async function loadOrCreateDiyDraft(params: {
  */
 export async function resolveDiyDraftSession(params: {
   draftId?: string;
+  /** 首页可先只读解析，通过请求版本检查后再激活，避免旧请求覆盖新页签。 */
+  activate?: boolean;
   eligibleDraftIds?: readonly string[];
   brandId?: string;
   modelName?: string;
@@ -239,7 +241,7 @@ export async function resolveDiyDraftSession(params: {
 
     if (explicitDraft) {
       const nextDraft = await refreshDraftModelAssets(explicitDraft, params);
-      await setActiveDiyDraftId(explicitDraft.draftId);
+      if (params.activate !== false) await setActiveDiyDraftId(explicitDraft.draftId);
       return nextDraft;
     }
   }
@@ -259,14 +261,14 @@ export async function resolveDiyDraftSession(params: {
 
       if (modelMatches && brandMatches) {
         const nextDraft = await refreshDraftModelAssets(activeDraft, params);
-        await setActiveDiyDraftId(activeDraft.draftId);
+        if (params.activate !== false) await setActiveDiyDraftId(activeDraft.draftId);
         return nextDraft;
       }
     } else {
-      await clearActiveDiyDraftId();
+      if (params.activate !== false) await clearActiveDiyDraftId();
     }
   } else if (activeDraftId && eligibleDraftIdSet) {
-    await clearActiveDiyDraftId();
+    if (params.activate !== false) await clearActiveDiyDraftId();
   }
 
   const draftIndex = await readDiyDraftIndex();
@@ -290,7 +292,7 @@ export async function resolveDiyDraftSession(params: {
 
       if (matchedDraft) {
         const nextDraft = await refreshDraftModelAssets(matchedDraft, params);
-        await setActiveDiyDraftId(matchedDraft.draftId);
+        if (params.activate !== false) await setActiveDiyDraftId(matchedDraft.draftId);
         return nextDraft;
       }
     }
@@ -315,7 +317,7 @@ export async function resolveDiyDraftSession(params: {
         caseModelGlbUri: params.caseModelGlbUri,
         craftMode: params.craftMode,
       });
-      await setActiveDiyDraftId(createdDraft.draftId);
+      if (params.activate !== false) await setActiveDiyDraftId(createdDraft.draftId);
       return createdDraft;
     }
 
@@ -328,7 +330,7 @@ export async function resolveDiyDraftSession(params: {
     const firstIndexedDraft = await loadDiyDraft(firstIndexedDraftId);
 
     if (firstIndexedDraft) {
-      await setActiveDiyDraftId(firstIndexedDraft.draftId);
+      if (params.activate !== false) await setActiveDiyDraftId(firstIndexedDraft.draftId);
       return firstIndexedDraft;
     }
   }

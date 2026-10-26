@@ -828,3 +828,66 @@ test('产品补记快照固定颜色列表，不受调用方随后修改影响',
   assert.equal(h.getDisk().product.colorVariants[0].baseImageUri, 'a.png');
   assert.equal(editor.updateRenderedPreviewUri, undefined);
 });
+
+test('单/双层图片 0.1～10 倍预览、提交及重载一致，大图仍可左右移动', async () => {
+  const h = harness();
+  const draft = h.getDisk();
+  for (const scene of ['background', 'foreground']) {
+    draft.scenes[scene].elements = [{
+      id: scene + '-image', type: 'image', scene, assetId: 'asset', name: '图片',
+      contentMode: 'contain', opacity: 1, visible: true, locked: false,
+      scaleBaseWidth: 100,
+      transform: { x: 60, y: 155, width: 100, height: 150, rotation: 0 },
+    }];
+  }
+  h.setDisk(draft);
+  let editor = await h.ready();
+  for (const scene of ['background', 'foreground']) {
+    editor.selectScene(scene); editor.selectElement(scene + '-image'); editor = h.render();
+    for (const width of [10, 1000, 2000, 1]) {
+      editor.beginElementGesture();
+      editor.updateSelectedTransform({ width, height: width * 1.5, x: 110 - width / 2, y: 230 - width * 0.75 });
+      editor = h.render();
+      const expected = Math.max(10, Math.min(1000, width));
+      assert.equal(editor.activeTransformOverride.transform.width, expected);
+      assert.equal(editor.activeTransformOverride.transform.height, expected * 1.5);
+      assert.equal(editor.activeTransformOverride.transform.x + expected / 2, 110);
+      editor.finishElementGesture(); editor = h.render();
+      assert.equal(editor.selectedElement.transform.width, expected, '最终提交不能再把图片强制撑到 36');
+    }
+    editor.beginElementGesture();
+    editor.updateSelectedTransform({ width: 1000, height: 1500, x: -390, y: -520 });
+    editor.finishElementGesture(); editor = h.render();
+    for (const x of [-700, -100]) {
+      editor.beginElementGesture(); editor.updateSelectedTransform({ x });
+      editor.finishElementGesture(); editor = h.render();
+      assert.equal(editor.selectedElement.transform.x, x, '不再受固定 1.2 倍画布越界范围限制');
+    }
+  }
+  await editor.saveNow(); await editor.reloadDraft(); editor = h.render();
+  for (const scene of ['background', 'foreground']) {
+    const image = editor.getCurrentDraft().scenes[scene].elements[0];
+    assert.equal(image.transform.width, 1000);
+    assert.equal(image.transform.x, -100);
+    assert.equal(image.scaleBaseWidth, 100);
+  }
+});
+
+test('右上角手柄横纵位移越过临界线时，图片预览和最终保存的倍数均不突跳', async () => {
+  const h = harness(), draft = h.getDisk();
+  const image = h.queries.createImageLikeElement({ type: 'image', scene: 'background', name: '图片', assetId: 'asset', width: 100, height: 233 });
+  draft.scenes.background.elements = [image]; h.setDisk(draft);
+  let editor = await h.ready(); editor.selectElement(image.id); editor = h.render();
+  const gesture = editor.canvasGestures.resizeGesture;
+  gesture.events.onStart();
+  gesture.events.onUpdate({ translationX: 69.9, translationY: 70 });
+  editor = h.render();
+  const before = editor.activeTransformOverride.transform;
+  gesture.events.onUpdate({ translationX: 70.1, translationY: 70 });
+  // 结束时 flush 节流中的最后一帧，再统一提交草稿。
+  gesture.events.onFinalize({ oldState: 4, state: 5 }); editor = h.render();
+  assert.ok(Math.abs(editor.selectedElement.transform.width - before.width) < 0.2);
+  const savedWidth = editor.selectedElement.transform.width;
+  await editor.saveNow(); await editor.reloadDraft(); editor = h.render();
+  assert.equal(editor.selectedElement.transform.width, savedWidth);
+});

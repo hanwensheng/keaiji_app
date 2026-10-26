@@ -134,6 +134,8 @@ export type DiyImageElement = DiyBaseElement & DiyOutlineStyle & {
   assetId: string;
   /** 图片填充模式。 */
   contentMode: 'cover' | 'contain';
+  /** 1 倍缩放的逻辑宽度；保存后重进编辑器仍使用同一基准。 */
+  scaleBaseWidth?: number;
 };
 
 /**

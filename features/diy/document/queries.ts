@@ -1,4 +1,6 @@
 import {
+  DIY_IMAGE_MIN_SCALE,
+  DIY_IMAGE_MAX_SCALE,
   DIY_CANVAS_HEIGHT,
   DIY_CANVAS_WIDTH,
   DIY_DEFAULT_DUAL_BACKGROUND_OPACITY,
@@ -19,6 +21,8 @@ import type {
   DiyDraftSummary,
   DiyElement,
   DiyElementType,
+  DiyImageElement,
+  DiyElementTransform,
   DiyScene,
   DiySceneKey,
   DiyTextElement,
@@ -327,6 +331,7 @@ export function createImageLikeElement(params: {
     locked: false,
     visible: true,
     contentMode: 'contain',
+    scaleBaseWidth: fitSize.width,
     transform: getCenteredTransform(fitSize.width, fitSize.height),
     createdAt: now,
     updatedAt: now,
@@ -533,4 +538,19 @@ export function createEmptyDraft(params: {
  */
 export function cloneDraft(draft: DiyDraft): DiyDraft {
   return JSON.parse(JSON.stringify(draft)) as DiyDraft;
+}
+
+/** 统一图片缩放边界；限制尺寸时保留请求的中心及宽高比，避免触边跳位。 */
+export function constrainDiyImageSize(element: DiyImageElement, patch: Partial<DiyElementTransform>) {
+  const current = element.transform;
+  const baseWidth = element.scaleBaseWidth ?? current.width;
+  const rawWidth = patch.width ?? current.width;
+  const rawHeight = patch.height ?? current.height;
+  const width = clamp(rawWidth, baseWidth * DIY_IMAGE_MIN_SCALE, baseWidth * DIY_IMAGE_MAX_SCALE);
+  const height = rawWidth > 0 ? rawHeight * width / rawWidth : current.height * width / current.width;
+  return {
+    ...current, ...patch, width, height,
+    x: (patch.x ?? current.x) + (rawWidth - width) / 2,
+    y: (patch.y ?? current.y) + (rawHeight - height) / 2,
+  };
 }

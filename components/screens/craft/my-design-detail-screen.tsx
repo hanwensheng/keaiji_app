@@ -131,13 +131,19 @@ export function MyDesignDetailScreen() {
   const [fallbackModelUrl, setFallbackModelUrl] = useState<string | undefined>();
   const designId = getSingleParam(params.designId);
   const screenMountedAtRef = useRef(Date.now());
+  const goBackToMyDesigns = useCallback(() => {
+    router.replace({
+      pathname: '/home',
+      params: { tab: 'my-designs' },
+    });
+  }, [router]);
 
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
 
       if (!designId) {
-        router.back();
+        goBackToMyDesigns();
         return undefined;
       }
 
@@ -209,14 +215,14 @@ export function MyDesignDetailScreen() {
             message: error instanceof Error ? error.message : String(error),
           }, 'error');
           if (!cancelled) {
-            router.back();
+            goBackToMyDesigns();
           }
         });
 
       return () => {
         cancelled = true;
       };
-    }, [designId, router])
+    }, [designId, goBackToMyDesigns])
   );
 
   if (!design) {
@@ -230,7 +236,7 @@ export function MyDesignDetailScreen() {
     <View style={{ flex: 1, backgroundColor: '#000000' }}>
       <StatusBar style="light" translucent backgroundColor="transparent" />
       <View style={{ paddingTop: insets.top + scaleSize(10), paddingHorizontal: scaleSize(12), paddingBottom: scaleSize(12), flexDirection: 'row', alignItems: 'center' }}>
-        <Pressable onPress={() => router.back()} style={{ width: scaleSize(24), height: scaleSize(24), alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={goBackToMyDesigns} style={{ width: scaleSize(24), height: scaleSize(24), alignItems: 'center', justifyContent: 'center' }}>
           <BackIcon size={scaleSize(24)} />
         </Pressable>
         <Text style={{ marginLeft: scaleSize(8), color: '#FFFFFF', fontSize: scaleSize(16), fontWeight: '500', includeFontPadding: false }}>我的设计</Text>

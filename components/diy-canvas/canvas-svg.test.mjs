@@ -18,7 +18,9 @@ function load(path, dependencies = {}) {
 const readinessKeys = load('./use-canvas-node-readiness.ts', { react: {} });
 const jsx = (type, props, key) => ({ type, props, key });
 const stableOnNodeState = () => {};
+const platform = { OS: 'ios' };
 const shared = {
+  'react-native': { Platform: platform },
   react: { memo: (component) => component, useState: value => [value, () => {}], useEffect: (callback) => callback(), useCallback: (callback) => callback, useRef: (value) => ({ current: value }), useMemo: (callback) => callback(), useId: () => ':test:' },
   'react/jsx-runtime': { jsx, jsxs: jsx },
   './canvas-ready-image': { CanvasReadySvgImage: 'Image' },
@@ -418,4 +420,56 @@ test('共享轮廓在 render 与 effect 之间完成，也会唤醒新实例', (
   effect();
   assert.equal(state.uri, 'same');
   assert.equal(state.outline, cached);
+});
+
+test('Android 预览用完整外轮廓几何裁切，复制抠图不再进入主 Alpha Mask；导出/iOS/图片蒙版不变', () => {
+  const silhouettePath = 'M0 0L230 0L230 474L0 474Z';
+  const cutout = { ...a, type: 'cutout', outlineWidth: 4, outlineColor: '#ff8800' };
+  const copy = { ...cutout, id: 'copy', transform: { ...a.transform, x: 22, rotation: 45 } };
+  const props = { ...options, innerClip: { ...options.innerClip, silhouettePath },
+    backgroundScene: { elements: [cutout, copy] }, overflowPreviewElements: [copy] };
+  try {
+    platform.OS = 'android';
+    const tree = expand(render(props));
+    const main = nodes(tree, 'G').find(node => node.props.clipPath?.includes('diy-case-outline'));
+    assert.ok(main);
+    assert.equal(main.props.mask, undefined);
+    assert.equal(nodes(tree, 'ClipPath')[0].props.children.props.d, silhouettePath);
+    assert.equal(nodes(tree, 'Mask').length, 1, '只保留互补的越界蒙版');
+    assert.equal(nodes(nodes(tree, 'Mask')[0], 'Path')[0].props.d, silhouettePath);
+    assert.equal(nodes(nodes(tree, 'Mask')[0], 'Path')[0].props.fill, '#000000');
+    assert.deepEqual(nodes(main, 'Image').map(n => n.props.href.uri),
+      ['original-a', 'original-a', 'ring', 'original-b']);
+    assert.equal(nodes(main, 'Outline').length, 2, '描边仍在各自图片后方，不能统一置顶');
+    assert.ok(nodes(main, 'G').some(n => n.props.opacity === 0.4));
+    assert.deepEqual(nodes(expand(render({ ...props, ringAboveForeground: true })), 'Image')
+      .map(n => n.props.href.uri), ['original-a', 'original-a', 'original-a', 'original-b', 'ring']);
+    assert.equal(nodes(expand(render({ ...props, usePreviewAssets: false })), 'Mask').length, 2);
+    assert.equal(nodes(expand(render({ ...options })), 'Mask').length, 1, '没有几何轮廓仍使用图片 Alpha');
+    platform.OS = 'ios';
+    assert.equal(nodes(expand(render(props)), 'Mask').length, 2);
+  } finally { platform.OS = 'ios'; }
+});
+
+test('Android 几何裁切后仍等待新增抠图图片和描边分别就绪', () => {
+  try {
+    platform.OS = 'android';
+    const h = readinessHarness(true);
+    const cutout = { ...a, type: 'cutout', outlineWidth: 4, outlineColor: '#fff' };
+    const props = { ...options, showForegroundLayer: false, showRingLayer: false,
+      innerClip: { ...options.innerClip, silhouettePath: 'M0 0H230V474H0Z' },
+      backgroundScene: { elements: [cutout] } };
+    let tree = h.draw(props); h.register(tree);
+    for (const key of h.pending.keys()) h.complete(key);
+    h.draw(props); assert.equal(h.ready.at(-1), true);
+    const copied = { ...props, backgroundScene: { elements: [cutout, { ...cutout, id: 'copy' }] } };
+    tree = h.draw(copied); h.register(tree);
+    assert.equal(h.ready.at(-1), false);
+    const copyKeys = [...h.pending.keys()].filter(key => JSON.parse(key).includes('copy'));
+    assert.equal(copyKeys.length, 2);
+    h.complete(copyKeys.find(key => JSON.parse(key)[0] === 'image'));
+    h.draw(copied); assert.equal(h.ready.at(-1), false);
+    h.complete(copyKeys.find(key => JSON.parse(key)[0] === 'outline'));
+    h.draw(copied); assert.equal(h.ready.at(-1), true);
+  } finally { platform.OS = 'ios'; }
 });

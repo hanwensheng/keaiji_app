@@ -42,7 +42,9 @@ export function useTransformEditor({
     if (!selectedElement) return;
     setFineEditorScaleBaselines((current) => {
       if (current[selectedElement.id]) return current;
-      return { ...current, [selectedElement.id]: Math.max(selectedElement.transform.width, 1) };
+      return { ...current, [selectedElement.id]: selectedElement.type === 'text'
+        ? Math.max(selectedElement.transform.width, 1)
+        : (selectedElement.scaleBaseWidth ?? selectedElement.transform.width) };
     });
   }, [selectedElement, workspaceMode]);
 

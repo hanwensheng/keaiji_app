@@ -33,15 +33,29 @@ export function useCanvasNodeReadiness(requiredKeys: string[]) {
 export function useCanvasNodeReporter(key?: string, onNodeState?: CanvasNodeStateChange) {
   const instance = useMemo(() => ({ key }), [key]);
   const active = useRef<object | null>(null);
+  // Native Image/SVG callbacks may arrive before useLayoutEffect registers the
+  // node (especially when the URI is already decoded by the platform cache).
+  // Keep that callback for this exact render instance instead of dropping it.
+  const currentInstance = useRef(instance);
+  const readyBeforeRegistration = useRef(false);
+  if (currentInstance.current !== instance) {
+    currentInstance.current = instance;
+    readyBeforeRegistration.current = false;
+  }
   useLayoutEffect(() => {
     active.current = instance;
-    if (key) onNodeState?.(key, instance, false);
+    if (key) {
+      onNodeState?.(key, instance, false);
+      if (readyBeforeRegistration.current) onNodeState?.(key, instance, true);
+    }
     return () => {
       if (active.current === instance) active.current = null;
       if (key) onNodeState?.(key, instance, null);
     };
   }, [instance, key, onNodeState]);
   return useCallback(() => {
+    if (currentInstance.current !== instance) return;
+    readyBeforeRegistration.current = true;
     if (key && active.current === instance) onNodeState?.(key, instance, true);
   }, [instance, key, onNodeState]);
 }

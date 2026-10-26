@@ -19,6 +19,7 @@ import {
   calculateAssetFitSize,
   cloneDraft,
   clamp,
+  constrainDiyImageSize,
   createNowIsoString,
   getDiyElementCount,
   resetDraftFactoryComposite,
@@ -104,7 +105,7 @@ function commit(draft: DiyDraft, mutate: (next: DiyDraft) => void) {
 }
 
 /**
- * 更新元素几何变换。锁定元素拒绝变换；宽高限制最小尺寸，旋转归一到 0–359 度。
+ * 更新元素几何变换。锁定元素拒绝变换；图片限定 0.1～10 倍，文字保留最小尺寸，旋转归一到 0–359 度。
  * patch 未造成实际变化时返回 null，避免空历史和无意义成图失效。
  */
 export function updateTransform(
@@ -116,9 +117,14 @@ export function updateTransform(
     const found = findElement(draft, elementId);
     if (!found || draft.scenes[found.sceneKey].elements[found.index].locked) return null;
     const currentElement = draft.scenes[found.sceneKey].elements[found.index];
-    const nextTransform = { ...currentElement.transform, ...patch };
-    nextTransform.width = Math.max(DIY_MIN_ELEMENT_SIZE, nextTransform.width);
-    nextTransform.height = Math.max(DIY_MIN_ELEMENT_SIZE, nextTransform.height);
+    const nextTransform = currentElement.type === 'text'
+      ? {
+          ...currentElement.transform,
+          ...patch,
+          width: Math.max(DIY_MIN_ELEMENT_SIZE, patch.width ?? currentElement.transform.width),
+          height: Math.max(DIY_MIN_ELEMENT_SIZE, patch.height ?? currentElement.transform.height),
+        }
+      : constrainDiyImageSize(currentElement, patch);
     nextTransform.rotation = ((nextTransform.rotation % 360) + 360) % 360;
     const currentTextScale = currentElement.type === 'text' ? currentElement.textScale ?? 1 : 1;
     const currentTextBaseWidth = currentElement.type === 'text'
@@ -150,6 +156,7 @@ export function updateTransform(
       next.scenes[found.sceneKey].elements[found.index] = {
         ...element,
         transform: nextTransform,
+        ...(element.type !== 'text' ? { scaleBaseWidth: element.scaleBaseWidth ?? element.transform.width } : {}),
         ...(element.type === 'text' && nextTextScale !== undefined ? { textScale: nextTextScale } : {}),
         ...(element.type === 'text' && currentTextBaseWidth !== undefined && currentTextBaseHeight !== undefined
           ? {

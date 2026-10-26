@@ -577,6 +577,18 @@ function SelectCraftContent() {
     caseModelGlbUri?: string;
     craftMode?: 'single' | 'dual';
   }>({});
+
+  // 详情页返回时通过路由参数明确要求展示“我的设计”列表，避免恢复到旧的草稿页签。
+  useFocusEffect(
+    useCallback(() => {
+      if (getSingleParam(params.tab) !== 'my-designs') {
+        return;
+      }
+
+      setActiveHomePrimaryTab('my-designs');
+      router.setParams({ tab: undefined });
+    }, [params.tab, router])
+  );
   const [effectOptions, setEffectOptions] = useState<CatalogEffect[]>([]);
   const [materialOptions, setMaterialOptions] = useState<CatalogMaterial[]>([]);
   const [draftTabs, setDraftTabs] = useState<DiyDraftIndexItem[]>([]);
@@ -810,6 +822,7 @@ function SelectCraftContent() {
     setDraftTabs(eligibleDraftItems);
 
     const nextDraft = await resolveDiyDraftSession({
+      activate: false,
       // 仅在路由显式指定草稿时走强指定恢复；从子页面返回时应优先跟随 activeDraftId，
       // 避免页面内遗留的旧 currentDraftId 把刚新建/切换完成的新草稿覆盖回去。
       draftId: routeDraftId,
@@ -844,6 +857,10 @@ function SelectCraftContent() {
       return;
     }
 
+    // 解析时不写激活 ID；通过版本检查后才排队写入，避免已取消的旧恢复覆盖用户切换。
+    await setActiveDiyDraftId(nextDraft.draftId);
+    if (hydrationVersion !== draftHydrationVersionRef.current) return;
+
     setCurrentDraftId(nextDraft.draftId);
     setCurrentModel(nextDraft.product.modelName);
     setSelectedEffectKey(nextDraft.product.effectKey ?? null);
@@ -872,10 +889,19 @@ function SelectCraftContent() {
     }
     hasResolvedDraftOnceRef.current = true;
     setHasResolvedDraftOnce(true);
+    // 路由只表达本次进入首页的恢复意图。消费后跟随 activeDraftId，
+    // 否则切换到 B 再从编辑器返回，残留的 A 参数会把工作区切回 A。
+    // 提交回跳和保留已提交草稿仍由各自流程持有参数。
+    if (!preserveSubmittedDraft && getSingleParam(params.submitOnReady) !== '1' &&
+      (routeDraftId || routeModel || routeBrand)) {
+      router.setParams({ draftId: undefined, model: undefined, brand: undefined });
+    }
   }, [
     hydrateDraftTabs,
     params.draftId,
     params.model,
+    params.submitOnReady,
+    preserveSubmittedDraft,
     router,
     routeBrand,
   ]);
@@ -944,8 +970,11 @@ function SelectCraftContent() {
       return hydrateDraftPromiseRef.current;
     }
 
+    const version = draftHydrationVersionRef.current;
     const hydratePromise = hydrateDraft()
-      .catch(handleHydrateDraftError)
+      .catch(() => {
+        if (version === draftHydrationVersionRef.current) handleHydrateDraftError();
+      })
       .finally(() => {
         if (hydrateDraftPromiseRef.current === hydratePromise) {
           hydrateDraftPromiseRef.current = null;
@@ -969,7 +998,10 @@ function SelectCraftContent() {
       void hydrateMyDesigns();
 
       return () => {
-        // The hydrate functions own their cancellation/identity checks.
+        // 返回后必须重新读取编辑器保存的草稿，失焦前的请求不再拥有首页状态。
+        draftHydrationVersionRef.current += 1;
+        hydrateDraftPromiseRef.current = null;
+        pendingDraftLoadRef.current = null;
       };
     }, [hydrateCatalogOptions, hydrateMyDesigns, runHydrateDraft])
   );
@@ -983,8 +1015,10 @@ function SelectCraftContent() {
   const selectedMaterialTitle =
     selectedMaterialLabel || getOptionTitleByKey(MATERIAL_OPTIONS, selectedMaterialKey);
   const materialValue = selectedMaterialTitle || undefined;
-  // 第 3 步只展示编辑器导出的最终合成图，不用原始素材冒充成品。
-  const latestDesignPreviewUri = diySummary?.renderedPreviewUri;
+  // 优先展示编辑器导出的合成图；若设备在原生图片回调过早时未能保存成图，
+  // 仍使用摘要里的素材预览，避免首页把已有 DIY 设计显示成空白。
+  const latestDesignPreviewUri =
+    diySummary?.renderedPreviewUri ?? diySummary?.coverPreviewUri;
   const designPreviewSource =
     diySummary?.hasEditorContent && latestDesignPreviewUri ? { uri: latestDesignPreviewUri } : undefined;
   const hasCompletedEffectStep = Boolean(selectedEffectKey || selectedEffectLabel || diySummary?.hasEffectSelection);
@@ -1317,8 +1351,9 @@ function SelectCraftContent() {
       setDraftTabs(nextDraftTabsResult.pendingDraftItems);
 
       if (remainingDrafts[0]?.draftId) {
-        await setActiveDiyDraftId(remainingDrafts[0].draftId);
-        setCurrentDraftId(remainingDrafts[0].draftId);
+        // 删除当前草稿后，顶部 tab 会切到第一条；必须复用完整的 tab
+        // 切换流程加载其内容，否则下方工作区仍显示已删除草稿的旧状态。
+        await handleSelectDraftTab(remainingDrafts[0].draftId);
         return;
       }
 

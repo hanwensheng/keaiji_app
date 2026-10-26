@@ -96,13 +96,13 @@ test('同类型元素更新和新回调不重建 handler；读取最新元素快
 
 test('图片保持比例缩放，文字独立缩放；禁用/点击能力变化重建识别器配置', () => {
   const h = harness(), log = [], opts = options(log);
-  const image = h.render(opts);
+  const image = h.render({ ...opts, element: { ...a, transform: { ...a.transform, rotation: 0 } } });
   image.resizeGesture.events.onStart(); image.resizeGesture.events.onUpdate({ translationX: 20, translationY: 0 });
   image.resizeGesture.events.onFinalize();
   assert.equal(log[1][0], 'update');
-  assert.ok(Math.abs(log[1][1].width - 110) < 1e-9);
-  assert.ok(Math.abs(log[1][1].height - 220) < 1e-9);
-  assert.ok(Math.abs(log[1][1].y) < 1e-9);
+  assert.ok(Math.abs(log[1][1].width - 102) < 1e-9);
+  assert.ok(Math.abs(log[1][1].height - 204) < 1e-9);
+  assert.ok(Math.abs(log[1][1].y - 16) < 1e-9);
   const text = h.render({ ...opts, element: { ...a, type: 'text' } });
   assert.notEqual(image.resizeGesture, text.resizeGesture);
   h.time(140); text.resizeGesture.events.onStart(); text.resizeGesture.events.onUpdate({ translationX: 20, translationY: 0 });
@@ -140,4 +140,36 @@ test('未启动/已结束识别器的 finalize 不结束其他手势事务，多
     drag(value).events.onFinalize();
   }
   assert.equal(log.filter(([name]) => name === 'finish').length, 6);
+});
+
+test('右上角手柄跨过横纵位移临界线时缩放连续，不从约 0.7 倍跳到 1.7 倍', () => {
+  const h = harness(), log = [];
+  const element = { ...a, transform: { x: 60, y: 100, width: 100, height: 700 / 3, rotation: 0 } };
+  const gesture = h.render({ ...options(log), element, gestureScale: 1 }).resizeGesture;
+  gesture.events.onStart();
+  gesture.events.onUpdate({ translationX: 69.9, translationY: 70 });
+  const before = log.at(-1)[1];
+  h.time(120); gesture.events.onUpdate({ translationX: 70.1, translationY: 70 });
+  const after = log.at(-1)[1];
+  assert.ok(Math.abs(after.width - before.width) < 0.2, '手指只移动 0.2，宽度不能突然变化约 100');
+  assert.ok(Math.abs(after.height / after.width - element.transform.height / element.transform.width) < 1e-9);
+});
+
+test('旋转后的右上角手柄沿自身对角线连续缩放，并固定对侧左下角', () => {
+  for (const rotation of [0, 45, 90, 180, 270]) {
+    const h = harness(), log = [];
+    const element = { ...a, transform: { ...a.transform, rotation } };
+    const cos = Math.cos(rotation * Math.PI / 180), sin = Math.sin(rotation * Math.PI / 180);
+    const gesture = h.render({ ...options(log), element }).resizeGesture;
+    gesture.events.onStart();
+    gesture.events.onUpdate({ translationX: 2 * (10 * cos + 20 * sin), translationY: 2 * (10 * sin - 20 * cos) });
+    gesture.events.onFinalize();
+    const next = log.at(-2)[1], before = element.transform;
+    assert.ok(Math.abs(next.width - 110) < 1e-9);
+    assert.ok(Math.abs(next.height - 220) < 1e-9);
+    const anchor = t => ({ x: t.x + t.width / 2 - t.width / 2 * cos - t.height / 2 * sin,
+      y: t.y + t.height / 2 - t.width / 2 * sin + t.height / 2 * cos });
+    assert.ok(Math.abs(anchor(before).x - anchor(next).x) < 1e-9);
+    assert.ok(Math.abs(anchor(before).y - anchor(next).y) < 1e-9);
+  }
 });

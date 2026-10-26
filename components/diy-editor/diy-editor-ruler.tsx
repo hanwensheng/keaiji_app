@@ -1,6 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Text, View } from 'react-native';
 
+import { DIY_IMAGE_MIN_SCALE, DIY_IMAGE_MAX_SCALE } from '@/features/diy/document/constants';
+
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 export type DiyEditorRulerMode = 'scale' | 'rotate';
@@ -16,30 +18,22 @@ type DiyEditorRulerProps = {
 
 const RULER_WIDTH = 375;
 const RULER_SIDE_INSET = 38;
-const RULER_TICK_GAP = 5;
-const RULER_TICK_COUNT = 201;
-export const DIY_EDITOR_MIN_SCALE = 0.3;
-export const DIY_EDITOR_MAX_SCALE = 3;
-const DIY_EDITOR_ROTATION_ZERO_SNAP_DISTANCE = 0.75;
-const DIY_EDITOR_SCALE_ZERO_SNAP_DISTANCE = 0.0125;
-const ROTATION_PIXELS_PER_DEGREE = 3.125;
-const SCALE_PIXELS_PER_PERCENT = 1.25;
+const RULER_TICK_COUNT = 401;
+export const DIY_EDITOR_MIN_SCALE = DIY_IMAGE_MIN_SCALE;
+export const DIY_EDITOR_MAX_SCALE = DIY_IMAGE_MAX_SCALE;
+const ROTATION_PIXELS_PER_DEGREE = 1.25;
+const ROTATION_DEGREES_PER_TICK = 3;
+const ZOOM_PIXELS_PER_OCTAVE = 100;
+// 0.1× / 10× 分别落在中心两侧第 80 格，均为每五格一根的长刻线。
+const SCALE_TICKS_PER_DECADE = 80;
 
 function normalizeRotation(value: number) {
-  if (!Number.isFinite(value)) {
-    return 0;
-  }
-
-  const normalizedValue = ((value % 360) + 360) % 360;
-  return normalizedValue <= DIY_EDITOR_ROTATION_ZERO_SNAP_DISTANCE ||
-    normalizedValue >= 360 - DIY_EDITOR_ROTATION_ZERO_SNAP_DISTANCE
-    ? 0
-    : normalizedValue;
+  if (!Number.isFinite(value)) return 0;
+  return ((value % 360) + 360) % 360;
 }
 
 function normalizeScale(value: number) {
-  const boundedValue = Math.max(DIY_EDITOR_MIN_SCALE, Math.min(DIY_EDITOR_MAX_SCALE, value));
-  return Math.abs(boundedValue - 1) <= DIY_EDITOR_SCALE_ZERO_SNAP_DISTANCE ? 1 : boundedValue;
+  return Math.max(DIY_EDITOR_MIN_SCALE, Math.min(DIY_EDITOR_MAX_SCALE, value));
 }
 
 export const DiyEditorRuler = memo(function DiyEditorRuler({
@@ -52,6 +46,7 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
 }: DiyEditorRulerProps) {
   const { scaleSize } = useDesignScale();
   const startValueRef = useRef(value);
+  const startDxRef = useRef(0);
   const latestValueRef = useRef(value);
   const draggingRef = useRef(false);
   const callbacksRef = useRef({ onBegin, onChange, onEnd });
@@ -64,17 +59,19 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
   const currentValue = draggingRef.current ? interactiveValue : value;
   const displayValue = mode === 'rotate'
     ? normalizeRotation(currentValue)
-    : (normalizeScale(currentValue) - 1) * 100;
+    : normalizeScale(currentValue);
   const rulerCenter = rulerWidth / 2;
-  const tickGap = scaleSize(RULER_TICK_GAP);
-  const pixelsPerUnit = scaleSize(
-    mode === 'rotate' ? ROTATION_PIXELS_PER_DEGREE : SCALE_PIXELS_PER_PERCENT
-  );
   const rotationPixelsPerDegree = Math.max(scaleSize(ROTATION_PIXELS_PER_DEGREE), 1);
-  const scalePixelsPerScaleUnit = Math.max(scaleSize(SCALE_PIXELS_PER_PERCENT * 100), 1);
-  const stripOffset = mode === 'rotate'
-    ? -(((displayValue * pixelsPerUnit) % (tickGap * 5)) + tickGap * 5) % (tickGap * 5)
-    : -displayValue * pixelsPerUnit;
+  const zoomPixelsPerOctave = Math.max(scaleSize(ZOOM_PIXELS_PER_OCTAVE), 1);
+  // 刻线与数值共用换算：缩放端点落在长刻线，旋转每小格 3°、每长格 15°。
+  const tickGap = mode === 'scale'
+    ? Math.log2(10) * zoomPixelsPerOctave / SCALE_TICKS_PER_DECADE
+    : rotationPixelsPerDegree * ROTATION_DEGREES_PER_TICK;
+  const valueOffset = mode === 'rotate'
+    ? -displayValue * rotationPixelsPerDegree
+    : -Math.log2(displayValue) * zoomPixelsPerOctave;
+  // 旋转可以跨越 360° 连续拖动；周期刻线保持铺满。缩放刻线按对数移动。
+  const stripOffset = mode === 'rotate' ? valueOffset % (tickGap * 5) : valueOffset;
 
   useEffect(() => {
     callbacksRef.current = { onBegin, onChange, onEnd };
@@ -92,9 +89,31 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
     setInteractiveValue(latestValueRef.current);
   }, [mode]);
 
-  const ticks = useMemo(
-    () => Array.from({ length: RULER_TICK_COUNT }, (_, index) => index - Math.floor(RULER_TICK_COUNT / 2)),
-    []
+  const tickMarks = useMemo(
+    () => Array.from({ length: RULER_TICK_COUNT }, (_, index) => {
+      const tick = index - Math.floor(RULER_TICK_COUNT / 2);
+      const major = tick % 5 === 0;
+      const tickWidth = scaleSize(major ? 1.5 : 1);
+      return (
+        <View
+          key={tick}
+          style={{
+            position: 'absolute',
+            left:
+              (tick + Math.floor(RULER_TICK_COUNT / 2)) * tickGap -
+              tickWidth / 2,
+            top: 0,
+            width: tickWidth,
+            height: scaleSize(major ? 18 : 12),
+            borderRadius: scaleSize(major ? 0.75 : 0.5),
+            backgroundColor: major
+              ? 'rgba(28,28,30,0.55)'
+              : 'rgba(28,28,30,0.18)',
+          }}
+        />
+      );
+    }),
+    [scaleSize, tickGap]
   );
 
   const panResponder = useMemo(
@@ -107,14 +126,22 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
         onPanResponderGrant: () => {
           draggingRef.current = true;
           startValueRef.current = latestValueRef.current;
+          startDxRef.current = 0;
           setInteractiveValue(startValueRef.current);
           callbacksRef.current.onBegin?.();
         },
         onPanResponderMove: (_event, gestureState) => {
-          const nextValue =
-            mode === 'rotate'
-              ? normalizeRotation(startValueRef.current - gestureState.dx / rotationPixelsPerDegree)
-              : normalizeScale(startValueRef.current - gestureState.dx / scalePixelsPerScaleUnit);
+          const dx = gestureState.dx - startDxRef.current;
+          const raw = mode === 'rotate'
+            ? startValueRef.current - dx / rotationPixelsPerDegree
+            : startValueRef.current * Math.pow(2, -dx / zoomPixelsPerOctave);
+          const nextValue = mode === 'rotate' ? normalizeRotation(raw) : normalizeScale(raw);
+          // 到达上下限后重设拖动起点，回拖立即响应，消除边界空拖。
+          if (mode === 'scale' && nextValue !== raw) {
+            startValueRef.current = nextValue;
+            startDxRef.current = gestureState.dx;
+          }
+          latestValueRef.current = nextValue;
           setInteractiveValue(nextValue);
           callbacksRef.current.onChange?.(nextValue);
         },
@@ -128,7 +155,7 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
         },
         onPanResponderTerminationRequest: () => false,
       }),
-    [disabled, mode, rotationPixelsPerDegree, scalePixelsPerScaleUnit]
+    [disabled, mode, rotationPixelsPerDegree, zoomPixelsPerOctave]
   );
 
   return (
@@ -137,7 +164,7 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
       collapsable={false}
       accessibilityRole="adjustable"
       accessibilityLabel={mode === 'rotate' ? '旋转刻度尺' : '缩放刻度尺'}
-      accessibilityValue={{ text: displayValue.toFixed(1) }}
+      accessibilityValue={{ text: displayValue.toFixed(1) + (mode === 'rotate' ? '°' : '×') }}
       onLayout={(event) => {
         const nextWidth = event.nativeEvent.layout.width;
         if (nextWidth > 0 && Math.abs(nextWidth - rulerWidth) > 0.5) {
@@ -161,35 +188,14 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
               width: (RULER_TICK_COUNT - 1) * tickGap,
               height: scaleSize(16),
             }}>
-            {ticks.map((tick) => {
-              const major = tick % 5 === 0;
-              const tickWidth = scaleSize(major ? 1.5 : 1);
-              return (
-                <View
-                  key={tick}
-                  style={{
-                    position: 'absolute',
-                    left:
-                      (tick + Math.floor(RULER_TICK_COUNT / 2)) * tickGap -
-                      tickWidth / 2,
-                    top: 0,
-                    width: tickWidth,
-                    height: scaleSize(major ? 18 : 12),
-                    borderRadius: scaleSize(major ? 0.75 : 0.5),
-                    backgroundColor: major
-                      ? 'rgba(28,28,30,0.55)'
-                      : 'rgba(28,28,30,0.18)',
-                  }}
-                />
-              );
-            })}
+            {tickMarks}
           </View>
 
-          {Math.abs(displayValue) > 0.05 ? (
+          {Math.abs(valueOffset) > 0.05 ? (
             <View
               style={{
                 position: 'absolute',
-                left: rulerCenter - scaleSize(1.5) - displayValue * pixelsPerUnit,
+                left: rulerCenter - scaleSize(1.5) + valueOffset,
                 top: scaleSize(20),
                 width: scaleSize(3),
                 height: scaleSize(3),
@@ -225,7 +231,7 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
             fontWeight: '500',
             textAlign: 'center',
           }}>
-          {displayValue.toFixed(1)}
+          {displayValue.toFixed(1)}{mode === 'rotate' ? '°' : '×'}
         </Text>
     </View>
   );
