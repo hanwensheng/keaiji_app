@@ -107,7 +107,7 @@ export const DIY_DEFAULT_TEXT_FONT_SIZE = 24;
  */
 export const DIY_MAX_TEXT_FONT_SIZE = 72;
 
-/** 文字内容上限，按 TextInput 的 UTF-16 单元口径统计。 */
+/** 文字内容上限，按用户感知的 Unicode 字符统计。 */
 export const DIY_MAX_TEXT_LENGTH = 100;
 
 /**

@@ -183,7 +183,7 @@ export function OrderDetailScreen() {
     displayStatus === "pending-shipment" && isFutureTime(refundDeadlineAt);
   const hasFooterActions =
     displayStatus === "pending-payment" ||
-    (displayStatus === "pending-shipment" && canRefundPendingShipment) ||
+    displayStatus === "pending-shipment" ||
     displayStatus === "pending-receive" ||
     displayStatus === "completed";
   const [expanded, setExpanded] = useState(false);
@@ -473,6 +473,17 @@ export function OrderDetailScreen() {
     });
   };
 
+  const handleRebuy = () => {
+    if (!order) {
+      return;
+    }
+
+    router.push({
+      pathname: "/order-confirm",
+      params: { orderId: order.orderId },
+    });
+  };
+
   if (!order) {
     return (
       <MinePageShell
@@ -590,16 +601,21 @@ export function OrderDetailScreen() {
               onRight={() => void handlePay()}
               disabled={paySubmitting}
             />
-          ) : displayStatus === "pending-shipment" &&
-            canRefundPendingShipment ? (
-            <RefundFooter
-              countdown={refundCountdown}
-              onPress={() => setRefundVisible(true)}
-            />
+          ) : displayStatus === "pending-shipment" ? (
+            <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: scaleSize(12) }}>
+              <OrderActionButton label="再买一单" onPress={handleRebuy} width={88} />
+              {canRefundPendingShipment ? (
+                <RefundFooter
+                  countdown={refundCountdown}
+                  onPress={() => setRefundVisible(true)}
+                />
+              ) : null}
+            </View>
           ) : displayStatus === "pending-receive" ? (
-            <PendingReceiveFooter
-              onPress={() => setConfirmReceiveVisible(true)}
-            />
+            <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: scaleSize(12) }}>
+              <OrderActionButton label="再买一单" onPress={handleRebuy} width={88} />
+              <PendingReceiveFooter onPress={() => setConfirmReceiveVisible(true)} />
+            </View>
           ) : displayStatus === "completed" ? (
             <TripleFooter
               labels={[
@@ -611,7 +627,6 @@ export function OrderDetailScreen() {
                       pathname: "/order-confirm",
                       params: { orderId: order.orderId },
                     }),
-                  variant: "ghost-red",
                 },
                 { text: "查看物流", onPress: handleViewLogistics },
               ]}

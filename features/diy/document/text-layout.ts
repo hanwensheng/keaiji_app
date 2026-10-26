@@ -8,22 +8,55 @@ export type DiyTextLayout = {
   longestLineWidth?: number;
 };
 
-/** 按 UTF-16 单元截断，同时避免留下孤立代理项。 */
+/** 将 Unicode 组合序列作为一个用户感知字符。 */
+export function splitDiyTextCharacters(text: string) {
+  const codePoints = Array.from(text);
+  const characters: string[] = [];
+  for (const codePoint of codePoints) {
+    const previous = characters[characters.length - 1];
+    const isJoiner = /^[\uFE0E\uFE0F\u200D\u20E3\u{1F3FB}-\u{1F3FF}]$/u.test(codePoint);
+    const joinsPreviousEmoji = previous?.endsWith('\u200D');
+    const isRegionalIndicator = /^[\u{1F1E6}-\u{1F1FF}]$/u.test(codePoint);
+    const previousIsRegionalIndicator = previous ? /^[\u{1F1E6}-\u{1F1FF}]$/u.test(previous) : false;
+    if (previous && (isJoiner || joinsPreviousEmoji || (isRegionalIndicator && previousIsRegionalIndicator))) {
+      characters[characters.length - 1] = previous + codePoint;
+    } else {
+      characters.push(codePoint);
+    }
+  }
+  return characters;
+}
+
+export function countDiyTextCharacters(text: string) {
+  return splitDiyTextCharacters(text).length;
+}
+
+/** 按用户感知字符截断，避免拆开 Emoji 代理对或组合序列。 */
 export function limitDiyTextLength(text: string, maxLength = DIY_MAX_TEXT_LENGTH) {
-  if (text.length <= maxLength) return text;
-  let result = text.slice(0, maxLength);
-  const last = result.charCodeAt(result.length - 1);
-  if (last >= 0xd800 && last <= 0xdbff) result = result.slice(0, -1);
-  return result;
+  const characters = splitDiyTextCharacters(text);
+  return characters.length <= maxLength ? text : characters.slice(0, maxLength).join('');
 }
 
 const LINE_BREAK_PATTERN = /\r?\n/;
+const TEXT_LAYOUT_HORIZONTAL_PADDING = 8;
+const EMOJI_WIDTH_RATIO = 1.35;
 
 /** 以 UTF-16 宽度估算：中/日/韩全角约一倍字号，连续 ASCII/数字约 0.62 倍。 */
 function measureTextWidth(text: string, fontSize: number) {
   let width = 0;
   for (const character of text) {
-    width += /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/.test(character)
+    // Variation selectors, emoji modifiers and ZWJ only modify the preceding
+    // glyph; counting them as standalone characters makes a mixed line wrap
+    // at the wrong place and lets the rendered emoji cross the text-box edge.
+    if (/^[\uFE0E\uFE0F\u200D\u20E3\u{1F3FB}-\u{1F3FF}]$/u.test(character)) continue;
+    if (/^[\u{1F000}-\u{1FAFF}\u2600-\u27BF]$/u.test(character)) {
+      width += fontSize * EMOJI_WIDTH_RATIO;
+      continue;
+    }
+    // Emoji and other supplementary symbols are rendered close to a full
+    // em by native/SVG fonts. Treat them as full-width so the calculated
+    // line never grows beyond the text box before the native glyph is drawn.
+    width += /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6\u{1F000}-\u{1FAFF}\u2600-\u27BF]/u.test(character)
       ? fontSize
       : fontSize * 0.62;
   }
@@ -63,7 +96,7 @@ export function createDiyTextLayout(params: {
 }): DiyTextLayout {
   const maxWidth = Math.max(params.maxWidth ?? DIY_CANVAS_WIDTH, DIY_MIN_ELEMENT_SIZE);
   // 将边缘余量计入宽度预算，不能在断行后额外突破画布宽度。
-  const contentWidth = Math.max(1, maxWidth - 2);
+  const contentWidth = Math.max(1, maxWidth - TEXT_LAYOUT_HORIZONTAL_PADDING);
   const sourceLines = limitDiyTextLength(params.text).split(LINE_BREAK_PATTERN);
   const lines = sourceLines.flatMap((line) => {
     if (measureTextWidth(line, params.fontSize) <= contentWidth) return [line];
@@ -71,7 +104,7 @@ export function createDiyTextLayout(params: {
   });
   const longestLineWidth = Math.max(...lines.map((line) => measureTextWidth(line, params.fontSize)), 0);
   return {
-    width: Math.min(maxWidth, Math.max(Math.ceil(longestLineWidth) + 2, DIY_MIN_ELEMENT_SIZE)),
+    width: Math.min(maxWidth, Math.max(Math.ceil(longestLineWidth) + TEXT_LAYOUT_HORIZONTAL_PADDING, DIY_MIN_ELEMENT_SIZE)),
     height: Math.max(Math.ceil(lines.length * params.fontSize * DIY_TEXT_LINE_HEIGHT_RATIO), DIY_MIN_ELEMENT_SIZE),
     lines,
   };
@@ -81,6 +114,21 @@ export function createDiyTextLayout(params: {
 export function getDiyTextLayout(element: DiyTextElement): DiyTextLayout {
   if (element.layoutLines) {
     const longestLineWidth = Math.max(...element.layoutLines.map((line) => measureTextWidth(line, element.fontSize)), 0);
+    // Older drafts may have persisted lines using the previous emoji width
+    // estimate. Reflow them at render time so an existing draft is corrected
+    // immediately instead of waiting for the user to edit the text again.
+    if (longestLineWidth + TEXT_LAYOUT_HORIZONTAL_PADDING > element.transform.width) {
+      const reflowed = createDiyTextLayout({
+        text: element.text,
+        fontSize: element.fontSize,
+        maxWidth: element.transform.width,
+      });
+      return {
+        ...reflowed,
+        width: element.transform.width,
+        height: element.transform.height,
+      };
+    }
     return {
       width: element.transform.width,
       height: element.transform.height,

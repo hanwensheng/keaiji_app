@@ -25,6 +25,7 @@ function harness(platform) {
       Keyboard: { addListener(name, callback) { listeners.set(name, callback); return { remove: () => listeners.delete(name) }; } } },
     'react-native-keyboard-controller': { KeyboardStickyView: 'Sticky', KeyboardController: { dismiss() { dismissCount++; return Promise.resolve(); } } },
     '@/features/diy/document/constants': { DIY_DEFAULT_TEXT: '点击编辑文字', DIY_MAX_TEXT_LENGTH: 100 },
+    '@/features/diy/document/text-layout': { countDiyTextCharacters: text => Array.from(text).length, limitDiyTextLength: text => Array.from(text).slice(0, 100).join('') },
   };
   const exports = {};
   const code = ts.transpileModule(readFileSync(new URL('./text-keyboard-input.tsx', import.meta.url), 'utf8'), {

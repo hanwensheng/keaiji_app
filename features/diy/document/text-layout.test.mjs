@@ -24,10 +24,10 @@ function load(path, dependencies = {}) {
 const constants = load('./constants.ts');
 const { createDiyTextLayout, getDiyTextLayout, limitDiyTextLength } = load('./text-layout.ts', { './constants': constants });
 
-test('字符限制按 UTF-16 计数且不拆分代理对', () => {
+test('字符限制按用户感知字符计数且不拆分 Emoji', () => {
   assert.equal(limitDiyTextLength('a'.repeat(101)).length, 100);
-  assert.equal(limitDiyTextLength('😀'.repeat(51)).length, 100);
-  assert.equal(limitDiyTextLength('😀'.repeat(50) + 'x'), '😀'.repeat(50));
+  assert.equal(limitDiyTextLength('😀'.repeat(101)), '😀'.repeat(100));
+  assert.equal(limitDiyTextLength('😀'.repeat(99) + 'x'), '😀'.repeat(99) + 'x');
 });
 
 test('中文长文本按画布宽度自动换行', () => {
@@ -54,7 +54,7 @@ test('手动换行与连续空行保留', () => {
 });
 
 test('截图中的数字中文混排及带空格长英文始终受宽度约束且不丢字符', () => {
-  for (const text of ['72378837377:737377737 二二二二特特特特点\n击了服了服了', 'ABC123'.repeat(8) + ' 中文混排', 'word ' + 'internationalization'.repeat(3)]) {
+  for (const text of ['72378837377:737377737 二二二二特特特特点\n击了服了服了', 'ABC123'.repeat(8) + ' 中文混排', 'word ' + 'internationalization'.repeat(3), '😀😀😀😀😀😀😀']) {
     for (const maxWidth of [100, constants.DIY_CANVAS_WIDTH]) {
       const layout = createDiyTextLayout({ text, fontSize: 24, maxWidth });
       assert.ok(layout.width <= maxWidth);
@@ -84,4 +84,11 @@ test('固定宽度布局沿用元素宽度，旧草稿无布局时即时推导',
   const persisted = getDiyTextLayout({ ...base, layoutLines: ['一', '二'], transform: { ...base.transform, height: 72 } });
   assert.deepEqual(persisted.lines, ['一', '二']);
   assert.equal(persisted.height, 72);
+});
+
+test('旧草稿中的 Emoji 长行会在渲染时重新分行', () => {
+  const base = { type: 'text', text: '中文💪💪💪💪', fontSize: 24, transform: { x: 0, y: 0, width: 100, height: 60 }, boxMode: 'fixed' };
+  const reflowed = getDiyTextLayout({ ...base, layoutLines: [base.text] });
+  assert.ok(reflowed.lines.length > 1);
+  assert.equal(reflowed.width, 100);
 });

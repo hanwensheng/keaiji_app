@@ -8,7 +8,8 @@ import {
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 
 import type { DiyTextElement } from '@/features/diy/document/types';
-import { DIY_DEFAULT_TEXT, DIY_MAX_TEXT_LENGTH } from '@/features/diy/document/constants';
+import { DIY_DEFAULT_TEXT } from '@/features/diy/document/constants';
+import { countDiyTextCharacters, limitDiyTextLength } from '@/features/diy/document/text-layout';
 
 type TextKeyboardInputProps = {
   element?: DiyTextElement;
@@ -84,9 +85,8 @@ export function TextKeyboardInput({
         accessibilityLabel='文字内容'
         editable={!disabled}
         multiline
-        maxLength={DIY_MAX_TEXT_LENGTH}
+        onChangeText={(text) => onChangeText(limitDiyTextLength(text))}
         value={element.text === DIY_DEFAULT_TEXT ? '' : element.text}
-        onChangeText={onChangeText}
         placeholder={DIY_DEFAULT_TEXT}
         placeholderTextColor='#999999'
         style={{
@@ -102,7 +102,7 @@ export function TextKeyboardInput({
           textAlignVertical: 'center',
         }}
       />
-      <Text style={{ marginTop: 4, alignSelf: 'flex-end', color: '#999999', fontSize: 12 }}>{element.text.length}/100</Text>
+      <Text style={{ marginTop: 4, alignSelf: 'flex-end', color: '#999999', fontSize: 12 }}>{countDiyTextCharacters(element.text)}/100</Text>
     </KeyboardStickyView>
   );
 }
