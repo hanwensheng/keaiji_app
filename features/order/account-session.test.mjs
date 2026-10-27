@@ -16,6 +16,7 @@ function runtime() {
       setItem: async (key, val) => values.set(key, val),
     } },
     react: {},
+    '@/features/catalog': {},
     'react-native': { Platform: { OS: 'ios' } },
     '@/api': { getAccessToken: () => token, apiEnv: {}, debugLog: () => {}, unwrapApiResult: r => r.data },
     '@/api/modules': { orderApi: { findPageBySearch: async () => {

@@ -566,7 +566,7 @@ function SelectCraftContent() {
     getSingleParam(params.draftId) ?? null
   );
   const [activeHomePrimaryTab, setActiveHomePrimaryTab] = useState<HomePrimaryTabKey>(
-    'craft'
+    getSingleParam(params.tab) === 'my-designs' ? 'my-designs' : 'craft'
   );
   const [currentModel, setCurrentModel] = useState(
     getSingleParam(params.model)?.trim() || '选择手机型号'
@@ -582,17 +582,6 @@ function SelectCraftContent() {
     craftMode?: 'single' | 'dual';
   }>({});
 
-  // 详情页返回时通过路由参数明确要求展示“我的设计”列表，避免恢复到旧的草稿页签。
-  useFocusEffect(
-    useCallback(() => {
-      if (getSingleParam(params.tab) !== 'my-designs') {
-        return;
-      }
-
-      setActiveHomePrimaryTab('my-designs');
-      router.setParams({ tab: undefined });
-    }, [params.tab, router])
-  );
   const [effectOptions, setEffectOptions] = useState<CatalogEffect[]>([]);
   const [materialOptions, setMaterialOptions] = useState<CatalogMaterial[]>([]);
   const [draftTabs, setDraftTabs] = useState<DiyDraftIndexItem[]>([]);
@@ -816,6 +805,7 @@ function SelectCraftContent() {
    */
   const hydrateDraft = useCallback(async () => {
     const hydrationVersion = draftHydrationVersionRef.current;
+    const returnToMyDesigns = getSingleParam(params.tab) === 'my-designs';
     const routeDraftId = getSingleParam(params.draftId) ?? undefined;
     const routeModel = getSingleParam(params.model)?.trim() || undefined;
     const nextDraftTabsResult = await hydrateDraftTabs();
@@ -855,7 +845,8 @@ function SelectCraftContent() {
       setDiySummary(null);
       setCanvasDraft(null);
       setPreviewModelAssets({});
-      setActiveHomePrimaryTab('craft');
+      setActiveHomePrimaryTab(returnToMyDesigns ? 'my-designs' : 'craft');
+      if (returnToMyDesigns) router.setParams({ tab: undefined });
       hasResolvedDraftOnceRef.current = true;
       setHasResolvedDraftOnce(true);
       return;
@@ -884,7 +875,11 @@ function SelectCraftContent() {
 
     // 首页实例从“我的设计”返回时，若激活草稿已被新增/切换，必须同步切回对应机型草稿 Tab。
     // 仅首次 hydrate 才切换会导致内容已经是新草稿，但顶部仍保留“我的设计”选中态。
-    if (
+    if (returnToMyDesigns) {
+      // 恢复草稿只更新工作区数据，不能覆盖详情页明确要求返回的列表页签。
+      setActiveHomePrimaryTab('my-designs');
+      router.setParams({ tab: undefined });
+    } else if (
       !hasResolvedDraftOnceRef.current ||
       nextDraft.draftId !== currentDraftIdRef.current ||
       routeDraftId
@@ -905,6 +900,7 @@ function SelectCraftContent() {
     params.draftId,
     params.model,
     params.submitOnReady,
+    params.tab,
     preserveSubmittedDraft,
     router,
     routeBrand,

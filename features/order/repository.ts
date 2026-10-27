@@ -39,6 +39,7 @@ import type {
 } from './types';
 import { isPaymentConfirmedOrderStatus } from './display-status';
 import { resolveDiyOrderUploads, createOrderUploadSourceSignature } from './print-image-upload';
+import { hasOrderPriceChanged } from './pricing';
 import { resolveOrderPaymentDeadlineAt } from './payment-deadline';
 
 const ORDER_RECORDS_STORAGE_KEY = 'order.records.v1';
@@ -1701,7 +1702,7 @@ export async function createPaidOrder(input: CreateOrderInput) {
 
   if (pendingDraftOrders.length > 0) {
     // 复用同草稿待支付订单(防重复下单/重复进确认页产生订单垃圾)的前提:
-    // 当前设计与创建该订单时完全一致。用设计签名比对,不能用草稿 updatedAt——
+    // 当前设计、报价、数量及收货信息与创建该订单时一致。用设计签名比对,不能用草稿 updatedAt——
     // 它会被合成状态写入、目录回填等与设计无关的保存刷新,
     // 导致"没改设计也被判过期、每次支付都新建订单"。
     // 扫描全部同草稿待支付单(而不是取第一笔):存在多笔(含历史过期单)时,
@@ -1713,7 +1714,14 @@ export async function createPaidOrder(input: CreateOrderInput) {
       ? createOrderDesignSignature(currentDraft)
       : undefined;
     const reusableOrder = currentDesignSignature
-      ? pendingDraftOrders.find((order) => order.product.designSignature === currentDesignSignature)
+      ? pendingDraftOrders.find((order) =>
+          order.product.designSignature === currentDesignSignature &&
+          !hasOrderPriceChanged(order.product, phaseOneInput.product) &&
+          order.quantity === phaseOneInput.quantity &&
+          order.address?.recipientName === phaseOneInput.address.recipientName &&
+          normalizePhoneNumber(order.address?.phone ?? '') === normalizePhoneNumber(phaseOneInput.address.phone) &&
+          ((order.address?.region ?? '') + (order.address?.addressLine ?? '')).trim() ===
+            (phaseOneInput.address.region + phaseOneInput.address.addressLine).trim())
       : undefined;
 
     if (reusableOrder) {

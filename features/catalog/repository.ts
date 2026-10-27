@@ -1,4 +1,5 @@
 import { debugLog, unwrapApiResult } from '@/api';
+import type { ApiRequestConfig } from '@/api/types';
 import { brandApi, modelApi, phoneCaseApi, printEffectApi } from '@/api/modules';
 import {
   extractRemoteArray,
@@ -360,7 +361,7 @@ export async function listCatalogEffects() {
   return deduplicated;
 }
 
-export async function getCatalogEffectById(effectId: string, fallback?: CatalogEffect) {
+export async function getCatalogEffectById(effectId: string, fallback?: CatalogEffect, config?: ApiRequestConfig) {
   if (!effectId) {
     return fallback ?? null;
   }
@@ -368,7 +369,7 @@ export async function getCatalogEffectById(effectId: string, fallback?: CatalogE
   let payload: unknown;
 
   try {
-    const result = await printEffectApi.findById(effectId);
+    const result = await printEffectApi.findById(effectId, config);
     payload = unwrapApiResult<unknown>(result, {
       allowEmpty: true,
       fallbackMessage: '加载效果详情失败。',
@@ -414,7 +415,7 @@ export async function listCatalogMaterials() {
   return deduplicated;
 }
 
-export async function getCatalogMaterialById(materialId: string, fallback?: CatalogMaterial) {
+export async function getCatalogMaterialById(materialId: string, fallback?: CatalogMaterial, config?: ApiRequestConfig) {
   if (!materialId) {
     return fallback ?? null;
   }
@@ -422,7 +423,7 @@ export async function getCatalogMaterialById(materialId: string, fallback?: Cata
   let payload: unknown;
 
   try {
-    const result = await phoneCaseApi.findById(materialId);
+    const result = await phoneCaseApi.findById(materialId, config);
     payload = unwrapApiResult<unknown>(result, {
       allowEmpty: true,
       fallbackMessage: '加载材质详情失败。',

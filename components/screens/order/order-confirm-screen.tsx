@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect, usePreventRemove } from '@react-navigation/native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter, router } from 'expo-router';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { getAccessToken } from '@/api';
 import { MinePageShell, MinePrimaryButton } from '@/components/mine';
@@ -13,7 +13,7 @@ import {
 } from '@/components/order';
 import type { AccountProfile } from '@/features/account';
 import { useAccountProfile, useSelectedOrderAddressId } from '@/features/account';
-import { getCatalogEffectById, getCatalogMaterialById } from '@/features/catalog';
+import { hasOrderPriceChanged, resolveLatestOrderProductPrices } from '@/features/order/pricing';
 import { loadDiyDraft } from '@/features/diy/draft';
 import { getDiyOrderPreviewUri } from '@/features/order/draft-preview';
 import { isDiyExportFileAvailable } from '@/features/diy/export/files';
@@ -94,58 +94,15 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
   };
 }
 
-/**
- * 「再买一单」(orderId 入口)的价格刷新：订单快照里存的是下单那一刻的旧价。
- * 复购需按快照携带的 effectId/materialId/isRing 反查目录最新配置价,
- * 重算 effectPrice + 材质价并重建 product,保证确认页展示与下单载荷都是最新价。
- * 目录 findById 全部失败(如效果/材质已下架)时保留订单快照原价,不阻断复购。
- */
-async function resolveLatestOrderProductPrices(base: OrderProductSnapshot): Promise<OrderProductSnapshot> {
-  const effectId = base.effectId?.trim();
-  const materialId = base.materialId?.trim();
-
-  if (!effectId && !materialId) {
-    return base;
-  }
-
-  const [effectResult, materialResult] = await Promise.allSettled([
-    effectId ? getCatalogEffectById(effectId) : Promise.resolve(null),
-    materialId ? getCatalogMaterialById(materialId) : Promise.resolve(null),
-  ]);
-  const effect = effectResult.status === 'fulfilled' ? effectResult.value : null;
-  const material = materialResult.status === 'fulfilled' ? materialResult.value : null;
-
-  if (!effect && !material) {
-    return base;
-  }
-
-  const updated: OrderProductSnapshot = { ...base };
-
-  if (effect?.price !== undefined) {
-    updated.effectPrice = toSafeRemoteNumber(effect.price);
-  }
-
-  if (material) {
-    const casePrice = toSafeRemoteNumber(material.casePrice);
-    const ringPrice = toSafeRemoteNumber(material.ringPrice);
-    // 复购沿用订单既定磁环规格;历史快照无 isRing 时才按材质 ringPrice 推断。
-    const isRing =
-      base.isRing === 0 || base.isRing === 1 ? base.isRing === 1 : ringPrice > 0;
-    updated.materialBasePrice = casePrice;
-    updated.materialRingPrice = ringPrice;
-    updated.isRing = isRing ? 1 : 0;
-    updated.materialPrice = isRing ? Number((casePrice + ringPrice).toFixed(2)) : casePrice;
-  }
-
-  const effectPrice = toSafeRemoteNumber(updated.effectPrice);
-  const materialPrice = toSafeRemoteNumber(updated.materialPrice);
-  const totalPrice = Number((effectPrice + materialPrice).toFixed(2));
-
-  return {
-    ...updated,
-    unitSalePrice: totalPrice,
-    unitOriginalPrice: totalPrice,
-  };
+function confirmPriceChange(previous: OrderProductSnapshot, latest: OrderProductSnapshot): Promise<boolean> {
+  return new Promise((resolve) => {
+    Alert.alert('价格变更',
+      '商品价格更新：¥' + latest.unitSalePrice.toFixed(2) ,
+      [
+        { text: '重新下单', style: 'cancel', onPress: () => router.back() },
+        { text: '继续支付', onPress: () => resolve(true) },
+      ], { cancelable: false });
+  });
 }
 
 function formatPrice(amount: number) {
@@ -160,17 +117,15 @@ export function OrderConfirmScreen() {
   const draftId = pickFirstParam(params.draftId);
   const orderId = pickFirstParam(params.orderId);
   // 下单页只需要这一条订单；草稿入口不需要订单，传 null 避免加载订单列表。
-  const { orders, createOrder, refreshDetail } = useOrders({ orderDetailId: orderId ?? null });
+  const { orders, createOrder } = useOrders({ orderDetailId: orderId ?? null });
   const { showToast } = useTransientToast();
   const [draftHydrated, setDraftHydrated] = useState(false);
   const [failedPreviewUri, setFailedPreviewUri] = useState<string>();
   const [product, setProduct] = useState<OrderProductSnapshot | null>(null);
   const [isSyncingLatestPrice, setIsSyncingLatestPrice] = useState(false);
-  // 记录最近一次已按「订单+价格构成」同步过最新价,避免订单列表因静默刷新
-  // 更新引用后重复触发 findById 取价。
-  const syncedSyncKeyRef = useRef<string | null>(null);
-  // 订单不在本地最近 100 条内时按订单号补拉一次，避免“再买一单”取不到订单快照。
-  const detailFetchedOrderIdRef = useRef<string | null>(null);
+  const acceptedProductRef = useRef<OrderProductSnapshot | null>(null);
+  const loadedSourceRef = useRef('');
+  const orderProduct = draftId ? undefined : orders.find((item) => item.orderId === orderId)?.product;
   const [paySubmitting, setPaySubmitting] = useState(false);
   const paySubmittingRef = useRef(false);
   const addressSelectionKey = `order-confirm:${orderId ?? draftId ?? 'new'}`;
@@ -184,7 +139,7 @@ export function OrderConfirmScreen() {
   // 同步最新价格期间禁付,避免用户按订单旧价快照发起支付。
   const needsPreviewRecovery = Boolean(draftId && draftHydrated &&
     (!product?.previewUri || failedPreviewUri === product.previewUri));
-  const isPayDisabled = paySubmitting || !hasAddress || isSyncingLatestPrice ||
+  const isPayDisabled = paySubmitting || !product || !hasAddress || isSyncingLatestPrice ||
     Boolean(draftId && (!draftHydrated || needsPreviewRecovery));
   const quantity = 1;
 
@@ -194,89 +149,64 @@ export function OrderConfirmScreen() {
         return;
       }
 
-      const fallbackReturnTo = draftId ? `/order-confirm?draftId=${encodeURIComponent(draftId)}` : '/home';
+      const fallbackReturnTo = draftId ? `/order-confirm?draftId=${encodeURIComponent(draftId)}` : orderId ? '/order-confirm?orderId=' + encodeURIComponent(orderId) : '/home';
       router.replace({
         pathname: '/mine-login',
         params: {
           returnTo: fallbackReturnTo,
         },
       });
-    }, [draftId, router])
+    }, [draftId, orderId, router])
   );
 
   useFocusEffect(
     useCallback(() => {
-      if (!getAccessToken()) {
-        return;
-      }
-
+      // 微信返回或仓储广播不重置正在支付的商品和预览。
+      if (!getAccessToken() || paySubmittingRef.current) return;
       let disposed = false;
-
-      if (draftId) {
+      const sourceKey = draftId ? 'draft:' + draftId : 'order:' + (orderId ?? '');
+      if (loadedSourceRef.current !== sourceKey) {
+        loadedSourceRef.current = sourceKey;
+        acceptedProductRef.current = null;
+        setProduct(null);
         setDraftHydrated(false);
         setFailedPreviewUri(undefined);
-        setProduct(null);
-        void loadDiyDraft(draftId).then((draft) => {
-          if (!disposed) {
-            setProduct(getProductSourceFromDraft(draft));
-            setDraftHydrated(true);
-          }
-        }).catch(() => {
-          if (!disposed) { setProduct(null); setDraftHydrated(true); }
-        });
-        return () => {
-          disposed = true;
-        };
       }
-
-      if (!orderId) {
-        setProduct(null);
-        return;
-      }
-
-      const targetOrder = orders.find((item) => item.orderId === orderId);
-
-      if (!targetOrder) {
-        // 补拉成功后 useOrders 的 orders 会更新，本 effect 随之重跑并重新查找；
-        // 用 ref 保证同一订单只补拉一次，避免失败时反复请求。
-        if (detailFetchedOrderIdRef.current !== orderId) {
-          detailFetchedOrderIdRef.current = orderId;
-          void refreshDetail(orderId).catch(() => undefined);
-        }
-        setProduct(null);
-        setIsSyncingLatestPrice(false);
-        return;
-      }
-
-      const snapshot = targetOrder.product;
-      const syncKey = [
-        orderId,
-        snapshot.effectId ?? '',
-        snapshot.materialId ?? '',
-        snapshot.isRing ?? '',
-        snapshot.effectPrice ?? '',
-        snapshot.materialPrice ?? '',
-      ].join(':');
-
-      if (syncedSyncKeyRef.current === syncKey) {
-        return;
-      }
-
-      // 先用订单快照渲染,再异步按目录最新价重建(价格同则页面无感;有调价则跳变到最新价)。
-      setProduct(snapshot);
       setIsSyncingLatestPrice(true);
-      void resolveLatestOrderProductPrices(snapshot).then((refreshed) => {
-        if (!disposed) {
-          syncedSyncKeyRef.current = syncKey;
-          setProduct(refreshed);
-          setIsSyncingLatestPrice(false);
+      void (async () => {
+        try {
+          const base = draftId ? getProductSourceFromDraft(await loadDiyDraft(draftId)) : orderProduct;
+          if (disposed) return;
+          if (draftId) setDraftHydrated(true);
+          if (!base) { setProduct(null); return; }
+          setProduct(base);
+          let latest = await resolveLatestOrderProductPrices(base);
+          if (disposed) return;
+          setProduct(latest);
+          let previous = acceptedProductRef.current ?? base;
+          while (hasOrderPriceChanged(previous, latest)) {
+            if (!await confirmPriceChange(previous, latest) || disposed) {
+              if (!disposed) acceptedProductRef.current = previous;
+              return;
+            }
+            previous = latest;
+            acceptedProductRef.current = latest;
+            latest = await resolveLatestOrderProductPrices(latest);
+            if (disposed) return;
+            setProduct(latest);
+          }
+          acceptedProductRef.current = latest;
+        } catch (error) {
+          if (!disposed) showToast(error instanceof Error ? error.message : '价格核对失败，请点击支付重试');
+        } finally {
+          if (!disposed) {
+            if (draftId) setDraftHydrated(true);
+            setIsSyncingLatestPrice(false);
+          }
         }
-      });
-
-      return () => {
-        disposed = true;
-      };
-    }, [draftId, orderId, orders, refreshDetail])
+      })();
+      return () => { disposed = true; };
+    }, [draftId, orderId, orderProduct, showToast])
   );
 
   const goodsAmount = Number(((product?.unitSalePrice ?? 0) * quantity).toFixed(2));
@@ -286,7 +216,7 @@ export function OrderConfirmScreen() {
   usePreventRemove(paySubmitting, () => undefined);
 
   const handlePayNow = async () => {
-    if (paySubmittingRef.current) {
+    if (paySubmittingRef.current || isSyncingLatestPrice) {
       return;
     }
 
@@ -307,6 +237,18 @@ export function OrderConfirmScreen() {
     try {
       paySubmittingRef.current = true;
       setPaySubmitting(true);
+      let latestProduct = await resolveLatestOrderProductPrices(product);
+      setProduct(latestProduct);
+      let previous = acceptedProductRef.current ?? product;
+      while (hasOrderPriceChanged(previous, latestProduct)) {
+        if (!await confirmPriceChange(previous, latestProduct)) return;
+        // 用户读弹窗期间仍可能调价；确认后重查，不能支付弹窗打开时的旧报价。
+        previous = latestProduct;
+        acceptedProductRef.current = latestProduct;
+        latestProduct = await resolveLatestOrderProductPrices(latestProduct);
+        setProduct(latestProduct);
+      }
+      acceptedProductRef.current = latestProduct;
       const nextOrder = await createOrder({
         // draftId 入口 = 下单当前草稿:绑定活草稿；订单收口上传编辑器导出的设计图，
         // 定位图合成由管理端完成。
@@ -314,7 +256,7 @@ export function OrderConfirmScreen() {
         // 从订单商品快照复用商品 ID 与远端印刷图,不受活草稿后续编辑影响。
         sourceDraftId: draftId ? product.draftId : undefined,
         quantity,
-        product,
+        product: latestProduct,
         address: activeAddress,
         coupon: undefined,
       });

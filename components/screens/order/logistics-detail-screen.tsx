@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect } from '@react-navigation/native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { MinePageShell } from '@/components/mine';
 import {
-  OrderActionButton,
   OrderExpandArrowIcon,
   OrderInfoRow,
   OrderLocationIcon,
@@ -72,7 +71,6 @@ function maskPhone(phone: string) {
 }
 
 export function LogisticsDetailScreen() {
-  const router = useRouter();
   const safeBack = useSafeRouterBack('/mine-orders');
   const params = useLocalSearchParams<{ orderId?: string | string[] }>();
   const { scaleSize } = useDesignScale();
@@ -324,18 +322,18 @@ export function LogisticsDetailScreen() {
           <OrderProductHeader
             order={order}
             compact
-            bottomActions={
-              <OrderActionButton
-                label="再买一单"
-                size="large"
-                onPress={() =>
-                  router.push({
-                    pathname: '/order-confirm',
-                    params: { orderId: order.orderId },
-                  })
-                }
-              />
-            }
+            // bottomActions={
+            //   <OrderActionButton
+            //     label="再买一单"
+            //     size="large"
+            //     onPress={() =>
+            //       router.push({
+            //         pathname: '/order-confirm',
+            //         params: { orderId: order.orderId },
+            //       })
+            //     }
+            //   />
+            // }
           />
 
           <View
