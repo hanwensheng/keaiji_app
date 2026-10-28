@@ -93,3 +93,31 @@ test('失焦前请求晚到时不能覆盖返回后的草稿，返回会重新�
     assert.equal(h.context.activeId, 'B', '旧请求也不能写回激活草稿 ID');
   }
 });
+
+test('支付后列表返回跨多次恢复保留列表页签，即使排除已支付草稿后恢复目标变化', async () => {
+  const h = harness({ tab: 'my-designs', draftId: 'paid', preserveSubmittedDraft: '1' });
+  h.context.preserveSubmittedDraft = true;
+  await h.context.hydrate();
+  assert.equal(h.state.setActiveHomePrimaryTab, 'my-designs');
+  assert.equal(h.params.tab, 'my-designs');
+  assert.equal(h.params.draftId, undefined);
+  assert.equal(h.params.preserveSubmittedDraft, undefined);
+  h.context.preserveSubmittedDraft = false;
+  h.context.hasResolvedDraftOnceRef.current = true;
+  h.context.currentDraftIdRef.current = 'paid';
+  h.context.activeId = 'B';
+  await h.context.hydrate();
+  assert.equal(h.state.setCurrentDraftId, 'B');
+  assert.equal(h.state.setActiveHomePrimaryTab, 'my-designs');
+  assert.equal(h.params.tab, 'my-designs');
+});
+
+test('仅有已支付草稿且已被排除时返回列表，不因旧 draftId replace 首页', async () => {
+  const h = harness({ tab: 'my-designs', draftId: 'paid' });
+  h.context.restore = async () => null;
+  h.context.router.replace = () => assert.fail('返回列表不应重定向');
+  await h.context.hydrate();
+  assert.equal(h.state.setCurrentDraftId, null);
+  assert.equal(h.state.setActiveHomePrimaryTab, 'my-designs');
+  assert.equal(h.params.tab, 'my-designs');
+});

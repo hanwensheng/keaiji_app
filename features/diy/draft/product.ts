@@ -16,10 +16,10 @@ export function applyDraftProductSelection(draft: DiyDraft, patch: Partial<DiyDr
 
   draft.product = { ...draft.product, ...patch };
   if (effectChanged) {
-    clearDesign(draft);
-    clearMaterial(draft);
+    clearDraftEditorContent(draft);
+    clearDraftMaterialSelection(draft);
   } else if (materialChanged) {
-    clearDesign(draft);
+    clearDraftEditorContent(draft);
   } else if (previewChanged) {
     invalidateOutput(draft);
   }

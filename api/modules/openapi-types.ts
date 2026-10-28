@@ -354,12 +354,15 @@ export type BizPopularDesignBeanAO = {
 };
 
 export type BizPopularDesignBeanVO = {
+  backImg?: string;
   brandId?: ApiId;
   brandName?: string;
+  frontImg?: string;
   gmtCreate?: string;
   gmtModified?: string;
   isShow?: number;
   modelId?: ApiId;
+  modelLink3d?: string;
   modelName?: string;
   phoneCaseId?: ApiId;
   phoneCaseLink3d?: string;

@@ -1,10 +1,11 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect, usePreventRemove } from '@react-navigation/native';
-import { useLocalSearchParams, useRouter, router } from 'expo-router';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { getAccessToken } from '@/api';
 import { MinePageShell, MinePrimaryButton } from '@/components/mine';
+import { DiyMissingForegroundDialog } from '@/components/diy-editor/diy-missing-foreground-dialog';
 import {
   OrderAddressSummary,
   OrderPaymentRow,
@@ -94,17 +95,6 @@ function getProductSourceFromDraft(draft: Awaited<ReturnType<typeof loadDiyDraft
   };
 }
 
-function confirmPriceChange(previous: OrderProductSnapshot, latest: OrderProductSnapshot): Promise<boolean> {
-  return new Promise((resolve) => {
-    Alert.alert('价格变更',
-      '商品价格更新：¥' + latest.unitSalePrice.toFixed(2) ,
-      [
-        { text: '重新下单', style: 'cancel', onPress: () => router.back() },
-        { text: '继续支付', onPress: () => resolve(true) },
-      ], { cancelable: false });
-  });
-}
-
 function formatPrice(amount: number) {
   return amount.toFixed(2);
 }
@@ -123,6 +113,8 @@ export function OrderConfirmScreen() {
   const [failedPreviewUri, setFailedPreviewUri] = useState<string>();
   const [product, setProduct] = useState<OrderProductSnapshot | null>(null);
   const [isSyncingLatestPrice, setIsSyncingLatestPrice] = useState(false);
+  const [priceChangeProduct, setPriceChangeProduct] = useState<OrderProductSnapshot | null>(null);
+  const priceChangeResolverRef = useRef<((accepted: boolean) => void) | null>(null);
   const acceptedProductRef = useRef<OrderProductSnapshot | null>(null);
   const loadedSourceRef = useRef('');
   const orderProduct = draftId ? undefined : orders.find((item) => item.orderId === orderId)?.product;
@@ -133,6 +125,37 @@ export function OrderConfirmScreen() {
   const activeAddress =
     profile?.addresses.find((address) => address.id === selectedAddressId) ?? getDefaultAddress(profile ?? null);
   const hasAddress = Boolean(activeAddress);
+
+  const confirmPriceChange = useCallback((previous: OrderProductSnapshot | undefined, latest?: OrderProductSnapshot) => {
+    const nextProduct = latest ?? previous;
+    if (!nextProduct) {
+      return Promise.resolve(false);
+    }
+    return new Promise<boolean>((resolve) => {
+      priceChangeResolverRef.current = resolve;
+      setPriceChangeProduct(nextProduct);
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      priceChangeResolverRef.current?.(false);
+      priceChangeResolverRef.current = null;
+    };
+  }, []);
+
+  const handlePriceChangeCancel = useCallback(() => {
+    priceChangeResolverRef.current?.(false);
+    priceChangeResolverRef.current = null;
+    setPriceChangeProduct(null);
+    router.back();
+  }, [router]);
+
+  const handlePriceChangeConfirm = useCallback(() => {
+    priceChangeResolverRef.current?.(true);
+    priceChangeResolverRef.current = null;
+    setPriceChangeProduct(null);
+  }, []);
 
   // 支付确认页不负责工厂图合成；立即支付只提交编辑器导出的设计图，
   // 定位图合成由管理端完成。
@@ -185,7 +208,7 @@ export function OrderConfirmScreen() {
           setProduct(latest);
           let previous = acceptedProductRef.current ?? base;
           while (hasOrderPriceChanged(previous, latest)) {
-            if (!await confirmPriceChange(previous, latest) || disposed) {
+            if (!await confirmPriceChange(undefined, latest) || disposed) {
               if (!disposed) acceptedProductRef.current = previous;
               return;
             }
@@ -206,7 +229,7 @@ export function OrderConfirmScreen() {
         }
       })();
       return () => { disposed = true; };
-    }, [draftId, orderId, orderProduct, showToast])
+    }, [confirmPriceChange, draftId, orderId, orderProduct, showToast])
   );
 
   const goodsAmount = Number(((product?.unitSalePrice ?? 0) * quantity).toFixed(2));
@@ -281,11 +304,7 @@ export function OrderConfirmScreen() {
           pathname: '/order-success',
           params: {
             orderId: nextOrder.orderId,
-            // Keep the completed design's workspace available for the
-            // immediate return to Home. The Home screen removes paid drafts
-            // from normal editable tabs, so this explicit return context is
-            // required to avoid a page with no active tab.
-            draftId: product.draftId ?? draftId ?? '',
+
           },
         });
         return;
@@ -544,6 +563,16 @@ export function OrderConfirmScreen() {
           </OrderSectionCard>
         </ScrollView>
       </MinePageShell>
+      <DiyMissingForegroundDialog
+        visible={priceChangeProduct !== null}
+        title="价格变更"
+        message={priceChangeProduct ? '商品价格更新：¥' + priceChangeProduct.unitSalePrice.toFixed(2) : undefined}
+        cancelLabel="取消"
+        confirmLabel="继续支付"
+        submitting={false}
+        onCancel={handlePriceChangeCancel}
+        onConfirm={handlePriceChangeConfirm}
+      />
     </>
   );
 }

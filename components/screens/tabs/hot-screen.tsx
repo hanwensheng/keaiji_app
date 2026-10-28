@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import type { ParamListBase } from '@react-navigation/native';
 import {
   Image,
   Pressable,
@@ -7,7 +9,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -25,6 +27,9 @@ const HOT_TOP_GAP = 10;
 
 export function HotWorksScreen() {
   const router = useRouter();
+  const navigation = useNavigation<BottomTabNavigationProp<ParamListBase>>();
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const requestVersion = useRef(0);
   const insets = useSafeAreaInsets();
   const { scaleSize } = useDesignScale();
   const { width: screenWidth } = useWindowDimensions();
@@ -38,15 +43,24 @@ export function HotWorksScreen() {
   const [isSwitchingTab, setIsSwitchingTab] = useState(false);
 
   useEffect(() => {
+    return navigation.addListener('tabPress', () => {
+      // 切入由 focus 加载；已在热门页时，再次点击也刷新。
+      if (navigation.isFocused()) setRefreshVersion(version => version + 1);
+    });
+  }, [navigation]);
+
+  useFocusEffect(useCallback(() => {
     let isMounted = true;
+    const version = ++requestVersion.current;
 
     setLoading(true);
+    setIsSwitchingTab(false);
 
     async function loadInitialData() {
       try {
         const nextCategories = await listHotWorkCategories();
 
-        if (!isMounted) {
+        if (!isMounted || version !== requestVersion.current) {
           return;
         }
 
@@ -56,11 +70,13 @@ export function HotWorksScreen() {
 
         const nextItems = await listHotWorkItems(nextSelectedTagId);
 
-        if (!isMounted) {
+        if (!isMounted || version !== requestVersion.current) {
           return;
         }
 
         setItems(nextItems);
+      } catch {
+        // 接口错误由网络层提示，保留已展示数据供下一次点击重试。
       } finally {
         if (isMounted) {
           setLoading(false);
@@ -72,8 +88,11 @@ export function HotWorksScreen() {
 
     return () => {
       isMounted = false;
+      requestVersion.current++;
     };
-  }, []);
+    // 重复点击当前 Tab 时，也需要重新执行当前 focus 的加载与清理。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshVersion]));
 
   const activeTagId = selectedTagId;
 
@@ -84,12 +103,15 @@ export function HotWorksScreen() {
 
     setSelectedTagId(tagId);
     setIsSwitchingTab(true);
+    const version = ++requestVersion.current;
 
     try {
       const nextItems = await listHotWorkItems(tagId);
-      setItems(nextItems);
+      if (version === requestVersion.current) setItems(nextItems);
+    } catch {
+      // 接口错误由网络层提示。
     } finally {
-      setIsSwitchingTab(false);
+      if (version === requestVersion.current) setIsSwitchingTab(false);
     }
   }
 

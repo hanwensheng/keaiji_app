@@ -131,3 +131,27 @@
 iOS/Android Simulator 的游客回跳、短信登录、调价弹窗截图、真实微信切换的图片连续性和取消返回均未完成：当前会话未提供技能要求的 mcp__node_repl__js / computer-use:computer-use，现有桌面驱动 status 返回 daemonRunning=false。自动化验证不能替代视觉及原生支付验证，也没有发起真实金融支付。
 
 技能要求的 scripts/impact-report.sh 在当前仓库不存在，影响域由调用链人工核对：订单确认页面、订单金额及待支付复用；目录详情只读；DIY 仅使用既有读写/上传绑定能力；认证仅修复 returnTo。
+
+## 2026-10-28 调价弹窗与退款窗口更新
+
+以下内容取代上文旧弹窗文案及取消行为描述：
+
+- 订单确认页复用 `DiyMissingForegroundDialog` 样式显示“价格变更”，正文展示本轮最新商品单价，按钮为“取消”和“继续支付”。取消先结束等待、关闭弹窗，再返回上一页；继续支付接受本轮报价，仍按既有循环重新核价。组件新增可选标题、正文及按钮文案，原有缺图确认默认行为保留。
+- 页面卸载时结束未完成的报价确认 Promise。支付操作的 ref/UI 锁保持生效；等待用户选择时弹窗按钮保持可用，避免支付前调价导致所有按钮禁用、流程无法继续。新增回归测试直接执行生产确认回调及弹窗 JSX，覆盖确认和取消。
+- 订单列表、详情和订单仓储的待发货退款期限缺省值，由支付后 2 小时调整为 30 分钟；服务端明确返回 `refundDeadlineAt` 时仍优先使用服务端值。现有缓存中的明确期限不作迁移。
+- 待支付倒计时继续使用领域层生成的 `paymentDeadlineAt`。提交核对时移除详情页重复加 30 分钟的显示计算，确保列表与详情在同一时间归零；不修改系统 `closeWaitTime` 配置或支付过期状态判断。移除详情页倒计时调试日志。
+- 支付成功页返回“我的设计”的导航更新及验收边界见 [编辑器与首页返回记录](../diy-rebuild/editor-tabs-and-transform.md)。热门作品接口与刷新更新见 [热门作品专项记录](./hot-works-model-and-refresh.md)。
+
+本次为 JS/TS、接口字段映射及文档变更，没有修改原生模块、GLB 或 WebView Runtime，故无需重建原生包或生成 viewer bundle；没有新增持久化 key，也没有调整印刷图上传协议。
+
+### 本次提交验证
+
+执行 `npm run lint`、`npx tsc --noEmit`、`git diff HEAD --check`，并运行以下受影响回归：
+
+```bash
+node --test features/diy/draft/storage.test.mjs components/screens/craft/select-craft-restore.test.mjs components/screens/craft/my-design-detail-navigation.test.mjs components/screens/order/order-success-navigation.test.mjs components/screens/order/order-confirm-payment.test.mjs components/screens/order/order-countdown.test.mjs features/order/pricing.test.mjs features/order/account-session.test.mjs features/order/print-image-upload.test.mjs components/screens/tabs/hot-screen.test.mjs features/hot-works/data.test.mjs
+```
+
+本轮未进行 iOS/Android Simulator 游客/短信登录、真实微信返回、价格弹窗视觉、退款临界时间、热门作品双层 3D 和返回手势交互验收，也未生成新的 UI 截图：当前工具列表没有模拟器技能要求的 `mcp__node_repl__js` / `computer-use:computer-use` 接口。自动化结果仅覆盖代码与模拟边界，不代表原生支付及视觉验收；本轮未发起真实支付。
+
+最终结果：以上 117 项自动化测试全部通过；TypeScript 通过；lint 为 0 错误、19 个既有警告；差异空白检查通过。草稿故障注入测试中的文件读取/预览失败日志为预期分支，相关用例通过。

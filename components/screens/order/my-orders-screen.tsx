@@ -1,9 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
-import { SvgXml } from 'react-native-svg';
+import { useEffect, useRef, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import {
+  ActivityIndicator,
+  RefreshControl,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
+import { SvgXml } from "react-native-svg";
 
-import { MinePageShell } from '@/components/mine';
+import { MinePageShell } from "@/components/mine";
 import {
   DeleteOrderSheet,
   getOrderStatusLabel,
@@ -19,8 +25,8 @@ import {
   OrderSelectionRow,
   OrderStatusTabs,
   useCountdownLabel,
-} from '@/components/order';
-import type { OrderRecord, OrderTabKey } from '@/features/order';
+} from "@/components/order";
+import type { OrderRecord, OrderTabKey } from "@/features/order";
 import {
   canDeleteOrderByStatus,
   getDisplayOrderStatus,
@@ -30,10 +36,10 @@ import {
   isPendingPaymentOrderError,
   useOrderStatusClock,
   usePagedOrders,
-} from '@/features/order';
-import { useDesignScale } from '@/hooks/use-design-scale';
-import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
-import { useTransientToast } from '@/hooks/use-transient-toast';
+} from "@/features/order";
+import { useDesignScale } from "@/hooks/use-design-scale";
+import { useSafeRouterBack } from "@/hooks/use-safe-router-back";
+import { useTransientToast } from "@/hooks/use-transient-toast";
 
 const ORDER_EMPTY_STATE_SVG = `
 <svg width="137" height="137" viewBox="0 0 137 137" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -52,32 +58,34 @@ const ORDER_EMPTY_STATE_SVG = `
 <path d="M57.9998 97.2303L15.4241 85.5218L29.9135 61.6562L73.3818 72.9253L57.9998 97.2303ZM18.3083 84.3716L57.1629 95.0578L70.4327 74.0856L30.7924 63.8023L18.3083 84.3716Z" fill="#D1D1D1"/>
 </svg>
 `;
-const PENDING_SHIPMENT_REFUND_WINDOW_MS = 2 * 60 * 60 * 1000;
+const PENDING_SHIPMENT_REFUND_WINDOW_MS = 30 * 60 * 1000;
 
 function pickFirstParam(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value;
 }
 
 function formatPayableAmount(value: unknown) {
-  if (typeof value === 'number' && Number.isFinite(value)) {
+  if (typeof value === "number" && Number.isFinite(value)) {
     return value.toFixed(2);
   }
 
-  if (typeof value !== 'string') {
-    return '0.00';
+  if (typeof value !== "string") {
+    return "0.00";
   }
 
   const normalized = value
     .trim()
-    .replace(/[,\s]/g, '')
-    .replace(/[￥¥]/g, '')
-    .replace(/元$/u, '');
+    .replace(/[,\s]/g, "")
+    .replace(/[￥¥]/g, "")
+    .replace(/元$/u, "");
   const parsed = Number(normalized);
-  return Number.isFinite(parsed) ? parsed.toFixed(2) : '0.00';
+  return Number.isFinite(parsed) ? parsed.toFixed(2) : "0.00";
 }
 
 function isWechatPayCanceled(error: unknown) {
-  return error instanceof Error && /用户已取消操作|支付已取消/u.test(error.message);
+  return (
+    error instanceof Error && /用户已取消操作|支付已取消/u.test(error.message)
+  );
 }
 
 /**
@@ -86,9 +94,9 @@ function isWechatPayCanceled(error: unknown) {
  */
 const EMPTY_ORDER_COUNTS: Record<OrderTabKey, number> = {
   all: 0,
-  'pending-payment': 0,
-  'pending-shipment': 0,
-  'pending-receive': 0,
+  "pending-payment": 0,
+  "pending-shipment": 0,
+  "pending-receive": 0,
   completed: 0,
 };
 
@@ -116,7 +124,9 @@ function resolveRefundDeadline(order: OrderRecord) {
     return undefined;
   }
 
-  return new Date(paidAtTimestamp + PENDING_SHIPMENT_REFUND_WINDOW_MS).toISOString();
+  return new Date(
+    paidAtTimestamp + PENDING_SHIPMENT_REFUND_WINDOW_MS,
+  ).toISOString();
 }
 
 function MyOrdersEmptyState() {
@@ -126,18 +136,24 @@ function MyOrdersEmptyState() {
     <View
       style={{
         minHeight: scaleSize(420),
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-      <SvgXml xml={ORDER_EMPTY_STATE_SVG} width={scaleSize(137)} height={scaleSize(137)} />
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <SvgXml
+        xml={ORDER_EMPTY_STATE_SVG}
+        width={scaleSize(137)}
+        height={scaleSize(137)}
+      />
       <Text
         style={{
           marginTop: scaleSize(10),
-          color: '#222222',
+          color: "#222222",
           fontSize: scaleSize(14),
-          fontWeight: '400',
-          textAlign: 'center',
-        }}>
+          fontWeight: "400",
+          textAlign: "center",
+        }}
+      >
         暂无数据
       </Text>
     </View>
@@ -146,12 +162,12 @@ function MyOrdersEmptyState() {
 
 export function MyOrdersScreen() {
   const router = useRouter();
-  const safeBack = useSafeRouterBack('/mine');
+  const safeBack = useSafeRouterBack("/mine");
   const params = useLocalSearchParams<{ tab?: string | string[] }>();
   const { scaleSize } = useDesignScale();
   const { showToast } = useTransientToast();
   const initialTab = pickFirstParam(params.tab) as OrderTabKey | undefined;
-  const [activeTab, setActiveTab] = useState<OrderTabKey>(initialTab ?? 'all');
+  const [activeTab, setActiveTab] = useState<OrderTabKey>(initialTab ?? "all");
   const {
     orders,
     loading,
@@ -167,16 +183,22 @@ export function MyOrdersScreen() {
     confirmReceived,
     deleteOrder,
   } = usePagedOrders(activeTab);
-  useOrderStatusClock(orders.some((order) => order.status === 'pending-payment'));
+  useOrderStatusClock(
+    orders.some((order) => order.status === "pending-payment"),
+  );
   const [paymentOrder, setPaymentOrder] = useState<OrderRecord | null>(null);
   const [paymentSheetVisible, setPaymentSheetVisible] = useState(false);
-  const [cancelOrderTarget, setCancelOrderTarget] = useState<OrderRecord | null>(null);
-  const [cancelReason, setCancelReason] = useState('暂时不需要这个商品');
-  const [refundOrderTarget, setRefundOrderTarget] = useState<OrderRecord | null>(null);
-  const [refundReason, setRefundReason] = useState('无法使用/少用/错用优惠券');
+  const [cancelOrderTarget, setCancelOrderTarget] =
+    useState<OrderRecord | null>(null);
+  const [cancelReason, setCancelReason] = useState("暂时不需要这个商品");
+  const [refundOrderTarget, setRefundOrderTarget] =
+    useState<OrderRecord | null>(null);
+  const [refundReason, setRefundReason] = useState("无法使用/少用/错用优惠券");
   const [refundSuccessVisible, setRefundSuccessVisible] = useState(false);
-  const [confirmReceiveTarget, setConfirmReceiveTarget] = useState<OrderRecord | null>(null);
-  const [deleteOrderTarget, setDeleteOrderTarget] = useState<OrderRecord | null>(null);
+  const [confirmReceiveTarget, setConfirmReceiveTarget] =
+    useState<OrderRecord | null>(null);
+  const [deleteOrderTarget, setDeleteOrderTarget] =
+    useState<OrderRecord | null>(null);
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
   const [sheetSubmitting, setSheetSubmitting] = useState(false);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
@@ -199,7 +221,11 @@ export function MyOrdersScreen() {
     setActiveTab(nextTab);
   };
 
-  const handleScroll = (offsetY: number, contentHeight: number, layoutHeight: number) => {
+  const handleScroll = (
+    offsetY: number,
+    contentHeight: number,
+    layoutHeight: number,
+  ) => {
     if (loading || loadingMore || !hasMore || !orders.length) {
       return;
     }
@@ -253,12 +279,12 @@ export function MyOrdersScreen() {
   const handleOpenDetail = (order: OrderRecord) => {
     const displayStatus = getDisplayOrderStatus(order);
 
-    if (displayStatus === 'cancelled') {
+    if (displayStatus === "cancelled") {
       return;
     }
 
     router.push({
-      pathname: '/order-detail',
+      pathname: "/order-detail",
       params: {
         orderId: order.orderId,
       },
@@ -285,7 +311,9 @@ export function MyOrdersScreen() {
       // };
       setConfirmReceiveTarget(null);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '确认收货失败，请稍后重试');
+      showToast(
+        error instanceof Error ? error.message : "确认收货失败，请稍后重试",
+      );
     } finally {
       setSheetSubmitting(false);
     }
@@ -301,7 +329,9 @@ export function MyOrdersScreen() {
     try {
       setPaymentSubmitting(true);
       const nextOrder = await payOrder(nextOrderId);
-      const nextStatus = Array.isArray(nextOrder) ? undefined : nextOrder?.status;
+      const nextStatus = Array.isArray(nextOrder)
+        ? undefined
+        : nextOrder?.status;
       pendingSheetActionRef.current = () => {
         if (isPaymentConfirmedOrderStatus(nextStatus)) {
           showToast(getPaymentConfirmedMessage(nextStatus));
@@ -309,14 +339,14 @@ export function MyOrdersScreen() {
           return;
         }
 
-        showToast('支付已发起，等待微信回调确认，当前仍为待支付');
-        setActiveTab('pending-payment');
+        showToast("支付已发起，等待微信回调确认，当前仍为待支付");
+        setActiveTab("pending-payment");
       };
       setPaymentSheetVisible(false);
     } catch (error) {
       if (isPendingPaymentOrderError(error)) {
         setPaymentSheetVisible(false);
-        setActiveTab('pending-payment');
+        setActiveTab("pending-payment");
         if (!error.paymentCanceled) {
           showToast(error.message);
         }
@@ -328,7 +358,9 @@ export function MyOrdersScreen() {
         return;
       }
 
-      showToast(error instanceof Error ? error.message : '支付失败，请稍后重试');
+      showToast(
+        error instanceof Error ? error.message : "支付失败，请稍后重试",
+      );
     } finally {
       setPaymentSubmitting(false);
     }
@@ -344,16 +376,22 @@ export function MyOrdersScreen() {
     try {
       setSheetSubmitting(true);
       const cancelledOrder = await cancelOrder(nextOrderId);
-      if (!cancelledOrder || Array.isArray(cancelledOrder) || cancelledOrder.status !== 'cancelled') {
-        throw new Error('取消订单失败，请稍后重试');
+      if (
+        !cancelledOrder ||
+        Array.isArray(cancelledOrder) ||
+        cancelledOrder.status !== "cancelled"
+      ) {
+        throw new Error("取消订单失败，请稍后重试");
       }
       pendingSheetActionRef.current = () => {
-        showToast('订单已取消');
-        setActiveTab('all');
+        showToast("订单已取消");
+        setActiveTab("all");
       };
       setCancelOrderTarget(null);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '取消订单失败，请稍后重试');
+      showToast(
+        error instanceof Error ? error.message : "取消订单失败，请稍后重试",
+      );
     } finally {
       setSheetSubmitting(false);
     }
@@ -371,11 +409,13 @@ export function MyOrdersScreen() {
       await requestRefund(nextOrderId, refundReason);
       pendingSheetActionRef.current = () => {
         setRefundSuccessVisible(true);
-        setActiveTab('all');
+        setActiveTab("all");
       };
       setRefundOrderTarget(null);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '退款申请失败，请稍后重试');
+      showToast(
+        error instanceof Error ? error.message : "退款申请失败，请稍后重试",
+      );
     } finally {
       setSheetSubmitting(false);
     }
@@ -390,9 +430,11 @@ export function MyOrdersScreen() {
       setDeleteSubmitting(true);
       await deleteOrder(deleteOrderTarget.orderId);
       setDeleteOrderTarget(null);
-      showToast('订单已删除');
+      showToast("订单已删除");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '删除订单失败，请稍后重试');
+      showToast(
+        error instanceof Error ? error.message : "删除订单失败，请稍后重试",
+      );
     } finally {
       setDeleteSubmitting(false);
     }
@@ -405,9 +447,19 @@ export function MyOrdersScreen() {
         onBack={safeBack}
         bodyPaddingHorizontal={0}
         bodyPaddingTop={0}
-        scrollable={false}>
-        <View style={{ backgroundColor: '#F2F2F2', paddingHorizontal: scaleSize(20) }}>
-          <OrderStatusTabs activeTab={activeTab} counts={EMPTY_ORDER_COUNTS} onChange={handleChangeTab} />
+        scrollable={false}
+      >
+        <View
+          style={{
+            backgroundColor: "#F2F2F2",
+            paddingHorizontal: scaleSize(20),
+          }}
+        >
+          <OrderStatusTabs
+            activeTab={activeTab}
+            counts={EMPTY_ORDER_COUNTS}
+            onChange={handleChangeTab}
+          />
         </View>
 
         <ScrollView
@@ -420,21 +472,27 @@ export function MyOrdersScreen() {
               refreshing={refreshing}
               onRefresh={() => void refresh()}
               tintColor="#222222"
-              colors={['#222222']}
-              title={refreshing ? '正在更新订单' : undefined}
+              colors={["#222222"]}
+              title={refreshing ? "正在更新订单" : undefined}
               titleColor="#777777"
             />
           }
           scrollEventThrottle={16}
           onScroll={(event) => {
-            const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-            handleScroll(contentOffset.y, contentSize.height, layoutMeasurement.height);
+            const { contentOffset, contentSize, layoutMeasurement } =
+              event.nativeEvent;
+            handleScroll(
+              contentOffset.y,
+              contentSize.height,
+              layoutMeasurement.height,
+            );
           }}
           contentContainerStyle={{
             paddingHorizontal: scaleSize(20),
             paddingTop: scaleSize(8),
             paddingBottom: scaleSize(28),
-          }}>
+          }}
+        >
           {orders.map((order) => (
             <OrderListCard
               key={order.orderId}
@@ -449,7 +507,7 @@ export function MyOrdersScreen() {
               onConfirmReceive={() => setConfirmReceiveTarget(order)}
               onViewLogistics={() =>
                 router.push({
-                  pathname: '/order-logistics-detail',
+                  pathname: "/order-logistics-detail",
                   params: {
                     orderId: order.orderId,
                   },
@@ -457,7 +515,7 @@ export function MyOrdersScreen() {
               }
               onReview={() =>
                 router.push({
-                  pathname: '/order-review',
+                  pathname: "/order-review",
                   params: {
                     orderId: order.orderId,
                   },
@@ -465,7 +523,7 @@ export function MyOrdersScreen() {
               }
               onRebuy={() =>
                 router.push({
-                  pathname: '/order-confirm',
+                  pathname: "/order-confirm",
                   params: {
                     orderId: order.orderId,
                   },
@@ -482,17 +540,19 @@ export function MyOrdersScreen() {
               style={{
                 paddingTop: scaleSize(4),
                 paddingBottom: scaleSize(6),
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
                 gap: scaleSize(8),
-              }}>
+              }}
+            >
               <ActivityIndicator size="small" color="#222222" />
               <Text
                 style={{
-                  color: '#8A8A8A',
+                  color: "#8A8A8A",
                   fontSize: scaleSize(12),
-                }}>
+                }}
+              >
                 加载中...
               </Text>
             </View>
@@ -503,13 +563,15 @@ export function MyOrdersScreen() {
               style={{
                 paddingTop: scaleSize(8),
                 paddingBottom: scaleSize(6),
-                alignItems: 'center',
-              }}>
+                alignItems: "center",
+              }}
+            >
               <Text
                 style={{
-                  color: '#B0B0B0',
+                  color: "#B0B0B0",
                   fontSize: scaleSize(12),
-                }}>
+                }}
+              >
                 没有更多了
               </Text>
             </View>
@@ -529,7 +591,11 @@ export function MyOrdersScreen() {
       <ReasonSelectionSheet
         visible={Boolean(cancelOrderTarget)}
         title="选择取消原因"
-        reasons={['暂时不需要这个商品', '收货地址选择/填写有误', '商品规格/款式/数量错选']}
+        reasons={[
+          "暂时不需要这个商品",
+          "收货地址选择/填写有误",
+          "商品规格/款式/数量错选",
+        ]}
         selectedReason={cancelReason}
         confirmLabel="确认取消"
         submitting={sheetSubmitting}
@@ -542,7 +608,11 @@ export function MyOrdersScreen() {
       <ReasonSelectionSheet
         visible={Boolean(refundOrderTarget)}
         title="选择退款原因"
-        reasons={['无法使用/少用/错用优惠券', '没有运费险/七天无理由退货等保障', '其他']}
+        reasons={[
+          "无法使用/少用/错用优惠券",
+          "没有运费险/七天无理由退货等保障",
+          "其他",
+        ]}
         selectedReason={refundReason}
         confirmLabel="确认退款"
         submitting={sheetSubmitting}
@@ -611,26 +681,33 @@ function OrderListCard({
 }) {
   const { scaleSize } = useDesignScale();
   const paymentCountdown = useCountdownLabel(order.paymentDeadlineAt);
+
   const displayStatus = getDisplayOrderStatus(order);
   const resolvedRefundDeadline = resolveRefundDeadline(order);
+
+  // console.log("1111111111", order.paymentDeadlineAt);
+  // console.log('2222222222222', resolvedRefundDeadline);
+
   const displayRefundCountdown = useCountdownLabel(resolvedRefundDeadline);
-  const canRefundPendingShipment = displayStatus === 'pending-shipment' && isFutureTime(resolvedRefundDeadline);
+  const canRefundPendingShipment =
+    displayStatus === "pending-shipment" &&
+    isFutureTime(resolvedRefundDeadline);
   const banner =
-    displayStatus === 'pending-payment'
+    displayStatus === "pending-payment"
       ? {
-          text: '商品热销中，数量有限，请尽快支付哦～',
+          text: "商品热销中，数量有限，请尽快支付哦～",
         }
-      : displayStatus === 'pending-shipment'
+      : displayStatus === "pending-shipment"
         ? {
-            primaryText: '定制中　正在为您加紧制作中',
-            secondaryText: order.estimatedDeliveryText ?? '',
-            icon: 'customizing-banner' as const,
+            primaryText: "定制中　正在为您加紧制作中",
+            secondaryText: order.estimatedDeliveryText ?? "",
+            icon: "customizing-banner" as const,
           }
-        : displayStatus === 'pending-receive'
+        : displayStatus === "pending-receive"
           ? {
-              primaryText: '已发货',
-              secondaryText: order.estimatedDeliveryText ?? '',
-              icon: 'delivered' as const,
+              primaryText: "已发货",
+              secondaryText: order.estimatedDeliveryText ?? "",
+              icon: "delivered" as const,
             }
           : undefined;
 
@@ -641,40 +718,78 @@ function OrderListCard({
         paddingTop: scaleSize(14),
         paddingBottom: scaleSize(14),
         paddingHorizontal: scaleSize(16),
-      }}>
+      }}
+    >
       <OrderProductHeader
         order={order}
         onPress={onPress}
         compact
         rightTopLabel={getOrderStatusLabel(displayStatus)}
         banner={banner}
-        showRatingHint={displayStatus === 'completed'}
+        showRatingHint={displayStatus === "completed"}
         bottomActions={
-          displayStatus === 'pending-payment' ? (
+          displayStatus === "pending-payment" ? (
             <>
-              <OrderActionButton label="取消订单" width={88} onPress={onCancel} />
-              <OrderPaymentCountdownButton countdown={paymentCountdown} onPress={onPay} />
+              <OrderActionButton
+                label="取消订单"
+                width={88}
+                onPress={onCancel}
+              />
+              <OrderPaymentCountdownButton
+                countdown={paymentCountdown}
+                onPress={onPay}
+              />
             </>
-          ) : displayStatus === 'pending-shipment' ? (
+          ) : displayStatus === "pending-shipment" ? (
             <>
               {canRefundPendingShipment ? (
-                <OrderCountdownActionButton label="申请退款" countdown={displayRefundCountdown} onPress={onRefund} />
+                <OrderCountdownActionButton
+                  label="申请退款"
+                  countdown={displayRefundCountdown}
+                  onPress={onRefund}
+                />
               ) : null}
             </>
-          ) : displayStatus === 'pending-receive' ? (
+          ) : displayStatus === "pending-receive" ? (
             <>
-              <OrderActionButton label="查看物流" width={88} onPress={onViewLogistics} />
-              <OrderActionButton label="确认收货" width={88} variant="filled" onPress={onConfirmReceive} />
+              <OrderActionButton
+                label="查看物流"
+                width={88}
+                onPress={onViewLogistics}
+              />
+              <OrderActionButton
+                label="确认收货"
+                width={88}
+                variant="filled"
+                onPress={onConfirmReceive}
+              />
             </>
-          ) : displayStatus === 'completed' ? (
+          ) : displayStatus === "completed" ? (
             <>
-              <OrderActionButton label="删除订单" width={88} onPress={onDelete} />
-              <OrderActionButton label="再买一单" width={88} onPress={onRebuy} />
+              <OrderActionButton
+                label="删除订单"
+                width={88}
+                onPress={onDelete}
+              />
+              <OrderActionButton
+                label="再买一单"
+                width={88}
+                onPress={onRebuy}
+              />
             </>
           ) : canDeleteOrderByStatus(displayStatus) ? (
             <>
-              <OrderActionButton label="删除订单" width={88} onPress={onDelete} />
-              <OrderActionButton label="再次购买" width={88} variant="filled" onPress={onRebuy} />
+              <OrderActionButton
+                label="删除订单"
+                width={88}
+                onPress={onDelete}
+              />
+              <OrderActionButton
+                label="再次购买"
+                width={88}
+                variant="filled"
+                onPress={onRebuy}
+              />
             </>
           ) : null
         }
@@ -710,27 +825,30 @@ function PaymentSheet({
       bodyTopSpacing={scaleSize(10)}
       overlayColor="#8E8E8E"
       overlayOpacity={0.42}
-      contentStyle={{ backgroundColor: '#F2F2F2' }}
-      sheetStyle={{ backgroundColor: '#F2F2F2' }}>
-      <View style={{ alignItems: 'center' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+      contentStyle={{ backgroundColor: "#F2F2F2" }}
+      sheetStyle={{ backgroundColor: "#F2F2F2" }}
+    >
+      <View style={{ alignItems: "center" }}>
+        <View style={{ flexDirection: "row", alignItems: "baseline" }}>
           <Text
             style={{
-              color: '#222222',
+              color: "#222222",
               fontSize: scaleSize(24),
-              fontWeight: '700',
+              fontWeight: "700",
               includeFontPadding: false,
-            }}>
+            }}
+          >
             ¥
           </Text>
           <Text
             style={{
               marginLeft: scaleSize(2),
-              color: '#222222',
+              color: "#222222",
               fontSize: scaleSize(44),
-              fontWeight: '700',
+              fontWeight: "700",
               includeFontPadding: false,
-            }}>
+            }}
+          >
             {payableAmountText}
           </Text>
         </View>
@@ -742,8 +860,9 @@ function PaymentSheet({
           marginTop: scaleSize(22),
           paddingTop: scaleSize(2),
           paddingBottom: scaleSize(2),
-          backgroundColor: '#FFFFFF',
-        }}>
+          backgroundColor: "#FFFFFF",
+        }}
+      >
         <OrderPaymentRow selected />
       </OrderSectionCard>
 
@@ -794,11 +913,12 @@ function ReasonSelectionSheet({
       overlayColor="#8E8E8E"
       overlayOpacity={0.42}
       contentStyle={{
-        backgroundColor: '#F7F7F7',
+        backgroundColor: "#F7F7F7",
         paddingTop: scaleSize(22),
         paddingHorizontal: scaleSize(20),
       }}
-      sheetStyle={{ backgroundColor: '#F7F7F7' }}>
+      sheetStyle={{ backgroundColor: "#F7F7F7" }}
+    >
       <View style={{ gap: scaleSize(12) }}>
         {reasons.map((reason) => (
           <OrderSelectionRow
@@ -833,7 +953,7 @@ function SingleActionSheet({
   title,
   message,
   actionLabel,
-  actionVariant = 'filled',
+  actionVariant = "filled",
   submitting = false,
   onClose,
   onAfterClose,
@@ -843,14 +963,14 @@ function SingleActionSheet({
   title: string;
   message: string;
   actionLabel: string;
-  actionVariant?: 'filled' | 'outline';
+  actionVariant?: "filled" | "outline";
   submitting?: boolean;
   onClose: () => void;
   onAfterClose?: () => void;
   onAction: () => void;
 }) {
   const { scaleSize } = useDesignScale();
-  const success = title.includes('成功');
+  const success = title.includes("成功");
   const messageInset = success ? scaleSize(20) : 0;
   const bodyTopSpacing = success ? scaleSize(28) : scaleSize(16);
   const actionTopSpacing = success ? scaleSize(44) : scaleSize(60);
@@ -869,16 +989,18 @@ function SingleActionSheet({
       contentStyle={{
         paddingTop: scaleSize(40),
         paddingHorizontal: scaleSize(20),
-      }}>
+      }}
+    >
       <Text
         style={{
           marginHorizontal: messageInset,
-          textAlign: 'center',
-          color: '#222222',
+          textAlign: "center",
+          color: "#222222",
           fontSize: scaleSize(16),
-          fontWeight: '400',
+          fontWeight: "400",
           includeFontPadding: false,
-        }}>
+        }}
+      >
         {message}
       </Text>
 
@@ -890,7 +1012,7 @@ function SingleActionSheet({
         onPress={onAction}
         variant={actionVariant}
         style={{ marginTop: actionTopSpacing }}
-        textStyle={{ fontSize: scaleSize(16), fontWeight: '500' }}
+        textStyle={{ fontSize: scaleSize(16), fontWeight: "500" }}
       />
     </OrderSheetContainer>
   );

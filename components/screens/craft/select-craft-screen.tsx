@@ -627,7 +627,8 @@ function SelectCraftContent() {
 
       const draftItems = tabs.filter((item) => item.draftId !== MY_DESIGNS_TAB_ID);
 
-      if (myDesignItems.length === 0 && !myDesignLoadError) {
+      if (myDesignItems.length === 0 && !myDesignLoadError &&
+        getSingleParam(params.tab) !== 'my-designs') {
         return draftItems;
       }
 
@@ -641,7 +642,7 @@ function SelectCraftContent() {
         ...draftItems,
       ];
     },
-    [draftHeaderTabs, myDesignItems.length, myDesignLoadError]
+    [draftHeaderTabs, myDesignItems.length, myDesignLoadError, params.tab]
   );
 
   const selectedEffectPreviewSource = useMemo(() => {
@@ -675,10 +676,12 @@ function SelectCraftContent() {
     const previewUri =
       previewModelAssets.caseMaterialImageUri ??
       selectedMaterial?.imageUri ??
-      selectedMaterial?.previewImageUris[0];
+      selectedMaterial?.previewImageUris[0] ??
+      previewModelAssets.caseBackImageUri ??
+      previewModelAssets.caseBaseImageUri;
 
     return previewUri ? { uri: previewUri } : undefined;
-  }, [previewModelAssets.caseMaterialImageUri, selectedMaterial]);
+  }, [previewModelAssets, selectedMaterial]);
 
   const hydrateCatalogOptions = useCallback(async () => {
     try {
@@ -832,7 +835,7 @@ function SelectCraftContent() {
     }
 
     if (!nextDraft) {
-      if (routeDraftId || routeModel || routeBrand) {
+      if (!returnToMyDesigns && (routeDraftId || routeModel || routeBrand)) {
         router.replace('/home');
       }
 
@@ -846,7 +849,15 @@ function SelectCraftContent() {
       setCanvasDraft(null);
       setPreviewModelAssets({});
       setActiveHomePrimaryTab(returnToMyDesigns ? 'my-designs' : 'craft');
-      if (returnToMyDesigns) router.setParams({ tab: undefined });
+      if (returnToMyDesigns) {
+        router.setParams({
+          tab: 'my-designs',
+          draftId: undefined,
+          model: undefined,
+          brand: undefined,
+          preserveSubmittedDraft: undefined,
+        });
+      }
       hasResolvedDraftOnceRef.current = true;
       setHasResolvedDraftOnce(true);
       return;
@@ -878,7 +889,13 @@ function SelectCraftContent() {
     if (returnToMyDesigns) {
       // 恢复草稿只更新工作区数据，不能覆盖详情页明确要求返回的列表页签。
       setActiveHomePrimaryTab('my-designs');
-      router.setParams({ tab: undefined });
+      router.setParams({
+        tab: 'my-designs',
+        draftId: undefined,
+        model: undefined,
+        brand: undefined,
+        preserveSubmittedDraft: undefined,
+      });
     } else if (
       !hasResolvedDraftOnceRef.current ||
       nextDraft.draftId !== currentDraftIdRef.current ||
@@ -924,6 +941,7 @@ function SelectCraftContent() {
   }, []);
 
   const handleHomeDraftCreated = useCallback((nextDraft: DiyDraft) => {
+    router.setParams({ tab: undefined });
     setCurrentDraftId(nextDraft.draftId);
     setCurrentModel(nextDraft.product.modelName);
     setSelectedEffectKey(nextDraft.product.effectKey ?? null);
@@ -963,7 +981,7 @@ function SelectCraftContent() {
         brandLogoUri: nextDraft.product.brandLogoUri,
       },
     }));
-  }, []);
+  }, [router]);
 
   const runHydrateDraft = useCallback(() => {
     if (hydrateDraftPromiseRef.current) {
@@ -1035,6 +1053,7 @@ function SelectCraftContent() {
 
     if (
       activeHomePrimaryTab === 'my-designs' &&
+      getSingleParam(params.tab) !== 'my-designs' &&
       myDesignItems.length === 0 &&
       !myDesignLoadError
     ) {
@@ -1053,6 +1072,7 @@ function SelectCraftContent() {
     }
   }, [
     activeHomePrimaryTab,
+    params.tab,
     currentDraftIsVisible,
     draftTabs.length,
     hasResolvedDraftOnce,
@@ -1061,6 +1081,7 @@ function SelectCraftContent() {
     myDesignLoadError,
   ]);
   const showHomeOverlay =
+    getSingleParam(params.tab) !== 'my-designs' &&
     hasResolvedDraftOnce &&
     hasResolvedMyDesigns &&
     !currentDraftIsVisible &&
@@ -1114,10 +1135,13 @@ function SelectCraftContent() {
       }
 
       if (draftId === MY_DESIGNS_TAB_ID) {
+        router.setParams({ tab: 'my-designs', draftId: undefined, model: undefined,
+          brand: undefined, preserveSubmittedDraft: undefined, submitOnReady: undefined });
         setActiveHomePrimaryTab('my-designs');
         return;
       }
 
+      router.setParams({ tab: undefined });
       if (draftId === currentDraftId) {
         setActiveHomePrimaryTab('craft');
         return;
@@ -1153,7 +1177,7 @@ function SelectCraftContent() {
         });
       }
     },
-    [currentDraftId]
+    [currentDraftId, router]
   );
 
   /**
@@ -1394,6 +1418,7 @@ function SelectCraftContent() {
         hidden={showHomeOverlay}
         model={currentModel}
         onAddOtherModel={() => {
+          router.setParams({ tab: undefined });
           setActiveHomePrimaryTab('craft');
           router.push('/select-device-model');
         }}
@@ -1444,6 +1469,9 @@ function SelectCraftContent() {
                 void handleRefreshMyDesigns();
               }}
               onPressItem={(designId) => {
+                // 先准备历史栈中的列表页，让按钮、系统返回和手势都能自然返回。
+                router.setParams({ tab: 'my-designs', draftId: undefined, model: undefined,
+                  brand: undefined, preserveSubmittedDraft: undefined, submitOnReady: undefined });
                 router.push({
                   pathname: '/my-design-detail',
                   params: {
@@ -1508,7 +1536,7 @@ function SelectCraftContent() {
                   subtitle="裸壳/磁环"
                   value={materialValue}
                   active={hasCompletedMaterialStep}
-                  showPreview
+                  showPreview={hasCompletedMaterialStep}
                   previewSource={selectedMaterialPreviewSource}
                   previewResizeMode="cover"
                   selectedDescription="裸壳/磁环"

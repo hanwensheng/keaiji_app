@@ -1226,3 +1226,43 @@ test('首页只读解析旧草稿不覆盖当前激活 ID，默认会话恢复�
   await r.session.resolveDiyDraftSession({ draftId: a.draftId });
   assert.equal(await r.storage.getActiveDiyDraftId(), a.draftId);
 });
+
+test('完成设计后切换效果清空磁环规格图，重新载入仍为空', async () => {
+  const r = createRuntime(false);
+  const draft = await r.storage.createDiyDraft({ modelName: 'test', craftMode: 'dual' });
+  draft.product.effectKey = 'old-effect';
+  draft.product.materialKey = 'ring';
+  draft.product.materialVariantKey = 'mag-safe';
+  draft.product.caseMaterialImageUri = 'https://example.com/ring.png';
+  draft.activeScene = 'foreground';
+  draft.exports.printImg1Uri = 'old-print';
+  await r.storage.saveDiyDraft(draft);
+  await r.session.updateDraftProductSelection(draft.draftId, { effectKey: 'new-effect' });
+  const next = await r.storage.loadDiyDraft(draft.draftId);
+  assert.equal(next.product.materialKey, undefined);
+  assert.equal(next.product.materialVariantKey, undefined);
+  assert.equal(next.product.caseMaterialImageUri, undefined);
+  assert.equal(next.activeScene, 'background');
+  assert.equal(next.exports.printImg1Uri, undefined);
+});
+
+test('完成设计后切换规格重置起始图层及透明度，同规格确认保留编辑状态', async () => {
+  for (const craftMode of ['dual', 'single']) {
+    const r = createRuntime(false);
+    const draft = await r.storage.createDiyDraft({ modelName: 'test', craftMode });
+    draft.product.materialKey = 'ring';
+    draft.product.caseMaterialImageUri = 'ring.png';
+    draft.activeScene = 'foreground';
+    draft.scenes.background.backgroundOpacity = 0.2;
+    draft.scenes.foreground.backgroundOpacity = 0.3;
+    await r.storage.saveDiyDraft(draft);
+    await r.session.updateDraftProductSelection(draft.draftId, { materialKey: 'ring' });
+    assert.equal((await r.storage.loadDiyDraft(draft.draftId)).scenes.foreground.backgroundOpacity, 0.3);
+    await r.session.updateDraftProductSelection(draft.draftId, { materialKey: 'bare', caseMaterialImageUri: 'bare.png' });
+    const next = await r.storage.loadDiyDraft(draft.draftId);
+    assert.equal(next.activeScene, craftMode === 'dual' ? 'background' : 'foreground');
+    assert.equal(next.scenes.background.backgroundOpacity, 1);
+    assert.notEqual(next.scenes.foreground.backgroundOpacity, 0.3);
+    assert.equal(next.product.caseMaterialImageUri, 'bare.png');
+  }
+});

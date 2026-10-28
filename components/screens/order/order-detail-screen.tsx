@@ -38,7 +38,7 @@ import { useDesignScale } from "@/hooks/use-design-scale";
 import { useSafeRouterBack } from "@/hooks/use-safe-router-back";
 import { useTransientToast } from "@/hooks/use-transient-toast";
 
-const PENDING_SHIPMENT_REFUND_WINDOW_MS = 2 * 60 * 60 * 1000;
+const PENDING_SHIPMENT_REFUND_WINDOW_MS = 30 * 60 * 1000;
 const PENDING_SHIPMENT_TIMELINE_TITLE = "您的专属手机壳正在用心制作中，完成后将尽快发出";
 
 function pickFirstParam(value?: string | string[]) {
@@ -176,8 +176,11 @@ export function OrderDetailScreen() {
     [orderId, orders],
   );
   const paymentCountdown = useCountdownLabel(order?.paymentDeadlineAt);
+
   const refundDeadlineAt = resolveRefundDeadline(order);
+
   const refundCountdown = useCountdownLabel(refundDeadlineAt);
+
   const displayStatus = order ? getDisplayOrderStatus(order) : null;
   const canRefundPendingShipment =
     displayStatus === "pending-shipment" && isFutureTime(refundDeadlineAt);

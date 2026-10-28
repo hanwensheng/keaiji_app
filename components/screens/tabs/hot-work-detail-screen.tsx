@@ -181,7 +181,9 @@ export function HotWorkDetailScreen() {
           >
             <PhoneCaseDesignPreview
               modelUrl={detail.caseModelGlbUri}
-              renderModelAsAuthored
+              backgroundTextureUri={detail.backgroundTextureUri}
+              foregroundTextureUri={detail.foregroundTextureUri}
+              renderModelAsAuthored={!detail.backgroundTextureUri && !detail.foregroundTextureUri}
               fallbackImageUri={detail.previewUri}
               allowZRotation
               autoRotateOnReady

@@ -95,3 +95,72 @@
 | `npx tsc --noEmit`、`git diff --check` | 通过 |
 
 设备最终停留在“我的设计”列表。本轮验证使用设备已有登录态和远端设计数据，没有执行退出登录、游客/短信登录路线、iOS 或模拟器 E2E；缺少 `designId`、详情接口失败及无本地草稿分支未做设备交互验证。上述真机结果仅覆盖页面返回按钮与页签切换，不代表系统返回键或侧滑返回已验收。
+
+## 2026-10-28 支付成功回跳后的详情返回补充
+
+### 新现象与支付链路
+
+支付确认成功后，`components/screens/order/order-confirm-screen.tsx` 跳转到 `/order-success`，并携带已支付设计的 `draftId`。订单成功页的“返回首页”继续跳转到 `/home`，同时携带 `draftId` 和 `preserveSubmittedDraft=1`，让用户可以短暂回到刚提交的制作草稿。首页 `hydrateDraftTabs` 会在支付后将该草稿从普通可编辑 tab 中排除，但在 `preserveSubmittedDraft=1` 时保留它作为显式回跳目标。
+
+问题在于：用户从支付回跳首页进入“我的设计”详情后，详情返回原先只传 `tab=my-designs`。支付回跳的 `draftId` / `preserveSubmittedDraft` 仍可能留在首页路由参数中；首页再次聚焦恢复草稿时，会按该上下文恢复已支付草稿的制作页面，表现为返回后又进入设计对应的制作页。这里不是远端 `designId` 重新跳转，而是支付回跳草稿上下文未被消费。
+
+### 本次修改
+
+- `components/screens/craft/my-design-detail-screen.tsx` 的 `goBackToMyDesigns` 返回首页时，明确清除 `draftId`、`model`、`brand`、`preserveSubmittedDraft` 和 `submitOnReady`，只保留 `tab=my-designs`。
+- `components/screens/craft/select-craft-screen.tsx` 在 `hydrateDraft` 处理 `returnToMyDesigns` 时同步清除上述首页恢复参数，覆盖有草稿和无草稿两个分支，避免支付上下文在异步恢复后残留。
+- 支付成功页的“返回首页”行为保持不变：它仍可直接回到刚提交草稿；只有从“我的设计”详情返回列表时才消费这次临时恢复上下文。
+
+### 验证
+
+- `npx tsc --noEmit`：通过。
+- 相关文件 ESLint：通过。
+- `git diff --check`：通过。
+- 本轮尚未重新执行“支付成功 → 返回 App → 我的设计 → 详情 → 返回”的真机完整支付链路；需要在 Android 真机上用已支付订单再跑一次，重点确认支付回跳参数已被清除且页面停留在列表。
+
+## 2026-10-28 原生滑动/系统返回拦截尝试（已撤回）
+
+用户继续反馈：微信支付返回 App 后，从“我的设计”列表进入详情，滑动返回仍落到原制作草稿。检查详情页发现，之前几轮只将页面按钮、缺少 designId 和接口失败交给 goBackToMyDesigns；原生滑动与 Android 系统返回键未接入这个回调，会直接弹出详情页并恢复历史栈中的首页。支付成功页留下的草稿恢复上下文仍会被该首页读取。因此，仅清除按钮回调里的参数不能覆盖原生返回路径；上节的支付参数分析未包含这一缺口，也未通过完整支付链路验证。
+
+本次在 components/screens/craft/my-design-detail-screen.tsx 接入项目订单成功页已有的 usePreventRemove 用法：原生移除事件统一调用 goBackToMyDesigns；先设置 allowRemove，下一帧执行原有的首页列表 replace，避免自己的 replace 被再次拦截。returningRef 防止按钮与原生事件重入。页面返回按钮、原生滑动和系统返回键使用同一目标与参数清理规则。不修改支付接口、订单状态、本地草稿内容或存储键。
+
+新增 components/screens/craft/my-design-detail-navigation.test.mjs，执行生产返回回调及原生返回注册，模拟移除事件与下一帧，覆盖按钮返回、原生返回、解除拦截后导航、重复事件只产生一次导航及支付恢复参数清理。与 select-craft-restore.test.mjs 合计 5 项通过。这些测试模拟了导航边界，不代表原生手势已在设备上通过。
+
+本轮 adb devices -l 未列出连接设备，未执行 Android 真机回归；当前无技能要求的 Simulator Computer Use 通道，未执行 iOS/Android 模拟器 E2E。待设备连接后需分别操作页面返回按钮、系统返回键、边缘滑动，核对支付后详情返回列表且不再回制作草稿。
+
+
+## 2026-10-28 撤回手势拦截，准备上一页列表状态
+
+用户验证上一轮后反馈：手势返回时详情页再次出现，第二次才能返回。上一轮 usePreventRemove 取消原生 pop，再解除拦截并 replace 首页的方案会干预手势返回过程；该方案已全部移除。此前模拟导航边界的测试没有覆盖真实原生动画，不能作为手势验收证据。
+
+当前实现：
+
+- 详情页不再拦截原生返回，不在手势过程中执行 replace。页面按钮有上一页时直接 router.back()；仅无历史页的直接入口回退到首页列表。
+- 首页选择“我的设计”或点击卡片打开详情前，先在首页自身设置 tab=my-designs，并清除 draftId/model/brand/preserveSubmittedDraft/submitOnReady。随后正常 push 详情。手势和系统返回自然弹回这个已准备好的列表实例。
+- tab=my-designs 表达当前页签，不再在恢复完成后立即清除。支付草稿被排除后，恢复目标可能变化；多轮恢复仍须保持列表选中，防止第二轮恢复再次切回 craft。手动选制作草稿、新建草稿或进入选机流程时清除该页签参数。
+- 无可恢复草稿时，如目标为列表，不因旧草稿参数再 replace 首页。
+
+修改位置：components/screens/craft/my-design-detail-screen.tsx、components/screens/craft/select-craft-screen.tsx。未修改微信支付、订单、草稿内容或持久化键。
+
+回归测试重新按当前返回方式编写，合计 8 项通过：进入详情前准备列表上下文；按钮自然 back；直接入口无上一页时回退列表；既有首页恢复 3 项；支付上下文清除后目标变化仍保持列表；已支付草稿无恢复结果时不重定向。上一轮拦截方式的测试已替换。
+
+本轮 adb devices -l 仍未检测到设备；尚未完成按钮、系统返回及边缘手势真机验收，也未完成完整微信支付链路。不将自动化结果表述为真机手势已修复。需设备连接后复测，重点确认手势仅返回一次、详情不重新出现且恢复后保持设计列表。
+
+## 2026-10-28 支付成功页“返回首页”改为我的设计列表
+
+用户明确最终预期：微信支付成功返回 App 后，点击“返回首页”，直接打开首页第一项“我的设计”，不再恢复刚支付的制作草稿。此要求取代前文保留支付草稿作为成功页返回目标的旧行为。
+
+- order-success-screen.tsx：返回目标统一为 /home?tab=my-designs，显式清除草稿定位、支付草稿保留及自动提交参数；返回函数改名 goBackToMyDesigns，移除成功页对 draftId 参数的读取。原有防重复点击及成功页返回处理沿用。
+- order-confirm-screen.tsx：支付确认成功进入订单成功页时仅传 orderId，不再传用于恢复已支付工作区的 draftId。
+- select-craft-screen.tsx：显式选择我的设计时保留该第一项 Tab，即使接口刚支付后尚未返回设计记录，也展示列表空态，不自动切制作页或弹出选机引导。正常草稿切换仍可清除该页签选择。
+
+新增订单成功页真实返回回调测试，覆盖目标列表、清除支付草稿参数与重复点击；连同订单支付、首页恢复、详情返回相关测试共 18 项通过。未发起真实支付；当前设备未连接，未进行本轮真机或模拟器交互验收。
+
+## 2026-10-28 效果及规格切换清理
+
+`features/diy/draft/product.ts` 改为复用完整的 `clearDraftEditorContent` / `clearDraftMaterialSelection`。更换效果时清空编辑内容和材质选择，清除磁环规格及规格图；更换材质时清空编辑内容并恢复对应单层/双层起始图层与透明度。同规格重复确认保持原有编辑状态，模板预览资源变化继续走既有导出失效逻辑。
+
+新增两项草稿存储回归，覆盖保存重载后旧磁环图不残留，以及单层/双层切换规格后的图层、透明度和新规格图片。沿用现有草稿持久化结构，无新增存储键；提交仍只保存草稿，不触发下单。
+
+首页规格卡只在材质选择已完成时显示预览；规格专用图片缺失时，按材质预览图、壳体背图、底图顺序回退，避免未完成步骤展示旧规格图片。
+
+本次提交的统一验证命令、结果和未完成运行时验收见 [订单专项记录的本次提交验证](../plans/order-confirm-api-and-pricing.md#本次提交验证)。

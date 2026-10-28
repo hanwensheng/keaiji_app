@@ -43,7 +43,7 @@ import { hasOrderPriceChanged } from './pricing';
 import { resolveOrderPaymentDeadlineAt } from './payment-deadline';
 
 const ORDER_RECORDS_STORAGE_KEY = 'order.records.v1';
-const ORDER_REFUND_WINDOW_HOURS = 2;
+const ORDER_REFUND_WINDOW_MINUTES = 30;
 const ORDER_PAYMENT_CONFIRMATION_RETRY_DELAYS_MS = [0, 600, 1200, 2000, 3000] as const;
 const ORDER_CANCELLATION_CONFIRMATION_RETRY_DELAYS_MS = [0, 300, 700, 1200] as const;
 const DEVELOPMENT_ORDER_MOCK_ENABLED = Platform.OS === 'web';
@@ -141,7 +141,7 @@ function resolveRefundDeadlineAt(paidAt?: string, refundDeadlineAt?: string) {
     return undefined;
   }
 
-  return new Date(paidAtTimestamp + ORDER_REFUND_WINDOW_HOURS * 60 * 60 * 1000).toISOString();
+  return new Date(paidAtTimestamp + ORDER_REFUND_WINDOW_MINUTES * 60 * 1000).toISOString();
 }
 
 async function wait(ms: number) {

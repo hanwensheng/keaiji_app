@@ -6189,6 +6189,18 @@
       "BizPopularDesignBean": {
         "type": "object",
         "properties": {
+          "backImg": {
+            "type": "string",
+            "description": "背景层贴图地址，对应白模 background 网格"
+          },
+          "frontImg": {
+            "type": "string",
+            "description": "前景层贴图地址，对应白模 foreground 网格"
+          },
+          "modelLink3d": {
+            "type": "string",
+            "description": "用于动态贴图的 GLB 白模地址"
+          },
           "brandId": {
             "type": "integer",
             "format": "int64",
@@ -6309,6 +6321,18 @@
       "BizPopularDesignBeanVO": {
         "type": "object",
         "properties": {
+          "backImg": {
+            "type": "string",
+            "description": "背景层贴图地址，对应白模 background 网格"
+          },
+          "frontImg": {
+            "type": "string",
+            "description": "前景层贴图地址，对应白模 foreground 网格"
+          },
+          "modelLink3d": {
+            "type": "string",
+            "description": "用于动态贴图的 GLB 白模地址"
+          },
           "brandId": {
             "type": "integer",
             "format": "int64",

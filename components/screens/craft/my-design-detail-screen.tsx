@@ -132,9 +132,22 @@ export function MyDesignDetailScreen() {
   const designId = getSingleParam(params.designId);
   const screenMountedAtRef = useRef(Date.now());
   const goBackToMyDesigns = useCallback(() => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
     router.replace({
       pathname: '/home',
-      params: { tab: 'my-designs' },
+      // 清除支付成功页带回的草稿恢复上下文，避免首页再次按已支付 draftId
+      // 恢复制作流程；详情返回只应落到“我的设计”列表。
+      params: {
+        tab: 'my-designs',
+        draftId: undefined,
+        model: undefined,
+        brand: undefined,
+        preserveSubmittedDraft: undefined,
+        submitOnReady: undefined,
+      },
     });
   }, [router]);
 
