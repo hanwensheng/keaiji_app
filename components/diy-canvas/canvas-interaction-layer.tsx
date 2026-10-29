@@ -90,6 +90,19 @@ export const DiyCanvasInteractionLayer = memo(function DiyCanvasInteractionLayer
   // 不按 selectedId 过滤 map，避免失焦重选时重建节点导致首次点击落空。
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', inset: 0, zIndex: 2 }}>
+      {interactiveSceneKey && !transparentBackground ? (
+        <Pressable
+          collapsable={false}
+          accessibilityLabel="画布空白区域"
+          onPress={onPressEmpty}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: 0,
+            backgroundColor: 'rgba(0,0,0,0.001)',
+          }}
+        />
+      ) : null}
       {interactiveSceneKey && !transparentBackground ? hitTargetElements.map((element, index) => {
         const isSelected = element.id === selectedElementForOverlay?.id;
         // 几何层位于浮层下方；视觉上高于选中层的节点仍须常驻于浮层上方，

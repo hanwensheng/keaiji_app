@@ -20,13 +20,13 @@ function loadModule(path, dependencies = {}) {
   return exports;
 }
 
-function setup(payload) {
+function setup(payload, onQuery = () => {}) {
   return loadModule('./data.ts', {
     '@/api': { unwrapApiResult: result => result.data },
     '@/api/modules': {
       popularDesignApi: {
         findById: async () => ({ data: payload }),
-        findPageBySearch: async () => ({ data: [payload] }),
+        findPageBySearch: async query => { onQuery(query); return { data: [payload] }; },
       },
     },
     '@/utils/remote-data': loadModule('../../utils/remote-data.ts'),
@@ -53,6 +53,17 @@ test('新接口详情和列表均使用白模及前后层贴图，不使用材�
     assert.equal(result.foregroundTextureUri, payload.frontImg);
     assert.equal(result.previewUri, payload.showImg);
   }
+});
+
+test('热门作品列表默认每页 20 条，下一页保留分类和分页参数', async () => {
+  const queries = [];
+  const api = setup({ pkId: 'work' }, query => queries.push(query));
+  await api.listHotWorkItems('third');
+  await api.listHotWorkItems('third', 2, 20);
+  assert.deepEqual(JSON.parse(JSON.stringify(queries)), [
+    { pageNum: 1, pageSize: 20, tagId: 'third' },
+    { pageNum: 2, pageSize: 20, tagId: 'third' },
+  ]);
 });
 
 test('旧作品保留模型和封面，printImg1 / printImg2 不会被当成分层贴图', async () => {

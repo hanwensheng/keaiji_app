@@ -312,7 +312,7 @@ test('A→失焦→B→A 保留命中节点 key 与浮层，选中层级随绘�
   const render = interactionHarness();
   for (const selected of [a, undefined, { ...b, scene: 'background' }, a]) {
     const tree = render({ ...interactionOptions, selectedElementForOverlay: selected });
-    const targets = nodes(tree, 'Pressable');
+    const targets = nodes(tree, 'Pressable').filter(node => node.props.accessibilityLabel !== '画布空白区域');
     assert.deepEqual(targets.map((node) => node.key), ['a', 'b']);
     for (const node of targets) {
       assert.equal(node.props.collapsable, false);
@@ -337,7 +337,7 @@ test('双端命中时机、坐标映射和手势回调按原契约传递', () =>
     const tree = render({ ...interactionOptions, selectedElementForOverlay: { ...b, scene: 'background' },
       onPressElement: (element) => pressed.push(element.id), onUpdateTransform: (patch) => transformed.push(patch),
       onDoubleTapFillImage: (id) => doubled.push(id) });
-    const target = nodes(tree, 'Pressable')[0];
+    const target = nodes(tree, 'Pressable').find(node => node.key === 'a');
     const event = platform === 'android' ? 'onPressIn' : 'onPress';
     target.props[event](); assert.deepEqual(pressed, ['a']);
     assert.equal(target.props[platform === 'android' ? 'onPress' : 'onPressIn'], undefined);
@@ -352,11 +352,24 @@ test('双端命中时机、坐标映射和手势回调按原契约传递', () =>
   }
 });
 
+test('画布空白区域点击触发取消选择，位于元素下方且静态导出不创建', () => {
+  const render = interactionHarness();
+  let empty = 0;
+  const tree = render({ ...interactionOptions, onPressEmpty: () => { empty++; } });
+  const target = nodes(tree, 'Pressable').find(node => node.props.accessibilityLabel === '画布空白区域');
+  assert.equal(target.props.style.zIndex, 0);
+  assert.equal(target.props.style.inset, 0);
+  target.props.onPress();
+  assert.equal(empty, 1);
+  const exporting = render({ ...interactionOptions, transparentBackground: true });
+  assert.equal(nodes(exporting, 'Pressable').length, 0);
+});
+
 test('锁定元素禁用手势；静态导出不创建编辑命中目标', () => {
   const render = interactionHarness();
   const locked = render({ ...interactionOptions, selectedElementForOverlay: { ...a, locked: true } });
   assert.equal(nodes(locked, 'Overlay')[0].props.disabled, true);
-  assert.equal(nodes(locked, 'Pressable').length, 2, '锁定元素仍在常驻命中列表中');
+  assert.equal(nodes(locked, 'Pressable').filter(node => node.props.accessibilityLabel !== '画布空白区域').length, 2, '锁定元素仍在常驻命中列表中');
   const exporting = render({ ...interactionOptions, transparentBackground: true, selectedElementForOverlay: undefined });
   assert.equal(nodes(exporting, 'Pressable').length, 0);
 });

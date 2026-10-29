@@ -23,13 +23,17 @@ export const DIY_EDITOR_MIN_SCALE = DIY_IMAGE_MIN_SCALE;
 export const DIY_EDITOR_MAX_SCALE = DIY_IMAGE_MAX_SCALE;
 const ROTATION_PIXELS_PER_DEGREE = 1.25;
 const ROTATION_DEGREES_PER_TICK = 3;
-const ZOOM_PIXELS_PER_OCTAVE = 100;
-// 0.1× / 10× 分别落在中心两侧第 80 格，均为每五格一根的长刻线。
-const SCALE_TICKS_PER_DECADE = 80;
+const SCALE_PIXELS_PER_TENTH = 8;
+const SCALE_VALUE_PER_TICK = 0.1;
+const ROTATION_ZERO_SNAP_DISTANCE = 0.75;
 
 function normalizeRotation(value: number) {
   if (!Number.isFinite(value)) return 0;
-  return ((value % 360) + 360) % 360;
+  const normalizedValue = ((value % 360) + 360) % 360;
+  return normalizedValue <= ROTATION_ZERO_SNAP_DISTANCE ||
+    normalizedValue >= 360 - ROTATION_ZERO_SNAP_DISTANCE
+    ? 0
+    : normalizedValue;
 }
 
 function normalizeScale(value: number) {
@@ -62,16 +66,18 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
     : normalizeScale(currentValue);
   const rulerCenter = rulerWidth / 2;
   const rotationPixelsPerDegree = Math.max(scaleSize(ROTATION_PIXELS_PER_DEGREE), 1);
-  const zoomPixelsPerOctave = Math.max(scaleSize(ZOOM_PIXELS_PER_OCTAVE), 1);
-  // 刻线与数值共用换算：缩放端点落在长刻线，旋转每小格 3°、每长格 15°。
+  const scalePixelsPerTenth = Math.max(scaleSize(SCALE_PIXELS_PER_TENTH), 1);
+  // 缩放每小格固定 0.1×，每五格为一根长刻线；旋转每小格 3°、每五格为一根长刻线。
   const tickGap = mode === 'scale'
-    ? Math.log2(10) * zoomPixelsPerOctave / SCALE_TICKS_PER_DECADE
+    ? scalePixelsPerTenth
     : rotationPixelsPerDegree * ROTATION_DEGREES_PER_TICK;
   const valueOffset = mode === 'rotate'
     ? -displayValue * rotationPixelsPerDegree
-    : -Math.log2(displayValue) * zoomPixelsPerOctave;
-  // 旋转可以跨越 360° 连续拖动；周期刻线保持铺满。缩放刻线按对数移动。
-  const stripOffset = mode === 'rotate' ? valueOffset % (tickGap * 5) : valueOffset;
+    : -(displayValue - 1) / SCALE_VALUE_PER_TICK * scalePixelsPerTenth;
+  // 旋转可以跨越 360° 连续拖动；缩放刻度随倍率滚动，让当前 0.1×刻度始终对准中线。
+  const stripOffset = mode === 'rotate'
+    ? valueOffset % (tickGap * 5)
+    : -valueOffset;
 
   useEffect(() => {
     callbacksRef.current = { onBegin, onChange, onEnd };
@@ -134,7 +140,8 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
           const dx = gestureState.dx - startDxRef.current;
           const raw = mode === 'rotate'
             ? startValueRef.current - dx / rotationPixelsPerDegree
-            : startValueRef.current * Math.pow(2, -dx / zoomPixelsPerOctave);
+            : startValueRef.current - dx / scalePixelsPerTenth * SCALE_VALUE_PER_TICK;
+          // 缩放保持连续值，避免按 0.1×吸附造成拖动跳格；刻线本身仍按 0.1×等距绘制。
           const nextValue = mode === 'rotate' ? normalizeRotation(raw) : normalizeScale(raw);
           // 到达上下限后重设拖动起点，回拖立即响应，消除边界空拖。
           if (mode === 'scale' && nextValue !== raw) {
@@ -155,7 +162,7 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
         },
         onPanResponderTerminationRequest: () => false,
       }),
-    [disabled, mode, rotationPixelsPerDegree, zoomPixelsPerOctave]
+    [disabled, mode, rotationPixelsPerDegree, scalePixelsPerTenth]
   );
 
   return (
@@ -189,21 +196,20 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
               height: scaleSize(16),
             }}>
             {tickMarks}
+            {mode === 'scale' ? (
+              <View
+                style={{
+                  position: 'absolute',
+                  left: ((RULER_TICK_COUNT - 1) * tickGap) / 2 - scaleSize(1.3),
+                  top: scaleSize(20),
+                  width: scaleSize(3),
+                  height: scaleSize(3),
+                  borderRadius: scaleSize(1.5),
+                  backgroundColor: '#1C1C1E',
+                }}
+              />
+            ) : null}
           </View>
-
-          {Math.abs(valueOffset) > 0.05 ? (
-            <View
-              style={{
-                position: 'absolute',
-                left: rulerCenter - scaleSize(1.5) + valueOffset,
-                top: scaleSize(20),
-                width: scaleSize(3),
-                height: scaleSize(3),
-                borderRadius: scaleSize(1.5),
-                backgroundColor: '#1C1C1E',
-              }}
-            />
-          ) : null}
 
           <View
             style={{

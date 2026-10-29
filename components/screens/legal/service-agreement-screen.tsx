@@ -9,7 +9,7 @@ import { useDesignScale } from '@/hooks/use-design-scale';
 const SERVICE_AGREEMENT_SECTIONS = [
   {
     title: '服务说明',
-    content: '壳爱记为用户提供手机壳定制、作品管理、订单提交与售后相关服务。使用本应用前，请确认你已充分理解页面提示、商品信息和订单规则。',
+    content: '刻爱记为用户提供手机壳定制、作品管理、订单提交与售后相关服务。使用本应用前，请确认你已充分理解页面提示、商品信息和订单规则。',
   },
   {
     title: '账号与安全',
@@ -48,7 +48,7 @@ export function ServiceAgreementScreen() {
   return (
     <LegalDocumentScreen
       title="服务协议"
-      intro="欢迎使用壳爱记。以下内容用于说明你在使用壳爱记服务时的基本权利、义务和服务规则。"
+      intro="欢迎使用刻爱记。以下内容用于说明你在使用刻爱记服务时的基本权利、义务和服务规则。"
       sections={SERVICE_AGREEMENT_SECTIONS}
       customContent={serviceTerms}
       onBack={() => router.back()}

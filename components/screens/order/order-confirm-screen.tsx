@@ -358,7 +358,7 @@ export function OrderConfirmScreen() {
       <MinePageShell
         title="订单确认"
         onBack={handleBack}
-        bodyPaddingHorizontal={14}
+        bodyPaddingHorizontal={0}
         footer={
           <MinePrimaryButton
             label={
@@ -372,12 +372,17 @@ export function OrderConfirmScreen() {
             disabled={isPayDisabled}
           />
         }>
+        <View style={{justifyContent: 'center',alignItems: 'center', backgroundColor: '#FFEDE9', height: scaleSize(26), width: '100%'}}>
+          <Text style={{ color: '#FF2A00', fontSize: scaleSize(12), lineHeight: scaleSize(18) }}>定制商品无质量问题不支持退换，付款后30分钟内可退款。</Text>
+        </View>
         <ScrollView
           bounces={false}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{
             paddingBottom: scaleSize(16),
             gap: scaleSize(14),
+            paddingHorizontal: scaleSize(14),
+            marginTop: scaleSize(14),
           }}>
           <OrderSectionCard
             style={{
@@ -415,6 +420,7 @@ export function OrderConfirmScreen() {
                 })
               }
             />
+
           </OrderSectionCard>
 
           <OrderSectionCard

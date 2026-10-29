@@ -68,6 +68,9 @@ export function useWorkspacePreview({ router, draft, getCurrentDraft, capturePre
     }
 
     const currentDraft = getCurrentDraft() ?? draft;
+    if (!currentDraft?.product.caseModelGlbUri?.trim()) {
+      return;
+    }
     if (
       !currentDraft ||
       !hasDiyPreviewContent(currentDraft.product.craftMode, {

@@ -8,7 +8,6 @@ import { MinePageShell } from "@/components/mine";
 import { ConfirmDialogModal } from "@/components/ui/confirm-dialog-modal";
 import {
   DeleteOrderSheet,
-  OrderActionButton,
   OrderAddressSummary,
   OrderCountdownActionButton,
   OrderPaymentCountdownButton,
@@ -186,7 +185,7 @@ export function OrderDetailScreen() {
     displayStatus === "pending-shipment" && isFutureTime(refundDeadlineAt);
   const hasFooterActions =
     displayStatus === "pending-payment" ||
-    displayStatus === "pending-shipment" ||
+    canRefundPendingShipment ||
     displayStatus === "pending-receive" ||
     displayStatus === "completed";
   const [expanded, setExpanded] = useState(false);
@@ -476,17 +475,6 @@ export function OrderDetailScreen() {
     });
   };
 
-  const handleRebuy = () => {
-    if (!order) {
-      return;
-    }
-
-    router.push({
-      pathname: "/order-confirm",
-      params: { orderId: order.orderId },
-    });
-  };
-
   if (!order) {
     return (
       <MinePageShell
@@ -604,33 +592,21 @@ export function OrderDetailScreen() {
               onRight={() => void handlePay()}
               disabled={paySubmitting}
             />
-          ) : displayStatus === "pending-shipment" ? (
+          ) : canRefundPendingShipment ? (
             <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: scaleSize(12) }}>
-              <OrderActionButton label="再买一单" onPress={handleRebuy} width={88} />
-              {canRefundPendingShipment ? (
-                <RefundFooter
-                  countdown={refundCountdown}
-                  onPress={() => setRefundVisible(true)}
-                />
-              ) : null}
+              <RefundFooter
+                countdown={refundCountdown}
+                onPress={() => setRefundVisible(true)}
+              />
             </View>
           ) : displayStatus === "pending-receive" ? (
             <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: scaleSize(12) }}>
-              <OrderActionButton label="再买一单" onPress={handleRebuy} width={88} />
               <PendingReceiveFooter onPress={() => setConfirmReceiveVisible(true)} />
             </View>
           ) : displayStatus === "completed" ? (
             <TripleFooter
               labels={[
                 { text: "删除订单", onPress: () => setDeleteVisible(true) },
-                {
-                  text: "再买一单",
-                  onPress: () =>
-                    router.push({
-                      pathname: "/order-confirm",
-                      params: { orderId: order.orderId },
-                    }),
-                },
                 { text: "查看物流", onPress: handleViewLogistics },
               ]}
             />

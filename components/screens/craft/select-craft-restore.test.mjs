@@ -4,6 +4,37 @@ import { runInNewContext } from 'node:vm';
 import { test } from 'node:test';
 import ts from 'typescript';
 
+test('支付前后及重开首页均保留全部草稿工作区、顺序和品牌信息', async () => {
+  const source = readFileSync(new URL('./select-craft-screen.tsx', import.meta.url), 'utf8');
+  const ast = ts.createSourceFile('screen.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let declaration;
+  function visit(node) {
+    if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'hydrateDraftTabs') declaration = node;
+    ts.forEachChild(node, visit);
+  }
+  visit(ast);
+  const items = ['pending', 'paid', 'received', 'completed'].map(draftId => ({
+    draftId, brandName: '品牌', brandLogoUri: 'https://example.com/logo.png',
+  }));
+  let orders = [];
+  const context = {
+    useCallback: fn => fn, readDiyDraftIndex: async () => items,
+    loadCachedOrderRecords: async () => orders,
+    params: {}, preserveSubmittedDraft: false, getSingleParam: value => value,
+    setDraftTabDetails: details => { context.details = details; },
+  };
+  const code = ts.transpileModule('{ const ' + declaration.getText(ast) + '; globalThis.hydrate = hydrateDraftTabs; }', {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  for (const status of ['pending-payment', 'pending-shipment', 'pending-receive', 'completed']) {
+    orders = items.map(item => ({ status, product: { draftId: item.draftId } }));
+    runInNewContext(code, context);
+    const result = await context.hydrate();
+    assert.deepEqual(Array.from(result.pendingDraftItems, item => item.draftId), items.map(item => item.draftId));
+    assert.equal(context.details.paid.brandLogoUri, items[1].brandLogoUri);
+  }
+});
+
 // 执行首页真实恢复回调；替换目录/存储边界，手动控制返回与失焦时序。
 function harness(initialParams = {}) {
   const source = readFileSync(new URL('./select-craft-screen.tsx', import.meta.url), 'utf8');
@@ -14,7 +45,7 @@ function harness(initialParams = {}) {
       nodes.push('const ' + node.getText(ast) + ';');
     }
     if (ts.isCallExpression(node) && node.expression.getText(ast) === 'useFocusEffect' &&
-      node.getText(ast).includes('void runHydrateDraft()')) nodes.push(node.getText(ast) + ';');
+      node.getText(ast).includes('void runHydrateDraftRef.current()')) nodes.push(node.getText(ast) + ';');
     ts.forEachChild(node, visit);
   }
   visit(ast);
@@ -27,6 +58,7 @@ function harness(initialParams = {}) {
     draftHydrationVersionRef: { current: 0 }, currentDraftIdRef: { current: null },
     hasResolvedDraftOnceRef: { current: false }, hydrateDraftPromiseRef: { current: null },
     pendingDraftLoadRef: { current: null }, previewOpeningRef: { current: false },
+    runHydrateDraftRef: { current: () => context.run() },
     hydrateDraftTabs: async () => ({ pendingDraftItems: ['A', 'B'].map(id => ({ draftId: id })) }),
     hydrateCatalogOptions: async () => {}, hydrateMyDesigns: async () => {},
     handleHydrateDraftError: () => { state.error = true; },
@@ -94,7 +126,7 @@ test('失焦前请求晚到时不能覆盖返回后的草稿，返回会重新�
   }
 });
 
-test('支付后列表返回跨多次恢复保留列表页签，即使排除已支付草稿后恢复目标变化', async () => {
+test('支付后列表返回跨多次恢复保留列表页签，即使当前草稿变化', async () => {
   const h = harness({ tab: 'my-designs', draftId: 'paid', preserveSubmittedDraft: '1' });
   h.context.preserveSubmittedDraft = true;
   await h.context.hydrate();
@@ -112,7 +144,7 @@ test('支付后列表返回跨多次恢复保留列表页签，即使排除已�
   assert.equal(h.params.tab, 'my-designs');
 });
 
-test('仅有已支付草稿且已被排除时返回列表，不因旧 draftId replace 首页', async () => {
+test('无可恢复草稿时返回列表，不因旧 draftId replace 首页', async () => {
   const h = harness({ tab: 'my-designs', draftId: 'paid' });
   h.context.restore = async () => null;
   h.context.router.replace = () => assert.fail('返回列表不应重定向');

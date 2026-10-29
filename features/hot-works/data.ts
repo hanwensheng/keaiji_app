@@ -123,10 +123,10 @@ export async function listHotWorkCategories() {
     .filter((item): item is HotWorkCategory => Boolean(item));
 }
 
-export async function listHotWorkItems(tagId?: string) {
+export async function listHotWorkItems(tagId?: string, pageNum = 1, pageSize = 20) {
   const query: BizPopularDesignBeanAO = {
-    pageNum: 1,
-    pageSize: 50,
+    pageNum,
+    pageSize,
     ...(tagId ? { tagId } : null),
   };
 

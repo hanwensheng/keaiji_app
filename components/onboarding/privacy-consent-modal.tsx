@@ -80,7 +80,7 @@ export function PrivacyConsentModal({
               textAlign: 'center',
               includeFontPadding: false,
             }}>
-            壳爱记用户服务协议及隐私政策提示
+            刻爱记用户服务协议及隐私政策提示
           </Text>
 
           <Text
@@ -92,7 +92,7 @@ export function PrivacyConsentModal({
               fontWeight: '400',
               includeFontPadding: false,
             }}>
-            感谢您对壳爱记的信任！{'\n'}
+            感谢您对刻爱记的信任！{'\n'}
             依据监管要求，特向您说明如下：{'\n'}
             1、为向您提供 DIY 相关基本功能，我们会收集并使用必要的信息；{'\n'}
             2、为保障您账号的安全与使用，您需要授权我们获取您的设备权限；您有权拒绝或取消授权，取消后不影响您使用我们提供的其他服务；{'\n'}

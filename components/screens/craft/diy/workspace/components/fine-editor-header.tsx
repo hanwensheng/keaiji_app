@@ -54,7 +54,7 @@ export function FineEditorHeader({ insets, scaleSize, draft, isDualMode, fineEdi
             ? `编辑-${draft.activeScene === "background" ? "背景图" : "前景图"}`
             : "编辑"}
         </Text>
-        <Pressable
+        {draft.product.caseModelGlbUri?.trim() ? <Pressable
           accessibilityRole="button"
           accessibilityLabel="360°View"
           accessibilityState={{
@@ -84,7 +84,7 @@ export function FineEditorHeader({ insets, scaleSize, draft, isDualMode, fineEdi
             source={FINE_EDITOR_360_ICON}
             style={{ width: scaleSize(24), height: scaleSize(24) }}
           />
-        </Pressable>
+        </Pressable> : null}
       </View>
   );
 }

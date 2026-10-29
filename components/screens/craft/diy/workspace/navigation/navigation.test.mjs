@@ -44,6 +44,26 @@ function previewSetup() {
   return { ...harness, render: () => harness.render(options), queue, options, toasts, routes, sessions, captures, sessionBoundary, released, appListeners, backListeners };
 }
 
+test('无模型的 Mate 80/90 草稿不能从总览或精调进入 360 预览', async () => {
+  for (const modelName of ['Mate 80', 'Mate 90']) {
+    for (const modelUri of [undefined, '', '   ']) {
+      const h = previewSetup();
+      // 当前草稿引用优先于 render 快照，避免切换到无模型机型后仍打开旧模型。
+      const hook = h.render();
+      h.options.draft = makeDraft();
+      h.options.draft.product.modelName = modelName;
+      h.options.draft.product.caseModelGlbUri = modelUri;
+      await hook.handleOpenPreview();
+      assert.equal(h.queue.tasks.length, 0);
+      assert.equal(h.captures.length, 0);
+      assert.equal(h.sessions.length, 0);
+      assert.equal(h.routes.length, 0);
+      assert.equal(h.render().previewing, false);
+      h.unmount();
+    }
+  }
+});
+
 test('预览空内容门禁；同帧重复点击只排一次，使用最新截图且路由仅传 sessionId', async () => {
   const h = previewSetup();
   h.options.draft.scenes.background.elements = [];

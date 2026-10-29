@@ -50,7 +50,6 @@ import {
 } from '@/features/diy/document/queries';
 import { useCurrentDeviceModel } from '@/hooks/use-current-device-model';
 import { deleteUserDesignById, loadUserDesigns } from '@/features/my-designs';
-import { loadCachedOrderRecords } from '@/features/order';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { useRequireLogin } from '@/hooks/use-require-login';
@@ -139,6 +138,7 @@ type CraftBottomActionsProps = {
   scaleSize: (value: number) => number;
   /** 当前设计是否具备 360 预览所需的背景内容。 */
   hasPreviewBackground: boolean;
+  hasPreviewModel: boolean;
 };
 
 /**
@@ -455,6 +455,7 @@ function CraftBottomActions({
   bottomOffset,
   scaleSize,
   hasPreviewBackground,
+  hasPreviewModel,
 }: CraftBottomActionsProps) {
   if (!visible) {
     return null;
@@ -478,7 +479,7 @@ function CraftBottomActions({
           alignSelf: 'center',
           alignItems: 'stretch',
         }}>
-        <Pressable
+        {hasPreviewModel ? <Pressable
           accessible
           accessibilityRole="button"
           accessibilityLabel="360°View"
@@ -501,7 +502,7 @@ function CraftBottomActions({
               style={{ width: scaleSize(85), height: scaleSize(24) }}
             />
           )}
-        </Pressable>
+        </Pressable> : null}
 
         <Pressable
           onPress={onSubmit}
@@ -699,29 +700,11 @@ function SelectCraftContent() {
   }, []);
 
   /**
-   * 同步本地创作工作区。订单已支付的草稿不再作为可编辑工作区展示；
+   * 同步本地创作工作区，支付后仍保留草稿供继续编辑；
    * “我的设计”只由远端 appUserDesign 接口提供。
    */
   const hydrateDraftTabs = useCallback(async () => {
-    const [indexItems, cachedOrders] = await Promise.all([
-      readDiyDraftIndex(),
-      loadCachedOrderRecords().catch(() => []),
-    ]);
-    const paidDraftIds = new Set(
-      cachedOrders
-        .filter((order) => (
-          order.status === 'pending-shipment' ||
-          order.status === 'pending-receive' ||
-          order.status === 'completed'
-        ))
-        .map((order) => order.product.draftId)
-        .filter((draftId): draftId is string => Boolean(draftId))
-    );
-    const routeDraftId = getSingleParam(params.draftId);
-    const pendingDraftItems = indexItems.filter((item) => (
-      !paidDraftIds.has(item.draftId) ||
-      (preserveSubmittedDraft && item.draftId === routeDraftId)
-    ));
+    const pendingDraftItems = await readDiyDraftIndex();
 
     // 仅在确实需要回填 logo 时才请求品牌目录，避免每次切换工作区都触发一次。
     const needsBrandLogoFallback =
@@ -747,7 +730,7 @@ function SelectCraftContent() {
     return {
       pendingDraftItems,
     };
-  }, [params.draftId, preserveSubmittedDraft]);
+  }, []);
 
   const hydrateMyDesigns = useCallback(async () => {
     const requestVersion = myDesignRequestVersionRef.current + 1;
@@ -1001,16 +984,16 @@ function SelectCraftContent() {
     hydrateDraftPromiseRef.current = hydratePromise;
     return hydratePromise;
   }, [handleHydrateDraftError, hydrateDraft]);
-
-  useEffect(() => {
-    void hydrateCatalogOptions();
-  }, [hydrateCatalogOptions]);
+  // 首页焦点回调需要始终使用最新路由参数，但不能因为消费参数时的
+  // setParams 让 useFocusEffect 重新执行一整组加载请求。
+  const runHydrateDraftRef = useRef(runHydrateDraft);
+  runHydrateDraftRef.current = runHydrateDraft;
 
   useFocusEffect(
     useCallback(() => {
       previewOpeningRef.current = false;
       setPreviewing(false);
-      void runHydrateDraft();
+      void runHydrateDraftRef.current();
       void hydrateCatalogOptions();
 
       void hydrateMyDesigns();
@@ -1021,7 +1004,7 @@ function SelectCraftContent() {
         hydrateDraftPromiseRef.current = null;
         pendingDraftLoadRef.current = null;
       };
-    }, [hydrateCatalogOptions, hydrateMyDesigns, runHydrateDraft])
+    }, [hydrateCatalogOptions, hydrateMyDesigns])
   );
 
   useFocusEffect(useCallback(() => {
@@ -1596,6 +1579,7 @@ function SelectCraftContent() {
             bottomOffset={craftActionBottomOffset}
             scaleSize={scaleSize}
             hasPreviewBackground={hasPreviewBackground}
+            hasPreviewModel={Boolean(previewModelAssets.caseModelGlbUri?.trim())}
           />
 
         </View>

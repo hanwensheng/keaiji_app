@@ -405,7 +405,7 @@ export const DiyEditorOverview = memo(function DiyEditorOverview({ draft, mode, 
           </View>
         ) : null}
 
-        {canSwitchColorVariant ? null :<Pressable
+        {canSwitchColorVariant || !draft.product.caseModelGlbUri?.trim() ? null :<Pressable
           accessibilityRole='button'
           accessibilityLabel='360°View'
           accessibilityState={{ disabled: previewDisabled }}

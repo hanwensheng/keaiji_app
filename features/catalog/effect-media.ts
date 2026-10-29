@@ -32,8 +32,9 @@ export function buildCatalogEffectMediaItems(
   }
 
   const imageFallbacks = getEffectImageFallbacks(effect);
+  // 效果详情只展示后端模型数组的第 0 条。
   const modelLinks = effect.modelLinks.length
-    ? effect.modelLinks
+    ? effect.modelLinks.slice(0, 1)
     : trimUri(effect.effectModelGlbUri)
       ? [trimUri(effect.effectModelGlbUri) as string]
       : [];

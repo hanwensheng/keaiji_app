@@ -521,14 +521,6 @@ export function MyOrdersScreen() {
                   },
                 })
               }
-              onRebuy={() =>
-                router.push({
-                  pathname: "/order-confirm",
-                  params: {
-                    orderId: order.orderId,
-                  },
-                })
-              }
               onDelete={() => setDeleteOrderTarget(order)}
             />
           ))}
@@ -665,7 +657,6 @@ function OrderListCard({
   onConfirmReceive,
   onViewLogistics,
   onReview,
-  onRebuy,
   onDelete,
 }: {
   order: OrderRecord;
@@ -676,7 +667,6 @@ function OrderListCard({
   onConfirmReceive: () => void;
   onViewLogistics: () => void;
   onReview: () => void;
-  onRebuy: () => void;
   onDelete: () => void;
 }) {
   const { scaleSize } = useDesignScale();
@@ -771,11 +761,6 @@ function OrderListCard({
                 width={88}
                 onPress={onDelete}
               />
-              <OrderActionButton
-                label="再买一单"
-                width={88}
-                onPress={onRebuy}
-              />
             </>
           ) : canDeleteOrderByStatus(displayStatus) ? (
             <>
@@ -783,12 +768,6 @@ function OrderListCard({
                 label="删除订单"
                 width={88}
                 onPress={onDelete}
-              />
-              <OrderActionButton
-                label="再次购买"
-                width={88}
-                variant="filled"
-                onPress={onRebuy}
               />
             </>
           ) : null

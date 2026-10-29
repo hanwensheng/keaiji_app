@@ -27,6 +27,10 @@ type RemoteModelPayload = Partial<BizModelBeanVO> & Record<string, unknown>;
 type RemoteEffectPayload = Partial<BizPrintEffectBeanVO> & Record<string, unknown>;
 type RemoteMaterialPayload = Partial<BizPhoneCaseBeanVO> & Record<string, unknown>;
 
+let catalogBrandsPromise: Promise<CatalogBrand[]> | null = null;
+let catalogEffectsPromise: Promise<CatalogEffect[]> | null = null;
+let catalogMaterialsPromise: Promise<CatalogMaterial[]> | null = null;
+
 function normalizeKey(value: string, index: number) {
   const normalized = value
     .trim()
@@ -248,7 +252,7 @@ function mapRemoteMaterial(input: RemoteMaterialPayload, index: number): Catalog
   };
 }
 
-export async function listCatalogBrands() {
+async function fetchCatalogBrands() {
   const result = await brandApi.findAllBySearch({
     pageNum: 1,
     pageSize: 100,
@@ -264,6 +268,17 @@ export async function listCatalogBrands() {
   const deduplicated = Array.from(new Map(mapped.map((item) => [item.key, item])).values());
 
   return deduplicated;
+}
+
+export function listCatalogBrands() {
+  if (!catalogBrandsPromise) {
+    catalogBrandsPromise = fetchCatalogBrands().catch((error) => {
+      catalogBrandsPromise = null;
+      throw error;
+    });
+  }
+
+  return catalogBrandsPromise;
 }
 
 export async function listCatalogModelsByBrand(brand: CatalogBrand) {
@@ -342,7 +357,7 @@ export async function findCatalogModelById(modelId?: string, brandId?: string) {
   return null;
 }
 
-export async function listCatalogEffects() {
+async function fetchCatalogEffects() {
   const result = await printEffectApi.findAllBySearch({
     isShow: 1,
     pageNum: 1,
@@ -359,6 +374,17 @@ export async function listCatalogEffects() {
   const deduplicated = Array.from(new Map(mapped.map((item) => [item.key, item])).values());
 
   return deduplicated;
+}
+
+export function listCatalogEffects() {
+  if (!catalogEffectsPromise) {
+    catalogEffectsPromise = fetchCatalogEffects().catch((error) => {
+      catalogEffectsPromise = null;
+      throw error;
+    });
+  }
+
+  return catalogEffectsPromise;
 }
 
 export async function getCatalogEffectById(effectId: string, fallback?: CatalogEffect, config?: ApiRequestConfig) {
@@ -396,7 +422,7 @@ export async function getCatalogEffectById(effectId: string, fallback?: CatalogE
   };
 }
 
-export async function listCatalogMaterials() {
+async function fetchCatalogMaterials() {
   const result = await phoneCaseApi.findAllBySearch({
     isShow: 1,
     pageNum: 1,
@@ -413,6 +439,17 @@ export async function listCatalogMaterials() {
   const deduplicated = Array.from(new Map(mapped.map((item) => [item.key, item])).values());
 
   return deduplicated;
+}
+
+export function listCatalogMaterials() {
+  if (!catalogMaterialsPromise) {
+    catalogMaterialsPromise = fetchCatalogMaterials().catch((error) => {
+      catalogMaterialsPromise = null;
+      throw error;
+    });
+  }
+
+  return catalogMaterialsPromise;
 }
 
 export async function getCatalogMaterialById(materialId: string, fallback?: CatalogMaterial, config?: ApiRequestConfig) {
