@@ -97,8 +97,8 @@ export function useEditorImages(context: Pick<ReturnType<typeof useEditorState> 
         if (!permission.granted) {
           setErrorMessage(
             permission.canAskAgain
-              ? '请允许壳爱记使用相机后再拍摄图片。'
-              : '相机权限未开启，请在系统设置中允许壳爱记使用相机后重试。'
+              ? '请允许刻爱记使用相机后再拍摄图片。'
+              : '相机权限未开启，请在系统设置中允许刻爱记使用相机后重试。'
           );
           return false;
         }

@@ -1,6 +1,6 @@
 ---
 name: keaiji-change-guard
-description: Implement and review bug fixes, new requirements, refactors, and maintenance changes in the Keaiji/壳爱记 Expo React Native repository with project-specific impact analysis, architecture placement, business-invariant protection, and regression verification. Use whenever Codex changes routes, screens, components, features, API mappings, auth, drafts, DIY editor behavior, 3D/WebView rendering, orders, WeChat Pay, factory TIFF/native modules, assets, build scripts, or project documentation in keaiji_app_hui.
+description: Implement and review bug fixes, new requirements, refactors, and maintenance changes in the Keaiji/刻爱记 Expo React Native repository with project-specific impact analysis, architecture placement, business-invariant protection, and regression verification. Use whenever Codex changes routes, screens, components, features, API mappings, auth, drafts, DIY editor behavior, 3D/WebView rendering, orders, WeChat Pay, factory TIFF/native modules, assets, build scripts, or project documentation in keaiji_app_hui.
 ---
 
 # Keaiji Change Guard

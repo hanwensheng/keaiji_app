@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-壳爱记（keaiji_app）手机壳个性化设计 + 下单 App 的项目说明。本文件为 AI 编码助手（Claude Code、Qoder 等）与本仓库协作的权威指南；仓库内信息以**当前代码为准**，历史文档仅作上下文参考。
+刻爱记（keaiji_app）手机壳个性化设计 + 下单 App 的项目说明。本文件为 AI 编码助手（Claude Code、Qoder 等）与本仓库协作的权威指南；仓库内信息以**当前代码为准**，历史文档仅作上下文参考。
 
 ## 技术基线
 
@@ -15,20 +15,20 @@
 
 ## 目录分层
 
-| 目录 | 职责 |
-| --- | --- |
-| `app/` | Expo Router 路由层，只放路由包装与布局（`_layout.tsx` 含字体加载、登录失效兜底、全局 Toast/网络监听） |
-| `components/screens/` | 页面编排层：`craft/`（选机→效果→材质→DIY→预览）、`order/`、`mine/`、`legal/`、`marketing/`、`tabs/` |
-| `components/` | 可复用业务组件：`diy-editor/`（画布/SVG 图层/工具栏/面板）、`order/`、`select/`、`home/`、`phone-case/`、`ui/`、`onboarding/`、`tab-icons/` |
-| `features/` | 领域层：`account/`、`catalog/`、`diy-editor/`、`order/`、`wechat/`、`factory-composite/`（工厂图合成）、`app-cache/`、`my-designs/`、`hot-works/` 等 15 个模块（仓储 + hooks + 工具） |
-| `hooks/` | 跨页面复用行为（登录门禁、启动门禁、安全返回、设计比例换算等） |
-| `api/` | axios 实例、拦截器、按域拆分的接口模块（`modules/auth.ts`、`catalog.ts`、`order.ts`、`user.ts`）、`openapi-types.ts` |
-| `utils/`、`constants/` | 通用工具（远程字段归一化、机型归一化、文件系统）、主题常量 |
-| `assets/` | 图片/字体/3D 模型（`models/*.glb`）/`case-3d-viewer/`（查看器源码与生成 bundle，须同步提交） |
-| `modules/`、`patches/` | 本地原生模块、原生依赖补丁源文件 |
-| `scripts/` | 构建、版本、发布、检查脚本（详见下文） |
-| `docs/` | 项目文档：`adr/`（4 份 ADR）、`plans/`（实施留痕）、`daily-reports/`（日报） |
-| `.codex/skills/` | 强制变更工作流与 E2E 验证技能 |
+| 目录                   | 职责                                                                                                                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/`                 | Expo Router 路由层，只放路由包装与布局（`_layout.tsx` 含字体加载、登录失效兜底、全局 Toast/网络监听）                                                                                 |
+| `components/screens/`  | 页面编排层：`craft/`（选机→效果→材质→DIY→预览）、`order/`、`mine/`、`legal/`、`marketing/`、`tabs/`                                                                                   |
+| `components/`          | 可复用业务组件：`diy-editor/`（画布/SVG 图层/工具栏/面板）、`order/`、`select/`、`home/`、`phone-case/`、`ui/`、`onboarding/`、`tab-icons/`                                           |
+| `features/`            | 领域层：`account/`、`catalog/`、`diy-editor/`、`order/`、`wechat/`、`factory-composite/`（工厂图合成）、`app-cache/`、`my-designs/`、`hot-works/` 等 15 个模块（仓储 + hooks + 工具） |
+| `hooks/`               | 跨页面复用行为（登录门禁、启动门禁、安全返回、设计比例换算等）                                                                                                                        |
+| `api/`                 | axios 实例、拦截器、按域拆分的接口模块（`modules/auth.ts`、`catalog.ts`、`order.ts`、`user.ts`）、`openapi-types.ts`                                                                  |
+| `utils/`、`constants/` | 通用工具（远程字段归一化、机型归一化、文件系统）、主题常量                                                                                                                            |
+| `assets/`              | 图片/字体/3D 模型（`models/*.glb`）/`case-3d-viewer/`（查看器源码与生成 bundle，须同步提交）                                                                                          |
+| `modules/`、`patches/` | 本地原生模块、原生依赖补丁源文件                                                                                                                                                      |
+| `scripts/`             | 构建、版本、发布、检查脚本（详见下文）                                                                                                                                                |
+| `docs/`                | 项目文档：`adr/`（4 份 ADR）、`plans/`（实施留痕）、`daily-reports/`（日报）                                                                                                          |
+| `.codex/skills/`       | 强制变更工作流与 E2E 验证技能                                                                                                                                                         |
 
 分层原则：`app/` 只保留路由包装与布局；页面编排放 `components/screens/`；可复用 UI 放 `components/`；领域状态/仓储/API 放 `features/`；跨页面行为放 `hooks/`。
 
@@ -116,17 +116,17 @@ npm run pgyer:publish           # 蒲公英发布
 
 均以 `EXPO_PUBLIC_` 前缀注入（.env.development / .env.production / eas.json profile）：
 
-| 变量 | 作用 |
-| --- | --- |
-| `EXPO_PUBLIC_APP_ENV` | development/staging/production，写入 `X-App-Env` 请求头 |
-| `EXPO_PUBLIC_API_BASE_URL` | HTTP 基础地址（默认 <https://api.zhonghantong.vip/api）> |
-| `EXPO_PUBLIC_WS_BASE_URL` | WebSocket 地址（缺省由 API 地址推导） |
-| `EXPO_PUBLIC_API_TIMEOUT` | 请求超时（默认 15000ms） |
-| `EXPO_PUBLIC_DEBUG_LOGS` | API 调试日志开关 |
-| `EXPO_PUBLIC_WECHAT_APP_ID` / `EXPO_PUBLIC_WECHAT_UNIVERSAL_LINK` | 微信 AppID / universal link（构建期注入 scheme 与 associatedDomains） |
-| `EXPO_PUBLIC_WECHAT_AUTH_SIMULATION` / `EXPO_PUBLIC_WECHAT_PAY_SIMULATION` | 开发期模拟微信登录/支付 |
-| `EXPO_PUBLIC_ALI_AUTH_CODE_IOS` / `EXPO_PUBLIC_ALI_AUTH_CODE_ANDROID` | 阿里一键登录授权 code（按平台） |
-| `EXPO_PUBLIC_ONE_TAP_PRIVACY_URL` 等 | 一键登录授权页协议链接与标题 |
+| 变量                                                                       | 作用                                                                  |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `EXPO_PUBLIC_APP_ENV`                                                      | development/staging/production，写入 `X-App-Env` 请求头               |
+| `EXPO_PUBLIC_API_BASE_URL`                                                 | HTTP 基础地址（默认 <https://api.zhonghantong.vip/api）>              |
+| `EXPO_PUBLIC_WS_BASE_URL`                                                  | WebSocket 地址（缺省由 API 地址推导）                                 |
+| `EXPO_PUBLIC_API_TIMEOUT`                                                  | 请求超时（默认 15000ms）                                              |
+| `EXPO_PUBLIC_DEBUG_LOGS`                                                   | API 调试日志开关                                                      |
+| `EXPO_PUBLIC_WECHAT_APP_ID` / `EXPO_PUBLIC_WECHAT_UNIVERSAL_LINK`          | 微信 AppID / universal link（构建期注入 scheme 与 associatedDomains） |
+| `EXPO_PUBLIC_WECHAT_AUTH_SIMULATION` / `EXPO_PUBLIC_WECHAT_PAY_SIMULATION` | 开发期模拟微信登录/支付                                               |
+| `EXPO_PUBLIC_ALI_AUTH_CODE_IOS` / `EXPO_PUBLIC_ALI_AUTH_CODE_ANDROID`      | 阿里一键登录授权 code（按平台）                                       |
+| `EXPO_PUBLIC_ONE_TAP_PRIVACY_URL` 等                                       | 一键登录授权页协议链接与标题                                          |
 
 安全约定：不提交个人 token / 私钥 / 本地凭据；`ANDROID_KEYSTORE_*`、`PGYER_API_KEY` 等敏感值放 `.env.*.local`。真机调试避免 `127.0.0.1`，使用局域网 IP 或真实环境地址。
 

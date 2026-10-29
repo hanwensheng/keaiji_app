@@ -31,7 +31,7 @@ test('字符限制按用户感知字符计数且不拆分 Emoji', () => {
 });
 
 test('中文长文本按画布宽度自动换行', () => {
-  const layout = createDiyTextLayout({ text: '壳爱记手机壳文字排版测试', fontSize: 24 });
+  const layout = createDiyTextLayout({ text: '刻爱记手机壳文字排版测试', fontSize: 24 });
   assert.ok(layout.width <= constants.DIY_CANVAS_WIDTH);
   assert.equal(layout.height, Math.ceil(24 * constants.DIY_TEXT_LINE_HEIGHT_RATIO * layout.lines.length));
   assert.ok(layout.lines.length >= 2);
@@ -71,7 +71,7 @@ test('截图中的数字中文混排及带空格长英文始终受宽度约束�
 test('固定宽度布局沿用元素宽度，旧草稿无布局时即时推导', () => {
   const base = {
     type: 'text',
-    text: '壳爱记壳爱记壳爱记壳爱记',
+    text: '刻爱记刻爱记刻爱记刻爱记',
     fontSize: 24,
     transform: { x: 0, y: 0, width: 100, height: 60 },
     boxMode: 'fixed',

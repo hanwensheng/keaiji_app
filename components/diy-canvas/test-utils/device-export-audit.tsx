@@ -34,9 +34,9 @@ const base = { name: 'audit', scene: 'background', opacity: 1, locked: false,
 const pic = (id: string, x: number, y: number, options = {}) => ({ ...base, id,
   type: 'image', assetId: 'a0', contentMode: 'contain', outlineWidth: 3, outlineColor: '#f59b12',
   transform: { x, y, width: 65, height: 95, rotation: 0 }, ...options }) as DiyElement;
-const text = { ...base, id: 'text', type: 'text', text: ['壳爱记', 'Ab 123'].join(String.fromCharCode(10)), color: '#c31645',
+const text = { ...base, id: 'text', type: 'text', text: ['刻爱记', 'Ab 123'].join(String.fromCharCode(10)), color: '#c31645',
   fontSize: 22, fontWeight: '400', fontPresetKey: 'default', fontFamily: 'SourceHanSansSC-Regular',
-  align: 'center', layoutLines: ['壳爱记', 'Ab 123'], boxMode: 'fixed',
+  align: 'center', layoutLines: ['刻爱记', 'Ab 123'], boxMode: 'fixed',
   transform: { x: 20, y: 330, width: 180, height: 70, rotation: 13 } } as DiyElement;
 const cases: { name: string; background: DiyElement[]; foreground?: DiyElement[]; bleed?: boolean; hd?: boolean }[] = [
   { name: 'images', background: [pic('plain', 10, 15), pic('x', 120, 15, { transform: { x: 120, y: 15, width: 65, height: 95, rotation: 0, flipX: true } }),

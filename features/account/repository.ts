@@ -72,7 +72,7 @@ export function maskPhoneNumber(phone: string) {
 
 const DEFAULT_PROFILE: AccountProfile = {
   isLoggedIn: false,
-  nickname: '壳爱记用户',
+  nickname: '刻爱记用户',
   avatarUrl: '',
   countryId: '',
   userId: '',

@@ -141,7 +141,7 @@ export function AccountDeletionScreen() {
                 color: '#A0A0A0',
                 fontSize: scaleSize(13),
               }}>
-              在壳爱记中设计的所有作品等创意资产
+              在刻爱记中设计的所有作品等创意资产
             </Text>
           </View>
 
@@ -160,7 +160,7 @@ export function AccountDeletionScreen() {
                 color: '#A0A0A0',
                 fontSize: scaleSize(13),
               }}>
-              壳爱记的头像、用户昵称等
+              刻爱记的头像、用户昵称等
             </Text>
           </View>
 
@@ -179,7 +179,7 @@ export function AccountDeletionScreen() {
                 color: '#A0A0A0',
                 fontSize: scaleSize(13),
               }}>
-              当前账号在壳爱记的优惠券、会员身份等，剩余权益不支持退款与折现
+              当前账号在刻爱记的优惠券、会员身份等，剩余权益不支持退款与折现
             </Text>
           </View>
         </MineCard>

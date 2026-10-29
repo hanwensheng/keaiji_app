@@ -156,7 +156,7 @@ test('待切换图片及描边在叶子节点隐藏，异步加载不能提前�
 });
 
 test('文字描边复用相同分行、字重和基线，先描边后填充且随文字缩放', () => {
-  const text = { ...a, type: 'text', text: '壳爱记\nAb 123', layoutLines: ['壳爱记', 'Ab 123'], align: 'center',
+  const text = { ...a, type: 'text', text: '刻爱记\nAb 123', layoutLines: ['刻爱记', 'Ab 123'], align: 'center',
     color: '#123456', fontSize: 20, fontWeight: '700', textScale: 2, outlineColor: '#ff0000' };
   for (const width of [0, 0.4, 0.8, 1.2, 1.6, 2]) {
     const tree = element({ element: { ...text, outlineWidth: width }, layerOpacity: 1, keyPrefix: 'export' });

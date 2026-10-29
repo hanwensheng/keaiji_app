@@ -2,7 +2,7 @@
 
 ## 1. 背景与目标
 
-本方案面向壳爱记 App 的「手机工艺界面 -> 第三步 选择图案 -> DIY 图片编辑区」链路，目标是在 **Expo Router + React Native** 体系下实现一个可本地保存、可回填编辑、可导出预览的 **多元素手机壳画布编辑系统**。
+本方案面向刻爱记 App 的「手机工艺界面 -> 第三步 选择图案 -> DIY 图片编辑区」链路，目标是在 **Expo Router + React Native** 体系下实现一个可本地保存、可回填编辑、可导出预览的 **多元素手机壳画布编辑系统**。
 
 本次方案以 App 为主，不优先走 WebView 编辑器嵌入路线。设计稿来源如下：
 
@@ -305,7 +305,7 @@ export interface DesignDraft {
   draftId: string;
   createdAt: string;
   updatedAt: string;
-  status: 'editing' | 'ready' | 'submitted';
+  status: "editing" | "ready" | "submitted";
   product: ProductSelection;
   editor: EditorDocument;
   summary: DraftSummary;
@@ -334,7 +334,7 @@ export interface ProductSelection {
 ```ts
 export interface EditorDocument {
   template: ShellTemplateSnapshot;
-  activeScene: 'background' | 'foreground';
+  activeScene: "background" | "foreground";
   scenes: {
     background: EditorScene;
     foreground: EditorScene;
@@ -349,7 +349,7 @@ export interface EditorDocument {
 ```ts
 export interface EditorScene {
   id: string;
-  name: 'background' | 'foreground';
+  name: "background" | "foreground";
   backgroundOpacity: number;
   elements: CanvasElement[];
 }
@@ -360,8 +360,8 @@ export interface EditorScene {
 ```ts
 export interface BaseCanvasElement {
   id: string;
-  type: 'image' | 'cutout' | 'text' | 'sticker';
-  scene: 'background' | 'foreground';
+  type: "image" | "cutout" | "text" | "sticker";
+  scene: "background" | "foreground";
   name?: string;
   locked?: boolean;
   visible?: boolean;
@@ -389,13 +389,13 @@ export interface ElementTransform {
 
 ```ts
 export interface ImageElement extends BaseCanvasElement {
-  type: 'image';
+  type: "image";
   assetId: string;
-  contentMode: 'cover' | 'contain';
+  contentMode: "cover" | "contain";
 }
 
 export interface CutoutElement extends BaseCanvasElement {
-  type: 'cutout';
+  type: "cutout";
   sourceAssetId: string;
   cutoutAssetId: string;
   maskMeta?: {
@@ -405,22 +405,22 @@ export interface CutoutElement extends BaseCanvasElement {
 }
 
 export interface StickerElement extends BaseCanvasElement {
-  type: 'sticker';
+  type: "sticker";
   assetId: string;
   stickerPackId?: string;
 }
 
 export interface TextElement extends BaseCanvasElement {
-  type: 'text';
+  type: "text";
   text: string;
   style: {
     color: string;
     fontSize: number;
     fontFamily?: string;
-    fontWeight?: '400' | '500' | '600' | '700';
+    fontWeight?: "400" | "500" | "600" | "700";
     letterSpacing?: number;
     lineHeight?: number;
-    align?: 'left' | 'center' | 'right';
+    align?: "left" | "center" | "right";
     strokeColor?: string;
     strokeWidth?: number;
     shadow?: {
@@ -444,14 +444,14 @@ export type CanvasElement =
 ```ts
 export interface DraftAsset {
   id: string;
-  kind: 'image' | 'cutout' | 'sticker' | 'preview' | 'export';
+  kind: "image" | "cutout" | "sticker" | "preview" | "export";
   localUri: string;
   fileName: string;
   mimeType?: string;
   width?: number;
   height?: number;
   size?: number;
-  source?: 'picker' | 'camera' | 'generated' | 'bundle' | 'remote';
+  source?: "picker" | "camera" | "generated" | "bundle" | "remote";
   createdAt: string;
 }
 ```
@@ -466,7 +466,7 @@ export interface DraftSummary {
   hasEditorContent: boolean;
   hasBackgroundContent: boolean;
   hasForegroundContent: boolean;
-  lastEditedScene: 'background' | 'foreground';
+  lastEditedScene: "background" | "foreground";
 }
 ```
 
@@ -546,8 +546,8 @@ Paths.document/
 ### 10.3 存储 Key 约定
 
 ```ts
-const DRAFT_INDEX_KEY = 'keaiji:drafts:index';
-const LAST_OPENED_DRAFT_KEY = 'keaiji:drafts:last-opened';
+const DRAFT_INDEX_KEY = "keaiji:drafts:index";
+const LAST_OPENED_DRAFT_KEY = "keaiji:drafts:last-opened";
 ```
 
 ### 10.4 自动保存策略
@@ -662,10 +662,10 @@ const LAST_OPENED_DRAFT_KEY = 'keaiji:drafts:last-opened';
 ```ts
 export interface EditorUiState {
   selectedElementId?: string;
-  activeTool: 'image' | 'cutout' | 'text' | 'sticker' | 'layers' | null;
+  activeTool: "image" | "cutout" | "text" | "sticker" | "layers" | null;
   isDragging: boolean;
   isTransforming: boolean;
-  hoveredHandle?: ResizeHandleType | 'rotate';
+  hoveredHandle?: ResizeHandleType | "rotate";
   showContextActions: boolean;
   isDirty: boolean;
 }

@@ -1,6 +1,6 @@
 # iOS EAS 打包流程
 
-本文记录壳爱记 iOS 云打包流程，适用于 Windows 本机通过 EAS 云端构建 IPA、TestFlight 和 App Store 包。
+本文记录刻爱记 iOS 云打包流程，适用于 Windows 本机通过 EAS 云端构建 IPA、TestFlight 和 App Store 包。
 
 ## 当前项目配置
 

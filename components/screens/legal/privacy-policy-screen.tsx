@@ -50,7 +50,7 @@ export function PrivacyPolicyScreen() {
   return (
     <LegalDocumentScreen
       title="隐私政策"
-      intro="壳爱记重视你的个人信息与隐私保护。以下内容说明我们如何处理与你使用服务相关的信息。"
+      intro="刻爱记重视你的个人信息与隐私保护。以下内容说明我们如何处理与你使用服务相关的信息。"
       sections={PRIVACY_POLICY_SECTIONS}
       customContent={privacyPolicy}
       onBack={() => router.back()}

@@ -126,7 +126,7 @@ export default function RootLayout() {
                 fontWeight: "400",
               }}
             >
-              壳爱记
+              刻爱记
             </Text>
           </View>
         </KeyboardProvider>

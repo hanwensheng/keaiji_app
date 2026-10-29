@@ -117,7 +117,7 @@ export function HomeStartPanel({
             lineHeight: scaleSize(36),
             textAlign: 'center',
           }}>
-          Hi，欢迎来到壳爱记!
+          Hi，欢迎来到刻爱记!
         </Text>
         <Text
           style={{

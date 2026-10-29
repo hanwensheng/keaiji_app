@@ -14,7 +14,7 @@ import { useDesignScale } from "@/hooks/use-design-scale";
 
 const PRIVACY_ACCEPTED_KEY = "launch_gate_privacy_accepted";
 
-const LAUNCH_BRAND_TEXT = "壳爱记";
+const LAUNCH_BRAND_TEXT = "刻爱记";
 
 export function LaunchScreen() {
   const router = useRouter();

@@ -138,7 +138,7 @@ export function AboutScreen() {
               fontSize: scaleSize(22),
               fontWeight: '500',
             }}>
-            壳爱记
+            刻爱记
           </Text>
 
           <Pressable

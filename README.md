@@ -1,10 +1,10 @@
 # keaiji_app_hui
 
-壳爱记 App 原型工程，基于 **Expo Router + React Native**。
+刻爱记 App 原型工程，基于 **Expo Router + React Native**。
 
 当前品牌基线：
 
-- App 名称：`壳爱记`
+- App 名称：`刻爱记`
 - 打包图标、启动图与 favicon 统一由 `assets/images/keaiji-logo-source.png` 生成
 - 桌面端通用图标产物位于 `assets/desktop-icons/`
 
