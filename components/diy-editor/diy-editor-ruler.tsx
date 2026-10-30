@@ -21,9 +21,8 @@ const RULER_SIDE_INSET = 38;
 const RULER_TICK_COUNT = 401;
 export const DIY_EDITOR_MIN_SCALE = DIY_IMAGE_MIN_SCALE;
 export const DIY_EDITOR_MAX_SCALE = DIY_IMAGE_MAX_SCALE;
-const ROTATION_PIXELS_PER_DEGREE = 1.25;
 const ROTATION_DEGREES_PER_TICK = 3;
-const SCALE_PIXELS_PER_TENTH = 8;
+const SCALE_PIXELS_PER_TENTH = 5;
 const SCALE_VALUE_PER_TICK = 0.1;
 const ROTATION_ZERO_SNAP_DISTANCE = 0.75;
 
@@ -65,12 +64,10 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
     ? normalizeRotation(currentValue)
     : normalizeScale(currentValue);
   const rulerCenter = rulerWidth / 2;
-  const rotationPixelsPerDegree = Math.max(scaleSize(ROTATION_PIXELS_PER_DEGREE), 1);
   const scalePixelsPerTenth = Math.max(scaleSize(SCALE_PIXELS_PER_TENTH), 1);
+  const rotationPixelsPerDegree = scalePixelsPerTenth / ROTATION_DEGREES_PER_TICK;
   // 缩放每小格固定 0.1×，每五格为一根长刻线；旋转每小格 3°、每五格为一根长刻线。
-  const tickGap = mode === 'scale'
-    ? scalePixelsPerTenth
-    : rotationPixelsPerDegree * ROTATION_DEGREES_PER_TICK;
+  const tickGap = scalePixelsPerTenth;
   const valueOffset = mode === 'rotate'
     ? -displayValue * rotationPixelsPerDegree
     : -(displayValue - 1) / SCALE_VALUE_PER_TICK * scalePixelsPerTenth;
@@ -140,7 +137,7 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
           const dx = gestureState.dx - startDxRef.current;
           const raw = mode === 'rotate'
             ? startValueRef.current - dx / rotationPixelsPerDegree
-            : startValueRef.current - dx / scalePixelsPerTenth * SCALE_VALUE_PER_TICK;
+            : startValueRef.current + dx / scalePixelsPerTenth * SCALE_VALUE_PER_TICK;
           // 缩放保持连续值，避免按 0.1×吸附造成拖动跳格；刻线本身仍按 0.1×等距绘制。
           const nextValue = mode === 'rotate' ? normalizeRotation(raw) : normalizeScale(raw);
           // 到达上下限后重设拖动起点，回拖立即响应，消除边界空拖。
@@ -210,6 +207,20 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
               />
             ) : null}
           </View>
+
+          {mode === 'rotate' ? (
+            <View
+              style={{
+                position: 'absolute',
+                left: rulerCenter - (displayValue > 180 ? displayValue - 360 : displayValue) * rotationPixelsPerDegree - scaleSize(1.3),
+                top: scaleSize(20),
+                width: scaleSize(3),
+                height: scaleSize(3),
+                borderRadius: scaleSize(1.5),
+                backgroundColor: '#1C1C1E',
+              }}
+            />
+          ) : null}
 
           <View
             style={{
