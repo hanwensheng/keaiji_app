@@ -1,7 +1,7 @@
 {
   "name": "keaiji_app",
   "main": "expo-router/entry",
-  "version": "1.0.44",
+  "version": "1.0.47",
   "scripts": {
     "postinstall": "node scripts/patch-native-dependencies.js",
     "native:patch": "node scripts/patch-native-dependencies.js --strict",
@@ -64,7 +64,6 @@
     "lint": "expo lint",
     "ios:device": "./scripts/ios-device-select.sh",
     "ios:release-device": "./scripts/ios-release-select.sh"
-
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",

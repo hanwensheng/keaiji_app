@@ -38,20 +38,20 @@ function harness() {
 test('缩放标尺每格固定为 0.1×，范围为 0.1～10；每次拖动只提交一次', () => {
   const h = harness(); h.render();
   h.handlers.onPanResponderGrant();
-  h.move(5); assert.equal(h.values.at(-1), 1.1);
-  h.move(-5); assert.equal(h.values.at(-1), 0.9);
+  h.move(-5); assert.equal(h.values.at(-1), 1.1);
+  h.move(5); assert.equal(h.values.at(-1), 0.9);
   h.handlers.onPanResponderRelease();
   assert.equal(h.begins, 1); assert.equal(h.ends, 1);
 
   const upperBound = harness();
   upperBound.render(); upperBound.handlers.onPanResponderGrant();
-  upperBound.move(1200); assert.equal(upperBound.values.at(-1), 10);
-  upperBound.move(1199); assert.ok(upperBound.values.at(-1) < 10, '到顶回拖后立即缩小');
+  upperBound.move(-1200); assert.equal(upperBound.values.at(-1), 10);
+  upperBound.move(-1199); assert.ok(upperBound.values.at(-1) < 10, '到顶回拖后立即缩小');
 
   const lowerBound = harness();
   lowerBound.render(); lowerBound.handlers.onPanResponderGrant();
-  lowerBound.move(-1000); assert.equal(lowerBound.values.at(-1), 0.1);
-  lowerBound.move(-999); assert.ok(lowerBound.values.at(-1) > 0.1, '到底回拖后立即放大');
+  lowerBound.move(1000); assert.equal(lowerBound.values.at(-1), 0.1);
+  lowerBound.move(999); assert.ok(lowerBound.values.at(-1) > 0.1, '到底回拖后立即放大');
 });
 
 test('旋转每 5px 为 3 度并跨零点连续拖动，数值带单位；无选中时不接管触摸', () => {
@@ -75,12 +75,12 @@ test('旋转接近零点时吸附为 0°，缩放保持连续跟手', () => {
 
   const scale = harness();
   scale.render({ mode: 'scale', value: 1 });
-  scale.handlers.onPanResponderGrant(); scale.move(2.5);
+  scale.handlers.onPanResponderGrant(); scale.move(-2.5);
   assert.equal(scale.values.at(-1), 1.05);
 });
 
 test('缩放标尺每个小刻度间距固定，当前倍率刻度随手势滚动到中线', () => {
-  for (const [value, tick] of [[0.1, 9], [1, 0], [10, -90]]) {
+  for (const [value, tick] of [[0.1, -9], [1, 0], [10, 90]]) {
     const h = harness();
     const tree = h.render({ value });
     const ruler = tree.props.children[0];
@@ -98,6 +98,8 @@ test('缩放标尺每个小刻度间距固定，当前倍率刻度随手势滚�
     assert.equal(secondCenter - firstCenter, 5);
     assert.ok(Math.abs(currentCenter - centerLineCenter) < 1e-9, value + '× 刻度应滚动到中线');
     assert.equal(initialDot.props.style.top, 20, '初始 1.0×基准点应位于 1.0×刻度下方');
+    const dotCenter = strip.props.style.left + initialDot.props.style.left + initialDot.props.style.width / 2;
+    assert.ok(Math.abs(dotCenter - centerLineCenter - (1 - value) * 50) < 0.3, '基准点应随标尺移动');
     if (value >= 1) assert.equal(current.props.style.height, 18, '整倍数刻度必须落在长刻线上');
   }
 });

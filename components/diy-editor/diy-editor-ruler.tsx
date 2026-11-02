@@ -74,7 +74,7 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
   // 旋转可以跨越 360° 连续拖动；缩放刻度随倍率滚动，让当前 0.1×刻度始终对准中线。
   const stripOffset = mode === 'rotate'
     ? valueOffset % (tickGap * 5)
-    : -valueOffset;
+    : valueOffset;
 
   useEffect(() => {
     callbacksRef.current = { onBegin, onChange, onEnd };
@@ -137,7 +137,7 @@ export const DiyEditorRuler = memo(function DiyEditorRuler({
           const dx = gestureState.dx - startDxRef.current;
           const raw = mode === 'rotate'
             ? startValueRef.current - dx / rotationPixelsPerDegree
-            : startValueRef.current + dx / scalePixelsPerTenth * SCALE_VALUE_PER_TICK;
+            : startValueRef.current - dx / scalePixelsPerTenth * SCALE_VALUE_PER_TICK;
           // 缩放保持连续值，避免按 0.1×吸附造成拖动跳格；刻线本身仍按 0.1×等距绘制。
           const nextValue = mode === 'rotate' ? normalizeRotation(raw) : normalizeScale(raw);
           // 到达上下限后重设拖动起点，回拖立即响应，消除边界空拖。

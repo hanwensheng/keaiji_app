@@ -18,7 +18,7 @@ function parseArgs(argv) {
     tempDir: process.env.LOCAL_ANDROID_TEMP || path.join(process.cwd(), 'tmp', 'gradle-temp'),
     serial: process.env.ANDROID_SERIAL || '',
     packageName: process.env.ANDROID_PACKAGE || '',
-    expectedMd5: process.env.APK_CERT_MD5 || DEFAULT_CERT_MD5,
+    expectedMd5: process.env.APK_CERT_MD5 || '',
     versionCode: process.env.LOCAL_ANDROID_VERSION_CODE || '',
     install: true,
     launch: true,
@@ -641,6 +641,7 @@ function main() {
   copyExistingGradleWrapperCache(options.gradleHome);
 
   const env = createBuildEnv(options);
+  options.expectedMd5 = options.expectedMd5 || env.APK_CERT_MD5 || DEFAULT_CERT_MD5;
   ensureAndroidProject(options, env);
   applyNativePatches(env);
   configureReleaseSigning(env);

@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
-function load({ size, manipulate }) {
+function load({ size, manipulate, platform = 'android' }) {
   const dependencies = {
     './canvas-variant-files': { prepareDiyCanvasVariantFiles() {}, adoptDiyCanvasVariantFile: uri => uri },
-    'react-native': { Image: { getSize: (uri, ok, fail) => { try { ok(...size(uri)); } catch (e) { fail(e); } } } },
+    'react-native': { Platform: { OS: platform }, Image: { getSize: (uri, ok, fail) => { try { ok(...size(uri)); } catch (e) { fail(e); } } } },
     'expo-image-manipulator': { manipulateAsync: manipulate, SaveFormat: { PNG: 'png' } },
     '@/utils/file-system': { IS_WEB: false, deleteFileIfExists() {} },
   };
@@ -24,20 +24,26 @@ function load({ size, manipulate }) {
   dependencies['./canvas-variant-cache'] = read('./canvas-variant-cache.ts');
   return read('./canvas-preview-cache.ts');
 }
-test('普通图与透明抠图按长边 1024 等比 PNG 预览，小图不放大且原图不变', async () => {
+test('普通图与透明抠图按长边 2048 等比 PNG 预览，小图不放大且原图不变', async () => {
   const calls = [], reads = [];
   const api = load({ size: (uri) => { reads.push(uri); return uri === 'small' ? [300, 200] : uri === 'wide' ? [3000, 2000] : [2000, 4000]; },
     manipulate: async (uri, actions, options) => { calls.push({ uri, actions: JSON.parse(JSON.stringify(actions)), options: { ...options } }); return { uri: uri + '-preview' }; } });
   assert.equal(await api.resolveDiyCanvasPreviewUri('wide'), 'wide-preview');
   assert.equal(await api.resolveDiyCanvasPreviewUri('alpha'), 'alpha-preview');
   assert.equal(await api.resolveDiyCanvasPreviewUri('small'), 'small');
-  assert.deepEqual(calls.map((call) => call.actions), [[{ resize: { width: 1024 } }], [{ resize: { height: 1024 } }]]);
+  assert.deepEqual(calls.map((call) => call.actions), [[{ resize: { width: 2048 } }], [{ resize: { height: 2048 } }]]);
   assert.ok(calls.every((call) => call.options.format === 'png' && call.options.compress === 1));
   assert.deepEqual(calls.map((call) => call.uri), ['wide', 'alpha']);
   assert.deepEqual(reads, ['wide', 'wide-preview', 'alpha', 'alpha-preview', 'small']);
   assert.equal(api.getResolvedDiyCanvasPreviewUri('wide'), 'wide-preview');
   assert.equal(api.getResolvedDiyCanvasPreviewUri('small'), 'small');
   assert.equal(api.getResolvedDiyCanvasPreviewUri('new'), undefined);
+});
+test('iOS 画布直接使用原图，避免缩放后的 SVG 纹理保持低清', async () => {
+  let manipulated = false;
+  const api = load({ platform: 'ios', size: () => [4000, 3000], manipulate: async () => { manipulated = true; return { uri: 'unexpected' }; } });
+  assert.equal(await api.resolveDiyCanvasPreviewUri('original'), 'original');
+  assert.equal(manipulated, false);
 });
 test('同源请求共享 Promise，原生处理串行；失败可重试且不阻断后续素材', async () => {
   let active = 0, peak = 0, fail = true;
