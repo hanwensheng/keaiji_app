@@ -54,6 +54,7 @@
     "preview-ipa": {
       "extends": "preview",
       "ios": {
+        "credentialsSource": "local",
         "simulator": false
       }
     },

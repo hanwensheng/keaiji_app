@@ -109,6 +109,44 @@ test('线稿外轮廓独立于真机图，主图与越界辅助共用互补边�
   assert.ok(images.includes('original-a') && images.includes('original-b'));
 });
 
+test('越界副本实时缩放及松手提交后，主图与越界图片都保持原节点', () => {
+  for (const scene of ['background', 'foreground']) {
+    const saved = { ...a, scene, transform: { ...a.transform, x: -30, width: 100, height: 200 } };
+    const base = { ...options, usePreviewAssets: true,
+      backgroundScene: { elements: scene === 'background' ? [saved] : [] },
+      foregroundScene: { elements: scene === 'foreground' ? [saved] : [] } };
+    const draw = (source, transform) => {
+      const tree = render({ ...base,
+        [scene + 'Scene']: { elements: [source] },
+        // 宿主传来的越界副本已合并 activeTransformOverride，并非草稿原元素。
+        overflowPreviewElements: [{ ...source, transform: transform ?? source.transform }],
+        activeTransformOverride: transform ? { elementId: source.id, transform } : undefined,
+      });
+      return nodes(tree, element).filter(node => node.props.element.id === source.id).map(node => ({
+        prefix: node.props.keyPrefix,
+        key: nodes(expand(node), 'Image')[0].props.nodeKey,
+        transform: nodes(expand(node), 'G').find(group => typeof group.props.transform === 'string' &&
+          group.props.transform.startsWith('translate(') && !group.props.transform.includes('rotate('))?.props.transform,
+      }));
+    };
+    const initial = draw(saved, saved.transform);
+    assert.equal(initial.length, 2);
+    for (const width of [80, 120, 160, 200]) {
+      const frame = draw(saved, { ...saved.transform, x: -width / 2, width, height: width * 2 });
+      assert.deepEqual(frame.map(node => node.key), initial.map(node => node.key),
+        '缩放每帧不能重建越界图片节点');
+      assert.ok(frame.every(node => node.transform ===
+        `translate(${-width / 2} ${saved.transform.y}) scale(${width / 1024} ${width * 2 / 2048})`), '画面仍随实时变换缩放');
+    }
+    const committed = { ...saved, transform: { ...saved.transform, width: 200, height: 400 } };
+    const after = draw(committed);
+    assert.deepEqual(after.map(node => node.key), initial.map(node => node.key),
+      '松手提交不能重建图片并造成闪烁');
+    const moved = draw(committed, { ...committed.transform, x: -90, y: -40 });
+    assert.deepEqual(moved.map(node => node.key), after.map(node => node.key), '移动不刷新纹理');
+  }
+});
+
 test('SVG 三种翻转仅消费就绪变体，不重复镜像；文字保留镜像与对齐', () => {
   for (const [flipX, flipY] of [[true, false], [false, true], [true, true]]) {
     const flipped = { ...a, transform: { ...a.transform, flipX, flipY } };
@@ -117,7 +155,7 @@ test('SVG 三种翻转仅消费就绪变体，不重复镜像；文字保留镜�
     const ready = expand(render({ ...opts, flippedAssetUriMap: { [variantKey('original-a', flipX, flipY)]: 'baked' } }));
     const image = nodes(ready, 'Image').find((node) => node.props.href.uri === 'baked');
     assert.equal(image.props.preserveAspectRatio, 'xMidYMid slice');
-    const group = nodes(ready, 'G').find((node) => node.props.children?.some?.((child) => child === image));
+    const group = nodes(ready, 'G').find((node) => node.key?.startsWith('main:a:'));
     assert.equal(group.props.transform, 'translate(60 120) rotate(30) scale(1 1) translate(-60 -120)');
   }
   for (const [align, x, anchor] of [['left', 10, 'start'], ['center', 60, 'middle'], ['right', 110, 'end']]) {
@@ -140,6 +178,57 @@ test('SVG 图片矩形描边与抠图 Alpha 描边保持分开', () => {
   assert.equal(outline.props.uri, 'alpha'); assert.equal(outline.props.asSvgLayer, true);
   assert.equal(outline.props.x, 10); assert.equal(outline.props.contentMode, 'cover');
 
+});
+
+test('iOS 重入小尺寸图片后放大，只变换显示矩阵，保持高清图片布局尺寸及节点身份', () => {
+  for (const contentMode of ['contain', 'cover']) {
+    for (const type of ['image', 'cutout']) {
+      for (const prefix of ['main', 'overflow']) {
+        const source = { ...a, type, contentMode, outlineWidth: 3, outlineColor: '#fff' };
+        let initialImage;
+        for (const width of [20, 40, 100, 199.99999999999997, 200]) {
+          const transform = { ...source.transform, x: -width / 2, y: -10, width, height: width * 2 };
+          const tree = element({ element: { ...source, transform }, uri: 'original-a',
+            useStableImageViewport: true, layerOpacity: 0.3, keyPrefix: prefix });
+          const image = nodes(tree, 'Image')[0];
+          initialImage ??= image;
+          assert.equal(image.props.width, 1024, '解码布局不能从已保存的小尺寸开始');
+          assert.equal(image.props.height, 2048);
+          assert.equal(image.props.nodeKey, initialImage.props.nodeKey, '手势中不重挂图片');
+          assert.deepEqual(image.props.href, initialImage.props.href, '手势中不换素材');
+          assert.equal(image.props.x, 0);
+          assert.equal(image.props.y, 0);
+          assert.equal(image.props.preserveAspectRatio, contentMode === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet');
+          const mapped = nodes(tree, 'G').find(group => group.props.children === image);
+          assert.equal(mapped.props.transform,
+            `translate(${-width / 2} -10) scale(${width / 1024} ${width * 2 / 2048})`);
+          const outline = nodes(tree, type === 'image' ? 'Rect' : 'Outline')[0];
+          assert.equal(outline.props.x, type === 'image' ? -width / 2 - 1.5 : -width / 2,
+            '描边继续使用草稿坐标，不跟随图片固定坐标系放大');
+        }
+      }
+    }
+  }
+});
+
+test('固定图片坐标系仅作用于 iOS 编辑预览，Android 和原图导出保留原有尺寸', () => {
+  try {
+    for (const os of ['ios', 'android']) {
+      platform.OS = os;
+      for (const useStableImageViewport of [false, true]) {
+        const tree = element({ element: a, uri: 'original-a', layerOpacity: 1,
+          keyPrefix: 'main', useStableImageViewport });
+        const image = nodes(tree, 'Image')[0];
+        const stable = os === 'ios' && useStableImageViewport;
+        assert.equal(image.props.width, stable ? 1024 : a.transform.width);
+        assert.equal(image.props.height, stable ? 2048 : a.transform.height);
+        assert.equal(image.props.x, stable ? 0 : a.transform.x);
+        assert.equal(image.props.y, stable ? 0 : a.transform.y);
+      }
+    }
+  } finally {
+    platform.OS = 'ios';
+  }
 });
 
 test('待切换图片及描边在叶子节点隐藏，异步加载不能提前露出；正常透明度只合成一次', () => {

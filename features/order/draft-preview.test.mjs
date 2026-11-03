@@ -23,8 +23,8 @@ test('旧绘制版本不使用历史裸机/原素材兜底；重新生成后可�
   const draft = fixture('single');
   delete draft.exports.printImg2Uri;
   const current = draft.exports.printExportVersion;
-  assert.ok(current.startsWith('print-v4:'));
-  draft.exports.printExportVersion = current.replace('print-v4:', 'print-v3:');
+  assert.ok(current.startsWith('print-v7-node-load:'));
+  draft.exports.printExportVersion = current.replace('print-v7-node-load:', 'print-v6-ring:');
   assert.equal(getDiyOrderPreviewUri(draft, () => true), undefined);
   draft.exports.printExportVersion = current;
   assert.equal(getDiyOrderPreviewUri(draft, () => true), 'design-and-phone');

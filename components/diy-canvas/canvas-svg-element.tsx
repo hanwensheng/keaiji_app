@@ -1,4 +1,5 @@
 import { memo, useMemo, useCallback, useRef } from 'react';
+import { Platform } from 'react-native';
 import { G, Rect, Text as SvgText, TSpan } from 'react-native-svg';
 
 import { debugLog } from '@/api';
@@ -8,6 +9,9 @@ import { DiyCutoutOutline } from '@/components/diy-canvas/cutout-outline';
 import { getDiyTextLayout } from '@/features/diy/document/text-layout';
 import { CanvasReadySvgImage } from './canvas-ready-image';
 import { getCanvasImageNodeKey, getCanvasOutlineNodeKey, getSvgImageRevision, type CanvasNodeStateChange } from './use-canvas-node-readiness';
+
+// SVG 局部坐标单位，与草稿尺寸无关；iOS 会结合屏幕倍率请求解码尺寸。
+const IOS_PREVIEW_IMAGE_VIEWPORT_EDGE = 2048;
 
 function getElementTransform(element: DiyElement, flipAlreadyBaked = false) {
   const { x, y, width, height, rotation, flipX, flipY } = element.transform;
@@ -43,6 +47,8 @@ export type CanvasSvgElementProps = {
   uri?: string;
   /** 预览图片已烘焙镜像；高清原图仍由 SVG 变换负责镜像。 */
   imageFlipBaked?: boolean;
+  /** iOS 编辑预览采用固定图片坐标系；不参与节点身份，松手提交也不重建。 */
+  useStableImageViewport?: boolean;
   onImageReady?: (uri: string) => void;
   onOutlineReady?: (uri: string) => void;
   onNodeState?: CanvasNodeStateChange;
@@ -50,7 +56,7 @@ export type CanvasSvgElementProps = {
 
 /** 单个 SVG 元素的纯绘制边界；不接收点击，不准备图片、不写回状态。 */
 export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
-  element, layerOpacity, keyPrefix, uri, imageFlipBaked = true, onImageReady, onOutlineReady, onNodeState,
+  element, layerOpacity, keyPrefix, uri, useStableImageViewport = false, imageFlipBaked = true, onImageReady, onOutlineReady, onNodeState,
 }: CanvasSvgElementProps) {
   const loadsRef = useRef({ uri, count: 0 });
   // 记录原生重复解码次数及像素尺寸，不记录素材 URI；用于区分 JS 更新与缓存抖动。
@@ -63,6 +69,7 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
       width: event.nativeEvent.source.width, height: event.nativeEvent.source.height,
     });
   }, [element.id, keyPrefix, uri, onImageReady]);
+  // 与外层预览及画布门禁使用同一身份：尺寸、位置和提交状态都不重建图片。
   const imageNodeKey = getCanvasImageNodeKey(element, uri, getSvgImageRevision(element, keyPrefix));
   const imageSource = useMemo(() => uri ? { uri } : undefined, [uri]);
   // 预览图片的镜像已烘焙到 PNG，不能再次负缩放；原图导出与文字由 SVG 镜像。
@@ -85,6 +92,29 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
 
     const outlineWidth = element.outlineWidth ?? 0;
     const outlineColor = element.outlineColor;
+    // Fabric iOS 按 Image 的布局尺寸请求位图，动态 width/height 会使小尺寸
+    // 解码结果在放大过程中继续被复用。预览改用固定长边的图片坐标系，
+    // 实际尺寸由外层 SVG 矩阵映射；图片节点、URI 和解码尺寸不随手势变化。
+    // 只作用于 iOS 编辑预览；Android 和高清导出沿用既有几何。
+    const stableImageViewport = Platform.OS === 'ios' && useStableImageViewport;
+    const viewportScale = stableImageViewport ? IOS_PREVIEW_IMAGE_VIEWPORT_EDGE / Math.max(elementWidth, elementHeight) : 1;
+    // 等比缩放的浮点尾差不能变成原生布局尺寸变化，触发重复图片请求。
+    const imageWidth = stableImageViewport ? Number((elementWidth * viewportScale).toFixed(6)) : elementWidth;
+    const imageHeight = stableImageViewport ? Number((elementHeight * viewportScale).toFixed(6)) : elementHeight;
+    const image = (
+      <CanvasReadySvgImage
+        opacity={contentOpacity}
+        nodeKey={imageNodeKey}
+        onNodeState={onNodeState}
+        onLoad={handleImageLoad}
+        href={imageSource}
+        x={stableImageViewport ? 0 : x}
+        y={stableImageViewport ? 0 : y}
+        width={imageWidth}
+        height={imageHeight}
+        preserveAspectRatio={element.contentMode === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}
+      />
+    );
 
     return (
       <G
@@ -122,18 +152,11 @@ export const DiyCanvasSvgElement = memo(function DiyCanvasSvgElement({
             onNodeState={onNodeState}
           />
         ) : null}
-        <CanvasReadySvgImage
-          opacity={contentOpacity}
-          nodeKey={imageNodeKey}
-          onNodeState={onNodeState}
-          onLoad={handleImageLoad}
-          href={imageSource}
-          x={x}
-          y={y}
-          width={elementWidth}
-          height={elementHeight}
-          preserveAspectRatio={element.contentMode === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}
-        />
+        {stableImageViewport ? (
+          <G transform={`translate(${x} ${y}) scale(${elementWidth / imageWidth} ${elementHeight / imageHeight})`}>
+            {image}
+          </G>
+        ) : image}
       </G>
     );
   }

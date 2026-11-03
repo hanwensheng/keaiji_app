@@ -139,3 +139,32 @@ test('连续水平/垂直切换不展示未完成版本，卸载释放过渡租�
   h.unmount();
   assert.deepEqual(h.leases(), [1, 1]);
 });
+
+test('连续缩放和松手提交始终保留已显示图片，不进入换图或隐藏状态', () => {
+  for (const keyPrefix of ['main', 'overflow']) {
+    for (const type of ['image', 'cutout']) {
+      const h = harness();
+      const original = { ...props, keyPrefix, useStableImageViewport: true,
+        element: { ...element, type, outlineWidth: type === 'cutout' ? 4 : 0 } };
+      const [initial] = h.draw(original);
+      const load = h.register(initial);
+      load.image();
+      if (type === 'cutout') load.outline();
+      h.draw(original);
+      for (const width of [200, 300, 20, 100, 400]) {
+        const resized = { ...original, element: { ...original.element,
+          transform: { ...element.transform, width, height: width, x: -width / 2 } } };
+        // 同一份最终几何既用于最后一帧临时变换，也用于松手后已提交的草稿。
+        for (const frame of [resized, { ...resized, element: { ...resized.element } }]) {
+          const children = h.draw(frame);
+          assert.equal(children.length, 1, '不创建等待接管的新图片及旧图备份');
+          assert.equal(children[0].key, initial.key, '松手也不改变图片 React key');
+          assert.equal(children[0].props.layerOpacity, 0.3, '无需新的 onLoad 就继续显示');
+          assert.equal(children[0].props.element.transform.width, width);
+        }
+      }
+      assert.deepEqual(h.leases(), [0, 0], '未进入异步换图事务');
+      h.unmount();
+    }
+  }
+});

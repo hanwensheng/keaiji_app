@@ -66,12 +66,12 @@ function createRenderVersion(draft: DiyDraft) {
 
 /** 改动截图/描边/尺寸语义时升级此版本。与保存时间、远端 URL 无关。 */
 export function createPrintExportVersion(draft: DiyDraft) {
-  // 成品合成加入磁环，旧的无磁环成品图不能随印刷文件整组复用。
-  return 'print-v6-ring:' + createRenderVersion(draft);
+  // 修正 iOS 图片就绪判定后，旧的可能缺层的导出图必须整组重新生成。
+  return 'print-v7-node-load:' + createRenderVersion(draft);
 }
 
 export function createPreviewExportVersion(draft: DiyDraft) {
-  return 'preview-v4-ring:' + createRenderVersion(draft);
+  return 'preview-v5-node-load:' + createRenderVersion(draft);
 }
 
 /** 整组复用：只要一张缺失或设计变化，就重新导出，禁止混用不同版本。 */

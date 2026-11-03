@@ -1,4 +1,4 @@
-import { Image, type ImageProps } from 'react-native';
+import { Image, Platform, type ImageProps } from 'react-native';
 import { Image as SvgImage, type ImageProps as SvgImageProps } from 'react-native-svg';
 import { useEffect } from 'react';
 import { useCanvasNodeReporter, type CanvasNodeStateChange } from './use-canvas-node-readiness';
@@ -19,14 +19,15 @@ export function CanvasReadySvgImage({ nodeKey, onNodeState, onLoad, href, ...pro
 
 /**
  * Android/react-native-svg 在命中已解码缓存时偶尔不派发 onLoad。
- * Image.getSize 走同一原生解码路径，作为就绪信号补偿；节点实例仍由
- * useCanvasNodeReporter 校验，换源或卸载后的晚到结果不会污染新节点。
+ * 仅 Android 保留尺寸查询补偿。iOS 尺寸查询完成不代表当前绘制节点已装载
+ * 位图，必须等待该节点 onLoad，再由宿主等待绘制帧后截图。
  */
 function useImageSizeFallback(
   source: ImageProps['source'] | SvgImageProps['href'],
   reportReady: () => void,
 ) {
   useEffect(() => {
+    if (Platform.OS !== 'android') return;
     const uri = typeof source === 'string'
       ? source
       : source && typeof source === 'object' && 'uri' in source

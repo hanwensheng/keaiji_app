@@ -201,6 +201,8 @@ export const DiyCanvasSvgLayers = memo(function DiyCanvasSvgLayers({
         layerOpacity={layerOpacity}
         keyPrefix={keyPrefix}
         uri={resolveElementUri(element)}
+        // 固定绘制尺寸保障 iOS 预览清晰度；手势结束后也保留主图及越界节点。
+        useStableImageViewport={usePreviewAssets}
         imageFlipBaked={usePreviewAssets}
         onNodeState={onNodeState}
       />

@@ -2,7 +2,7 @@
   "expo": {
     "name": "刻爱记",
     "slug": "keaiji",
-    "version": "1.0.47",
+    "version": "1.0.52",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "keaijiapp",
@@ -86,9 +86,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "5ccedad0-cbdb-4d9f-9f4c-d612432af758"
+        "projectId": "bf4a3bbe-be4a-4cf9-8e0f-8d64121bfc8a"
       }
     },
-    "owner": "caohuiboss"
+    "owner": "coderabbit"
   }
 }
