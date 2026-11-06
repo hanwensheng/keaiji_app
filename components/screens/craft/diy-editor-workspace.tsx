@@ -65,7 +65,7 @@ import {
   DiyTextIcon,
 } from "@/components/diy-editor/diy-editor-icons";
 import { DiyEditorOpacitySlider } from "@/components/diy-editor/diy-editor-opacity-slider";
-import { DiyMissingForegroundDialog } from "@/components/diy-editor/diy-missing-foreground-dialog";
+import { ConfirmDialogModal } from "@/components/ui/confirm-dialog-modal";
 import { BottomSheetModal } from "@/components/ui/bottom-sheet-modal";
 import { showGlobalToast } from "@/components/ui/toast-service";
 import {
@@ -2415,9 +2415,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           onSubmit={handleRequestSubmit}
         />
         {renderExportCanvas()}
-        <DiyMissingForegroundDialog
+        <ConfirmDialogModal
           visible={missingForegroundConfirmVisible}
-          submitting={submitting}
+          title="前景图缺失"
+          message="您还没有上传前景图，确定以前景图为纯透明制作吗？"
+          cancelLabel="取消"
+          confirmLabel="确认"
+          loading={submitting}
           onCancel={() => setMissingForegroundConfirmVisible(false)}
           onConfirm={() => void handleSubmit()}
         />
@@ -3058,9 +3062,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         onConfirm={() => void handleConfirmSelectedImageCutout()}
       />
 
-      <DiyMissingForegroundDialog
+      <ConfirmDialogModal
         visible={missingForegroundConfirmVisible}
-        submitting={submitting}
+        title="前景图缺失"
+        message="您还没有上传前景图，确定以前景图为纯透明制作吗？"
+        cancelLabel="取消"
+        confirmLabel="确认"
+        loading={submitting}
         onCancel={() => setMissingForegroundConfirmVisible(false)}
         onConfirm={() => void handleSubmit()}
       />

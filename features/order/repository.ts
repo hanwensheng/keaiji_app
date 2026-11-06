@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
 import { apiEnv, debugLog, getAccessToken, unwrapApiResult } from '@/api';
-import { orderApi, orderReviewApi, userRefundApplyApi } from '@/api/modules';
+import { orderApi, orderReviewApi } from '@/api/modules';
 import type { OrdOrderBean, OrdOrderBeanAO } from '@/api/modules/openapi-types';
 import { getCurrentAccountStorageScope, normalizePhoneNumber } from '@/features/account/repository';
 import { backfillDiyDraftCatalogIdentity } from '@/features/diy/draft/catalog-identity';
@@ -838,7 +838,7 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
     paymentMethod: 'wechat',
     // 订单关闭倒计时统一由 closeWaitTime + createdAt 计算，不能使用 closeTime。
     paymentDeadlineAt: undefined,
-    refundDeadlineAt: readIsoTime(raw, ['refundDeadlineAt', 'refundExpireTime', 'refundTime']),
+    refundDeadlineAt: readIsoTime(raw, ['refundDeadlineAt', 'refundExpireTime']),
     estimatedDeliveryText: readString(raw, ['estimatedDeliveryText', 'deliveryTimeText', 'deliveryTime']),
     logisticsSummary: readString(raw, ['logisticsSummary', 'logisticsStatus', 'orderStatusDesc']),
     logisticsDetail: readString(raw, ['logisticsDetail', 'logisticsInfo', 'courier', 'trackingNumber']),
@@ -2062,7 +2062,7 @@ export async function cancelPendingPaymentOrder(orderId: string) {
   throw new Error('订单取消状态同步中，请稍后下拉刷新确认。');
 }
 
-export async function requestOrderRefund(orderId: string, reason = '申请退款') {
+export async function requestOrderRefund(orderId: string, _reason = '申请退款') {
   const currentOrders = await readStoredOrderRecords();
   const currentOrder = currentOrders.find((order) => order.orderId === orderId) ?? null;
   const remoteIdentifier = resolveRemoteOrderIdentifier(currentOrder);
@@ -2071,12 +2071,7 @@ export async function requestOrderRefund(orderId: string, reason = '申请退款
     throw new Error('当前订单缺少远端主键，无法申请退款。');
   }
 
-  const result = await userRefundApplyApi.save({
-    orderId: toNumericOrStringId(String(remoteIdentifier)) as any,
-    orderNo: currentOrder.orderNo,
-    orderPrice: currentOrder.payableAmount,
-    refundReason: reason,
-  });
+  const result = await orderApi.refund(String(remoteIdentifier));
 
   unwrapApiResult(result, {
     allowEmpty: true,

@@ -18,7 +18,7 @@ test('支付锁保持期间调价弹窗可确认或取消，结束报价等待',
   let dialog;
   function find(node) {
     if (ts.isVariableDeclaration(node)) nodes[node.name.getText(source)] = node.initializer?.getText(source);
-    if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(source) === 'DiyMissingForegroundDialog') dialog = node.getText(source);
+    if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(source) === 'ConfirmDialogModal') dialog = node.getText(source);
     ts.forEachChild(node, find);
   }
   find(source);
@@ -27,7 +27,7 @@ test('支付锁保持期间调价弹窗可确认或取消，结束报价等待',
       priceChangeProduct: null, paySubmitting: true,
       setPriceChangeProduct: value => { context.priceChangeProduct = value; },
       router: { back: () => {} },
-      DiyMissingForegroundDialog: 'Dialog',
+      ConfirmDialogModal: 'Dialog',
       __jsx: (type, props) => ({ type, props }) };
     const evaluate = expression => vm.runInNewContext(ts.transpileModule('(' + expression + ')', {
       compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, jsxFactory: '__jsx' },
@@ -38,7 +38,7 @@ test('支付锁保持期间调价弹窗可确认或取消，结束报价等待',
     context.handlePriceChangeCancel = evaluate(nodes.handlePriceChangeCancel);
     const { props } = evaluate(dialog);
     assert.equal(props.visible, true);
-    assert.equal(props.submitting, false, '等待用户选择时不能让支付锁禁用弹窗');
+    assert.equal(props.loading, false, '等待用户选择时不能让支付锁禁用弹窗');
     (accepted ? props.onConfirm : props.onCancel)();
     assert.equal(await pending, accepted);
     assert.equal(context.priceChangeProduct, null);

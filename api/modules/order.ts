@@ -82,6 +82,10 @@ export const orderApi = {
     return http.post<ApiResult>(`/v1/ordOrder/pay/${id}`, undefined, config);
   },
 
+  refund(pkId: ApiId, config?: ApiRequestConfig) {
+    return http.post<ApiResult>(`/v1/ordOrder/refund/${pkId}`, undefined, config);
+  },
+
   payNotify(payload: string, headers: WechatPayNotifyHeaders, config?: ApiRequestConfig) {
     return http.post<Record<string, string>>('/v1/ordOrder/payNotify', payload, {
       ...config,

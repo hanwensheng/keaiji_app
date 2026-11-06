@@ -18,7 +18,6 @@ import type {
   AppUserFeedbackBean,
   AppUserMinBean,
   AppUserPhoneModelBean,
-  AppUserRefundApplyBean,
 } from './openapi-types';
 
 /**
@@ -137,15 +136,6 @@ export const userCutoutApi = {
 export const userPhoneModelApi = {
   save(payload: AppUserPhoneModelBean, config?: ApiRequestConfig) {
     return http.post<ApiResult>('/v1/appUserPhoneModel/save', payload, config);
-  },
-};
-
-/**
- * 用户退款申请接口。
- */
-export const userRefundApplyApi = {
-  save(payload: AppUserRefundApplyBean, config?: ApiRequestConfig) {
-    return http.post<ApiResult>('/v1/appUserRefundApply/save', payload, config);
   },
 };
 

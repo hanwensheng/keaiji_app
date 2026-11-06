@@ -36,6 +36,7 @@ import {
 import { useDesignScale } from "@/hooks/use-design-scale";
 import { useSafeRouterBack } from "@/hooks/use-safe-router-back";
 import { useTransientToast } from "@/hooks/use-transient-toast";
+import { debugLog } from "@/api";
 
 const PENDING_SHIPMENT_REFUND_WINDOW_MS = 30 * 60 * 1000;
 const PENDING_SHIPMENT_TIMELINE_TITLE = "您的专属手机壳正在用心制作中，完成后将尽快发出";
@@ -58,6 +59,8 @@ function renderPendingReceiveLogisticsTitle(order: OrderRecord) {
     (order.courier ? `${order.courier}运输中` : "运输中")
   );
 }
+
+debugLog('1111111111', '555555555')
 
 function getDetailTitle(order?: OrderRecord | null) {
   if (!order) {
@@ -192,8 +195,7 @@ export function OrderDetailScreen() {
   const [cancelVisible, setCancelVisible] = useState(false);
   const [cancelReason, setCancelReason] = useState("暂时不需要这个商品");
   const [refundVisible, setRefundVisible] = useState(false);
-  const [refundReason, setRefundReason] = useState("无法使用/少用/错用优惠券");
-  const [refundSuccessVisible, setRefundSuccessVisible] = useState(false);
+  const refundSubmittingRef = useRef(false);
   const [confirmReceiveVisible, setConfirmReceiveVisible] = useState(false);
   const [deleteVisible, setDeleteVisible] = useState(false);
   const [paySubmitting, setPaySubmitting] = useState(false);
@@ -244,22 +246,6 @@ export function OrderDetailScreen() {
     if (!sheetSubmitting) {
       setCancelVisible(false);
     }
-  };
-
-  const closeRefundSheet = () => {
-    if (!sheetSubmitting) {
-      setRefundVisible(false);
-    }
-  };
-
-  const closeRefundSuccessSheet = () => {
-    pendingSheetActionRef.current = () => {
-      router.replace({
-        pathname: "/mine-orders",
-        params: { tab: "all" },
-      });
-    };
-    setRefundSuccessVisible(false);
   };
 
   const closeConfirmReceiveSheet = () => {
@@ -378,25 +364,23 @@ export function OrderDetailScreen() {
   };
 
   const handleRefund = async () => {
-    if (!order) {
+    if (!order || refundSubmittingRef.current) {
       return;
     }
 
+    refundSubmittingRef.current = true;
+    setRefundVisible(false);
     const nextOrderId = order.orderId;
 
     try {
-      setSheetSubmitting(true);
-      await requestRefund(nextOrderId, refundReason);
-      pendingSheetActionRef.current = () => {
-        setRefundSuccessVisible(true);
-      };
-      setRefundVisible(false);
+      await requestRefund(nextOrderId);
+      showToast("退款申请已提交");
     } catch (error) {
       showToast(
         error instanceof Error ? error.message : "退款申请失败，请稍后重试",
       );
     } finally {
-      setSheetSubmitting(false);
+      refundSubmittingRef.current = false;
     }
   };
 
@@ -596,7 +580,9 @@ export function OrderDetailScreen() {
             <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: scaleSize(12) }}>
               <RefundFooter
                 countdown={refundCountdown}
-                onPress={() => setRefundVisible(true)}
+                onPress={() => {
+                  if (!refundSubmittingRef.current) setRefundVisible(true);
+                }}
               />
             </View>
           ) : displayStatus === "pending-receive" ? (
@@ -880,32 +866,14 @@ export function OrderDetailScreen() {
         onConfirm={() => void handleCancel()}
       />
 
-      <ReasonSelectionSheet
+      <ConfirmDialogModal
         visible={refundVisible}
-        title="选择退款原因"
-        reasons={[
-          "无法使用/少用/错用优惠券",
-          "没有运费险/七天无理由退货等保障",
-          "其他",
-        ]}
-        selectedReason={refundReason}
-        confirmLabel="确认退款"
-        submitting={sheetSubmitting}
-        onSelectReason={setRefundReason}
-        onClose={closeRefundSheet}
-        onAfterClose={runPendingSheetAction}
+        title="申请退款"
+        message="确认申请退款吗？"
+        confirmLabel="确认"
+        loading={false}
+        onCancel={() => setRefundVisible(false)}
         onConfirm={() => void handleRefund()}
-      />
-
-      <SingleActionSheet
-        visible={refundSuccessVisible}
-        title="退款成功"
-        message="资金将于 1–3 个工作日原路退回原支付渠道"
-        actionLabel="我知道了"
-        actionVariant="outline"
-        onClose={closeRefundSuccessSheet}
-        onAfterClose={runPendingSheetAction}
-        onAction={closeRefundSuccessSheet}
       />
 
       <ConfirmDialogModal

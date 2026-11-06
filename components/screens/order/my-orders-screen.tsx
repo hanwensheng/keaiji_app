@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { SvgXml } from "react-native-svg";
 
+import { ConfirmDialogModal } from "@/components/ui/confirm-dialog-modal";
 import { MinePageShell } from "@/components/mine";
 import {
   DeleteOrderSheet,
@@ -191,10 +192,8 @@ export function MyOrdersScreen() {
   const [cancelOrderTarget, setCancelOrderTarget] =
     useState<OrderRecord | null>(null);
   const [cancelReason, setCancelReason] = useState("暂时不需要这个商品");
-  const [refundOrderTarget, setRefundOrderTarget] =
-    useState<OrderRecord | null>(null);
-  const [refundReason, setRefundReason] = useState("无法使用/少用/错用优惠券");
-  const [refundSuccessVisible, setRefundSuccessVisible] = useState(false);
+  const [refundOrderId, setRefundOrderId] = useState<string | null>(null);
+  const refundSubmittingRef = useRef(false);
   const [confirmReceiveTarget, setConfirmReceiveTarget] =
     useState<OrderRecord | null>(null);
   const [deleteOrderTarget, setDeleteOrderTarget] =
@@ -255,12 +254,6 @@ export function MyOrdersScreen() {
   const closeCancelSheet = () => {
     if (!sheetSubmitting) {
       setCancelOrderTarget(null);
-    }
-  };
-
-  const closeRefundSheet = () => {
-    if (!sheetSubmitting) {
-      setRefundOrderTarget(null);
     }
   };
 
@@ -397,27 +390,22 @@ export function MyOrdersScreen() {
     }
   };
 
-  const handleRefundOrder = async () => {
-    if (!refundOrderTarget) {
+  const handleRefundOrder = async (orderId: string) => {
+    if (refundSubmittingRef.current) {
       return;
     }
-
-    const nextOrderId = refundOrderTarget.orderId;
-
+    refundSubmittingRef.current = true;
+    setRefundOrderId(null);
     try {
-      setSheetSubmitting(true);
-      await requestRefund(nextOrderId, refundReason);
-      pendingSheetActionRef.current = () => {
-        setRefundSuccessVisible(true);
-        setActiveTab("all");
-      };
-      setRefundOrderTarget(null);
+      await requestRefund(orderId);
+      showToast("退款申请已提交");
+      setActiveTab("all");
     } catch (error) {
       showToast(
         error instanceof Error ? error.message : "退款申请失败，请稍后重试",
       );
     } finally {
-      setSheetSubmitting(false);
+      refundSubmittingRef.current = false;
     }
   };
 
@@ -503,7 +491,9 @@ export function MyOrdersScreen() {
                 setPaymentSheetVisible(true);
               }}
               onCancel={() => setCancelOrderTarget(order)}
-              onRefund={() => setRefundOrderTarget(order)}
+              onRefund={() => {
+                if (!refundSubmittingRef.current) setRefundOrderId(order.orderId);
+              }}
               onConfirmReceive={() => setConfirmReceiveTarget(order)}
               onViewLogistics={() =>
                 router.push({
@@ -597,32 +587,16 @@ export function MyOrdersScreen() {
         onConfirm={() => void handleCancelOrder()}
       />
 
-      <ReasonSelectionSheet
-        visible={Boolean(refundOrderTarget)}
-        title="选择退款原因"
-        reasons={[
-          "无法使用/少用/错用优惠券",
-          "没有运费险/七天无理由退货等保障",
-          "其他",
-        ]}
-        selectedReason={refundReason}
-        confirmLabel="确认退款"
-        submitting={sheetSubmitting}
-        onSelectReason={setRefundReason}
-        onClose={closeRefundSheet}
-        onAfterClose={runPendingSheetAction}
-        onConfirm={() => void handleRefundOrder()}
-      />
-
-      <SingleActionSheet
-        visible={refundSuccessVisible}
-        title="退款成功"
-        message="资金将于 1–3 个工作日原路退回原支付渠道"
-        actionLabel="我知道了"
-        actionVariant="outline"
-        onClose={() => setRefundSuccessVisible(false)}
-        onAfterClose={runPendingSheetAction}
-        onAction={() => setRefundSuccessVisible(false)}
+      <ConfirmDialogModal
+        visible={refundOrderId !== null}
+        title="申请退款"
+        message="确认申请退款吗？"
+        confirmLabel="确认"
+        loading={false}
+        onCancel={() => setRefundOrderId(null)}
+        onConfirm={() => {
+          if (refundOrderId) void handleRefundOrder(refundOrderId);
+        }}
       />
 
       <SingleActionSheet

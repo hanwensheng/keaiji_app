@@ -1,0 +1,18 @@
+{
+  "common": {
+    "appName": "",
+    "description": "",
+    "updateNotes": "",
+    "privacyUrl": "",
+    "icon": "",
+    "screenshots": []
+  },
+  "stores": {
+    "huawei": {},
+    "xiaomi": {},
+    "oppo": {},
+    "vivo": {},
+    "honor": {},
+    "yingyongbao": {}
+  }
+}

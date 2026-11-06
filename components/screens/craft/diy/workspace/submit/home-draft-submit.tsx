@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDiyEditor } from '@/features/diy/editor/use-diy-editor';
 import { useDesignScale } from '@/hooks/use-design-scale';
 import { DiyBusyOverlay } from '@/components/diy-editor/diy-busy-overlay';
-import { DiyMissingForegroundDialog } from '@/components/diy-editor/diy-missing-foreground-dialog';
+import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
 import { showGlobalToast } from '@/components/ui/toast-service';
 import { DIY_CANVAS_HEIGHT } from '@/features/diy/document/constants';
 import { WorkspaceExportCanvas } from '../components/workspace-export-canvas';
@@ -55,8 +55,10 @@ export function HomeDraftSubmit({ draftId, onSubmitted, onClose }: {
     <WorkspaceExportCanvas {...exports} scaleSize={scaleSize} scaleEditorSize={scaleSize}
       canvasDisplayScale={1.06} canvasRenderHeight={scaleSize(DIY_CANVAS_HEIGHT) * 1.06} insets={insets} />
     <DiyBusyOverlay visible={!submit.missingScene} label={label} />
-    <DiyMissingForegroundDialog visible={submit.missingScene !== null}
-      missingScene={submit.missingScene ?? undefined}
-      submitting={submitting} onCancel={onClose} onConfirm={() => void submit.handleSubmit()} />
+    <ConfirmDialogModal visible={submit.missingScene !== null}
+      title={(submit.missingScene === 'background' ? '背景图' : '前景图') + '缺失'}
+      message={'您还没有上传' + (submit.missingScene === 'background' ? '背景图' : '前景图') + '，确定以纯透明制作吗？'}
+      cancelLabel="取消" confirmLabel="确认" loading={submitting}
+      onCancel={onClose} onConfirm={() => void submit.handleSubmit()} />
   </>;
 }

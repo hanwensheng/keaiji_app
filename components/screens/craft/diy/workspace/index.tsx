@@ -9,7 +9,7 @@ import { DiyEditorOverview } from "./components/workspace-overview";
 import { DiyEditorRuler } from "@/components/diy-editor/diy-editor-ruler";
 import { DiyBackIcon } from "@/components/diy-editor/diy-editor-icons";
 import { DiyEditorOpacitySlider } from "@/components/diy-canvas/opacity-slider";
-import { DiyMissingForegroundDialog } from "@/components/diy-editor/diy-missing-foreground-dialog";
+import { ConfirmDialogModal } from "@/components/ui/confirm-dialog-modal";
 import { DiyImagePanel } from "@/components/diy-editor/panels/diy-editor-panels";
 import { ImageOutlineEditorSheet } from "./outline/image-outline-editor-sheet";
 import { TextColorEditorSheet } from "./text/text-color-editor-sheet";
@@ -233,10 +233,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
           exportAssetUriMap={exportAssetUriMap}
           exportCraftMode={exportCraftMode}
         />
-        <DiyMissingForegroundDialog
+        <ConfirmDialogModal
           visible={missingScene !== null}
-          missingScene={missingScene ?? undefined}
-          submitting={submitting}
+          title={(missingScene === 'background' ? '背景图' : '前景图') + '缺失'}
+          message={'您还没有上传' + (missingScene === 'background' ? '背景图' : '前景图') + '，确定以纯透明制作吗？'}
+          cancelLabel="取消"
+          confirmLabel="确认"
+          loading={submitting}
           onCancel={() => setMissingScene(null)}
           onConfirm={() => void handleSubmit()}
         />
@@ -503,10 +506,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         onConfirm={() => void handleConfirmSelectedImageCutout()}
       />
 
-      <DiyMissingForegroundDialog
+      <ConfirmDialogModal
         visible={missingScene !== null}
-        missingScene={missingScene ?? undefined}
-        submitting={submitting}
+        title={(missingScene === 'background' ? '背景图' : '前景图') + '缺失'}
+        message={'您还没有上传' + (missingScene === 'background' ? '背景图' : '前景图') + '，确定以纯透明制作吗？'}
+        cancelLabel="取消"
+        confirmLabel="确认"
+        loading={submitting}
         onCancel={() => setMissingScene(null)}
         onConfirm={() => void handleSubmit()}
       />

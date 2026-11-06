@@ -1,163 +1,152 @@
-import { Modal, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Image, Modal, Pressable, Text, View } from 'react-native';
 
-import { useDesignScale } from "@/hooks/use-design-scale";
-import { createButtonLabelStyle } from "@/components/ui/button-text";
+import { useDesignScale } from '@/hooks/use-design-scale';
 
-type ConfirmDialogModalProps = {
+const DIALOG_CLOSE_ICON = require('../../assets/images/ui/diy-editor/dialog-close.png');
+
+export type ConfirmDialogModalProps = {
   visible: boolean;
   title: string;
   message?: string;
   cancelLabel?: string;
   confirmLabel: string;
-  onCancel: () => void;
-  onConfirm: () => void;
   loading?: boolean;
   loadingLabel?: string;
   dismissible?: boolean;
   confirmDisabled?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
 };
 
-/**
- * 通用的居中确认弹窗。
- */
+/** 应用内统一的居中确认弹窗，适用于缺图、价格变动、退款等二次确认。 */
 export function ConfirmDialogModal({
   visible,
   title,
   message,
-  cancelLabel,
+  cancelLabel = '取消',
   confirmLabel,
-  onCancel,
-  onConfirm,
   loading = false,
   loadingLabel,
   dismissible = true,
   confirmDisabled = false,
+  onCancel,
+  onConfirm,
 }: ConfirmDialogModalProps) {
   const { scaleSize } = useDesignScale();
-  const confirmText = loading ? (loadingLabel ?? confirmLabel) : confirmLabel;
-  const isConfirmDisabled = loading || confirmDisabled;
+  console.log('66666666666')
 
   return (
     <Modal
+      visible={visible}
+      transparent
       animationType="fade"
       hardwareAccelerated
-      onRequestClose={dismissible && !loading ? onCancel : undefined}
       presentationStyle="overFullScreen"
       statusBarTranslucent
-      transparent
-      visible={visible}
-    >
+      onRequestClose={dismissible && !loading ? onCancel : undefined}>
       <View
         style={{
           flex: 1,
-          backgroundColor: "rgba(0, 0, 0, 0.34)",
-          alignItems: "center",
-          justifyContent: "center",
-          paddingHorizontal: scaleSize(24),
-        }}
-      >
+          backgroundColor: 'rgba(0,0,0,0.45)',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
         <Pressable
           disabled={!dismissible || loading}
           onPress={onCancel}
-          style={{
-            position: "absolute",
-            inset: 0,
-          }}
+          style={{ position: 'absolute', inset: 0 }}
         />
-
         <View
           style={{
-            width: scaleSize(320),
-            maxWidth: "100%",
-            borderRadius: scaleSize(28),
-            backgroundColor: "#FFFFFF",
-            paddingTop: scaleSize(40),
-            paddingBottom: scaleSize(28),
-            paddingHorizontal: scaleSize(28),
-          }}
-        >
-          <Text
+            width: scaleSize(300),
+            height: scaleSize(176),
+            borderRadius: scaleSize(8),
+            backgroundColor: '#FFFFFF',
+            padding: scaleSize(20),
+          }}>
+          <Pressable
+            disabled={!dismissible || loading}
+            onPress={onCancel}
+            accessibilityRole="button"
+            accessibilityLabel="关闭"
+            hitSlop={6}
             style={{
-              color: "#222222",
-              fontSize: scaleSize(18),
-              fontWeight: "700",
-              textAlign: "center",
-            }}
-          >
-            {title}
-          </Text>
-
+              position: 'absolute',
+              right: scaleSize(4),
+              top: scaleSize(4),
+              width: scaleSize(48),
+              height: scaleSize(48),
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 2,
+              elevation: 2,
+            }}>
+            <Image source={DIALOG_CLOSE_ICON} style={{ width: scaleSize(36), height: scaleSize(36) }} />
+          </Pressable>
+          <Text style={{ color: '#15171E', fontSize: scaleSize(16), fontWeight: '500' }}>{title}</Text>
           {message ? (
             <Text
               style={{
-                marginTop: scaleSize(24),
-                color: "#222222",
-                fontSize: scaleSize(16),
-                fontWeight: "400",
-                textAlign: "center",
+                marginTop: scaleSize(12),
+                width: scaleSize(244),
+                color: '#666666',
+                fontSize: scaleSize(14),
               }}>
               {message}
             </Text>
           ) : null}
-
           <View
             style={{
-              marginTop: scaleSize(34),
-              flexDirection: "row",
-              justifyContent: "space-between",
-              gap: scaleSize(16),
-            }}
-          >
-            {cancelLabel && (
+              position: 'absolute',
+              left: scaleSize(20),
+              right: scaleSize(20),
+              bottom: scaleSize(20),
+              flexDirection: 'row',
+              gap: scaleSize(12),
+            }}>
+            {cancelLabel ? (
               <Pressable
                 disabled={loading}
                 onPress={onCancel}
                 style={{
                   flex: 1,
-                  height: scaleSize(52),
-                  borderRadius: scaleSize(26),
+                  height: scaleSize(38),
+                  borderRadius: scaleSize(19),
                   borderWidth: 1,
-                  borderColor: "#222222",
-                  backgroundColor: "#FFFFFF",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  opacity: loading ? 0.7 : 1,
-                }}
-              >
-                <Text
-                  style={createButtonLabelStyle({
-                    color: "#222222",
-                    fontSize: scaleSize(16),
-                    fontWeight: "500",
-                  })}
-                >
+                  borderColor: '#15171E',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Text style={{ color: '#15171E', fontSize: scaleSize(14), fontWeight: '500' }}>
                   {cancelLabel}
                 </Text>
               </Pressable>
-            )}
-
+            ) : null}
             <Pressable
-              disabled={isConfirmDisabled}
+              disabled={loading || confirmDisabled}
               onPress={onConfirm}
               style={{
                 flex: 1,
-                height: scaleSize(52),
-                borderRadius: scaleSize(26),
-                backgroundColor: "#222222",
-                alignItems: "center",
-                justifyContent: "center",
-                opacity: isConfirmDisabled ? 0.7 : 1,
-              }}
-            >
-              <Text
-                style={createButtonLabelStyle({
-                  color: "#FFFFFF",
-                  fontSize: scaleSize(16),
-                  fontWeight: "500",
-                })}
-              >
-                {confirmText}
-              </Text>
+                height: scaleSize(38),
+                borderRadius: scaleSize(19),
+                backgroundColor: '#15171E',
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: loading || confirmDisabled ? 0.65 : 1,
+              }}>
+              {loading ? (
+                loadingLabel ? (
+                  <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '500' }}>
+                    {loadingLabel}
+                  </Text>
+                ) : (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                )
+              ) : (
+                <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '500' }}>
+                  {confirmLabel}
+                </Text>
+              )}
             </Pressable>
           </View>
         </View>

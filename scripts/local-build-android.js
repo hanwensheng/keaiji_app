@@ -628,7 +628,11 @@ function launchApp(packageName, options) {
 function copyApk(apkPath, options) {
   fs.mkdirSync(options.outputDir, { recursive: true });
 
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const timestamp = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Shanghai',
+    dateStyle: 'short',
+    timeStyle: 'medium',
+  }).format(new Date()).replace(' ', 'T');
   const target = path.join(options.outputDir, `keaiji-local-release-${timestamp}.apk`);
   fs.copyFileSync(apkPath, target);
   return target;

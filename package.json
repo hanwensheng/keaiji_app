@@ -1,7 +1,7 @@
 {
   "name": "keaiji_app",
   "main": "expo-router/entry",
-  "version": "1.0.52",
+  "version": "1.0.57",
   "scripts": {
     "postinstall": "node scripts/patch-native-dependencies.js",
     "native:patch": "node scripts/patch-native-dependencies.js --strict",
@@ -121,6 +121,7 @@
     "esbuild": "^0.28.0",
     "eslint": "^9.25.0",
     "eslint-config-expo": "~10.0.0",
+    "playwright": "^1.64.1",
     "sharp": "^0.35.2",
     "typescript": "~5.9.2"
   },

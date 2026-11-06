@@ -16,6 +16,8 @@ function toAssociatedDomain(universalLink) {
   }
 }
 
+const withAndroidDebugSigning = require('./scripts/with-android-debug-signing');
+
 module.exports = ({ config }) => {
   const isExpoGoMode = process.env.EXPO_GO === '1';
   const wechatAppId = process.env.EXPO_PUBLIC_WECHAT_APP_ID?.trim() || '';
@@ -62,5 +64,5 @@ module.exports = ({ config }) => {
     delete expo.owner;
   }
 
-  return expo;
+  return withAndroidDebugSigning(expo);
 };

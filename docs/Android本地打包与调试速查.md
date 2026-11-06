@@ -82,16 +82,11 @@ npx expo start --dev-client                # 启动 Metro，手机打开 App 自
 - 已装过 dev client 后日常只需：`adb reverse` + `npx expo start --dev-client` + 手机打开 App。
 - 手机摇一摇打开 Dev Menu（Reload / Element Inspector / Perf Monitor）；Metro 按 `j` 打开 React Native DevTools。
 
-### 7. debug 与 release 签名差异
+### 7. debug 与 release 签名
 
-| 项            | debug（dev client / 模拟器）                                                                                                     | release（蒲公英包）        |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| 签名文件      | `~/.android/debug.keystore`（自动生成）                                                                                          | `keystore/keaiji.keystore` |
-| 覆盖安装      | 两者互不兼容，换装需先卸载旧包                                                                                                   | 同左                       |
-| 微信登录/支付 | **不可用**（签名与微信开放平台不匹配），走模拟（`EXPO_PUBLIC_WECHAT_AUTH_SIMULATION=1` / `EXPO_PUBLIC_WECHAT_PAY_SIMULATION=1`） | 可用，真实拉起微信         |
-| 用途          | 日常开发、热更新                                                                                                                 | 内测分发、上架             |
+debug 和 release 均使用生产签名及包名 `com.jianxi.keaiji`，dev client 可用于真机调试微信登录和支付。debug 构建从环境变量或 `.env.production.local` 读取 `ANDROID_KEYSTORE_PATH`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 和 `ANDROID_KEY_PASSWORD`；签名文件及密码必须与微信开放平台登记的一致。
 
-真实微信登录/支付只能在 release 包上验证；debug 下用模拟账号走通流程。
+已安装旧版默认 debug 签名包时，需要先卸载旧包，再安装新签名的 dev client。
 
 ## 常用排查
 
@@ -100,7 +95,7 @@ npx expo start --dev-client                # 启动 Metro，手机打开 App 自
 | Gradle 报 `major version 69`                            | JAVA_HOME 被 JBR 25 覆盖，检查 `.env.production.local` 的 JAVA_HOME         |
 | `expo run:android` 报 `SDK location not found`          | 设置 `ANDROID_HOME=~/Library/Android/sdk`（zshrc 已固定，重开终端生效）     |
 | `expo run:android` 报 `Could not find device with name` | 设备名用 `adb devices -l` 的 model 字段，不是序列号                         |
-| 安装报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`             | 签名不同，先卸载旧包再装（debug/release 互不兼容）                          |
+| 安装报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`             | 已安装包的签名不同，先卸载旧包再装                                          |
 | prebuild 卡在 `Continue with uncommitted changes?`      | 构建前加 `EXPO_NO_GIT_STATUS=1` 环境变量                                    |
 | APK 签名 MD5 不匹配                                     | 用新 keystore 时以 `APK_CERT_MD5` 环境变量覆盖期望值                        |
 | 首次构建慢（14 分钟+）                                  | 正常：下载 Gradle 8.14.3 + 依赖到 `tmp/gradle-home`（约 4.3GB，可删后重下） |
