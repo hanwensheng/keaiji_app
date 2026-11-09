@@ -4,6 +4,7 @@ import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { BackHandler, Platform, Pressable, Text, View } from 'react-native';
 
 import { MineCheckbox, MinePageShell, MineWechatIcon } from '@/components/mine';
+import { LoginLoadingOverlay } from '@/components/mine/login-loading-overlay';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import {
@@ -346,6 +347,10 @@ export function LoginScreen() {
       try {
         setWechatSubmitting(true);
         const authPayload = await requestWechatLoginCode();
+        // iOS 从微信返回时立即请求可能遇到连接中断，留出恢复时间。
+        if (Platform.OS === 'ios') {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
         await loginByWechat(authPayload.code);
         replaceAfterLogin();
       } catch (error) {
@@ -458,7 +463,7 @@ export function LoginScreen() {
   ]);
 
   return (
-    <>
+    <View style={{ flex: 1 }}>
       <MinePageShell
         title=""
         onBack={handleBack}
@@ -596,6 +601,8 @@ export function LoginScreen() {
             }}>
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel={wechatSubmitting ? '微信登录中' : '微信登录'}
+              accessibilityState={{ disabled: wechatSubmitting || oneTapSubmitting, busy: wechatSubmitting }}
               disabled={wechatSubmitting || oneTapSubmitting}
               onPress={() => requestLoginAction('wechat-login')}
               style={{
@@ -617,7 +624,7 @@ export function LoginScreen() {
                 color: '#777777',
                 fontSize: scaleSize(13),
               }}>
-              微信登录
+              {wechatSubmitting ? '微信登录中...' : '微信登录'}
             </Text>
           </View>
 
@@ -669,6 +676,7 @@ export function LoginScreen() {
         onOpenCarrierAgreement={() => handleOpenLegalFromSheet(carrierAgreementRoute)}
         carrierAgreementLabel={carrierAgreementLabel}
       />
-    </>
+      <LoginLoadingOverlay visible={wechatSubmitting || oneTapSubmitting || webDebugSubmitting} />
+    </View>
   );
 }

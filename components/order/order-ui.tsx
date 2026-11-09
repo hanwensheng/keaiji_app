@@ -333,7 +333,7 @@ export function OrderProductHeader({
           style={{
             flex: 1,
             marginLeft: scaleSize(compact ? 10 : 14),
-            paddingTop: scaleSize(compact ? 6 : 2),
+            paddingTop: scaleSize(compact ? 0 : 2),
           }}>
           <Text
             style={{
@@ -346,7 +346,7 @@ export function OrderProductHeader({
 
           <Text
             style={{
-              marginTop: scaleSize(compact ? 16 : 8),
+              marginTop: scaleSize(compact ? 5 : 8),
               color: '#4C4C4C',
               fontSize: scaleSize(compact ? 12 : 14),
             }}>
@@ -370,7 +370,7 @@ export function OrderProductHeader({
             alignItems: 'flex-end',
             marginLeft: scaleSize(8),
             minWidth: scaleSize(compact ? 56 : 72),
-            paddingTop: compact ? scaleSize(26) : 0,
+            paddingTop: compact ? scaleSize(11) : 0,
           }}>
           <Text
             style={{

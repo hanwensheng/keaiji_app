@@ -60,8 +60,6 @@ function renderPendingReceiveLogisticsTitle(order: OrderRecord) {
   );
 }
 
-debugLog('1111111111', '555555555')
-
 function getDetailTitle(order?: OrderRecord | null) {
   if (!order) {
     return "订单详情";

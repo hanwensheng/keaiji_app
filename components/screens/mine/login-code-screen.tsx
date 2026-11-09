@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BackHandler, Pressable, Text, View } from 'react-native';
 
 import { MinePageShell } from '@/components/mine';
+import { LoginLoadingOverlay } from '@/components/mine/login-loading-overlay';
 import { maskPhoneNumber, normalizePhoneNumber, useAccountProfile } from '@/features/account';
 import { returnAfterLogin } from '@/features/account/login-navigation';
 import { setLatestLoginReturnTo } from '@/features/account/login-return-to';
@@ -53,6 +54,7 @@ export function LoginCodeScreen() {
   const { bindWechatPhone, loading, loginBySmsCode, requestSmsCode } = useAccountProfile();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [resendCountdown, setResendCountdown] = useState(0);
   const rawPhone = Array.isArray(params.phone) ? params.phone[0] : params.phone;
   const rawMode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
@@ -129,6 +131,7 @@ export function LoginCodeScreen() {
       return;
     }
 
+    setSubmitting(true);
     const submitTask = isWechatBindMode ? bindWechatPhone(openId, phone, nextCode) : loginBySmsCode(phone, nextCode);
 
     void submitTask
@@ -138,7 +141,8 @@ export function LoginCodeScreen() {
       .catch((nextError) => {
         setError(nextError instanceof Error ? nextError.message : '验证码错误，请重新输入');
         setCode('');
-    });
+      })
+      .finally(() => setSubmitting(false));
   };
 
   const handleResend = async () => {
@@ -157,6 +161,7 @@ export function LoginCodeScreen() {
   };
 
   return (
+    <View style={{ flex: 1 }}>
     <MinePageShell
       title=""
       onBack={safeBack}
@@ -318,5 +323,7 @@ export function LoginCodeScreen() {
         </View>
       </View>
     </MinePageShell>
+    <LoginLoadingOverlay visible={submitting} />
+    </View>
   );
 }

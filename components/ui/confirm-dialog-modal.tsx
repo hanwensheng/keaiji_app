@@ -33,7 +33,6 @@ export function ConfirmDialogModal({
   onConfirm,
 }: ConfirmDialogModalProps) {
   const { scaleSize } = useDesignScale();
-  console.log('66666666666')
 
   return (
     <Modal
