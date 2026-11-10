@@ -1,3 +1,5 @@
+> 后续规则变更：从首页草稿发起购买时每次创建新订单；已有待支付订单仅从订单入口继续支付。本文关于按草稿复用待支付订单的描述为历史方案，详见 [草稿与订单流程](draft-order-boundary.md)。
+
 # 订单确认页接口、逻辑与价格核对
 
 适用代码：components/screens/order/order-confirm-screen.tsx、features/order/repository.ts、features/order/pricing.ts。本文区分修改前发现与修改后行为；接口路径以当前 api/modules 为准。

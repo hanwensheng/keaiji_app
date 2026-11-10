@@ -39,7 +39,6 @@ import type {
 } from './types';
 import { isPaymentConfirmedOrderStatus } from './display-status';
 import { resolveDiyOrderUploads, createOrderUploadSourceSignature } from './print-image-upload';
-import { hasOrderPriceChanged } from './pricing';
 import { resolveOrderPaymentDeadlineAt } from './payment-deadline';
 
 const ORDER_RECORDS_STORAGE_KEY = 'order.records.v1';
@@ -1399,7 +1398,7 @@ function getWechatPayResultExtraInfo(result: WechatPayResult) {
 async function buildRemoteCreatePayload(
   input: CreateOrderInput,
   orderNo: string
-): Promise<{ payload: OrdOrderBean; designSignature?: string; uploadSourceSignature?: string }> {
+): Promise<{ payload: OrdOrderBean; uploadSourceSignature?: string }> {
   let draft = input.sourceDraftId ? await loadDiyDraft(input.sourceDraftId) : null;
 
   if (draft) {
@@ -1445,10 +1444,6 @@ async function buildRemoteCreatePayload(
   const printImages = await resolveOrderPrintImages(draft, input.product);
   const showModel = await resolveOrderShowModel(input, draft);
 
-  // 设计签名:取印刷图落库后的草稿状态(此刻之后草稿再无写入)。
-  // 用于待支付订单复用前校验"当前设计是否仍是下单时的那一版"。
-  const designSignature = draft ? createOrderDesignSignature(draft) : undefined;
-
   const remotePayload: OrdOrderBean = {
     address: `${input.address.region}${input.address.addressLine}`.trim(),
     brandId,
@@ -1476,31 +1471,8 @@ async function buildRemoteCreatePayload(
     showModel,
   };
 
-  return { payload: remotePayload, designSignature,
+  return { payload: remotePayload,
     uploadSourceSignature: draft ? createOrderUploadSourceSignature(draft) : undefined };
-}
-
-/**
- * 订单设计签名:参与订单印刷图产出的全部输入的指纹
- * (设计印刷图文件/工艺模式/磁环/定位图/线稿)。
- * 只有真正的设计或规格变化才会改变签名;草稿上合成状态写入、目录回填、
- * 远端地址补录等与设计无关的保存不会影响它——因此它是"是否同一版设计"
- * 的可靠判据(草稿 updatedAt 会被无关保存污染,不能用作判据)。
- */
-function createOrderDesignSignature(draft: DiyDraft) {
-  const craftMode = draft.product.craftMode === 'dual' ? 'dual' : 'single';
-  const printImg1Uri = draft.exports.printImg1Uri ?? draft.summary.printImg1Uri;
-  const printImg2Uri = draft.exports.printImg2Uri ?? draft.summary.printImg2Uri;
-
-  return JSON.stringify({
-    craftMode,
-    printImg1Uri: printImg1Uri ?? null,
-    printImg2Uri: craftMode === 'dual' ? (printImg2Uri ?? null) : null,
-    hasRing: (draft.product.materialVariantKey ?? '').toLowerCase() === 'mag-safe',
-    knifeImageUri: draft.product.caseKnifeImageUri ?? null,
-    knifeRingImageUri: draft.product.caseKnifeRingImageUri ?? null,
-    lineImageUri: draft.product.caseLineImageUri ?? null,
-  });
 }
 
 let orderRecordsRequest: Promise<OrderRecord[]> | null = null;
@@ -1691,60 +1663,9 @@ export async function createPaidOrder(input: CreateOrderInput) {
   }
 
   const paymentAccountScope = await getCurrentAccountStorageScope();
-  const pendingDraftOrders = phaseOneInput.sourceDraftId
-    ? (await readStoredOrderRecords()).filter(
-        (order) =>
-          order.status === 'pending-payment' &&
-          order.product.draftId === phaseOneInput.sourceDraftId &&
-          resolveRemoteOrderIdentifier(order) !== undefined
-      )
-    : [];
-
-  if (pendingDraftOrders.length > 0) {
-    // 复用同草稿待支付订单(防重复下单/重复进确认页产生订单垃圾)的前提:
-    // 当前设计、报价、数量及收货信息与创建该订单时一致。用设计签名比对,不能用草稿 updatedAt——
-    // 它会被合成状态写入、目录回填等与设计无关的保存刷新,
-    // 导致"没改设计也被判过期、每次支付都新建订单"。
-    // 扫描全部同草稿待支付单(而不是取第一笔):存在多笔(含历史过期单)时,
-    // 只要有一笔与当前设计签名一致就复用它,避免反复新建。
-    const currentDraft = phaseOneInput.sourceDraftId
-      ? await loadDiyDraft(phaseOneInput.sourceDraftId)
-      : null;
-    const currentDesignSignature = currentDraft
-      ? createOrderDesignSignature(currentDraft)
-      : undefined;
-    const reusableOrder = currentDesignSignature
-      ? pendingDraftOrders.find((order) =>
-          order.product.designSignature === currentDesignSignature &&
-          !hasOrderPriceChanged(order.product, phaseOneInput.product) &&
-          order.quantity === phaseOneInput.quantity &&
-          order.address?.recipientName === phaseOneInput.address.recipientName &&
-          normalizePhoneNumber(order.address?.phone ?? '') === normalizePhoneNumber(phaseOneInput.address.phone) &&
-          ((order.address?.region ?? '') + (order.address?.addressLine ?? '')).trim() ===
-            (phaseOneInput.address.region + phaseOneInput.address.addressLine).trim())
-      : undefined;
-
-    if (reusableOrder) {
-      if (paymentAccountScope !== await getCurrentAccountStorageScope()) throw new Error('账号已切换，请重新点击支付。');
-      debugOrder('reuse pending order for payment', {
-        orderId: reusableOrder.orderId,
-        draftId: phaseOneInput.sourceDraftId,
-      });
-      return payOrder(reusableOrder.orderId);
-    }
-
-    debugOrder('pending order outdated (design changed), create new order', {
-      draftId: phaseOneInput.sourceDraftId,
-      pendingOrders: pendingDraftOrders.map((order) => ({
-        orderId: order.orderId,
-        designSignature: order.product.designSignature,
-      })),
-      currentDesignSignature,
-    });
-  }
-
+  // 每次从草稿或历史商品发起购买都创建新订单；继续支付只通过订单入口的 payOrder。
   const orderNo = createOrderNo();
-  const { payload, designSignature, uploadSourceSignature } = await buildRemoteCreatePayload(phaseOneInput, orderNo);
+  const { payload, uploadSourceSignature } = await buildRemoteCreatePayload(phaseOneInput, orderNo);
   const isDualLayerDesign = Boolean(phaseOneInput.product.backgroundTextureUri);
   const persistedProductSnapshot: OrderProductSnapshot = {
     ...phaseOneInput.product,
@@ -1753,7 +1674,6 @@ export async function createPaidOrder(input: CreateOrderInput) {
     foregroundTextureUri:
       (isDualLayerDesign ? payload.printImg2 : payload.printImg1) ?? phaseOneInput.product.foregroundTextureUri,
     showModelUri: payload.showModel ?? phaseOneInput.product.showModelUri,
-    designSignature,
   };
   if (phaseOneInput.sourceDraftId && uploadSourceSignature) {
     const latest = await loadDiyDraft(phaseOneInput.sourceDraftId);

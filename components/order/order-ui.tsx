@@ -317,7 +317,7 @@ export function OrderProductHeader({
         <Text
           style={{
             alignSelf: 'flex-end',
-            color: rightTopLabel === '待付款' ? '#4F8BF8' : rightTopLabel === '已取消' || rightTopLabel === '交易关闭' ? '#B1B1B1' : '#2C2C2C',
+            color: rightTopLabel === '待付款' ? '#F2330D' : rightTopLabel === '已取消' || rightTopLabel === '交易关闭' ? '#B1B1B1' : '#F2330D',
             fontSize: scaleSize(compact ? 14 : 15),
             fontWeight: compact ? '400' : '500',
             marginBottom: scaleSize(compact ? 12 : 12),

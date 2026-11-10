@@ -56,7 +56,7 @@ Do not violate these rules:
 4. Material selection requires an effect selection.
 5. A single-layer order needs print image 1; a dual-layer order needs both print images.
 6. Visual product/editor changes invalidate stale preview, print, and TIFF output.
-7. Existing pending orders for the same draft should be resumed when valid; keep repeat-tap protection.
+7. Each purchase started from a draft creates a new order; resume a pending order only from the order flow. Keep repeat-tap protection.
 8. Order history renders its product snapshot, not mutable live draft state.
 9. Login guards preserve `returnTo` and auth requests use the configured API client/interceptors.
 10. Sheets/modals close before routing or opening another layer.

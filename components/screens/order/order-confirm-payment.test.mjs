@@ -146,29 +146,6 @@ test('同一草稿重新聚焦保持预览，支付中聚焦不读取或清空�
   assert.equal(reads, 1); assert.equal(writes.length, 0);
 });
 
-test('待支付订单只有设计、价格、数量、收货信息一致才复用', () => {
-  const repository = ts.createSourceFile('repository.ts', readFileSync(new URL('../../../features/order/repository.ts', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true);
-  let predicate;
-  function find(node) {
-    if (ts.isArrowFunction(node) && node.body.getText(repository).startsWith('order.product.designSignature ===')) predicate = node.getText(repository);
-    ts.forEachChild(node, find);
-  }
-  find(repository);
-  const product = { unitSalePrice: 80 };
-  const address = { recipientName: '测试', phone: '123', region: '地区', addressLine: '街道' };
-  const context = { currentDesignSignature: 'design', phaseOneInput: { product, quantity: 1, address },
-    hasOrderPriceChanged: (a, b) => a.unitSalePrice !== b.unitSalePrice, normalizePhoneNumber: p => p };
-  const matches = vm.runInNewContext('(' + predicate + ')', context);
-  const order = { product: { ...product, designSignature: 'design' }, quantity: 1, address };
-  assert.equal(matches(order), true);
-  assert.equal(matches({ ...order, address: { ...address, region: '', addressLine: address.region + address.addressLine } }), true);
-  for (const changed of [{ product: { ...order.product, unitSalePrice: 70 } }, { quantity: 2 },
-    { product: { ...order.product, designSignature: 'old' } }, { address: { ...address, addressLine: '新街道' } }]) {
-    assert.equal(matches({ ...order, ...changed }), false);
-  }
-});
-
-
 test('弹窗确认期间再次调价，下一弹窗与下单使用新报价', async () => {
   const inputs = [], dialogs = [], shown = [];
   const h = setup(async input => { inputs.push(input); return { orderId: 'new', status: 'pending-shipment' }; });
