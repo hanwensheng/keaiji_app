@@ -5,6 +5,17 @@ import type { useDiyWorkspaceLogic } from '../index.logic';
 
 type Props = Pick<ReturnType<typeof useDiyWorkspaceLogic>, 'scaleSize' | 'fineEditorConfirming' | 'handlePressTool' | 'fineEditorTopBarActions' | 'selectedElement' | 'activeFineEditorTool' | 'isCuttingOut' | 'selectedImageElement' | 'handleSelectFineEditorRulerMode' | 'setActiveFineEditorTool' | 'handleCutoutSelectedImage' | 'handleOpenImageOutline' | 'handleDeleteSelected' | 'hasEditorLayers' | 'handleConfirmFineEditor'>;
 
+// 统一管理精调工具的顺序、文案与入口显隐；隐藏入口不移除对应能力。
+const FINE_EDITOR_TOOL_CONFIG = [
+  { key: "scale", label: "缩放", visible: true },
+  { key: "rotate", label: "旋转", visible: true },
+  { key: "cutout", label: "抠图", visible: false },
+  { key: "outline", label: "描边", visible: true },
+  { key: "text", label: "文字", visible: true },
+] as const;
+
+const VISIBLE_FINE_EDITOR_TOOLS = FINE_EDITOR_TOOL_CONFIG.filter((item): boolean => item.visible);
+
 /** 精调底部工具区：保留原布局与禁用规则，只转发现有操作，不持有领域状态。
  * 文字专用动作与图片专用动作由页面操作 Hook 提供，避免组件复制业务命令。
  */
@@ -140,7 +151,12 @@ export function FineEditorToolbar({ scaleSize, fineEditorConfirming, handlePress
           horizontal
           bounces={false}
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: scaleSize(17), paddingHorizontal: scaleSize(4) }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: "center",
+            gap: scaleSize(17),
+            paddingHorizontal: scaleSize(4),
+          }}
           style={{
             position: "absolute",
             left: scaleSize(84),
@@ -149,13 +165,7 @@ export function FineEditorToolbar({ scaleSize, fineEditorConfirming, handlePress
             height: scaleSize(34),
           }}
         >
-          {[
-            { key: "scale", label: "缩放" },
-            { key: "rotate", label: "旋转" },
-            { key: "cutout", label: "抠图" },
-            { key: "outline", label: "描边" },
-            { key: "text", label: "文字" },
-          ].map((item) => {
+          {VISIBLE_FINE_EDITOR_TOOLS.map((item) => {
             const isRulerMode = item.key === "scale" || item.key === "rotate";
             const active = activeFineEditorTool === item.key;
             const enabled =

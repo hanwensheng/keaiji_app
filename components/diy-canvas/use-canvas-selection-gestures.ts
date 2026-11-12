@@ -313,7 +313,7 @@ export function useCanvasSelectionGestures({
   const rootGesture = useMemo(
     () =>
       Gesture.Simultaneous(
-        Gesture.Exclusive(doubleTapGesture, singleTapGesture, dragGesture),
+        Gesture.Exclusive(dragGesture, doubleTapGesture, singleTapGesture),
         Gesture.Simultaneous(multiTouchPanGesture, pinchGesture, rotationGesture)
       ),
     [doubleTapGesture, dragGesture, multiTouchPanGesture, pinchGesture, rotationGesture, singleTapGesture]

@@ -40,6 +40,14 @@ export function useCanvasResources({
   showCaseOverlay, transparentBackground, caseBaseImageUri, caseBackImageUri,
   caseLineImageUri, caseRingImageUri, caseMaskImageUri, onRenderReadyChange,
 }: CanvasResourceOptions) {
+  // 拖动只改变位置/尺寸/角度，不应重启翻转资源任务；只有翻转方向变化才需要重新解析。
+  const activeFlipElementId = activeTransformOverride?.elementId;
+  const activeFlipEnabled = Boolean(activeTransformOverride && activeFlipElementId);
+  const activeFlipX = activeTransformOverride?.transform.flipX ?? false;
+  const activeFlipY = activeTransformOverride?.transform.flipY ?? false;
+  const resolveResourceElement = useMemo(() => (element: DiyElement) => activeFlipEnabled && element.id === activeFlipElementId
+    ? { ...element, transform: { ...element.transform, flipX: activeFlipX, flipY: activeFlipY } }
+    : element, [activeFlipEnabled, activeFlipElementId, activeFlipX, activeFlipY]);
   // 线稿图仅用于展示与圆角检测，统一走 OSS 缩略图(低清)，避免纯 JS 解码高清线稿
   // 阻塞主线程；尺寸读取与合成链路在 workspace 侧仍使用原始高清 URL。
   const lineArtPreviewUri = useMemo(
@@ -161,7 +169,7 @@ export function useCanvasResources({
     };
 
     allElements.forEach((sourceElement) => {
-      const element = getDiyRenderedElement(sourceElement, { activeTransformOverride });
+      const element = resolveResourceElement(sourceElement);
       const uri = getElementUri(element);
       if (!element.visible || !uri || element.type === 'text') {
         return;
@@ -181,8 +189,7 @@ export function useCanvasResources({
       requiredKeys: [...requiredKeys],
     };
   }, [
-    activeTransformOverride,
-    assetUriMap,
+    assetUriMap, resolveResourceElement,
     backgroundElements,
     foregroundElements,
     showCaseOverlay,
@@ -208,7 +215,7 @@ export function useCanvasResources({
   // 只预热实际使用的翻转版本；不生成未来翻转或高清导出的低清替身。
   const previewWarmupKey = JSON.stringify(showCaseOverlay && !transparentBackground
     ? [...new Set([...backgroundElements, ...foregroundElements].flatMap((sourceElement) => {
-      const element = getDiyRenderedElement(sourceElement, { activeTransformOverride });
+      const element = resolveResourceElement(sourceElement);
       if (!element.visible) return [];
       const sourceUri = element.type === 'image' || element.type === 'cutout'
         ? assetUriMap[element.assetId] : undefined;

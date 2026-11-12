@@ -228,7 +228,7 @@ const DiyEditorCanvasBase = forwardRef<View, DiyEditorCanvasProps>(function DiyE
     canvasWidth, canvasHeight, renderScale, renderScaleY, canvasOffsetX, canvasOffsetY,
     renderContentOffsetX, renderContentOffsetY, lineArtInnerClip,
     baseNodeKey, overlayNodeKey, caseRingSource, showRingLayer, ringAboveForeground,
-    backgroundLayerOpacity, activeTransformOverride, outlinePreview, textColorPreview, textStylePreview]);
+    backgroundLayerOpacity, outlinePreview, textColorPreview, textStylePreview]);
   const isCanvasReady = useCanvasCommittedReady(
     resourcesReady && templatesReady && (useSvgLayers ? svgPreviewsReady : nativeLayersReady), renderRevision,
   );

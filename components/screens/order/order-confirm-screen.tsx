@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useFocusEffect, usePreventRemove } from "@react-navigation/native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { getAccessToken } from "@/api";
 import { MinePageShell, MinePrimaryButton } from "@/components/mine";
-import { ConfirmDialogModal } from "@/components/ui/confirm-dialog-modal";
 import {
   OrderAddressSummary,
   OrderPaymentRow,
@@ -17,10 +16,7 @@ import {
   useAccountProfile,
   useSelectedOrderAddressId,
 } from "@/features/account";
-import {
-  hasOrderPriceChanged,
-  resolveLatestOrderProductPrices,
-} from "@/features/order/pricing";
+import { resolveLatestOrderProductPrices } from "@/features/order/pricing";
 import { loadDiyDraft } from "@/features/diy/draft";
 import { getDiyOrderPreviewUri } from "@/features/order/draft-preview";
 import { isDiyExportFileAvailable } from "@/features/diy/export/files";
@@ -137,12 +133,6 @@ export function OrderConfirmScreen() {
   const [failedPreviewUri, setFailedPreviewUri] = useState<string>();
   const [product, setProduct] = useState<OrderProductSnapshot | null>(null);
   const [isSyncingLatestPrice, setIsSyncingLatestPrice] = useState(false);
-  const [priceChangeProduct, setPriceChangeProduct] =
-    useState<OrderProductSnapshot | null>(null);
-  const priceChangeResolverRef = useRef<((accepted: boolean) => void) | null>(
-    null,
-  );
-  const acceptedProductRef = useRef<OrderProductSnapshot | null>(null);
   const loadedSourceRef = useRef("");
   const orderProduct = draftId
     ? undefined
@@ -155,43 +145,6 @@ export function OrderConfirmScreen() {
     profile?.addresses.find((address) => address.id === selectedAddressId) ??
     getDefaultAddress(profile ?? null);
   const hasAddress = Boolean(activeAddress);
-
-  const confirmPriceChange = useCallback(
-    (
-      previous: OrderProductSnapshot | undefined,
-      latest?: OrderProductSnapshot,
-    ) => {
-      const nextProduct = latest ?? previous;
-      if (!nextProduct) {
-        return Promise.resolve(false);
-      }
-      return new Promise<boolean>((resolve) => {
-        priceChangeResolverRef.current = resolve;
-        setPriceChangeProduct(nextProduct);
-      });
-    },
-    [],
-  );
-
-  useEffect(() => {
-    return () => {
-      priceChangeResolverRef.current?.(false);
-      priceChangeResolverRef.current = null;
-    };
-  }, []);
-
-  const handlePriceChangeCancel = useCallback(() => {
-    priceChangeResolverRef.current?.(false);
-    priceChangeResolverRef.current = null;
-    setPriceChangeProduct(null);
-    router.back();
-  }, [router]);
-
-  const handlePriceChangeConfirm = useCallback(() => {
-    priceChangeResolverRef.current?.(true);
-    priceChangeResolverRef.current = null;
-    setPriceChangeProduct(null);
-  }, []);
 
   // 支付确认页不负责工厂图合成；立即支付只提交编辑器导出的设计图，
   // 定位图合成由管理端完成。
@@ -239,7 +192,6 @@ export function OrderConfirmScreen() {
         : "order:" + (orderId ?? "");
       if (loadedSourceRef.current !== sourceKey) {
         loadedSourceRef.current = sourceKey;
-        acceptedProductRef.current = null;
         setProduct(null);
         setDraftHydrated(false);
         setFailedPreviewUri(undefined);
@@ -257,22 +209,9 @@ export function OrderConfirmScreen() {
             return;
           }
           setProduct(base);
-          let latest = await resolveLatestOrderProductPrices(base);
+          const latest = await resolveLatestOrderProductPrices(base);
           if (disposed) return;
           setProduct(latest);
-          let previous = acceptedProductRef.current ?? base;
-          while (hasOrderPriceChanged(previous, latest)) {
-            if (!(await confirmPriceChange(undefined, latest)) || disposed) {
-              if (!disposed) acceptedProductRef.current = previous;
-              return;
-            }
-            previous = latest;
-            acceptedProductRef.current = latest;
-            latest = await resolveLatestOrderProductPrices(latest);
-            if (disposed) return;
-            setProduct(latest);
-          }
-          acceptedProductRef.current = latest;
         } catch (error) {
           if (!disposed)
             showToast(
@@ -290,7 +229,7 @@ export function OrderConfirmScreen() {
       return () => {
         disposed = true;
       };
-    }, [confirmPriceChange, draftId, orderId, orderProduct, showToast]),
+    }, [draftId, orderId, orderProduct, showToast]),
   );
 
   const goodsAmount = Number(
@@ -323,18 +262,9 @@ export function OrderConfirmScreen() {
     try {
       paySubmittingRef.current = true;
       setPaySubmitting(true);
-      let latestProduct = await resolveLatestOrderProductPrices(product);
+      // 静默同步最新报价后直接支付，不再等待价格变更弹窗确认。
+      const latestProduct = await resolveLatestOrderProductPrices(product);
       setProduct(latestProduct);
-      let previous = acceptedProductRef.current ?? product;
-      while (hasOrderPriceChanged(previous, latestProduct)) {
-        if (!(await confirmPriceChange(previous, latestProduct))) return;
-        // 用户读弹窗期间仍可能调价；确认后重查，不能支付弹窗打开时的旧报价。
-        previous = latestProduct;
-        acceptedProductRef.current = latestProduct;
-        latestProduct = await resolveLatestOrderProductPrices(latestProduct);
-        setProduct(latestProduct);
-      }
-      acceptedProductRef.current = latestProduct;
       const nextOrder = await createOrder({
         // draftId 入口 = 下单当前草稿:绑定活草稿；订单收口上传编辑器导出的设计图，
         // 定位图合成由管理端完成。
@@ -718,20 +648,6 @@ export function OrderConfirmScreen() {
           </OrderSectionCard>
         </ScrollView>
       </MinePageShell>
-      <ConfirmDialogModal
-        visible={priceChangeProduct !== null}
-        title="价格变更"
-        message={
-          priceChangeProduct
-            ? "商品价格更新：¥" + priceChangeProduct.unitSalePrice.toFixed(2)
-            : undefined
-        }
-        cancelLabel="取消"
-        confirmLabel="继续支付"
-        loading={false}
-        onCancel={handlePriceChangeCancel}
-        onConfirm={handlePriceChangeConfirm}
-      />
     </>
   );
 }

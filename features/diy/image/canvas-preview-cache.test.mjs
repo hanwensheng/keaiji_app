@@ -24,14 +24,14 @@ function load({ size, manipulate, platform = 'android' }) {
   dependencies['./canvas-variant-cache'] = read('./canvas-variant-cache.ts');
   return read('./canvas-preview-cache.ts');
 }
-test('普通图与透明抠图按长边 2048 等比 PNG 预览，小图不放大且原图不变', async () => {
+test('普通图与透明抠图按长边 1536 等比 PNG 预览，小图不放大且原图不变', async () => {
   const calls = [], reads = [];
   const api = load({ size: (uri) => { reads.push(uri); return uri === 'small' ? [300, 200] : uri === 'wide' ? [3000, 2000] : [2000, 4000]; },
     manipulate: async (uri, actions, options) => { calls.push({ uri, actions: JSON.parse(JSON.stringify(actions)), options: { ...options } }); return { uri: uri + '-preview' }; } });
   assert.equal(await api.resolveDiyCanvasPreviewUri('wide'), 'wide-preview');
   assert.equal(await api.resolveDiyCanvasPreviewUri('alpha'), 'alpha-preview');
   assert.equal(await api.resolveDiyCanvasPreviewUri('small'), 'small');
-  assert.deepEqual(calls.map((call) => call.actions), [[{ resize: { width: 2048 } }], [{ resize: { height: 2048 } }]]);
+  assert.deepEqual(calls.map((call) => call.actions), [[{ resize: { width: 1536 } }], [{ resize: { height: 1536 } }]]);
   assert.ok(calls.every((call) => call.options.format === 'png' && call.options.compress === 1));
   assert.deepEqual(calls.map((call) => call.uri), ['wide', 'alpha']);
   assert.deepEqual(reads, ['wide', 'wide-preview', 'alpha', 'alpha-preview', 'small']);
@@ -39,11 +39,11 @@ test('普通图与透明抠图按长边 2048 等比 PNG 预览，小图不放大
   assert.equal(api.getResolvedDiyCanvasPreviewUri('small'), 'small');
   assert.equal(api.getResolvedDiyCanvasPreviewUri('new'), undefined);
 });
-test('iOS 画布直接使用原图，避免缩放后的 SVG 纹理保持低清', async () => {
+test('iOS 画布也使用受控预览图，避免超大原图阻塞 SVG 纹理', async () => {
   let manipulated = false;
   const api = load({ platform: 'ios', size: () => [4000, 3000], manipulate: async () => { manipulated = true; return { uri: 'unexpected' }; } });
-  assert.equal(await api.resolveDiyCanvasPreviewUri('original'), 'original');
-  assert.equal(manipulated, false);
+  assert.equal(await api.resolveDiyCanvasPreviewUri('original'), 'unexpected');
+  assert.equal(manipulated, true);
 });
 test('同源请求共享 Promise，原生处理串行；失败可重试且不阻断后续素材', async () => {
   let active = 0, peak = 0, fail = true;

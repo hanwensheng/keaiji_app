@@ -52,13 +52,14 @@ const a = { id: 'a', type: 'image', transform: { x: 10, y: 20, width: 100, heigh
 function options(log) { return { element: a, renderScale: 2, gestureScale: 2,
   onBeginGesture: () => log.push(['begin']), onUpdateTransform: (patch) => log.push(['update', { ...patch }]),
   onFinishGesture: () => log.push(['finish']) }; }
-const drag = (value) => value.rootGesture.children[0].children[2];
-const taps = (value) => value.rootGesture.children[0].children;
+const drag = (value) => value.rootGesture.children[0].children[0];
+const taps = (value) => value.rootGesture.children[0].children.slice(1);
 const multi = (value) => value.rootGesture.children[1].children;
 
 test('拖动按手势比例映射，节流后末次 patch 先于 finish 提交', () => {
   const h = harness(), log = [];
   const g = drag(h.render(options(log)));
+  assert.equal(g.config.minDistance, 2);
   g.events.onStart(); g.events.onUpdate({ translationX: 20, translationY: 40 });
   h.time(105); g.events.onUpdate({ translationX: 40, translationY: 60 });
   assert.equal(log.length, 2);

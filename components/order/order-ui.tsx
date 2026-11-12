@@ -311,13 +311,16 @@ export function OrderProductHeader({
   const { scaleSize } = useDesignScale();
   const resolvedBanner =
     banner ?? (bannerText ? { text: bannerText, icon: bannerIcon } : undefined);
+
+    const isRedTitle = rightTopLabel === '待付款' || rightTopLabel === '待发货' || rightTopLabel === '待收货';
+
   const content = (
     <>
       {rightTopLabel ? (
         <Text
           style={{
             alignSelf: 'flex-end',
-            color: rightTopLabel === '待付款' ? '#F2330D' : rightTopLabel === '已取消' || rightTopLabel === '交易关闭' ? '#B1B1B1' : '#F2330D',
+            color: isRedTitle ? '#F2330D' : rightTopLabel === '已取消' || rightTopLabel === '交易关闭' ? '#B1B1B1' : '#B1B1B1',
             fontSize: scaleSize(compact ? 14 : 15),
             fontWeight: compact ? '400' : '500',
             marginBottom: scaleSize(compact ? 12 : 12),

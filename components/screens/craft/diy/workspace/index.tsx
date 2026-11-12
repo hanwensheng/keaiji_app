@@ -417,7 +417,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
               overflow: "hidden",
               zIndex: 30,
               elevation: 30,
-              display: activeFineEditorTool === "text" ? "none" : "flex",
+              display:
+                activeFineEditorTool === "text" || activeFineEditorTool === "outline"
+                  ? "none"
+                  : "flex",
             }}
           >
             <DiyEditorRuler
