@@ -1292,9 +1292,15 @@ async function resolveOrderShowModel(
   input: CreateOrderInput,
   draft: Awaited<ReturnType<typeof loadDiyDraft>>
 ) {
-  return normalizeRemoteHttpUrl(
-    draft?.product.caseModelGlbUri ?? input.product.caseModelGlbUri ?? input.product.showModelUri
+  const selectedColorVariant = draft?.product.colorVariants?.find(
+    (variant) => variant.id === draft.product.activeColorVariantId
   );
+
+  // 颜色模型优先于旧的机型汇总字段；无草稿时使用历史订单保存的模型快照。
+  return normalizeRemoteHttpUrl(selectedColorVariant?.modelGlbUri)
+    ?? normalizeRemoteHttpUrl(draft?.product.caseModelGlbUri)
+    ?? normalizeRemoteHttpUrl(input.product.showModelUri)
+    ?? normalizeRemoteHttpUrl(input.product.caseModelGlbUri);
 }
 
 async function uploadOrderReviewImages(input: SubmitOrderReviewInput) {
@@ -1674,7 +1680,8 @@ export async function createPaidOrder(input: CreateOrderInput) {
     backgroundTextureUri: isDualLayerDesign ? payload.printImg1 ?? phaseOneInput.product.backgroundTextureUri : undefined,
     foregroundTextureUri:
       (isDualLayerDesign ? payload.printImg2 : payload.printImg1) ?? phaseOneInput.product.foregroundTextureUri,
-    showModelUri: payload.showModel ?? phaseOneInput.product.showModelUri,
+    caseModelGlbUri: payload.showModel,
+    showModelUri: payload.showModel,
   };
   if (phaseOneInput.sourceDraftId && uploadSourceSignature) {
     const latest = await loadDiyDraft(phaseOneInput.sourceDraftId);

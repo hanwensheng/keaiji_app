@@ -1,5 +1,7 @@
-import { ActivityIndicator, Image, Modal, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 const DIALOG_CLOSE_ICON = require('../../assets/images/ui/diy-editor/dialog-close.png');
@@ -8,6 +10,7 @@ export type ConfirmDialogModalProps = {
   visible: boolean;
   title: string;
   message?: string;
+  footerText?: string;
   cancelLabel?: string;
   confirmLabel: string;
   loading?: boolean;
@@ -23,6 +26,7 @@ export function ConfirmDialogModal({
   visible,
   title,
   message,
+  footerText,
   cancelLabel = '取消',
   confirmLabel,
   loading = false,
@@ -32,7 +36,11 @@ export function ConfirmDialogModal({
   onCancel,
   onConfirm,
 }: ConfirmDialogModalProps) {
-  const { scaleSize } = useDesignScale();
+  const { height, scaleSize } = useDesignScale();
+  const insets = useSafeAreaInsets();
+  const bottomSafeSpacing = useBottomSafeSpacing();
+  const edgeSpacing = scaleSize(24);
+  const maxDialogHeight = Math.max(0, height - insets.top - bottomSafeSpacing - edgeSpacing * 2);
 
   return (
     <Modal
@@ -42,6 +50,7 @@ export function ConfirmDialogModal({
       hardwareAccelerated
       presentationStyle="overFullScreen"
       statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={dismissible && !loading ? onCancel : undefined}>
       <View
         style={{
@@ -49,6 +58,10 @@ export function ConfirmDialogModal({
           backgroundColor: 'rgba(0,0,0,0.45)',
           alignItems: 'center',
           justifyContent: 'center',
+          paddingTop: insets.top + edgeSpacing,
+          paddingBottom: bottomSafeSpacing + edgeSpacing,
+          paddingLeft: insets.left + edgeSpacing,
+          paddingRight: insets.right + edgeSpacing,
         }}>
         <Pressable
           disabled={!dismissible || loading}
@@ -57,49 +70,78 @@ export function ConfirmDialogModal({
         />
         <View
           style={{
-            width: scaleSize(300),
-            height: scaleSize(176),
-            borderRadius: scaleSize(8),
+            width: '100%',
+            maxWidth: scaleSize(352),
+            maxHeight: Math.min(scaleSize(640), maxDialogHeight),
+            flexShrink: 1,
+            borderRadius: scaleSize(16),
             backgroundColor: '#FFFFFF',
-            padding: scaleSize(20),
+            padding: scaleSize(24),
           }}>
-          <Pressable
-            disabled={!dismissible || loading}
-            onPress={onCancel}
-            accessibilityRole="button"
-            accessibilityLabel="关闭"
-            hitSlop={6}
+          {dismissible ? (
+            <Pressable
+              disabled={loading}
+              onPress={onCancel}
+              accessibilityRole="button"
+              accessibilityLabel="关闭"
+              hitSlop={6}
+              style={{
+                position: 'absolute',
+                right: scaleSize(4),
+                top: scaleSize(4),
+                width: scaleSize(48),
+                height: scaleSize(48),
+                alignItems: 'center',
+                justifyContent: 'center',
+                zIndex: 2,
+                elevation: 2,
+              }}>
+              <Image source={DIALOG_CLOSE_ICON} style={{ width: scaleSize(36), height: scaleSize(36) }} />
+            </Pressable>
+          ) : null}
+          <Text
             style={{
-              position: 'absolute',
-              right: scaleSize(4),
-              top: scaleSize(4),
-              width: scaleSize(48),
-              height: scaleSize(48),
-              alignItems: 'center',
-              justifyContent: 'center',
-              zIndex: 2,
-              elevation: 2,
+              flexShrink: 0,
+              paddingRight: dismissible ? scaleSize(32) : 0,
+              color: '#15171E',
+              fontSize: scaleSize(18),
+              lineHeight: scaleSize(26),
+              fontWeight: '600',
             }}>
-            <Image source={DIALOG_CLOSE_ICON} style={{ width: scaleSize(36), height: scaleSize(36) }} />
-          </Pressable>
-          <Text style={{ color: '#15171E', fontSize: scaleSize(16), fontWeight: '500' }}>{title}</Text>
+            {title}
+          </Text>
           {message ? (
+            <ScrollView
+              style={{ marginTop: scaleSize(16), flexGrow: 0, flexShrink: 1 }}
+              contentContainerStyle={{ paddingBottom: scaleSize(4) }}
+              showsVerticalScrollIndicator={false}
+              bounces={false}>
+              <Text
+                style={{
+                  color: '#666666',
+                  fontSize: scaleSize(15),
+                  lineHeight: scaleSize(24),
+                }}>
+                {message}
+              </Text>
+            </ScrollView>
+          ) : null}
+          {footerText ? (
             <Text
               style={{
+                flexShrink: 0,
                 marginTop: scaleSize(12),
-                width: scaleSize(244),
-                color: '#666666',
-                fontSize: scaleSize(14),
+                color: '#999999',
+                fontSize: scaleSize(13),
+                lineHeight: scaleSize(20),
               }}>
-              {message}
+              {footerText}
             </Text>
           ) : null}
           <View
             style={{
-              position: 'absolute',
-              left: scaleSize(20),
-              right: scaleSize(20),
-              bottom: scaleSize(20),
+              flexShrink: 0,
+              marginTop: scaleSize(24),
               flexDirection: 'row',
               gap: scaleSize(12),
             }}>
@@ -109,14 +151,16 @@ export function ConfirmDialogModal({
                 onPress={onCancel}
                 style={{
                   flex: 1,
-                  height: scaleSize(38),
-                  borderRadius: scaleSize(19),
+                  minHeight: 44,
+                  paddingVertical: scaleSize(12),
+                  paddingHorizontal: scaleSize(8),
+                  borderRadius: scaleSize(24),
                   borderWidth: 1,
                   borderColor: '#15171E',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
-                <Text style={{ color: '#15171E', fontSize: scaleSize(14), fontWeight: '500' }}>
+                <Text style={{ color: '#15171E', fontSize: scaleSize(15), fontWeight: '500', textAlign: 'center' }}>
                   {cancelLabel}
                 </Text>
               </Pressable>
@@ -126,8 +170,10 @@ export function ConfirmDialogModal({
               onPress={onConfirm}
               style={{
                 flex: 1,
-                height: scaleSize(38),
-                borderRadius: scaleSize(19),
+                minHeight: 44,
+                paddingVertical: scaleSize(12),
+                paddingHorizontal: scaleSize(8),
+                borderRadius: scaleSize(24),
                 backgroundColor: '#15171E',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -135,14 +181,14 @@ export function ConfirmDialogModal({
               }}>
               {loading ? (
                 loadingLabel ? (
-                  <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '500' }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: scaleSize(15), fontWeight: '500', textAlign: 'center' }}>
                     {loadingLabel}
                   </Text>
                 ) : (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 )
               ) : (
-                <Text style={{ color: '#FFFFFF', fontSize: scaleSize(14), fontWeight: '500' }}>
+                <Text style={{ color: '#FFFFFF', fontSize: scaleSize(15), fontWeight: '500', textAlign: 'center' }}>
                   {confirmLabel}
                 </Text>
               )}

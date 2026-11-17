@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -129,6 +129,7 @@ export function MyDesignDetailScreen() {
   const [design, setDesign] = useState<UserDesignRecord | null>(null);
   const [brandLogoUri, setBrandLogoUri] = useState<string | undefined>();
   const [fallbackModelUrl, setFallbackModelUrl] = useState<string | undefined>();
+  const [modelResolutionPending, setModelResolutionPending] = useState(false);
   const designId = getSingleParam(params.designId);
   const screenMountedAtRef = useRef(Date.now());
   const goBackToMyDesigns = useCallback(() => {
@@ -160,6 +161,13 @@ export function MyDesignDetailScreen() {
         return undefined;
       }
 
+      // Do not render the previous design's flat fallback while the new
+      // detail/model lookup is in flight. The preview decides between 3D and
+      // showImg only after model resolution has completed.
+      setDesign(null);
+      setFallbackModelUrl(undefined);
+      setModelResolutionPending(true);
+
       const detailQueryStartedAt = Date.now();
       case3dTrace('我的设计', '详情查询开始', {
         platform: Platform.OS,
@@ -178,6 +186,7 @@ export function MyDesignDetailScreen() {
 
           setDesign(nextDesign);
           setFallbackModelUrl(undefined);
+          setModelResolutionPending(!nextDesign.showModel && Boolean(nextDesign.modelId));
 
           if (!nextDesign.showModel && nextDesign.modelId) {
             const catalogQueryStartedAt = Date.now();
@@ -193,6 +202,7 @@ export function MyDesignDetailScreen() {
               });
               if (!cancelled) {
                 setFallbackModelUrl(catalogModel?.caseModelGlbUri);
+                setModelResolutionPending(false);
               }
             } catch {
               case3dTrace('我的设计', '目录模型查询失败', {
@@ -201,6 +211,7 @@ export function MyDesignDetailScreen() {
               }, 'warn');
               if (!cancelled) {
                 setFallbackModelUrl(undefined);
+                setModelResolutionPending(false);
               }
             }
           }
@@ -239,7 +250,12 @@ export function MyDesignDetailScreen() {
   );
 
   if (!design) {
-    return <View style={{ flex: 1, backgroundColor: '#000000' }}><StatusBar style="light" translucent backgroundColor="transparent" /></View>;
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000000' }}>
+        <StatusBar style="light" translucent backgroundColor="transparent" />
+        <ActivityIndicator size="small" color="#FFFFFF" />
+      </View>
+    );
   }
 
   const footerBottom = Math.max(insets.bottom + scaleSize(20), scaleSize(40));
@@ -274,7 +290,7 @@ export function MyDesignDetailScreen() {
             backgroundColor="#000000"
             presentationMode="blackGrid"
             modelCacheStrategy="cache-first"
-            expectModel={Boolean(renderPlan.modelUrl)}
+            expectModel={modelResolutionPending || Boolean(renderPlan.modelUrl)}
             hideModelFallbackMessage
             style={{ width: '100%', height: '100%', backgroundColor: '#000000' }}
             imageStyle={{ width: '100%', height: '100%' }}

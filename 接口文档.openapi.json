@@ -783,7 +783,7 @@
           {
             "name": "platform",
             "in": "path",
-            "description": "platform",
+            "description": "平台：1 iOS，2 Android",
             "required": true,
             "example": 0,
             "schema": {
@@ -5656,9 +5656,8 @@
             "description": "安装下载链接"
           },
           "platform": {
-            "type": "integer",
-            "format": "int32",
-            "description": "平台"
+            "oneOf": [{ "type": "integer", "format": "int32" }, { "type": "string" }],
+            "description": "平台：1 iOS，2 Android"
           },
           "qrCodeUrl": {
             "type": "string",
@@ -5669,13 +5668,12 @@
             "description": "标题"
           },
           "updateType": {
-            "type": "integer",
-            "format": "int32",
+            "oneOf": [{ "type": "integer", "format": "int32" }, { "type": "string" }],
             "description": "更新类型 1可选更新, 2强制更新"
           },
           "versionCode": {
             "type": "string",
-            "description": "版本"
+            "description": "版本号，兼容可选的 V/v 前缀，按数字分段比较"
           }
         },
         "title": "AppVersionVO"

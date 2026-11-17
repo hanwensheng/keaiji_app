@@ -15,11 +15,11 @@ function normalizeVersion(value?: string | null) {
 
 function getPlatformCode() {
   if (Platform.OS === 'android') {
-    return 1;
+    return 2;
   }
 
   if (Platform.OS === 'ios') {
-    return 2;
+    return 1;
   }
 
   return 0;
@@ -47,19 +47,22 @@ function compareSemverLike(left: string, right: string) {
 }
 
 function hasNewerVersion(currentVersion: string, latestVersion?: string) {
-  if (!latestVersion) {
+  const current = normalizeVersion(currentVersion)?.replace(/^v/i, '');
+  const latest = normalizeVersion(latestVersion)?.replace(/^v/i, '');
+
+  if (!current || !latest) {
     return false;
   }
 
   const semverLikePattern = /^\d+(\.\d+)*$/;
-  const currentIsSemverLike = semverLikePattern.test(currentVersion);
-  const latestIsSemverLike = semverLikePattern.test(latestVersion);
+  const currentIsSemverLike = semverLikePattern.test(current);
+  const latestIsSemverLike = semverLikePattern.test(latest);
 
   if (currentIsSemverLike && latestIsSemverLike) {
-    return compareSemverLike(currentVersion, latestVersion) < 0;
+    return compareSemverLike(current, latest) < 0;
   }
 
-  return currentVersion !== latestVersion;
+  return false;
 }
 
 function mapVersionPayload(data?: AppVersionVO | null) {
@@ -67,7 +70,7 @@ function mapVersionPayload(data?: AppVersionVO | null) {
     return null;
   }
 
-  const latestVersion = normalizeVersion(data.versionCode);
+  const latestVersion = normalizeVersion(data.versionCode)?.replace(/^v/i, '');
   const title = normalizeVersion(data.title);
   const content = normalizeVersion(data.content);
   const downloadUrl = normalizeVersion(data.downloadUrl) ?? normalizeVersion(data.qrCodeUrl);
@@ -77,7 +80,7 @@ function mapVersionPayload(data?: AppVersionVO | null) {
     title,
     content,
     downloadUrl,
-    updateType: typeof data.updateType === 'number' ? data.updateType : undefined,
+    updateType: Number(data.updateType) === 2 ? 2 : Number(data.updateType) === 1 ? 1 : undefined,
   };
 }
 
@@ -119,7 +122,7 @@ export function getCurrentAppVersionDisplay() {
   return buildVersion ? `${appVersion} (${buildVersion})` : appVersion;
 }
 
-export async function checkAppVersion(): Promise<AppVersionCheckResult> {
+export async function checkAppVersion(options?: { silent?: boolean }): Promise<AppVersionCheckResult> {
   const currentVersion = getCurrentAppVersion();
   const platformCandidates = Array.from(new Set([getPlatformCode(), 0]));
   let payload:
@@ -139,6 +142,7 @@ export async function checkAppVersion(): Promise<AppVersionCheckResult> {
       {
         skipAuth: true,
         skipAuthRefresh: true,
+        allowBusinessError: options?.silent,
       }
     );
     const data = unwrapApiResult<AppVersionVO | undefined>(result, {

@@ -41,7 +41,7 @@ export type OrderProductSnapshot = {
   caseMaterialImageUri?: string;
   caseMaskImageUri?: string;
   caseModelGlbUri?: string;
-  /** 下单时选定机型的裸板 GLB，用于详情动态叠加印刷图。 */
+  /** 下单时选中颜色的裸板 GLB（旧机型使用机型模型），用于详情动态叠加印刷图。 */
   showModelUri?: string;
   backgroundTextureUri?: string;
   backgroundLayerOpacity?: number;

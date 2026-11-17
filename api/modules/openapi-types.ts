@@ -85,10 +85,12 @@ export type UploadAO = {
 export type AppVersionVO = {
   content?: string;
   downloadUrl?: string;
-  platform?: number;
+  /** 1: iOS; 2: Android. 接口可能返回数字字符串。 */
+  platform?: number | string;
   qrCodeUrl?: string;
   title?: string;
-  updateType?: number;
+  /** 1: 可选更新; 2: 强制更新。 */
+  updateType?: number | string;
   versionCode?: string;
 };
 

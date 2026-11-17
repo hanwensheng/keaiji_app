@@ -1,12 +1,14 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
+import { AppVersionUpdateDialog } from '@/components/app-version/app-version-update-dialog';
 import { MinePageShell } from '@/components/mine';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
 import { clearAllAppCaches, triggerAppReset } from '@/features/app-cache';
 import { checkAppVersion, getCurrentAppVersionDisplay } from '@/features/app-version';
+import type { AppVersionCheckResult } from '@/features/app-version';
 import { clearDeviceRecognitionAnimationCache } from '@/features/home-entry-animation/repository';
 import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
 import { useDesignScale } from '@/hooks/use-design-scale';
@@ -25,11 +27,7 @@ export function AboutScreen() {
   const [cacheDialogVisible, setCacheDialogVisible] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
-  const [versionUpdateDialogVisible, setVersionUpdateDialogVisible] = useState(false);
-  const [latestVersion, setLatestVersion] = useState<string | null>(null);
-  const [latestVersionTitle, setLatestVersionTitle] = useState('');
-  const [latestVersionContent, setLatestVersionContent] = useState('');
-  const [latestVersionDownloadUrl, setLatestVersionDownloadUrl] = useState<string | null>(null);
+  const [versionUpdate, setVersionUpdate] = useState<AppVersionCheckResult | null>(null);
   const hiddenTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -84,33 +82,11 @@ export function AboutScreen() {
         return;
       }
 
-      setLatestVersion(result.latestVersion ?? null);
-      setLatestVersionTitle(result.title ?? '发现新版本');
-      setLatestVersionContent(result.content ?? '检测到新版本，是否立即升级？');
-      setLatestVersionDownloadUrl(result.downloadUrl ?? null);
-      setVersionUpdateDialogVisible(true);
+      setVersionUpdate(result);
     } catch (error) {
       showToast(error instanceof Error ? error.message : '检查更新失败，请稍后重试。');
     } finally {
       setCheckingUpdate(false);
-    }
-  };
-
-  const handleConfirmVersionUpdate = async () => {
-    const targetUrl = latestVersionDownloadUrl?.trim();
-
-    if (!targetUrl) {
-      showToast('暂未获取到下载地址，请稍后重试。');
-      setVersionUpdateDialogVisible(false);
-      return;
-    }
-
-    try {
-      await Linking.openURL(targetUrl);
-    } catch {
-      showToast('打开下载链接失败，请稍后重试。');
-    } finally {
-      setVersionUpdateDialogVisible(false);
     }
   };
 
@@ -273,18 +249,9 @@ export function AboutScreen() {
         loading={clearingCache}
         loadingLabel="恢复中..."
       />
-      <ConfirmDialogModal
-        visible={versionUpdateDialogVisible}
-        title={latestVersionTitle || '发现新版本'}
-        message={`${latestVersionContent || '检测到新版本，是否立即升级？'}${
-          latestVersion ? `\n\n最新版本：v.${latestVersion}` : ''
-        }`}
-        cancelLabel="稍后再说"
-        confirmLabel="立即升级"
-        onCancel={() => setVersionUpdateDialogVisible(false)}
-        onConfirm={() => {
-          void handleConfirmVersionUpdate();
-        }}
+      <AppVersionUpdateDialog
+        update={versionUpdate}
+        onDismiss={() => setVersionUpdate(null)}
       />
     </>
   );

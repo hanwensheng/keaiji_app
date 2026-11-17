@@ -10,6 +10,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { initializeAuthSession, registerAuthInterceptorHandlers } from "@/api";
 import { GlobalToastHost } from "@/components/ui/global-toast-host";
+import { AppVersionUpdateHost } from "@/components/app-version/app-version-update-host";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { NetworkFloatingMonitor } from "@/components/ui/network-floating-monitor";
 import { getLatestLoginReturnTo } from "@/features/account/login-return-to";
@@ -312,6 +313,7 @@ export default function RootLayout() {
           </Stack>
           <StatusBar style="dark" translucent backgroundColor="transparent" />
           <GlobalToastHost />
+          <AppVersionUpdateHost />
           {/* <NetworkFloatingMonitor /> */}
           </ThemeProvider>
         </SafeAreaProvider>

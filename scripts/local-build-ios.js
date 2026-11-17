@@ -4,6 +4,9 @@ const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
+// Keep preflight and local build on the same release; the npm mirror may lag behind latest dependencies.
+const EAS_CLI_PACKAGE = 'eas-cli@27.9.0';
+
 function parseArgs(argv) {
   const options = {
     profile: process.env.LOCAL_IOS_PROFILE || 'preview-ipa',
@@ -248,9 +251,9 @@ function preflight(options = {}) {
       log(`fastlane: ${(fastlaneVersion.output || 'installed').split('\n')[0]}`);
     }
 
-    const easVersion = capture('npx', ['eas-cli@latest', '--version']);
+    const easVersion = capture('npx', [EAS_CLI_PACKAGE, '--version']);
     if (!easVersion.ok) {
-      addPreflightError(errors, 'EAS CLI', easVersion.output || 'eas-cli failed.', 'Check npm/network, then run: npx eas-cli@latest --version');
+      addPreflightError(errors, 'EAS CLI', easVersion.output || 'eas-cli failed.', `Check npm/network, then run: npx ${EAS_CLI_PACKAGE} --version`);
     } else {
       log(`EAS CLI: ${easVersion.output}`);
     }
@@ -412,7 +415,7 @@ function main() {
   }
 
   const easArgs = [
-    'eas-cli@latest',
+    EAS_CLI_PACKAGE,
     'build',
     '-p',
     'ios',

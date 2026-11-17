@@ -548,6 +548,7 @@ export function OrderDetailScreen() {
                     textAlign: "center",
                     fontVariant: ["tabular-nums"],
                     includeFontPadding: false,
+                    marginTop: scaleSize(1),
                   }}
                 >
                   {paymentCountdown ?? "--:--:--"}
