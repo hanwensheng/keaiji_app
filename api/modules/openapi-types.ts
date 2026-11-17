@@ -468,6 +468,8 @@ export type OrdCouponBeanVO = {
 };
 
 export type OrdOrderBean = {
+  /** 商户 ID。 */
+  merchantId?: ApiId | null;
   address?: string;
   addressUpdateNum?: number;
   brandId: ApiId;
@@ -527,6 +529,8 @@ export type OrdOrderBeanAO = {
 };
 
 export type OrdOrderBeanVO = {
+  /** 商户 ID。 */
+  merchantId?: ApiId | null;
   address?: string;
   addressUpdateNum?: number;
   brandId?: ApiId;

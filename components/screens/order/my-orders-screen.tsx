@@ -649,9 +649,6 @@ function OrderListCard({
   const displayStatus = getDisplayOrderStatus(order);
   const resolvedRefundDeadline = resolveRefundDeadline(order);
 
-  // console.log("1111111111", order.paymentDeadlineAt);
-  // console.log('2222222222222', resolvedRefundDeadline);
-
   const displayRefundCountdown = useCountdownLabel(resolvedRefundDeadline);
   const canRefundPendingShipment =
     displayStatus === "pending-shipment" &&

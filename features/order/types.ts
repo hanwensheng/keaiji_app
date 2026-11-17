@@ -81,6 +81,8 @@ export type OrderReview = {
 
 export type OrderRecord = {
   remoteId?: string;
+  /** 接口返回的商户 ID，用于区分订单所属渠道。 */
+  merchantId?: string;
   orderId: string;
   orderNo: string;
   status: OrderStatus;

@@ -14,6 +14,7 @@ import {
   OrderCustomizingIcon,
   OrderDeliveredIcon,
   OrderInfoCircleIcon,
+  OrderMiniProgramIcon,
   OrderStarIcon,
   OrderWechatIcon,
 } from './order-icons';
@@ -311,22 +312,49 @@ export function OrderProductHeader({
   const { scaleSize } = useDesignScale();
   const resolvedBanner =
     banner ?? (bannerText ? { text: bannerText, icon: bannerIcon } : undefined);
+  const isMiniProgramOrder = Boolean(order.merchantId);
 
-    const isRedTitle = rightTopLabel === '待付款' || rightTopLabel === '待发货' || rightTopLabel === '待收货';
+  const isRedTitle = rightTopLabel === '待付款' || rightTopLabel === '待发货' || rightTopLabel === '待收货';
 
   const content = (
     <>
       {rightTopLabel ? (
-        <Text
+        <View
           style={{
-            alignSelf: 'flex-end',
-            color: isRedTitle ? '#F2330D' : rightTopLabel === '已取消' || rightTopLabel === '交易关闭' ? '#B1B1B1' : '#B1B1B1',
-            fontSize: scaleSize(compact ? 14 : 15),
-            fontWeight: compact ? '400' : '500',
-            marginBottom: scaleSize(compact ? 12 : 12),
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: scaleSize(8),
+            marginBottom: scaleSize(12),
           }}>
-          {rightTopLabel}
-        </Text>
+          {isMiniProgramOrder ? (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: scaleSize(5),
+                paddingHorizontal: scaleSize(12),
+                paddingVertical: scaleSize(5),
+                borderRadius: 999,
+                backgroundColor: '#E8EAEB',
+              }}>
+              <OrderMiniProgramIcon size={scaleSize(16)} />
+              <Text style={{ color: '#000000', fontSize: scaleSize(12), includeFontPadding: false }}>
+                小程序订单
+              </Text>
+            </View>
+          ) : null}
+          <Text
+            style={{
+              marginLeft: 'auto',
+              flexShrink: 1,
+              color: isRedTitle ? '#F2330D' : '#B1B1B1',
+              fontSize: scaleSize(compact ? 14 : 15),
+              fontWeight: compact ? '400' : '500',
+            }}>
+            {rightTopLabel}
+          </Text>
+        </View>
       ) : null}
 
       <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
@@ -482,7 +510,7 @@ export function OrderProductHeader({
         </View>
       ) : null} */}
 
-      {bottomActions ? (
+      {!isMiniProgramOrder && bottomActions ? (
         <View
           style={{
             marginTop: scaleSize(compact ? 12 : 14),

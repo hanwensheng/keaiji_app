@@ -13,7 +13,7 @@ import {
   OrderPaymentCountdownButton,
   OrderDetailTimeline,
   OrderInfoRow,
-  OrderMoreInfoToggle,
+  OrderMiniProgramIcon,
   OrderProductHeader,
   OrderSectionCard,
   OrderSheetButton,
@@ -182,14 +182,15 @@ export function OrderDetailScreen() {
   const refundCountdown = useCountdownLabel(refundDeadlineAt);
 
   const displayStatus = order ? getDisplayOrderStatus(order) : null;
+  const isMiniProgramOrder = Boolean(order?.merchantId);
   const canRefundPendingShipment =
     displayStatus === "pending-shipment" && isFutureTime(refundDeadlineAt);
   const hasFooterActions =
-    displayStatus === "pending-payment" ||
-    canRefundPendingShipment ||
-    displayStatus === "pending-receive" ||
-    displayStatus === "completed";
-  const [expanded, setExpanded] = useState(false);
+    !isMiniProgramOrder &&
+    (displayStatus === "pending-payment" ||
+      canRefundPendingShipment ||
+      displayStatus === "pending-receive" ||
+      displayStatus === "completed");
   const [cancelVisible, setCancelVisible] = useState(false);
   const [cancelReason, setCancelReason] = useState("暂时不需要这个商品");
   const [refundVisible, setRefundVisible] = useState(false);
@@ -503,7 +504,7 @@ export function OrderDetailScreen() {
               : undefined
         }
         bodyPaddingHorizontal={isPendingPayment ? 20 : 14}
-        bodyPaddingTop={isPendingPayment ? 14 : undefined}
+        bodyPaddingTop={isMiniProgramOrder ? 0 : isPendingPayment ? 14 : undefined}
         leftSlotWidth={isPendingPayment ? 28 : undefined}
         rightSlotWidth={isPendingPayment ? 176 : 36}
         footerPaddingTop={
@@ -566,7 +567,7 @@ export function OrderDetailScreen() {
           ) : null
         }
         footer={
-          displayStatus === "pending-payment" ? (
+          !hasFooterActions ? null : displayStatus === "pending-payment" ? (
             <DoubleFooter
               leftLabel="取消订单"
               rightCountdown={paymentCountdown}
@@ -597,6 +598,34 @@ export function OrderDetailScreen() {
           ) : null
         }
       >
+        {isMiniProgramOrder ? (
+          <View
+            style={{
+              marginHorizontal: -scaleSize(isPendingPayment ? 20 : 14),
+              marginBottom: scaleSize(14),
+              paddingHorizontal: scaleSize(14),
+              paddingVertical: scaleSize(7),
+              backgroundColor: "#ECECEC",
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: scaleSize(5),
+            }}
+          >
+            <OrderMiniProgramIcon size={scaleSize(16)} />
+            <Text
+              style={{
+                flexShrink: 1,
+                color: "#000",
+                fontSize: scaleSize(12),
+                lineHeight: scaleSize(18),
+                includeFontPadding: false,
+              }}
+            >
+              小程序订单，请移步小程序对该订单进行其他操作
+            </Text>
+          </View>
+        ) : null}
         <ScrollView
           bounces={false}
           showsVerticalScrollIndicator={false}
@@ -616,11 +645,11 @@ export function OrderDetailScreen() {
               <OrderAddressSummary
                 address={order.address}
                 onAction={
-                  canOpenOrderAddressEditor(order)
+                  !isMiniProgramOrder && canOpenOrderAddressEditor(order)
                     ? handleOpenAddressEdit
                     : undefined
                 }
-                showChevron
+                showChevron={!isMiniProgramOrder}
               />
             </OrderSectionCard>
           ) : displayStatus === "pending-shipment" ? (
@@ -634,7 +663,7 @@ export function OrderDetailScreen() {
                 title={PENDING_SHIPMENT_TIMELINE_TITLE}
                 address={order.address}
                 onAction={
-                  canOpenOrderAddressEditor(order)
+                  !isMiniProgramOrder && canOpenOrderAddressEditor(order)
                     ? handleOpenAddressEdit
                     : undefined
                 }
@@ -650,11 +679,11 @@ export function OrderDetailScreen() {
               <OrderDetailTimeline
                 title={renderPendingReceiveLogisticsTitle(order)}
                 delivered
-                showMore
+                showMore={!isMiniProgramOrder}
                 onPressMore={handleViewLogistics}
                 address={order.address}
                 onAction={
-                  canOpenOrderAddressEditor(order)
+                  !isMiniProgramOrder && canOpenOrderAddressEditor(order)
                     ? handleOpenAddressEdit
                     : undefined
                 }
@@ -747,31 +776,23 @@ export function OrderDetailScreen() {
                     value={`¥${formatPrice(order.payableAmount)}`}
                     valueColor="#222222"
                   />
-                  {expanded ? (
-                    <OrderInfoRow label="订单运费" value="¥0" />
-                  ) : null}
-                  {expanded ? (
-                    <OrderInfoRow
-                      label="优惠金额"
-                      value={`¥${formatPrice(order.couponDiscount, 0)}`}
-                    />
-                  ) : null}
-                  {expanded ? (
-                    <OrderInfoRow
-                      label="商品总价"
-                      value={`¥${formatPrice(order.goodsAmount)}`}
-                    />
-                  ) : null}
-                  {expanded ? (
-                    <View
-                      style={{
-                        marginTop: scaleSize(6),
-                        marginBottom: scaleSize(6),
-                        borderTopWidth: 1,
-                        borderTopColor: "#F0F0F0",
-                      }}
-                    />
-                  ) : null}
+                  <OrderInfoRow label="订单运费" value="¥0" />
+                  <OrderInfoRow
+                    label="优惠金额"
+                    value={`¥${formatPrice(order.couponDiscount, 0)}`}
+                  />
+                  <OrderInfoRow
+                    label="商品总价"
+                    value={`¥${formatPrice(order.goodsAmount)}`}
+                  />
+                  <View
+                    style={{
+                      marginTop: scaleSize(6),
+                      marginBottom: scaleSize(6),
+                      borderTopWidth: 1,
+                      borderTopColor: "#F0F0F0",
+                    }}
+                  />
                   <OrderInfoRow
                     label="订单编号"
                     rightSlot={
@@ -781,65 +802,38 @@ export function OrderDetailScreen() {
                       />
                     }
                   />
-                  {expanded ? (
-                    <OrderInfoRow
-                      label="下单时间"
-                      value={formatDisplayTime(order.createdAt)}
-                    />
-                  ) : null}
-                  {expanded && order.paidAt ? (
+                  <OrderInfoRow
+                    label="下单时间"
+                    value={formatDisplayTime(order.createdAt)}
+                  />
+                  {order.paidAt ? (
                     <OrderInfoRow
                       label="付款时间"
                       value={formatDisplayTime(order.paidAt)}
                     />
                   ) : null}
-                  {expanded && order.courier ? (
+                  {order.courier ? (
                     <OrderInfoRow label="快递公司" value={order.courier} />
                   ) : null}
-                  {expanded && order.trackingNumber ? (
+                  {order.trackingNumber ? (
                     <OrderInfoRow
                       label="快递单号"
                       value={order.trackingNumber}
                     />
                   ) : null}
-                  {expanded && order.shippedAt ? (
+                  {order.shippedAt ? (
                     <OrderInfoRow
                       label="发货时间"
                       value={formatDisplayTime(order.shippedAt)}
                     />
                   ) : null}
-                  {expanded && order.completedAt ? (
+                  {order.completedAt ? (
                     <OrderInfoRow
                       label="成交时间"
                       value={formatDisplayTime(order.completedAt)}
                     />
                   ) : null}
-                  {expanded ? (
-                    <OrderInfoRow label="支付方式" value="微信支付" />
-                  ) : null}
-                  <View
-                    style={{
-                      minHeight: scaleSize(32),
-                      flexDirection: "row",
-                      alignItems: "center",
-                    }}
-                  >
-                    {expanded ? null : (
-                      <Text
-                        style={{
-                          color: "#B6B6B6",
-                          fontSize: scaleSize(13),
-                        }}
-                      >
-                        更多信息
-                      </Text>
-                    )}
-                    <View style={{ flex: 1 }} />
-                    <OrderMoreInfoToggle
-                      expanded={expanded}
-                      onPress={() => setExpanded((current) => !current)}
-                    />
-                  </View>
+                  <OrderInfoRow label="支付方式" value="微信支付" />
                 </>
               )}
             </View>

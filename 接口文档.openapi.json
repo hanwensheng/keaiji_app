@@ -6903,6 +6903,12 @@
           "showImg"
         ],
         "properties": {
+          "merchantId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "商户 ID"
+          },
           "addressUpdateNum": {
             "type": "integer",
             "format": "int32",
@@ -7204,6 +7210,12 @@
           "showImg"
         ],
         "properties": {
+          "merchantId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "商户 ID"
+          },
           "address": {
             "type": "string",
             "description": "收货地址（组装地址信息存入）",

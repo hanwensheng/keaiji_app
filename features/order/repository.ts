@@ -780,6 +780,7 @@ function mapRemoteOrder(raw: Record<string, unknown>): OrderRecord {
 
   return normalizeOrderRecord({
     remoteId,
+    merchantId: readId(raw, ['merchantId']),
     orderId,
     orderNo,
     status,
