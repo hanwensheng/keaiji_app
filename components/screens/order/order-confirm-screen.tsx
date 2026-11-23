@@ -485,6 +485,7 @@ export function OrderConfirmScreen() {
                   <OrderProductPreview
                     previewUri={product?.previewUri}
                     compact
+                    allowLocalUri
                     onError={
                       draftId
                         ? () => setFailedPreviewUri(product?.previewUri)

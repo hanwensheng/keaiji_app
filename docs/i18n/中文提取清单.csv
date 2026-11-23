@@ -563,7 +563,7 @@ components.screens.mine.accountSecurityScreen.text,账号信息,需翻译,compon
 common.accountSecurityScreen.title_2,绑定手机号,需翻译,components/screens/mine/account-security-screen.tsx,52,<MineListRow title=...>,是,
 common.accountSecurityScreen.title_3,手机号,需翻译,components/screens/mine/account-security-screen.tsx,52,<MineListRow title=...>,是,
 components.screens.mine.accountSecurityScreen.rightText,未绑定,需翻译,components/screens/mine/account-security-screen.tsx,53,<MineListRow rightText=...>,否,
-components.screens.mine.accountSecurityScreen.title,永久注销手机号,需翻译,components/screens/mine/account-security-screen.tsx,71,<MineListRow title=...>,否,
+components.screens.mine.accountSecurityScreen.title,注销账号,需翻译,components/screens/mine/account-security-screen.tsx,71,<MineListRow title=...>,否,
 components.screens.mine.accountSecurityScreen.text_2,第三方账号绑定,需翻译,components/screens/mine/account-security-screen.tsx,79,<MineSectionTitle>,否,
 components.screens.mine.accountSecurityScreen.title_2,微信,需翻译,components/screens/mine/account-security-screen.tsx,86,<MineListRow title=...>,否,
 components.screens.mine.accountSecurityScreen.rightText_2,已绑定,需翻译,components/screens/mine/account-security-screen.tsx,88,<MineListRow rightText=...>,否,

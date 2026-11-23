@@ -42,7 +42,7 @@ npm run android:logs:live  # 实时 logcat（只看刻爱记相关）
 ### 3. 打 release 测试包
 
 ```bash
-npm run android:local:build    # 版本号自动 +1（10 分钟窗口内复用），构建 APK 并校验签名
+npm run android:local:build    # 使用当前版本号，构建 APK 并校验签名
 ```
 
 产物：
@@ -107,4 +107,4 @@ debug 和 release 均使用生产签名及包名 `com.jianxi.keaiji`，dev clien
 | `tmp/gradle-home`                     | Gradle 用户主目录（依赖缓存 4.1GB + 发行版 146MB） | 可删，代价是下次构建重新下载    |
 | `tmp/gradle-temp`                     | 构建临时文件                                       | 随时可删                        |
 | `tmp/local-builds`                    | APK 输出                                           | 按需清理                        |
-| `tmp/local-build-version-window.json` | 10 分钟内版本号复用记录                            | 随时可删，删后下次构建版本号 +1 |
+| `tmp/local-build-version-window.json` | 手动执行 `version:bump:local` 的 10 分钟版本复用记录 | 随时可删 |

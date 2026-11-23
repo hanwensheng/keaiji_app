@@ -64,7 +64,7 @@ function runtime() {
     return module.exports;
   };
   const repository = load('@/features/account/repository');
-  return { repository, values, events, token: () => token,
+  return { repository, copyrightConsent: load('@/features/account/material-copyright-consent'), values, events, token: () => token,
     sms: fn => { smsImpl = fn; },
     user: id => { userId = id; }, info: fn => { infoImpl = fn; }, failScope: () => { switchFailure = true; } };
 }
@@ -84,6 +84,32 @@ test('短信登录在账号归属完成后发布资料；退出远端失败仍�
   assert.equal(signedOut.addresses.length, 0);
   assert.ok(r.events.some(e => e[0] === 'scope' && e[1] === 'guest'));
   assert.ok(r.events.some(e => e[0] === 'remote-logout' && e[1] === 'token-A'));
+});
+
+test('素材版权承诺只在主动确认后保存，同一登录恢复保留，新登录及切换账号重新确认', async () => {
+  const r = runtime();
+  const consent = r.copyrightConsent;
+  await r.repository.loginWithSmsCode('13100000001', '111111');
+  assert.equal(await consent.hasMaterialCopyrightConsent('user-A'), false);
+  assert.equal(await consent.hasMaterialCopyrightConsent('guest'), false);
+  await assert.rejects(consent.acceptMaterialCopyrightConsent('guest'), /请先登录/);
+  await consent.acceptMaterialCopyrightConsent('user-A');
+  assert.equal(await consent.hasMaterialCopyrightConsent('user-A'), true);
+  assert.equal(await consent.hasMaterialCopyrightConsent('user-B'), false);
+  await r.repository.initializeAccountDraftSession();
+  await r.repository.loadAccountProfile({ force: true });
+  assert.equal(await consent.hasMaterialCopyrightConsent('user-A'), true);
+  const restored = runtime();
+  for (const [key, value] of r.values) restored.values.set(key, value);
+  assert.equal(await restored.copyrightConsent.hasMaterialCopyrightConsent('user-A'), true);
+  await r.repository.logoutAccount();
+  r.user('B');
+  await r.repository.loginWithSmsCode('13100000001', '111111');
+  assert.equal(await consent.hasMaterialCopyrightConsent('user-B'), false);
+  // B 未同意就切回 A，也不能沿用 A 上一次登录的确认。
+  r.user('A');
+  await r.repository.loginWithSmsCode('13100000001', '111111');
+  assert.equal(await consent.hasMaterialCopyrightConsent('user-A'), false);
 });
 
 test('账号归属失败清除半完成登录，保留游客意图供重试', async () => {

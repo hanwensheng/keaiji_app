@@ -594,7 +594,7 @@ export function LoginScreen() {
             </View>
           ) : null}
 
-          <View
+          {/* <View
             style={{
               marginTop: scaleSize(70),
               alignItems: 'center',
@@ -626,7 +626,7 @@ export function LoginScreen() {
               }}>
               {wechatSubmitting ? '微信登录中...' : '微信登录'}
             </Text>
-          </View>
+          </View> */}
 
           <View
             style={{

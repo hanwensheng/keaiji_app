@@ -1,5 +1,6 @@
 import { NativeModules, Platform } from 'react-native';
 
+import { PRIVACY_POLICY_URL } from '@/constants/legal';
 import {
   type CarrierAuthAgreement,
   getCarrierAuthAgreementFromName,
@@ -35,7 +36,7 @@ const ONE_TAP_ALI_AUTH_CODE = process.env.EXPO_PUBLIC_ALI_AUTH_CODE?.trim();
 const ONE_TAP_ALI_AUTH_CODE_IOS = process.env.EXPO_PUBLIC_ALI_AUTH_CODE_IOS?.trim();
 const ONE_TAP_ALI_AUTH_CODE_ANDROID = process.env.EXPO_PUBLIC_ALI_AUTH_CODE_ANDROID?.trim();
 const ONE_TAP_UI_PRIVACY_URL =
-  process.env.EXPO_PUBLIC_ONE_TAP_PRIVACY_URL?.trim() || 'https://example.com/privacy-policy';
+  process.env.EXPO_PUBLIC_ONE_TAP_PRIVACY_URL?.trim() || PRIVACY_POLICY_URL;
 const ONE_TAP_UI_PROTOCOL_URL =
   process.env.EXPO_PUBLIC_ONE_TAP_PROTOCOL_URL?.trim() || 'https://example.com/service-agreement';
 const ONE_TAP_UI_PRIVACY_TITLE = process.env.EXPO_PUBLIC_ONE_TAP_PRIVACY_NAME?.trim() || '隐私保护政策';

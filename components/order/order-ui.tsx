@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type Dispatch, type PropsWithChildren, type ReactNode, type SetStateAction } from 'react';
-import { Image, Pressable, Text, View, type ImageResizeMode, type ImageSourcePropType, type ViewStyle } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
+import { Pressable, Text, View, type ImageResizeMode, type ViewStyle } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { MineCard, MineCheckCircleIcon, MineCircleIcon, MineChevronDownIcon, MineChevronIcon, MineChevronUpIcon } from '@/components/mine';
@@ -20,7 +21,6 @@ import {
 } from './order-icons';
 import { OrderSheetContainer, OrderSheetDualActions } from './order-sheet-ui';
 
-const DEFAULT_PHONE_SOURCE = require('@/assets/images/default-phone.png');
 const DEFAULT_ADDRESS_BADGE_SVG = `
 <svg width="28" height="14" viewBox="0 0 28 14" fill="none" xmlns="http://www.w3.org/2000/svg">
   <path d="M0 7C0 3.13401 3.13401 0 7 0H21C24.866 0 28 3.13401 28 7C28 10.866 24.866 14 21 14H0V7Z" fill="#222222"/>
@@ -225,14 +225,42 @@ export function OrderProductPreview({
   compact = false,
   resizeMode = 'cover',
   onError,
+  allowLocalUri = false,
 }: {
   previewUri?: string;
   compact?: boolean;
   resizeMode?: ImageResizeMode;
   onError?: () => void;
+  /** Order history/detail must only render the server-side order snapshot. */
+  allowLocalUri?: boolean;
 }) {
   const { scaleSize } = useDesignScale();
-  const source: ImageSourcePropType = previewUri ? { uri: previewUri } : DEFAULT_PHONE_SOURCE;
+  const isRemoteUri = /^https?:\/\//i.test(previewUri ?? '');
+  const displayUri = previewUri && (allowLocalUri || isRemoteUri) ? previewUri : undefined;
+  const [failedUri, setFailedUri] = useState<string>();
+  useEffect(() => {
+    setFailedUri(undefined);
+  }, [displayUri]);
+
+  const failed = Boolean(displayUri && failedUri === displayUri);
+  const source = displayUri && !failed ? displayUri : undefined;
+  const handleImageError = () => {
+    if (displayUri) {
+      setFailedUri(displayUri);
+    }
+    onError?.();
+  };
+  const reviewHint = !allowLocalUri && !source ? (
+    <Text
+      style={{
+        color: '#888888',
+        fontSize: scaleSize(10),
+        lineHeight: scaleSize(14),
+        textAlign: 'center',
+      }}>
+      图片待审核
+    </Text>
+  ) : null;
 
   if (compact) {
     return (
@@ -247,26 +275,34 @@ export function OrderProductPreview({
           justifyContent: 'center',
           overflow: 'hidden',
         }}>
-        <Image
-          source={source}
-          onError={onError}
-          fadeDuration={0}
-          resizeMode="contain"
-          style={{
-            width: scaleSize(24),
-            height: scaleSize(48),
-          }}
-        />
+        {source ? (
+          <ExpoImage
+            key={source}
+            source={source}
+            recyclingKey={source}
+            onError={handleImageError}
+            cachePolicy={allowLocalUri ? 'disk' : 'none'}
+            transition={0}
+            contentFit="contain"
+            style={{
+              width: scaleSize(24),
+              height: scaleSize(48),
+            }}
+          />
+        ) : reviewHint}
       </View>
     );
   }
 
-  return (
-    <Image
+  return source ? (
+    <ExpoImage
+      key={source}
       source={source}
-          onError={onError}
-          fadeDuration={0}
-      resizeMode={resizeMode}
+      recyclingKey={source}
+      onError={handleImageError}
+      cachePolicy={allowLocalUri ? 'disk' : 'none'}
+      transition={0}
+      contentFit={resizeMode === 'contain' ? 'contain' : 'cover'}
       style={{
         width: scaleSize(46),
         height: scaleSize(82),
@@ -276,6 +312,10 @@ export function OrderProductPreview({
         backgroundColor: 'transparent',
       }}
     />
+  ) : (
+    <View style={{ width: scaleSize(46), height: scaleSize(82), alignItems: 'center', justifyContent: 'center' }}>
+      {reviewHint}
+    </View>
   );
 }
 
@@ -358,7 +398,11 @@ export function OrderProductHeader({
       ) : null}
 
       <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-        <OrderProductPreview previewUri={order.product.previewUri} compact={compact} />
+        <OrderProductPreview
+          previewUri={order.product.previewUri}
+          compact={compact}
+          allowLocalUri={false}
+        />
 
         <View
           style={{

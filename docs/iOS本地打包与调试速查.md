@@ -82,7 +82,7 @@ Xcode 27 / iOS 27 SDK 要求应用使用 `UIApplicationSceneManifest` 与 SceneD
 | `ios/Podfile` / Pod 相关 | `cd ios && pod install` → Xcode ⌘R |
 | `app.json` 原生配置（图标/权限/插件参数/InfoPlist） | `npm run ios:local:prebuild` → `cd ios && pod install` → 重跑 `npx expo run:ios`（或 Xcode ⌘R） |
 | 新增/升级含原生模块的 npm 依赖 | `npm install` → 同上一行三连 |
-| 版本号 | **不要手改**；开发构建无需动版本，出包脚本自动 `version:bump:local` |
+| 版本号 | **不要手改**；打包使用当前版本，需要升版时运行 `npm run version:bump` |
 
 ### 5. 本地打包
 
@@ -94,7 +94,7 @@ npm run ios:local:prod         # 生产包（.ipa，production 环境，走 EAS 
 
 产物目录：`tmp/local-ios-builds/keaiji-<profile>.<ipa|tar.gz>`。
 
-脚本内部流程：版本号升版（10 分钟窗口复用）→ 阿里登录原生补丁 → `expo prebuild`（自动重打两个 Podfile 补丁）→ `eas-cli build --local`。全量首次约 30 分钟+。
+脚本内部流程：使用当前版本 → 阿里登录原生补丁 → `expo prebuild`（自动重打两个 Podfile 补丁）→ `eas-cli build --local`。全量首次约 30 分钟+。
 
 **Xcode Archive 出包（云托管证书路线，不走 EAS）：**
 
@@ -171,8 +171,8 @@ xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist /tmp/keaij
 ### 7.2 iOS 更新版本号的操作
 
 版本号统一由 `scripts/bump-app-version.js` 管理，**禁止手改** app.json/package.json。机制：
-- `version:bump[:local]` 只改 `app.json` / `package.json`，**不会**动 `ios/` 工程；
-- GUI Archive 直接用 `ios/` 工程内的版本号，**不会**随 `app.json` 自动 bump（对比 Android：`android:local:build` 内置 bump + prebuild，无需手动）；
+- `version:bump[:local]` 更新 `app.json` / `package.json` 和 lockfile，**不会**动 `ios/` 工程；
+- GUI Archive 直接用 `ios/` 工程内的版本号，**不会**随 `app.json` 自动更新；
 - 因此 iOS 出包要带上新版本，必须把版本号同步进 `ios/` 工程，即补一步 `ios:local:prebuild`。
 
 **场景 A —— 对齐现有 `app.json` 版本（如 Android 已 bump 到 1.0.43，iOS 想同号）**：
@@ -192,7 +192,7 @@ npm run ios:local:prebuild    # ② 同步版本号进 ios/ 工程
 ```bash
 plutil -p ios/app/Info.plist | grep CFBundleShortVersionString
 ```
-应为最新版本号（如 `"CFBundleShortVersionString" => "1.0.43"`）。双平台同发时，若 Android 先构建 bump 而 iOS 未 prebuild，会出现「Android 新一档、iOS 旧一档」，属正常，按上面补一步即可对齐。
+应为当前配置的版本号（如 `"CFBundleShortVersionString" => "1.0.0"`）。修改版本后，直接通过 Xcode 打包前需先 prebuild 同步。
 
 ## 常用排查
 

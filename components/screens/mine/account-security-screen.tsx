@@ -68,7 +68,7 @@ export function AccountSecurityScreen() {
             {...compactRowProps}
           />
           <MineListRow
-            title="永久注销手机号"
+            title="注销账号"
             onPress={() => router.push('/mine-account-deletion')}
             isLast
             {...compactRowProps}

@@ -13,6 +13,7 @@ import { authApi, userAddressApi, userApi } from '@/api/modules';
 import type { AppUserAddressBean, AppUserAddressBeanVO, AppUserMinBean, LoginVO } from '@/api/modules/openapi-types';
 import { suspendDiyDraftSession, switchDiyDraftAccount, cancelGuestDiyLogin, isDiyDraftSessionReady } from '@/features/diy/draft';
 import { setLatestLoginReturnTo } from './login-return-to';
+import { resetMaterialCopyrightConsent } from './material-copyright-consent';
 import { clearPreviewSessions } from '@/features/diy/preview/session';
 import { clearAccountLocalData } from '@/features/app-cache/repository';
 import { requestOneTapAccessToken } from '@/features/account/one-tap-client';
@@ -824,6 +825,7 @@ async function syncProfileAfterLoginInternal(loginData?: LoginVO, seedProfile?: 
   if (!nextProfile.userId) {
     throw new Error('登录失败：无法确认账号身份，草稿已保留');
   }
+  await resetMaterialCopyrightConsent();
   // 先落盘身份但不广播登录完成；工作区恢复时不得读到上个账号资料。
   await AsyncStorage.setItem(ACCOUNT_PROFILE_STORAGE_KEY, JSON.stringify(nextProfile));
   accountProfileCache = nextProfile;

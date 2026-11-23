@@ -18,7 +18,7 @@
 登录 EAS：
 
 ```bash
-npx eas-cli@latest login
+npx eas-cli@27.9.0 login
 ```
 
 配置 iOS 构建凭证：
@@ -57,6 +57,8 @@ npm run ios:credentials
 然后进入 `Build Credentials -> All: Set up all the required credentials to build your project`，勾选新的 iPhone 设备后保存。
 
 ## 打 iOS 测试包
+
+构建使用当前配置的展示版本，不会自动升版；需要升版时先运行 `npm run version:bump`。EAS 的构建编号仍按 profile 自动递增。
 
 普通内测包：
 

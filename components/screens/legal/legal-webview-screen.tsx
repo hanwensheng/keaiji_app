@@ -7,11 +7,16 @@ import { MinePageShell } from '@/components/mine';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
 export function LegalWebViewScreen() {
-  const router = useRouter();
-  const { scaleSize } = useDesignScale();
   const params = useLocalSearchParams<{ title?: string | string[]; url?: string | string[] }>();
   const title = Array.isArray(params.title) ? params.title[0] : params.title;
   const url = Array.isArray(params.url) ? params.url[0] : params.url;
+
+  return <LegalWebView title={title} url={url} />;
+}
+
+export function LegalWebView({ title, url }: { title?: string; url?: string }) {
+  const router = useRouter();
+  const { scaleSize } = useDesignScale();
   const normalizedUrl = url?.trim();
   const normalizedTitle = title?.trim() || '协议详情';
   const [loadError, setLoadError] = useState<string | null>(null);

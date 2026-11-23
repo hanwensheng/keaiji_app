@@ -574,7 +574,7 @@ function OrderSummaryCard({ order }: { order: OrderRecord }) {
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
-        <OrderProductPreview previewUri={order.product.previewUri} />
+        <OrderProductPreview previewUri={order.product.previewUri} allowLocalUri={false} />
 
         <View
           style={{

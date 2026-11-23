@@ -404,15 +404,17 @@ function mergeOrderProductSnapshot(
       hasProductText(remoteProduct.modelName) && remoteProduct.modelName !== '未命名机型'
         ? remoteProduct.modelName
         : savedProduct.modelName,
-    previewUri: remoteProduct.previewUri ?? savedProduct.previewUri,
+    // Design images are server-owned. Never resurrect a cached draft image when
+    // the order endpoint omits or rejects its image fields.
+    previewUri: remoteProduct.previewUri,
     caseBackImageUri: remoteProduct.caseBackImageUri ?? savedProduct.caseBackImageUri,
     caseMaterialImageUri: remoteProduct.caseMaterialImageUri ?? savedProduct.caseMaterialImageUri,
     caseMaskImageUri: remoteProduct.caseMaskImageUri ?? savedProduct.caseMaskImageUri,
     caseModelGlbUri: remoteProduct.caseModelGlbUri ?? savedProduct.caseModelGlbUri,
     showModelUri: remoteProduct.showModelUri ?? savedProduct.showModelUri,
-    backgroundTextureUri: remoteProduct.backgroundTextureUri ?? savedProduct.backgroundTextureUri,
+    backgroundTextureUri: remoteProduct.backgroundTextureUri,
     backgroundLayerOpacity: remoteProduct.backgroundLayerOpacity ?? savedProduct.backgroundLayerOpacity,
-    foregroundTextureUri: remoteProduct.foregroundTextureUri ?? savedProduct.foregroundTextureUri,
+    foregroundTextureUri: remoteProduct.foregroundTextureUri,
     // 远端刷新不回传定位图字段,以本地快照为准(缺失不覆盖已保存值)。
     caseKnifeImageUri: remoteProduct.caseKnifeImageUri ?? savedProduct.caseKnifeImageUri,
     caseKnifeRingImageUri: remoteProduct.caseKnifeRingImageUri ?? savedProduct.caseKnifeRingImageUri,

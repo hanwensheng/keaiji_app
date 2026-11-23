@@ -10,6 +10,8 @@ const packageLockPath = path.join(rootDirectory, 'package-lock.json');
 const level = process.argv.includes('--minor') ? 'minor' : 'patch';
 const dryRun = process.argv.includes('--dry-run');
 const reuseLocalBuildWindow = process.argv.includes('--reuse-local-build-window');
+const setVersionIndex = process.argv.indexOf('--set');
+const requestedVersion = setVersionIndex === -1 ? null : process.argv[setVersionIndex + 1];
 const localBuildWindowMs = 10 * 60 * 1000;
 const localBuildWindowStatePath = path.join(rootDirectory, 'tmp', 'local-build-version-window.json');
 
@@ -64,12 +66,16 @@ const packageJson = readJson(packagePath);
 const appJson = readJson(appConfigPath);
 const currentVersion = packageJson.version || appJson.expo?.version;
 
-if (reuseLocalBuildWindow && isReusableLocalBuildVersion(readLocalBuildWindowState(), currentVersion)) {
+if (setVersionIndex !== -1 && !/^\d+\.\d+\.\d+$/.test(requestedVersion || '')) {
+  throw new Error('Expected --set followed by a version in x.y.z format.');
+}
+
+if (requestedVersion === null && reuseLocalBuildWindow && isReusableLocalBuildVersion(readLocalBuildWindowState(), currentVersion)) {
   console.log(`[app-version] reuse ${currentVersion} within local build window`);
   process.exit(0);
 }
 
-const nextVersion = incrementVersion(currentVersion);
+const nextVersion = requestedVersion ?? incrementVersion(currentVersion);
 
 if (dryRun) {
   console.log(`[app-version] ${currentVersion} -> ${nextVersion}`);
@@ -87,6 +93,7 @@ writeJson(appConfigPath, appJson);
 
 if (fs.existsSync(packageLockPath)) {
   const packageLock = readJson(packageLockPath);
+  packageLock.version = nextVersion;
 
   if (packageLock.packages?.['']) {
     packageLock.packages[''].version = nextVersion;
