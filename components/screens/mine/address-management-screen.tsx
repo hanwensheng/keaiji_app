@@ -441,34 +441,17 @@ export function AddressManagementScreen() {
               width={scaleSize(169)}
               height={scaleSize(159)}
             />
-            <Pressable
-              accessibilityRole="button"
+
+            <MinePrimaryButton
+              label="新增收货地址"
+              labelFontWeight="500"
               onPress={handleCreateAddress}
               style={{
-                marginTop: scaleSize(46),
-                width: scaleSize(129),
-                height: scaleSize(35),
-                borderRadius: 999,
-                borderWidth: 1,
-                borderColor: "#D2D2D2",
-                backgroundColor: "#FFFFFF",
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: scaleSize(6),
-                paddingHorizontal: scaleSize(16),
+                height: scaleSize(50),
+                position: "absolute",
+                bottom: 20,
               }}
-            >
-              <Text
-                style={{
-                  // color: '#B4B6BA',
-                  fontSize: scaleSize(14),
-                  fontWeight: "400",
-                }}
-              >
-                +添加地址
-              </Text>
-            </Pressable>
+            />
           </View>
         ) : null}
       </MinePageShell>
