@@ -3,10 +3,11 @@
  * 草稿写回和素材操作由 features/diy 领域持有；本文件只协调 UI，不创建第二份草稿或历史栈。
  */
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DiyFineEditorConfirmIcon } from '@/components/diy-editor/diy-editor-icons';
+import { SheetAction } from '@/components/diy-editor/sheet-action';
 import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
 import { useDesignScale } from '@/hooks/use-design-scale';
 
@@ -16,27 +17,6 @@ import {
   OUTLINE_WIDTH_DOT_SIZES,
   type ImageOutlineEditorController,
 } from './use-image-outline-editor';
-
-function SheetAction({ label, onPress, confirm = false }: { label: string; onPress: () => void; confirm?: boolean }) {
-  const { scaleSize } = useDesignScale();
-  return (
-    <Pressable
-      accessibilityRole='button'
-      accessibilityLabel={label}
-      hitSlop={10}
-      onPress={onPress}
-      style={{ width: scaleSize(42), height: scaleSize(42), alignItems: 'center', justifyContent: 'center' }}
-    >
-      {confirm ? (
-        <DiyFineEditorConfirmIcon size={scaleSize(30)} color='#222222' />
-      ) : (
-        <Svg width={scaleSize(30)} height={scaleSize(30)} viewBox='0 0 16 16' fill='none'>
-          <Path d='M4 4L12 12M12 4L4 12' stroke='#111111' strokeWidth={1.8} strokeLinecap='round' />
-        </Svg>
-      )}
-    </Pressable>
-  );
-}
 
 /** 受控 UI：开关、临时值与确认/取消均由对应操作 Hook 提供，布局沿用旧版。 */
 export function ImageOutlineEditorSheet({ editor }: { editor: ImageOutlineEditorController }) {

@@ -474,6 +474,7 @@ export function HomeEntryOverlay({
       <UnsupportedDeviceSheet
         visible={isFocused && isVisible(HOME_SHEET_ID.UNSUPPORTED)}
         currentModel={unsupportedDeviceModelOverride ?? unsupportedDeviceModel ?? '未识别机型'}
+        showCurrentModel={false}
         onClose={handleCloseDeviceSheet}
         onRegisterModel={handleRegisterDeviceModelEntry}
         onDesignOtherModel={handleDesignOtherModel}

@@ -103,8 +103,11 @@ test('S4 图层门禁、先选再排序、末层删除下一帧回总览', () =>
   assert.deepEqual(events, [['mode', 'overview']]);
 });
 
-test('S5 抠图只处理 image，结果确认后才调用领域写回', async () => {
-  const runner = loadHook('./cutout/use-selected-image-cutout.ts');
+test('抠图入口先预览，有次数时才请求，成功后扣次并确认写回', async () => {
+  let count = 0;
+  const runner = loadHook('./cutout/use-selected-image-cutout.ts', {
+    '@/features/diy/cutout-session': { getCutoutCount: () => count, consumeCutoutCount: () => { count--; } },
+  });
   const events = [];
   const result = { status: 'success', sourceUri: 'original', preparedCutout: { elementId: 'image' } };
   const options = {
@@ -117,11 +120,20 @@ test('S5 抠图只处理 image，结果确认后才调用领域写回', async ()
   await runner.render('useSelectedImageCutout', { ...options, selectedElement: { type: 'text' } }).start();
   assert.equal(events.length, 0);
   await runner.render('useSelectedImageCutout', options).start();
-  assert.deepEqual(events, ['request']);
+  assert.deepEqual(events, []);
   let editor = runner.render('useSelectedImageCutout', options);
-  assert.equal(editor.state.status, 'success');
+  assert.equal(editor.state.status, 'ready');
+  assert.equal(editor.state.sourceUri, 'original');
+  await editor.run('original');
+  assert.equal(events.length, 0);
+  count = 2;
+  await editor.run('original');
+  assert.deepEqual(events, ['request']);
+  assert.equal(count, 1);
+  editor = runner.render('useSelectedImageCutout', options);
   await editor.confirm();
   assert.deepEqual(events, ['request', 'write']);
+  editor.dismiss();
   assert.equal(runner.render('useSelectedImageCutout', options).state, null);
   await runner.render('useSelectedImageCutout', { ...options, isCuttingOut: true }).start();
   assert.equal(events.length, 2);

@@ -71,8 +71,7 @@ export function HelpFeedbackScreen() {
       setSubmitting(true);
       const profile = await loadAccountProfile();
       const numericUserId = Number(profile.userId);
-      const normalizedContact =
-        contact.trim() || profile.phone || "未留联系方式";
+      const normalizedContact = "";
 
       const result = await userFeedbackApi.save({
         feedback: normalizedContent,

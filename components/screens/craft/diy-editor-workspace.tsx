@@ -15,7 +15,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { setStatusBarStyle, StatusBar } from "expo-status-bar";
+import { setStatusBarStyle } from "expo-status-bar";
 import { captureRef } from "react-native-view-shot";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import Svg, { Path } from "react-native-svg";
@@ -2341,7 +2341,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   if (workspaceMode === "overview") {
     return (
       <>
-        <StatusBar style="dark" translucent backgroundColor="transparent" />
         <DiyEditorOverview
           draft={draft}
           mode={mode}
@@ -2442,7 +2441,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#F2F2F2" }}>
-      <StatusBar style="dark" translucent backgroundColor="transparent" />
       <View
         pointerEvents="box-none"
         style={{

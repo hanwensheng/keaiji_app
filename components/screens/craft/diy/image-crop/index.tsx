@@ -1,8 +1,7 @@
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
-import { DiyBackIcon } from '@/components/diy-editor/diy-editor-icons';
-import { CropStage } from './components/crop-stage';
-import { CROP_PRESETS, useDiyImageCropLogic } from './index.logic';
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { DiyBackIcon } from "@/components/diy-editor/diy-editor-icons";
+import { CropStage } from "./components/crop-stage";
+import { CROP_PRESETS, useDiyImageCropLogic } from "./index.logic";
 
 /** DIY 裁剪页仅组合视图，参数、手势和确认写回由逻辑层提供。 */
 export function DiyImageCropScreen() {
@@ -30,21 +29,22 @@ export function DiyImageCropScreen() {
     hasReadyState,
   } = useDiyImageCropLogic();
   return (
-    <View style={{ flex: 1, backgroundColor: '#111111' }}>
-      <StatusBar style="light" translucent backgroundColor="transparent" />
+    <View style={{ flex: 1, backgroundColor: "#111111" }}>
       <View
         style={{
           paddingTop: insets.top,
           paddingHorizontal: scaleSize(16),
-          backgroundColor: '#111111',
-        }}>
+          backgroundColor: "#111111",
+        }}
+      >
         <View
           style={{
             height: scaleSize(44),
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}>
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
           <Pressable
             accessibilityRole="button"
             hitSlop={12}
@@ -52,9 +52,10 @@ export function DiyImageCropScreen() {
             style={{
               width: scaleSize(36),
               height: scaleSize(36),
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
             <DiyBackIcon size={scaleSize(24)} color="#FFFFFF" />
           </Pressable>
 
@@ -62,24 +63,26 @@ export function DiyImageCropScreen() {
             <Text
               numberOfLines={1}
               style={{
-                color: '#FFFFFF',
+                color: "#FFFFFF",
                 fontSize: scaleSize(16),
-                fontWeight: '600',
-                textAlign: 'center',
-              }}>
+                fontWeight: "600",
+                textAlign: "center",
+              }}
+            >
               裁剪图片
             </Text>
             <Text
               numberOfLines={1}
-            style={{
-              marginTop: scaleSize(2),
-              color: 'rgba(255,255,255,0.64)',
+              style={{
+                marginTop: scaleSize(2),
+                color: "rgba(255,255,255,0.64)",
                 fontSize: scaleSize(11),
-                textAlign: 'center',
-            }}>
+                textAlign: "center",
+              }}
+            >
               {brandName
-                  ? `${brandName} ${modelName ?? ''}`.trim()
-                  : modelName ?? '选择图案'}
+                ? `${brandName} ${modelName ?? ""}`.trim()
+                : (modelName ?? "选择图案")}
             </Text>
           </View>
 
@@ -94,20 +97,24 @@ export function DiyImageCropScreen() {
               minWidth: scaleSize(48),
               height: scaleSize(32),
               borderRadius: scaleSize(16),
-              backgroundColor: hasReadyState ? '#FFFFFF' : 'rgba(255,255,255,0.18)',
-              alignItems: 'center',
-              justifyContent: 'center',
+              backgroundColor: hasReadyState
+                ? "#FFFFFF"
+                : "rgba(255,255,255,0.18)",
+              alignItems: "center",
+              justifyContent: "center",
               paddingHorizontal: scaleSize(12),
-            }}>
+            }}
+          >
             {isSubmitting ? (
               <ActivityIndicator size="small" color="#222222" />
             ) : (
               <Text
                 style={{
-                  color: hasReadyState ? '#222222' : 'rgba(255,255,255,0.68)',
+                  color: hasReadyState ? "#222222" : "rgba(255,255,255,0.68)",
                   fontSize: scaleSize(13),
-                  fontWeight: '600',
-                }}>
+                  fontWeight: "600",
+                }}
+              >
                 确认
               </Text>
             )}
@@ -121,8 +128,9 @@ export function DiyImageCropScreen() {
           paddingHorizontal: scaleSize(20),
           paddingTop: scaleSize(18),
           paddingBottom: bottomSafeSpacing,
-          justifyContent: 'space-between',
-        }}>
+          justifyContent: "space-between",
+        }}
+      >
         <CropStage
           scaleSize={scaleSize}
           handleStageLayout={handleStageLayout}
@@ -141,14 +149,16 @@ export function DiyImageCropScreen() {
           style={{
             marginTop: scaleSize(18),
             paddingHorizontal: scaleSize(8),
-          }}>
+          }}
+        >
           <View
             style={{
               marginTop: scaleSize(6),
-              flexDirection: 'row',
-              justifyContent: 'space-between',
+              flexDirection: "row",
+              justifyContent: "space-between",
               gap: scaleSize(10),
-            }}>
+            }}
+          >
             {CROP_PRESETS.map((preset) => {
               const active = preset.key === activePresetKey;
 
@@ -160,18 +170,22 @@ export function DiyImageCropScreen() {
                     flex: 1,
                     height: scaleSize(40),
                     borderRadius: scaleSize(20),
-                    backgroundColor: active ? '#FFFFFF' : 'rgba(255,255,255,0.1)',
-                    alignItems: 'center',
-                    justifyContent: 'center',
+                    backgroundColor: active
+                      ? "#FFFFFF"
+                      : "rgba(255,255,255,0.1)",
+                    alignItems: "center",
+                    justifyContent: "center",
                     borderWidth: 1,
-                    borderColor: active ? '#FFFFFF' : 'rgba(255,255,255,0.16)',
-                  }}>
+                    borderColor: active ? "#FFFFFF" : "rgba(255,255,255,0.16)",
+                  }}
+                >
                   <Text
                     style={{
-                      color: active ? '#222222' : '#FFFFFF',
+                      color: active ? "#222222" : "#FFFFFF",
                       fontSize: scaleSize(13),
-                      fontWeight: active ? '600' : '400',
-                    }}>
+                      fontWeight: active ? "600" : "400",
+                    }}
+                  >
                     {preset.label}
                   </Text>
                 </Pressable>

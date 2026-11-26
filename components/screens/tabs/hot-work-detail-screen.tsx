@@ -1,17 +1,28 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useState } from 'react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Pressable, Text, View, useWindowDimensions } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Path } from "react-native-svg";
 
-import { PhoneCaseDesignPreview, PreviewBrandMark } from '@/components/phone-case';
-import { RotateIndicatorIcon } from '@/components/ui/app-illustrations';
-import { getHotWorkDetailById, type HotWorkItem } from '@/features/hot-works/data';
-import { useDesignScale } from '@/hooks/use-design-scale';
-import { pickFirstParam } from '@/utils/route-params';
+import {
+  PhoneCaseDesignPreview,
+  PreviewBrandMark,
+} from "@/components/phone-case";
+import { RotateIndicatorIcon } from "@/components/ui/app-illustrations";
+import {
+  getHotWorkDetailById,
+  type HotWorkItem,
+} from "@/features/hot-works/data";
+import { useDesignScale } from "@/hooks/use-design-scale";
+import { pickFirstParam } from "@/utils/route-params";
 
-function BackIcon({ size, color = '#222222' }: { size: number; color?: string }) {
+function BackIcon({
+  size,
+  color = "#222222",
+}: {
+  size: number;
+  color?: string;
+}) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -58,18 +69,20 @@ export function HotWorkDetailScreen() {
   }>();
 
   const id = pickFirstParam(params.id);
-  const title = pickFirstParam(params.title) || '';
-  const brandName = pickFirstParam(params.brandName) || '';
-  const brandLogo = pickFirstParam(params.brandLogo)?.trim() || '';
-  const modelLabel = pickFirstParam(params.modelLabel) || '';
-  const craftLabel = pickFirstParam(params.craftLabel) || '';
-  const materialLabel = pickFirstParam(params.materialLabel) || '';
-  const heatLabel = pickFirstParam(params.heatLabel) || '';
-  const previewUri = pickFirstParam(params.previewUri) || '';
-  const caseBackImageUri = pickFirstParam(params.caseBackImageUri) || '';
-  const caseModelGlbUri = pickFirstParam(params.caseModelGlbUri) || '';
-  const backgroundTextureUri = pickFirstParam(params.backgroundTextureUri) || '';
-  const foregroundTextureUri = pickFirstParam(params.foregroundTextureUri) || '';
+  const title = pickFirstParam(params.title) || "";
+  const brandName = pickFirstParam(params.brandName) || "";
+  const brandLogo = pickFirstParam(params.brandLogo)?.trim() || "";
+  const modelLabel = pickFirstParam(params.modelLabel) || "";
+  const craftLabel = pickFirstParam(params.craftLabel) || "";
+  const materialLabel = pickFirstParam(params.materialLabel) || "";
+  const heatLabel = pickFirstParam(params.heatLabel) || "";
+  const previewUri = pickFirstParam(params.previewUri) || "";
+  const caseBackImageUri = pickFirstParam(params.caseBackImageUri) || "";
+  const caseModelGlbUri = pickFirstParam(params.caseModelGlbUri) || "";
+  const backgroundTextureUri =
+    pickFirstParam(params.backgroundTextureUri) || "";
+  const foregroundTextureUri =
+    pickFirstParam(params.foregroundTextureUri) || "";
   const fallbackDetail = useMemo<HotWorkItem | undefined>(() => {
     if (!id) {
       return undefined;
@@ -91,10 +104,26 @@ export function HotWorkDetailScreen() {
       backgroundTextureUri: backgroundTextureUri || undefined,
       foregroundTextureUri: foregroundTextureUri || undefined,
     };
-  }, [backgroundTextureUri, brandLogo, brandName, caseBackImageUri, caseModelGlbUri, craftLabel, foregroundTextureUri, heatLabel, id, materialLabel, modelLabel, previewUri, title]);
+  }, [
+    backgroundTextureUri,
+    brandLogo,
+    brandName,
+    caseBackImageUri,
+    caseModelGlbUri,
+    craftLabel,
+    foregroundTextureUri,
+    heatLabel,
+    id,
+    materialLabel,
+    modelLabel,
+    previewUri,
+    title,
+  ]);
   const [detail, setDetail] = useState<HotWorkItem | undefined>(fallbackDetail);
   const shouldExpectModelPreview = Boolean(detail?.caseModelGlbUri);
-  const hasPreviewVisual = Boolean(detail?.previewUri || detail?.caseModelGlbUri);
+  const hasPreviewVisual = Boolean(
+    detail?.previewUri || detail?.caseModelGlbUri,
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -127,24 +156,25 @@ export function HotWorkDetailScreen() {
   const footerBottom = Math.max(insets.bottom + scaleSize(20), scaleSize(40));
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#000000' }}>
-      <StatusBar style="light" translucent backgroundColor="transparent" />
+    <View style={{ flex: 1, backgroundColor: "#000000" }}>
       <View
         style={{
           paddingTop: insets.top + scaleSize(10),
           paddingHorizontal: scaleSize(14),
           paddingBottom: scaleSize(10),
-          flexDirection: 'row',
-          alignItems: 'center',
-        }}>
+          flexDirection: "row",
+          alignItems: "center",
+        }}
+      >
         <Pressable
           onPress={() => router.back()}
           style={{
             width: scaleSize(24),
             height: scaleSize(24),
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
           <BackIcon size={scaleSize(24)} color="#FFFFFF" />
         </Pressable>
 
@@ -152,10 +182,11 @@ export function HotWorkDetailScreen() {
           style={{
             marginLeft: scaleSize(8),
             flex: 1,
-            color: '#FFFFFF',
+            color: "#FFFFFF",
             fontSize: scaleSize(16),
-            fontWeight: '600',
-        }}>
+            fontWeight: "600",
+          }}
+        >
           作品详情
         </Text>
 
@@ -170,20 +201,24 @@ export function HotWorkDetailScreen() {
         </Pressable> */}
       </View>
 
-      <View style={{ flex: 1, alignItems: 'center', backgroundColor: '#000000' }}>
+      <View
+        style={{ flex: 1, alignItems: "center", backgroundColor: "#000000" }}
+      >
         {detail && hasPreviewVisual ? (
           <View
             style={{
               width: imageWidth,
               flex: 1,
-              backgroundColor: '#000000',
+              backgroundColor: "#000000",
             }}
           >
             <PhoneCaseDesignPreview
               modelUrl={detail.caseModelGlbUri}
               backgroundTextureUri={detail.backgroundTextureUri}
               foregroundTextureUri={detail.foregroundTextureUri}
-              renderModelAsAuthored={!detail.backgroundTextureUri && !detail.foregroundTextureUri}
+              renderModelAsAuthored={
+                !detail.backgroundTextureUri && !detail.foregroundTextureUri
+              }
               fallbackImageUri={detail.previewUri}
               allowZRotation
               autoRotateOnReady
@@ -194,11 +229,11 @@ export function HotWorkDetailScreen() {
               expectModel={shouldExpectModelPreview}
               hideModelFallbackMessage
               style={{
-                width: '100%',
-                height: '100%',
-                backgroundColor: '#000000',
+                width: "100%",
+                height: "100%",
+                backgroundColor: "#000000",
               }}
-              imageStyle={{ width: '100%', height: '100%' }}
+              imageStyle={{ width: "100%", height: "100%" }}
             />
           </View>
         ) : (
@@ -206,10 +241,16 @@ export function HotWorkDetailScreen() {
             style={{
               width: imageWidth,
               flex: 1,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <Text style={{ color: 'rgba(255,255,255,0.58)', fontSize: scaleSize(14)}}>
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text
+              style={{
+                color: "rgba(255,255,255,0.58)",
+                fontSize: scaleSize(14),
+              }}
+            >
               暂无预览图
             </Text>
           </View>
@@ -220,33 +261,41 @@ export function HotWorkDetailScreen() {
             width: imageWidth,
             marginTop: scaleSize(14),
             minHeight: scaleSize(72),
-            backgroundColor: '#000000',
+            backgroundColor: "#000000",
             paddingHorizontal: scaleSize(18),
             paddingTop: scaleSize(16),
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
             paddingBottom: footerBottom,
-          }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', maxWidth: imageWidth - scaleSize(72) }}>
+          }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              maxWidth: imageWidth - scaleSize(72),
+            }}
+          >
             {detail?.brandLogo ? (
               <PreviewBrandMark
                 brandName={detail.brandName}
                 brandLogoUri={detail.brandLogo}
                 size={scaleSize(16)}
               />
-            ) : (
-              null
-            )}
+            ) : null}
             <Text
               numberOfLines={1}
               style={{
                 marginLeft: scaleSize(8),
-                color: 'rgba(255,255,255,0.82)',
+                color: "rgba(255,255,255,0.82)",
                 fontSize: scaleSize(12),
                 flexShrink: 1,
-              }}>
-              {[detail?.modelLabel, detail?.craftLabel, detail?.materialLabel].filter(Boolean).join('   ')}
+              }}
+            >
+              {[detail?.modelLabel, detail?.craftLabel, detail?.materialLabel]
+                .filter(Boolean)
+                .join("   ")}
             </Text>
           </View>
           <View style={{ marginLeft: scaleSize(3) }}>

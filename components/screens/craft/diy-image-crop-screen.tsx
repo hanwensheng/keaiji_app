@@ -1,5 +1,5 @@
-import { deleteFileIfExists, IS_WEB } from '@/utils/file-system';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { deleteFileIfExists, IS_WEB } from "@/utils/file-system";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -8,14 +8,13 @@ import {
   Text,
   View,
   type LayoutChangeEvent,
-} from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { SaveFormat, manipulateAsync } from 'expo-image-manipulator';
-import { StatusBar } from 'expo-status-bar';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+} from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { SaveFormat, manipulateAsync } from "expo-image-manipulator";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { DiyBackIcon } from '@/components/diy-editor/diy-editor-icons';
+import { DiyBackIcon } from "@/components/diy-editor/diy-editor-icons";
 import {
   applyAspectRatioToCropRect,
   clampCropRect,
@@ -26,18 +25,21 @@ import {
   type DiyCropFrame,
   type DiyCropHandle,
   type DiyCropRect,
-} from '@/features/diy/image/crop-utils';
-import { addImageAssetToDraft, loadDiyDraft } from '@/features/diy/draft';
-import { DIY_ELEMENT_LIMIT_MESSAGE, DIY_MAX_TOTAL_ELEMENTS } from '@/features/diy/document/constants';
-import { canAddDiyElement } from '@/features/diy/document/queries';
-import type { DiySceneKey } from '@/features/diy/document/types';
-import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
-import { useDesignScale } from '@/hooks/use-design-scale';
-import { pickFirstParam } from '@/utils/route-params';
+} from "@/features/diy/image/crop-utils";
+import { addImageAssetToDraft, loadDiyDraft } from "@/features/diy/draft";
+import {
+  DIY_ELEMENT_LIMIT_MESSAGE,
+  DIY_MAX_TOTAL_ELEMENTS,
+} from "@/features/diy/document/constants";
+import { canAddDiyElement } from "@/features/diy/document/queries";
+import type { DiySceneKey } from "@/features/diy/document/types";
+import { useBottomSafeSpacing } from "@/hooks/use-bottom-safe-spacing";
+import { useDesignScale } from "@/hooks/use-design-scale";
+import { pickFirstParam } from "@/utils/route-params";
 
 type CropPreset = {
   /** 预设 key。 */
-  key: 'free' | '4:3' | '9:16' | '1:1';
+  key: "free" | "4:3" | "9:16" | "1:1";
   /** 展示名称。 */
   label: string;
   /** 固定比例。 */
@@ -45,10 +47,10 @@ type CropPreset = {
 };
 
 const CROP_PRESETS: CropPreset[] = [
-  { key: 'free', label: '自由', aspectRatio: null },
-  { key: '4:3', label: '4:3', aspectRatio: 4 / 3 },
-  { key: '9:16', label: '9:16', aspectRatio: 9 / 16 },
-  { key: '1:1', label: '1:1', aspectRatio: 1 },
+  { key: "free", label: "自由", aspectRatio: null },
+  { key: "4:3", label: "4:3", aspectRatio: 4 / 3 },
+  { key: "9:16", label: "9:16", aspectRatio: 9 / 16 },
+  { key: "1:1", label: "1:1", aspectRatio: 1 },
 ];
 
 /**
@@ -64,8 +66,8 @@ function getNumberParam(value?: string | string[]) {
  * 生成裁剪结果文件名。
  */
 function createCroppedFileName(fileName: string) {
-  const normalizedName = fileName.trim() || '图片';
-  const strippedName = normalizedName.replace(/\.[a-zA-Z0-9]+$/, '');
+  const normalizedName = fileName.trim() || "图片";
+  const strippedName = normalizedName.replace(/\.[a-zA-Z0-9]+$/, "");
   return `${strippedName}-crop.png`;
 }
 
@@ -92,10 +94,14 @@ export function DiyImageCropScreen() {
   const draftId = pickFirstParam(params.draftId);
   const modelName = pickFirstParam(params.model);
   const brandName = pickFirstParam(params.brand);
-  const sceneKey = (pickFirstParam(params.scene) as DiySceneKey | undefined) ?? 'background';
+  const sceneKey =
+    (pickFirstParam(params.scene) as DiySceneKey | undefined) ?? "background";
   const imageUri = pickFirstParam(params.imageUri);
-  const fileName = pickFirstParam(params.fileName) ?? '图片';
-  const croppedFileName = useMemo(() => createCroppedFileName(fileName), [fileName]);
+  const fileName = pickFirstParam(params.fileName) ?? "图片";
+  const croppedFileName = useMemo(
+    () => createCroppedFileName(fileName),
+    [fileName],
+  );
   const initialImageWidth = getNumberParam(params.imageWidth);
   const initialImageHeight = getNumberParam(params.imageHeight);
   const [sourceSize, setSourceSize] = useState({
@@ -106,7 +112,8 @@ export function DiyImageCropScreen() {
     width: 0,
     height: 0,
   });
-  const [activePresetKey, setActivePresetKey] = useState<CropPreset['key']>('free');
+  const [activePresetKey, setActivePresetKey] =
+    useState<CropPreset["key"]>("free");
   const [cropRect, setCropRect] = useState<DiyCropRect | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   // 原生裁剪不可撤销；同步锁阻止同帧重复提交，来源身份阻止离开后的晚到写回。
@@ -117,7 +124,9 @@ export function DiyImageCropScreen() {
   sourceKeyRef.current = sourceKey;
   useEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; };
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
   const cropRectRef = useRef<DiyCropRect | null>(null);
   const gestureStartRectRef = useRef<DiyCropRect | null>(null);
@@ -152,13 +161,13 @@ export function DiyImageCropScreen() {
           return;
         }
 
-        Alert.alert('提示', '读取图片尺寸失败，请重新选择图片。', [
+        Alert.alert("提示", "读取图片尺寸失败，请重新选择图片。", [
           {
-            text: '知道了',
+            text: "知道了",
             onPress: () => router.back(),
           },
         ]);
-      }
+      },
     );
 
     return () => {
@@ -167,15 +176,26 @@ export function DiyImageCropScreen() {
   }, [imageUri, router, sourceSize.height, sourceSize.width]);
 
   const activePreset = useMemo(() => {
-    return CROP_PRESETS.find((item) => item.key === activePresetKey) ?? CROP_PRESETS[0];
+    return (
+      CROP_PRESETS.find((item) => item.key === activePresetKey) ??
+      CROP_PRESETS[0]
+    );
   }, [activePresetKey]);
 
   const displayFrame = useMemo(() => {
-    if (!stageSize.width || !stageSize.height || !sourceSize.width || !sourceSize.height) {
+    if (
+      !stageSize.width ||
+      !stageSize.height ||
+      !sourceSize.width ||
+      !sourceSize.height
+    ) {
       return null;
     }
 
-    const scale = Math.min(stageSize.width / sourceSize.width, stageSize.height / sourceSize.height);
+    const scale = Math.min(
+      stageSize.width / sourceSize.width,
+      stageSize.height / sourceSize.height,
+    );
 
     return {
       width: sourceSize.width * scale,
@@ -199,7 +219,7 @@ export function DiyImageCropScreen() {
       return applyAspectRatioToCropRect(
         clampCropRect(current, displayFrame),
         displayFrame,
-        activePreset.aspectRatio
+        activePreset.aspectRatio,
       );
     });
   }, [activePreset.aspectRatio, displayFrame]);
@@ -224,8 +244,13 @@ export function DiyImageCropScreen() {
           }
 
           const nextRect =
-            handle === 'move'
-              ? moveCropRect(snapshot, displayFrame, event.translationX, event.translationY)
+            handle === "move"
+              ? moveCropRect(
+                  snapshot,
+                  displayFrame,
+                  event.translationX,
+                  event.translationY,
+                )
               : resizeCropRect({
                   rect: snapshot,
                   frame: displayFrame,
@@ -240,19 +265,34 @@ export function DiyImageCropScreen() {
         .onFinalize(() => {
           gestureStartRectRef.current = null;
         }),
-    [activePreset.aspectRatio, cropRect, displayFrame]
+    [activePreset.aspectRatio, cropRect, displayFrame],
   );
 
-  const moveGesture = useMemo(() => createPanGesture('move'), [createPanGesture]);
-  const northWestGesture = useMemo(() => createPanGesture('nw'), [createPanGesture]);
-  const northEastGesture = useMemo(() => createPanGesture('ne'), [createPanGesture]);
-  const southWestGesture = useMemo(() => createPanGesture('sw'), [createPanGesture]);
-  const southEastGesture = useMemo(() => createPanGesture('se'), [createPanGesture]);
+  const moveGesture = useMemo(
+    () => createPanGesture("move"),
+    [createPanGesture],
+  );
+  const northWestGesture = useMemo(
+    () => createPanGesture("nw"),
+    [createPanGesture],
+  );
+  const northEastGesture = useMemo(
+    () => createPanGesture("ne"),
+    [createPanGesture],
+  );
+  const southWestGesture = useMemo(
+    () => createPanGesture("sw"),
+    [createPanGesture],
+  );
+  const southEastGesture = useMemo(
+    () => createPanGesture("se"),
+    [createPanGesture],
+  );
 
   /**
    * 切换裁剪比例预设。
    */
-  const handleSelectPreset = useCallback((presetKey: CropPreset['key']) => {
+  const handleSelectPreset = useCallback((presetKey: CropPreset["key"]) => {
     setActivePresetKey(presetKey);
   }, []);
 
@@ -269,17 +309,25 @@ export function DiyImageCropScreen() {
 
   /**
    * 确认裁剪并回写到草稿。
- * 裁剪后的普通图片直接写入草稿，不再提供独立抠图库入口。
+   * 裁剪后的普通图片直接写入草稿，不再提供独立抠图库入口。
    */
   const handleConfirm = useCallback(async () => {
     if (submittingRef.current || !mountedRef.current) return;
-    if (!draftId || !imageUri || !displayFrame || !cropRect || !sourceSize.width || !sourceSize.height) {
-      Alert.alert('提示', '当前裁剪信息不完整，请重新选择图片。');
+    if (
+      !draftId ||
+      !imageUri ||
+      !displayFrame ||
+      !cropRect ||
+      !sourceSize.width ||
+      !sourceSize.height
+    ) {
+      Alert.alert("提示", "当前裁剪信息不完整，请重新选择图片。");
       return;
     }
 
     submittingRef.current = true;
-    const isCurrent = () => mountedRef.current && sourceKeyRef.current === sourceKey;
+    const isCurrent = () =>
+      mountedRef.current && sourceKeyRef.current === sourceKey;
     let generatedUri: string | undefined;
     try {
       setIsSubmitting(true);
@@ -306,14 +354,10 @@ export function DiyImageCropScreen() {
             },
           ]
         : [{ crop: cropRegion }];
-      const result = await manipulateAsync(
-        imageUri,
-        cropActions,
-        {
-          compress: shouldDownsample ? 0.85 : 1,
-          format: shouldDownsample ? SaveFormat.JPEG : SaveFormat.PNG,
-        }
-      );
+      const result = await manipulateAsync(imageUri, cropActions, {
+        compress: shouldDownsample ? 0.85 : 1,
+        format: shouldDownsample ? SaveFormat.JPEG : SaveFormat.PNG,
+      });
 
       generatedUri = result.uri;
       if (!isCurrent()) return;
@@ -323,7 +367,10 @@ export function DiyImageCropScreen() {
       const latestDraft = await loadDiyDraft(draftId);
       if (!isCurrent()) return;
 
-      if (!latestDraft || !canAddDiyElement(latestDraft, DIY_MAX_TOTAL_ELEMENTS)) {
+      if (
+        !latestDraft ||
+        !canAddDiyElement(latestDraft, DIY_MAX_TOTAL_ELEMENTS)
+      ) {
         throw new Error(DIY_ELEMENT_LIMIT_MESSAGE);
       }
 
@@ -331,23 +378,23 @@ export function DiyImageCropScreen() {
         draftId,
         scene: sceneKey,
         name: fileName,
-        type: 'image',
-        kind: 'editor-image',
+        type: "image",
+        kind: "editor-image",
         isCancelled: () => !isCurrent(),
         asset: {
           uri: result.uri,
           width: result.width,
           height: result.height,
           fileName: croppedFileName,
-          mimeType: 'image/png',
-          source: 'generated',
-          kind: 'editor-image',
+          mimeType: "image/png",
+          source: "generated",
+          kind: "editor-image",
         },
       });
 
       if (!isCurrent()) return;
       if (!savedResult) {
-        throw new Error('保存裁剪结果失败，请稍后重试。');
+        throw new Error("保存裁剪结果失败，请稍后重试。");
       }
 
       router.back();
@@ -356,14 +403,21 @@ export function DiyImageCropScreen() {
       const message =
         error instanceof Error && error.message.trim()
           ? error.message
-          : '图片裁剪或写入草稿失败，请稍后重试。';
-      Alert.alert('裁剪失败', message);
+          : "图片裁剪或写入草稿失败，请稍后重试。";
+      Alert.alert("裁剪失败", message);
     } finally {
       submittingRef.current = false;
       // 只删除本次裁剪生成的临时源；仓储已复制的草稿文件和原始选图不在清理范围。
-      if (!IS_WEB && generatedUri?.startsWith('file://') && generatedUri !== imageUri) {
-        try { deleteFileIfExists(generatedUri); }
-        catch (error) { console.warn('DIY 清理裁剪临时图失败', error); }
+      if (
+        !IS_WEB &&
+        generatedUri?.startsWith("file://") &&
+        generatedUri !== imageUri
+      ) {
+        try {
+          deleteFileIfExists(generatedUri);
+        } catch (error) {
+          console.warn("DIY 清理裁剪临时图失败", error);
+        }
       }
       if (mountedRef.current) setIsSubmitting(false);
     }
@@ -381,25 +435,29 @@ export function DiyImageCropScreen() {
     sourceSize.width,
   ]);
 
-  const stageHeight = Math.max(scaleSize(220), height - insets.top - bottomSafeSpacing - scaleSize(220));
+  const stageHeight = Math.max(
+    scaleSize(220),
+    height - insets.top - bottomSafeSpacing - scaleSize(220),
+  );
   const hasReadyState = Boolean(imageUri && displayFrame && cropRect);
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#111111' }}>
-      <StatusBar style="light" translucent backgroundColor="transparent" />
+    <View style={{ flex: 1, backgroundColor: "#111111" }}>
       <View
         style={{
           paddingTop: insets.top,
           paddingHorizontal: scaleSize(16),
-          backgroundColor: '#111111',
-        }}>
+          backgroundColor: "#111111",
+        }}
+      >
         <View
           style={{
             height: scaleSize(44),
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}>
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
           <Pressable
             accessibilityRole="button"
             hitSlop={12}
@@ -407,9 +465,10 @@ export function DiyImageCropScreen() {
             style={{
               width: scaleSize(36),
               height: scaleSize(36),
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
             <DiyBackIcon size={scaleSize(24)} color="#FFFFFF" />
           </Pressable>
 
@@ -417,24 +476,26 @@ export function DiyImageCropScreen() {
             <Text
               numberOfLines={1}
               style={{
-                color: '#FFFFFF',
+                color: "#FFFFFF",
                 fontSize: scaleSize(16),
-                fontWeight: '600',
-                textAlign: 'center',
-              }}>
+                fontWeight: "600",
+                textAlign: "center",
+              }}
+            >
               裁剪图片
             </Text>
             <Text
               numberOfLines={1}
-            style={{
-              marginTop: scaleSize(2),
-              color: 'rgba(255,255,255,0.64)',
+              style={{
+                marginTop: scaleSize(2),
+                color: "rgba(255,255,255,0.64)",
                 fontSize: scaleSize(11),
-                textAlign: 'center',
-            }}>
+                textAlign: "center",
+              }}
+            >
               {brandName
-                  ? `${brandName} ${modelName ?? ''}`.trim()
-                  : modelName ?? '选择图案'}
+                ? `${brandName} ${modelName ?? ""}`.trim()
+                : (modelName ?? "选择图案")}
             </Text>
           </View>
 
@@ -449,20 +510,24 @@ export function DiyImageCropScreen() {
               minWidth: scaleSize(48),
               height: scaleSize(32),
               borderRadius: scaleSize(16),
-              backgroundColor: hasReadyState ? '#FFFFFF' : 'rgba(255,255,255,0.18)',
-              alignItems: 'center',
-              justifyContent: 'center',
+              backgroundColor: hasReadyState
+                ? "#FFFFFF"
+                : "rgba(255,255,255,0.18)",
+              alignItems: "center",
+              justifyContent: "center",
               paddingHorizontal: scaleSize(12),
-            }}>
+            }}
+          >
             {isSubmitting ? (
               <ActivityIndicator size="small" color="#222222" />
             ) : (
               <Text
                 style={{
-                  color: hasReadyState ? '#222222' : 'rgba(255,255,255,0.68)',
+                  color: hasReadyState ? "#222222" : "rgba(255,255,255,0.68)",
                   fontSize: scaleSize(13),
-                  fontWeight: '600',
-                }}>
+                  fontWeight: "600",
+                }}
+              >
                 确认
               </Text>
             )}
@@ -476,26 +541,29 @@ export function DiyImageCropScreen() {
           paddingHorizontal: scaleSize(20),
           paddingTop: scaleSize(18),
           paddingBottom: bottomSafeSpacing,
-          justifyContent: 'space-between',
-        }}>
+          justifyContent: "space-between",
+        }}
+      >
         <View
           onLayout={handleStageLayout}
           style={{
             flex: 1,
             minHeight: stageHeight,
             borderRadius: scaleSize(24),
-            backgroundColor: '#1B1B1B',
-            alignItems: 'center',
-            justifyContent: 'center',
-            overflow: 'hidden',
-          }}>
+            backgroundColor: "#1B1B1B",
+            alignItems: "center",
+            justifyContent: "center",
+            overflow: "hidden",
+          }}
+        >
           {imageUri && displayFrame && cropRect ? (
             <View
               style={{
                 width: displayFrame.width,
                 height: displayFrame.height,
-                position: 'relative',
-              }}>
+                position: "relative",
+              }}
+            >
               <Image
                 source={{ uri: imageUri }}
                 resizeMode="contain"
@@ -508,105 +576,112 @@ export function DiyImageCropScreen() {
               <View
                 pointerEvents="none"
                 style={{
-                  position: 'absolute',
+                  position: "absolute",
                   left: 0,
                   top: 0,
                   width: displayFrame.width,
                   height: cropRect.y,
-                  backgroundColor: 'rgba(0,0,0,0.52)',
+                  backgroundColor: "rgba(0,0,0,0.52)",
                 }}
               />
               <View
                 pointerEvents="none"
                 style={{
-                  position: 'absolute',
+                  position: "absolute",
                   left: 0,
                   top: cropRect.y + cropRect.height,
                   width: displayFrame.width,
-                  height: Math.max(0, displayFrame.height - cropRect.y - cropRect.height),
-                  backgroundColor: 'rgba(0,0,0,0.52)',
+                  height: Math.max(
+                    0,
+                    displayFrame.height - cropRect.y - cropRect.height,
+                  ),
+                  backgroundColor: "rgba(0,0,0,0.52)",
                 }}
               />
               <View
                 pointerEvents="none"
                 style={{
-                  position: 'absolute',
+                  position: "absolute",
                   left: 0,
                   top: cropRect.y,
                   width: cropRect.x,
                   height: cropRect.height,
-                  backgroundColor: 'rgba(0,0,0,0.52)',
+                  backgroundColor: "rgba(0,0,0,0.52)",
                 }}
               />
               <View
                 pointerEvents="none"
                 style={{
-                  position: 'absolute',
+                  position: "absolute",
                   left: cropRect.x + cropRect.width,
                   top: cropRect.y,
-                  width: Math.max(0, displayFrame.width - cropRect.x - cropRect.width),
+                  width: Math.max(
+                    0,
+                    displayFrame.width - cropRect.x - cropRect.width,
+                  ),
                   height: cropRect.height,
-                  backgroundColor: 'rgba(0,0,0,0.52)',
+                  backgroundColor: "rgba(0,0,0,0.52)",
                 }}
               />
 
               <GestureDetector gesture={moveGesture}>
                 <View
                   style={{
-                    position: 'absolute',
+                    position: "absolute",
                     left: cropRect.x,
                     top: cropRect.y,
                     width: cropRect.width,
                     height: cropRect.height,
                     borderRadius: scaleSize(14),
                     borderWidth: scaleSize(2),
-                    borderColor: '#FFFFFF',
-                    backgroundColor: 'transparent',
+                    borderColor: "#FFFFFF",
+                    backgroundColor: "transparent",
                     // Keep the rule-of-thirds guides inside the draggable crop frame.
-                    overflow: 'hidden',
-                  }}>
+                    overflow: "hidden",
+                  }}
+                >
                   <View
                     pointerEvents="none"
                     style={{
-                      position: 'absolute',
+                      position: "absolute",
                       left: cropRect.width / 3,
                       top: 0,
                       bottom: 0,
                       width: 1,
-                      backgroundColor: 'rgba(255,255,255,0.36)',
+                      backgroundColor: "rgba(255,255,255,0.36)",
                     }}
                   />
                   <View
                     pointerEvents="none"
                     style={{
-                      position: 'absolute',
+                      position: "absolute",
                       left: (cropRect.width / 3) * 2,
                       top: 0,
                       bottom: 0,
                       width: 1,
-                      backgroundColor: 'rgba(255,255,255,0.36)',
+                      backgroundColor: "rgba(255,255,255,0.36)",
                     }}
                   />
                   <View
                     pointerEvents="none"
                     style={{
-                      position: 'absolute',
+                      position: "absolute",
                       top: cropRect.height / 3,
                       left: 0,
                       right: 0,
                       height: 1,
-                      backgroundColor: 'rgba(255,255,255,0.36)',
+                      backgroundColor: "rgba(255,255,255,0.36)",
                     }}
                   />
                   <View
                     pointerEvents="none"
                     style={{
-                      position: 'absolute',
+                      position: "absolute",
                       top: (cropRect.height / 3) * 2,
                       left: 0,
                       right: 0,
                       height: 1,
-                      backgroundColor: 'rgba(255,255,255,0.36)',
+                      backgroundColor: "rgba(255,255,255,0.36)",
                     }}
                   />
                 </View>
@@ -614,21 +689,26 @@ export function DiyImageCropScreen() {
 
               {(
                 [
-                  { key: 'nw', left: cropRect.x, top: cropRect.y, gesture: northWestGesture },
                   {
-                    key: 'ne',
+                    key: "nw",
+                    left: cropRect.x,
+                    top: cropRect.y,
+                    gesture: northWestGesture,
+                  },
+                  {
+                    key: "ne",
                     left: cropRect.x + cropRect.width,
                     top: cropRect.y,
                     gesture: northEastGesture,
                   },
                   {
-                    key: 'sw',
+                    key: "sw",
                     left: cropRect.x,
                     top: cropRect.y + cropRect.height,
                     gesture: southWestGesture,
                   },
                   {
-                    key: 'se',
+                    key: "se",
                     left: cropRect.x + cropRect.width,
                     top: cropRect.y + cropRect.height,
                     gesture: southEastGesture,
@@ -638,29 +718,30 @@ export function DiyImageCropScreen() {
                 <GestureDetector key={handle.key} gesture={handle.gesture}>
                   <View
                     style={{
-                      position: 'absolute',
+                      position: "absolute",
                       left: handle.left - scaleSize(12),
                       top: handle.top - scaleSize(12),
                       width: scaleSize(24),
                       height: scaleSize(24),
                       borderRadius: scaleSize(12),
-                      backgroundColor: '#FFFFFF',
+                      backgroundColor: "#FFFFFF",
                       borderWidth: 1,
-                      borderColor: '#222222',
+                      borderColor: "#222222",
                     }}
                   />
                 </GestureDetector>
               ))}
             </View>
           ) : (
-            <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ alignItems: "center", justifyContent: "center" }}>
               <ActivityIndicator size="small" color="#FFFFFF" />
               <Text
-              style={{
-                marginTop: scaleSize(10),
-                color: 'rgba(255,255,255,0.72)',
+                style={{
+                  marginTop: scaleSize(10),
+                  color: "rgba(255,255,255,0.72)",
                   fontSize: scaleSize(13),
-              }}>
+                }}
+              >
                 正在准备裁剪画布...
               </Text>
             </View>
@@ -671,14 +752,16 @@ export function DiyImageCropScreen() {
           style={{
             marginTop: scaleSize(18),
             paddingHorizontal: scaleSize(8),
-          }}>
+          }}
+        >
           <View
             style={{
               marginTop: scaleSize(6),
-              flexDirection: 'row',
-              justifyContent: 'space-between',
+              flexDirection: "row",
+              justifyContent: "space-between",
               gap: scaleSize(10),
-            }}>
+            }}
+          >
             {CROP_PRESETS.map((preset) => {
               const active = preset.key === activePresetKey;
 
@@ -690,18 +773,22 @@ export function DiyImageCropScreen() {
                     flex: 1,
                     height: scaleSize(40),
                     borderRadius: scaleSize(20),
-                    backgroundColor: active ? '#FFFFFF' : 'rgba(255,255,255,0.1)',
-                    alignItems: 'center',
-                    justifyContent: 'center',
+                    backgroundColor: active
+                      ? "#FFFFFF"
+                      : "rgba(255,255,255,0.1)",
+                    alignItems: "center",
+                    justifyContent: "center",
                     borderWidth: 1,
-                    borderColor: active ? '#FFFFFF' : 'rgba(255,255,255,0.16)',
-                  }}>
+                    borderColor: active ? "#FFFFFF" : "rgba(255,255,255,0.16)",
+                  }}
+                >
                   <Text
                     style={{
-                      color: active ? '#222222' : '#FFFFFF',
+                      color: active ? "#222222" : "#FFFFFF",
                       fontSize: scaleSize(13),
-                      fontWeight: active ? '600' : '400',
-                    }}>
+                      fontWeight: active ? "600" : "400",
+                    }}
+                  >
                     {preset.label}
                   </Text>
                 </Pressable>

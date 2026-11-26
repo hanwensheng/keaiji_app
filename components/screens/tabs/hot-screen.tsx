@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import type { ParamListBase } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import type { ParamListBase } from "@react-navigation/native";
 import {
   Image,
   ActivityIndicator,
@@ -12,7 +12,6 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EmptyData } from "@/components/ui/empty-data";
@@ -51,65 +50,78 @@ export function HotWorksScreen() {
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
 
   useEffect(() => {
-    return navigation.addListener('tabPress', () => {
+    return navigation.addListener("tabPress", () => {
       // 切入由 focus 加载；已在热门页时，再次点击也刷新。
-      if (navigation.isFocused()) setRefreshVersion(version => version + 1);
+      if (navigation.isFocused()) setRefreshVersion((version) => version + 1);
     });
   }, [navigation]);
 
-  useFocusEffect(useCallback(() => {
-    let isMounted = true;
-    const version = ++requestVersion.current;
+  useFocusEffect(
+    useCallback(() => {
+      let isMounted = true;
+      const version = ++requestVersion.current;
 
-    setLoading(true);
-    setIsSwitchingTab(false);
-    pagination.current = { page: 0, hasMore: false, busy: true };
-    setLoadingMore(false);
-    setLoadMoreFailed(false);
+      setLoading(true);
+      setIsSwitchingTab(false);
+      pagination.current = { page: 0, hasMore: false, busy: true };
+      setLoadingMore(false);
+      setLoadMoreFailed(false);
 
-    async function loadInitialData() {
-      try {
-        const nextCategories = await listHotWorkCategories();
+      async function loadInitialData() {
+        try {
+          const nextCategories = await listHotWorkCategories();
 
-        if (!isMounted || version !== requestVersion.current) {
-          return;
+          if (!isMounted || version !== requestVersion.current) {
+            return;
+          }
+
+          setCategories(nextCategories);
+          const nextSelectedTagId = nextCategories.some(
+            (item) => item.id === selectedTagIdRef.current,
+          )
+            ? selectedTagIdRef.current
+            : nextCategories[0]?.id;
+          selectedTagIdRef.current = nextSelectedTagId;
+          setSelectedTagId(nextSelectedTagId);
+
+          const nextItems = await listHotWorkItems(
+            nextSelectedTagId,
+            1,
+            PAGE_SIZE,
+          );
+
+          if (!isMounted || version !== requestVersion.current) {
+            return;
+          }
+
+          setItems(nextItems);
+          pagination.current = {
+            page: 1,
+            hasMore: nextItems.length === PAGE_SIZE,
+            busy: false,
+          };
+          listRef.current?.scrollToOffset({ offset: 0, animated: false });
+        } catch {
+          // 接口错误由网络层提示，保留已展示数据供下一次点击重试。
+        } finally {
+          if (isMounted) {
+            setLoading(false);
+          }
+          if (version === requestVersion.current)
+            pagination.current.busy = false;
         }
-
-        setCategories(nextCategories);
-        const nextSelectedTagId = nextCategories.some(item => item.id === selectedTagIdRef.current)
-          ? selectedTagIdRef.current
-          : nextCategories[0]?.id;
-        selectedTagIdRef.current = nextSelectedTagId;
-        setSelectedTagId(nextSelectedTagId);
-
-        const nextItems = await listHotWorkItems(nextSelectedTagId, 1, PAGE_SIZE);
-
-        if (!isMounted || version !== requestVersion.current) {
-          return;
-        }
-
-        setItems(nextItems);
-        pagination.current = { page: 1, hasMore: nextItems.length === PAGE_SIZE, busy: false };
-        listRef.current?.scrollToOffset({ offset: 0, animated: false });
-      } catch {
-        // 接口错误由网络层提示，保留已展示数据供下一次点击重试。
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-        if (version === requestVersion.current) pagination.current.busy = false;
       }
-    }
 
-    void loadInitialData();
+      void loadInitialData();
 
-    return () => {
-      isMounted = false;
-      requestVersion.current++;
-    };
-    // 重复点击当前 Tab 时，也需要重新执行当前 focus 的加载与清理。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshVersion]));
+      return () => {
+        isMounted = false;
+        requestVersion.current++;
+      };
+      // 重复点击当前 Tab 时，也需要重新执行当前 focus 的加载与清理。
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [refreshVersion]),
+  );
 
   const activeTagId = selectedTagId;
 
@@ -133,7 +145,11 @@ export function HotWorksScreen() {
       const nextItems = await listHotWorkItems(tagId, 1, PAGE_SIZE);
       if (version === requestVersion.current) {
         setItems(nextItems);
-        pagination.current = { page: 1, hasMore: nextItems.length === PAGE_SIZE, busy: false };
+        pagination.current = {
+          page: 1,
+          hasMore: nextItems.length === PAGE_SIZE,
+          busy: false,
+        };
       }
     } catch {
       // 接口错误由网络层提示。
@@ -146,8 +162,13 @@ export function HotWorksScreen() {
   }
 
   async function handleLoadMore(retry = false) {
-    if (!navigation.isFocused() || pagination.current.busy || !pagination.current.hasMore ||
-        (loadMoreFailed && !retry)) return;
+    if (
+      !navigation.isFocused() ||
+      pagination.current.busy ||
+      !pagination.current.hasMore ||
+      (loadMoreFailed && !retry)
+    )
+      return;
 
     const version = requestVersion.current;
     const nextPage = pagination.current.page + 1;
@@ -155,13 +176,24 @@ export function HotWorksScreen() {
     setLoadingMore(true);
     setLoadMoreFailed(false);
     try {
-      const nextItems = await listHotWorkItems(selectedTagIdRef.current, nextPage, PAGE_SIZE);
+      const nextItems = await listHotWorkItems(
+        selectedTagIdRef.current,
+        nextPage,
+        PAGE_SIZE,
+      );
       if (version !== requestVersion.current) return;
-      setItems(previous => {
-        const existingIds = new Set(previous.map(item => item.id));
-        return [...previous, ...nextItems.filter(item => !existingIds.has(item.id))];
+      setItems((previous) => {
+        const existingIds = new Set(previous.map((item) => item.id));
+        return [
+          ...previous,
+          ...nextItems.filter((item) => !existingIds.has(item.id)),
+        ];
       });
-      pagination.current = { page: nextPage, hasMore: nextItems.length === PAGE_SIZE, busy: false };
+      pagination.current = {
+        page: nextPage,
+        hasMore: nextItems.length === PAGE_SIZE,
+        busy: false,
+      };
     } catch {
       if (version === requestVersion.current) setLoadMoreFailed(true);
     } finally {
@@ -180,7 +212,6 @@ export function HotWorksScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#ffffff" }}>
-      <StatusBar style="dark" translucent backgroundColor="transparent" />
       <View
         style={{ paddingTop: shellTopBase, paddingHorizontal: scaleSize(20) }}
       >
@@ -229,26 +260,45 @@ export function HotWorksScreen() {
         style={{ flex: 1 }}
         data={items}
         numColumns={2}
-        keyExtractor={item => item.id}
+        keyExtractor={(item) => item.id}
         bounces={false}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           paddingHorizontal: scaleSize(20),
           paddingBottom: scaleSize(80) + insets.bottom,
         }}
-        columnWrapperStyle={{ justifyContent: 'space-between', marginBottom: scaleSize(12) }}
+        columnWrapperStyle={{
+          justifyContent: "space-between",
+          marginBottom: scaleSize(12),
+        }}
         onEndReached={() => void handleLoadMore()}
         onEndReachedThreshold={0.4}
-        ListEmptyComponent={!loading && !isSwitchingTab
-          ? <EmptyData title="暂无数据" mode="empty" minHeight={scaleSize(420)} />
-          : null}
-        ListFooterComponent={loadingMore ? (
-          <ActivityIndicator style={{ paddingVertical: scaleSize(16) }} color="#999999" />
-        ) : loadMoreFailed ? (
-          <Pressable onPress={() => void handleLoadMore(true)} style={{ paddingVertical: scaleSize(16) }}>
-            <Text style={{ textAlign: 'center', color: '#626262' }}>加载失败，点击重试</Text>
-          </Pressable>
-        ) : null}
+        ListEmptyComponent={
+          !loading && !isSwitchingTab ? (
+            <EmptyData
+              title="暂无数据"
+              mode="empty"
+              minHeight={scaleSize(420)}
+            />
+          ) : null
+        }
+        ListFooterComponent={
+          loadingMore ? (
+            <ActivityIndicator
+              style={{ paddingVertical: scaleSize(16) }}
+              color="#999999"
+            />
+          ) : loadMoreFailed ? (
+            <Pressable
+              onPress={() => void handleLoadMore(true)}
+              style={{ paddingVertical: scaleSize(16) }}
+            >
+              <Text style={{ textAlign: "center", color: "#626262" }}>
+                加载失败，点击重试
+              </Text>
+            </Pressable>
+          ) : null
+        }
         renderItem={({ item }) => (
           <Pressable
             key={item.id}

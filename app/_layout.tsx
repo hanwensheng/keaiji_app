@@ -1,5 +1,5 @@
 import { DefaultTheme, ThemeProvider } from "@react-navigation/native";
-import { Stack, router } from "expo-router";
+import { Stack, router, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import { useEffect, useState } from "react";
@@ -51,6 +51,7 @@ disableFontScaling(TextInput as FontScalingComponent);
  * 负责挂载主题、状态栏以及全局路由栈。
  */
 export default function RootLayout() {
+  const pathname = usePathname();
   const appResetVersion = useAppResetSignal();
   const [authInitializationError, setAuthInitializationError] = useState(false);
   const [authInitializationAttempt, setAuthInitializationAttempt] = useState(0);
@@ -104,6 +105,7 @@ export default function RootLayout() {
   if (!isAuthSessionReady || (!fontsLoaded && !fontLoadError)) {
     return (
       <GestureHandlerRootView style={{ flex: 1 }}>
+        <StatusBar style="dark" translucent backgroundColor="transparent" />
         <KeyboardProvider>
           <View
             style={{
@@ -311,7 +313,19 @@ export default function RootLayout() {
               options={{ headerShown: false }}
             />
           </Stack>
-          <StatusBar style="dark" translucent backgroundColor="transparent" />
+          <StatusBar
+            style={
+              pathname === "/select-effect" ||
+              pathname === "/effect-model-preview" ||
+              pathname === "/material-model-preview" ||
+              pathname === "/design-preview" ||
+              pathname === "/my-design-detail"
+                ? "light"
+                : "dark"
+            }
+            translucent
+            backgroundColor="transparent"
+          />
           <GlobalToastHost />
           <AppVersionUpdateHost />
           {/* <NetworkFloatingMonitor /> */}

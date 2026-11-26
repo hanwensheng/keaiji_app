@@ -113,6 +113,10 @@ function mapRemoteModel(input: RemoteModelPayload): CatalogModel | null {
     id: readRemoteId(input, ['pkId', 'modelId', 'id']) || undefined,
     brandId: readRemoteId(input, ['brandId']) || undefined,
     brandName: readRemoteString(input, ['brandName']) || undefined,
+    modelAliases: readRemoteString(input, ['modelAlias'])
+      ?.split(/[,，、;；\s]+/)
+      .map((alias) => alias.trim())
+      .filter(Boolean),
     name,
     colorVariants: extractRemoteArray<RemoteModelPayload>(input.modelImgList)
       .map((item, index) => mapRemoteModelColorVariant(item, index))

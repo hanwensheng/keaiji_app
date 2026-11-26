@@ -5,6 +5,7 @@
 import { useCallback, useState } from "react";
 
 import type { DiyElement } from "@/features/diy/document/types";
+import { consumeCutoutCount, getCutoutCount } from '@/features/diy/cutout-session';
 
 import type { SelectedImageCutoutState } from '../index.type';
 
@@ -31,8 +32,8 @@ export function useSelectedImageCutout({
 
   const dismiss = useCallback(() => setState(null), []);
 
-  /** 仅选中 image 且未提交/抠图时启动；先展示处理中，再使用领域请求结果。 */
-  const start = useCallback(async () => {
+  /** 打开抠图预览；次数和抠图请求将在后续接入。 */
+  const start = useCallback(() => {
     if (fineEditorConfirming || isCuttingOut || selectedElement?.type !== "image") return;
 
     const sourceUri = assetUriMap[selectedElement.assetId];
@@ -41,14 +42,16 @@ export function useSelectedImageCutout({
       return;
     }
 
-    setState({ status: "processing", sourceUri });
+    setState({ status: "ready", sourceUri });
+  }, [assetUriMap, fineEditorConfirming, isCuttingOut, selectedElement, setErrorMessage]);
+
+  const run = useCallback(async (sourceUri: string) => {
+    if (isCuttingOut || getCutoutCount() <= 0) return;
+    setState({ status: 'processing', sourceUri });
     const result = await cutoutSelectedImage();
-    if (!result) {
-      setState(null);
-    } else {
-      setState(result);
-    }
-  }, [assetUriMap, cutoutSelectedImage, fineEditorConfirming, isCuttingOut, selectedElement, setErrorMessage]);
+    if (result?.status === 'success') consumeCutoutCount();
+    setState(result ?? null);
+  }, [isCuttingOut, cutoutSelectedImage]);
 
   /** 预处理结果不会直接入草稿；用户确认才由领域校验目标并写回，失败保留重试态。 */
   const confirm = useCallback(async () => {
@@ -63,5 +66,5 @@ export function useSelectedImageCutout({
     setState(result);
   }, [confirmSelectedImageCutout, isCuttingOut, state?.preparedCutout]);
 
-  return { state, start, confirm, dismiss };
+  return { state, start, run, confirm, dismiss };
 }

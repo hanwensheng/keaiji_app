@@ -120,8 +120,10 @@ export async function resolveSupportedDeviceByModel(deviceModel: string | null) 
   const findMatchedCatalogModel = (matchKeys: Set<string>) => {
     for (const { brand, models } of candidateCatalogs) {
       const matchedModel = models.find((model) =>
-        Array.from(getDeviceModelMatchKeys(model.name, { brand: brand.label })).some((matchKey) =>
-          matchKeys.has(matchKey)
+        [model.name, ...(model.modelAliases ?? [])].some((candidate) =>
+          Array.from(getDeviceModelMatchKeys(candidate, { brand: brand.label })).some((matchKey) =>
+            matchKeys.has(matchKey)
+          )
         )
       );
 

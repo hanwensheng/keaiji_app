@@ -25,6 +25,8 @@ export type CatalogModel = {
   id?: string;
   brandId?: string;
   brandName?: string;
+  /** 接口返回的系统机型别名，用于首页自动识别。 */
+  modelAliases?: string[];
   name: string;
   /** 颜色变体列表；非空时 DIY 编辑器默认取第一个变体作为当前资源。 */
   colorVariants?: CatalogModelColorVariant[];

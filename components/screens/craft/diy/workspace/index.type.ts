@@ -11,7 +11,7 @@ export type DiyEditorWorkspaceProps = { mode?: 'single' | 'dual' };
 export type FineEditorTool = 'scale' | 'rotate' | 'cutout' | 'outline' | 'text';
 
 export type SelectedImageCutoutState = {
-  status: "processing" | "success" | "failure";
+  status: "ready" | "processing" | "success" | "failure";
   sourceUri: string;
   resultUri?: string;
   message?: string;

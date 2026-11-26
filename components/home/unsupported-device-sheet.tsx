@@ -1,23 +1,35 @@
-import { Pressable, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { Pressable, Text, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 
-import { useDesignScale } from '@/hooks/use-design-scale';
-import { useBottomSafeSpacing } from '@/hooks/use-bottom-safe-spacing';
-import { BottomSheetModal } from '@/components/ui/bottom-sheet-modal';
-import { createButtonLabelStyle } from '@/components/ui/button-text';
+import { useDesignScale } from "@/hooks/use-design-scale";
+import { useBottomSafeSpacing } from "@/hooks/use-bottom-safe-spacing";
+import { BottomSheetModal } from "@/components/ui/bottom-sheet-modal";
+import { createButtonLabelStyle } from "@/components/ui/button-text";
 
 type UnsupportedDeviceSheetProps = {
   visible: boolean;
   currentModel: string;
+  showCurrentModel?: boolean;
   onClose: () => void;
   onRegisterModel: () => void;
   onDesignOtherModel: () => void;
 };
 
-function UnsupportedDeviceCloseIcon({ size, color = '#999999' }: { size: number; color?: string }) {
+function UnsupportedDeviceCloseIcon({
+  size,
+  color = "#999999",
+}: {
+  size: number;
+  color?: string;
+}) {
   return (
     <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
-      <Path d="M4 4L12 12M12 4L4 12" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+      <Path
+        d="M4 4L12 12M12 4L4 12"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+      />
     </Svg>
   );
 }
@@ -28,6 +40,7 @@ function UnsupportedDeviceCloseIcon({ size, color = '#999999' }: { size: number;
 export function UnsupportedDeviceSheet({
   visible,
   currentModel,
+  showCurrentModel = true,
   onClose,
   onRegisterModel,
   onDesignOtherModel,
@@ -51,69 +64,78 @@ export function UnsupportedDeviceSheet({
         borderTopLeftRadius: scaleSize(24),
         borderTopRightRadius: scaleSize(24),
         paddingBottom: 0,
-      }}>
+      }}
+    >
       <View
         style={{
-          width: '100%',
+          width: "100%",
           minHeight: sheetHeight,
           paddingTop: scaleSize(48),
           paddingHorizontal: scaleSize(20),
           paddingBottom: bottomPadding,
-        }}>
+        }}
+      >
         <Pressable
           accessibilityRole="button"
           onPress={onClose}
           style={{
-            position: 'absolute',
+            position: "absolute",
             right: scaleSize(20),
             top: scaleSize(24),
             width: scaleSize(16),
             height: scaleSize(16),
-            alignItems: 'center',
-            justifyContent: 'center',
+            alignItems: "center",
+            justifyContent: "center",
             zIndex: 2,
-          }}>
+          }}
+        >
           <UnsupportedDeviceCloseIcon size={scaleSize(16)} />
         </Pressable>
 
-        <Text
-          style={{
-            color: '#222222',
-            fontSize: scaleSize(20),
-            fontStyle: 'normal',
-            fontWeight: '500',
-            textAlign: 'center',
-            paddingHorizontal: scaleSize(20),
-            includeFontPadding: false,
-          }}>
-          当前手机型号：{currentModel}
-        </Text>
+        {showCurrentModel ? (
+          <Text
+            style={{
+              color: "#222222",
+              fontSize: scaleSize(20),
+              fontStyle: "normal",
+              fontWeight: "500",
+              textAlign: "center",
+              paddingHorizontal: scaleSize(20),
+              includeFontPadding: false,
+            }}
+          >
+            当前手机型号：{currentModel}
+          </Text>
+        ) : null}
 
         <View
           style={{
             flex: 1,
-            width: '100%',
+            width: "100%",
             // justifyContent: 'flex-end',
-          }}>
+          }}
+        >
           <Text
             style={{
-              color: '#222222',
+              color: "#222222",
               fontSize: scaleSize(20),
-              fontStyle: 'normal',
-              fontWeight: '500',
-              textAlign: 'center',
-              paddingTop: scaleSize(12),
+              fontStyle: "normal",
+              fontWeight: "500",
+              textAlign: "center",
+              paddingTop: showCurrentModel ? scaleSize(12) : 0,
               includeFontPadding: false,
-            }}>
-            抱歉，暂时不支持该机型
+            }}
+          >
+            抱歉，暂不支持当前型号
           </Text>
 
           <View
             style={{
-              flexDirection: 'row',
+              flexDirection: "row",
               gap: scaleSize(15),
               marginTop: scaleSize(60),
-            }}>
+            }}
+          >
             <Pressable
               onPress={onRegisterModel}
               style={{
@@ -121,16 +143,18 @@ export function UnsupportedDeviceSheet({
                 height: scaleSize(50),
                 borderRadius: 999,
                 borderWidth: 1,
-                borderColor: '#15171E',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
+                borderColor: "#15171E",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
               <Text
                 style={createButtonLabelStyle({
-                  color: '#15171E',
+                  color: "#15171E",
                   fontSize: scaleSize(14),
-                  fontWeight: '500',
-                })}>
+                  fontWeight: "500",
+                })}
+              >
                 登记手机型号
               </Text>
             </Pressable>
@@ -141,16 +165,18 @@ export function UnsupportedDeviceSheet({
                 flex: 1,
                 height: scaleSize(50),
                 borderRadius: 999,
-                backgroundColor: '#15171E',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
+                backgroundColor: "#15171E",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
               <Text
                 style={createButtonLabelStyle({
-                  color: '#FFFFFF',
+                  color: "#FFFFFF",
                   fontSize: scaleSize(14),
-                  fontWeight: '500',
-                })}>
+                  fontWeight: "500",
+                })}
+              >
                 设计其他型号手机
               </Text>
             </Pressable>

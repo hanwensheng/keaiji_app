@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { SvgXml } from 'react-native-svg';
+import { useEffect, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { SvgXml } from "react-native-svg";
 
 import {
   MineCard,
@@ -10,17 +10,17 @@ import {
   MineEditIcon,
   MinePageShell,
   MinePrimaryButton,
-} from '@/components/mine';
-import { ConfirmDialogModal } from '@/components/ui/confirm-dialog-modal';
-import { showGlobalToast } from '@/components/ui/toast-service';
+} from "@/components/mine";
+import { ConfirmDialogModal } from "@/components/ui/confirm-dialog-modal";
+import { showGlobalToast } from "@/components/ui/toast-service";
 import {
   maskPhoneNumber,
   setSelectedOrderAddressId,
   useAccountProfile,
-} from '@/features/account';
-import { updateOrderAddress } from '@/features/order';
-import { useDesignScale } from '@/hooks/use-design-scale';
-import { useSafeRouterBack } from '@/hooks/use-safe-router-back';
+} from "@/features/account";
+import { updateOrderAddress } from "@/features/order";
+import { useDesignScale } from "@/hooks/use-design-scale";
+import { useSafeRouterBack } from "@/hooks/use-safe-router-back";
 
 const ADDRESS_EMPTY_STATE_SVG = `
 <svg width="169" height="159" viewBox="0 0 169 159" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -79,19 +79,25 @@ export function AddressManagementScreen() {
   const { scaleSize } = useDesignScale();
   const { profile, loading } = useAccountProfile({ addressesOnly: true });
   const mode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
-  const selectionMode = mode === 'select';
-  const orderEditMode = mode === 'order-edit';
-  const targetOrderId = Array.isArray(params.orderId) ? params.orderId[0] : params.orderId;
+  const selectionMode = mode === "select";
+  const orderEditMode = mode === "order-edit";
+  const targetOrderId = Array.isArray(params.orderId)
+    ? params.orderId[0]
+    : params.orderId;
   const safeBack = useSafeRouterBack(
     orderEditMode && targetOrderId
       ? `/order-detail?orderId=${encodeURIComponent(targetOrderId)}`
-      : '/mine'
+      : "/mine",
   );
-  const selectionKey = Array.isArray(params.selectionKey) ? params.selectionKey[0] : params.selectionKey;
+  const selectionKey = Array.isArray(params.selectionKey)
+    ? params.selectionKey[0]
+    : params.selectionKey;
   const initialSelectedAddressId = Array.isArray(params.selectedAddressId)
     ? params.selectedAddressId[0]
     : params.selectedAddressId;
-  const [selectedAddressId, setSelectedAddressId] = useState(initialSelectedAddressId);
+  const [selectedAddressId, setSelectedAddressId] = useState(
+    initialSelectedAddressId,
+  );
   const [submitConfirmVisible, setSubmitConfirmVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const addressCount = profile?.addresses.length ?? 0;
@@ -102,11 +108,16 @@ export function AddressManagementScreen() {
       return;
     }
 
-    setSelectedAddressId(profile.addresses.find((address) => address.isDefault)?.id ?? profile.addresses[0]?.id);
+    setSelectedAddressId(
+      profile.addresses.find((address) => address.isDefault)?.id ??
+        profile.addresses[0]?.id,
+    );
   }, [orderEditMode, profile?.addresses, selectedAddressId]);
 
   const handleSelectAddress = async (addressId: string) => {
-    const targetAddress = profile?.addresses.find((address) => address.id === addressId);
+    const targetAddress = profile?.addresses.find(
+      (address) => address.id === addressId,
+    );
 
     if (!targetAddress) {
       return;
@@ -128,14 +139,16 @@ export function AddressManagementScreen() {
 
   const handleSubmitOrderAddress = async () => {
     if (!targetOrderId) {
-      showGlobalToast('订单信息已失效，请返回订单页重试');
+      showGlobalToast("订单信息已失效，请返回订单页重试");
       return;
     }
 
-    const targetAddress = profile?.addresses.find((address) => address.id === selectedAddressId);
+    const targetAddress = profile?.addresses.find(
+      (address) => address.id === selectedAddressId,
+    );
 
     if (!targetAddress) {
-      showGlobalToast('请选择需要使用的收货地址');
+      showGlobalToast("请选择需要使用的收货地址");
       return;
     }
 
@@ -150,33 +163,37 @@ export function AddressManagementScreen() {
         isDefault: targetAddress.isDefault,
       });
       setSubmitConfirmVisible(false);
-      showGlobalToast('收货地址已修改');
+      showGlobalToast("收货地址已修改");
       safeBack();
     } catch (error) {
-      showGlobalToast(error instanceof Error ? error.message : '修改收货地址失败，请稍后重试');
+      showGlobalToast(
+        error instanceof Error ? error.message : "修改收货地址失败，请稍后重试",
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleCreateAddress = () => {
-    const returnTo = orderEditMode && targetOrderId
-      ? `/mine-addresses?mode=order-edit&orderId=${encodeURIComponent(targetOrderId)}&selectedAddressId=${encodeURIComponent(selectedAddressId ?? '')}`
-      : undefined;
+    const returnTo =
+      orderEditMode && targetOrderId
+        ? `/mine-addresses?mode=order-edit&orderId=${encodeURIComponent(targetOrderId)}&selectedAddressId=${encodeURIComponent(selectedAddressId ?? "")}`
+        : undefined;
 
     router.push({
-      pathname: '/mine-address-create',
+      pathname: "/mine-address-create",
       params: returnTo ? { returnTo } : undefined,
     });
   };
 
   const handleEditAddress = (addressId: string) => {
-    const returnTo = orderEditMode && targetOrderId
-      ? `/mine-addresses?mode=order-edit&orderId=${encodeURIComponent(targetOrderId)}&selectedAddressId=${encodeURIComponent(selectedAddressId ?? '')}`
-      : undefined;
+    const returnTo =
+      orderEditMode && targetOrderId
+        ? `/mine-addresses?mode=order-edit&orderId=${encodeURIComponent(targetOrderId)}&selectedAddressId=${encodeURIComponent(selectedAddressId ?? "")}`
+        : undefined;
 
     router.push({
-      pathname: '/mine-address-edit',
+      pathname: "/mine-address-edit",
       params: {
         addressId,
         ...(returnTo ? { returnTo } : {}),
@@ -187,7 +204,7 @@ export function AddressManagementScreen() {
   return (
     <>
       <MinePageShell
-        title={orderEditMode ? '修改地址' : '收货地址'}
+        title={orderEditMode ? "修改地址" : "收货地址"}
         titleFontSize={16}
         onBack={safeBack}
         bodyPaddingHorizontal={20}
@@ -199,7 +216,7 @@ export function AddressManagementScreen() {
         footerBackgroundColor="#FFFFFF"
         footer={
           orderEditMode ? (
-            <View style={{ flexDirection: 'row', gap: scaleSize(14) }}>
+            <View style={{ flexDirection: "row", gap: scaleSize(14) }}>
               <Pressable
                 accessibilityRole="button"
                 onPress={handleCreateAddress}
@@ -209,15 +226,24 @@ export function AddressManagementScreen() {
                   height: scaleSize(50),
                   borderRadius: scaleSize(25),
                   borderWidth: 1,
-                  borderColor: '#B8B8B8',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  borderColor: "#B8B8B8",
+                  alignItems: "center",
+                  justifyContent: "center",
                   opacity: submitting ? 0.55 : 1,
-                }}>
-                <Text style={{ color: '#222222', fontSize: scaleSize(14), fontWeight: '500' }}>新建地址</Text>
+                }}
+              >
+                <Text
+                  style={{
+                    color: "#222222",
+                    fontSize: scaleSize(14),
+                    fontWeight: "500",
+                  }}
+                >
+                  新建地址
+                </Text>
               </Pressable>
               <MinePrimaryButton
-                label={submitting ? '提交中...' : '提交修改'}
+                label={submitting ? "提交中..." : "提交修改"}
                 labelFontWeight="500"
                 disabled={submitting || !selectedAddressId}
                 onPress={() => setSubmitConfirmVisible(true)}
@@ -232,13 +258,26 @@ export function AddressManagementScreen() {
               style={{ height: scaleSize(50) }}
             />
           ) : undefined
-        }>
+        }
+      >
         {orderEditMode ? (
           <View style={{ marginBottom: scaleSize(20) }}>
-            <Text style={{ color: '#222222', fontSize: scaleSize(14), fontWeight: '500' }}>
+            <Text
+              style={{
+                color: "#222222",
+                fontSize: scaleSize(14),
+                fontWeight: "500",
+              }}
+            >
               发货前最多修改一次地址
             </Text>
-            <Text style={{ marginTop: scaleSize(10), color: '#8B8B8B', fontSize: scaleSize(12) }}>
+            <Text
+              style={{
+                marginTop: scaleSize(10),
+                color: "#8B8B8B",
+                fontSize: scaleSize(12),
+              }}
+            >
               订单进入生产后，将无法自行修改地址
             </Text>
           </View>
@@ -248,137 +287,160 @@ export function AddressManagementScreen() {
             style={{
               flex: 1,
               minHeight: scaleSize(420),
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
             <ActivityIndicator color="#222222" />
             <Text
               style={{
                 marginTop: scaleSize(12),
-                color: '#8A8A8A',
+                color: "#8A8A8A",
                 fontSize: scaleSize(13),
-              }}>
+              }}
+            >
               正在加载收货地址...
             </Text>
           </View>
         ) : null}
 
-        {!loading ? profile?.addresses.map((address) => (
-          <MineCard
-            key={address.id}
-            style={{
-              marginBottom: scaleSize(12),
-              height: scaleSize(84),
-              borderRadius: scaleSize(16),
-              paddingHorizontal: scaleSize(16),
-              justifyContent: 'center',
-            }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              {orderEditMode ? (
-                <Pressable
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: selectedAddressId === address.id }}
-                  hitSlop={8}
-                  onPress={() => {
-                    void handleSelectAddress(address.id);
-                  }}
-                  style={{ width: scaleSize(20), marginRight: scaleSize(10) }}>
-                  {selectedAddressId === address.id ? (
-                    <MineCheckCircleIcon size={scaleSize(16)} />
-                  ) : (
-                    <MineCircleIcon size={scaleSize(16)} color="#D9D9D9" />
-                  )}
-                </Pressable>
-              ) : null}
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  if (selectionMode || orderEditMode) {
-                    void handleSelectAddress(address.id);
-                    return;
-                  }
-
-                  handleEditAddress(address.id);
+        {!loading
+          ? profile?.addresses.map((address) => (
+              <MineCard
+                key={address.id}
+                style={{
+                  marginBottom: scaleSize(12),
+                  height: scaleSize(84),
+                  borderRadius: scaleSize(16),
+                  paddingHorizontal: scaleSize(16),
+                  justifyContent: "center",
                 }}
-                style={{ flex: 1, paddingRight: scaleSize(12) }}>
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    color: '#222222',
-                    fontSize: scaleSize(12),
-                    fontWeight: '400',
-                  }}>
-                  {address.region}
-                  {address.addressLine}
-                </Text>
+              >
+                <View style={{ flexDirection: "row", alignItems: "center" }}>
+                  {orderEditMode ? (
+                    <Pressable
+                      accessibilityRole="radio"
+                      accessibilityState={{
+                        selected: selectedAddressId === address.id,
+                      }}
+                      hitSlop={8}
+                      onPress={() => {
+                        void handleSelectAddress(address.id);
+                      }}
+                      style={{
+                        width: scaleSize(20),
+                        marginRight: scaleSize(10),
+                      }}
+                    >
+                      {selectedAddressId === address.id ? (
+                        <MineCheckCircleIcon size={scaleSize(16)} />
+                      ) : (
+                        <MineCircleIcon size={scaleSize(16)} color="#D9D9D9" />
+                      )}
+                    </Pressable>
+                  ) : null}
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      if (selectionMode || orderEditMode) {
+                        void handleSelectAddress(address.id);
+                        return;
+                      }
 
-                <View
-                  style={{
-                    marginTop: scaleSize(8),
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                  }}>
-                  <Text
-                    style={{
-                      color: '#222222',
-                      fontSize: scaleSize(12),
-                      fontWeight: '500',
-                    }}>
-                    {address.recipientName} {maskPhoneNumber(address.phone)}
-                  </Text>
+                      handleEditAddress(address.id);
+                    }}
+                    style={{ flex: 1, paddingRight: scaleSize(12) }}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        color: "#222222",
+                        fontSize: scaleSize(12),
+                        fontWeight: "400",
+                      }}
+                    >
+                      {address.region}
+                      {address.addressLine}
+                    </Text>
 
-                  {address.isDefault ? (
                     <View
                       style={{
-                        marginLeft: scaleSize(4),
-                        width: scaleSize(28),
-                        height: scaleSize(14),
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}>
-                      <SvgXml
-                        xml={DEFAULT_ADDRESS_BADGE_SVG}
-                        width={scaleSize(28)}
-                        height={scaleSize(14)}
-                        style={{ position: 'absolute' }}
-                      />
+                        marginTop: scaleSize(8),
+                        flexDirection: "row",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                      }}
+                    >
                       <Text
                         style={{
-                          color: '#FFFFFF',
-                          fontSize: scaleSize(10),
-                          fontWeight: '400',
-                        }}>
-                          默认
-                        </Text>
-                      </View>
-                    ) : null}
-                </View>
-              </Pressable>
+                          color: "#222222",
+                          fontSize: scaleSize(12),
+                          fontWeight: "500",
+                        }}
+                      >
+                        {address.recipientName} {maskPhoneNumber(address.phone)}
+                      </Text>
 
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => handleEditAddress(address.id)}
-                style={{
-                  width: scaleSize(20),
-                  height: scaleSize(20),
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                <MineEditIcon size={scaleSize(20)} color="#222222" />
-              </Pressable>
-            </View>
-          </MineCard>
-        )) : null}
+                      {address.isDefault ? (
+                        <View
+                          style={{
+                            marginLeft: scaleSize(4),
+                            width: scaleSize(28),
+                            height: scaleSize(14),
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                        >
+                          <SvgXml
+                            xml={DEFAULT_ADDRESS_BADGE_SVG}
+                            width={scaleSize(28)}
+                            height={scaleSize(14)}
+                            style={{ position: "absolute" }}
+                          />
+                          <Text
+                            style={{
+                              color: "#FFFFFF",
+                              fontSize: scaleSize(10),
+                              fontWeight: "400",
+                            }}
+                          >
+                            默认
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  </Pressable>
+
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => handleEditAddress(address.id)}
+                    style={{
+                      width: scaleSize(20),
+                      height: scaleSize(20),
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <MineEditIcon size={scaleSize(20)} color="#222222" />
+                  </Pressable>
+                </View>
+              </MineCard>
+            ))
+          : null}
 
         {!loading && !hasAddresses ? (
           <View
             style={{
               flex: 1,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <SvgXml xml={ADDRESS_EMPTY_STATE_SVG} width={scaleSize(169)} height={scaleSize(159)} />
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <SvgXml
+              xml={ADDRESS_EMPTY_STATE_SVG}
+              width={scaleSize(169)}
+              height={scaleSize(159)}
+            />
             <Pressable
               accessibilityRole="button"
               onPress={handleCreateAddress}
@@ -388,20 +450,22 @@ export function AddressManagementScreen() {
                 height: scaleSize(35),
                 borderRadius: 999,
                 borderWidth: 1,
-                borderColor: '#D2D2D2',
-                backgroundColor: '#FFFFFF',
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
+                borderColor: "#D2D2D2",
+                backgroundColor: "#FFFFFF",
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
                 gap: scaleSize(6),
                 paddingHorizontal: scaleSize(16),
-              }}>
+              }}
+            >
               <Text
                 style={{
-                  color: '#B4B6BA',
+                  // color: '#B4B6BA',
                   fontSize: scaleSize(14),
-                  fontWeight: '400',
-                }}>
+                  fontWeight: "400",
+                }}
+              >
                 +添加地址
               </Text>
             </Pressable>

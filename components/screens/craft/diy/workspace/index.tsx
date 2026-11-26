@@ -2,7 +2,9 @@ import { WorkspacePreviewLock } from './components/workspace-preview-lock';
 import { FineEditorToolbar } from './components/fine-editor-toolbar';
 import { WorkspaceExportCanvas } from './components/workspace-export-canvas';
 import { Pressable, Text, View } from "react-native";
-import { StatusBar } from "expo-status-bar";
+import { useCallback, useRef, useSyncExternalStore } from 'react';
+import { useFocusEffect, type Href } from 'expo-router';
+import { consumeCutoutPurchaseReturn, getCutoutCount, subscribeCutoutCount } from '@/features/diy/cutout-session';
 
 import { DiyEditorCanvas } from "@/components/diy-canvas/canvas";
 import { DiyEditorOverview } from "./components/workspace-overview";
@@ -21,6 +23,7 @@ import { FineEditorViewport } from './components/fine-editor-viewport';
 import { DiyWorkspaceLayersPanel } from './components/layers-panel';
 import { DiyLeaveConfirmSheet } from './components/workspace-dialogs';
 import { DiySelectedImageCutoutDialog } from './cutout/selected-image-cutout-dialog';
+import { CutoutPreviewSheet } from './cutout/cutout-preview-sheet';
 import { useDiyWorkspaceLogic, DIY_OPACITY_SLIDER_LEFT } from './index.logic';
 import type { DiyEditorWorkspaceProps } from './index.type';
 
@@ -124,6 +127,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
     handlePressTool,
     overviewActions,
   } = useDiyWorkspaceLogic({ mode });
+  const remainingCutoutCount = useSyncExternalStore(subscribeCutoutCount, getCutoutCount, getCutoutCount);
+  const openCutoutPurchase = useRef(false);
+  const pendingCutoutUri = useRef<string | undefined>(undefined);
+  const startSelectedImageCutout = selectedImageCutout.start;
+  useFocusEffect(useCallback(() => {
+    if (consumeCutoutPurchaseReturn()) startSelectedImageCutout();
+  }, [startSelectedImageCutout]));
 
   if (isLoading) {
     return (
@@ -197,7 +207,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   if (workspaceMode === "overview") {
     return (
       <>
-        <StatusBar style="dark" translucent backgroundColor="transparent" />
         <WorkspacePreviewLock visible={previewing || submitLoading} label={submitLoading ? submitLoadingLabel : undefined} />
         <DiyEditorOverview
           draft={draft}
@@ -261,7 +270,6 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   return (
     <View style={{ flex: 1, backgroundColor: "#F2F2F2" }}>
       <WorkspacePreviewLock visible={previewing || submitLoading} label={submitLoading ? submitLoadingLabel : undefined} />
-      <StatusBar style="dark" translucent backgroundColor="transparent" />
       <FineEditorHeader
         insets={insets} scaleSize={scaleSize} draft={draft} isDualMode={isDualMode}
         fineEditorConfirming={fineEditorConfirming} previewing={previewing}
@@ -504,9 +512,21 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
       />
 
       <DiySelectedImageCutoutDialog
-        state={selectedImageCutout.state}
+        state={selectedImageCutout.state?.status === 'ready' ? null : selectedImageCutout.state}
+        remainingCount={remainingCutoutCount}
         onDone={selectedImageCutout.dismiss}
         onConfirm={() => void handleConfirmSelectedImageCutout()}
+      />
+      <CutoutPreviewSheet
+        sourceUri={selectedImageCutout.state?.status === 'ready' ? selectedImageCutout.state.sourceUri : undefined}
+        remainingCount={remainingCutoutCount}
+        onClose={selectedImageCutout.dismiss}
+        onRecharge={() => { openCutoutPurchase.current = true; selectedImageCutout.dismiss(); }}
+        onAfterClose={() => {
+          if (openCutoutPurchase.current) { openCutoutPurchase.current = false; router.push('/cutout-purchase' as Href); }
+          else if (pendingCutoutUri.current) { const uri = pendingCutoutUri.current; pendingCutoutUri.current = undefined; void selectedImageCutout.run(uri); }
+        }}
+        onStart={() => { pendingCutoutUri.current = selectedImageCutout.state?.sourceUri; selectedImageCutout.dismiss(); }}
       />
 
       <ConfirmDialogModal

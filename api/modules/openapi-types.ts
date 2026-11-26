@@ -279,6 +279,8 @@ export type BizModelImgBeanVO = {
 export type BizModelBeanVO = {
   brandId?: ApiId;
   brandName?: string;
+  /** 系统机型标识别名，多个值以逗号分隔。 */
+  modelAlias?: string;
   isRing?: number;
   isShow?: number;
   modelDrawImg?: string;

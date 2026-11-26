@@ -13,7 +13,6 @@ import {
   Text,
   View,
 } from "react-native";
-import { StatusBar } from "expo-status-bar";
 import Svg, { Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -411,11 +410,6 @@ export function SelectionOptionPage({
 
   return (
     <View style={{ flex: 1, backgroundColor: pageBackgroundColor }}>
-      <StatusBar
-        style={isDarkPreview ? "light" : "dark"}
-        translucent
-        backgroundColor="transparent"
-      />
       <View
         style={{
           paddingTop: insets.top,
