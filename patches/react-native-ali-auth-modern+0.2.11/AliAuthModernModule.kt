@@ -1,7 +1,10 @@
 package com.aliauthmodern
 
 import android.graphics.Color
+import android.app.Activity
+import android.app.Application
 import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
 import com.facebook.react.bridge.*
@@ -10,6 +13,7 @@ import com.mobile.auth.gatewayauth.TokenResultListener
 import com.mobile.auth.gatewayauth.PreLoginResultListener
 import com.mobile.auth.gatewayauth.model.TokenRet
 import com.mobile.auth.gatewayauth.PhoneNumberAuthHelper
+import java.util.concurrent.atomic.AtomicBoolean
 
 class AliAuthModernModule(reactContext: ReactApplicationContext) : NativeAliAuthModernSpec(reactContext) {
 
@@ -289,16 +293,35 @@ class AliAuthModernModule(reactContext: ReactApplicationContext) : NativeAliAuth
 
         helper.setAuthUIConfig(uiBuilder.create())
 
-        var isPromiseResolved = false
+        val isPromiseResolved = AtomicBoolean(false)
+        val application = reactApplicationContext.applicationContext as Application
+        val lifecycle = object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, state: Bundle?) {}
+            override fun onActivityStarted(activity: Activity) {}
+            override fun onActivityResumed(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivityStopped(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {
+                if (activity.javaClass.name == "com.mobile.auth.gatewayauth.LoginAuthActivity" && !activity.isChangingConfigurations) {
+                    if (isPromiseResolved.compareAndSet(false, true)) {
+                        promise.reject("700000", "用户取消登录")
+                    }
+                    application.unregisterActivityLifecycleCallbacks(this)
+                }
+            }
+        }
+        application.registerActivityLifecycleCallbacks(lifecycle)
 
         helper.setAuthListener(object : TokenResultListener {
             override fun onTokenSuccess(json: String) {
-                if (isPromiseResolved) return
+                if (isPromiseResolved.get()) return
 
                 val tokenRet = try {
                     TokenRet.fromJson(json)
                 } catch (e: Exception) {
-                    isPromiseResolved = true
+                    if (!isPromiseResolved.compareAndSet(false, true)) return
+                    application.unregisterActivityLifecycleCallbacks(lifecycle)
                     promise.reject("PARSE_ERROR", "解析阿里云返回数据失败")
                     return
                 }
@@ -307,36 +330,49 @@ class AliAuthModernModule(reactContext: ReactApplicationContext) : NativeAliAuth
 
                 when (tokenRet.code) {
                     "600000" -> {
-                        isPromiseResolved = true
+                        if (!isPromiseResolved.compareAndSet(false, true)) return
+                        application.unregisterActivityLifecycleCallbacks(lifecycle)
                         promise.resolve(tokenRet.token)
                     }
                     "700000", "700001" -> {
-                        isPromiseResolved = true
+                        if (!isPromiseResolved.compareAndSet(false, true)) return
+                        application.unregisterActivityLifecycleCallbacks(lifecycle)
                         promise.reject(tokenRet.code, "用户取消登录")
                     }
                     "600011" -> {
-                        isPromiseResolved = true
+                        if (!isPromiseResolved.compareAndSet(false, true)) return
+                        application.unregisterActivityLifecycleCallbacks(lifecycle)
                         promise.reject(tokenRet.code, "手机未插卡或未开启数据网络")
                     }
                     "600017" -> {
-                        isPromiseResolved = true
+                        if (!isPromiseResolved.compareAndSet(false, true)) return
+                        application.unregisterActivityLifecycleCallbacks(lifecycle)
                         promise.reject(tokenRet.code, "鉴权失败：请检查后台包名和签名MD5")
                     }
-                    "700002", "700003", "700004", "600001", "600002" -> {
+                    "700002", "700003", "700004", "600001" -> {
                         // SDK各种中间态回调：点击登录、点击CheckBox、点击协议、唤起成功等
                         // 忽略中间状态，不触发 Promise resolve/reject
                     }
                     else -> {
-                        isPromiseResolved = true
+                        if (!isPromiseResolved.compareAndSet(false, true)) return
+                        application.unregisterActivityLifecycleCallbacks(lifecycle)
                         promise.reject(tokenRet.code, "登录失败，错误码：${tokenRet.code}")
                     }
                 }
             }
 
             override fun onTokenFailed(json: String) {
-                if (isPromiseResolved) return
-                isPromiseResolved = true
-                val tokenRet = TokenRet.fromJson(json)
+                val tokenRet = try {
+                    TokenRet.fromJson(json)
+                } catch (e: Exception) {
+                    if (!isPromiseResolved.compareAndSet(false, true)) return
+                    application.unregisterActivityLifecycleCallbacks(lifecycle)
+                    promise.reject("PARSE_ERROR", "解析阿里云返回数据失败")
+                    return
+                }
+                if (tokenRet.code in listOf("700002", "700003", "700004", "600001")) return
+                if (!isPromiseResolved.compareAndSet(false, true)) return
+                application.unregisterActivityLifecycleCallbacks(lifecycle)
                 promise.reject(tokenRet.code, tokenRet.msg)
             }
         })

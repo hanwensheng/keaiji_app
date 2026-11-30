@@ -378,7 +378,11 @@ export function LoginScreen() {
   const requestLoginAction = useCallback(
     (action: LoginAction) => {
       if (action === 'one-tap') {
-        void executeLoginAction(action);
+        if (!agreed) {
+          showToast('请同意服务协议');
+        } else {
+          void executeLoginAction(action);
+        }
         return;
       }
 
@@ -391,7 +395,7 @@ export function LoginScreen() {
       shouldContinueAfterCloseRef.current = false;
       setAgreementSheetVisible(true);
     },
-    [agreed, executeLoginAction]
+    [agreed, executeLoginAction, showToast]
   );
 
   const handleCloseAgreementSheet = () => {
@@ -676,7 +680,7 @@ export function LoginScreen() {
         onOpenCarrierAgreement={() => handleOpenLegalFromSheet(carrierAgreementRoute)}
         carrierAgreementLabel={carrierAgreementLabel}
       />
-      <LoginLoadingOverlay visible={wechatSubmitting || oneTapSubmitting || webDebugSubmitting} />
+      <LoginLoadingOverlay visible={wechatSubmitting || webDebugSubmitting} />
     </View>
   );
 }

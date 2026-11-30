@@ -51,6 +51,7 @@ const ONE_TAP_FALLBACK_ERROR_MESSAGE = '运营商认证服务暂不可用，请�
 let oneTapInitAttempted = false;
 let currentCarrierAgreement: CarrierAuthAgreement | null = null;
 let currentCarrierAgreementPromise: Promise<CarrierAuthAgreement | null> | null = null;
+let oneTapWarmUpPromise: Promise<void> | null = null;
 
 function getPlatformAliAuthCode() {
   if (Platform.OS === 'ios') {
@@ -360,7 +361,12 @@ export async function resolveCurrentCarrierAuthAgreement(options: { force?: bool
     return currentCarrierAgreementPromise;
   }
 
-  currentCarrierAgreementPromise = resolveCurrentCarrierAgreementWithModule(module, options.preheat ?? true).finally(
+  currentCarrierAgreementPromise = (async () => {
+    if (options.preheat ?? true) {
+      await warmUpOneTapLoginPage();
+    }
+    return resolveCurrentCarrierAgreementWithModule(module, false);
+  })().finally(
     () => {
       currentCarrierAgreementPromise = null;
     }
@@ -380,14 +386,19 @@ export async function warmUpOneTapLoginPage() {
     return;
   }
 
-  try {
-    await ensureOneTapInitialized(module);
-    await assertOneTapEnvAvailable(module);
-    await preheatOneTapLoginPage(module, false);
-    await resolveCurrentCarrierAgreementWithModule(module, false);
-  } catch {
-    // 预热只影响拉起速度，失败时仍保留用户点击后的正式取号流程。
+  if (!oneTapWarmUpPromise) {
+    oneTapWarmUpPromise = (async () => {
+      try {
+        await ensureOneTapInitialized(module);
+        await assertOneTapEnvAvailable(module);
+        await preheatOneTapLoginPage(module, false);
+        await resolveCurrentCarrierAgreementWithModule(module, false);
+      } catch {
+        // 预热失败时仍保留用户点击后的正式取号流程。
+      }
+    })().finally(() => { oneTapWarmUpPromise = null; });
   }
+  await oneTapWarmUpPromise;
 }
 
 export async function requestOneTapAccessToken(): Promise<OneTapTokenPayload> {
@@ -410,6 +421,8 @@ export async function requestOneTapAccessToken(): Promise<OneTapTokenPayload> {
     );
   }
 
+  await oneTapWarmUpPromise;
+  await currentCarrierAgreementPromise;
   await ensureOneTapInitialized(module);
   await assertOneTapEnvAvailable(module);
   await preheatOneTapLoginPage(module, true);
@@ -417,7 +430,7 @@ export async function requestOneTapAccessToken(): Promise<OneTapTokenPayload> {
 
   if (typeof module.login === 'function') {
     let modernResult: unknown;
-    const carrierPrivacyConfig: Record<string, unknown> = carrierAgreement
+    const carrierPrivacyConfig: Record<string, unknown> = carrierAgreement && Platform.OS !== 'android'
       ? {
           privacyThreeName: carrierAgreement.title,
           privacyThreeUrl: carrierAgreement.url,
@@ -437,6 +450,7 @@ export async function requestOneTapAccessToken(): Promise<OneTapTokenPayload> {
           authPageHeight: ONE_TAP_AUTH_SHEET_HEIGHT,
           dialogHeight: ONE_TAP_AUTH_SHEET_HEIGHT,
           dialogBottom: true,
+          ...(Platform.OS === 'android' ? { dialogOffsetY: 24 } : {}),
           authPageMaskAlpha: 0.2,
           dialogAlpha: 0.2,
           tapAuthPageMaskClosePage: true,
