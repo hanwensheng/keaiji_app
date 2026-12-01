@@ -166,7 +166,7 @@ export function CutoutPreviewSheet({ sourceUri, remainingCount, onClose, onRecha
           }}
         >
           <Text style={{ color: '#FFFFFF', fontSize: scaleSize(16), lineHeight: scaleSize(18), fontWeight: '700', includeFontPadding: false }}>
-            开始抠图
+            {hasCredits ? '开始抠图（消耗1次）' : '开始抠图'}
           </Text>
         </Pressable>
       </View>
