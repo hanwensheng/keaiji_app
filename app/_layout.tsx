@@ -260,6 +260,7 @@ export default function RootLayout() {
               options={{ headerShown: false }}
             />
             <Stack.Screen name="mine-orders" options={{ headerShown: false }} />
+            <Stack.Screen name="cutout-recharge-records" options={{ headerShown: false }} />
             <Stack.Screen
               name="order-confirm"
               options={{ headerShown: false, gestureEnabled: true }}

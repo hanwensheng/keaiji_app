@@ -7,6 +7,8 @@ import type {
   BizBrandBeanAO,
   BizBrandBeanVO,
   BizCutoutBean,
+  BizCutoutOrderBeanVO,
+  BizCutoutOrderFindPageAO,
   BizCutoutOrderSaveAO,
   BizFontBeanAO,
   BizFontBeanVO,
@@ -225,5 +227,18 @@ export const bizCutoutOrderApi = {
 
   pay(id: ApiId, config?: ApiRequestConfig) {
     return http.post<ApiResult<unknown>>(`/v1/bizCutoutOrder/pay/${id}`, undefined, config);
+  },
+
+  findPageBySearch(payload: BizCutoutOrderFindPageAO, config?: ApiRequestConfig) {
+    return http.post<
+      ApiResult<
+        | BizCutoutOrderBeanVO[]
+        | {
+            records?: BizCutoutOrderBeanVO[];
+            list?: BizCutoutOrderBeanVO[];
+            rows?: BizCutoutOrderBeanVO[];
+          }
+      >
+    >('/v1/bizCutoutOrder/findPageBySearch', payload, config);
   },
 };

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Circle, Defs, Path, RadialGradient, Stop } from "react-native-svg";
 import IconDp from "@/assets/svgs/icon_dp.svg";
 import IconSd from "@/assets/svgs/icon_sd.svg";
+import IconVip from "@/assets/svgs/icon_vip.svg";
 import IconZs from "@/assets/svgs/icon_zs.svg";
 import { BottomSheetModal } from "@/components/ui/bottom-sheet-modal";
 import { useBottomSafeSpacing } from "@/hooks/use-bottom-safe-spacing";
@@ -78,6 +79,8 @@ function PackageBadgeIcon({ uri, size }: { uri?: string; size: number }) {
 
 export function CutoutPurchaseScreen() {
   const {
+    isMineEntry,
+    remainingCutoutCount,
     status,
     errorMessage,
     reload,
@@ -89,6 +92,7 @@ export function CutoutPurchaseScreen() {
     setNoticesVisible,
     paying,
     handleBack,
+    handleOpenRechargeRecords,
     purchase,
   } = useCutoutPurchaseLogic();
   const { scaleSize: s } = useDesignScale();
@@ -152,29 +156,143 @@ export function CutoutPurchaseScreen() {
         >
           抠图权益
         </Text>
+        {isMineEntry ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="充值记录"
+            disabled={paying}
+            hitSlop={10}
+            onPress={handleOpenRechargeRecords}
+            style={{
+              position: "absolute",
+              right: s(20),
+              height: s(24),
+              justifyContent: "center",
+              opacity: paying ? 0.45 : 1,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: s(14),
+                lineHeight: s(18),
+                fontWeight: "300",
+                color: "#000000",
+                includeFontPadding: false,
+              }}
+            >
+              充值记录
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: s(16) }}
       >
-        <View
-          style={{
-            width: "100%",
-            height: s(155),
-            backgroundColor: "#F2F3F5",
-            overflow: "hidden",
-          }}
-        >
-          {content.bannerUri && !bannerLoadFailed ? (
-            <Image
-              source={{ uri: content.bannerUri }}
-              resizeMode="cover"
-              onError={() => setBannerLoadFailed(true)}
-              style={{ width: "100%", height: "100%" }}
-            />
-          ) : null}
-        </View>
+        {isMineEntry ? (
+          <View
+            style={{
+              marginHorizontal: s(20),
+              marginTop: s(10),
+              height: s(72),
+              borderRadius: s(16),
+              backgroundColor: "#18181B",
+              overflow: "hidden",
+              position: "relative",
+              flexDirection: "row",
+              alignItems: "center",
+              paddingHorizontal: s(20),
+            }}
+          >
+            <Svg
+              pointerEvents="none"
+              width={s(200)}
+              height={s(200)}
+              viewBox="0 0 200 200"
+              style={{ position: "absolute", right: s(-52), top: s(-96) }}
+            >
+              <Defs>
+                <RadialGradient id="cutout-purchase-vip-glow" cx="50%" cy="50%" rx="50%" ry="50%">
+                  <Stop offset="0" stopColor="#CAA44C" stopOpacity="0.17" />
+                  <Stop offset="0.45" stopColor="#CAA44C" stopOpacity="0.10" />
+                  <Stop offset="0.75" stopColor="#CAA44C" stopOpacity="0.04" />
+                  <Stop offset="1" stopColor="#CAA44C" stopOpacity="0" />
+                </RadialGradient>
+              </Defs>
+              <Circle cx="100" cy="100" r="100" fill="url(#cutout-purchase-vip-glow)" />
+            </Svg>
+
+            <View
+              style={{
+                width: s(32),
+                height: s(32),
+                borderRadius: s(16),
+                backgroundColor: "rgba(218, 182, 106, 0.15)",
+                alignItems: "center",
+                justifyContent: "center",
+                marginRight: s(10),
+              }}
+            >
+              <IconVip width={s(16)} height={s(16)} />
+            </View>
+
+            <Text
+              numberOfLines={1}
+              style={{
+                flex: 1,
+                color: "rgba(255, 255, 255, 0.55)",
+                fontSize: s(13),
+                lineHeight: s(20),
+                includeFontPadding: false,
+              }}
+            >
+              剩余抠图次数
+            </Text>
+
+            <View style={{ flexDirection: "row", alignItems: "baseline", gap: s(4) }}>
+              <Text
+                style={{
+                  color: "#DAB66A",
+                  fontSize: s(26),
+                  lineHeight: s(28),
+                  fontWeight: "700",
+                  includeFontPadding: false,
+                }}
+              >
+                {remainingCutoutCount}
+              </Text>
+              <Text
+                style={{
+                  color: "rgba(255, 255, 255, 0.55)",
+                  fontSize: s(13),
+                  lineHeight: s(18),
+                  includeFontPadding: false,
+                }}
+              >
+                次
+              </Text>
+            </View>
+          </View>
+        ) : (
+          <View
+            style={{
+              width: "100%",
+              height: s(155),
+              backgroundColor: "#F2F3F5",
+              overflow: "hidden",
+            }}
+          >
+            {content.bannerUri && !bannerLoadFailed ? (
+              <Image
+                source={{ uri: content.bannerUri }}
+                resizeMode="cover"
+                onError={() => setBannerLoadFailed(true)}
+                style={{ width: "100%", height: "100%" }}
+              />
+            ) : null}
+          </View>
+        )}
 
         {status === "loading" ? (
           <View style={{ paddingVertical: s(64), alignItems: "center", justifyContent: "center" }}>
@@ -203,7 +321,7 @@ export function CutoutPurchaseScreen() {
           </View>
         ) : (
           <>
-            <View style={{ paddingHorizontal: s(20), marginTop: s(12) }}>
+            <View style={{ paddingHorizontal: s(20), marginTop: isMineEntry ? s(20) : s(12) }}>
               {content.packages.map((item) => {
                 const isSelected = selectedId === item.id;
                 return (

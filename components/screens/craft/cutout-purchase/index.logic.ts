@@ -1,12 +1,13 @@
 import { usePreventRemove } from '@react-navigation/native';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 
 import { getAccessToken } from '@/api';
 import { showGlobalToast } from '@/components/ui/toast-service';
 import {
   getCutoutCount,
   markCutoutPurchaseReturned,
+  subscribeCutoutCount,
   syncCutoutCount,
 } from '@/features/diy/cutout-session';
 import { isWechatPayPendingConfirmationError } from '@/features/wechat/client';
@@ -40,7 +41,15 @@ async function waitForCutoutCreditSync(beforeCount: number, maxAttempts: number,
 
 export function useCutoutPurchaseLogic() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ source?: string | string[] }>();
+  const source = Array.isArray(params.source) ? params.source[0] : params.source;
+  const isMineEntry = source === 'mine';
   const currentReturnTo = useCurrentRouteReturnTo();
+  const remainingCutoutCount = useSyncExternalStore(
+    subscribeCutoutCount,
+    getCutoutCount,
+    getCutoutCount
+  );
   const [status, setStatus] = useState<LoadStatus>('loading');
   const [errorMessage, setErrorMessage] = useState<string>();
   const [content, setContent] = useState<CutoutPurchaseContent>(INITIAL_CONTENT);
@@ -52,6 +61,14 @@ export function useCutoutPurchaseLogic() {
   const requestIdRef = useRef(0);
 
   usePreventRemove(paying, () => undefined);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (isMineEntry && getAccessToken()) {
+        void syncCutoutCount({ force: true });
+      }
+    }, [isMineEntry])
+  );
 
   const load = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -94,7 +111,12 @@ export function useCutoutPurchaseLogic() {
   const selected =
     content.packages.find((item) => item.id === selectedId) ?? content.packages[0];
 
-  const navigateBackAfterPayment = useCallback(() => {
+  const handlePaymentSuccess = useCallback(() => {
+    if (isMineEntry) {
+      showGlobalToast('购买成功');
+      return;
+    }
+
     leavingAfterPaymentRef.current = true;
     markCutoutPurchaseReturned();
     showGlobalToast('购买成功');
@@ -102,6 +124,13 @@ export function useCutoutPurchaseLogic() {
     requestAnimationFrame(() => {
       router.back();
     });
+  }, [isMineEntry, router]);
+
+  const handleOpenRechargeRecords = useCallback(() => {
+    if (payingRef.current || leavingAfterPaymentRef.current) {
+      return;
+    }
+    router.push('/cutout-recharge-records' as Href);
   }, [router]);
 
   const handleBack = useCallback(() => {
@@ -120,7 +149,7 @@ export function useCutoutPurchaseLogic() {
       router.push({
         pathname: '/mine-login',
         params: {
-          returnTo: currentReturnTo || '/cutout-purchase',
+          returnTo: currentReturnTo || (isMineEntry ? '/cutout-purchase?source=mine' : '/cutout-purchase'),
         },
       });
       return;
@@ -134,13 +163,13 @@ export function useCutoutPurchaseLogic() {
 
       await purchaseCutoutPackage(selected.id);
       await waitForCutoutCreditSync(beforeCount, 5, 800);
-      navigateBackAfterPayment();
+      handlePaymentSuccess();
       return;
     } catch (error) {
       if (isWechatPayPendingConfirmationError(error)) {
         const synced = await waitForCutoutCreditSync(beforeCount, 6, 1000);
         if (synced) {
-          navigateBackAfterPayment();
+          handlePaymentSuccess();
           return;
         }
         showGlobalToast('未收到微信支付结果，请稍后确认剩余次数');
@@ -162,6 +191,8 @@ export function useCutoutPurchaseLogic() {
 
   return {
     router,
+    isMineEntry,
+    remainingCutoutCount,
     status,
     errorMessage,
     reload: load,
@@ -173,6 +204,7 @@ export function useCutoutPurchaseLogic() {
     setNoticesVisible,
     paying,
     handleBack,
+    handleOpenRechargeRecords,
     purchase,
   };
 }

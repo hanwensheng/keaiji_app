@@ -668,3 +668,32 @@ export type BizCutoutBean = {
 export type BizCutoutOrderSaveAO = {
   setmenuId: ApiId;
 };
+
+export type BizCutoutOrderFindPageAO = {
+  pageNum: number;
+  pageSize: number;
+};
+
+export type BizCutoutOrderBeanVO = {
+  cancelTime?: string | null;
+  closeTime?: string | null;
+  finishTime?: string | null;
+  gmtCreate?: string | null;
+  gmtModified?: string | null;
+  isDelete?: number | null;
+  orderNo?: string | null;
+  orderPrice?: number | null;
+  orderStatus?: number | null;
+  payPrice?: number | null;
+  payStatus?: number | null;
+  payTime?: string | null;
+  pkId?: ApiId;
+  setmenuCount?: number | null;
+  setmenuId?: ApiId;
+  setmenuName?: string | null;
+  setmenuPrice?: number | null;
+  userEmail?: string | null;
+  userId?: ApiId;
+  userImg?: string | null;
+  userName?: string | null;
+};

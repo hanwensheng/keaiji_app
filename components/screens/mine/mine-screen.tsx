@@ -1,21 +1,31 @@
-import { useEffect, useState } from "react";
-import { useRouter } from "expo-router";
+import { type FC, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useFocusEffect, useRouter, type Href } from "expo-router";
 import { Image, Pressable, Text, View } from "react-native";
+import Svg, { Circle, Defs, RadialGradient, Stop, type SvgProps } from "react-native-svg";
 
+import IconDfh from "@/assets/svgs/icon_dfh.svg";
+import IconDsh from "@/assets/svgs/icon_dsh.svg";
+import IconDz from "@/assets/svgs/icon_dz.svg";
+import IconDzf from "@/assets/svgs/icon_dzf.svg";
+import IconKf from "@/assets/svgs/icon_kf.svg";
+import IconRight from "@/assets/svgs/icon_right.svg";
+import IconVip from "@/assets/svgs/icon_vip.svg";
+import IconYwc from "@/assets/svgs/icon_ywc.svg";
 import {
   ContactServiceSheet,
   MINE_AVATAR_PLACEHOLDER_SOURCE,
   MineChevronIcon,
-  MineCompletedOrderIcon,
-  MinePendingPaymentIcon,
-  MinePendingReceiveIcon,
-  MinePendingShipmentIcon,
   MineSettingsIcon,
   MineCard,
   MinePageShell,
   MinePrimaryButton,
 } from "@/components/mine";
 import { useAccountProfile } from "@/features/account";
+import {
+  getCutoutCount,
+  subscribeCutoutCount,
+  syncCutoutCount,
+} from "@/features/diy/cutout-session";
 import {
   DEFAULT_SERVICE_EMAIL,
   DEFAULT_SERVICE_PHONE,
@@ -26,25 +36,22 @@ import { useCurrentRouteReturnTo } from "@/hooks/use-current-route-return-to";
 import { useDesignScale } from "@/hooks/use-design-scale";
 
 const ORDER_STATUS_ITEMS = [
-  { key: "pending-payment", label: "待付款", icon: MinePendingPaymentIcon },
-  { key: "pending-shipment", label: "待发货", icon: MinePendingShipmentIcon },
-  { key: "pending-receive", label: "待收货", icon: MinePendingReceiveIcon },
-  { key: "completed", label: "已完成", icon: MineCompletedOrderIcon },
+  { key: "pending-payment", label: "待支付", Icon: IconDzf },
+  { key: "pending-shipment", label: "待发货", Icon: IconDfh },
+  { key: "pending-receive", label: "待收货", Icon: IconDsh },
+  { key: "completed", label: "已完成", Icon: IconYwc },
 ] as const;
 const MINE_HOME_CARD_RADIUS = 16;
-const MINE_ORDER_STATUS_ICON_SIZE = 28;
-const MINE_ORDER_CARD_HORIZONTAL_PADDING = 20;
-const MINE_ORDER_CARD_TOP_PADDING = 18;
-const MINE_ORDER_CARD_BOTTOM_PADDING = 14;
-const MINE_ORDER_CARD_HEADER_GAP = 14;
-const MINE_ORDER_STATUS_LABEL_GAP = 8;
-const MINE_ORDER_STATUS_TOUCH_HEIGHT = 64;
 
 function MineHomeListRow({
   title,
+  Icon,
+  showDivider = false,
   onPress,
 }: {
   title: string;
+  Icon: FC<SvgProps>;
+  showDivider?: boolean;
   onPress: () => void;
 }) {
   const { scaleSize } = useDesignScale();
@@ -54,22 +61,54 @@ function MineHomeListRow({
       accessibilityRole="button"
       onPress={onPress}
       style={{
-        height: scaleSize(51),
+        height: scaleSize(60),
         flexDirection: "row",
         alignItems: "center",
+        paddingLeft: scaleSize(12),
       }}
     >
-      <Text
+      <View
         style={{
-          flex: 1,
-          color: "#222222",
-          fontSize: scaleSize(13),
-          fontWeight: "400",
+          width: scaleSize(36),
+          height: scaleSize(36),
+          borderRadius: scaleSize(18),
+          backgroundColor: "rgba(201, 154, 70, 0.1)",
+          alignItems: "center",
+          justifyContent: "center",
+          marginRight: scaleSize(10),
         }}
       >
-        {title}
-      </Text>
-      <MineChevronIcon size={scaleSize(14)} color="#222222" />
+        <Icon width={scaleSize(16)} height={scaleSize(16)} />
+      </View>
+
+      <View
+        style={{
+          flex: 1,
+          height: "100%",
+          flexDirection: "row",
+          alignItems: "center",
+          paddingRight: scaleSize(18),
+          borderBottomWidth: showDivider ? 1 : 0,
+          borderBottomColor: "rgba(0, 0, 0, 0.05)",
+        }}
+      >
+        <Text
+          style={{
+            flex: 1,
+            color: "#000000",
+            fontSize: scaleSize(12),
+            lineHeight: scaleSize(18),
+            fontWeight: "400",
+            includeFontPadding: false,
+          }}
+        >
+          {title}
+        </Text>
+        <MineChevronIcon
+          size={scaleSize(15)}
+          color="rgba(28, 28, 30, 0.3)"
+        />
+      </View>
     </Pressable>
   );
 }
@@ -150,8 +189,35 @@ export function MineScreen() {
   const showInitialPlaceholder = !profile && loading;
   const showLoggedOutState = Boolean(loggedOutProfile);
   const showLoggedInState = Boolean(loggedInProfile);
+  const isLoggedIn = Boolean(loggedInProfile);
   const [contactSheetVisible, setContactSheetVisible] = useState(false);
   const [servicePhone, setServicePhone] = useState(DEFAULT_SERVICE_PHONE);
+  const remainingCutoutCount = useSyncExternalStore(
+    subscribeCutoutCount,
+    getCutoutCount,
+    getCutoutCount,
+  );
+  const hasCutoutCredits = remainingCutoutCount > 0;
+  const awaitingCutoutPurchaseReturnRef = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!isLoggedIn) {
+        return;
+      }
+      const returnedFromPurchase = awaitingCutoutPurchaseReturnRef.current;
+      awaitingCutoutPurchaseReturnRef.current = false;
+      void syncCutoutCount(returnedFromPurchase ? { force: true } : undefined);
+    }, [isLoggedIn]),
+  );
+
+  const handleOpenCutoutPurchase = () => {
+    awaitingCutoutPurchaseReturnRef.current = true;
+    router.push({
+      pathname: "/cutout-purchase",
+      params: { source: "mine" },
+    } as Href);
+  };
 
   const handleOpenOrders = (
     tab?: (typeof ORDER_STATUS_ITEMS)[number]["key"] | "all",
@@ -208,6 +274,7 @@ export function MineScreen() {
       <MinePageShell
         title=""
         headerVariant="none"
+        backgroundColor="#F7F8FA"
         bodyPaddingHorizontal={20}
         bodyPaddingTop={40}
         showBack={false}
@@ -301,14 +368,16 @@ export function MineScreen() {
               <View
                 style={{
                   flex: 1,
-                  marginLeft: scaleSize(20),
+                  marginLeft: scaleSize(16),
                 }}
               >
                 <Text
                   style={{
                     color: "#222222",
-                    fontSize: scaleSize(18),
-                    fontWeight: "700",
+                    fontSize: scaleSize(20),
+                    lineHeight: scaleSize(24),
+                    fontWeight: "500",
+                    includeFontPadding: false,
                   }}
                 >
                   {loggedInProfile?.nickname}
@@ -316,12 +385,14 @@ export function MineScreen() {
 
                 <Text
                   style={{
-                    marginTop: scaleSize(4),
+                    marginTop: scaleSize(10),
                     color: "#666666",
                     fontSize: scaleSize(12),
+                    lineHeight: scaleSize(16),
+                    includeFontPadding: false,
                   }}
                 >
-                  ID：{loggedInProfile?.userId}
+                  ID : {loggedInProfile?.userId}
                 </Text>
               </View>
 
@@ -339,14 +410,211 @@ export function MineScreen() {
               </Pressable>
             </View>
 
+            <Pressable
+              onPress={handleOpenCutoutPurchase}
+              accessibilityRole="button"
+              accessibilityLabel={
+                hasCutoutCredits ? "抠图权益详情" : "立即充值抠图权益"
+              }
+              style={{
+                marginTop: scaleSize(20),
+                borderRadius: scaleSize(16),
+                backgroundColor: "#18181B",
+                overflow: "hidden",
+                position: "relative",
+              }}
+            >
+              <Svg
+                pointerEvents="none"
+                width={scaleSize(220)}
+                height={scaleSize(220)}
+                viewBox="0 0 220 220"
+                style={{
+                  position: "absolute",
+                  right: scaleSize(-74),
+                  top: scaleSize(-84),
+                }}
+              >
+                <Defs>
+                  <RadialGradient
+                    id="mine-cutout-vip-glow"
+                    cx="50%"
+                    cy="50%"
+                    rx="50%"
+                    ry="50%"
+                  >
+                    <Stop offset="0" stopColor="#CAA44C" stopOpacity="0.28" />
+                    <Stop
+                      offset="0.45"
+                      stopColor="#CAA44C"
+                      stopOpacity="0.16"
+                    />
+                    <Stop
+                      offset="0.75"
+                      stopColor="#CAA44C"
+                      stopOpacity="0.06"
+                    />
+                    <Stop offset="1" stopColor="#CAA44C" stopOpacity="0" />
+                  </RadialGradient>
+                </Defs>
+                <Circle
+                  cx="110"
+                  cy="110"
+                  r="110"
+                  fill="url(#mine-cutout-vip-glow)"
+                />
+              </Svg>
+
+              <View
+                style={{
+                  height: scaleSize(76),
+                  flexDirection: "row",
+                  alignItems: "center",
+                  paddingHorizontal: scaleSize(20),
+                }}
+              >
+                <View
+                  style={{
+                    width: scaleSize(32),
+                    height: scaleSize(32),
+                    borderRadius: scaleSize(16),
+                    backgroundColor: "rgba(218, 182, 106, 0.15)",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginRight: scaleSize(8),
+                  }}
+                >
+                  <IconVip width={scaleSize(16)} height={scaleSize(16)} />
+                </View>
+
+                <View style={{ flex: 1, marginRight: scaleSize(8) }}>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: "#FFFFFF",
+                      fontSize: scaleSize(15),
+                      lineHeight: scaleSize(19),
+                      fontWeight: "700",
+                      includeFontPadding: false,
+                    }}
+                  >
+                    轻松抠图 更便捷
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: hasCutoutCredits
+                        ? "rgba(255, 255, 255, 0.31)"
+                        : "rgba(255, 255, 255, 0.5)",
+                      fontSize: scaleSize(11),
+                      lineHeight: scaleSize(14),
+                      fontWeight: "400",
+                      marginTop: scaleSize(3),
+                      includeFontPadding: false,
+                    }}
+                  >
+                    开通即享-智能抠图权益
+                  </Text>
+                </View>
+
+                <View
+                  style={{
+                    height: scaleSize(36),
+                    borderRadius: scaleSize(18),
+                    backgroundColor: "#DAB66A",
+                    paddingLeft: scaleSize(16),
+                    paddingRight: scaleSize(12),
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: scaleSize(4),
+                    minWidth: hasCutoutCredits ? undefined : scaleSize(96),
+                    flexShrink: 0,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: "#18181B",
+                      fontSize: scaleSize(13),
+                      lineHeight: scaleSize(16.25),
+                      fontWeight: "500",
+                      includeFontPadding: false,
+                    }}
+                  >
+                    {hasCutoutCredits ? "详情" : "立即充值"}
+                  </Text>
+                  <IconRight width={scaleSize(12)} height={scaleSize(12)} />
+                </View>
+              </View>
+
+              {hasCutoutCredits ? (
+                <>
+                  <View
+                    style={{
+                      marginHorizontal: scaleSize(20),
+                      height: 0.5,
+                      backgroundColor: "rgba(255, 255, 255, 0.34)",
+                    }}
+                  />
+                  <View
+                    style={{
+                      height: scaleSize(55),
+                      paddingHorizontal: scaleSize(20),
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: "rgba(255, 255, 255, 0.55)",
+                        fontSize: scaleSize(13),
+                        lineHeight: scaleSize(20),
+                        includeFontPadding: false,
+                      }}
+                    >
+                      剩余抠图次数
+                    </Text>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "baseline",
+                        gap: scaleSize(4),
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: "#DAB66A",
+                          fontSize: scaleSize(26),
+                          lineHeight: scaleSize(28),
+                          fontWeight: "700",
+                          includeFontPadding: false,
+                        }}
+                      >
+                        {remainingCutoutCount}
+                      </Text>
+                      <Text
+                        style={{
+                          color: "rgba(255, 255, 255, 0.55)",
+                          fontSize: scaleSize(13),
+                          lineHeight: scaleSize(18),
+                          includeFontPadding: false,
+                        }}
+                      >
+                        次
+                      </Text>
+                    </View>
+                  </View>
+                </>
+              ) : null}
+            </Pressable>
+
             <MineCard
               style={{
-                marginTop: scaleSize(40),
-                paddingHorizontal: scaleSize(
-                  MINE_ORDER_CARD_HORIZONTAL_PADDING,
-                ),
-                paddingTop: scaleSize(MINE_ORDER_CARD_TOP_PADDING),
-                paddingBottom: scaleSize(MINE_ORDER_CARD_BOTTOM_PADDING),
+                marginTop: scaleSize(20),
+                paddingHorizontal: scaleSize(12),
+                paddingTop: scaleSize(12),
+                paddingBottom: scaleSize(14),
                 ...mineHomeCardSurface,
               }}
             >
@@ -355,14 +623,15 @@ export function MineScreen() {
                   flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  marginBottom: scaleSize(MINE_ORDER_CARD_HEADER_GAP),
                 }}
               >
                 <Text
                   style={{
-                    color: "#222222",
-                    fontSize: scaleSize(13),
+                    color: "#000000",
+                    fontSize: scaleSize(14),
+                    lineHeight: scaleSize(22),
                     fontWeight: "400",
+                    includeFontPadding: false,
                   }}
                 >
                   我的订单
@@ -374,13 +643,14 @@ export function MineScreen() {
                     flexDirection: "row",
                     alignItems: "center",
                     paddingLeft: scaleSize(8),
-                    marginRight: scaleSize(-1),
                   }}
                 >
                   <Text
                     style={{
-                      color: "#666666",
+                      color: "rgba(0, 0, 0, 0.5)",
                       fontSize: scaleSize(12),
+                      lineHeight: scaleSize(22),
+                      includeFontPadding: false,
                     }}
                   >
                     全部
@@ -388,98 +658,103 @@ export function MineScreen() {
                   <View
                     style={{
                       marginLeft: scaleSize(4),
-                      height: scaleSize(12),
                       justifyContent: "center",
                     }}
                   >
-                    <MineChevronIcon size={scaleSize(14)} color="#666666" />
+                    <MineChevronIcon
+                      size={scaleSize(14)}
+                      color="rgba(28, 28, 30, 0.5)"
+                    />
                   </View>
                 </Pressable>
               </View>
 
               <View
                 style={{
+                  marginTop: scaleSize(12),
                   flexDirection: "row",
                   justifyContent: "space-around",
                 }}
               >
-                {ORDER_STATUS_ITEMS.map((item) => (
-                  <Pressable
-                    key={item.key}
-                    accessibilityRole="button"
-                    onPress={() => handleOpenOrders(item.key)}
-                    style={{
-                      // flex: 1,
-                      alignItems: "center",
-                      minHeight: scaleSize(MINE_ORDER_STATUS_TOUCH_HEIGHT),
-                      // justifyContent: "space-between",
-                      // paddingTop: scaleSize(2),
-                      paddingLeft: scaleSize(2),
-                      paddingRight: scaleSize(2),
-                    }}
-                  >
-                    <View>
-                      <item.icon
-                        size={scaleSize(MINE_ORDER_STATUS_ICON_SIZE)}
-                      />
-                      {orderCounts[item.key] > 0 ? (
-                        <View
-                          style={{
-                            position: "absolute",
-                            top: scaleSize(-7),
-                            right: scaleSize(-7),
-                            minWidth: scaleSize(14),
-                            height: scaleSize(14),
-                            paddingHorizontal: scaleSize(4),
-                            borderRadius: 999,
-                            backgroundColor: "#FF4343",
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <Text
-                            style={{
-                              color: "#FFFFFF",
-                              fontSize: scaleSize(8),
-                              fontWeight: "600",
-                            }}
-                          >
-                            {orderCounts[item.key]}
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
-
-                    <Text
+                {ORDER_STATUS_ITEMS.map((item) => {
+                  const { Icon } = item;
+                  return (
+                    <Pressable
+                      key={item.key}
+                      accessibilityRole="button"
+                      onPress={() => handleOpenOrders(item.key)}
                       style={{
-                        marginTop: scaleSize(MINE_ORDER_STATUS_LABEL_GAP),
-                        color: "#222222",
-                        fontSize: scaleSize(12),
+                        flex: 1,
+                        alignItems: "center",
+                        paddingVertical: scaleSize(2),
                       }}
                     >
-                      {item.label}
-                    </Text>
-                  </Pressable>
-                ))}
+                      <View>
+                        <Icon width={scaleSize(24)} height={scaleSize(24)} />
+                        {orderCounts[item.key] > 0 ? (
+                          <View
+                            style={{
+                              position: "absolute",
+                              top: scaleSize(-7),
+                              right: scaleSize(-7),
+                              minWidth: scaleSize(14),
+                              height: scaleSize(14),
+                              paddingHorizontal: scaleSize(4),
+                              borderRadius: 999,
+                              backgroundColor: "#FF4343",
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}
+                          >
+                            <Text
+                              style={{
+                                color: "#FFFFFF",
+                                fontSize: scaleSize(8),
+                                fontWeight: "600",
+                              }}
+                            >
+                              {orderCounts[item.key]}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+
+                      <Text
+                        style={{
+                          marginTop: scaleSize(8),
+                          color: "rgba(0, 0, 0, 0.7)",
+                          fontSize: scaleSize(11),
+                          lineHeight: scaleSize(16),
+                          includeFontPadding: false,
+                        }}
+                      >
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
             </MineCard>
 
             <MineCard
               style={{
-                marginTop: scaleSize(12),
-                // height: scaleSize(174),
-                paddingHorizontal: scaleSize(17),
-                paddingTop: scaleSize(10),
-                paddingBottom: scaleSize(11),
+                marginTop: scaleSize(20),
+                paddingHorizontal: 0,
+                paddingTop: 0,
+                paddingBottom: 0,
                 ...mineHomeCardSurface,
               }}
             >
               <MineHomeListRow
                 title="地址管理"
+                Icon={IconDz}
+                showDivider
                 onPress={() => router.push("/mine-addresses")}
               />
               <MineHomeListRow
                 title="联系客服"
+                Icon={IconKf}
+                showDivider={false}
                 onPress={() => setContactSheetVisible(true)}
               />
               {/* <MineHomeListRow title="优惠券" onPress={() => router.push('/mine-coupons')} /> */}
