@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
+import IconDp from "@/assets/svgs/icon_dp.svg";
+import IconSd from "@/assets/svgs/icon_sd.svg";
+import IconZs from "@/assets/svgs/icon_zs.svg";
 import { BottomSheetModal } from "@/components/ui/bottom-sheet-modal";
 import { useBottomSafeSpacing } from "@/hooks/use-bottom-safe-spacing";
 import { useDesignScale } from "@/hooks/use-design-scale";
@@ -47,42 +50,6 @@ function BadgeCrownIcon({ size }: { size: number }) {
       <Path
         d="M2.29167 7.33333L1.375 2.29167L3.89583 4.58333L5.5 1.83333L7.10417 4.58333L9.625 2.29167L8.70833 7.33333H2.29167ZM8.70833 8.70833C8.70833 8.98333 8.525 9.16667 8.25 9.16667H2.75C2.475 9.16667 2.29167 8.98333 2.29167 8.70833V8.25H8.70833V8.70833Z"
         fill="#000000"
-      />
-    </Svg>
-  );
-}
-
-/** 快速抠图图标（assets/svgs/icon_sd.svg）。 */
-function FeatureSpeedIcon({ size }: { size: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
-      <Path
-        d="M9.16667 7.89232V9.16732H12.3L10.8333 12.109V10.834H7.7L9.16667 7.89232ZM10.8333 0.833984L5 12.5007H9.16667V19.1673L15 7.50065H10.8333V0.833984Z"
-        fill="#3F3F46"
-      />
-    </Svg>
-  );
-}
-
-/** 高清输出图标（assets/svgs/icon_zs.svg）。 */
-function FeatureQualityIcon({ size }: { size: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
-      <Path
-        d="M13.3333 7.49935H15.8333L11.6666 13.3327M8.33329 7.49935H11.6666L9.99996 14.166M4.16663 7.49935H6.66663L8.33329 13.3327M12.5 3.33268H14.1666L15.8333 5.83268H13.3333M9.16663 3.33268H10.8333L11.6666 5.83268H8.33329M5.83329 3.33268H7.49996L6.66663 5.83268H4.16663M4.99996 1.66602L1.66663 6.66602L9.99996 18.3327L18.3333 6.66602L15 1.66602H4.99996Z"
-        fill="#3F3F46"
-      />
-    </Svg>
-  );
-}
-
-/** 安全可靠图标（assets/svgs/icon_dp.svg）。 */
-function FeatureSecurityIcon({ size }: { size: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
-      <Path
-        d="M17.5 9.16732C17.5 13.7923 14.3 18.1173 10 19.1673C5.7 18.1173 2.5 13.7923 2.5 9.16732V4.16732L10 0.833984L17.5 4.16732V9.16732ZM10 17.5006C13.125 16.6673 15.8333 12.9507 15.8333 9.35065V5.25065L10 2.65065L4.16667 5.25065V9.35065C4.16667 12.9507 6.875 16.6673 10 17.5006ZM8.33333 14.1673L5 10.834L6.175 9.65898L8.33333 11.809L13.825 6.31732L15 7.50065"
-        fill="#3F3F46"
       />
     </Svg>
   );
@@ -141,9 +108,9 @@ export function CutoutPurchaseScreen() {
       : [{ kind: "paragraph", text: "暂无购买须知" }];
 
   const featureItems = [
-    { key: "speed", label: "快速抠图", Icon: FeatureSpeedIcon },
-    { key: "quality", label: "高清输出", Icon: FeatureQualityIcon },
-    { key: "security", label: "安全可靠", Icon: FeatureSecurityIcon },
+    { key: "speed", label: "快速抠图", Icon: IconSd },
+    { key: "quality", label: "高清输出", Icon: IconZs },
+    { key: "security", label: "安全可靠", Icon: IconDp },
   ];
 
   return (
@@ -404,7 +371,7 @@ export function CutoutPurchaseScreen() {
                         gap: s(8),
                       }}
                     >
-                      <Icon size={s(20)} />
+                      <Icon width={s(20)} height={s(20)} />
                       <Text
                         style={{
                           fontSize: s(12),

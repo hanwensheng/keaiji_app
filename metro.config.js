@@ -1,7 +1,25 @@
 const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
+const { transformer, resolver } = config;
 
-config.resolver.assetExts.push('bundle', 'md', 'tif', 'tiff', 'glb', 'hdr');
+config.transformer = {
+  ...transformer,
+  babelTransformerPath: require.resolve('react-native-svg-transformer/expo'),
+};
+
+config.resolver = {
+  ...resolver,
+  assetExts: [
+    ...resolver.assetExts.filter((ext) => ext !== 'svg'),
+    'bundle',
+    'md',
+    'tif',
+    'tiff',
+    'glb',
+    'hdr',
+  ],
+  sourceExts: [...resolver.sourceExts, 'svg'],
+};
 
 module.exports = config;
