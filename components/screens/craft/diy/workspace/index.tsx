@@ -129,11 +129,18 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   } = useDiyWorkspaceLogic({ mode });
   const remainingCutoutCount = useSyncExternalStore(subscribeCutoutCount, getCutoutCount, getCutoutCount);
   const openCutoutPurchase = useRef(false);
+  const awaitingCutoutPurchaseReturnRef = useRef(false);
   const pendingCutoutUri = useRef<string | undefined>(undefined);
   const startSelectedImageCutoutRef = useRef(selectedImageCutout.start);
   startSelectedImageCutoutRef.current = selectedImageCutout.start;
   useFocusEffect(useCallback(() => {
-    if (consumeCutoutPurchaseReturn()) {
+    const purchased = consumeCutoutPurchaseReturn();
+    const returnedFromPurchase = awaitingCutoutPurchaseReturnRef.current;
+    awaitingCutoutPurchaseReturnRef.current = false;
+    if (purchased || returnedFromPurchase) {
+      void syncCutoutCount({ force: true });
+    }
+    if (purchased) {
       startSelectedImageCutoutRef.current();
     }
   }, []));
@@ -477,7 +484,7 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         handleSelectFineEditorRulerMode={handleSelectFineEditorRulerMode}
         setActiveFineEditorTool={setActiveFineEditorTool}
         handleCutoutSelectedImage={() => {
-          void syncCutoutCount();
+          void syncCutoutCount({ force: true });
           handleCutoutSelectedImage();
         }}
         handleOpenImageOutline={handleOpenImageOutline}
@@ -529,8 +536,15 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         onClose={selectedImageCutout.dismiss}
         onRecharge={() => { openCutoutPurchase.current = true; selectedImageCutout.dismiss(); }}
         onAfterClose={() => {
-          if (openCutoutPurchase.current) { openCutoutPurchase.current = false; router.push('/cutout-purchase' as Href); }
-          else if (pendingCutoutUri.current) { const uri = pendingCutoutUri.current; pendingCutoutUri.current = undefined; void selectedImageCutout.run(uri); }
+          if (openCutoutPurchase.current) {
+            openCutoutPurchase.current = false;
+            awaitingCutoutPurchaseReturnRef.current = true;
+            router.push('/cutout-purchase' as Href);
+          } else if (pendingCutoutUri.current) {
+            const uri = pendingCutoutUri.current;
+            pendingCutoutUri.current = undefined;
+            void selectedImageCutout.run(uri);
+          }
         }}
         onStart={() => { pendingCutoutUri.current = selectedImageCutout.state?.sourceUri; selectedImageCutout.dismiss(); }}
       />

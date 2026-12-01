@@ -48,6 +48,7 @@ export function useCutoutPurchaseLogic() {
   const [noticesVisible, setNoticesVisible] = useState(false);
   const [paying, setPaying] = useState(false);
   const payingRef = useRef(false);
+  const leavingAfterPaymentRef = useRef(false);
   const requestIdRef = useRef(0);
 
   usePreventRemove(paying, () => undefined);
@@ -93,15 +94,25 @@ export function useCutoutPurchaseLogic() {
   const selected =
     content.packages.find((item) => item.id === selectedId) ?? content.packages[0];
 
+  const navigateBackAfterPayment = useCallback(() => {
+    leavingAfterPaymentRef.current = true;
+    markCutoutPurchaseReturned();
+    showGlobalToast('购买成功');
+    setPaying(false);
+    requestAnimationFrame(() => {
+      router.back();
+    });
+  }, [router]);
+
   const handleBack = useCallback(() => {
-    if (payingRef.current) {
+    if (payingRef.current || leavingAfterPaymentRef.current) {
       return;
     }
     router.back();
   }, [router]);
 
   const purchase = async () => {
-    if (!selected || payingRef.current) {
+    if (!selected || payingRef.current || leavingAfterPaymentRef.current) {
       return;
     }
 
@@ -122,17 +133,14 @@ export function useCutoutPurchaseLogic() {
       setPaying(true);
 
       await purchaseCutoutPackage(selected.id);
-      await waitForCutoutCreditSync(beforeCount, 3, 800);
-      markCutoutPurchaseReturned();
-      showGlobalToast('购买成功');
-      router.back();
+      await waitForCutoutCreditSync(beforeCount, 5, 800);
+      navigateBackAfterPayment();
+      return;
     } catch (error) {
       if (isWechatPayPendingConfirmationError(error)) {
-        const synced = await waitForCutoutCreditSync(beforeCount, 4, 1000);
+        const synced = await waitForCutoutCreditSync(beforeCount, 6, 1000);
         if (synced) {
-          markCutoutPurchaseReturned();
-          showGlobalToast('购买成功');
-          router.back();
+          navigateBackAfterPayment();
           return;
         }
         showGlobalToast('未收到微信支付结果，请稍后确认剩余次数');
@@ -145,8 +153,10 @@ export function useCutoutPurchaseLogic() {
           : '支付失败，请稍后重试'
       );
     } finally {
-      payingRef.current = false;
-      setPaying(false);
+      if (!leavingAfterPaymentRef.current) {
+        payingRef.current = false;
+        setPaying(false);
+      }
     }
   };
 
