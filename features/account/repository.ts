@@ -15,6 +15,7 @@ import { suspendDiyDraftSession, switchDiyDraftAccount, cancelGuestDiyLogin, isD
 import { setLatestLoginReturnTo } from './login-return-to';
 import { resetMaterialCopyrightConsent } from './material-copyright-consent';
 import { clearPreviewSessions } from '@/features/diy/preview/session';
+import { resetCutoutSession, syncCutoutCount } from '@/features/diy/cutout-session';
 import { clearAccountLocalData } from '@/features/app-cache/repository';
 import { requestOneTapAccessToken } from '@/features/account/one-tap-client';
 import { extractRemoteArray, readRemoteBoolean, readRemoteId, readRemoteString } from '@/utils/remote-data';
@@ -540,6 +541,7 @@ export async function initializeAccountDraftSession() {
 export async function endAccountSession(options?: { preserveGuestIntent?: boolean }) {
   invalidateAccountRequests();
   if (!options?.preserveGuestIntent) cancelGuestDiyLogin();
+  resetCutoutSession();
   clearPreviewSessions();
   setLatestLoginReturnTo('/home');
   const switched = switchDiyDraftAccount(undefined, { adoptGuest: options?.preserveGuestIntent });
@@ -628,6 +630,7 @@ async function fetchAccountProfile(): Promise<AccountProfile> {
     }
 
     await saveAccountProfile(nextProfile);
+    void syncCutoutCount();
     return nextProfile;
   } catch (error) {
     if (generation !== accountSessionGeneration) return accountProfileCache ?? mergeAccountProfile();
@@ -790,6 +793,7 @@ async function syncProfileAfterLoginInternal(loginData?: LoginVO, seedProfile?: 
 
   invalidateAccountRequests();
   suspendDiyDraftSession();
+  resetCutoutSession();
   clearPreviewSessions();
   const generation = accountSessionGeneration;
   await clearAuthTokens();
@@ -832,6 +836,7 @@ async function syncProfileAfterLoginInternal(loginData?: LoginVO, seedProfile?: 
   await switchDiyDraftAccount(nextProfile.userId, { adoptGuest: true });
   if (generation !== accountSessionGeneration || !getAccessToken()) throw new Error('登录会话已结束，请重试');
   await saveAccountProfile(nextProfile);
+  void syncCutoutCount();
   return nextProfile;
 }
 

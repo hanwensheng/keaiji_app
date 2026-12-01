@@ -1,28 +1,153 @@
-import { Image, Pressable, ScrollView, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Image, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Path } from "react-native-svg";
 import { BottomSheetModal } from "@/components/ui/bottom-sheet-modal";
 import { useBottomSafeSpacing } from "@/hooks/use-bottom-safe-spacing";
 import { useDesignScale } from "@/hooks/use-design-scale";
 import { useCutoutPurchaseLogic } from "./index.logic";
+import type { CutoutNoticeItem } from "./index.api";
+
+function NavBackIcon({ width, height }: { width: number; height: number }) {
+  return (
+    <Svg width={width} height={height} viewBox="0 0 8 14" fill="none">
+      <Path
+        d="M7.66633 13.6604C7.22221 14.1132 6.50153 14.1132 6.0563 13.6604L0.33293 7.82114C-0.110977 7.36751 -0.110977 6.63198 0.33293 6.17924L6.0563 0.340229C6.50143 -0.11341 7.22215 -0.11341 7.66633 0.340229C8.11122 0.79322 8.11122 1.52857 7.66633 1.98233L2.74771 7.00023L7.66632 12.0175C8.11119 12.4712 8.11118 13.2066 7.66632 13.6605L7.66633 13.6604Z"
+        fill="#1F1F1F"
+      />
+    </Svg>
+  );
+}
+
+function SheetCloseIcon({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
+      <Path
+        d="M15.7131 14.3274C16.0956 14.71 16.0956 15.3304 15.7131 15.7129C15.5218 15.9042 15.271 16 15.0204 16C14.7698 16 14.519 15.9042 14.3277 15.7129L8.00012 9.38549L1.67252 15.7129C1.48123 15.9042 1.23042 16 0.979854 16C0.729288 16 0.478477 15.9042 0.287184 15.7129C-0.0954014 15.3304 -0.0954014 14.71 0.287184 14.3274L6.61454 7.99994L0.286939 1.67249C-0.0956463 1.28991 -0.0956463 0.669509 0.286939 0.286932C0.669524 -0.0956441 1.28994 -0.0956441 1.67252 0.286932L8.00012 6.61438L14.3275 0.287177C14.7101 -0.0953992 15.3305 -0.0953992 15.7131 0.287177C16.0956 0.669754 16.0956 1.29015 15.7131 1.67273L9.38546 8.00018L15.7131 14.3276V14.3274Z"
+        fill="#1C1C1E"
+      />
+    </Svg>
+  );
+}
+
+function RadioCheckedIcon({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
+      <Path
+        d="M8 0C12.4183 0 16 3.58172 16 8C16 12.4183 12.4183 16 8 16C3.58172 16 0 12.4183 0 8C0 3.58172 3.58172 0 8 0ZM11.4268 5.18066C11.3486 5.15979 11.2654 5.16062 11.1875 5.18262C11.1098 5.20464 11.039 5.24706 10.9834 5.30566L6.84863 9.44336C6.84119 9.45104 6.83211 9.45676 6.82227 9.46094C6.8124 9.46511 6.80173 9.46777 6.79102 9.46777C6.78038 9.46774 6.76956 9.46509 6.75977 9.46094C6.75005 9.45675 6.74075 9.45096 6.7334 9.44336L4.84668 7.55566C4.79819 7.50687 4.73974 7.4687 4.67578 7.44336C4.61185 7.41804 4.54333 7.40586 4.47461 7.4082C4.40591 7.41055 4.33841 7.42744 4.27637 7.45703C4.21433 7.48665 4.15929 7.52912 4.11426 7.58105C4.03306 7.68335 3.99224 7.81207 4.00098 7.94238C4.00976 8.07276 4.0669 8.19561 4.16113 8.28613L6.53125 10.7158C6.78114 10.9657 6.93838 10.7658 7.09082 10.6133L11.6738 6.03125C11.7206 5.98474 11.7579 5.92909 11.7832 5.86816C11.8085 5.80724 11.8213 5.74175 11.8213 5.67578C11.8195 5.56125 11.7794 5.45088 11.708 5.36133C11.6366 5.27185 11.538 5.20784 11.4268 5.18066Z"
+        fill="#1C1C1E"
+      />
+    </Svg>
+  );
+}
+
+function BadgeCrownIcon({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 11 11" fill="none">
+      <Path
+        d="M2.29167 7.33333L1.375 2.29167L3.89583 4.58333L5.5 1.83333L7.10417 4.58333L9.625 2.29167L8.70833 7.33333H2.29167ZM8.70833 8.70833C8.70833 8.98333 8.525 9.16667 8.25 9.16667H2.75C2.475 9.16667 2.29167 8.98333 2.29167 8.70833V8.25H8.70833V8.70833Z"
+        fill="#000000"
+      />
+    </Svg>
+  );
+}
+
+/** 快速抠图图标（assets/svgs/icon_sd.svg）。 */
+function FeatureSpeedIcon({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
+      <Path
+        d="M9.16667 7.89232V9.16732H12.3L10.8333 12.109V10.834H7.7L9.16667 7.89232ZM10.8333 0.833984L5 12.5007H9.16667V19.1673L15 7.50065H10.8333V0.833984Z"
+        fill="#3F3F46"
+      />
+    </Svg>
+  );
+}
+
+/** 高清输出图标（assets/svgs/icon_zs.svg）。 */
+function FeatureQualityIcon({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
+      <Path
+        d="M13.3333 7.49935H15.8333L11.6666 13.3327M8.33329 7.49935H11.6666L9.99996 14.166M4.16663 7.49935H6.66663L8.33329 13.3327M12.5 3.33268H14.1666L15.8333 5.83268H13.3333M9.16663 3.33268H10.8333L11.6666 5.83268H8.33329M5.83329 3.33268H7.49996L6.66663 5.83268H4.16663M4.99996 1.66602L1.66663 6.66602L9.99996 18.3327L18.3333 6.66602L15 1.66602H4.99996Z"
+        fill="#3F3F46"
+      />
+    </Svg>
+  );
+}
+
+/** 安全可靠图标（assets/svgs/icon_dp.svg）。 */
+function FeatureSecurityIcon({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
+      <Path
+        d="M17.5 9.16732C17.5 13.7923 14.3 18.1173 10 19.1673C5.7 18.1173 2.5 13.7923 2.5 9.16732V4.16732L10 0.833984L17.5 4.16732V9.16732ZM10 17.5006C13.125 16.6673 15.8333 12.9507 15.8333 9.35065V5.25065L10 2.65065L4.16667 5.25065V9.35065C4.16667 12.9507 6.875 16.6673 10 17.5006ZM8.33333 14.1673L5 10.834L6.175 9.65898L8.33333 11.809L13.825 6.31732L15 7.50065"
+        fill="#3F3F46"
+      />
+    </Svg>
+  );
+}
+
+function PackageBadgeIcon({ uri, size }: { uri?: string; size: number }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [uri]);
+
+  if (!uri || failed) {
+    return <BadgeCrownIcon size={size} />;
+  }
+
+  return (
+    <Image
+      source={{ uri }}
+      resizeMode="contain"
+      onError={() => setFailed(true)}
+      style={{ width: size, height: size }}
+    />
+  );
+}
 
 export function CutoutPurchaseScreen() {
   const {
-    router,
+    status,
+    errorMessage,
+    reload,
     content,
     selected,
     selectedId,
     setSelectedId,
     noticesVisible,
     setNoticesVisible,
+    paying,
+    handleBack,
     purchase,
   } = useCutoutPurchaseLogic();
   const { scaleSize: s } = useDesignScale();
+  const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const bottom = useBottomSafeSpacing({ minimum: s(16) });
+  const bottom = useBottomSafeSpacing({ minimum: s(16), extra: s(4) });
+  const noticesScrollMaxHeight = Math.max(s(220), Math.floor(windowHeight * 0.52));
+  const [bannerLoadFailed, setBannerLoadFailed] = useState(false);
+
+  useEffect(() => {
+    setBannerLoadFailed(false);
+  }, [content.bannerUri]);
+
+  const noticeItems: CutoutNoticeItem[] =
+    content.noticeItems.length > 0
+      ? content.noticeItems
+      : [{ kind: "paragraph", text: "暂无购买须知" }];
+
+  const featureItems = [
+    { key: "speed", label: "快速抠图", Icon: FeatureSpeedIcon },
+    { key: "quality", label: "高清输出", Icon: FeatureQualityIcon },
+    { key: "security", label: "安全可靠", Icon: FeatureSecurityIcon },
+  ];
+
   return (
-    <View
-      style={{ flex: 1, backgroundColor: "#F7F8FA", paddingTop: insets.top }}
-    >
+    <View style={{ flex: 1, backgroundColor: "#F7F8FA", paddingTop: insets.top }}>
       <View
         style={{
           height: s(48),
@@ -32,224 +157,490 @@ export function CutoutPurchaseScreen() {
         }}
       >
         <Pressable
+          accessibilityRole="button"
           accessibilityLabel="返回"
-          onPress={() => router.back()}
-          style={{ position: "absolute", left: s(20), paddingRight: 20 }}
+          disabled={paying}
+          hitSlop={12}
+          onPress={handleBack}
+          style={{
+            position: "absolute",
+            left: s(20),
+            width: s(20),
+            height: s(20),
+            alignItems: "flex-start",
+            justifyContent: "center",
+            opacity: paying ? 0.45 : 1,
+          }}
         >
-          <Text style={{ fontSize: s(28), color: "#222" }}>‹</Text>
+          <NavBackIcon width={s(8)} height={s(14)} />
         </Pressable>
-        <Text style={{ fontSize: s(16), color: "#666" }}>抠图权益</Text>
+        <Text
+          style={{
+            fontSize: s(18),
+            lineHeight: s(22),
+            fontWeight: "300",
+            color: "#000000",
+            includeFontPadding: false,
+          }}
+        >
+          抠图权益
+        </Text>
       </View>
+
       <ScrollView
-        contentContainerStyle={{
-          paddingHorizontal: s(20),
-          paddingBottom: s(12),
-        }}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: s(16) }}
       >
         <View
           style={{
-            height: s(150),
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: s(18),
+            width: "100%",
+            height: s(155),
+            backgroundColor: "#F2F3F5",
+            overflow: "hidden",
           }}
         >
-          {content.headerImageUri ? (
+          {content.bannerUri && !bannerLoadFailed ? (
             <Image
-              source={{ uri: content.headerImageUri }}
-              resizeMode="contain"
-              style={{ width: s(125), height: s(125) }}
+              source={{ uri: content.bannerUri }}
+              resizeMode="cover"
+              onError={() => setBannerLoadFailed(true)}
+              style={{ width: "100%", height: "100%" }}
             />
           ) : null}
-          <View>
-            <Text
-              style={{ fontSize: s(24), fontWeight: "700", color: "#1C1C1E" }}
-            >
-              {content.title}
-            </Text>
-            <Text style={{ marginTop: s(8), fontSize: s(14), color: "#555" }}>
-              {content.subtitle}
-            </Text>
-          </View>
         </View>
-        {content.packages.map((item) => (
-          <Pressable
-            key={item.id}
-            onPress={() => setSelectedId(item.id)}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: selectedId === item.id }}
-            style={{
-              minHeight: s(100),
-              marginBottom: s(12),
-              borderRadius: s(7),
-              borderWidth: 1,
-              borderColor: selectedId === item.id ? "#222" : "#E4E4E4",
-              flexDirection: "row",
-              alignItems: "center",
-              paddingHorizontal: s(24),
-              backgroundColor: "#FAFBFC",
-            }}
-          >
-            {item.badge ? (
-              <Text
-                style={{
-                  position: "absolute",
-                  right: 0,
-                  top: 0,
-                  overflow: "hidden",
-                  backgroundColor: "#E7C479",
-                  color: "#332A1A",
-                  fontSize: s(10),
-                  paddingHorizontal: s(8),
-                  paddingVertical: s(3),
-                }}
-              >
-                {item.badge}
-              </Text>
-            ) : null}
-            <View style={{ width: s(70) }}>
-              <Text
-                style={{ color: "#171719", fontSize: s(30), fontWeight: "700" }}
-              >
-                <Text style={{ fontSize: s(12) }}>¥</Text>
-                {item.price}
-              </Text>
-              <Text style={{ color: "#444", fontSize: s(12) }}>
-                {item.count}次
-              </Text>
+
+        {status === "loading" ? (
+          <View style={{ paddingVertical: s(64), alignItems: "center", justifyContent: "center" }}>
+            <ActivityIndicator size="small" color="#262629" />
+          </View>
+        ) : status === "error" || content.packages.length === 0 ? (
+          <View style={{ paddingVertical: s(56), paddingHorizontal: s(20), alignItems: "center" }}>
+            <Text style={{ fontSize: s(13), color: "rgba(0, 0, 0, 0.5)", textAlign: "center" }}>
+              {errorMessage || "暂无可用抠图套餐"}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void reload()}
+              style={{
+                marginTop: s(16),
+                paddingHorizontal: s(20),
+                height: s(36),
+                borderRadius: s(18),
+                backgroundColor: "#262629",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Text style={{ fontSize: s(13), color: "#FFFFFF", fontWeight: "500" }}>重新加载</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            <View style={{ paddingHorizontal: s(20), marginTop: s(12) }}>
+              {content.packages.map((item) => {
+                const isSelected = selectedId === item.id;
+                return (
+                  <Pressable
+                    key={item.id}
+                    disabled={paying}
+                    onPress={() => setSelectedId(item.id)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: isSelected, disabled: paying }}
+                    style={{
+                      height: s(100),
+                      marginBottom: s(12),
+                      borderRadius: s(8),
+                      borderWidth: 1,
+                      borderColor: isSelected ? "#262629" : "#E7E7E7",
+                      backgroundColor: isSelected ? "#FDFBFA" : "transparent",
+                      overflow: "hidden",
+                      flexDirection: "row",
+                      alignItems: "center",
+                    }}
+                  >
+                    {item.badge ? (
+                      <View
+                        style={{
+                          position: "absolute",
+                          top: 0,
+                          right: 0,
+                          height: s(19),
+                          backgroundColor: "#DAB66A",
+                          borderBottomLeftRadius: s(8),
+                          paddingHorizontal: s(8),
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: s(3),
+                        }}
+                      >
+                        <PackageBadgeIcon uri={item.iconUri} size={s(11)} />
+                        <Text
+                          style={{
+                            fontSize: s(10),
+                            lineHeight: s(11),
+                            fontWeight: "500",
+                            color: "#000000",
+                            includeFontPadding: false,
+                          }}
+                        >
+                          {item.badge}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    <View
+                      style={{
+                        width: s(100),
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <View style={{ flexDirection: "row", alignItems: "baseline" }}>
+                        <Text
+                          style={{
+                            fontSize: s(12),
+                            lineHeight: s(14),
+                            color: "#000000",
+                            marginRight: s(2),
+                            includeFontPadding: false,
+                          }}
+                        >
+                          ¥
+                        </Text>
+                        <Text
+                          style={{
+                            fontSize: s(34),
+                            lineHeight: s(36),
+                            fontWeight: "600",
+                            color: "#000000",
+                            includeFontPadding: false,
+                          }}
+                        >
+                          {item.priceLabel}
+                        </Text>
+                      </View>
+                      <Text
+                        style={{
+                          marginTop: s(4),
+                          fontSize: s(12),
+                          lineHeight: s(14),
+                          color: "#000000",
+                          includeFontPadding: false,
+                        }}
+                      >
+                        {item.count}次
+                      </Text>
+                    </View>
+
+                    <View
+                      style={{
+                        width: 1,
+                        height: s(35),
+                        backgroundColor: "rgba(0, 0, 0, 0.1)",
+                      }}
+                    />
+
+                    <Text
+                      numberOfLines={2}
+                      style={{
+                        flex: 1,
+                        marginLeft: s(20),
+                        marginRight: s(12),
+                        fontSize: s(12),
+                        lineHeight: s(16),
+                        color: "#000000",
+                        includeFontPadding: false,
+                      }}
+                    >
+                      {item.description}
+                    </Text>
+
+                    <View style={{ marginRight: s(20) }}>
+                      {isSelected ? (
+                        <RadioCheckedIcon size={s(16)} />
+                      ) : (
+                        <View
+                          style={{
+                            width: s(16),
+                            height: s(16),
+                            borderRadius: s(8),
+                            borderWidth: 1,
+                            borderColor: "rgba(0, 0, 0, 0.3)",
+                          }}
+                        />
+                      )}
+                    </View>
+                  </Pressable>
+                );
+              })}
             </View>
+
             <View
               style={{
-                width: 1,
-                height: s(36),
-                backgroundColor: "#DDD",
-                marginRight: s(20),
-              }}
-            />
-            <Text style={{ flex: 1, color: "#333", fontSize: s(12) }}>
-              {item.description}
-            </Text>
-            <Text style={{ color: "#222", fontSize: s(18) }}>
-              {selectedId === item.id ? "●" : "○"}
-            </Text>
-          </Pressable>
-        ))}
-        <View
-          style={{
-            flexDirection: "row",
-            justifyContent: "space-around",
-            marginTop: s(12),
-          }}
-        >
-          {["快速抠图", "高清输出", "安全可靠"].map((label) => (
-            <Text
-              key={label}
-              style={{
-                textAlign: "center",
-                color: "#888",
-                fontSize: s(12),
-                lineHeight: s(22),
+                marginTop: s(8),
+                paddingHorizontal: s(24),
+                flexDirection: "row",
+                alignItems: "center",
               }}
             >
-              {label}
-            </Text>
-          ))}
-        </View>
+              {featureItems.map((feature, index) => {
+                const { Icon } = feature;
+                return (
+                  <View key={feature.key} style={{ flex: 1, flexDirection: "row", alignItems: "center" }}>
+                    {index > 0 ? (
+                      <View
+                        style={{
+                          width: 1,
+                          height: s(38),
+                          backgroundColor: "#E4E4E7",
+                        }}
+                      />
+                    ) : null}
+                    <View
+                      style={{
+                        flex: 1,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: s(8),
+                      }}
+                    >
+                      <Icon size={s(20)} />
+                      <Text
+                        style={{
+                          fontSize: s(12),
+                          lineHeight: s(16.25),
+                          color: "rgba(0, 0, 0, 0.5)",
+                          includeFontPadding: false,
+                        }}
+                      >
+                        {feature.label}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          </>
+        )}
       </ScrollView>
-      <View style={{ paddingHorizontal: s(20), paddingBottom: bottom }}>
-        <Text
-          style={{
-            textAlign: "center",
-            color: "#999",
-            fontSize: s(11),
-            marginBottom: s(8),
-          }}
-        >
-          演示流程，未接入支付
-        </Text>
+
+      <View style={{ paddingHorizontal: s(20), paddingTop: s(12), paddingBottom: bottom }}>
         <Pressable
-          onPress={purchase}
+          onPress={() => void purchase()}
+          disabled={!selected || paying}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !selected || paying, busy: paying }}
           style={{
-            backgroundColor: "#202124",
             height: s(56),
             borderRadius: s(28),
+            backgroundColor: selected ? "#262629" : "rgba(38, 38, 41, 0.25)",
+            opacity: paying ? 0.82 : 1,
             alignItems: "center",
             justifyContent: "center",
+            shadowColor: "#000000",
+            shadowOffset: { width: 0, height: s(10) },
+            shadowOpacity: selected ? 0.14 : 0,
+            shadowRadius: s(12),
+            elevation: selected ? 6 : 0,
           }}
         >
-          <Text style={{ color: "#fff", fontWeight: "600", fontSize: s(14) }}>
-            立即购买 ¥{selected.price}（{selected.count}次）
+          {paying ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: s(8) }}>
+              <ActivityIndicator size="small" color="#FFFFFF" />
+              <Text
+                style={{
+                  color: "#FFFFFF",
+                  fontSize: s(16),
+                  lineHeight: s(18),
+                  fontWeight: "700",
+                  includeFontPadding: false,
+                }}
+              >
+                支付中...
+              </Text>
+            </View>
+          ) : (
+            <Text
+              style={{
+                color: "#FFFFFF",
+                fontSize: s(16),
+                lineHeight: s(18),
+                fontWeight: "700",
+                includeFontPadding: false,
+              }}
+            >
+              {selected ? `立即购买 ¥${selected.priceLabel} （${selected.count}次）` : "立即购买"}
+            </Text>
+          )}
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={10}
+          onPress={() => setNoticesVisible(true)}
+          style={{ alignItems: "center", marginTop: s(20) }}
+        >
+          <Text
+            style={{
+              color: "rgba(0, 0, 0, 0.5)",
+              fontSize: s(12),
+              lineHeight: s(14),
+              includeFontPadding: false,
+            }}
+          >
+            购买须知 &gt;
           </Text>
         </Pressable>
-        <Pressable
-          onPress={() => setNoticesVisible(true)}
-          style={{ alignItems: "center", paddingTop: s(14) }}
-        >
-          <Text style={{ color: "#999", fontSize: s(12) }}>购买须知 ›</Text>
-        </Pressable>
       </View>
+
       <BottomSheetModal
         visible={noticesVisible}
         onClose={() => setNoticesVisible(false)}
-        overlayOpacity={0.48}
+        overlayOpacity={0.5}
         sheetStyle={{
-          backgroundColor: "#fff",
-          borderTopLeftRadius: s(18),
-          borderTopRightRadius: s(18),
+          backgroundColor: "#FFFFFF",
+          borderTopLeftRadius: s(24),
+          borderTopRightRadius: s(24),
         }}
       >
         <View
           style={{
             paddingHorizontal: s(20),
-            paddingTop: s(20),
             paddingBottom: bottom,
-            minHeight: s(420),
           }}
         >
           <View
             style={{
+              height: s(62),
+              flexShrink: 0,
               flexDirection: "row",
               justifyContent: "space-between",
               alignItems: "center",
             }}
           >
-            <Text style={{ fontSize: s(16), fontWeight: "600", color: "#222" }}>
+            <Text
+              style={{
+                fontSize: s(16),
+                lineHeight: s(22),
+                fontWeight: "600",
+                color: "#000000",
+                includeFontPadding: false,
+                textAlignVertical: "center",
+              }}
+            >
               购买须知
             </Text>
             <Pressable
               onPress={() => setNoticesVisible(false)}
+              accessibilityRole="button"
               accessibilityLabel="关闭购买须知"
+              hitSlop={10}
+              style={{
+                width: s(24),
+                height: s(24),
+                alignItems: "flex-end",
+                justifyContent: "center",
+              }}
             >
-              <Text style={{ fontSize: s(26), color: "#222" }}>×</Text>
+              <SheetCloseIcon size={s(16)} />
             </Pressable>
           </View>
-          <ScrollView style={{ flex: 1, marginTop: s(24), maxHeight: s(340) }}>
-            {content.notices.map((notice, i) => (
-              <Text
-                key={i}
-                style={{
-                  color: "#777",
-                  fontSize: s(12),
-                  lineHeight: s(22),
-                  marginBottom: s(10),
-                }}
-              >
-                {notice}
-              </Text>
-            ))}
+
+          <ScrollView
+            style={{ maxHeight: noticesScrollMaxHeight, flexGrow: 0 }}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: s(8) }}
+          >
+            {noticeItems.map((item, i) => {
+              const isLast = i === noticeItems.length - 1;
+              const spacing = isLast ? 0 : s(14);
+
+              if (item.kind === "paragraph") {
+                return (
+                  <Text
+                    key={i}
+                    style={{
+                      color: "#000000",
+                      fontSize: s(12),
+                      lineHeight: s(18),
+                      marginBottom: spacing,
+                      includeFontPadding: false,
+                    }}
+                  >
+                    {item.text}
+                  </Text>
+                );
+              }
+
+              const marker = item.kind === "ordered-item" ? `${item.index}.` : "•";
+              return (
+                <View
+                  key={i}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "flex-start",
+                    paddingLeft: s(4),
+                    marginBottom: spacing,
+                  }}
+                >
+                  <Text
+                    style={{
+                      width: s(18),
+                      color: "#000000",
+                      fontSize: s(12),
+                      lineHeight: s(18),
+                      includeFontPadding: false,
+                    }}
+                  >
+                    {marker}
+                  </Text>
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontSize: s(12),
+                      lineHeight: s(18),
+                      color: "rgba(0, 0, 0, 0.5)",
+                      includeFontPadding: false,
+                    }}
+                  >
+                    {item.lead ? (
+                      <Text style={{ color: "#000000" }}>{item.lead}</Text>
+                    ) : null}
+                    {item.body}
+                  </Text>
+                </View>
+              );
+            })}
           </ScrollView>
+
           <Pressable
+            accessibilityRole="button"
             onPress={() => setNoticesVisible(false)}
             style={{
+              marginTop: s(20),
               height: s(56),
               borderRadius: s(28),
-              backgroundColor: "#202124",
+              backgroundColor: "#262629",
               alignItems: "center",
               justifyContent: "center",
+              shadowColor: "#000000",
+              shadowOffset: { width: 0, height: s(10) },
+              shadowOpacity: 0.14,
+              shadowRadius: s(12),
+              elevation: 6,
             }}
           >
-            <Text style={{ color: "#fff", fontWeight: "600" }}>我知道了</Text>
+            <Text
+              style={{
+                color: "#FFFFFF",
+                fontSize: s(16),
+                lineHeight: s(18),
+                fontWeight: "700",
+                includeFontPadding: false,
+              }}
+            >
+              我知道了
+            </Text>
           </Pressable>
         </View>
       </BottomSheetModal>

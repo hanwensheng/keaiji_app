@@ -4,7 +4,7 @@ import { WorkspaceExportCanvas } from './components/workspace-export-canvas';
 import { Pressable, Text, View } from "react-native";
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { useFocusEffect, type Href } from 'expo-router';
-import { consumeCutoutPurchaseReturn, getCutoutCount, subscribeCutoutCount } from '@/features/diy/cutout-session';
+import { consumeCutoutPurchaseReturn, getCutoutCount, subscribeCutoutCount, syncCutoutCount } from '@/features/diy/cutout-session';
 
 import { DiyEditorCanvas } from "@/components/diy-canvas/canvas";
 import { DiyEditorOverview } from "./components/workspace-overview";
@@ -130,10 +130,13 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
   const remainingCutoutCount = useSyncExternalStore(subscribeCutoutCount, getCutoutCount, getCutoutCount);
   const openCutoutPurchase = useRef(false);
   const pendingCutoutUri = useRef<string | undefined>(undefined);
-  const startSelectedImageCutout = selectedImageCutout.start;
+  const startSelectedImageCutoutRef = useRef(selectedImageCutout.start);
+  startSelectedImageCutoutRef.current = selectedImageCutout.start;
   useFocusEffect(useCallback(() => {
-    if (consumeCutoutPurchaseReturn()) startSelectedImageCutout();
-  }, [startSelectedImageCutout]));
+    if (consumeCutoutPurchaseReturn()) {
+      startSelectedImageCutoutRef.current();
+    }
+  }, []));
 
   if (isLoading) {
     return (
@@ -473,7 +476,10 @@ export function DiyEditorWorkspace({ mode }: DiyEditorWorkspaceProps) {
         selectedImageElement={selectedImageElement}
         handleSelectFineEditorRulerMode={handleSelectFineEditorRulerMode}
         setActiveFineEditorTool={setActiveFineEditorTool}
-        handleCutoutSelectedImage={handleCutoutSelectedImage}
+        handleCutoutSelectedImage={() => {
+          void syncCutoutCount();
+          handleCutoutSelectedImage();
+        }}
         handleOpenImageOutline={handleOpenImageOutline}
         handleDeleteSelected={handleDeleteSelected}
         hasEditorLayers={hasEditorLayers}

@@ -5,7 +5,7 @@
 import { useCallback, useState } from "react";
 
 import type { DiyElement } from "@/features/diy/document/types";
-import { consumeCutoutCount, getCutoutCount } from '@/features/diy/cutout-session';
+import { consumeCutoutCount, getCutoutCount, syncCutoutCount } from '@/features/diy/cutout-session';
 
 import type { SelectedImageCutoutState } from '../index.type';
 
@@ -49,7 +49,10 @@ export function useSelectedImageCutout({
     if (isCuttingOut || getCutoutCount() <= 0) return;
     setState({ status: 'processing', sourceUri });
     const result = await cutoutSelectedImage();
-    if (result?.status === 'success') consumeCutoutCount();
+    if (result?.status === 'success') {
+      consumeCutoutCount();
+      void syncCutoutCount?.({ force: true });
+    }
     setState(result ?? null);
   }, [isCuttingOut, cutoutSelectedImage]);
 

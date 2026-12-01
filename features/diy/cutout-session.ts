@@ -1,9 +1,125 @@
-// 临时 UI 演示状态；支付接口接入后由服务端权益替代。
+import { getAccessToken, unwrapApiResult } from '@/api';
+import { userApi } from '@/api/modules';
+import type { AppUserFindVO } from '@/api/modules/openapi-types';
+import { readRemoteNumber } from '@/utils/remote-data';
+
 let remaining = 0;
 let purchased = false;
+let syncedToken: string | null = null;
+let requestGeneration = 0;
+let inFlightSync: Promise<number> | null = null;
 const listeners = new Set<() => void>();
+
+function notifyCutoutCountListeners() {
+  listeners.forEach((listener) => listener());
+}
+
 export const getCutoutCount = () => remaining;
-export function subscribeCutoutCount(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
-export function simulateCutoutPurchase(count: number) { remaining += count; purchased = true; listeners.forEach((listener) => listener()); }
-export function consumeCutoutPurchaseReturn() { const result = purchased; purchased = false; return result; }
-export function consumeCutoutCount() { remaining = Math.max(0, remaining - 1); listeners.forEach((listener) => listener()); }
+
+export function subscribeCutoutCount(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function resetCutoutSession() {
+  const prevRemaining = remaining;
+  requestGeneration += 1;
+  inFlightSync = null;
+  syncedToken = null;
+  remaining = 0;
+  purchased = false;
+  if (prevRemaining !== 0) {
+    notifyCutoutCountListeners();
+  }
+}
+
+export async function syncCutoutCount(options?: { force?: boolean }): Promise<number> {
+  const token = getAccessToken();
+  if (!token) {
+    resetCutoutSession();
+    return 0;
+  }
+
+  if (typeof userApi?.find !== 'function') {
+    return remaining;
+  }
+
+  if (!options?.force && syncedToken === token) {
+    return remaining;
+  }
+
+  if (inFlightSync) {
+    return inFlightSync;
+  }
+
+  const generation = requestGeneration;
+  const task = (async () => {
+    try {
+      const result = await userApi.find({ allowBusinessError: true });
+      const payload = unwrapApiResult<AppUserFindVO>(result, { allowEmpty: true });
+
+      if (generation !== requestGeneration || getAccessToken() !== token) {
+        return remaining;
+      }
+
+      syncedToken = token;
+      if (payload && typeof payload === 'object' && 'remainingCount' in payload) {
+        const record = payload as Record<string, unknown>;
+        const rawCount = record.remainingCount;
+        let nextRemaining: number | undefined;
+
+        if (rawCount === null || (typeof rawCount === 'string' && rawCount.trim() === '')) {
+          nextRemaining = 0;
+        } else {
+          const parsed = readRemoteNumber(record, ['remainingCount']);
+          if (parsed !== undefined) {
+            nextRemaining = Math.max(0, Math.floor(parsed));
+          }
+        }
+
+        if (nextRemaining !== undefined && nextRemaining !== remaining) {
+          remaining = nextRemaining;
+          notifyCutoutCountListeners();
+        }
+      }
+    } catch {
+      // 查询失败时保留当前内存态次数，不抛出未捕获异常。
+    }
+
+    return remaining;
+  })().finally(() => {
+    if (inFlightSync === task) {
+      inFlightSync = null;
+    }
+  });
+
+  inFlightSync = task;
+  return task;
+}
+
+export function markCutoutPurchaseReturned() {
+  purchased = true;
+}
+
+export function simulateCutoutPurchase(count: number) {
+  requestGeneration += 1;
+  inFlightSync = null;
+  remaining += count;
+  purchased = true;
+  notifyCutoutCountListeners();
+}
+
+export function consumeCutoutPurchaseReturn() {
+  const result = purchased;
+  purchased = false;
+  return result;
+}
+
+export function consumeCutoutCount() {
+  requestGeneration += 1;
+  inFlightSync = null;
+  remaining = Math.max(0, remaining - 1);
+  notifyCutoutCountListeners();
+}

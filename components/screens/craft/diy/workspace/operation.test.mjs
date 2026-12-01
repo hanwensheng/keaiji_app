@@ -106,7 +106,7 @@ test('S4 图层门禁、先选再排序、末层删除下一帧回总览', () =>
 test('抠图入口先预览，有次数时才请求，成功后扣次并确认写回', async () => {
   let count = 0;
   const runner = loadHook('./cutout/use-selected-image-cutout.ts', {
-    '@/features/diy/cutout-session': { getCutoutCount: () => count, consumeCutoutCount: () => { count--; } },
+    '@/features/diy/cutout-session': { getCutoutCount: () => count, consumeCutoutCount: () => { count--; }, syncCutoutCount: async () => count },
   });
   const events = [];
   const result = { status: 'success', sourceUri: 'original', preparedCutout: { elementId: 'image' } };

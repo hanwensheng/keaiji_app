@@ -16,6 +16,7 @@ import type {
   AppUserDesignBeanAO,
   AppUserDesignBeanVO,
   AppUserFeedbackBean,
+  AppUserFindVO,
   AppUserMinBean,
   AppUserPhoneModelBean,
 } from './openapi-types';
@@ -24,6 +25,10 @@ import type {
  * 用户基础资料接口。
  */
 export const userApi = {
+  find(config?: ApiRequestConfig) {
+    return http.get<ApiResult<AppUserFindVO>>('/v1/appUser/find', config);
+  },
+
   update(payload: AppUserMinBean, config?: ApiRequestConfig) {
     return http.post<ApiResult>('/v1/appUser/update', payload, config);
   },

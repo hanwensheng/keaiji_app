@@ -6,6 +6,8 @@ import type {
   ApiResult,
   BizBrandBeanAO,
   BizBrandBeanVO,
+  BizCutoutBean,
+  BizCutoutOrderSaveAO,
   BizFontBeanAO,
   BizFontBeanVO,
   BizModelBeanAO,
@@ -201,5 +203,27 @@ export const stickerTypeApi = {
       payload,
       config
     );
+  },
+};
+
+/**
+ * 抠图权益配置接口。
+ */
+export const bizCutoutApi = {
+  find(config?: ApiRequestConfig) {
+    return http.get<ApiResult<BizCutoutBean>>('/v1/bizCutout/find', config);
+  },
+};
+
+/**
+ * 抠图权益订单接口。
+ */
+export const bizCutoutOrderApi = {
+  save(payload: BizCutoutOrderSaveAO, config?: ApiRequestConfig) {
+    return http.post<ApiResult<unknown>>('/v1/bizCutoutOrder/save', payload, config);
+  },
+
+  pay(id: ApiId, config?: ApiRequestConfig) {
+    return http.post<ApiResult<unknown>>(`/v1/bizCutoutOrder/pay/${id}`, undefined, config);
   },
 };

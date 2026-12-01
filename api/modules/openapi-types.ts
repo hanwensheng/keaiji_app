@@ -101,6 +101,16 @@ export type AppUserMinBean = {
   userName?: string;
 };
 
+export type AppUserFindVO = {
+  consumeCount?: number | null;
+  pkId?: ApiId;
+  rechargeCount?: number | null;
+  rechargeTime?: string | null;
+  remainingCount?: number | null;
+  userImg?: string;
+  userName?: string;
+};
+
 export type AppUserAddressBean = {
   addressType?: string;
   city?: string;
@@ -633,4 +643,28 @@ export type OrdOrderReviewBeanVO = {
   userId?: ApiId;
   userImg?: string;
   userName?: string;
+};
+
+export type BizCutoutSetmenuBean = {
+  gmtCreate?: string;
+  gmtModified?: string;
+  pkId?: ApiId;
+  setmenuCount?: number;
+  setmenuIcon?: string;
+  setmenuName?: string;
+  setmenuPrice?: number;
+  setmenuTag?: string;
+};
+
+export type BizCutoutBean = {
+  banner?: string;
+  gmtCreate?: string;
+  gmtModified?: string;
+  pkId?: ApiId;
+  rules?: string;
+  setmenuList?: BizCutoutSetmenuBean[] | string;
+};
+
+export type BizCutoutOrderSaveAO = {
+  setmenuId: ApiId;
 };

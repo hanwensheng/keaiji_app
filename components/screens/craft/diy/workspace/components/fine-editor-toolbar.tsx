@@ -42,7 +42,7 @@ type Props = Pick<
 const FINE_EDITOR_TOOL_CONFIG = [
   { key: "scale", label: "缩放", visible: true },
   { key: "rotate", label: "旋转", visible: true },
-  { key: "cutout", label: "抠图", visible: false },
+  { key: "cutout", label: "抠图", visible: true },
   { key: "outline", label: "描边", visible: true },
   { key: "text", label: "文字", visible: true },
 ] as const;
