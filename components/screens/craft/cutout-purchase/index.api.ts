@@ -366,7 +366,7 @@ export async function purchaseCutoutPackage(setmenuId: string): Promise<{ orderI
   }
 
   const saveResult = await bizCutoutOrderApi.save(
-    { setmenuId: normalizedSetmenuId },
+    { setmenuId: normalizedSetmenuId, orderSource: 1 },
     { allowBusinessError: true }
   );
   const savePayload = unwrapApiResult<unknown>(saveResult, {

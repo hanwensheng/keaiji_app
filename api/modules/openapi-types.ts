@@ -666,6 +666,7 @@ export type BizCutoutBean = {
 };
 
 export type BizCutoutOrderSaveAO = {
+  orderSource: number;
   setmenuId: ApiId;
 };
 

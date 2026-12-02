@@ -254,7 +254,7 @@ test('purchaseCutoutPackage 先保存订单再调用支付接口并拉起微信�
   const events = [];
 
   runtime.setSaveImpl(async (payload) => {
-    events.push(['save', payload.setmenuId]);
+    events.push(['save', payload.setmenuId, payload.orderSource]);
     return { code: '10000', data: '372999999999999999' };
   });
   runtime.setPayImpl(async (id) => {
@@ -275,7 +275,7 @@ test('purchaseCutoutPackage 先保存订单再调用支付接口并拉起微信�
   const res = await runtime.api.purchaseCutoutPackage('101');
   assert.equal(res.orderId, '372999999999999999');
   assert.deepEqual(events, [
-    ['save', '101'],
+    ['save', '101', 1],
     ['pay', '372999999999999999'],
   ]);
   assert.equal(runtime.wechatPayCalls.length, 1);
