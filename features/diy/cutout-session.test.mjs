@@ -200,3 +200,78 @@ test('remainingCount 为 null 时严格归零并支持 markCutoutPurchaseReturne
   assert.equal(r.session.consumeCutoutPurchaseReturn(), true);
   assert.equal(r.session.consumeCutoutPurchaseReturn(), false);
 });
+
+test('首次未充值用户同步后 getHasCutoutRecharged 为 false 且 isCutoutSessionSynced 为 true', async () => {
+  const r = createCutoutSessionRuntime();
+  r.setToken('token-1');
+  r.setFindImpl(async () => ({
+    code: '10000',
+    data: { remainingCount: '0', rechargeCount: '0', rechargeTime: null, consumeCount: '0' },
+  }));
+
+  await r.session.syncCutoutCount();
+  assert.equal(r.session.getCutoutCount(), 0);
+  assert.equal(r.session.getHasCutoutRecharged(), false);
+  assert.equal(r.session.isCutoutSessionSynced(), true);
+});
+
+test('历史充值过但剩余次数为 0 时 getHasCutoutRecharged 为 true 并通知订阅者', async () => {
+  const r = createCutoutSessionRuntime();
+  r.setToken('token-1');
+  r.setFindImpl(async () => ({
+    code: '10000',
+    data: {
+      remainingCount: '0',
+      rechargeCount: '10',
+      rechargeTime: '2026-12-01 12:00:00',
+      consumeCount: '10',
+    },
+  }));
+
+  let notifications = 0;
+  const unsubscribe = r.session.subscribeCutoutCount(() => {
+    notifications += 1;
+  });
+
+  await r.session.syncCutoutCount();
+  unsubscribe();
+
+  assert.equal(r.session.getCutoutCount(), 0);
+  assert.equal(r.session.getHasCutoutRecharged(), true);
+  assert.equal(r.session.isCutoutSessionSynced(), true);
+  assert.equal(notifications, 1);
+});
+
+test('rechargeCount 为空或 0 但存在 rechargeTime 时也识别为历史已充值', async () => {
+  const r = createCutoutSessionRuntime();
+  r.setToken('token-1');
+  r.setFindImpl(async () => ({
+    code: '10000',
+    data: { remainingCount: 0, rechargeCount: null, rechargeTime: '2026-12-01 12:00:00' },
+  }));
+
+  await r.session.syncCutoutCount();
+  assert.equal(r.session.getHasCutoutRecharged(), true);
+});
+
+test('resetCutoutSession 重置历史充值标记与同步态，simulateCutoutPurchase 标记为已充值', async () => {
+  const r = createCutoutSessionRuntime();
+  r.setToken('token-1');
+  r.setFindImpl(async () => ({
+    code: '10000',
+    data: { remainingCount: '2', rechargeCount: '5', rechargeTime: '2026-12-01 12:00:00' },
+  }));
+
+  await r.session.syncCutoutCount();
+  assert.equal(r.session.getHasCutoutRecharged(), true);
+  assert.equal(r.session.isCutoutSessionSynced(), true);
+
+  r.session.resetCutoutSession();
+  assert.equal(r.session.getCutoutCount(), 0);
+  assert.equal(r.session.getHasCutoutRecharged(), false);
+  assert.equal(r.session.isCutoutSessionSynced(), false);
+
+  r.session.simulateCutoutPurchase(3);
+  assert.equal(r.session.getCutoutCount(), 3);
+  assert.equal(r.session.getHasCutoutRecharged(), true);
+});

@@ -553,7 +553,7 @@ export function MineScreen() {
                     style={{
                       marginHorizontal: scaleSize(20),
                       height: 0.5,
-                      backgroundColor: "rgba(255, 255, 255, 0.34)",
+                      backgroundColor: "rgba(255, 255, 255, 0.16)",
                     }}
                   />
                   <View

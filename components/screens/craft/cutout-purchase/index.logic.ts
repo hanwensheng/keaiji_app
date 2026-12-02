@@ -6,6 +6,8 @@ import { getAccessToken } from '@/api';
 import { showGlobalToast } from '@/components/ui/toast-service';
 import {
   getCutoutCount,
+  getHasCutoutRecharged,
+  isCutoutSessionSynced,
   markCutoutPurchaseReturned,
   subscribeCutoutCount,
   syncCutoutCount,
@@ -50,6 +52,16 @@ export function useCutoutPurchaseLogic() {
     getCutoutCount,
     getCutoutCount
   );
+  const hasRecharged = useSyncExternalStore(
+    subscribeCutoutCount,
+    getHasCutoutRecharged,
+    getHasCutoutRecharged
+  );
+  const isCutoutSynced = useSyncExternalStore(
+    subscribeCutoutCount,
+    isCutoutSessionSynced,
+    isCutoutSessionSynced
+  );
   const [status, setStatus] = useState<LoadStatus>('loading');
   const [errorMessage, setErrorMessage] = useState<string>();
   const [content, setContent] = useState<CutoutPurchaseContent>(INITIAL_CONTENT);
@@ -64,10 +76,10 @@ export function useCutoutPurchaseLogic() {
 
   useFocusEffect(
     useCallback(() => {
-      if (isMineEntry && getAccessToken()) {
+      if (getAccessToken()) {
         void syncCutoutCount({ force: true });
       }
-    }, [isMineEntry])
+    }, [])
   );
 
   const load = useCallback(async () => {
@@ -76,7 +88,10 @@ export function useCutoutPurchaseLogic() {
     setErrorMessage(undefined);
 
     try {
-      const nextContent = await fetchCutoutPurchaseContent();
+      const [nextContent] = await Promise.all([
+        fetchCutoutPurchaseContent(),
+        getAccessToken() ? syncCutoutCount({ force: true }) : Promise.resolve(0),
+      ]);
       if (requestId !== requestIdRef.current) {
         return;
       }
@@ -189,9 +204,15 @@ export function useCutoutPurchaseLogic() {
     }
   };
 
+  const hasAccessToken = Boolean(getAccessToken());
+  const headerReady = !hasAccessToken || isCutoutSynced || status !== 'loading';
+  const showRemainingCard = hasRecharged;
+
   return {
     router,
     isMineEntry,
+    showRemainingCard,
+    headerReady,
     remainingCutoutCount,
     status,
     errorMessage,
