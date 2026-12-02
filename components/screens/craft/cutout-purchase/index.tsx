@@ -46,17 +46,6 @@ function RadioCheckedIcon({ size }: { size: number }) {
   );
 }
 
-function BadgeCrownIcon({ size }: { size: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 11 11" fill="none">
-      <Path
-        d="M2.29167 7.33333L1.375 2.29167L3.89583 4.58333L5.5 1.83333L7.10417 4.58333L9.625 2.29167L8.70833 7.33333H2.29167ZM8.70833 8.70833C8.70833 8.98333 8.525 9.16667 8.25 9.16667H2.75C2.475 9.16667 2.29167 8.98333 2.29167 8.70833V8.25H8.70833V8.70833Z"
-        fill="#000000"
-      />
-    </Svg>
-  );
-}
-
 function PackageBadgeIcon({ uri, size }: { uri?: string; size: number }) {
   const [failed, setFailed] = useState(false);
 
@@ -65,7 +54,7 @@ function PackageBadgeIcon({ uri, size }: { uri?: string; size: number }) {
   }, [uri]);
 
   if (!uri || failed) {
-    return <BadgeCrownIcon size={size} />;
+    return null;
   }
 
   return (
@@ -98,15 +87,41 @@ export function CutoutPurchaseScreen() {
     purchase,
   } = useCutoutPurchaseLogic();
   const { scaleSize: s } = useDesignScale();
-  const { height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const bottom = useBottomSafeSpacing({ minimum: s(16), extra: s(4) });
   const noticesScrollMaxHeight = Math.max(s(220), Math.floor(windowHeight * 0.52));
   const [bannerLoadFailed, setBannerLoadFailed] = useState(false);
+  const [bannerAspectRatio, setBannerAspectRatio] = useState<number>();
+  const [bannerLoaded, setBannerLoaded] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     setBannerLoadFailed(false);
+    setBannerAspectRatio(undefined);
+    setBannerLoaded(false);
+
+    if (content.bannerUri) {
+      Image.getSize(
+        content.bannerUri,
+        (width, height) => {
+          if (!cancelled && width > 0 && height > 0) {
+            setBannerAspectRatio(width / height);
+          }
+        },
+        () => {}
+      );
+    }
+
+    return () => {
+      cancelled = true;
+    };
   }, [content.bannerUri]);
+
+  const maxBannerHeight = s(155);
+  const bannerHeight = bannerAspectRatio
+    ? Math.min(maxBannerHeight, windowWidth / bannerAspectRatio)
+    : undefined;
 
   const noticeItems: CutoutNoticeItem[] =
     content.noticeItems.length > 0
@@ -277,25 +292,35 @@ export function CutoutPurchaseScreen() {
                 </Text>
               </View>
             </View>
-          ) : (
+          ) : content.bannerUri && !bannerLoadFailed ? (
             <View
               style={{
                 width: "100%",
-                height: s(155),
-                backgroundColor: "#F2F3F5",
+                height: bannerHeight ?? maxBannerHeight,
+                maxHeight: maxBannerHeight,
+                backgroundColor: bannerHeight || bannerLoaded ? "#F2F3F5" : "transparent",
                 overflow: "hidden",
               }}
             >
-              {content.bannerUri && !bannerLoadFailed ? (
-                <Image
-                  source={{ uri: content.bannerUri }}
-                  resizeMode="cover"
-                  onError={() => setBannerLoadFailed(true)}
-                  style={{ width: "100%", height: "100%" }}
-                />
-              ) : null}
+              <Image
+                source={{ uri: content.bannerUri }}
+                resizeMode="cover"
+                onLoad={(event) => {
+                  const source = event.nativeEvent?.source;
+                  if (source && source.width > 0 && source.height > 0) {
+                    setBannerAspectRatio(source.width / source.height);
+                  }
+                  setBannerLoaded(true);
+                }}
+                onError={() => setBannerLoadFailed(true)}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  opacity: bannerHeight || bannerLoaded ? 1 : 0,
+                }}
+              />
             </View>
-          )
+          ) : null
         ) : null}
 
         {status === "loading" ? (
