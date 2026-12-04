@@ -17,8 +17,7 @@ import { pickFirstParam } from '@/utils/route-params';
 const DESCRIPTION_TEXT =
   '新款手机上市后，我们会第一时间在刻爱记上架供您选购。如需补充已上市机型，欢迎您填写对应机型；我们收到反馈后会尽快新增，敬请关注。';
 
-const BRAND_MAX_LENGTH = 15;
-const MODEL_MAX_LENGTH = 24;
+const FIELD_MAX_LENGTH = 20;
 const INPUT_LINE_HEIGHT = 20;
 
 type InputCardProps = {
@@ -134,10 +133,10 @@ export function MissingDeviceModelScreen() {
   const requireLogin = useRequireLogin();
   const { showToast } = useTransientToast();
   const [brand, setBrand] = useState(() =>
-    normalizeInputValue(pickFirstParam(params.brand)?.trim() ?? '', BRAND_MAX_LENGTH)
+    normalizeInputValue(pickFirstParam(params.brand)?.trim() ?? '', FIELD_MAX_LENGTH)
   );
   const [model, setModel] = useState(() =>
-    normalizeInputValue(pickFirstParam(params.model)?.trim() ?? '', MODEL_MAX_LENGTH)
+    normalizeInputValue(pickFirstParam(params.model)?.trim() ?? '', FIELD_MAX_LENGTH)
   );
   const [submitting, setSubmitting] = useState(false);
   const canSubmit = brand.trim().length > 0 && model.trim().length > 0 && !submitting;
@@ -159,6 +158,16 @@ export function MissingDeviceModelScreen() {
 
     if (!nextModel) {
       showToast('请输入手机型号');
+      return;
+    }
+
+    if (nextBrand.length > FIELD_MAX_LENGTH) {
+      showToast(`手机品牌最多输入${FIELD_MAX_LENGTH}个字`);
+      return;
+    }
+
+    if (nextModel.length > FIELD_MAX_LENGTH) {
+      showToast(`手机型号最多输入${FIELD_MAX_LENGTH}个字`);
       return;
     }
 
@@ -242,7 +251,7 @@ export function MissingDeviceModelScreen() {
             placeholder="请输入"
             value={brand}
             onChangeText={setBrand}
-            maxLength={BRAND_MAX_LENGTH}
+            maxLength={FIELD_MAX_LENGTH}
             scaleSize={scaleSize}
           />
 
@@ -252,7 +261,7 @@ export function MissingDeviceModelScreen() {
             label="您的手机型号："
             placeholder="请输入"
             value={model}
-            maxLength={MODEL_MAX_LENGTH}
+            maxLength={FIELD_MAX_LENGTH}
             onChangeText={setModel}
             scaleSize={scaleSize}
           />
