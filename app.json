@@ -2,7 +2,7 @@
   "expo": {
     "name": "刻爱记",
     "slug": "keaiji",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "keaijiapp",
@@ -68,6 +68,7 @@
         }
       ],
       "expo-wechat",
+      "./plugins/with-android-storage-permission",
       "./plugins/with-ios27-scene-lifecycle",
       "./plugins/with-cocoapods-cn-mirror",
       [

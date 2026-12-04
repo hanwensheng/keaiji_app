@@ -1,7 +1,7 @@
 {
   "name": "keaiji_app",
   "main": "expo-router/entry",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "scripts": {
     "postinstall": "node scripts/patch-native-dependencies.js",
     "native:patch": "node scripts/patch-native-dependencies.js --strict",
